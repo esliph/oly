@@ -2,10 +2,13 @@
 
 #include <cstdint>
 #include <new>
+#include <optional>
 #include <string_view>
 #include <type_traits>
 #include <utility>
 
+#include "oly/core/identity.hpp"
+#include "oly/core/stable_id.hpp"
 #include "oly/core/type_name.hpp"
 
 namespace oly::ecs {
@@ -18,7 +21,8 @@ namespace oly::ecs {
     bool tag;
     void (*moveConstruct)(void* destination, void* source) noexcept; // nullptr if trivial
     void (*destroy)(void* object) noexcept; // nullptr if trivial
-    std::string_view name;
+    std::string_view name; // the qualified name for a schema type, the C++ name otherwise
+    core::StableId stableId; // NoStableId outside the schema
   };
 
   // `id` must be less than registeredTypeCount() (not checked). The reference stays valid until the
@@ -26,8 +30,11 @@ namespace oly::ecs {
   const TypeInfo& typeInfo(ComponentId id);
   uint32_t registeredTypeCount() noexcept;
 
+  // The ComponentId of a registered type with that stable id. A schema type registers on its first componentId<T>().
+  std::optional<ComponentId> findComponentId(core::StableId stableId) noexcept;
+
   namespace detail {
-    ComponentId registerType(const TypeInfo& info);
+    ComponentId registerType(const TypeInfo& info, std::string_view cppName);
 
     template <class U>
     TypeInfo makeTypeInfo() {
@@ -37,6 +44,12 @@ namespace oly::ecs {
       info.alignment = static_cast<uint32_t>(alignof(U));
       info.trivial = info.tag || (std::is_trivially_copyable_v<U> && std::is_trivially_destructible_v<U>);
       info.name = core::typeName<U>();
+      info.stableId = core::NoStableId;
+
+      if constexpr (core::HasIdentity<U>) {
+        info.name = core::Identity<U>::qualifiedName;
+        info.stableId = core::stableIdOf(info.name);
+      }
 
       if (!info.trivial) {
         info.moveConstruct = [](void* destination, void* source) noexcept { ::new (destination) U(std::move(*static_cast<U*>(source))); };
@@ -52,7 +65,7 @@ namespace oly::ecs {
       static_assert(std::is_nothrow_move_constructible_v<U>, "component requires a noexcept move constructor (R-TI-3)");
       static_assert(alignof(U) <= 64, "component requires alignof <= 64 (R-TI-3)");
 
-      static const ComponentId id = registerType(makeTypeInfo<U>());
+      static const ComponentId id = registerType(makeTypeInfo<U>(), core::typeName<U>());
       return id;
     }
   }

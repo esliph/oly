@@ -16,6 +16,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 
 ### Migration
 
+- `ecs::TypeInfo::stableId` and `ecs::findComponentId(stableId)` identify a component by the stable id of its qualified name, and `core::stableIdOf`, `core::Identity` and `core::IdRegistry` are new ([Component identity](docs/reference/cpp/world-and-entities.md#component-identity)). A game keeps working without them.
 - `Engine::setTimingEnabled`, `systemTimings` and `flushTimings` record the time of each system and flush of the last step ([Time per system](docs/reference/cpp/engine-and-systems.md#time-per-system)). A game keeps working without them.
 - `World::insertResource`, `resource` and `tryResource` keep one object per type, owned by the `World` ([Resources](docs/reference/cpp/world-and-entities.md#resources)). A game keeps working without them.
 - `physics2d` is a new plugin that declares the `Physics` phase, after `Update` and before `essentials2d::Propagation` ([physics2d](docs/explanation/architecture/plugins.md#physics2d)). It has no system yet. A game keeps working without it.

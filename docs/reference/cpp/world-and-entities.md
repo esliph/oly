@@ -492,6 +492,18 @@ world.insertResource(Score{0});
 world.resource<Score>().value += 10;
 ```
 
+## Component identity
+
+### `componentId`, `findComponentId`
+
+```cpp
+template <class T>
+ComponentId componentId();
+std::optional<ComponentId> findComponentId(core::StableId stableId) noexcept;
+```
+
+`componentId<T>()` is dense, assigned on the first call for each type, and ignores `const`, `volatile` and references. It depends on the order of those calls, so it is not for persisting. A type the schema generates specializes `core::Identity<T>`: its `TypeInfo::name` is then the qualified name (`<namespace>::<Name>`) and `TypeInfo::stableId` the 64-bit FNV-1a of that name; any other type has `core::NoStableId` and its C++ name. `findComponentId` returns the `ComponentId` of a registered type with that stable id, or `std::nullopt`. Two types that declare the same qualified name stop with `OLY_ASSERT` (`registerType: stable id of "<name>" is shared by <C++ type> and <C++ type>`).
+
 ## Debugging the world
 
 How to use these calls in tests: [Debug the world](../../how-to/debug-the-world.md).

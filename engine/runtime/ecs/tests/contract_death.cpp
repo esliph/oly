@@ -10,8 +10,32 @@
 
 #include "components.hpp"
 #include "oly/core/assert.hpp"
+#include "oly/core/identity.hpp"
+#include "oly/ecs/component.hpp"
 #include "oly/ecs/query_by_id.hpp"
 #include "oly/ecs/world.hpp"
+
+namespace identity_death {
+  struct FirstBody {
+    float mass;
+  };
+
+  struct SecondBody {
+    float mass;
+  };
+}
+
+namespace oly::core {
+  template <>
+  struct Identity<identity_death::FirstBody> {
+    static constexpr std::string_view qualifiedName = "test::Body";
+  };
+
+  template <>
+  struct Identity<identity_death::SecondBody> {
+    static constexpr std::string_view qualifiedName = "test::Body";
+  };
+}
 
 namespace {
   const std::vector<const char*>* g_required = nullptr;
@@ -212,6 +236,12 @@ namespace {
     world.resource<Score>();
   }
 
+  void stableIdCollision() {
+    oly::ecs::componentId<identity_death::FirstBody>();
+
+    oly::ecs::componentId<identity_death::SecondBody>();
+  }
+
   void singleEmpty() {
     oly::ecs::World world;
     world.query<A>().single();
@@ -266,6 +296,7 @@ int main(int argumentCount, char** arguments) {
     {"remove_implied_component", removeImpliedComponent, {"remove e=", "Derived", "implied by"}},
     {"insert_resource_twice", insertResourceTwice, {"insertResource", "Score", "already inserted"}},
     {"resource_not_inserted", resourceNotInserted, {"resource", "Score", "not inserted"}},
+    {"stable_id_collision", stableIdCollision, {"registerType", "test::Body", "identity_death::FirstBody", "identity_death::SecondBody"}},
   };
 
   if (argumentCount != 2) {
