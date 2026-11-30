@@ -1,0 +1,2 @@
+# expect: 1-counting.oly:2:7: repeated name "Dup"
+tag Player

@@ -17,11 +17,11 @@ namespace {
     SDL_Renderer* renderer;
   };
 
-  void draw(oly::app::Query<const Position, oly::ecs::With<Player>> players, oly::app::Res<const Renderer> target) {
+  void draw(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Res<const Renderer> target) {
     SDL_Renderer* renderer = target->renderer;
 
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-    players.each([renderer](const Position& position) {
+    players.each([renderer](const oly::essentials2d::Position& position) {
       const SDL_FRect box{position.x - PlayerSize / 2, position.y - PlayerSize / 2, PlayerSize, PlayerSize};
       SDL_RenderFillRect(renderer, &box);
     });
@@ -33,8 +33,8 @@ namespace {
       : Game({"@GAME_NAME@", LogicalWidth, LogicalHeight}) {}
 
     void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
-      engine.actions().bind(actions::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
-      engine.world().spawn(Player{}, Position{LogicalWidth / 2.0f, LogicalHeight / 2.0f});
+      engine.actions().bind(game::actions::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
+      engine.world().spawn(game::Player{}, oly::essentials2d::Position{LogicalWidth / 2.0f, LogicalHeight / 2.0f});
       engine.world().insertResource(Renderer{window.renderer()});
       engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
       engine.addSystem<&draw>(oly::app::Render{}, "draw");

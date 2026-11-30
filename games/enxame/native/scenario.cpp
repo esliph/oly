@@ -57,7 +57,7 @@ namespace enxame {
 
         const float jitterX = (random.nextFloat() - 0.5f) * map.tileSize();
         const float jitterY = (random.nextFloat() - 0.5f) * map.tileSize();
-        world.spawn(Enemy{}, Position{map.centerX(tile) + jitterX, map.centerY(tile) + jitterY});
+        world.spawn(game::Enemy{}, oly::essentials2d::Position{map.centerX(tile) + jitterX, map.centerY(tile) + jitterY});
       }
     }
 
@@ -101,11 +101,11 @@ namespace enxame {
       for (uint32_t index = 0; index < size; ++index) {
         const float centerX = static_cast<float>(index % vehicles.columns) * vehicles.spacing;
         const float centerY = static_cast<float>(index / vehicles.columns) * vehicles.spacing;
-        const oly::ecs::Entity vehicle = world.spawn(Vehicle{}, Position{centerX + vehicles.radius, centerY}, Rotation{0.0f}, VehicleMotion{centerX, centerY, vehicles.radius, 0.0f, vehicles.angularSpeed});
+        const oly::ecs::Entity vehicle = world.spawn(game::Vehicle{}, oly::essentials2d::Position{centerX + vehicles.radius, centerY}, oly::essentials2d::Rotation{0.0f}, game::VehicleMotion{centerX, centerY, vehicles.radius, 0.0f, vehicles.angularSpeed});
 
         for (const float signX : {-1.0f, 1.0f}) {
           for (const float signY : {-1.0f, 1.0f}) {
-            world.spawn(VehicleTurret{}, Position{signX * vehicles.turretOffset, signY * vehicles.turretOffset}, Parent{vehicle});
+            world.spawn(game::VehicleTurret{}, oly::essentials2d::Position{signX * vehicles.turretOffset, signY * vehicles.turretOffset}, oly::essentials2d::Parent{vehicle});
           }
         }
       }
@@ -135,11 +135,11 @@ namespace enxame {
 
       for (uint32_t belt = 0; belt < factory.assemblers; ++belt) {
         const float y = static_cast<float>(belt) * factory.beltSpacing;
-        belts.assemblerOfBelt.push_back(world.spawn(Assembler{belt, 0, 0.0f}, Position{beltLength + factory.tileSize, y}));
+        belts.assemblerOfBelt.push_back(world.spawn(game::Assembler{belt, 0, 0.0f}, oly::essentials2d::Position{beltLength + factory.tileSize, y}));
 
         for (uint32_t item = 0; item < itemsPerBelt; ++item) {
           const float offset = beltLength / static_cast<float>(itemsPerBelt) * static_cast<float>(item);
-          world.spawn(BeltItem{belt, offset}, Position{offset, y});
+          world.spawn(game::BeltItem{belt, offset}, oly::essentials2d::Position{offset, y});
         }
       }
 
@@ -211,7 +211,7 @@ namespace enxame {
   void setUpScenario(ScenarioId scenario, uint32_t size, oly::app::Engine& engine) {
     OLY_ASSERT(scenarioInfo(scenario).blockedReason.empty(), "setUpScenario: scenario %u is blocked", static_cast<unsigned>(scenario));
 
-    engine.actions().bind(actions::place, oly::input::MouseButton::Left);
+    engine.actions().bind(game::actions::place, oly::input::MouseButton::Left);
 
     switch (scenario) {
       case ScenarioId::S1:

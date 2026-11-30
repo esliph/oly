@@ -74,7 +74,7 @@ function(_oly_add_game_target target)
     get_property(pluginSchema GLOBAL PROPERTY OLY_PLUGIN_SCHEMA_${plugin})
 
     if(pluginSchema)
-      list(APPEND pluginArguments --plugin ${plugin}=${pluginSchema})
+      list(APPEND pluginArguments --engine-plugin ${plugin}=${pluginSchema})
       list(APPEND pluginSchemas ${pluginSchema})
     endif()
 

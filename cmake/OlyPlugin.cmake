@@ -56,7 +56,7 @@ function(oly_add_plugin)
     set(generatedHeader ${generatedRoot}/oly/${name}/schema.generated.hpp)
     add_custom_command(
       OUTPUT ${generatedHeader}
-      COMMAND ${schemaTool} ${schemaFile} --emit cpp-plugin=${generatedRoot}/oly/${name}
+      COMMAND ${schemaTool} --engine-plugin ${name}=${schemaFile} --emit cpp-plugin=${generatedRoot}/oly/${name}
       DEPENDS ${schemaFile} ${schemaToolDependency}
       COMMENT "Generating the C++ schema of plugin ${name}"
       VERBATIM)

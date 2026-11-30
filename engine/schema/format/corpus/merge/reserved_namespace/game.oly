@@ -1,0 +1,2 @@
+# expect: 1-game.oly:1:1: plugin name "game" is reserved: game, app and oly belong to the engine and the game
+tag Player

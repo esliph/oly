@@ -85,7 +85,7 @@ TEST_CASE("usage errors: no input, no --emit, --emit without a value or without 
     std::ostringstream errors;
 
     CHECK(run(arguments, errors) == 1);
-    CHECK(errors.str().rfind("usage: oly-schema <file.oly> [--plugin <name>=<file.oly> ...] --emit <emitter>=<target>", 0) == 0);
+    CHECK(errors.str().rfind("usage: oly-schema [<game.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] --emit <emitter>=<target>", 0) == 0);
   }
 }
 
@@ -101,11 +101,12 @@ TEST_CASE("cpp-plugin writes only the plugin types") {
   writeText(directory / "counting.oly", "component Counter { value: u32 }\n");
   std::ostringstream errors;
 
-  const int exitCode = run({(directory / "counting.oly").string(), "--emit", "cpp-plugin=" + (directory / "oly" / "counting").string()}, errors);
+  const int exitCode = run({"--engine-plugin", "counting=" + (directory / "counting.oly").string(), "--emit", "cpp-plugin=" + (directory / "oly" / "counting").string()}, errors);
 
+  const oly::schema::PluginSource counting{"counting", (directory / "counting.oly").string(), "component Counter { value: u32 }\n", true};
   CHECK(exitCode == 0);
   CHECK(errors.str().empty());
-  CHECK(readText(directory / "oly" / "counting" / "schema.generated.hpp") == oly::schema::emitCppPluginHeader(oly::schema::parseSchema("component Counter { value: u32 }\n", "counting.oly")));
+  CHECK(readText(directory / "oly" / "counting" / "schema.generated.hpp") == oly::schema::emitCppPluginHeader(oly::schema::mergeSchemas({&counting, 1}, "", "")));
   CHECK(!std::filesystem::exists(directory / "oly" / "counting" / "schema_declaration.generated.cpp"));
   CHECK(!std::filesystem::exists(directory / "oly" / "counting" / "schema_registry.generated.cpp"));
 }
@@ -116,7 +117,7 @@ TEST_CASE("cpp-plugin rejects an action in the plugin file and writes nothing") 
   writeText(directory / "input.oly", "action jump: button\n");
   std::ostringstream errors;
 
-  const int exitCode = run({input, "--emit", "cpp-plugin=" + (directory / "out").string()}, errors);
+  const int exitCode = run({"--plugin", "input=" + input, "--emit", "cpp-plugin=" + (directory / "out").string()}, errors);
 
   CHECK(exitCode == 1);
   CHECK(errors.str() == input + ":1:8: a plugin declares only components, tags and events; action \"jump\" is not allowed\n");
@@ -149,7 +150,7 @@ TEST_CASE("--plugin is accepted before and after --emit, and a malformed --plugi
     std::ostringstream errors;
 
     CHECK(run(arguments, errors) == 1);
-    CHECK(errors.str().rfind("usage: oly-schema <file.oly> [--plugin <name>=<file.oly> ...] --emit <emitter>=<target>", 0) == 0);
+    CHECK(errors.str().rfind("usage: oly-schema [<game.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] --emit <emitter>=<target>", 0) == 0);
   }
 }
 
@@ -163,4 +164,40 @@ TEST_CASE("an unreadable plugin file is reported and nothing is written") {
   CHECK(exitCode == 1);
   CHECK(errors.str() == "cannot read missing.oly\n");
   CHECK(!std::filesystem::exists(directory / "out"));
+}
+
+TEST_CASE("--engine-plugin and --plugin keep their interleaved order") {
+  const std::filesystem::path directory = freshDirectory("interleaved_plugins");
+  writeText(directory / "counting.oly", "component Counter { value: u32 }\n");
+  writeText(directory / "doubling.oly", "component Doubled { value: u32 }\n");
+  writeText(directory / "game.oly", "component Position { x: f32 }\n");
+  std::ostringstream errors;
+
+  const int exitCode = run({(directory / "game.oly").string(), "--plugin", "counting=" + (directory / "counting.oly").string(), "--engine-plugin", "doubling=" + (directory / "doubling.oly").string(), "--emit", "cpp=" + (directory / "out").string()}, errors);
+
+  CHECK(exitCode == 0);
+  CHECK(errors.str().empty());
+  const std::string header = readText(directory / "out" / "schema.generated.hpp");
+  const std::size_t publicInclude = header.find("#include \"counting/schema.generated.hpp\"");
+  const std::size_t engineInclude = header.find("#include \"oly/doubling/schema.generated.hpp\"");
+  REQUIRE(publicInclude != std::string::npos);
+  REQUIRE(engineInclude != std::string::npos);
+  CHECK(publicInclude < engineInclude);
+  const std::string registry = readText(directory / "out" / "schema_registry.generated.cpp");
+  CHECK(registry.find("::counting::Counter") < registry.find("::oly::doubling::Doubled"));
+}
+
+TEST_CASE("with no game file, cpp-plugin emits the last plugin's header") {
+  const std::filesystem::path directory = freshDirectory("no_game_file");
+  writeText(directory / "counting.oly", "component Counter { value: u32 }\n");
+  writeText(directory / "doubling.oly", "component Doubled { value: u32 }\n");
+  std::ostringstream errors;
+
+  const int exitCode = run({"--engine-plugin", "counting=" + (directory / "counting.oly").string(), "--engine-plugin", "doubling=" + (directory / "doubling.oly").string(), "--emit", "cpp-plugin=" + (directory / "out").string()}, errors);
+
+  CHECK(exitCode == 0);
+  CHECK(errors.str().empty());
+  const std::string header = readText(directory / "out" / "schema.generated.hpp");
+  CHECK(header.find("struct Doubled") != std::string::npos);
+  CHECK(header.find("struct Counter") == std::string::npos);
 }

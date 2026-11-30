@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include "oly/core/stable_id.hpp"
 #include "oly/schema/hash.hpp"
 #include "oly/schema/schema.hpp"
 
@@ -62,4 +63,27 @@ TEST_CASE("an empty source is an empty schema") {
 
 TEST_CASE("carriage returns are whitespace") {
   CHECK(oly::schema::parseSchema("tag T\r\ntag U\r\n", "test.oly").types.size() == 2);
+}
+
+TEST_CASE("a game type's qualified name is game::<Name>") {
+  const oly::schema::Schema schema = oly::schema::parseSchema("component P { a: u8 }\n", "test.oly");
+
+  CHECK(schema.types.at(0).namespaceName == "game");
+  CHECK(oly::schema::qualifiedName(schema.types.at(0).namespaceName, schema.types.at(0).name) == "game::P");
+}
+
+TEST_CASE("a plugin type's qualified name is <plugin>::<Name>") {
+  const oly::schema::Schema schema = oly::schema::parseSchema("component P { a: u8 }\n", "counting.oly", "counting");
+
+  CHECK(schema.types.at(0).namespaceName == "counting");
+  CHECK(oly::schema::qualifiedName(schema.types.at(0).namespaceName, schema.types.at(0).name) == "counting::P");
+}
+
+TEST_CASE("stable ids equal core::stableIdOf of the qualified name") {
+  const oly::schema::Schema schema = oly::schema::parseSchema("component P { a: u8 }\nevent E { v: u8 }\naction go: button\nstate menu\n", "test.oly", "counting");
+
+  CHECK(schema.types.at(0).stableId == oly::core::stableIdOf("counting::P"));
+  CHECK(schema.events.at(0).stableId == oly::core::stableIdOf("counting::E"));
+  CHECK(schema.actions.at(0).stableId == oly::core::stableIdOf("counting::go"));
+  CHECK(schema.states.at(0).stableId == oly::core::stableIdOf("counting::menu"));
 }

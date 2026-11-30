@@ -1,0 +1,2 @@
+# expect: 2:11: "Plugin" is reserved: a namespace holds its plugin's class
+component Plugin { x: f32 }

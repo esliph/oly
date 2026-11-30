@@ -28,32 +28,32 @@ namespace {
   };
 
   void spawnScopedParent(oly::app::StateContext& context) {
-    *static_cast<Entity*>(context.userData()) = context.spawn(Position{0, 0, 0});
+    *static_cast<Entity*>(context.userData()) = context.spawn(oly::essentials3d::Position{0, 0, 0});
   }
 
   Family spawnFamily(Fixture& fixture) {
     Family family;
-    family.grandparent = fixture.world.spawn(Position{0, 0, 0});
-    family.parent = fixture.world.spawn(Position{1, 0, 0}, Parent{family.grandparent});
-    family.child = fixture.world.spawn(Position{2, 0, 0}, Parent{family.parent});
+    family.grandparent = fixture.world.spawn(oly::essentials3d::Position{0, 0, 0});
+    family.parent = fixture.world.spawn(oly::essentials3d::Position{1, 0, 0}, oly::essentials3d::Parent{family.grandparent});
+    family.child = fixture.world.spawn(oly::essentials3d::Position{2, 0, 0}, oly::essentials3d::Parent{family.parent});
     return family;
   }
 }
 
 TEST_CASE("re-parenting keeps the local values and moves the entity in the world") {
   Fixture fixture;
-  const Entity first = fixture.world.spawn(Position{10, 0, 0});
-  const Entity second = fixture.world.spawn(Position{100, 0, 0});
-  const Entity child = fixture.world.spawn(Position{1, 2, 0}, Parent{first});
+  const Entity first = fixture.world.spawn(oly::essentials3d::Position{10, 0, 0});
+  const Entity second = fixture.world.spawn(oly::essentials3d::Position{100, 0, 0});
+  const Entity child = fixture.world.spawn(oly::essentials3d::Position{1, 2, 0}, oly::essentials3d::Parent{first});
   fixture.step();
-  CHECK(fixture.world.get<WorldTransform>(child).x == doctest::Approx(11));
+  CHECK(fixture.world.get<oly::essentials3d::WorldTransform>(child).x == doctest::Approx(11));
 
-  fixture.world.add(child, Parent{second});
+  fixture.world.add(child, oly::essentials3d::Parent{second});
   fixture.step();
 
-  CHECK(fixture.world.get<Position>(child).x == doctest::Approx(1));
-  CHECK(fixture.world.get<Position>(child).y == doctest::Approx(2));
-  CHECK(fixture.world.get<WorldTransform>(child).x == doctest::Approx(101));
+  CHECK(fixture.world.get<oly::essentials3d::Position>(child).x == doctest::Approx(1));
+  CHECK(fixture.world.get<oly::essentials3d::Position>(child).y == doctest::Approx(2));
+  CHECK(fixture.world.get<oly::essentials3d::WorldTransform>(child).x == doctest::Approx(101));
   CHECK_FALSE(fixture.world.has<HasChildren>(first));
   CHECK(fixture.world.has<HasChildren>(second));
   CHECK_HIERARCHY(fixture);
@@ -61,29 +61,29 @@ TEST_CASE("re-parenting keeps the local values and moves the entity in the world
 
 TEST_CASE("removing Parent makes the entity a root with its local values") {
   Fixture fixture;
-  const Entity parent = fixture.world.spawn(Position{10, 0, 0});
-  const Entity child = fixture.world.spawn(Position{1, 2, 0}, Parent{parent});
+  const Entity parent = fixture.world.spawn(oly::essentials3d::Position{10, 0, 0});
+  const Entity child = fixture.world.spawn(oly::essentials3d::Position{1, 2, 0}, oly::essentials3d::Parent{parent});
   fixture.step();
 
-  fixture.world.remove<Parent>(child);
+  fixture.world.remove<oly::essentials3d::Parent>(child);
   fixture.step();
 
-  CHECK(fixture.world.get<Position>(child).x == doctest::Approx(1));
-  CHECK(fixture.world.get<WorldTransform>(child).x == doctest::Approx(1));
-  CHECK(fixture.world.get<WorldTransform>(child).y == doctest::Approx(2));
+  CHECK(fixture.world.get<oly::essentials3d::Position>(child).x == doctest::Approx(1));
+  CHECK(fixture.world.get<oly::essentials3d::WorldTransform>(child).x == doctest::Approx(1));
+  CHECK(fixture.world.get<oly::essentials3d::WorldTransform>(child).y == doctest::Approx(2));
   CHECK_HIERARCHY(fixture);
 }
 
 TEST_CASE("the last child leaving removes the parent's marker") {
   Fixture fixture;
-  const Entity parent = fixture.world.spawn(Position{0, 0, 0});
-  const Entity first = fixture.world.spawn(Position{0, 0, 0}, Parent{parent});
-  const Entity second = fixture.world.spawn(Position{0, 0, 0}, Parent{parent});
+  const Entity parent = fixture.world.spawn(oly::essentials3d::Position{0, 0, 0});
+  const Entity first = fixture.world.spawn(oly::essentials3d::Position{0, 0, 0}, oly::essentials3d::Parent{parent});
+  const Entity second = fixture.world.spawn(oly::essentials3d::Position{0, 0, 0}, oly::essentials3d::Parent{parent});
   CHECK(fixture.world.has<HasChildren>(parent));
 
-  fixture.world.remove<Parent>(first);
+  fixture.world.remove<oly::essentials3d::Parent>(first);
   CHECK(fixture.world.has<HasChildren>(parent));
-  fixture.world.remove<Parent>(second);
+  fixture.world.remove<oly::essentials3d::Parent>(second);
 
   CHECK_FALSE(fixture.world.has<HasChildren>(parent));
   CHECK_HIERARCHY(fixture);
@@ -92,7 +92,7 @@ TEST_CASE("the last child leaving removes the parent's marker") {
 TEST_CASE("destroying a parent destroys its descendants (direct destroy)") {
   Fixture fixture;
   const Family family = spawnFamily(fixture);
-  const Entity sibling = fixture.world.spawn(Position{0, 0, 0}, Parent{family.grandparent});
+  const Entity sibling = fixture.world.spawn(oly::essentials3d::Position{0, 0, 0}, oly::essentials3d::Parent{family.grandparent});
 
   fixture.world.destroy(family.grandparent);
 
@@ -125,8 +125,8 @@ TEST_CASE("destroying a parent destroys its descendants (state scope cleanup)") 
   fixture.engine.onEnter(playing, "spawnParent", spawnScopedParent, &parent);
   fixture.engine.requestState(playing);
   fixture.step();
-  const Entity child = fixture.world.spawn(Position{1, 0, 0}, Parent{parent});
-  const Entity grandchild = fixture.world.spawn(Position{1, 0, 0}, Parent{child});
+  const Entity child = fixture.world.spawn(oly::essentials3d::Position{1, 0, 0}, oly::essentials3d::Parent{parent});
+  const Entity grandchild = fixture.world.spawn(oly::essentials3d::Position{1, 0, 0}, oly::essentials3d::Parent{child});
 
   fixture.engine.requestState(menu);
   fixture.step();
@@ -141,25 +141,25 @@ TEST_CASE("a parent spawned in the same buffer as its child is valid") {
   Fixture fixture;
   oly::ecs::CommandBuffer commands = fixture.world.commands();
   const Entity parent = commands.spawn();
-  commands.add(parent, Position{5, 0, 0});
+  commands.add(parent, oly::essentials3d::Position{5, 0, 0});
   const Entity child = commands.spawn();
-  commands.add(child, Position{1, 0, 0});
-  commands.add(child, Parent{parent});
+  commands.add(child, oly::essentials3d::Position{1, 0, 0});
+  commands.add(child, oly::essentials3d::Parent{parent});
 
   fixture.world.flush(commands);
   fixture.step();
 
-  CHECK(fixture.world.get<WorldTransform>(child).x == doctest::Approx(6));
+  CHECK(fixture.world.get<oly::essentials3d::WorldTransform>(child).x == doctest::Approx(6));
   CHECK_HIERARCHY(fixture);
 }
 
 TEST_CASE("checkHierarchy reports a Parent written through get") {
   Fixture fixture;
-  const Entity first = fixture.world.spawn(Position{0, 0, 0});
-  const Entity second = fixture.world.spawn(Position{0, 0, 0});
-  const Entity child = fixture.world.spawn(Position{0, 0, 0}, Parent{first});
+  const Entity first = fixture.world.spawn(oly::essentials3d::Position{0, 0, 0});
+  const Entity second = fixture.world.spawn(oly::essentials3d::Position{0, 0, 0});
+  const Entity child = fixture.world.spawn(oly::essentials3d::Position{0, 0, 0}, oly::essentials3d::Parent{first});
 
-  fixture.world.get<Parent>(child).entity = second;
+  fixture.world.get<oly::essentials3d::Parent>(child).entity = second;
 
   CHECK_FALSE(fixture.plugin.checkHierarchy(fixture.world));
 }
@@ -170,11 +170,11 @@ TEST_CASE("after the Engine is destroyed, the World keeps working without the pl
   {
     oly::app::Engine engine(world);
     engine.installPlugin<oly::essentials3d::Plugin>();
-    parent = world.spawn(Position{0, 0, 0});
-    world.spawn(Position{0, 0, 0}, Parent{parent});
+    parent = world.spawn(oly::essentials3d::Position{0, 0, 0});
+    world.spawn(oly::essentials3d::Position{0, 0, 0}, oly::essentials3d::Parent{parent});
   }
 
-  const Entity orphan = world.spawn(Position{0, 0, 0}, Parent{parent});
+  const Entity orphan = world.spawn(oly::essentials3d::Position{0, 0, 0}, oly::essentials3d::Parent{parent});
   world.destroy(parent);
 
   CHECK(world.isAlive(orphan));
@@ -183,70 +183,70 @@ TEST_CASE("after the Engine is destroyed, the World keeps working without the pl
 
 TEST_CASE("removing Parent from a child whose Parent was written through get leaves the index of the other parent intact") {
   Fixture fixture;
-  const Entity first = fixture.world.spawn(Position{0, 0, 0});
-  const Entity second = fixture.world.spawn(Position{0, 0, 0});
-  const Entity wrongChild = fixture.world.spawn(Position{0, 0, 0}, Parent{first});
-  const Entity rightChild = fixture.world.spawn(Position{0, 0, 0}, Parent{second});
-  fixture.world.get<Parent>(wrongChild).entity = second;
+  const Entity first = fixture.world.spawn(oly::essentials3d::Position{0, 0, 0});
+  const Entity second = fixture.world.spawn(oly::essentials3d::Position{0, 0, 0});
+  const Entity wrongChild = fixture.world.spawn(oly::essentials3d::Position{0, 0, 0}, oly::essentials3d::Parent{first});
+  const Entity rightChild = fixture.world.spawn(oly::essentials3d::Position{0, 0, 0}, oly::essentials3d::Parent{second});
+  fixture.world.get<oly::essentials3d::Parent>(wrongChild).entity = second;
 
-  fixture.world.remove<Parent>(wrongChild);
+  fixture.world.remove<oly::essentials3d::Parent>(wrongChild);
 
   CHECK(fixture.world.has<HasChildren>(second));
-  CHECK(fixture.world.get<Parent>(rightChild).entity == second);
+  CHECK(fixture.world.get<oly::essentials3d::Parent>(rightChild).entity == second);
 }
 
 TEST_CASE("removing children in any order keeps the index consistent") {
   Fixture fixture;
-  const Entity parent = fixture.world.spawn(Position{0, 0, 0});
+  const Entity parent = fixture.world.spawn(oly::essentials3d::Position{0, 0, 0});
   std::vector<Entity> children;
 
   for (uint32_t index = 0; index < 8; ++index) {
-    children.push_back(fixture.world.spawn(Position{static_cast<float>(index), 0, 0}, Parent{parent}));
+    children.push_back(fixture.world.spawn(oly::essentials3d::Position{static_cast<float>(index), 0, 0}, oly::essentials3d::Parent{parent}));
   }
 
   for (const uint32_t index : {3u, 0u, 7u, 4u}) {
-    fixture.world.remove<Parent>(children[index]);
+    fixture.world.remove<oly::essentials3d::Parent>(children[index]);
     CHECK_HIERARCHY(fixture);
   }
   fixture.world.destroy(children[1]);
   CHECK_HIERARCHY(fixture);
   fixture.step();
 
-  CHECK(fixture.world.get<WorldTransform>(children[2]).x == doctest::Approx(2));
-  CHECK(fixture.world.get<WorldTransform>(children[5]).x == doctest::Approx(5));
-  CHECK(fixture.world.get<WorldTransform>(children[6]).x == doctest::Approx(6));
+  CHECK(fixture.world.get<oly::essentials3d::WorldTransform>(children[2]).x == doctest::Approx(2));
+  CHECK(fixture.world.get<oly::essentials3d::WorldTransform>(children[5]).x == doctest::Approx(5));
+  CHECK(fixture.world.get<oly::essentials3d::WorldTransform>(children[6]).x == doctest::Approx(6));
 }
 
 TEST_CASE("re-parenting inside a CommandBuffer moves the child and fixes both parents' markers") {
   Fixture fixture;
-  const Entity first = fixture.world.spawn(Position{10, 0, 0});
-  const Entity second = fixture.world.spawn(Position{100, 0, 0});
-  const Entity child = fixture.world.spawn(Position{1, 0, 0}, Parent{first});
+  const Entity first = fixture.world.spawn(oly::essentials3d::Position{10, 0, 0});
+  const Entity second = fixture.world.spawn(oly::essentials3d::Position{100, 0, 0});
+  const Entity child = fixture.world.spawn(oly::essentials3d::Position{1, 0, 0}, oly::essentials3d::Parent{first});
   oly::ecs::CommandBuffer commands = fixture.world.commands();
 
-  commands.add(child, Parent{second});
+  commands.add(child, oly::essentials3d::Parent{second});
   fixture.world.flush(commands);
   fixture.step();
 
   CHECK_FALSE(fixture.world.has<HasChildren>(first));
   CHECK(fixture.world.has<HasChildren>(second));
-  CHECK(fixture.world.get<WorldTransform>(child).x == doctest::Approx(101));
+  CHECK(fixture.world.get<oly::essentials3d::WorldTransform>(child).x == doctest::Approx(101));
   CHECK_HIERARCHY(fixture);
 }
 
 TEST_CASE("two children added to the same parent in one flush are both indexed") {
   Fixture fixture;
-  const Entity parent = fixture.world.spawn(Position{5, 0, 0});
-  const Entity first = fixture.world.spawn(Position{1, 0, 0});
-  const Entity second = fixture.world.spawn(Position{2, 0, 0});
+  const Entity parent = fixture.world.spawn(oly::essentials3d::Position{5, 0, 0});
+  const Entity first = fixture.world.spawn(oly::essentials3d::Position{1, 0, 0});
+  const Entity second = fixture.world.spawn(oly::essentials3d::Position{2, 0, 0});
   oly::ecs::CommandBuffer commands = fixture.world.commands();
 
-  commands.add(first, Parent{parent});
-  commands.add(second, Parent{parent});
+  commands.add(first, oly::essentials3d::Parent{parent});
+  commands.add(second, oly::essentials3d::Parent{parent});
   fixture.world.flush(commands);
   fixture.step();
 
-  CHECK(fixture.world.get<WorldTransform>(first).x == doctest::Approx(6));
-  CHECK(fixture.world.get<WorldTransform>(second).x == doctest::Approx(7));
+  CHECK(fixture.world.get<oly::essentials3d::WorldTransform>(first).x == doctest::Approx(6));
+  CHECK(fixture.world.get<oly::essentials3d::WorldTransform>(second).x == doctest::Approx(7));
   CHECK_HIERARCHY(fixture);
 }

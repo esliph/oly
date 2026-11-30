@@ -13,10 +13,10 @@ namespace enxame {
   }
 
   // An entity toggles at most once per step, so the toggles of a step equal its archetype moves.
-  void toggleStatus(oly::app::Query<const Position, oly::ecs::With<Enemy>> enemies, oly::app::Lookup<const Burning> burning, oly::app::Lookup<const Slowed> slowed, oly::app::Lookup<const Stunned> stunned, oly::app::Res<Random> random, oly::app::Res<StatusToggles> toggles, oly::app::Commands commands) {
+  void toggleStatus(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Lookup<const game::Burning> burning, oly::app::Lookup<const game::Slowed> slowed, oly::app::Lookup<const game::Stunned> stunned, oly::app::Res<Random> random, oly::app::Res<StatusToggles> toggles, oly::app::Commands commands) {
     toggles->lastStep = 0;
 
-    enemies.each([&](oly::ecs::Entity entity, const Position&) {
+    enemies.each([&](oly::ecs::Entity entity, const oly::essentials2d::Position&) {
       if (!random->chance(toggles->probability)) {
         return;
       }

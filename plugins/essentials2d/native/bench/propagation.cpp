@@ -34,7 +34,7 @@ static void BM_PropagateRoots(benchmark::State& state) {
 
   for (uint32_t index = 0; index < entityCount; ++index) {
     const auto offset = static_cast<float>(index);
-    scene.world.spawn(Position{offset, offset}, Rotation{0.1f}, Scale{2.0f, 2.0f});
+    scene.world.spawn(oly::essentials2d::Position{offset, offset}, oly::essentials2d::Rotation{0.1f}, oly::essentials2d::Scale{2.0f, 2.0f});
   }
 
   for (auto _ : state) {
@@ -49,10 +49,10 @@ static void BM_PropagateChildren(benchmark::State& state) {
   Scene scene;
 
   for (uint32_t index = 0; index < entityCount / (ChildrenPerParent + 1); ++index) {
-    const oly::ecs::Entity parent = scene.world.spawn(Position{static_cast<float>(index), 0.0f}, Rotation{0.1f}, Scale{2.0f, 2.0f});
+    const oly::ecs::Entity parent = scene.world.spawn(oly::essentials2d::Position{static_cast<float>(index), 0.0f}, oly::essentials2d::Rotation{0.1f}, oly::essentials2d::Scale{2.0f, 2.0f});
 
     for (uint32_t child = 0; child < ChildrenPerParent; ++child) {
-      scene.world.spawn(Position{1.0f, static_cast<float>(child)}, Rotation{0.2f}, Scale{1.0f, 1.0f}, Parent{parent});
+      scene.world.spawn(oly::essentials2d::Position{1.0f, static_cast<float>(child)}, oly::essentials2d::Rotation{0.2f}, oly::essentials2d::Scale{1.0f, 1.0f}, oly::essentials2d::Parent{parent});
     }
   }
 

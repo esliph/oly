@@ -52,28 +52,28 @@ namespace enxame {
 
     // Every entity with Tag, from its WorldTransform (it already holds the parent chain), at least one pixel wide.
     template <class Tag>
-    void drawTagged(oly::app::Query<const WorldTransform, oly::ecs::With<Tag>> entities, const View& view, const Camera& camera, Color color, float size) {
+    void drawTagged(oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<Tag>> entities, const View& view, const Camera& camera, Color color, float size) {
       const float side = std::max(1.0f, size * camera.zoom);
 
       SDL_SetRenderDrawColor(view.renderer, color.red, color.green, color.blue, 255);
 
-      entities.each([&](const WorldTransform& transform) {
+      entities.each([&](const oly::essentials2d::WorldTransform& transform) {
         fillSquare(view.renderer, screenX(camera, transform.x), screenY(camera, transform.y), side);
       });
     }
 
     void moveCamera(oly::app::Res<Camera> camera, oly::app::Res<const oly::input::ActionMap> actionMap, const oly::app::StepInfo& step) {
       const float deltaTime = step.fixedDeltaTime;
-      const oly::input::Vector2 pan = actionMap->axis2d(actions::pan);
+      const oly::input::Vector2 pan = actionMap->axis2d(game::actions::pan);
 
       camera->x += pan.x * PanSpeed / camera->zoom * deltaTime;
       camera->y += pan.y * PanSpeed / camera->zoom * deltaTime;
 
-      if (actionMap->button(actions::zoomIn).held) {
+      if (actionMap->button(game::actions::zoomIn).held) {
         camera->zoom *= 1.0f + ZoomRate * deltaTime;
       }
 
-      if (actionMap->button(actions::zoomOut).held) {
+      if (actionMap->button(game::actions::zoomOut).held) {
         camera->zoom /= 1.0f + ZoomRate * deltaTime;
       }
 
@@ -105,7 +105,7 @@ namespace enxame {
       fillSquare(view->renderer, screenX(*camera, map->centerX(map->base())), screenY(*camera, map->centerY(map->base())), side);
     }
 
-    void drawEntities(oly::app::Query<const WorldTransform, oly::ecs::With<Enemy>> enemies, oly::app::Query<const WorldTransform, oly::ecs::With<Turret>> turrets, oly::app::Query<const WorldTransform, oly::ecs::With<Projectile>> projectiles, oly::app::Query<const WorldTransform, oly::ecs::With<BeltItem>> beltItems, oly::app::Query<const WorldTransform, oly::ecs::With<Assembler>> assemblers, oly::app::Query<const WorldTransform, oly::ecs::With<Vehicle>> vehicles, oly::app::Query<const WorldTransform, oly::ecs::With<VehicleTurret>> vehicleTurrets, oly::app::Res<View> view, oly::app::Res<const Camera> camera) {
+    void drawEntities(oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Enemy>> enemies, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Turret>> turrets, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Projectile>> projectiles, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::BeltItem>> beltItems, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Assembler>> assemblers, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Vehicle>> vehicles, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::VehicleTurret>> vehicleTurrets, oly::app::Res<View> view, oly::app::Res<const Camera> camera) {
       drawTagged(enemies, *view, *camera, {220, 60, 60}, EnemySize);
       drawTagged(turrets, *view, *camera, {80, 140, 255}, TurretSize);
       drawTagged(projectiles, *view, *camera, {255, 220, 80}, ProjectileSize);
@@ -128,9 +128,9 @@ namespace enxame {
     using oly::input::Key;
 
     oly::input::ActionMap& actionMap = engine.actions();
-    actionMap.bind(actions::pan, {Key::W, Key::S, Key::A, Key::D});
-    actionMap.bind(actions::zoomIn, Key::E);
-    actionMap.bind(actions::zoomOut, Key::Q);
+    actionMap.bind(game::actions::pan, {Key::W, Key::S, Key::A, Key::D});
+    actionMap.bind(game::actions::zoomIn, Key::E);
+    actionMap.bind(game::actions::zoomOut, Key::Q);
 
     SDL_SetRenderLogicalPresentation(window.renderer(), LogicalWidth, LogicalHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     setUpScenario(windowScenario, windowSize, engine);

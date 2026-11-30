@@ -5,11 +5,11 @@
 
 namespace enxame {
   void placeTurret(oly::app::Res<TileMap> map, oly::app::Res<const Camera> camera, oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Commands commands) {
-    if (!actionMap->button(actions::place).pressed) {
+    if (!actionMap->button(game::actions::place).pressed) {
       return;
     }
 
-    const oly::input::PointerState pointer = actionMap->pointer(actions::cursor);
+    const oly::input::PointerState pointer = actionMap->pointer(game::actions::cursor);
 
     if (!pointer.valid) {
       return;
@@ -20,14 +20,14 @@ namespace enxame {
     const TilePosition tile = map->tileAt(worldX, worldY);
 
     if (map->block(tile)) {
-      commands.spawn(Position{map->centerX(tile), map->centerY(tile)}, Turret{0.0f});
+      commands.spawn(oly::essentials2d::Position{map->centerX(tile), map->centerY(tile)}, game::Turret{0.0f});
     }
   }
 
-  void fireTurrets(oly::app::Query<Turret, const Position> turrets, oly::app::Res<const SpatialHash> hash, oly::app::Res<const CombatParameters> combat, oly::app::Commands commands, const oly::app::StepInfo& step) {
+  void fireTurrets(oly::app::Query<game::Turret, const oly::essentials2d::Position> turrets, oly::app::Res<const SpatialHash> hash, oly::app::Res<const CombatParameters> combat, oly::app::Commands commands, const oly::app::StepInfo& step) {
     const float deltaTime = step.fixedDeltaTime;
 
-    turrets.each([&](Turret& turret, const Position& position) {
+    turrets.each([&](game::Turret& turret, const oly::essentials2d::Position& position) {
       turret.reload -= deltaTime;
 
       if (turret.reload > 0.0f) {
@@ -60,16 +60,16 @@ namespace enxame {
       const float directionX = distance == 0.0f ? 1.0f : (targetX - position.x) / distance;
       const float directionY = distance == 0.0f ? 0.0f : (targetY - position.y) / distance;
 
-      commands.spawn(Position{position.x, position.y}, Projectile{directionX * combat->projectileSpeed, directionY * combat->projectileSpeed, combat->projectileLife});
+      commands.spawn(oly::essentials2d::Position{position.x, position.y}, game::Projectile{directionX * combat->projectileSpeed, directionY * combat->projectileSpeed, combat->projectileLife});
       turret.reload = combat->reloadSeconds;
     });
   }
 
-  void moveProjectiles(oly::app::Query<Position, Projectile> projectiles, oly::app::Res<const SpatialHash> hash, oly::app::Res<const CombatParameters> combat, oly::app::Res<HitEnemies> hitEnemies, oly::app::Commands commands, const oly::app::StepInfo& step) {
+  void moveProjectiles(oly::app::Query<oly::essentials2d::Position, game::Projectile> projectiles, oly::app::Res<const SpatialHash> hash, oly::app::Res<const CombatParameters> combat, oly::app::Res<HitEnemies> hitEnemies, oly::app::Commands commands, const oly::app::StepInfo& step) {
     const float deltaTime = step.fixedDeltaTime;
     hitEnemies->entities.clear();
 
-    projectiles.each([&](oly::ecs::Entity projectileEntity, Position& position, Projectile& projectile) {
+    projectiles.each([&](oly::ecs::Entity projectileEntity, oly::essentials2d::Position& position, game::Projectile& projectile) {
       position.x += projectile.velocityX * deltaTime;
       position.y += projectile.velocityY * deltaTime;
       oly::ecs::Entity victim = oly::ecs::NullEntity;

@@ -37,12 +37,12 @@ namespace enxame {
     }
   }
 
-  void rebuildSpatialHash(oly::app::Query<const Position, oly::ecs::With<Enemy>> enemies, oly::app::Res<SpatialHash> hash, oly::app::Res<GatheredEnemies> gathered) {
+  void rebuildSpatialHash(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Res<SpatialHash> hash, oly::app::Res<GatheredEnemies> gathered) {
     gathered->entities.clear();
     gathered->xs.clear();
     gathered->ys.clear();
 
-    enemies.each([&](oly::ecs::Entity entity, const Position& position) {
+    enemies.each([&](oly::ecs::Entity entity, const oly::essentials2d::Position& position) {
       gathered->entities.push_back(entity);
       gathered->xs.push_back(position.x);
       gathered->ys.push_back(position.y);
@@ -51,13 +51,13 @@ namespace enxame {
     hash->rebuild(gathered->entities, gathered->xs, gathered->ys);
   }
 
-  void moveHorde(oly::app::Query<Position, oly::ecs::With<Enemy>> enemies, oly::app::Res<const SpatialHash> hash, oly::app::Res<const FlowField> flowField, oly::app::Res<const TileMap> map, oly::app::Res<const HordeParameters> horde, oly::app::Res<Random> random, const oly::app::StepInfo& step) {
+  void moveHorde(oly::app::Query<oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Res<const SpatialHash> hash, oly::app::Res<const FlowField> flowField, oly::app::Res<const TileMap> map, oly::app::Res<const HordeParameters> horde, oly::app::Res<Random> random, const oly::app::StepInfo& step) {
     const float deltaTime = step.fixedDeltaTime;
     const TilePosition baseTile = map->base();
     const float baseX = map->centerX(baseTile);
     const float baseY = map->centerY(baseTile);
 
-    enemies.each([&](Position& position) {
+    enemies.each([&](oly::essentials2d::Position& position) {
       const float toBaseX = baseX - position.x;
       const float toBaseY = baseY - position.y;
 

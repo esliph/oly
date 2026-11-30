@@ -30,6 +30,8 @@ namespace oly::<plugin> {
 }
 ```
 
+The types, actions and states that the plugin's `.oly` file declares are in the same namespace, as `oly::<plugin>::<Name>`, and the plugin's generated header includes no `using` for them ([Schema in C++](schema.md#the-five-kinds-of-entries)). A game writes the namespace at each use: `oly::essentials2d::Position`.
+
 ## Install and reach
 
 ### `Engine::installPlugin`

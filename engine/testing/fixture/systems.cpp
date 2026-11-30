@@ -25,14 +25,14 @@ namespace {
 
   void appendDigitTask(oly::app::TaskContext& context) {
     const AppendDigit& payload = context.payload<AppendDigit>();
-    Trace& trace = context.get<Trace>(payload.target);
+    game::Trace& trace = context.get<game::Trace>(payload.target);
     trace.value = trace.value * 10 + payload.digit;
   }
 }
 
 extern "C" {
 OLY_API void fixtureMove(OlyWorld* world, float deltaTime) {
-  oly::capi::worldOf(world).query<Position, const Velocity>().each([deltaTime](Position& position, const Velocity& velocity) {
+  oly::capi::worldOf(world).query<game::Position, const game::Velocity>().each([deltaTime](game::Position& position, const game::Velocity& velocity) {
     position.x += velocity.x * deltaTime;
     position.y += velocity.y * deltaTime;
   });
@@ -40,7 +40,7 @@ OLY_API void fixtureMove(OlyWorld* world, float deltaTime) {
 
 OLY_API double fixtureSumPositionX(OlyWorld* world) {
   double sum = 0;
-  oly::capi::worldOf(world).query<const Position>().each([&sum](const Position& position) { sum += position.x; });
+  oly::capi::worldOf(world).query<const game::Position>().each([&sum](const game::Position& position) { sum += position.x; });
 
   return sum;
 }
@@ -68,7 +68,7 @@ OLY_API double fixtureTakePingSum() {
 }
 
 OLY_API double fixtureMixedChecksum(OlyWorld* world, uint32_t index, uint32_t generation) {
-  const Mixed& mixed = oly::capi::worldOf(world).get<Mixed>(oly::ecs::Entity{index, generation});
+  const game::Mixed& mixed = oly::capi::worldOf(world).get<game::Mixed>(oly::ecs::Entity{index, generation});
 
   return mixed.a + mixed.b + mixed.c + mixed.owner.index + mixed.owner.generation;
 }
@@ -78,9 +78,9 @@ void noop() {}
 
 OLY_SYSTEM(noop);
 
-void move(oly::app::Query<Position, const Velocity> bodies, const oly::app::StepInfo& step) {
+void move(oly::app::Query<game::Position, const game::Velocity> bodies, const oly::app::StepInfo& step) {
   const float deltaTime = step.fixedDeltaTime;
-  bodies.each([deltaTime](Position& position, const Velocity& velocity) {
+  bodies.each([deltaTime](game::Position& position, const game::Velocity& velocity) {
     position.x += velocity.x * deltaTime;
     position.y += velocity.y * deltaTime;
   });
@@ -89,15 +89,15 @@ void move(oly::app::Query<Position, const Velocity> bodies, const oly::app::Step
 OLY_SYSTEM(move);
 
 void countFirePresses(oly::app::Res<const oly::input::ActionMap> actionMap) {
-  if (actionMap->button(actions::fire).pressed) {
+  if (actionMap->button(game::actions::fire).pressed) {
     ++fixtureFirePressCount;
   }
 }
 
 OLY_SYSTEM(countFirePresses);
 
-void appendNine(oly::app::Query<Trace> traces) {
-  traces.each([](Trace& trace) { trace.value = trace.value * 10 + 9; });
+void appendNine(oly::app::Query<game::Trace> traces) {
+  traces.each([](game::Trace& trace) { trace.value = trace.value * 10 + 9; });
 }
 
 OLY_SYSTEM(appendNine);
@@ -105,33 +105,33 @@ OLY_SYSTEM(appendNine);
 // Large enough for the WASM heap to grow before the next TS system.
 void spawnBatch(oly::app::Commands commands) {
   for (uint32_t count = 0; count < 400000; ++count) {
-    commands.spawn(Position{1, 0});
+    commands.spawn(game::Position{1, 0});
   }
 }
 
 OLY_SYSTEM(spawnBatch);
 
-OLY_HANDLER(appendNineOnPing, Ping) {
-  for (const Ping& ping : events) {
-    Trace& trace = context.get<Trace>(ping.target);
+OLY_HANDLER(appendNineOnPing, game::Ping) {
+  for (const game::Ping& ping : events) {
+    game::Trace& trace = context.get<game::Trace>(ping.target);
     trace.value = trace.value * 10 + 9;
   }
 }
 
-OLY_HANDLER(sumPing, Ping) {
-  for (const Ping& ping : events) {
+OLY_HANDLER(sumPing, game::Ping) {
+  for (const game::Ping& ping : events) {
     fixturePingSum += ping.value;
   }
 }
 
-void emitPings(oly::app::Events<Ping> pings) {
+void emitPings(oly::app::Events<game::Ping> pings) {
   for (uint32_t count = 0; count < fixturePingCount; ++count) {
-    pings.emit(Ping{oly::ecs::NullEntity, 1});
+    pings.emit(game::Ping{oly::ecs::NullEntity, 1});
   }
 }
 
 OLY_SYSTEM(emitPings);
 
 OLY_STATE_HOOK(appendEight) {
-  context.query<Trace>().each([](Trace& trace) { trace.value = trace.value * 10 + 8; });
+  context.query<game::Trace>().each([](game::Trace& trace) { trace.value = trace.value * 10 + 8; });
 }

@@ -42,6 +42,26 @@ word        = ( letter | digit | "_" ) { letter | digit | "_" } ;
 The names become C++ identifiers, hence the reserved-word rule. A target language may add its own restrictions in its
 emitter; the language core knows none.
 
+## Namespaces and qualified names
+
+One file is one namespace: the plugin's name for a plugin's file, `game` for the game's. Every declaration has the
+qualified name `<namespace>::<Name>` (`game::Turret`, `essentials2d::Position`; an engine plugin's has no `oly::`), so
+the same name may be declared in two namespaces. The no-repeated-name rule applies inside one file, across kinds: a
+component and an event named alike in one file are refused.
+
+| Reserved | Where |
+|---|---|
+| `game`, `app` and `oly` | a plugin's name |
+| `Plugin` | a type name, in every namespace: a plugin's namespace holds its `Plugin` class |
+
+A plugin's name is `[a-z][a-z0-9_]*`.
+
+## Stable ids
+
+Every declaration has a 64-bit stable id: the FNV-1a of the bytes of its qualified name (`core::stableIdOf`). A
+qualified name whose id is `0`, or that shares its id with another qualified name, is refused, and the error names both
+declarations.
+
 ## Order
 
 Each group keeps its declaration order, and that order is its id order: `ComponentId` for components and tags (one

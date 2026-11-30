@@ -1,4 +1,4 @@
-oly_add_module(NAME schema)
+oly_add_module(NAME schema DEPENDS core)
 
 add_executable(oly-schema tool/main.cpp)
 target_link_libraries(oly-schema PRIVATE oly::schema)

@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "oly/core/stable_id.hpp"
 #include "oly/schema/schema.hpp"
 
 namespace {
@@ -41,6 +42,14 @@ namespace {
 
     return {stem.substr(stem.find('-') + 1), file.filename().string(), readText(file)};
   }
+
+  oly::core::StableId everyNameHashesTo42(std::string_view) {
+    return 42;
+  }
+
+  oly::core::StableId everyNameHashesToZero(std::string_view) {
+    return 0;
+  }
 }
 
 TEST_CASE("plugin declarations come first: ComponentId order, event order") {
@@ -48,14 +57,16 @@ TEST_CASE("plugin declarations come first: ComponentId order, event order") {
 
   REQUIRE(schema.types.size() == 2);
   CHECK(schema.types[0].name == "Counter");
-  CHECK(schema.types[0].origin == "counting");
+  CHECK(schema.types[0].namespaceName == "counting");
   CHECK(schema.types[1].name == "Position");
-  CHECK(schema.types[1].origin.empty());
+  CHECK(schema.types[1].namespaceName == "game");
   REQUIRE(schema.events.size() == 2);
   CHECK(schema.events[0].name == "Counted");
-  CHECK(schema.events[0].origin == "counting");
+  CHECK(schema.events[0].namespaceName == "counting");
   CHECK(schema.events[1].name == "Hit");
-  CHECK(schema.plugins == std::vector<std::string>{"counting"});
+  REQUIRE(schema.plugins.size() == 1);
+  CHECK(schema.plugins[0].name == "counting");
+  CHECK_FALSE(schema.plugins[0].engine);
   CHECK(schema.fileName == "game.oly");
 }
 
@@ -80,8 +91,63 @@ TEST_CASE("the hash changes when a plugin is added") {
   CHECK(withPlugin.hash != withoutPlugin.hash);
 }
 
-TEST_CASE("a name repeated across files names both locations") {
-  CHECK_THROWS_WITH_AS(oly::schema::mergeSchemas({&counting, 1}, "component Counter { value: u32 }\n", "game.oly"), "game.oly:1:11: repeated name \"Counter\"; first declared at counting.oly:1:11", oly::schema::SchemaError);
+TEST_CASE("a game type's qualified name is game::<Name>, a plugin type's <plugin>::<Name>, with no oly:: for an engine plugin") {
+  const oly::schema::PluginSource engineCounting{"counting", "counting.oly", "component Counter { value: u32 }\n", true};
+
+  const oly::schema::Schema schema = oly::schema::mergeSchemas({&engineCounting, 1}, "component Position { x: f32 }\n", "game.oly");
+
+  CHECK(oly::schema::qualifiedName(schema.types[0].namespaceName, schema.types[0].name) == "counting::Counter");
+  CHECK(oly::schema::qualifiedName(schema.types[1].namespaceName, schema.types[1].name) == "game::Position");
+  REQUIRE(schema.plugins.size() == 1);
+  CHECK(schema.plugins[0].engine);
+}
+
+TEST_CASE("the same name in a plugin and in the game merges") {
+  CHECK_NOTHROW(oly::schema::mergeSchemas({&counting, 1}, "component Counter { value: u32 }\n", "game.oly"));
+}
+
+TEST_CASE("stable ids equal core::stableIdOf of the qualified name") {
+  const oly::schema::Schema schema = oly::schema::mergeSchemas({&counting, 1}, gameSource, "game.oly");
+
+  CHECK(schema.types[0].stableId == oly::core::stableIdOf("counting::Counter"));
+  CHECK(schema.types[1].stableId == oly::core::stableIdOf("game::Position"));
+  CHECK(schema.events[1].stableId == oly::core::stableIdOf("game::Hit"));
+  CHECK(schema.actions[0].stableId == oly::core::stableIdOf("game::jump"));
+  CHECK(schema.states[0].stableId == oly::core::stableIdOf("game::menu"));
+}
+
+TEST_CASE("two qualified names with one stable id are refused, naming both") {
+  const oly::schema::Schema schema = oly::schema::mergeSchemas({&counting, 1}, gameSource, "game.oly");
+
+  CHECK_THROWS_WITH_AS(oly::schema::checkStableIds(schema, &everyNameHashesTo42), "game.oly:1:1: \"counting::Counter\" and \"game::Position\" share the stable id 0x2a", oly::schema::SchemaError);
+}
+
+TEST_CASE("a name whose stable id is 0 is refused") {
+  const oly::schema::Schema schema = oly::schema::mergeSchemas({&counting, 1}, gameSource, "game.oly");
+
+  CHECK_THROWS_WITH_AS(oly::schema::checkStableIds(schema, &everyNameHashesToZero), "game.oly:1:1: \"counting::Counter\" has the stable id 0, which means no id", oly::schema::SchemaError);
+}
+
+TEST_CASE("a plugin named game, app or oly is refused") {
+  for (const char* reserved : {"game", "app", "oly"}) {
+    const oly::schema::PluginSource plugin{reserved, "reserved.oly", "tag Marker\n"};
+
+    CHECK_THROWS_AS(oly::schema::mergeSchemas({&plugin, 1}, "tag Player\n", "game.oly"), oly::schema::SchemaError);
+  }
+}
+
+TEST_CASE("a plugin name outside [a-z][a-z0-9_]* is refused") {
+  for (const char* name : {"Counting", "1counting", "count-ing", ""}) {
+    const oly::schema::PluginSource plugin{name, "bad.oly", "tag Marker\n"};
+
+    CHECK_THROWS_AS(oly::schema::mergeSchemas({&plugin, 1}, "tag Player\n", "game.oly"), oly::schema::SchemaError);
+  }
+}
+
+TEST_CASE("two plugins with one name are refused") {
+  const std::vector<oly::schema::PluginSource> plugins{counting, counting};
+
+  CHECK_THROWS_AS(oly::schema::mergeSchemas(plugins, "tag Player\n", "game.oly"), oly::schema::SchemaError);
 }
 
 TEST_CASE("an action in a plugin file is an error") {

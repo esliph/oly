@@ -84,6 +84,10 @@ namespace oly::schema {
         throw SchemaError(schema.fileName, declaration.location, "invalid type name \"" + *declaration.name + "\": use PascalCase ([A-Z][A-Za-z0-9]*)");
       }
 
+      if (isType && *declaration.name == "Plugin") {
+        throw SchemaError(schema.fileName, declaration.location, "\"Plugin\" is reserved: a namespace holds its plugin's class");
+      }
+
       if (!isType && !isCamelCase(*declaration.name)) {
         const std::string_view what = declaration.kind == DeclarationKind::Action ? "action" : "state";
         throw SchemaError(schema.fileName, declaration.location, camelCaseMessage(what, *declaration.name) + ": use camelCase ([a-z][A-Za-z0-9]*) and avoid C++ reserved words");
@@ -145,15 +149,5 @@ namespace oly::schema {
       const std::string_view what = declaration.kind == DeclarationKind::Action ? "action" : "state";
       throw SchemaError(schema.fileName, declaration.location, "a plugin declares only components, tags and events; " + std::string(what) + " \"" + *declaration.name + "\" is not allowed");
     }
-  }
-
-  std::vector<DeclaredName> namesInSourceOrder(const Schema& schema) {
-    std::vector<DeclaredName> names;
-
-    for (const Declaration& declaration : inSourceOrder(schema)) {
-      names.push_back({*declaration.name, declaration.location});
-    }
-
-    return names;
   }
 }

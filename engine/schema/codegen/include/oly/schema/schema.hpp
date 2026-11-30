@@ -8,6 +8,8 @@
 #include <string_view>
 #include <vector>
 
+#include "oly/core/stable_id.hpp"
+
 namespace oly::schema {
   enum class ScalarType : uint8_t { F32,
                                     F64,
@@ -45,26 +47,37 @@ namespace oly::schema {
     uint32_t alignment = 1;
   };
 
-  // A component, a tag (no fields) or an event. `location` is the name's. `origin` names the plugin whose file declares
-  // the type, empty for the game's own types: the plugin's header defines it, the game's header does not.
+  // A component, a tag (no fields) or an event. `location` is the name's. `namespaceName` is the plugin's name, or "game"
+  // for the game's own file: the plugin's header defines the plugin's types, the game's header the game's.
   struct Type {
     TypeKind kind = TypeKind::Component;
     std::string name{};
     std::vector<Field> fields{};
     Layout layout{};
     SourceLocation location{};
-    std::string origin{};
+    std::string namespaceName{};
+    core::StableId stableId = core::NoStableId;
   };
 
   struct Action {
     std::string name{};
     ActionKind kind = ActionKind::Button;
     SourceLocation location{};
+    std::string namespaceName{};
+    core::StableId stableId = core::NoStableId;
   };
 
   struct State {
     std::string name{};
     SourceLocation location{};
+    std::string namespaceName{};
+    core::StableId stableId = core::NoStableId;
+  };
+
+  // A plugin whose file a merged schema merged. An engine plugin lives in oly::<name>, a public one in <name>.
+  struct PluginInfo {
+    std::string name;
+    bool engine;
   };
 
   // Each group in declaration order, which is its id order: the ComponentId order for `types`, the dispatch order for
@@ -76,7 +89,7 @@ namespace oly::schema {
     std::vector<Type> events{};
     std::vector<Action> actions{};
     std::vector<State> states{};
-    std::vector<std::string> plugins{};
+    std::vector<PluginInfo> plugins{};
     uint32_t hash = 0;
   };
 
@@ -85,7 +98,10 @@ namespace oly::schema {
     std::string name;
     std::string fileName;
     std::string source;
+    bool engine = false;
   };
+
+  inline constexpr std::string_view GameNamespace = "game";
 
   inline constexpr std::size_t MaxStates = 32;
 
@@ -99,13 +115,23 @@ namespace oly::schema {
   std::string_view scalarTypeName(ScalarType type);
   std::string_view actionKindName(ActionKind kind);
 
-  // Parses, validates, lays out and hashes a .oly source. `fileName` prefixes the errors and is kept in the Schema.
-  // Throws SchemaError at the first error.
-  Schema parseSchema(std::string_view source, std::string_view fileName);
+  // "<namespace>::<name>": the identity of a declaration, whose 64-bit FNV-1a is its stable id.
+  std::string qualifiedName(std::string_view namespaceName, std::string_view name);
+
+  // The C++ namespace of a plugin's types: oly::<name> for an engine plugin, <name> for a public one.
+  std::string cppNamespace(const PluginInfo& plugin);
+
+  // Parses, validates, lays out and hashes a .oly source of `namespaceName`, and gives each declaration its stable id.
+  // `fileName` prefixes the errors and is kept in the Schema. Throws SchemaError at the first error.
+  Schema parseSchema(std::string_view source, std::string_view fileName, std::string_view namespaceName = GameNamespace);
+
+  // `hash` is the function that gives a qualified name its stable id (core::stableIdOf). Throws SchemaError naming both
+  // declarations when two qualified names get one stable id, and naming the declaration whose id is NoStableId.
+  void checkStableIds(const Schema& schema, core::StableId (*hash)(std::string_view));
 
   // Parses each plugin file and the game's, then merges them: the plugins in the given order (the install order), then
   // the game. The hash covers the merged set; with no plugins the result equals parseSchema. Throws SchemaError at the
-  // first error of any file, when a plugin file declares an action or a state, and when a name repeats across files
-  // (the message names both locations).
+  // first error of any file, when a plugin file declares an action or a state, when a plugin is named game, app or oly
+  // or twice, and when two qualified names share a stable id.
   Schema mergeSchemas(std::span<const PluginSource> plugins, std::string_view gameSource, std::string_view gameFileName);
 }

@@ -33,46 +33,46 @@ namespace {
 
   void parentDead() {
     Fixture fixture;
-    const Entity parent = fixture.world.spawn(Position{0, 0});
+    const Entity parent = fixture.world.spawn(oly::essentials2d::Position{0, 0});
     fixture.world.destroy(parent);
 
-    fixture.world.spawn(Position{0, 0}, Parent{parent});
+    fixture.world.spawn(oly::essentials2d::Position{0, 0}, oly::essentials2d::Parent{parent});
   }
 
   void parentSelf() {
     Fixture fixture;
-    const Entity entity = fixture.world.spawn(Position{0, 0});
+    const Entity entity = fixture.world.spawn(oly::essentials2d::Position{0, 0});
 
-    fixture.world.add(entity, Parent{entity});
+    fixture.world.add(entity, oly::essentials2d::Parent{entity});
   }
 
   void parentCycle() {
     Fixture fixture;
-    const Entity grandparent = fixture.world.spawn(Position{0, 0});
-    const Entity parent = fixture.world.spawn(Position{0, 0}, Parent{grandparent});
+    const Entity grandparent = fixture.world.spawn(oly::essentials2d::Position{0, 0});
+    const Entity parent = fixture.world.spawn(oly::essentials2d::Position{0, 0}, oly::essentials2d::Parent{grandparent});
 
-    fixture.world.add(grandparent, Parent{parent});
+    fixture.world.add(grandparent, oly::essentials2d::Parent{parent});
   }
 
   void parentDestroyedInSameBuffer() {
     Fixture fixture;
-    const Entity parent = fixture.world.spawn(Position{0, 0});
-    const Entity child = fixture.world.spawn(Position{0, 0});
+    const Entity parent = fixture.world.spawn(oly::essentials2d::Position{0, 0});
+    const Entity child = fixture.world.spawn(oly::essentials2d::Position{0, 0});
     oly::ecs::CommandBuffer commands = fixture.world.commands();
 
-    commands.add(child, Parent{parent});
+    commands.add(child, oly::essentials2d::Parent{parent});
     commands.destroy(parent);
     fixture.world.flush(commands);
   }
 
   void parentDestroyedBeforeInSameBuffer() {
     Fixture fixture;
-    const Entity parent = fixture.world.spawn(Position{0, 0});
-    const Entity child = fixture.world.spawn(Position{0, 0});
+    const Entity parent = fixture.world.spawn(oly::essentials2d::Position{0, 0});
+    const Entity child = fixture.world.spawn(oly::essentials2d::Position{0, 0});
     oly::ecs::CommandBuffer commands = fixture.world.commands();
 
     commands.destroy(parent);
-    commands.add(child, Parent{parent});
+    commands.add(child, oly::essentials2d::Parent{parent});
     fixture.world.flush(commands);
   }
 
@@ -89,8 +89,8 @@ namespace {
     {
       oly::app::Engine first(world);
       first.installPlugin<oly::essentials2d::Plugin>();
-      const Entity parent = world.spawn(Position{0, 0});
-      world.spawn(Position{1, 0}, Parent{parent});
+      const Entity parent = world.spawn(oly::essentials2d::Position{0, 0});
+      world.spawn(oly::essentials2d::Position{1, 0}, oly::essentials2d::Parent{parent});
     }
 
     oly::app::Engine second(world);

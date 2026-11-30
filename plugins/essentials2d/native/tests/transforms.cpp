@@ -19,8 +19,8 @@ using oly::ecs::Entity;
 namespace {
   constexpr float HalfTurn = std::numbers::pi_v<float> / 2;
 
-  void moveRightByOne(Query<Position> positions) {
-    positions.each([](Position& position) { position.x += 1; });
+  void moveRightByOne(Query<oly::essentials2d::Position> positions) {
+    positions.each([](oly::essentials2d::Position& position) { position.x += 1; });
   }
 
   struct Probe {
@@ -29,7 +29,7 @@ namespace {
     bool moved = false;
   };
 
-  void readWorldThenMove(Res<Probe> probe, Lookup<const WorldTransform> worlds, Lookup<Position> positions) {
+  void readWorldThenMove(Res<Probe> probe, Lookup<const oly::essentials2d::WorldTransform> worlds, Lookup<oly::essentials2d::Position> positions) {
     probe->worldXSeen = worlds.get(probe->entity).x;
 
     if (!probe->moved) {
@@ -46,13 +46,13 @@ namespace {
 
   void spawnChildOfParent(Res<Spawner> spawner, Commands commands) {
     if (!spawner->spawned) {
-      spawner->child = commands.spawn(Position{1, 0}, Parent{spawner->parent});
+      spawner->child = commands.spawn(oly::essentials2d::Position{1, 0}, oly::essentials2d::Parent{spawner->parent});
       spawner->spawned = true;
     }
   }
 
-  void readSpawnedChild(Res<const Spawner> spawner, Lookup<const WorldTransform> worlds) {
-    const WorldTransform& world = worlds.get(spawner->child);
+  void readSpawnedChild(Res<const Spawner> spawner, Lookup<const oly::essentials2d::WorldTransform> worlds) {
+    const oly::essentials2d::WorldTransform& world = worlds.get(spawner->child);
     CHECK(world.x == doctest::Approx(11));
     CHECK(world.y == doctest::Approx(5));
   }
@@ -62,28 +62,28 @@ TEST_CASE("an entity with Position gets WorldTransform in the same spawn") {
   Fixture fixture;
   const uint32_t archetypesBefore = oly::ecs::archetypeCount(fixture.world);
 
-  const Entity entity = fixture.world.spawn(Position{3, 4});
+  const Entity entity = fixture.world.spawn(oly::essentials2d::Position{3, 4});
 
-  CHECK(fixture.world.has<WorldTransform>(entity));
+  CHECK(fixture.world.has<oly::essentials2d::WorldTransform>(entity));
   CHECK(oly::ecs::archetypeCount(fixture.world) == archetypesBefore + 1);
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("a root's WorldTransform copies its locals, with identity rotation and unit scale when missing") {
   Fixture fixture;
-  const Entity plain = fixture.world.spawn(Position{3, 4});
-  const Entity full = fixture.world.spawn(Position{1, 2}, Rotation{0.5f}, Scale{2, 3});
+  const Entity plain = fixture.world.spawn(oly::essentials2d::Position{3, 4});
+  const Entity full = fixture.world.spawn(oly::essentials2d::Position{1, 2}, oly::essentials2d::Rotation{0.5f}, oly::essentials2d::Scale{2, 3});
 
   fixture.step();
 
-  const WorldTransform& plainWorld = fixture.world.get<WorldTransform>(plain);
+  const oly::essentials2d::WorldTransform& plainWorld = fixture.world.get<oly::essentials2d::WorldTransform>(plain);
   CHECK(plainWorld.x == doctest::Approx(3));
   CHECK(plainWorld.y == doctest::Approx(4));
   CHECK(plainWorld.angle == doctest::Approx(0));
   CHECK(plainWorld.scaleX == doctest::Approx(1));
   CHECK(plainWorld.scaleY == doctest::Approx(1));
 
-  const WorldTransform& fullWorld = fixture.world.get<WorldTransform>(full);
+  const oly::essentials2d::WorldTransform& fullWorld = fixture.world.get<oly::essentials2d::WorldTransform>(full);
   CHECK(fullWorld.x == doctest::Approx(1));
   CHECK(fullWorld.y == doctest::Approx(2));
   CHECK(fullWorld.angle == doctest::Approx(0.5));
@@ -94,12 +94,12 @@ TEST_CASE("a root's WorldTransform copies its locals, with identity rotation and
 
 TEST_CASE("a child's WorldTransform composes translate-rotate-scale") {
   Fixture fixture;
-  const Entity parent = fixture.world.spawn(Position{10, 0}, Rotation{HalfTurn}, Scale{2, 2});
-  const Entity child = fixture.world.spawn(Position{1, 0}, Rotation{0.5f}, Scale{3, 1}, Parent{parent});
+  const Entity parent = fixture.world.spawn(oly::essentials2d::Position{10, 0}, oly::essentials2d::Rotation{HalfTurn}, oly::essentials2d::Scale{2, 2});
+  const Entity child = fixture.world.spawn(oly::essentials2d::Position{1, 0}, oly::essentials2d::Rotation{0.5f}, oly::essentials2d::Scale{3, 1}, oly::essentials2d::Parent{parent});
 
   fixture.step();
 
-  const WorldTransform& world = fixture.world.get<WorldTransform>(child);
+  const oly::essentials2d::WorldTransform& world = fixture.world.get<oly::essentials2d::WorldTransform>(child);
   CHECK(world.x == doctest::Approx(10));
   CHECK(world.y == doctest::Approx(2));
   CHECK(world.angle == doctest::Approx(HalfTurn + 0.5f));
@@ -112,7 +112,7 @@ TEST_CASE("a system of Update and a reader of UpdateAfter see the propagated Wor
   Fixture fixture;
   fixture.engine.addSystem<&moveRightByOne>(Update{}, "moveRight");
   Probe& probe = fixture.world.insertResource(Probe{});
-  probe.entity = fixture.world.spawn(Position{0, 0});
+  probe.entity = fixture.world.spawn(oly::essentials2d::Position{0, 0});
   probe.moved = true;
   fixture.engine.addSystem<&readWorldThenMove>(UpdateAfter{}, "read");
 
@@ -135,22 +135,22 @@ TEST_CASE("the propagation phase runs after Update and before UpdateAfter") {
 TEST_CASE("a Position change in updateAfter reaches WorldTransform in the next step") {
   Fixture fixture;
   Probe& probe = fixture.world.insertResource(Probe{});
-  probe.entity = fixture.world.spawn(Position{1, 0});
+  probe.entity = fixture.world.spawn(oly::essentials2d::Position{1, 0});
   fixture.engine.addSystem<&readWorldThenMove>(UpdateAfter{}, "readAndMove");
 
   fixture.step();
   CHECK(probe.worldXSeen == doctest::Approx(1));
-  CHECK(fixture.world.get<WorldTransform>(probe.entity).x == doctest::Approx(1));
+  CHECK(fixture.world.get<oly::essentials2d::WorldTransform>(probe.entity).x == doctest::Approx(1));
 
   fixture.step();
-  CHECK(fixture.world.get<WorldTransform>(probe.entity).x == doctest::Approx(7));
+  CHECK(fixture.world.get<oly::essentials2d::WorldTransform>(probe.entity).x == doctest::Approx(7));
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("a child spawned by a CommandBuffer during update has its WorldTransform in updateAfter") {
   Fixture fixture;
   Spawner& spawner = fixture.world.insertResource(Spawner{});
-  spawner.parent = fixture.world.spawn(Position{10, 5});
+  spawner.parent = fixture.world.spawn(oly::essentials2d::Position{10, 5});
   fixture.engine.addSystem<&spawnChildOfParent>(Update{}, "spawnChild");
   fixture.engine.addSystem<&readSpawnedChild>(UpdateAfter{}, "read");
 
@@ -165,11 +165,11 @@ TEST_CASE("a child spawned by a CommandBuffer during update has its WorldTransfo
 TEST_CASE("a parent without Position counts as the identity") {
   Fixture fixture;
   const Entity group = fixture.world.spawn();
-  const Entity child = fixture.world.spawn(Position{4, 5}, Rotation{0.25f}, Scale{2, 2}, Parent{group});
+  const Entity child = fixture.world.spawn(oly::essentials2d::Position{4, 5}, oly::essentials2d::Rotation{0.25f}, oly::essentials2d::Scale{2, 2}, oly::essentials2d::Parent{group});
 
   fixture.step();
 
-  const WorldTransform& world = fixture.world.get<WorldTransform>(child);
+  const oly::essentials2d::WorldTransform& world = fixture.world.get<oly::essentials2d::WorldTransform>(child);
   CHECK(world.x == doctest::Approx(4));
   CHECK(world.y == doctest::Approx(5));
   CHECK(world.angle == doctest::Approx(0.25));
@@ -179,12 +179,12 @@ TEST_CASE("a parent without Position counts as the identity") {
 
 TEST_CASE("non-uniform scale under rotation keeps no shear") {
   Fixture fixture;
-  const Entity parent = fixture.world.spawn(Position{0, 0}, Rotation{HalfTurn}, Scale{4, 1});
-  const Entity child = fixture.world.spawn(Position{0, 0}, Scale{1, 2}, Parent{parent});
+  const Entity parent = fixture.world.spawn(oly::essentials2d::Position{0, 0}, oly::essentials2d::Rotation{HalfTurn}, oly::essentials2d::Scale{4, 1});
+  const Entity child = fixture.world.spawn(oly::essentials2d::Position{0, 0}, oly::essentials2d::Scale{1, 2}, oly::essentials2d::Parent{parent});
 
   fixture.step();
 
-  const WorldTransform& world = fixture.world.get<WorldTransform>(child);
+  const oly::essentials2d::WorldTransform& world = fixture.world.get<oly::essentials2d::WorldTransform>(child);
   CHECK(world.scaleX == doctest::Approx(4));
   CHECK(world.scaleY == doctest::Approx(2));
   CHECK(world.angle == doctest::Approx(HalfTurn));
@@ -193,8 +193,8 @@ TEST_CASE("non-uniform scale under rotation keeps no shear") {
 
 TEST_CASE("a child with WorldTransform and no Position is skipped by propagation") {
   Fixture fixture;
-  const Entity parent = fixture.world.spawn(Position{1, 2});
-  const Entity child = fixture.world.spawn(WorldTransform{}, Parent{parent});
+  const Entity parent = fixture.world.spawn(oly::essentials2d::Position{1, 2});
+  const Entity child = fixture.world.spawn(oly::essentials2d::WorldTransform{}, oly::essentials2d::Parent{parent});
 
   fixture.step();
 

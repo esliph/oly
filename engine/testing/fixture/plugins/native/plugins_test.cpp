@@ -17,8 +17,8 @@ using oly::app::Query;
 using oly::app::Update;
 
 namespace {
-  void addTenToCounters(Query<Counter> counters) {
-    counters.each([](Counter& counter) { counter.value += 10; });
+  void addTenToCounters(Query<oly::counting::Counter> counters) {
+    counters.each([](oly::counting::Counter& counter) { counter.value += 10; });
   }
 
   template <class First, class Second>
@@ -60,8 +60,8 @@ TEST_CASE("plugin events are declared before the game's") {
 
   oly::app::setUpGame(engine);
 
-  CHECK(engine.eventTypeOf(oly::app::eventKey<Counted>()) == 0);
-  CHECK(engine.eventTypeOf(oly::app::eventKey<Hit>()) == 1);
+  CHECK(engine.eventTypeOf(oly::app::eventKey<oly::counting::Counted>()) == 0);
+  CHECK(engine.eventTypeOf(oly::app::eventKey<game::Hit>()) == 1);
 }
 
 TEST_CASE("the dispatch order does not depend on the install order") {
@@ -78,13 +78,13 @@ TEST_CASE("the doubling system sees the step's counts") {
   Engine engine(world);
   oly::app::setUpGame(engine);
   engine.addSystem<&addTenToCounters>(Update{}, "addTen").before<oly::counting::Counting>();
-  const oly::ecs::Entity entity = world.spawn(Counter{0}, Doubled{0});
+  const oly::ecs::Entity entity = world.spawn(oly::counting::Counter{0}, oly::doubling::Doubled{0});
   engine.frame(0.0);
 
   engine.frame(1.0 / 60);
 
-  CHECK(world.get<Counter>(entity).value == 11);
-  CHECK(world.get<Doubled>(entity).value == 22);
+  CHECK(world.get<oly::counting::Counter>(entity).value == 11);
+  CHECK(world.get<oly::doubling::Doubled>(entity).value == 22);
 }
 
 TEST_CASE("the Engine times a plugin's systems like the game's") {

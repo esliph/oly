@@ -16,6 +16,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 
 ### Migration
 
+- Every `.oly` declaration is in the C++ namespace of its file (`game`, or `oly::<plugin>` for an engine plugin) and has a qualified name and a stable id ([Schema in C++](docs/reference/cpp/schema.md), [Namespaces and qualified names](engine/schema/format/README.md#namespaces-and-qualified-names)). Qualify each generated type at its use: `Turret` becomes `game::Turret`, `actions::place` becomes `game::actions::place`, `states::menu` becomes `game::states::menu`, `Position` becomes `oly::essentials2d::Position`. A plugin named `game`, `app` or `oly`, and a type named `Plugin`, are refused; the same name in two namespaces is no longer refused.
 - `ecs::TypeInfo::stableId` and `ecs::findComponentId(stableId)` identify a component by the stable id of its qualified name, and `core::stableIdOf`, `core::Identity` and `core::IdRegistry` are new ([Component identity](docs/reference/cpp/world-and-entities.md#component-identity)). A game keeps working without them.
 - `Engine::setTimingEnabled`, `systemTimings` and `flushTimings` record the time of each system and flush of the last step ([Time per system](docs/reference/cpp/engine-and-systems.md#time-per-system)). A game keeps working without them.
 - `World::insertResource`, `resource` and `tryResource` keep one object per type, owned by the `World` ([Resources](docs/reference/cpp/world-and-entities.md#resources)). A game keeps working without them.

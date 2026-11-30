@@ -13,7 +13,7 @@ int main() {
   oly::ecs::World world;
   oly::app::Engine engine(world);
   oly::app::setUpGame(engine);
-  world.spawn(Player{}, Position{1.0f, 2.0f});
+  world.spawn(game::Player{}, oly::essentials2d::Position{1.0f, 2.0f});
 
   std::puts("consumer ok");
   return 0;

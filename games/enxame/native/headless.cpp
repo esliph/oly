@@ -105,7 +105,7 @@ namespace enxame {
     size_t countOf(oly::ecs::World& world) {
       size_t count = 0;
 
-      world.query<const Position>(oly::ecs::With<Tag>{}).each([&](const Position&) {
+      world.query<const oly::essentials2d::Position>(oly::ecs::With<Tag>{}).each([&](const oly::essentials2d::Position&) {
         ++count;
       });
 
@@ -164,7 +164,7 @@ namespace enxame {
       char text[320];
 
       if (scenario == ScenarioId::S5) {
-        std::snprintf(text, sizeof(text), "{ \"worldHash\": \"%s\", \"enemiesLeft\": %zu, \"turrets\": %zu }", hash, countOf<Enemy>(world), countOf<Turret>(world));
+        std::snprintf(text, sizeof(text), "{ \"worldHash\": \"%s\", \"enemiesLeft\": %zu, \"turrets\": %zu }", hash, countOf<game::Enemy>(world), countOf<game::Turret>(world));
 
         return text;
       }
@@ -188,7 +188,7 @@ namespace enxame {
       if (scenario == ScenarioId::S6) {
         size_t visited = 0;
 
-        world.query<const Position>().each([&](const Position&) {
+        world.query<const oly::essentials2d::Position>().each([&](const oly::essentials2d::Position&) {
           ++visited;
         });
 

@@ -247,16 +247,26 @@ namespace oly::schema {
     };
   }
 
-  Schema parseSchema(std::string_view source, std::string_view fileName) {
+  Schema parseSchema(std::string_view source, std::string_view fileName, std::string_view namespaceName) {
     Schema schema = Parser(source, fileName).parse();
     validateSchema(schema);
 
-    for (Type& type : schema.types) {
-      type.layout = computeLayout(type.fields);
+    for (std::vector<Type>* group : {&schema.types, &schema.events}) {
+      for (Type& type : *group) {
+        type.layout = computeLayout(type.fields);
+        type.namespaceName = std::string(namespaceName);
+        type.stableId = core::stableIdOf(qualifiedName(namespaceName, type.name));
+      }
     }
 
-    for (Type& event : schema.events) {
-      event.layout = computeLayout(event.fields);
+    for (Action& action : schema.actions) {
+      action.namespaceName = std::string(namespaceName);
+      action.stableId = core::stableIdOf(qualifiedName(namespaceName, action.name));
+    }
+
+    for (State& state : schema.states) {
+      state.namespaceName = std::string(namespaceName);
+      state.stableId = core::stableIdOf(qualifiedName(namespaceName, state.name));
     }
 
     schema.hash = fnv1a32(canonicalForm(schema));

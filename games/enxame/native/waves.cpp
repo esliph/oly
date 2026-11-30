@@ -16,26 +16,26 @@ namespace enxame {
       for (uint32_t index = 0; index < clock.waveSize; ++index) {
         const float x = (random.nextFloat() - 0.5f) * side;
         const float y = (random.nextFloat() - 0.5f) * side;
-        const oly::ecs::Entity enemy = commands.spawn(Enemy{}, Position{x, y});
+        const oly::ecs::Entity enemy = commands.spawn(game::Enemy{}, oly::essentials2d::Position{x, y});
 
-        addModifierByChance<Armored>(commands, random, probability, enemy);
-        addModifierByChance<Swift>(commands, random, probability, enemy);
-        addModifierByChance<Regenerating>(commands, random, probability, enemy);
-        addModifierByChance<Shielded>(commands, random, probability, enemy);
-        addModifierByChance<Explosive>(commands, random, probability, enemy);
-        addModifierByChance<Splitting>(commands, random, probability, enemy);
-        addModifierByChance<Cloaked>(commands, random, probability, enemy);
-        addModifierByChance<Enraged>(commands, random, probability, enemy);
+        addModifierByChance<game::Armored>(commands, random, probability, enemy);
+        addModifierByChance<game::Swift>(commands, random, probability, enemy);
+        addModifierByChance<game::Regenerating>(commands, random, probability, enemy);
+        addModifierByChance<game::Shielded>(commands, random, probability, enemy);
+        addModifierByChance<game::Explosive>(commands, random, probability, enemy);
+        addModifierByChance<game::Splitting>(commands, random, probability, enemy);
+        addModifierByChance<game::Cloaked>(commands, random, probability, enemy);
+        addModifierByChance<game::Enraged>(commands, random, probability, enemy);
       }
     }
   }
 
   // The modifier tags have no behaviour: S8 only counts the archetypes they make.
-  void runWaves(oly::app::Query<const Position, oly::ecs::With<Enemy>> enemies, oly::app::Res<Random> random, oly::app::Res<WaveClock> clock, oly::app::Res<const WaveParameters> waves, oly::app::Commands commands) {
+  void runWaves(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Res<Random> random, oly::app::Res<WaveClock> clock, oly::app::Res<const WaveParameters> waves, oly::app::Commands commands) {
     if (clock->stepInWave == 0) {
       spawnWave(commands, *random, *clock, *waves);
     } else if (clock->stepInWave == waves->stepsPerWave - 1) {
-      enemies.each([&](oly::ecs::Entity entity, const Position&) {
+      enemies.each([&](oly::ecs::Entity entity, const oly::essentials2d::Position&) {
         commands.destroy(entity);
       });
       clock->wavesCompleted += 1;

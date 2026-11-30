@@ -1,0 +1,3 @@
+# expect: ok
+tag Player
+event Counted { value: u32 }

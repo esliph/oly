@@ -8,8 +8,8 @@
 
 namespace oly::doubling {
   namespace {
-    void writeDoubles(app::Query<const Counter, Doubled> counters) {
-      counters.each([](const Counter& counter, Doubled& doubled) { doubled.value = 2 * counter.value; });
+    void writeDoubles(app::Query<const counting::Counter, Doubled> counters) {
+      counters.each([](const counting::Counter& counter, Doubled& doubled) { doubled.value = 2 * counter.value; });
     }
   }
 

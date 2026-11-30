@@ -12,15 +12,18 @@
 
 namespace oly::schema {
   namespace {
-    constexpr std::string_view usage = "usage: oly-schema <file.oly> [--plugin <name>=<file.oly> ...] --emit <emitter>=<target> [--emit <emitter>=<target> ...]\n";
+    constexpr std::string_view usage = "usage: oly-schema [<game.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] --emit <emitter>=<target> [--emit <emitter>=<target> ...]\n";
 
-    // `--emit <name>=<target>` or `--plugin <name>=<file.oly>`.
+    // `--emit <name>=<target>`, `--plugin <name>=<file.oly>` or `--engine-plugin <name>=<file.oly>`.
     struct NamedValue {
       std::string name;
       std::string value;
+      bool engine = false;
     };
 
+    // `game` is empty without a game file. `plugins` keeps the order of the command line, which is the install order.
     struct Requests {
+      std::string game;
       std::vector<NamedValue> plugins;
       std::vector<NamedValue> emits;
     };
@@ -35,11 +38,18 @@ namespace oly::schema {
       return NamedValue{std::string(text.substr(0, separator)), std::string(text.substr(separator + 1))};
     }
 
-    // The order of the --plugin arguments is the install order.
+    // The first argument is the game file unless it is a flag. The order of the --plugin and --engine-plugin arguments is the
+    // install order.
     std::optional<Requests> parseRequests(std::span<const std::string_view> arguments) {
       Requests requests;
+      std::size_t first = 0;
 
-      for (std::size_t index = 1; index < arguments.size(); index += 2) {
+      if (!arguments[0].starts_with("--")) {
+        requests.game = std::string(arguments[0]);
+        first = 1;
+      }
+
+      for (std::size_t index = first; index < arguments.size(); index += 2) {
         if (index + 1 >= arguments.size()) {
           return std::nullopt;
         }
@@ -52,7 +62,8 @@ namespace oly::schema {
 
         if (arguments[index] == "--emit") {
           requests.emits.push_back(std::move(*request));
-        } else if (arguments[index] == "--plugin" && !request->value.empty()) {
+        } else if ((arguments[index] == "--plugin" || arguments[index] == "--engine-plugin") && !request->value.empty()) {
+          request->engine = arguments[index] == "--engine-plugin";
           requests.plugins.push_back(std::move(*request));
         } else {
           return std::nullopt;
@@ -136,8 +147,12 @@ namespace oly::schema {
       }
     }
 
-    const std::string input(arguments[0]);
-    const std::optional<std::string> text = readText(input);
+    const std::string& input = requests->game;
+    std::optional<std::string> text = std::string();
+
+    if (!input.empty()) {
+      text = readText(input);
+    }
 
     if (!text) {
       errors << "cannot read " << input << "\n";
@@ -154,7 +169,7 @@ namespace oly::schema {
         return 1;
       }
 
-      plugins.push_back({request.name, request.value, std::move(*pluginText)});
+      plugins.push_back({request.name, request.value, std::move(*pluginText), request.engine});
     }
 
     std::vector<EmittedFile> files;
