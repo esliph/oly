@@ -2,6 +2,8 @@ add_subdirectory(fixture/plugins/counting)
 add_subdirectory(fixture/plugins/doubling)
 add_subdirectory(fixture/plugins/kinematics)
 add_subdirectory(fixture/plugins/thruster)
+add_subdirectory(fixture/plugins/lights)
+add_subdirectory(fixture/plugins/bells)
 
 if(OLY_ENVIRONMENT STREQUAL "web")
   oly_add_engine_test_game(fixture_game
@@ -19,7 +21,10 @@ if(OLY_ENVIRONMENT STREQUAL "web")
 
   # The native-only fixtures are not built on web, but the boundary lint still reads their sources: register their owner.
   oly_register_target(OLY_GAMES namespaces_fixture_game ${CMAKE_CURRENT_SOURCE_DIR}/fixture/plugins/namespaces ecs app kinematics thruster)
+  oly_register_target(OLY_GAMES order_lights_first_game ${CMAKE_CURRENT_SOURCE_DIR}/fixture/plugins/order ecs app input lights bells)
+  oly_register_target(OLY_GAMES order_bells_first_game ${CMAKE_CURRENT_SOURCE_DIR}/fixture/plugins/order ecs app input lights bells)
 else()
   add_subdirectory(fixture/plugins/native)
   add_subdirectory(fixture/plugins/namespaces)
+  add_subdirectory(fixture/plugins/order)
 endif()

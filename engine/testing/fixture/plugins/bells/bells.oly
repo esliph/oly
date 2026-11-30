@@ -1,0 +1,3 @@
+machine bell { silent, ringing }
+
+action ring: button

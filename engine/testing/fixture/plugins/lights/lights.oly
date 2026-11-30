@@ -1,0 +1,3 @@
+machine light { off, on }
+
+action toggle: button
