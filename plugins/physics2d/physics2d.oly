@@ -1,0 +1,1 @@
+component Body { velocityX: f32, velocityY: f32 }

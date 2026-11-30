@@ -116,7 +116,7 @@ There is no target. What the perf review found and left as is: each child pays s
 
 ## physics2d
 
-`plugins/physics2d/` has only C++ and no schema. Its `Plugin` declares the `Physics` phase in the fixed step, after `Update` and before `essentials2d::Propagation`, and has no system in phase 1: the order is the same whichever plugin installs first. Taking over the game's integration and separation needs a velocity column, which is new work that the roadmap's rule 7 re-measures first.
+`plugins/physics2d/` declares the component `physics2d::Body { velocityX, velocityY }` and the `Physics` phase in the fixed step, after `Update` and before `essentials2d::Propagation`; the order is the same whichever plugin installs first. Its system `physics2d.integrate` adds `Body` velocity times the fixed step to `essentials2d::Position` for every entity with both. Collision and separation are not done: the roadmap's rule 7 re-measures them first.
 
 ## Test plugins
 
