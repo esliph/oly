@@ -313,6 +313,24 @@ class CheckBoundariesTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(output, "games/g/CMakeLists.txt:1: oly_add_engine_test_game is only for engine/\n")
 
+    def test_engine_plugin_outside_plugins_and_engine_fails(self):
+        self.write("games/g/CMakeLists.txt", "oly_add_engine_plugin(NAME g DEPENDS ecs)\n")
+        self.write("plugins/p/CMakeLists.txt", "oly_add_engine_plugin(NAME p DEPENDS ecs)\n")
+        self.write("engine/testing/fixture/plugins/q/CMakeLists.txt", "oly_add_engine_plugin(NAME q DEPENDS ecs)\n")
+
+        code, output = self.run_check([])
+
+        self.assertEqual(code, 1)
+        self.assertEqual(output, "games/g/CMakeLists.txt:1: oly_add_engine_plugin is only for plugins/ and engine/\n")
+
+    def test_public_plugin_anywhere_passes(self):
+        self.write("games/g/CMakeLists.txt", "oly_add_plugin(NAME g DEPENDS ecs)\n")
+
+        code, output = self.run_check([])
+
+        self.assertEqual(code, 0)
+        self.assertEqual(output, "")
+
     def test_digit_in_module_name_resolves_its_owner(self):
         self.write("plugins/essentials2d/include/oly/essentials2d/transform.hpp", "#pragma once\n")
         self.write("games/g/x.cpp", '#include "oly/essentials2d/transform.hpp"\n')

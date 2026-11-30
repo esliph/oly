@@ -22,7 +22,6 @@
 - **A child can read a parent's zero `WorldTransform`.** If the parent gets its `Position` after the child, in the same command buffer, the child's `WorldTransform` is wrong until the next propagation phase.
 - **The 32-state limit counts the merged schema** (the game's `.oly` and its plugins'). Today only the game declares states, so the limit is the game's.
 - **A plugin `.oly` cannot declare actions or states** ([plugins.md](../explanation/architecture/plugins.md#schema-merge)). Their ids are `constexpr` in a header generated once per plugin; the fix, when a plugin needs one, is runtime-resolved handles.
-- **A plugin with no `install` is not supported yet.** `oly_add_plugin` requires `src/*.cpp` and the generated `setUpGame` installs `oly::<name>::Plugin`, so a pure function library (a math plugin) cannot be a plugin until one exists.
 - **The C API and TS parts of a plugin have no build support yet.** Their shape is defined ([plugins.md](../explanation/architecture/plugins.md#parts)); the support comes with the first plugin that needs it.
 - **NF-P5** is not met at N = 100000 ([Benchmark results](benchmarks/README.md)).
 - **Two `Engine`s on the same `World`** share the scope tag: a state change in one cleans up the scoped entities of the other. `capi` avoids this by creating one `World` per `OlyEngine`.

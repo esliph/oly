@@ -79,7 +79,7 @@ A plugin follows the same shape, with an optional `.oly` ([plugins.md](../../exp
 
 ```
 <plugin>/
-  CMakeLists.txt         oly_add_plugin(NAME <p> [SCHEMA <p>.oly] DEPENDS ... [PLUGINS ...])
+  CMakeLists.txt         oly_add_engine_plugin(NAME <p> [SCHEMA <p>.oly] DEPENDS ... [PLUGINS ...])
   <p>.oly                the plugin's components, tags and events (optional)
   include/oly/<p>/       public headers; plugin.hpp declares oly::<p>::Plugin
   src/                   implementation (comes in by glob, at least one file)
@@ -97,7 +97,8 @@ The functions in `cmake/`. A game calls `oly_add_game` and a plugin calls `oly_a
 | `oly_add_test` | registers a doctest suite as an executable and a ctest test |
 | `oly_add_contract_death` | registers a module's death cases |
 | `oly_add_bench` | registers a benchmark executable |
-| `oly_add_plugin` (`OlyPlugin.cmake`) | creates the plugin `oly_<p>` (alias `oly::<p>`) from `src/*.cpp`, links its `DEPENDS` and `PLUGINS` and, with `SCHEMA`, generates `oly/<p>/schema.generated.hpp` ([CMake](../cmake.md#oly_add_plugin)) |
+| `oly_add_engine_plugin` (`OlyPlugin.cmake`) | creates the plugin `oly_<p>` (alias `oly::<p>`) from `src/*.cpp`, links its `DEPENDS` and `PLUGINS` and, with `SCHEMA`, generates `oly/<p>/schema.generated.hpp` ([CMake](../cmake.md#oly_add_plugin-and-oly_add_engine_plugin)) |
+| `oly_add_plugin` (`OlyPlugin.cmake`) | the same for a public plugin: target `<p>`, namespace `<p>`, optional `src/` and `plugin.hpp` |
 | `oly_plugin_order` (`OlyPlugin.cmake`) | the install order of a plugin list: dependencies first, each plugin once, list order among independent ones |
 | `oly_schema_tool` (`OlyPlugin.cmake`) | picks the `oly-schema` a custom command runs: the in-tree target, or `OLY_SCHEMA_TOOL` |
 | `oly_add_game` | `ENVIRONMENT web`: runs `oly-schema` and links a game's `.mjs`/`.wasm` module, with `oly::web_host`. `ENVIRONMENT native`: runs `oly-schema` and builds an executable. The environment must be the build's `OLY_ENVIRONMENT`. `DIMENSION 2d|3d` (required): turns `essentials2d` or `essentials3d` on, first in the install order; listing either in `PLUGINS` is an error. `PLUGINS`: merges the plugins' `.oly`, links them and generates `game_setup.generated.cpp` (`setUpGame`). `TYPESCRIPT <file.ts>`: also writes the merged schema as TS, through the target `oly_typescript_schemas` |

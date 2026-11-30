@@ -33,7 +33,7 @@ graph BT
 | `schema` | `oly::schema` | — | `STATIC`, native builds only |
 | `schema_typescript` | `oly::schema_typescript` | `schema` | `OBJECT`, native builds only |
 
-A **plugin** (`oly_add_plugin`, [plugins.md](plugins.md)) is a `STATIC` target `oly::<name>` that links the modules of its `DEPENDS` and the plugins of its `PLUGINS`. A game links the plugins it turns on and their dependencies. Plugins depend on the core; nothing in `engine/` depends on a plugin under `plugins/`. The plugins today are `essentials2d` and `essentials3d` in `plugins/`, and two test plugins that belong to the engine, in `engine/testing/fixture/plugins/`:
+A **plugin** (`oly_add_engine_plugin` or `oly_add_plugin`, [plugins.md](plugins.md)) is a `STATIC` target `oly::<name>` (an `INTERFACE` target `<name>` for a public plugin with no source file) that links the modules of its `DEPENDS` and the plugins of its `PLUGINS`. A game links the plugins it turns on and their dependencies. Plugins depend on the core; nothing in `engine/` depends on a plugin under `plugins/`. The plugins today are `essentials2d` and `essentials3d` in `plugins/`, and two test plugins that belong to the engine, in `engine/testing/fixture/plugins/`:
 
 | Plugin | CMake target | `DEPENDS` | `PLUGINS` |
 |---|---|---|---|

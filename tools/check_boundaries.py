@@ -25,6 +25,7 @@ ENGINE_PREFIX = "engine/"
 PLUGINS_PREFIX = "plugins/"
 GAMES_DIRECTORY = "games"
 ENGINE_TEST_GAME_PATTERN = re.compile(r"\boly_add_engine_test_game\s*\(")
+ENGINE_PLUGIN_PATTERN = re.compile(r"\boly_add_engine_plugin\s*\(")
 
 EMSCRIPTEN_PATTERN = re.compile(r"__EMSCRIPTEN(?:_[a-z]+)?__|\bEM_[A-Z_]+|\bEMSCRIPTEN_[A-Z_]+|<emscripten[./]")
 EMSCRIPTEN_ALLOWED_PREFIX = "engine/environments/web/"
@@ -144,6 +145,17 @@ def check_engine_test_game(path, relative_path):
         for line_number, line in enumerate(handle, start=1):
             if ENGINE_TEST_GAME_PATTERN.search(line):
                 violations.append(f"{relative_path}:{line_number}: oly_add_engine_test_game is only for engine/")
+
+    return violations
+
+
+def check_engine_plugin(path, relative_path):
+    violations = []
+
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            if ENGINE_PLUGIN_PATTERN.search(line):
+                violations.append(f"{relative_path}:{line_number}: oly_add_engine_plugin is only for plugins/ and engine/")
 
     return violations
 
@@ -274,6 +286,9 @@ def check(root, manifest):
             violations.extend(check_cpp_file(path, relative_path, owners, module_directories))
         elif os.path.basename(path) == "CMakeLists.txt" and not relative_path.startswith(ENGINE_PREFIX):
             violations.extend(check_engine_test_game(path, relative_path))
+
+            if not relative_path.startswith(PLUGINS_PREFIX):
+                violations.extend(check_engine_plugin(path, relative_path))
 
         if game_names is not None and relative_path.startswith(PLUGINS_PREFIX):
             violations.extend(check_game_names(path, relative_path, game_names))

@@ -2,7 +2,7 @@
 
 [Reference](../README.md#reference) · Concept: [Plugins](../explanation/concepts/plugins.md) · Template: [The game template](game-template.md)
 
-The CMake functions and options a game sets. A game calls `oly_add_game` once per target; a plugin calls `oly_add_plugin`. The engine's own build options are in [Commands](contributor/commands.md#engine-options).
+The CMake functions and options a game sets. A game calls `oly_add_game` once per target; a plugin calls `oly_add_plugin`, or `oly_add_engine_plugin` when it belongs to the engine. The engine's own build options are in [Commands](contributor/commands.md#engine-options).
 
 ## `oly_add_game`
 
@@ -60,38 +60,42 @@ Configure stops with a message in these cases:
 | `<target>: <plugin> comes from DIMENSION; do not list it in PLUGINS` | `PLUGINS` lists `essentials2d` or `essentials3d` |
 | `<target>: oly_add_game needs ENVIRONMENT web\|native` | `ENVIRONMENT` is missing |
 | `<target> is a <environment> game, but this build is <environment>` | `ENVIRONMENT` is not the environment of the build |
-| `unknown plugin <plugin>` | a name in `PLUGINS` has no `oly_add_plugin` |
+| `unknown plugin <plugin>` | a name in `PLUGINS` has no `oly_add_plugin` or `oly_add_engine_plugin` |
 | `plugin cycle: a -> b -> a` | plugins depend on each other in a loop |
 
 The same messages are in [Errors](errors.md#at-build-time). How a game turns a plugin on: [Use a plugin](../how-to/use-a-plugin.md).
 
-## `oly_add_plugin`
+## `oly_add_plugin` and `oly_add_engine_plugin`
 
 ```cmake
 oly_add_plugin(NAME <name>
   [SCHEMA <file.oly>]
   DEPENDS <modules...>
   [PLUGINS <plugins...>])
+
+oly_add_engine_plugin(NAME <name> ...)
 ```
 
-Defines a plugin as a static library built from `src/*.cpp`. The folder needs at least one source file; otherwise configure stops with `plugin <name>: no src/*.cpp; a plugin defines oly::<name>::Plugin`.
+`oly_add_plugin` defines a public plugin: one of a game or of a third party. `oly_add_engine_plugin` defines a plugin of the engine or of its tests, with the same arguments; the boundary lint rejects it outside `plugins/` and `engine/`. A public plugin built from `src/*.cpp` is a static library; one with no source file is an `INTERFACE` library, which carries its generated schema header and nothing else. An engine plugin needs at least one source file; otherwise configure stops with `plugin <name>: no src/*.cpp; an engine plugin defines oly::<name>::Plugin`.
 
 | Argument | Meaning |
 |---|---|
-| `NAME` | the name of the plugin |
+| `NAME` | the name of the plugin: `[a-z][a-z0-9_]*`, and not `game`, `app` or `oly` (`plugin name <name> must match [a-z][a-z0-9_]*`, `plugin name <name> is reserved: game, app and oly`) |
 | `SCHEMA` | the plugin's `.oly` file, relative to the plugin's folder. The plugin declares only components, tags and events |
 | `DEPENDS` | the modules the plugin links |
 | `PLUGINS` | the plugins it depends on. A game that turns this plugin on gets them too, installed first |
 
-Every plugin follows one convention:
+Each kind follows one convention:
 
-| Item | Value |
-|---|---|
-| target and alias | `oly_<name>` and `oly::<name>` |
-| namespace | `oly::<name>` |
-| install class | `oly::<name>::Plugin`, in `include/oly/<name>/plugin.hpp` |
-| sources | `src/*.cpp` |
-| generated header, with `SCHEMA` | `oly/<name>/schema.generated.hpp`, with the plugin's own types only |
+| Item | Engine plugin | Public plugin |
+|---|---|---|
+| target | `oly_<name>`, alias `oly::<name>` | `<name>` |
+| namespace | `oly::<name>` | `<name>` |
+| install class, when the header exists | `oly::<name>::Plugin`, in `include/oly/<name>/plugin.hpp` | `<name>::Plugin`, in `include/<name>/plugin.hpp` |
+| sources | `src/*.cpp`, at least one | `src/*.cpp`, optional |
+| generated header, with `SCHEMA` | `oly/<name>/schema.generated.hpp`, with `--engine-plugin` | `<name>/schema.generated.hpp`, with `--plugin` |
+
+A plugin with no `plugin.hpp` has no install: the generated `setUpGame` neither includes nor installs it, and its schema still reaches the game.
 
 How to write a plugin: [Write a plugin](../how-to/write-a-plugin.md). The rules a plugin follows: [Boundary rules](contributor/boundary-rules.md).
 

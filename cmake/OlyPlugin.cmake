@@ -1,6 +1,5 @@
-# Plugin convention: target oly_<name> (alias oly::<name>), namespace oly::<name>, class oly::<name>::Plugin declared in
-# include/oly/<name>/plugin.hpp, generated header oly/<name>/schema.generated.hpp. This file only defines functions, so
-# cmake/tests/plugin_order.cmake can include it in script mode.
+# Plugin conventions are in _oly_add_plugin_target. This file only defines functions, so cmake/tests/plugin_order.cmake
+# can include it in script mode.
 
 # oly_schema_tool(<toolVariable> <dependencyVariable>): the oly-schema a custom command runs, and what it depends on.
 function(oly_schema_tool toolVariable dependencyVariable)
@@ -23,28 +22,72 @@ function(oly_schema_tool toolVariable dependencyVariable)
   set(${dependencyVariable} ${OLY_SCHEMA_TOOL} PARENT_SCOPE)
 endfunction()
 
-# oly_add_plugin(NAME <p> [SCHEMA <file.oly>] DEPENDS <modules...> [PLUGINS <plugins...>])
-# A static library of src/*.cpp. With SCHEMA, oly-schema generates the plugin's own header from its .oly, and the .oly
-# is recorded so that oly_add_game merges it into each game that turns the plugin on.
-function(oly_add_plugin)
+# oly_check_plugin_name(<name>): a plugin name is [a-z][a-z0-9_]* and is not game, app or oly, the names the generated code
+# gives to the game and to the engine. oly-schema checks the same rule.
+function(oly_check_plugin_name name)
+  if("${name}" STREQUAL "game" OR "${name}" STREQUAL "app" OR "${name}" STREQUAL "oly")
+    message(FATAL_ERROR "plugin name ${name} is reserved: game, app and oly")
+  endif()
+
+  if(NOT "${name}" MATCHES "^[a-z][a-z0-9_]*$")
+    message(FATAL_ERROR "plugin name ${name} must match [a-z][a-z0-9_]*")
+  endif()
+endfunction()
+
+# _oly_add_plugin_target(<isEngine> NAME <p> [SCHEMA <file.oly>] DEPENDS <modules...> [PLUGINS <plugins...>])
+# An engine plugin is target oly_<p> (alias oly::<p>), namespace oly::<p>, header include/oly/<p>/plugin.hpp and generated
+# oly/<p>/schema.generated.hpp, and has src/*.cpp. A public plugin is target <p>, namespace <p>, include/<p>/plugin.hpp and
+# <p>/schema.generated.hpp; with no src/*.cpp it is an INTERFACE library, and with no plugin.hpp it has no install.
+function(_oly_add_plugin_target isEngine)
   cmake_parse_arguments(PLUGIN "" "NAME;SCHEMA" "DEPENDS;PLUGINS" ${ARGN})
   set(name ${PLUGIN_NAME})
-  set(target oly_${name})
+  oly_check_plugin_name(${name})
+
+  if(isEngine)
+    set(target oly_${name})
+    set(headerDirectory oly/${name})
+    set(schemaFlag --engine-plugin)
+  else()
+    set(target ${name})
+    set(headerDirectory ${name})
+    set(schemaFlag --plugin)
+  endif()
 
   file(GLOB pluginSources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
 
-  if(NOT pluginSources)
-    message(FATAL_ERROR "plugin ${name}: no src/*.cpp; a plugin defines oly::${name}::Plugin")
+  if(pluginSources)
+    add_library(${target} STATIC ${pluginSources})
+    set(scope PUBLIC)
+  elseif(isEngine)
+    message(FATAL_ERROR "plugin ${name}: no src/*.cpp; an engine plugin defines oly::${name}::Plugin")
+  else()
+    add_library(${target} INTERFACE)
+    set(scope INTERFACE)
   endif()
 
-  add_library(${target} STATIC ${pluginSources})
-  add_library(oly::${name} ALIAS ${target})
-  target_include_directories(${target} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-  target_compile_features(${target} PUBLIC cxx_std_20)
-  oly_warnings(${target})
+  if(isEngine)
+    add_library(oly::${name} ALIAS ${target})
+  endif()
 
-  foreach(dependency IN LISTS PLUGIN_DEPENDS PLUGIN_PLUGINS)
-    target_link_libraries(${target} PUBLIC oly::${dependency})
+  target_include_directories(${target} ${scope} ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_compile_features(${target} ${scope} cxx_std_20)
+
+  if(pluginSources)
+    oly_warnings(${target})
+  endif()
+
+  foreach(dependency IN LISTS PLUGIN_DEPENDS)
+    target_link_libraries(${target} ${scope} oly::${dependency})
+  endforeach()
+
+  foreach(dependency IN LISTS PLUGIN_PLUGINS)
+    get_property(dependencyTarget GLOBAL PROPERTY OLY_PLUGIN_TARGET_${dependency})
+
+    if(NOT dependencyTarget)
+      message(FATAL_ERROR "plugin ${name}: unknown plugin ${dependency}")
+    endif()
+
+    target_link_libraries(${target} ${scope} ${dependencyTarget})
   endforeach()
 
   set(schemaFile "")
@@ -53,20 +96,49 @@ function(oly_add_plugin)
     cmake_path(ABSOLUTE_PATH PLUGIN_SCHEMA BASE_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} OUTPUT_VARIABLE schemaFile)
     oly_schema_tool(schemaTool schemaToolDependency)
     set(generatedRoot ${CMAKE_CURRENT_BINARY_DIR}/${target}_generated)
-    set(generatedHeader ${generatedRoot}/oly/${name}/schema.generated.hpp)
+    set(generatedHeader ${generatedRoot}/${headerDirectory}/schema.generated.hpp)
     add_custom_command(
       OUTPUT ${generatedHeader}
-      COMMAND ${schemaTool} --engine-plugin ${name}=${schemaFile} --emit cpp-plugin=${generatedRoot}/oly/${name}
+      COMMAND ${schemaTool} ${schemaFlag} ${name}=${schemaFile} --emit cpp-plugin=${generatedRoot}/${headerDirectory}
       DEPENDS ${schemaFile} ${schemaToolDependency}
       COMMENT "Generating the C++ schema of plugin ${name}"
       VERBATIM)
-    target_sources(${target} PRIVATE ${generatedHeader})
-    target_include_directories(${target} PUBLIC ${generatedRoot})
+    if(pluginSources)
+      target_sources(${target} PRIVATE ${generatedHeader})
+    else()
+      # An INTERFACE library builds nothing: a target that generates the header, which its consumers wait for.
+      add_custom_target(${target}_schema DEPENDS ${generatedHeader})
+      add_dependencies(${target} ${target}_schema)
+    endif()
+    target_include_directories(${target} ${scope} ${generatedRoot})
+  endif()
+
+  set(installInclude "")
+
+  if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/include/${headerDirectory}/plugin.hpp)
+    set(installInclude ${headerDirectory}/plugin.hpp)
   endif()
 
   set_property(GLOBAL PROPERTY OLY_PLUGIN_SCHEMA_${name} "${schemaFile}")
   set_property(GLOBAL PROPERTY OLY_PLUGIN_DEPENDENCIES_${name} "${PLUGIN_PLUGINS}")
+  set_property(GLOBAL PROPERTY OLY_PLUGIN_TARGET_${name} ${target})
+  set_property(GLOBAL PROPERTY OLY_PLUGIN_ENGINE_${name} ${isEngine})
+  set_property(GLOBAL PROPERTY OLY_PLUGIN_INSTALL_${name} "${installInclude}")
   oly_register_target(OLY_PLUGINS ${name} ${CMAKE_CURRENT_SOURCE_DIR} ${PLUGIN_DEPENDS} ${PLUGIN_PLUGINS})
+endfunction()
+
+# oly_add_engine_plugin(NAME <p> [SCHEMA <file.oly>] DEPENDS <modules...> [PLUGINS <plugins...>])
+# A plugin of the engine or of its tests: namespace oly::<p>. With SCHEMA, oly-schema generates its header with
+# --engine-plugin, and the .oly is recorded so that oly_add_game merges it into each game that turns the plugin on.
+function(oly_add_engine_plugin)
+  _oly_add_plugin_target(TRUE ${ARGN})
+endfunction()
+
+# oly_add_plugin(NAME <p> [SCHEMA <file.oly>] DEPENDS <modules...> [PLUGINS <plugins...>])
+# A plugin of a game or of a third party: namespace <p>, schema emitted with --plugin. It may have no src/ and no
+# plugin.hpp: setUpGame installs only a plugin that has a plugin.hpp.
+function(oly_add_plugin)
+  _oly_add_plugin_target(FALSE ${ARGN})
 endfunction()
 
 # Depth-first: the dependencies of `plugin` go into _olyPluginOrder before it. `chain` is the path from the listed

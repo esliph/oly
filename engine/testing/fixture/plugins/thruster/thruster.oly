@@ -1,0 +1,1 @@
+component Body { thrust: f32 }

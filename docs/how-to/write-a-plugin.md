@@ -12,7 +12,7 @@ A plugin is a folder with its own CMake target:
 lifetime/
   CMakeLists.txt
   lifetime.oly                     components, tags and events (optional)
-  include/oly/lifetime/plugin.hpp  class oly::lifetime::Plugin
+  include/lifetime/plugin.hpp  class lifetime::Plugin
   src/plugin.cpp                   install and the systems
 ```
 
@@ -26,12 +26,12 @@ oly_add_plugin(NAME lifetime SCHEMA lifetime.oly DEPENDS ecs app)
 
 | Argument | Meaning |
 |---|---|
-| `NAME` | the plugin name: target `oly_<name>`, namespace `oly::<name>`, headers in `include/oly/<name>/` |
-| `SCHEMA` | the plugin's `.oly`; the build generates `oly/<name>/schema.generated.hpp` from it |
+| `NAME` | the plugin name: target `<name>`, namespace `<name>`, headers in `include/<name>/` |
+| `SCHEMA` | the plugin's `.oly`; the build generates `<name>/schema.generated.hpp` from it |
 | `DEPENDS` | the modules the plugin includes |
 | `PLUGINS` | the plugins this one needs; they install before it |
 
-The sources are every `src/*.cpp`.
+The sources are every `src/*.cpp`. A plugin that only declares types, with no `src/` and no `plugin.hpp`, has no install: the game gets its types and nothing runs. A plugin of the engine itself uses `oly_add_engine_plugin`, which names the target `oly_<name>` and the namespace `oly::<name>` ([CMake](../reference/cmake.md#oly_add_plugin-and-oly_add_engine_plugin)).
 
 ## 3. Declare its types
 
@@ -52,7 +52,7 @@ The class derives from `oly::app::Plugin`, has a default constructor and impleme
 
 #include "oly/app/plugin.hpp"
 
-namespace oly::lifetime {
+namespace lifetime {
   struct ExpiredCount {
     uint32_t value = 0;
   };
@@ -69,14 +69,14 @@ namespace oly::lifetime {
 `install` registers the plugin's systems, handlers, hooks and observers. The plugin's state is a resource in the `World`, and a system declares it as a parameter ([Resources](../reference/cpp/world-and-entities.md#resources)):
 
 ```cpp
-#include "oly/lifetime/plugin.hpp"
+#include "lifetime/plugin.hpp"
 
 #include "oly/app/engine.hpp"
 #include "oly/app/system_descriptor.hpp"
 #include "oly/app/system_parameters.hpp"
-#include "oly/lifetime/schema.generated.hpp"
+#include "lifetime/schema.generated.hpp"
 
-namespace oly::lifetime {
+namespace lifetime {
   namespace {
     void expire(app::Query<Lifetime> lifetimes, app::Res<ExpiredCount> expiredCount, app::Commands commands, const app::StepInfo& step) {
       lifetimes.each([&](ecs::Entity entity, Lifetime& lifetime) {

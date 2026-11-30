@@ -29,7 +29,7 @@ The build does four things:
 | resolves the plugins the listed ones need | each plugin installs once, after the plugins it needs |
 | merges the plugins' `.oly` into the game's schema | the plugins' types come first ([Types that come from plugins](../explanation/concepts/schema.md#types-that-come-from-plugins)) |
 | links the plugin targets | the game includes the plugins' headers |
-| generates `oly::app::setUpGame` | declares the schema, then installs each plugin |
+| generates `oly::app::setUpGame` | declares the schema, then installs each plugin that has an install; a plugin that only declares types is skipped |
 
 `setUpGame` is the call that sets up an `Engine` for the game. On native, `runGame` calls it once, right after it creates the `Engine`; on the web, `createEngine` does ([Schema in C++](../reference/cpp/schema.md#olyappsetupgame)). Among plugins that do not need each other, the install order is the order of the `PLUGINS` list.
 

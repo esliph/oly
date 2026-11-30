@@ -41,7 +41,9 @@ The rules of lifetime are in the [concept page](../concepts/plugins.md#lifetime-
 - Each plugin type gets a dense per-process key (`pluginKey<P>()`), the same pattern as `eventKey<T>()`. The lookup walks the installed list; it is a cold path.
 - **Destructor contract.** Systems, handlers and hooks die with the `Engine`. Observers belong to the `World` ([ecs.md](ecs.md)), and the `World` outlives the `Engine` (`OlyEngine` and a native `main` declare it first). So a plugin's destructor removes the observers its `install` registered (`World::removeObserver`); otherwise the `World` would call into a destroyed plugin.
 
-No game code installs a plugin: the generated `setUpGame` does it, in dependency order ([The build](#the-build)).
+No game code installs a plugin: the generated `setUpGame` does it, in dependency order ([The build](#the-build)). A plugin with no `plugin.hpp` has no install, and `setUpGame` skips it: it only declares types.
+
+There are two kinds. An *engine plugin* (`oly_add_engine_plugin`) lives in `plugins/` or `engine/`, in the namespace `oly::<name>`. A *public plugin* (`oly_add_plugin`) is any other: a game's own or a third party's, in the namespace `<name>`. Both have their own namespace, so two plugins may declare a `Body` and a game may name its own plugin as it likes.
 
 ## Phases and order
 

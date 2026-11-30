@@ -72,17 +72,34 @@ function(_oly_add_game_target target)
   set(pluginIncludes "")
   set(pluginInstalls "")
 
+  set(pluginTargets "")
+
   foreach(plugin IN LISTS plugins)
     get_property(pluginSchema GLOBAL PROPERTY OLY_PLUGIN_SCHEMA_${plugin})
+    get_property(pluginEngine GLOBAL PROPERTY OLY_PLUGIN_ENGINE_${plugin})
+    get_property(pluginInstall GLOBAL PROPERTY OLY_PLUGIN_INSTALL_${plugin})
+    get_property(pluginTarget GLOBAL PROPERTY OLY_PLUGIN_TARGET_${plugin})
+    list(APPEND pluginTargets ${pluginTarget})
+
+    if(pluginEngine)
+      set(pluginNamespace oly::${plugin})
+      set(pluginSchemaFlag --engine-plugin)
+    else()
+      set(pluginNamespace ${plugin})
+      set(pluginSchemaFlag --plugin)
+    endif()
 
     if(pluginSchema)
-      list(APPEND pluginArguments --engine-plugin ${plugin}=${pluginSchema})
+      list(APPEND pluginArguments ${pluginSchemaFlag} ${plugin}=${pluginSchema})
       list(APPEND pluginSchemas ${pluginSchema})
       list(APPEND typescriptModules ${GAME_TYPESCRIPT}/${plugin}.generated.ts)
     endif()
 
-    string(APPEND pluginIncludes "#include \"oly/${plugin}/plugin.hpp\"\n")
-    string(APPEND pluginInstalls "    engine.installPlugin<oly::${plugin}::Plugin>();\n")
+    # A plugin with no plugin.hpp has no install: setUpGame neither includes nor installs it.
+    if(pluginInstall)
+      string(APPEND pluginIncludes "#include \"${pluginInstall}\"\n")
+      string(APPEND pluginInstalls "    engine.installPlugin<${pluginNamespace}::Plugin>();\n")
+    endif()
   endforeach()
 
   set(generatedDirectory ${CMAKE_CURRENT_BINARY_DIR}/${target}_generated)
@@ -126,8 +143,12 @@ ${pluginInstalls}  }
   add_executable(${target} ${GAME_SOURCES} ${generatedDeclaration} ${generatedHeader} ${gameSetup})
   target_include_directories(${target} PRIVATE ${generatedDirectory})
 
-  foreach(dependency IN LISTS GAME_DEPENDS plugins)
+  foreach(dependency IN LISTS GAME_DEPENDS)
     target_link_libraries(${target} PRIVATE oly::${dependency})
+  endforeach()
+
+  foreach(pluginTarget IN LISTS pluginTargets)
+    target_link_libraries(${target} PRIVATE ${pluginTarget})
   endforeach()
 
   oly_warnings(${target})
