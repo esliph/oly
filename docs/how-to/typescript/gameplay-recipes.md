@@ -73,7 +73,7 @@ A component timer is cheaper than one scheduled task per bullet when you have hu
 ```ts
 engine.onEnter(playing, "startSpawner", (context) => {
   context.schedule.every(2, (task) => {
-    task.spawn([Enemy, Position, Health], { Position: { x: 0, y: 0 }, Health: { value: 1 } });
+    task.spawn([Enemy, Position, Health], { "game::Position": { x: 0, y: 0 }, "game::Health": { value: 1 } });
   });
 });
 ```
@@ -525,7 +525,7 @@ engine.on(PlayerDied, "endRound", (context) => context.requestState(gameOver));
 
 engine.onEnter(playing, "startRound", (context) => {
   score.kills = 0;
-  context.spawn([Player, Position, Health], { Position: { x: 480, y: 270 }, Health: { value: 3 } });
+  context.spawn([Player, Position, Health], { "game::Position": { x: 480, y: 270 }, "game::Health": { value: 3 } });
   context.schedule.every(5, (task) => spawnWave(task));
 });
 

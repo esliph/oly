@@ -27,7 +27,7 @@ Both environments get these files.
 | `common/oly.env` | `oly.env` | the engine version, the environment, the target name and the runner (`OLY_RUNNER=host`); change the version with `./oly upgrade <version>`, not by hand ([Upgrade the engine](../how-to/upgrade-the-engine.md)); the keys are [below](#olyenv) |
 | `common/CMakeLists.txt` | `CMakeLists.txt` | reads the version from `oly.env`, fetches the engine at that version with `FetchContent` and includes `cmake/game.cmake` |
 | `common/game.oly` | `<game>.oly` | the schema: `tag Player` and `action move: axis2d` |
-| `common/gitignore` | `.gitignore` | ignores `build/`, `node_modules/`, `web/dist/`, `web/schema.generated.ts` and `*.tsbuildinfo` |
+| `common/gitignore` | `.gitignore` | ignores `build/`, `node_modules/`, `web/dist/`, `web/schema/` and `*.tsbuildinfo` |
 | `common/gitattributes` | `.gitattributes` | pins `oly` to LF line endings, so a checkout on Windows does not break the script |
 | not in `common/` | `oly` | the launcher of the engine version, copied from the version's `oly-tools` (from `tools/oly/oly` in local mode), mode 755; `oly upgrade` replaces it |
 | `common/native/movement.cpp` | `native/movement.cpp` | the C++ system `movePlayer(Query<Position, With<Player>>, Res<const ActionMap>, const StepInfo&)`: moves every `Player` by the `move` action, followed by `OLY_SYSTEM(movePlayer);` |
@@ -69,7 +69,7 @@ The overlay `templates/game/web/` runs the game as WASM with a TypeScript client
 | `web/web/index.html` | `web/index.html` | the page with the `<canvas id="game">` that `MyGame` finds |
 | `web/web/tests/smoke.test.ts` | `web/tests/smoke.test.ts` | holds `KeyD` for one second and checks that the player moved by the player speed |
 
-`web/schema.generated.ts` is written by the build from `<game>.oly`, and is not committed. `oly new` runs `npm install` at the end.
+`web/schema/` is written by the build from `<game>.oly` and the plugins' schemas, one `<namespace>.generated.ts` each, and is not committed. `oly new` runs `npm install` at the end.
 
 ### `cmake/game.cmake`
 
@@ -82,13 +82,13 @@ oly_add_game(<target>
   SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/<game>.oly
   SOURCES ${nativeSources}
   DEPENDS ecs app capi
-  TYPESCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/web/schema.generated.ts)
+  TYPESCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/web/schema)
 
 add_test(NAME <target>.smoke COMMAND ${OLY_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/web/dist/tests/)
 set_tests_properties(<target>.smoke PROPERTIES ENVIRONMENT OLY_GAME_MODULE=$<TARGET_FILE:<target>>)
 ```
 
-`nativeSources` is a variable of the template: the C++ files in `native/`. Add a `.cpp` file there and the next build compiles it. `ENVIRONMENT` is `web` or `native`, `DIMENSION` is `2d` or `3d`, and `TYPESCRIPT` names the TS schema file the build writes. An optional `PLUGINS <plugin>...` turns [plugins](../explanation/concepts/plugins.md) on: their types reach `schema.generated.ts` and their systems run in the WASM module, with no TS code.
+`nativeSources` is a variable of the template: the C++ files in `native/`. Add a `.cpp` file there and the next build compiles it. `ENVIRONMENT` is `web` or `native`, `DIMENSION` is `2d` or `3d`, and `TYPESCRIPT` names the directory of the TS schema modules the build writes. An optional `PLUGINS <plugin>...` turns [plugins](../explanation/concepts/plugins.md) on: their types reach `web/schema/<plugin>.generated.ts` and their systems run in the WASM module, with no TS code.
 
 ## Native
 

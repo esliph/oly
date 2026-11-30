@@ -9,7 +9,7 @@ When tasks run, how pause and states affect them and the rules of `after` and `e
 ```ts
 // once, 2 seconds from now
 engine.schedule.after(2, (task) => {
-  task.spawn([Enemy, Position], { Position: { x: 0, y: 0 } });
+  task.spawn([Enemy, Position], { "game::Position": { x: 0, y: 0 } });
 });
 
 // every 5 seconds; the first run is 5 seconds from now
@@ -63,7 +63,7 @@ In TS, the callback is a closure. Capture what the task needs, with no payload a
 ```ts
 function scheduleRespawn(context: HandlerContext, x: number, y: number): void {
   context.schedule.after(3, (task) => {
-    task.spawn([Enemy, Position, Health], { Position: { x, y }, Health: { value: 1 } });
+    task.spawn([Enemy, Position, Health], { "game::Position": { x, y }, "game::Health": { value: 1 } });
   });
 }
 ```

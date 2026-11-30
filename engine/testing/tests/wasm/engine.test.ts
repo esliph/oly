@@ -49,7 +49,7 @@ function appendDigit(entity: number, digit: number): (context: SystemContext) =>
 
 test("script systems of a phase run in declaration order", () => {
   withEngine((engine) => {
-    const entity = engine.world.spawn([Trace], { Trace: { value: 0 } });
+    const entity = engine.world.spawn([Trace], { "game::Trace": { value: 0 } });
     engine.addSystem(Phase.Update, "z", appendDigit(entity, 1));
     engine.addSystem(Phase.Update, "a", appendDigit(entity, 2));
     engine.addSystem(Phase.UpdateBefore, "b", appendDigit(entity, 3));
@@ -62,7 +62,7 @@ test("script systems of a phase run in declaration order", () => {
 
 test("registration.after orders a script system after a native one", () => {
   withEngine((engine) => {
-    const entity = engine.world.spawn([Trace], { Trace: { value: 0 } });
+    const entity = engine.world.spawn([Trace], { "game::Trace": { value: 0 } });
     const u2 = engine.addSystem(Phase.Update, "u2", appendDigit(entity, 2));
     engine.addSystem(Phase.UpdateBefore, "b1", appendDigit(entity, 1));
     const nine = engine.addNativeSystem(Phase.Update, "appendNine").after(u2);
@@ -128,7 +128,7 @@ test("context.spawn is deferred and C++ sees the value", () => {
     let aliveInSameSystem = true;
     let xInNextPhase = -1;
     engine.addSystem(Phase.Update, "spawn", (context) => {
-      spawned = context.spawn([Position], { Position: { x: 5 } });
+      spawned = context.spawn([Position], { "game::Position": { x: 5 } });
       aliveInSameSystem = context.isAlive(spawned);
     });
     engine.addSystem(Phase.UpdateAfter, "observe", (context) => {

@@ -5,14 +5,15 @@ set(OLY_SCHEMA_TOOL ${PROJECT_SOURCE_DIR}/build/schema-tool/bin/oly-schema CACHE
 add_custom_target(oly_typescript_schemas)
 
 # oly_add_game(<target> ENVIRONMENT web|native DIMENSION 2d|3d SCHEMA <file.oly> SOURCES <cpp...> DEPENDS <m...>
-#              [PLUGINS <p...>] [TYPESCRIPT <file.ts>])
+#              [PLUGINS <p...>] [TYPESCRIPT <directory>])
 # DIMENSION turns the matching essentials plugin on, installed before the ones in PLUGINS; listing it there is an error.
 # Generates the schema structs and declaration with oly-schema, merging the .oly of every plugin turned on, and
 # game_setup.generated.cpp, which defines oly::app::setUpGame: declare the schema, then install the plugins in dependency
 # order. Compiles the game with the modules and plugins. On web it also generates the registry and links the WASM module
 # (.mjs) with the web host's script invoker; on native the sources bring their own main, which calls runGame (it calls setUpGame), and
 # link the native host through DEPENDS. With TYPESCRIPT, oly_typescript_schemas writes the same merged schema as TS to
-# that file, so the TS client hashes what the WASM module hashes.
+# that directory, one <namespace>.generated.ts for the game and for each plugin with a schema, so the TS client names
+# what the WASM module declares.
 function(oly_add_game target)
   cmake_parse_arguments(GAME "" "ENVIRONMENT;DIMENSION;SCHEMA;TYPESCRIPT" "SOURCES;DEPENDS;PLUGINS" ${ARGN})
 
@@ -67,6 +68,7 @@ function(_oly_add_game_target target)
 
   set(pluginArguments "")
   set(pluginSchemas "")
+  set(typescriptModules "")
   set(pluginIncludes "")
   set(pluginInstalls "")
 
@@ -76,6 +78,7 @@ function(_oly_add_game_target target)
     if(pluginSchema)
       list(APPEND pluginArguments --engine-plugin ${plugin}=${pluginSchema})
       list(APPEND pluginSchemas ${pluginSchema})
+      list(APPEND typescriptModules ${GAME_TYPESCRIPT}/${plugin}.generated.ts)
     endif()
 
     string(APPEND pluginIncludes "#include \"oly/${plugin}/plugin.hpp\"\n")
@@ -111,12 +114,12 @@ ${pluginInstalls}  }
 
   if(GAME_TYPESCRIPT)
     add_custom_command(
-      OUTPUT ${GAME_TYPESCRIPT}
+      OUTPUT ${typescriptModules} ${GAME_TYPESCRIPT}/game.generated.ts
       COMMAND ${schemaTool} ${GAME_SCHEMA} ${pluginArguments} --emit ts=${GAME_TYPESCRIPT}
       DEPENDS ${GAME_SCHEMA} ${pluginSchemas} ${gameSetup} ${schemaToolDependency}
       COMMENT "Generating the TS schema for ${target}"
       VERBATIM)
-    add_custom_target(${target}_typescript_schema DEPENDS ${GAME_TYPESCRIPT})
+    add_custom_target(${target}_typescript_schema DEPENDS ${typescriptModules} ${GAME_TYPESCRIPT}/game.generated.ts)
     add_dependencies(oly_typescript_schemas ${target}_typescript_schema)
   endif()
 

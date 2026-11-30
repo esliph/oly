@@ -5,7 +5,8 @@ import { pathToFileURL } from "node:url";
 import { loadRuntime } from "@oly/core";
 import type { OlyModuleFactory } from "@oly/core";
 
-import schema, { Player, Position } from "../schema.generated.js";
+import essentials2d, { Position } from "../schema/essentials2d.generated.js";
+import game, { Player } from "../schema/game.generated.js";
 import { startGameplay } from "../src/gameplay.js";
 import type { Drawer } from "../src/gameplay.js";
 
@@ -46,7 +47,7 @@ function gameFactory(): OlyModuleFactory {
   };
 }
 
-const runtime = await loadRuntime(gameFactory(), schema);
+const runtime = await loadRuntime(gameFactory(), [essentials2d, game]);
 
 test("holding KeyD for one second moves the player right by the player speed and draws one square", () => {
   const engine = runtime.createEngine({ fixedHz: StepsPerSecond });

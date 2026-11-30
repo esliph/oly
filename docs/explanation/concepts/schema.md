@@ -43,7 +43,7 @@ Each entry gets an index inside its group, in the order you write them:
 - **Events**: the index is the dispatch order. Earlier events are handled first in each round ([Events](events.md#order)).
 - **Actions** and **states**: the index is the id the game uses (`actions::shoot`, `states::playing` in C++).
 
-Changing the order, adding or removing an entry changes the **schema hash**. Every build that embeds the schema must be rebuilt.
+Changing the order of the entries of one kind changes the id the engine gives them, and the name of a declaration is its identity: renaming one changes its stable id. Every build that embeds the schema must be rebuilt.
 
 ## Memory layout
 
@@ -76,7 +76,7 @@ A plugin can bring its own `.oly` with components, tags and events. When a game 
 
 - the plugins' types come first, in install order, then the game's. That order gives the component ids and the event order;
 - names are flat: a name that a plugin and the game both declare stops the build, and the error names both places (`<game>.oly:3:11: repeated name "Counter"; first declared at <path>/counting.oly:1:11`, with the paths the build passes to `oly-schema`);
-- the hash covers the merged schema, so a client built with another set of plugins fails to load with a schema mismatch.
+- a client resolves each declaration it imports by its stable id, so one built with another set of plugins still loads when the module has every declaration it imports, and fails with a schema mismatch naming the one it lacks.
 
 `DIMENSION` is the one plugin you never list: it brings `Position`, `Rotation`, `Scale`, `Parent` and `WorldTransform` ([Transforms](transforms.md)), and the game's `.oly` does not declare them.
 

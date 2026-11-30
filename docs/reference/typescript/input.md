@@ -10,7 +10,7 @@ The three kinds of actions, when `pressed`, `held` and `released` are true and h
 type ActionKind = "button" | "axis2d" | "pointer";
 ```
 
-An action declared in the schema is an `ActionType`: its `actionKind` is one of the three kinds, and its `schemaIndex` is its position in `schema.actions`, which is also its `ActionId`. The types `ButtonAction`, `Axis2dAction` and `PointerAction` are an `ActionType` of one kind each: a call that takes a handle of the wrong kind does not compile, and one that gets it anyway throws `ContractError` (`<operation> action=<name>: action of kind <kind>, expected <kind>`).
+An action declared in the schema is an `ActionType`: its `actionKind` is one of the three kinds, and its `stableId` is what the runtime resolves to the `ActionId` when it loads. The types `ButtonAction`, `Axis2dAction` and `PointerAction` are an `ActionType` of one kind each: a call that takes a handle of the wrong kind does not compile, and one that gets it anyway throws `ContractError` (`<operation> action=<name>: action of kind <kind>, expected <kind>`).
 
 ## Bind buttons
 

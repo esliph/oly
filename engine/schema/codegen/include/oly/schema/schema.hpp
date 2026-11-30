@@ -90,7 +90,6 @@ namespace oly::schema {
     std::vector<Action> actions{};
     std::vector<State> states{};
     std::vector<PluginInfo> plugins{};
-    uint32_t hash = 0;
   };
 
   // A plugin's .oly: `fileName` prefixes its errors.
@@ -121,7 +120,7 @@ namespace oly::schema {
   // The C++ namespace of a plugin's types: oly::<name> for an engine plugin, <name> for a public one.
   std::string cppNamespace(const PluginInfo& plugin);
 
-  // Parses, validates, lays out and hashes a .oly source of `namespaceName`, and gives each declaration its stable id.
+  // Parses, validates and lays out a .oly source of `namespaceName`, and gives each declaration its stable id.
   // `fileName` prefixes the errors and is kept in the Schema. Throws SchemaError at the first error.
   Schema parseSchema(std::string_view source, std::string_view fileName, std::string_view namespaceName = GameNamespace);
 
@@ -130,7 +129,7 @@ namespace oly::schema {
   void checkStableIds(const Schema& schema, core::StableId (*hash)(std::string_view));
 
   // Parses each plugin file and the game's, then merges them: the plugins in the given order (the install order), then
-  // the game. The hash covers the merged set; with no plugins the result equals parseSchema. Throws SchemaError at the
+  // the game. With no plugins the result equals parseSchema. Throws SchemaError at the
   // first error of any file, when a plugin file declares an action or a state, when a plugin is named game, app or oly
   // or twice, and when two qualified names share a stable id.
   Schema mergeSchemas(std::span<const PluginSource> plugins, std::string_view gameSource, std::string_view gameFileName);

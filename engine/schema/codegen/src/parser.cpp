@@ -2,7 +2,6 @@
 #include <string>
 #include <utility>
 
-#include "oly/schema/hash.hpp"
 #include "oly/schema/layout.hpp"
 #include "oly/schema/schema.hpp"
 #include "validation.hpp"
@@ -268,8 +267,6 @@ namespace oly::schema {
       state.namespaceName = std::string(namespaceName);
       state.stableId = core::stableIdOf(qualifiedName(namespaceName, state.name));
     }
-
-    schema.hash = fnv1a32(canonicalForm(schema));
 
     return schema;
   }

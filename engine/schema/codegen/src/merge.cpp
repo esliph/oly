@@ -5,7 +5,6 @@
 #include <vector>
 
 #include "oly/core/stable_id.hpp"
-#include "oly/schema/hash.hpp"
 #include "oly/schema/schema.hpp"
 #include "validation.hpp"
 
@@ -73,7 +72,6 @@ namespace oly::schema {
     merged.actions = std::move(game.actions);
     merged.states = std::move(game.states);
     checkStableIds(merged, &core::stableIdOf);
-    merged.hash = fnv1a32(canonicalForm(merged));
 
     return merged;
   }

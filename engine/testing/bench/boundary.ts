@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import type { Entity, Query, Runtime, World } from "@oly/core";
 import { moduleOf, type OlyModule } from "@oly/core/internal";
 
-import { Position, Velocity } from "../fixture/fixture.generated.js";
+import { Position, Velocity } from "../fixture/schema/game.generated.js";
 import { expectedPositionX, loadBenchRuntime, median, parseOptions, rotated } from "./common.js";
 
 const DeltaTime = Math.fround(1 / 60);
@@ -25,7 +25,7 @@ interface FixtureModule extends OlyModule {
 
 function spawnEntities(world: World, count: number): void {
   for (let index = 0; index < count; ++index) {
-    world.spawn([Position, Velocity], { Position: { x: 0, y: 0 }, Velocity: { x: 1, y: 2 } });
+    world.spawn([Position, Velocity], { "game::Position": { x: 0, y: 0 }, "game::Velocity": { x: 1, y: 2 } });
   }
 }
 

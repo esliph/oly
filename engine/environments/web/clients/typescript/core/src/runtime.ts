@@ -2,7 +2,7 @@ import { Bridge } from "./bridge.js";
 import { Engine, invokeScript, type EngineConfig } from "./engine.js";
 import { ContractError, SchemaMismatchError } from "./errors.js";
 import type { OlyModule, OlyModuleFactory } from "./module.js";
-import type { ActionKind, ActionType, EventType, Schema, SchemaType, State } from "./schema.js";
+import type { ActionKind, ActionType, EventType, Namespace, SchemaType, State } from "./schema.js";
 import { World } from "./world.js";
 
 interface RuntimeInternals {
@@ -17,67 +17,119 @@ interface RuntimeInternals {
 
 let runtimeInternals!: RuntimeInternals;
 
-function hex(value: number): string {
-  return `0x${(value >>> 0).toString(16)}`;
-}
-
-function firstDivergentEvent(module: OlyModule, schema: Schema): string | null {
-  const count = Math.min(module._olySchemaEventCount(), schema.events.length);
-
-  for (let index = 0; index < count; ++index) {
-    const type = schema.events[index]!;
-
-    if (module._olySchemaEventSize(index) !== type.layout.size || module._olySchemaEventAlignment(index) !== type.layout.alignment) {
-      return type.name;
-    }
-  }
-
-  return null;
-}
-
+const Unresolved = 0xffffffff;
 const actionKindCodes: readonly ActionKind[] = ["button", "axis2d", "pointer"];
 
-function firstDivergentAction(module: OlyModule, schema: Schema): string | null {
-  const count = Math.min(module._olySchemaActionCount(), schema.actions.length);
+// The ids a loaded module gave to the declarations of the namespaces a client imported.
+export interface Resolved {
+  readonly componentIds: Map<SchemaType, number>;
+  readonly eventIndexes: Map<EventType, number>;
+  readonly actionIds: Map<ActionType, number>;
+  readonly stateIds: Map<State, number>;
+  readonly valueCapacity: number;
+}
 
-  for (let index = 0; index < count; ++index) {
-    const action = schema.actions[index]!;
+// The stable id crosses the C API as two uint32 halves.
+function resolveWith(resolve: (low: number, high: number) => number, stableId: bigint): number | null {
+  const id = resolve(Number(stableId & 0xffffffffn), Number(stableId >> 32n)) >>> 0;
 
-    if (actionKindCodes.indexOf(action.actionKind) !== module._olySchemaActionKind(index)) {
-      return action.name;
+  return id === Unresolved ? null : id;
+}
+
+// Resolves every declaration, checks it against the module, and returns what differs: each problem names the
+// qualified name and, for a layout, both sizes. An empty list means the client and the module agree.
+function resolveNamespaces(module: OlyModule, namespaces: readonly Namespace[]): { resolved: Resolved; problems: string[] } {
+  const componentIds = new Map<SchemaType, number>();
+  const eventIndexes = new Map<EventType, number>();
+  const actionIds = new Map<ActionType, number>();
+  const stateIds = new Map<State, number>();
+  const problems: string[] = [];
+  let valueCapacity = 8;
+
+  for (const namespace of namespaces) {
+    for (const type of namespace.types) {
+      const componentId = resolveWith((low, high) => module._olyResolveComponent(low, high), type.stableId);
+
+      if (componentId === null) {
+        problems.push(`type=${type.name}: the module declares no such type`);
+
+        continue;
+      }
+
+      const expectedSize = type.kind === "component" ? type.layout.size : 0;
+      const expectedAlignment = type.kind === "component" ? type.layout.alignment : 1;
+      const size = module._olyComponentSize(componentId);
+      const alignment = module._olyComponentAlignment(componentId);
+
+      if (size !== expectedSize || alignment !== expectedAlignment) {
+        problems.push(`type=${type.name}: size ${size} and alignment ${alignment} in WASM, size ${expectedSize} and alignment ${expectedAlignment} in TS`);
+      }
+
+      valueCapacity = Math.max(valueCapacity, expectedSize);
+      componentIds.set(type, componentId);
+    }
+
+    for (const event of namespace.events) {
+      const eventIndex = resolveWith((low, high) => module._olyResolveEvent(low, high), event.stableId);
+
+      if (eventIndex === null) {
+        problems.push(`event=${event.name}: the module declares no such event`);
+
+        continue;
+      }
+
+      const size = module._olySchemaEventSize(eventIndex);
+      const alignment = module._olySchemaEventAlignment(eventIndex);
+
+      if (size !== event.layout.size || alignment !== event.layout.alignment) {
+        problems.push(`event=${event.name}: size ${size} and alignment ${alignment} in WASM, size ${event.layout.size} and alignment ${event.layout.alignment} in TS`);
+      }
+
+      valueCapacity = Math.max(valueCapacity, event.layout.size);
+      eventIndexes.set(event, eventIndex);
+    }
+
+    for (const action of namespace.actions) {
+      const actionId = resolveWith((low, high) => module._olyResolveAction(low, high), action.stableId);
+
+      if (actionId === null) {
+        problems.push(`action=${action.name}: the module declares no such action`);
+
+        continue;
+      }
+
+      const kind = actionKindCodes[module._olyActionKind(actionId)];
+
+      if (kind !== action.actionKind) {
+        problems.push(`action=${action.name}: kind ${kind ?? "unknown"} in WASM, kind ${action.actionKind} in TS`);
+      }
+
+      actionIds.set(action, actionId);
+    }
+
+    for (const state of namespace.states) {
+      const stateId = resolveWith((low, high) => module._olyResolveState(low, high), state.stableId);
+
+      if (stateId === null) {
+        problems.push(`state=${state.name}: the module declares no such state`);
+
+        continue;
+      }
+
+      stateIds.set(state, stateId);
     }
   }
 
-  return null;
-}
-
-function firstDivergentType(module: OlyModule, schema: Schema): string | null {
-  return firstDivergentComponent(module, schema) ?? firstDivergentEvent(module, schema) ?? firstDivergentAction(module, schema);
-}
-
-function firstDivergentComponent(module: OlyModule, schema: Schema): string | null {
-  const count = Math.min(module._olySchemaComponentCount(), schema.types.length);
-
-  for (let index = 0; index < count; ++index) {
-    const type = schema.types[index]!;
-    const componentId = module._olySchemaComponentId(index);
-    const expectedSize = type.kind === "component" ? type.layout.size : 0;
-    const expectedAlignment = type.kind === "component" ? type.layout.alignment : 1;
-
-    if (module._olyComponentSize(componentId) !== expectedSize || module._olyComponentAlignment(componentId) !== expectedAlignment) {
-      return type.name;
-    }
-  }
-
-  return null;
+  return { resolved: { componentIds, eventIndexes, actionIds, stateIds, valueCapacity }, problems };
 }
 
 export class Runtime {
-  readonly schema: Schema;
+  readonly namespaces: readonly Namespace[];
 
   readonly #module: OlyModule;
   readonly #bridge: Bridge;
-  readonly #componentIds: number[];
+  readonly #resolved: Resolved;
+  readonly #statesById = new Map<number, State>();
   readonly #engines = new Map<number, Engine>();
 
   static {
@@ -85,45 +137,55 @@ export class Runtime {
       bridgeOf: (runtime) => runtime.#bridge,
       moduleOf: (runtime) => runtime.#module,
       componentIdOf: (runtime, type) => {
-        if (runtime.schema.types[type.schemaIndex] !== type) {
-          throw new ContractError(`type=${type.name}: type does not belong to this runtime's schema`);
+        const componentId = runtime.#resolved.componentIds.get(type);
+
+        if (componentId === undefined) {
+          throw new ContractError(`type=${type.name}: type does not belong to this runtime`);
         }
 
-        return runtime.#componentIds[type.schemaIndex]!;
+        return componentId;
       },
       eventIndexOf: (runtime, type) => {
-        if (runtime.schema.events[type.schemaIndex] !== type) {
-          throw new ContractError(`event=${type.name}: type does not belong to this runtime's schema`);
+        const eventIndex = runtime.#resolved.eventIndexes.get(type);
+
+        if (eventIndex === undefined) {
+          throw new ContractError(`event=${type.name}: event does not belong to this runtime`);
         }
 
-        // The WASM declares the schema events in schema order: the schema index is the EventTypeId.
-        return type.schemaIndex;
+        // The WASM declares the schema events in schema order: the index the module resolved is the EventTypeId.
+        return eventIndex;
       },
       actionIndexOf: (runtime, action) => {
-        if (runtime.schema.actions[action.schemaIndex] !== action) {
-          throw new ContractError(`action=${action.name}: action does not belong to this runtime's schema`);
+        const actionId = runtime.#resolved.actionIds.get(action);
+
+        if (actionId === undefined) {
+          throw new ContractError(`action=${action.name}: action does not belong to this runtime`);
         }
 
-        // The WASM declares the schema actions in schema order: the schema index is the ActionId.
-        return action.schemaIndex;
+        return actionId;
       },
       stateIndexOf: (runtime, state) => {
-        if (runtime.schema.states[state.schemaIndex] !== state) {
-          throw new ContractError(`state=${state.name}: state does not belong to this runtime's schema`);
+        const stateId = runtime.#resolved.stateIds.get(state);
+
+        if (stateId === undefined) {
+          throw new ContractError(`state=${state.name}: state does not belong to this runtime`);
         }
 
-        // The WASM declares the schema states in schema order: the schema index is the StateId.
-        return state.schemaIndex;
+        return stateId;
       },
-      stateAt: (runtime, index) => runtime.schema.states[index] ?? null,
+      stateAt: (runtime, index) => runtime.#statesById.get(index) ?? null,
     };
   }
 
-  constructor(module: OlyModule, schema: Schema) {
+  constructor(module: OlyModule, namespaces: readonly Namespace[], resolved: Resolved) {
     this.#module = module;
-    this.schema = schema;
-    this.#bridge = new Bridge(module, schema);
-    this.#componentIds = schema.types.map((_, index) => module._olySchemaComponentId(index));
+    this.namespaces = namespaces;
+    this.#resolved = resolved;
+    this.#bridge = new Bridge(module, resolved.valueCapacity);
+
+    for (const [state, stateId] of resolved.stateIds) {
+      this.#statesById.set(stateId, state);
+    }
 
     module.olyInvokeScript = (engineHandle, kind, id, events, eventCount) => {
       const engine = this.#engines.get(engineHandle);
@@ -191,38 +253,28 @@ export function stateIndexOf(runtime: Runtime, state: State): number {
   return runtimeInternals.stateIndexOf(runtime, state);
 }
 
-/** `null` for the empty state (0xFFFFFFFF), which no schema declares. */
+/** `null` for the empty state (0xFFFFFFFF), which no schema declares, and for a state of a namespace not imported. */
 export function stateAt(runtime: Runtime, index: number): State | null {
   return runtimeInternals.stateAt(runtime, index);
 }
 
 /**
- * Loads the WASM module and checks that it was compiled with `schema`. Rejects with SchemaMismatchError if the
- * hash, the number of types or the size/alignment of any type differ.
+ * Loads the WASM module and resolves each declaration of `namespaces` by its stable id. Rejects with
+ * SchemaMismatchError, naming each declaration, when the module has none with that id or its layout or kind differs.
+ * The module may declare more than the namespaces name: a client imports only what it uses.
  */
-export async function loadRuntime(factory: OlyModuleFactory, schema: Schema): Promise<Runtime> {
+export async function loadRuntime(factory: OlyModuleFactory, namespaces: readonly Namespace[]): Promise<Runtime> {
   const module = await factory();
 
   if (typeof module._olyWebHostInstallScriptInvoker !== "function") {
     throw new ContractError("the WASM module does not export olyWebHostInstallScriptInvoker: link the game with oly::web_host");
   }
 
-  const wasmHash = module._olySchemaHash() >>> 0;
-  const divergent = firstDivergentType(module, schema);
-  const countMatches =
-    module._olySchemaComponentCount() === schema.types.length && module._olySchemaEventCount() === schema.events.length &&
-    module._olySchemaActionCount() === schema.actions.length && module._olySchemaStateCount() === schema.states.length;
+  const { resolved, problems } = resolveNamespaces(module, namespaces);
 
-  if (wasmHash !== schema.hash || !countMatches || divergent !== null) {
-    throw new SchemaMismatchError(
-      `WASM schema (${hex(wasmHash)}) differs from the TS schema (${hex(schema.hash)}); ` +
-        `types in WASM: ${module._olySchemaComponentCount()}, in TS: ${schema.types.length}; ` +
-        `events in WASM: ${module._olySchemaEventCount()}, in TS: ${schema.events.length}; ` +
-        `actions in WASM: ${module._olySchemaActionCount()}, in TS: ${schema.actions.length}; ` +
-        `states in WASM: ${module._olySchemaStateCount()}, in TS: ${schema.states.length}; ` +
-        `first divergent type, event or action: ${divergent ?? "none by size (fields or order changed)"}; recompile the WASM`,
-    );
+  if (problems.length > 0) {
+    throw new SchemaMismatchError(`the WASM module differs from the TS namespaces: ${problems.join("; ")}; recompile the WASM or regenerate the TS`);
   }
 
-  return new Runtime(module, schema);
+  return new Runtime(module, namespaces, resolved);
 }

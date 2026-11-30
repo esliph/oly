@@ -22,10 +22,6 @@ namespace oly::app {
 }
 
 namespace oly::capi {
-  uint32_t schemaHash() noexcept {
-    return 0;
-  }
-
   std::span<const oly::ecs::ComponentId> schemaComponentIds() {
     return {};
   }
@@ -36,8 +32,8 @@ namespace oly::capi {
 
   std::span<const SchemaAction> schemaActions() {
     static const SchemaAction actions[] = {
-      {"jump", oly::input::ActionKind::Button},
-      {"move", oly::input::ActionKind::Axis2d},
+      {"jump", 1, oly::input::ActionKind::Button},
+      {"move", 2, oly::input::ActionKind::Axis2d},
     };
     return actions;
   }

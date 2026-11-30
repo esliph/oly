@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { ContractError } from "@oly/core";
-import type { Engine, EngineConfig, Schema } from "@oly/core";
+import type { Engine, EngineConfig, Namespace } from "@oly/core";
 
 import { Game, runGame } from "../dist/index.js";
 import type { BrowserInput, BrowserLoop, FrameTarget, GameEnvironment, GameOptions } from "../dist/index.js";
@@ -58,7 +58,7 @@ class FakeEnvironment implements GameEnvironment {
     this.pageText = message;
   }
 
-  async loadRuntime(_module: string | URL, _schema: Schema): Promise<{ createEngine(config?: EngineConfig): Engine }> {
+  async loadRuntime(_module: string | URL, _namespaces: readonly Namespace[]): Promise<{ createEngine(config?: EngineConfig): Engine }> {
     ++this.loadCalls;
     this.log.push("loadRuntime");
 
@@ -97,7 +97,7 @@ class TestGame extends Game {
     private readonly log: string[],
     options: Partial<GameOptions> = {},
   ) {
-    super({ canvas: "game", module: "./game.mjs", schema: {} as unknown as Schema, ...options });
+    super({ canvas: "game", module: "./game.mjs", namespaces: [], ...options });
   }
 
   onStart(engine: Engine, canvas: HTMLCanvasElement): void {

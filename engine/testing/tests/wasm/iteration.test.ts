@@ -39,7 +39,7 @@ test("exception in the eachBlock callback ends the iteration", () => {
 test("eachBlock nested in another query keeps the outer block", () => {
   withWorld((world) => {
     for (let index = 0; index < 8; ++index) {
-      world.spawn([Position, Velocity], { Position: { x: index }, Velocity: { x: 100 + index } });
+      world.spawn([Position, Velocity], { "game::Position": { x: index }, "game::Velocity": { x: 100 + index } });
     }
 
     const positions = world.query({ read: [Position] });
@@ -70,7 +70,7 @@ test("query created inside eachBlock (memory may grow) does not corrupt the oute
     const entities: number[] = [];
 
     for (let index = 0; index < 16; ++index) {
-      entities.push(world.spawn([Position, Velocity], { Position: { x: index * 3 }, Velocity: { x: index } }));
+      entities.push(world.spawn([Position, Velocity], { "game::Position": { x: index * 3 }, "game::Velocity": { x: index } }));
     }
 
     world.query({ read: [Position] }).eachBlock((outer) => {

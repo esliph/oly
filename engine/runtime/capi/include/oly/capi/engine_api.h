@@ -87,7 +87,7 @@ OLY_API uint32_t olyEngineAddScriptSystem(OlyEngine* engine, uint32_t phase, con
 OLY_API void olyEngineOrderSystems(OlyEngine* engine, uint32_t firstSystemId, uint32_t secondSystemId);
 OLY_API void olyEngineSetWhilePaused(OlyEngine* engine, uint32_t systemId, int32_t whilePaused);
 
-// eventType < olySchemaEventCount() (OLY_ASSERT). Copies the event (the type's size) into the queue; valid inside and outside
+// eventType is what olyResolveEvent returned (OLY_ASSERT when out of range). Copies the event (the type's size) into the queue; valid inside and outside
 // olyEngineFrame. Emitted events are dispatched in step 4 of the fixed step, batched by type.
 OLY_API void olyEngineEmit(OlyEngine* engine, uint32_t eventType, const void* value);
 // OLY_INVALID_HANDLER if there is no native handler with that name (registered by OLY_HANDLER) and

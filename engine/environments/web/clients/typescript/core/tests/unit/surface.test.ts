@@ -64,8 +64,8 @@ test("Block exposes only count, entity, read, write", () => {
   assert.deepEqual(memberNames("Block"), ["count", "entity", "read", "write"]);
 });
 
-test("Runtime exposes only schema, createWorld and createEngine", () => {
-  assert.deepEqual(memberNames("Runtime"), ["createEngine", "createWorld", "schema"]);
+test("Runtime exposes only namespaces, createWorld and createEngine", () => {
+  assert.deepEqual(memberNames("Runtime"), ["createEngine", "createWorld", "namespaces"]);
 });
 
 test("Engine exposes only the glossary API", () => {

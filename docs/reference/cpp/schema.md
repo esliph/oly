@@ -44,7 +44,7 @@ On every build, `oly-schema` reads the `.oly` file and writes the generated file
 | File | Holds |
 |---|---|
 | `schema.generated.hpp` | the structs, `actions::` and `states::` |
-| `schema_registry.generated.cpp` | the schema hash and the component ids, which the C API reads; only web targets compile it |
+| `schema_registry.generated.cpp` | the component ids and the stable ids of the events, actions and states, which the C API resolves; only web targets compile it |
 | `schema_declaration.generated.cpp` | `oly::app::declareSchema(Engine&)` |
 | `game_setup.generated.cpp` | `oly::app::setUpGame(Engine&)`: `declareSchema`, then the install of each plugin |
 

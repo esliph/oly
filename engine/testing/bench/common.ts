@@ -3,7 +3,9 @@ import { pathToFileURL } from "node:url";
 import type { OlyModuleFactory } from "@oly/core";
 import { loadRuntime, type Runtime } from "@oly/core";
 
-import schema from "../fixture/fixture.generated.js";
+import counting from "../fixture/schema/counting.generated.js";
+import doubling from "../fixture/schema/doubling.generated.js";
+import game from "../fixture/schema/game.generated.js";
 
 export interface Options {
   modulePath: string;
@@ -44,7 +46,7 @@ export async function loadBenchRuntime(modulePath: string): Promise<Runtime> {
     return loaded.default();
   };
 
-  return loadRuntime(factory, schema);
+  return loadRuntime(factory, [counting, doubling, game]);
 }
 
 export function median(values: number[]): number {

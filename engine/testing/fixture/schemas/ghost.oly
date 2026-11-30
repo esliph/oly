@@ -1,0 +1,2 @@
+# The game namespace of fixture_game, with a component the module does not declare.
+component Ghost { x: f32 }

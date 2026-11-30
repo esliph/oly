@@ -3,6 +3,7 @@
 
 #include "oly/capi/c_api.h"
 #include "oly/capi/engine_api.h"
+#include "test_ids.h"
 
 struct ClientEvent {
   uint32_t value;
@@ -34,6 +35,14 @@ static void check(int condition, int line) {
 }
 
 #define CHECK(condition) check((condition) != 0, __LINE__)
+
+static uint32_t low(unsigned long long stableId) {
+  return (uint32_t)(stableId & 0xffffffffull);
+}
+
+static uint32_t high(unsigned long long stableId) {
+  return (uint32_t)(stableId >> 32);
+}
 
 _Static_assert(sizeof(OlyEntity) == 8, "OlyEntity is two uint32_t");
 _Static_assert(sizeof(OlyTaskHandle) == 8, "OlyTaskHandle is two uint32_t");
@@ -90,15 +99,14 @@ int main(void) {
   const struct ClientEvent event = {7, 1.5f};
   struct ClientComponent initial = {41};
 
-  CHECK(olySchemaComponentCount() == 3);
-  CHECK(olyComponentSize(olySchemaComponentId(0)) == 8);
-  CHECK(olySchemaEventCount() == 1);
+  record.componentId = olyResolveComponent(low(CAPI_TEST_COMPONENT_IDENTIFIED), high(CAPI_TEST_COMPONENT_IDENTIFIED));
+  CHECK(record.componentId != OLY_UNRESOLVED);
+  CHECK(olyComponentSize(record.componentId) == 8);
+  CHECK(olyResolveComponent(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
+  CHECK(olyResolveEvent(low(CAPI_TEST_EVENT), high(CAPI_TEST_EVENT)) == 0);
   CHECK(olySchemaEventSize(0) == 8);
-  CHECK(olySchemaActionCount() == 3);
-  CHECK(olySchemaActionKind(1) == OLY_ACTION_AXIS2D);
-  CHECK(olySchemaStateCount() == 2);
-
-  record.componentId = olySchemaComponentId(0);
+  CHECK(olyActionKind(olyResolveAction(low(CAPI_TEST_ACTION_MOVE), high(CAPI_TEST_ACTION_MOVE))) == OLY_ACTION_AXIS2D);
+  CHECK(olyResolveState(low(CAPI_TEST_STATE_PLAYING), high(CAPI_TEST_STATE_PLAYING)) == 1);
   OlyEngine* engine = olyEngineCreate(60.0, 5, 16);
   olyEngineSetScriptInvoker(engine, invoke, &record);
   olyEntitySpawn(olyEngineWorld(engine), &entity);

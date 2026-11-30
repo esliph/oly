@@ -21,7 +21,7 @@ function withWorld(body: (world: World) => void): void {
 
 test("spawn with values and get", () => {
   withWorld((world) => {
-    const entity = world.spawn([Player, Position, Velocity], { Position: { x: 1.5, y: -2 } });
+    const entity = world.spawn([Player, Position, Velocity], { "game::Position": { x: 1.5, y: -2 } });
 
     assert.deepEqual(world.get(entity, Position), { x: 1.5, y: -2 });
     assert.deepEqual(world.get(entity, Velocity), { x: 0, y: 0 });
@@ -32,7 +32,7 @@ test("spawn with values and get", () => {
 
 test("partial set", () => {
   withWorld((world) => {
-    const entity = world.spawn([Position], { Position: { x: 1.5, y: -2 } });
+    const entity = world.spawn([Position], { "game::Position": { x: 1.5, y: -2 } });
 
     world.set(entity, Position, { y: 7 });
 
@@ -75,7 +75,7 @@ test("destroy and slot reuse", () => {
 test("Mixed matches C++", () => {
   withWorld((world) => {
     const other = world.spawn([Player]);
-    const entity = world.spawn([Mixed], { Mixed: { a: 200, b: 1.5, c: -3, owner: other } });
+    const entity = world.spawn([Mixed], { "game::Mixed": { a: 200, b: 1.5, c: -3, owner: other } });
 
     assert.deepEqual(world.get(entity, Mixed), { a: 200, b: 1.5, c: -3, owner: other });
     assert.equal(
@@ -88,7 +88,7 @@ test("Mixed matches C++", () => {
 test("value written by TS is seen by C++", () => {
   withWorld((world) => {
     for (const x of [1, 2, 3]) {
-      world.spawn([Position], { Position: { x } });
+      world.spawn([Position], { "game::Position": { x } });
     }
 
     assert.equal(fixture.fixtureSumPositionX(world.handle), 6);
@@ -117,11 +117,11 @@ test("contract errors", () => {
     const alive = world.spawn([Position]);
     assert.throws(
       () => world.get(alive, Velocity),
-      (error: unknown) => error instanceof ContractError && error.message.includes("type=Velocity"),
+      (error: unknown) => error instanceof ContractError && error.message.includes("type=game::Velocity"),
     );
     assert.throws(() => world.set(alive, Velocity, { x: 1 }), ContractError);
-    assert.throws(() => world.spawn([Position], { Velocity: { x: 1 } } as never), ContractError);
-    assert.throws(() => world.spawn([Position], { Position: { z: 1 } } as never), ContractError);
+    assert.throws(() => world.spawn([Position], { "game::Velocity": { x: 1 } } as never), ContractError);
+    assert.throws(() => world.spawn([Position], { "game::Position": { z: 1 } } as never), ContractError);
 
     assert.ok(world.spawn([Position]));
   });

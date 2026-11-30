@@ -69,7 +69,7 @@ test("engine.schedule after and every fire on the step they fall due", () => {
 
 test("C++ and TS tasks interleaved by due time and creation", () => {
   withEngine((engine) => {
-    const entity = engine.world.spawn([Trace], { Trace: { value: 0 } });
+    const entity = engine.world.spawn([Trace], { "game::Trace": { value: 0 } });
     const handle = engineHandleOf(engine);
     const index = entityIndex(entity);
     const generation = entityGeneration(entity);
@@ -201,7 +201,7 @@ test("a TS every that throws stays pending and runs again after recovery", () =>
 
 test("memory grows inside the TS task and the context stays valid", () => {
   withEngine((engine) => {
-    const entity = engine.world.spawn([Trace], { Trace: { value: 0 } });
+    const entity = engine.world.spawn([Trace], { "game::Trace": { value: 0 } });
     const module = moduleOf(runtime);
     let grew = false;
     let value = -1;

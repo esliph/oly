@@ -13,6 +13,6 @@
     "lib": ["ES2022"],
     "types": []
   },
-  "include": ["schema.generated.ts", "src"],
+  "include": ["schema", "src"],
   "exclude": ["src/main.ts", "src/game.ts"]
 }

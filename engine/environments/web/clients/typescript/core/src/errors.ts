@@ -6,7 +6,7 @@ export class ContractError extends Error {
   }
 }
 
-/** The loaded WASM was compiled with a schema other than the TS one; recompile the WASM. */
+/** The loaded WASM lacks a declaration the TS namespaces name, or declares it with another layout or kind; recompile the WASM. */
 export class SchemaMismatchError extends Error {
   constructor(message: string) {
     super(message);

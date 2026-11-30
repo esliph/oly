@@ -255,12 +255,12 @@ ts: ## generate the schemas from a wasm-games* preset (default wasm-games) and b
   spur schema-tool
 
   # The TS code imports the generated schemas, so they exist before tsc. A game's comes from its CMake target, the only
-  # place that knows its plugins; a test-only schema is generated next to its .oly.
+  # place that knows its plugins; a test-only schema is generated into a directory beside its .oly, named after it.
   PRESET=$preset spur configure
   cmake --build --preset "$preset" --target oly_typescript_schemas
 
   for schema in engine/testing/fixture/schemas/*.oly; do
-    build/schema-tool/bin/oly-schema "$schema" --emit "ts=${schema%.oly}.generated.ts"
+    build/schema-tool/bin/oly-schema "$schema" --emit "ts=${schema%.oly}"
   done
 
   # npm is the one next to node: in the emsdk image it is not on the PATH.

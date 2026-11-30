@@ -26,13 +26,13 @@ You write the schema and the gameplay. The build turns them into one program.
 On the web, `oly build` makes one WASM module and one JS bundle:
 
 ```
-<game>.oly ──oly-schema──► schema.generated.hpp (C++) + web/schema.generated.ts (TS)
+<game>.oly ──oly-schema──► schema.generated.hpp (C++) + web/schema/game.generated.ts (TS)
 native/*.cpp  (your C++ systems, optional) ──┐
 engine (ecs + app + input + capi + web_host) ┴──emcc──► build/web/<target>.mjs + .wasm
 web/src/*.ts  (your TS systems and the shell) ──tsc + esbuild──► build/web/main.js
 ```
 
-At start-up, `loadRuntime` checks that the WASM was built from the same schema as the TS code. If you change the schema and forget to rebuild, you get a `SchemaMismatchError` instead of corrupted data.
+At start-up, `loadRuntime` finds each declaration the TS code imports in the WASM by its stable id, and checks its layout. If you change the schema and forget to rebuild, you get a `SchemaMismatchError` that names the declaration, instead of corrupted data.
 
 On the desktop, the build makes one executable. There is no registry, no `.mjs`, no TypeScript and no C API: your `main` is one line, `runGame<MyGame>`: the host creates the `World` and the `Engine`, calls `setUpGame`, opens a `Window`, calls `onStart` of your class derived from `Game`, and runs the loop with `run`. The schema and the gameplay are compiled into it, and the shell is the SDL code in `desktop/main.cpp`.
 

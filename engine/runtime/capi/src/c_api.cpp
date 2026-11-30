@@ -4,6 +4,7 @@
 #include <cstring>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -11,6 +12,7 @@
 #include "oly/capi/schema_registry.hpp"
 #include "oly/capi/world.hpp"
 #include "oly/core/assert.hpp"
+#include "oly/core/stable_id.hpp"
 #include "oly/ecs/diagnostics.hpp"
 #include "oly/ecs/entity.hpp"
 #include "oly/ecs/query_by_id.hpp"
@@ -26,6 +28,22 @@ namespace oly::capi {
 
     oly::ecs::QueryById& queryOf(OlyQuery* query) {
       return *reinterpret_cast<oly::ecs::QueryById*>(query);
+    }
+
+    oly::core::StableId stableIdOf(uint32_t low, uint32_t high) {
+      return (static_cast<oly::core::StableId>(high) << 32) | low;
+    }
+
+    // The position of the entry with that stable id, which is its id in the Engine; OLY_UNRESOLVED when none has it.
+    template <typename Entry>
+    uint32_t indexOfStableId(std::span<const Entry> entries, oly::core::StableId stableId) {
+      for (std::size_t index = 0; stableId != oly::core::NoStableId && index < entries.size(); ++index) {
+        if (entries[index].stableId == stableId) {
+          return static_cast<uint32_t>(index);
+        }
+      }
+
+      return OLY_UNRESOLVED;
     }
   }
 
@@ -56,16 +74,25 @@ int32_t olyWorldCheckInvariants(OlyWorld* world, char* message, uint32_t capacit
   return ok ? 1 : 0;
 }
 
-uint32_t olySchemaHash() {
-  return oly::capi::schemaHash();
+uint32_t olyResolveComponent(uint32_t stableIdLow, uint32_t stableIdHigh) {
+  // A schema type registers on its first componentId<T>(), so every one is registered before the lookup.
+  static_cast<void>(oly::capi::schemaComponentIds());
+
+  const std::optional<oly::ecs::ComponentId> found = oly::ecs::findComponentId(oly::capi::stableIdOf(stableIdLow, stableIdHigh));
+
+  return found.has_value() ? *found : OLY_UNRESOLVED;
 }
 
-uint32_t olySchemaComponentCount() {
-  return static_cast<uint32_t>(oly::capi::schemaComponentIds().size());
+uint32_t olyResolveEvent(uint32_t stableIdLow, uint32_t stableIdHigh) {
+  return oly::capi::indexOfStableId(oly::capi::schemaEvents(), oly::capi::stableIdOf(stableIdLow, stableIdHigh));
 }
 
-uint32_t olySchemaComponentId(uint32_t schemaIndex) {
-  return oly::capi::schemaComponentIds()[schemaIndex];
+uint32_t olyResolveAction(uint32_t stableIdLow, uint32_t stableIdHigh) {
+  return oly::capi::indexOfStableId(oly::capi::schemaActions(), oly::capi::stableIdOf(stableIdLow, stableIdHigh));
+}
+
+uint32_t olyResolveState(uint32_t stableIdLow, uint32_t stableIdHigh) {
+  return oly::capi::indexOfStableId(oly::capi::schemaStates(), oly::capi::stableIdOf(stableIdLow, stableIdHigh));
 }
 
 uint32_t olyComponentSize(uint32_t componentId) {
@@ -74,10 +101,6 @@ uint32_t olyComponentSize(uint32_t componentId) {
 
 uint32_t olyComponentAlignment(uint32_t componentId) {
   return oly::ecs::typeInfo(componentId).alignment;
-}
-
-uint32_t olySchemaEventCount() {
-  return static_cast<uint32_t>(oly::capi::schemaEvents().size());
 }
 
 uint32_t olySchemaEventSize(uint32_t eventIndex) {
@@ -91,16 +114,8 @@ uint32_t olySchemaEventAlignment(uint32_t eventIndex) {
 static_assert(OLY_ACTION_BUTTON == static_cast<uint32_t>(oly::input::ActionKind::Button) && OLY_ACTION_AXIS2D == static_cast<uint32_t>(oly::input::ActionKind::Axis2d) && OLY_ACTION_POINTER == static_cast<uint32_t>(oly::input::ActionKind::Pointer),
               "OLY_ACTION_* must match oly::input::ActionKind");
 
-uint32_t olySchemaActionCount() {
-  return static_cast<uint32_t>(oly::capi::schemaActions().size());
-}
-
-uint32_t olySchemaActionKind(uint32_t actionIndex) {
-  return static_cast<uint32_t>(oly::capi::schemaActions()[actionIndex].kind);
-}
-
-uint32_t olySchemaStateCount() {
-  return static_cast<uint32_t>(oly::capi::schemaStates().size());
+uint32_t olyActionKind(uint32_t action) {
+  return static_cast<uint32_t>(oly::capi::schemaActions()[action].kind);
 }
 
 void olyEntitySpawn(OlyWorld* world, OlyEntity* out) {

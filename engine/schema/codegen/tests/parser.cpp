@@ -1,7 +1,6 @@
 #include <doctest/doctest.h>
 
 #include "oly/core/stable_id.hpp"
-#include "oly/schema/hash.hpp"
 #include "oly/schema/schema.hpp"
 
 TEST_CASE("each declaration goes to its group, in source order") {
@@ -48,17 +47,10 @@ TEST_CASE("names and fields carry their source location") {
   CHECK(schema.types.at(0).fields.at(0).location.column == 17);
 }
 
-TEST_CASE("the hash is FNV-1a of the canonical form") {
-  const oly::schema::Schema schema = oly::schema::parseSchema("component P { a: u8 }\ntag T\naction go: button\n", "test.oly");
-
-  CHECK(schema.hash == oly::schema::fnv1a32("P{a:u8};T;@go:button;"));
-}
-
 TEST_CASE("an empty source is an empty schema") {
   const oly::schema::Schema schema = oly::schema::parseSchema("", "test.oly");
 
   CHECK(schema.types.empty());
-  CHECK(schema.hash == 0x811c9dc5u);
 }
 
 TEST_CASE("carriage returns are whitespace") {

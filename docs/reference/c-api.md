@@ -46,29 +46,25 @@ int32_t olyWorldCheckInvariants(OlyWorld* world, char* message, uint32_t capacit
 
 Checks the structural invariants of the world. Returns 1 when they hold. Returns 0 when one fails, with the reason truncated into `message` and NUL-terminated. With `capacity` 0, `message` is not written.
 
-### `olySchemaHash`
+### `olyResolveComponent`
 
 ```c
-uint32_t olySchemaHash(void);
+#define OLY_UNRESOLVED 0xFFFFFFFFu
+
+uint32_t olyResolveComponent(uint32_t stableIdLow, uint32_t stableIdHigh);
+uint32_t olyResolveEvent(uint32_t stableIdLow, uint32_t stableIdHigh);
+uint32_t olyResolveAction(uint32_t stableIdLow, uint32_t stableIdHigh);
+uint32_t olyResolveState(uint32_t stableIdLow, uint32_t stableIdHigh);
 ```
 
-Returns the hash of the merged schema the module was built with. A client compares it with the hash of its own generated schema.
+A client names a declaration by the [stable id](../../engine/schema/format/README.md#stable-ids) of its qualified name, which crosses as two `uint32_t` halves, the low one first. Each call returns `OLY_UNRESOLVED` when the module has no declaration with that id, so a client may import fewer namespaces than the module holds.
 
-### `olySchemaComponentCount`
-
-```c
-uint32_t olySchemaComponentCount(void);
-```
-
-Returns the number of components and tags in the schema.
-
-### `olySchemaComponentId`
-
-```c
-uint32_t olySchemaComponentId(uint32_t schemaIndex);
-```
-
-Returns the `ComponentId` of the component or tag at `schemaIndex`. `schemaIndex` must be below `olySchemaComponentCount()`; the call does not check it.
+| Call | Returns |
+|---|---|
+| `olyResolveComponent` | the `ComponentId` of the component or tag; it first reads the schema registry once, so every schema type is registered |
+| `olyResolveEvent` | the event's index in the schema, which is also its event type in the engine (`olyEngineEmit`, `olyEngineAddNativeHandler`, `olyEngineAddScriptHandler`) |
+| `olyResolveAction` | the `ActionId` |
+| `olyResolveState` | the `StateId` |
 
 ### `olyComponentSize`
 
@@ -86,21 +82,13 @@ uint32_t olyComponentAlignment(uint32_t componentId);
 
 Returns the alignment in bytes of a component.
 
-### `olySchemaEventCount`
-
-```c
-uint32_t olySchemaEventCount(void);
-```
-
-Returns the number of events in the schema.
-
 ### `olySchemaEventSize`
 
 ```c
 uint32_t olySchemaEventSize(uint32_t eventIndex);
 ```
 
-Returns the size in bytes of the event at `eventIndex`. `eventIndex` must be below `olySchemaEventCount()`; the call does not check it. The index in the schema is also the event type in the engine (`olyEngineEmit`, `olyEngineAddNativeHandler`, `olyEngineAddScriptHandler`).
+Returns the size in bytes of the event at `eventIndex`, which is what `olyResolveEvent` returned. The call does not check it.
 
 ### `olySchemaEventAlignment`
 
@@ -110,33 +98,13 @@ uint32_t olySchemaEventAlignment(uint32_t eventIndex);
 
 Returns the alignment in bytes of the event at `eventIndex`, with the same precondition as `olySchemaEventSize`.
 
-### `olySchemaActionCount`
+### `olyActionKind`
 
 ```c
-uint32_t olySchemaActionCount(void);
+uint32_t olyActionKind(uint32_t action);
 ```
 
-Returns the number of input actions in the schema.
-
-### `olySchemaActionKind`
-
-```c
-uint32_t olySchemaActionKind(uint32_t actionIndex);
-```
-
-Returns the kind of the action at `actionIndex`: `OLY_ACTION_BUTTON`, `OLY_ACTION_AXIS2D` or `OLY_ACTION_POINTER`. `actionIndex` must be below `olySchemaActionCount()`; the call does not check it. The index in the schema is also the `ActionId` in the engine.
-
-### `olySchemaStateCount`
-
-```c
-uint32_t olySchemaStateCount(void);
-```
-
-Returns the number of states in the schema. The index of a state in the schema is its `StateId` in the engine.
-
-## Entities and components
-
-A structural change (spawn, destroy, add, remove) needs no open iteration. `olyEntityDestroy`, `olyComponentAdd` and `olyComponentRemove` also need an alive entity. A structural change invalidates every pointer that `olyComponentGet` returned; only the pair `(index, generation)` stays valid as a handle.
+Returns the kind of an action: `OLY_ACTION_BUTTON`, `OLY_ACTION_AXIS2D` or `OLY_ACTION_POINTER`. `action` is what `olyResolveAction` returned; the call does not check it.
 
 ### `olyEntitySpawn`
 
@@ -392,7 +360,7 @@ Records a remove for the end of the phase. Valid only inside a script system.
 void olyEngineEmit(OlyEngine* engine, uint32_t eventType, const void* value);
 ```
 
-Copies the event, which has the size of its type, into the queue. Valid inside and outside `olyEngineFrame`. `eventType` must be below `olySchemaEventCount()`; otherwise it is a contract violation. The engine dispatches emitted events in step 4 of the fixed step, batched by type.
+Copies the event, which has the size of its type, into the queue. Valid inside and outside `olyEngineFrame`. `eventType` is what `olyResolveEvent` returned; one outside the declared events is a contract violation. The engine dispatches emitted events in step 4 of the fixed step, batched by type.
 
 ### `olyEngineAddNativeHandler`
 
@@ -603,7 +571,7 @@ Takes the entity out of the scope of the current state. Inside a script system t
 
 | Constant | Value | Use |
 |---|---|---|
-| `OLY_ACTION_BUTTON` | `0u` | kind of a button action (`olySchemaActionKind`) |
+| `OLY_ACTION_BUTTON` | `0u` | kind of a button action (`olyActionKind`) |
 | `OLY_ACTION_AXIS2D` | `1u` | kind of a 2D axis action |
 | `OLY_ACTION_POINTER` | `2u` | kind of a pointer action |
 | `OLY_ACTION_PRESSED` | `1u` | bit of `OlyActionState.flags`: `pressed` of a button |

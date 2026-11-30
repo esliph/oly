@@ -4,10 +4,14 @@ import { loadRuntime } from "@oly/core";
 import type { OlyModuleFactory, Runtime } from "@oly/core";
 import { moduleOf, type OlyModule } from "@oly/core/internal";
 
-import { Counter, Doubled, Echo, Enemy, Mixed, Ping, Player, Position, Trace, Velocity, aim, fire, gameOver, menu, move, playing, togglePause } from "../../fixture/fixture.generated.js";
-import schema from "../../fixture/fixture.generated.js";
+import counting, { Counter } from "../../fixture/schema/counting.generated.js";
+import doubling, { Doubled } from "../../fixture/schema/doubling.generated.js";
+import game, { Echo, Enemy, Mixed, Ping, Player, Position, Trace, Velocity, aim, fire, gameOver, menu, move, playing, togglePause } from "../../fixture/schema/game.generated.js";
 
-export { Counter, Doubled, Echo, Enemy, Mixed, Ping, Player, Position, Trace, Velocity, aim, fire, gameOver, menu, move, playing, schema, togglePause };
+// The module declares the plugins' namespaces, then the game's; a client lists the ones it uses.
+export const namespaces = [counting, doubling, game];
+
+export { Counter, Doubled, Echo, Enemy, Mixed, Ping, Player, Position, Trace, Velocity, aim, fire, gameOver, menu, move, playing, togglePause };
 
 export interface FixtureExports {
   fixtureMove(world: number, deltaTime: number): void;
@@ -44,7 +48,7 @@ export function fixtureFactory(): OlyModuleFactory {
 }
 
 export async function loadFixture(): Promise<{ runtime: Runtime; fixture: FixtureExports }> {
-  const runtime = await loadRuntime(fixtureFactory(), schema);
+  const runtime = await loadRuntime(fixtureFactory(), namespaces);
   const module = moduleOf(runtime) as FixtureModule;
 
   return {

@@ -16,8 +16,8 @@ Oly is complete in C++. The client adds TS conveniences (typed accessors, closur
 
 `@oly/core` exports:
 
-- **Schema**: the types `ComponentType`, `TagType`, `EventType`, `ActionType`, `State` and `Schema`. The objects come from the game's generated `schema.generated.ts`.
-- **Runtime**: `loadRuntime(factory, schema)` returns a `Runtime` with `schema`, `createEngine(config)` and `createWorld()`.
+- **Schema**: the types `ComponentType`, `TagType`, `EventType`, `ActionType`, `State` and `Namespace`. The objects come from the generated `<namespace>.generated.ts` modules.
+- **Runtime**: `loadRuntime(factory, namespaces)` returns a `Runtime` with `namespaces`, `createEngine(config)` and `createWorld()`.
 - **World**: `World`, `Query` (`eachBlock`, `single`, `trySingle`), `Block` (`read`, `write`) and `Entity`.
 - **Engine**: `Engine`, `SystemContext`, `HandlerContext`, `TaskContext`, `StateContext`, `EventBatch`, `Scheduler` and `ActionMap`.
 - **Errors**: `ContractError` and `SchemaMismatchError` ([Errors](#errors)).
@@ -29,7 +29,7 @@ Oly is complete in C++. The client adds TS conveniences (typed accessors, closur
 | Class | Thrown when |
 |---|---|
 | `ContractError` | you break a rule of the API (wrong entry, dead entity, call in the wrong place) |
-| `SchemaMismatchError` | the WASM and the generated TS were built from different schemas |
+| `SchemaMismatchError` | the WASM lacks a declaration the generated TS imports, or declares it with another layout or kind |
 
 See [Errors](../errors.md#typescript) for each message.
 

@@ -14,7 +14,7 @@ oly_add_game(<target>
   SOURCES <cpp...>
   DEPENDS <modules...>
   [PLUGINS <plugins...>]
-  [TYPESCRIPT <file.ts>])
+  [TYPESCRIPT <directory>])
 ```
 
 Defines the game target `<target>`, an executable written to `build/games/` of the build directory.
@@ -27,7 +27,7 @@ Defines the game target `<target>`, an executable written to `build/games/` of t
 | `SOURCES` | the game's `.cpp` files |
 | `DEPENDS` | the modules the game links, such as `ecs app capi` for a web game or `ecs app input native_host` for a desktop game |
 | `PLUGINS` | the plugins to turn on, besides the one `DIMENSION` brings |
-| `TYPESCRIPT` | the file where the build writes the merged schema as TypeScript. Only a web game that has TypeScript passes it |
+| `TYPESCRIPT` | the directory where the build writes the merged schema as TypeScript, one `<namespace>.generated.ts` for the game and for each plugin with a schema. Only a web game that has TypeScript passes it |
 
 What the call does:
 
@@ -37,7 +37,7 @@ What the call does:
 4. Writes `game_setup.generated.cpp`, which defines `oly::app::setUpGame`: it declares the schema, then installs the plugins in the sorted order.
 5. Links the modules of `DEPENDS` and the plugins.
 6. With `ENVIRONMENT web`, also writes the schema registry, links `oly::web_host` and makes the target a WASM module with the suffix `.mjs`. With `ENVIRONMENT native`, `SOURCES` bring their own `main`, which calls `runGame<G>` (it calls `setUpGame`), or drives the loop itself and calls `setUpGame` first.
-7. With `TYPESCRIPT`, writes the same merged schema as TypeScript to that file, so the TS client and the WASM module hash the same schema.
+7. With `TYPESCRIPT`, writes the same merged schema as TypeScript to that directory, so the TS client and the WASM module declare the same stable ids.
 
 For `PLUGINS doubling`, the generated function is:
 

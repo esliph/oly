@@ -49,7 +49,7 @@ function appendDigit(entity: number, digit: number): (context: HandlerContext) =
 
 test("TS and C++ Ping handlers in registration order", () => {
   withEngine((engine) => {
-    const entity = engine.world.spawn([Trace], { Trace: { value: 0 } });
+    const entity = engine.world.spawn([Trace], { "game::Trace": { value: 0 } });
     engine.addSystem(Phase.Update, "emit", (context) => context.emit(Ping, { target: entity, value: 1 }));
     engine.on(Ping, "h1", appendDigit(entity, 1));
     engine.addNativeHandler(Ping, "appendNineOnPing");
@@ -83,7 +83,7 @@ test("types dispatched in schema order, not in emission order", () => {
 
 test("batch: count and values through the views, entity included", () => {
   withEngine((engine) => {
-    const entity = engine.world.spawn([Trace], { Trace: { value: 0 } });
+    const entity = engine.world.spawn([Trace], { "game::Trace": { value: 0 } });
     const seen = { count: 0, values: [] as number[], target: -1 };
     engine.addSystem(Phase.Update, "emit", (context) => {
       for (const value of [1, 2, 3]) {
@@ -139,7 +139,7 @@ test("event emitted by a TS handler goes to the next round of the same step", ()
 
 test("TS handler destroys directly; repeated event does not break", () => {
   withEngine((engine) => {
-    const entity = engine.world.spawn([Trace], { Trace: { value: 0 } });
+    const entity = engine.world.spawn([Trace], { "game::Trace": { value: 0 } });
     engine.addSystem(Phase.Update, "emit", (context) => {
       context.emit(Ping, { target: entity });
       context.emit(Ping, { target: entity });
@@ -181,7 +181,7 @@ test("event emitted in Render is dispatched in the next step", () => {
 
 test("memory grows inside the TS handler and the batch stays readable", () => {
   withEngine((engine) => {
-    const entity = engine.world.spawn([Trace], { Trace: { value: 0 } });
+    const entity = engine.world.spawn([Trace], { "game::Trace": { value: 0 } });
     const module = moduleOf(runtime);
     let grew = false;
     let value = -1;

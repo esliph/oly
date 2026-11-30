@@ -14,10 +14,10 @@ The loop, the phases and the rules of structural changes are in the [concept pag
 | `maxStepsPerFrame` | `5` | catch-up limit per frame; a positive integer |
 | `maxEventRounds` | `16` | event round limit per step; a positive integer |
 
-A field that breaks its rule throws `ContractError` (`createEngine fixedHz=<value>: must be a positive number`, and the same for the other two with `a positive integer`). The engine takes the events, actions and states of `runtime.schema` ([Schema](schema.md#the-schema-object)) in schema order.
+A field that breaks its rule throws `ContractError` (`createEngine fixedHz=<value>: must be a positive number`, and the same for the other two with `a positive integer`). The engine takes the events, actions and states that the WASM module declares.
 
 ```ts
-const runtime = await loadRuntime(factory, schema);
+const runtime = await loadRuntime(factory, [game]);
 const engine = runtime.createEngine({
   fixedHz: 60,            // gameplay steps per second (default 60)
   maxStepsPerFrame: 5,    // catch-up limit per frame (default 5)
@@ -144,7 +144,7 @@ engine.addSystem(Phase.Update, "explodeDead", (context) => {
       }
 
       context.destroy(block.entity(row));
-      context.spawn([Explosion, Position], { Position: { x: position.x.get(row), y: position.y.get(row) } });
+      context.spawn([Explosion, Position], { "game::Position": { x: position.x.get(row), y: position.y.get(row) } });
     }
   });
 });

@@ -3,15 +3,18 @@ import { test } from "node:test";
 
 import { ContractError, SchemaMismatchError, loadRuntime } from "@oly/core";
 import type { OlyModuleFactory } from "@oly/core";
+import { componentIdOf } from "@oly/core/internal";
 
-import extraActionSchema from "../../fixture/schemas/extra_action.generated.js";
-import extraEventSchema from "../../fixture/schemas/extra_event.generated.js";
-import fireAxis2dSchema from "../../fixture/schemas/fire_axis2d.generated.js";
-import positionF64Schema from "../../fixture/schemas/position_f64.generated.js";
-import widerPingSchema from "../../fixture/schemas/wider_ping.generated.js";
-import { Counter, Doubled, Position, fixtureFactory, loadFixture, schema } from "./fixture.js";
+import extraActionNamespace from "../../fixture/schemas/extra_action/game.generated.js";
+import extraEventNamespace from "../../fixture/schemas/extra_event/game.generated.js";
+import fireAxis2dNamespace from "../../fixture/schemas/fire_axis2d/game.generated.js";
+import ghostNamespace, { Ghost } from "../../fixture/schemas/ghost/game.generated.js";
+import positionF64Namespace from "../../fixture/schemas/position_f64/game.generated.js";
+import widerPingNamespace from "../../fixture/schemas/wider_ping/game.generated.js";
+import game from "../../fixture/schema/game.generated.js";
+import { Counter, Doubled, Position, fixtureFactory, loadFixture, namespaces } from "./fixture.js";
 
-test("loads with the fixture schema", async () => {
+test("loads with the fixture namespaces", async () => {
   const { runtime } = await loadFixture();
   const world = runtime.createWorld();
 
@@ -20,31 +23,36 @@ test("loads with the fixture schema", async () => {
   world.dispose();
 });
 
-test("the fixture schema carries its plugins' components first", () => {
-  assert.equal(Counter.schemaIndex, 0);
-  assert.equal(Doubled.schemaIndex, 1);
-  assert.equal(Position.schemaIndex, 2);
+test("a client that imports one namespace loads, while the module also declares the plugins' namespaces", async () => {
+  const runtime = await loadRuntime(fixtureFactory(), [game]);
+  const world = runtime.createWorld();
+
+  assert.equal(runtime.namespaces.length, 1);
+  assert.ok(componentIdOf(runtime, Position) >= 0);
+  assert.throws(() => componentIdOf(runtime, Counter), (error: unknown) => error instanceof ContractError && /counting::Counter/.test(error.message));
+  assert.equal(world.checkInvariants(), null);
+  world.dispose();
+});
+
+test("a type names its namespace and carries the stable id of that name", () => {
+  assert.equal(Counter.name, "counting::Counter");
+  assert.equal(Doubled.name, "doubling::Doubled");
+  assert.equal(Position.name, "game::Position");
+  assert.equal(typeof Position.stableId, "bigint");
+  assert.notEqual(Counter.stableId, Doubled.stableId);
 });
 
 test("the plugins' systems run inside the fixture module", async () => {
   const { runtime } = await loadFixture();
   const engine = runtime.createEngine({ fixedHz: 60 });
   engine.frame(0);
-  const entity = engine.world.spawn([Counter, Doubled], { Counter: { value: 0 }, Doubled: { value: 0 } });
+  const entity = engine.world.spawn([Counter, Doubled], { "counting::Counter": { value: 0 }, "doubling::Doubled": { value: 0 } });
 
   engine.frame(1 / 60);
 
   assert.equal(engine.world.get(entity, Counter).value, 1);
   assert.equal(engine.world.get(entity, Doubled).value, 2);
   engine.dispose();
-});
-
-test("mismatched schema is rejected", async () => {
-  await assert.rejects(
-    loadRuntime(fixtureFactory(), positionF64Schema),
-    (error: unknown) =>
-      error instanceof SchemaMismatchError && /0x[0-9a-f]+.*0x[0-9a-f]+/s.test(error.message) && /Position/.test(error.message),
-  );
 });
 
 test("a module without the web host's invoker is rejected at load", async () => {
@@ -57,35 +65,51 @@ test("a module without the web host's invoker is rejected at load", async () => 
   };
 
   await assert.rejects(
-    loadRuntime(withoutWebHost, schema),
+    loadRuntime(withoutWebHost, namespaces),
     (error: unknown) => error instanceof ContractError && /olyWebHostInstallScriptInvoker/.test(error.message) && /oly::web_host/.test(error.message),
   );
 });
 
-test("TS schema with one more event than the WASM is rejected with the event count", async () => {
+test("a type missing from the module is named", async () => {
+  assert.equal(Ghost.name, "game::Ghost");
+
   await assert.rejects(
-    loadRuntime(fixtureFactory(), extraEventSchema),
-    (error: unknown) => error instanceof SchemaMismatchError && /events in WASM: 3, in TS: 4/.test(error.message),
+    loadRuntime(fixtureFactory(), [ghostNamespace]),
+    (error: unknown) => error instanceof SchemaMismatchError && /game::Ghost/.test(error.message),
   );
 });
 
-test("event with a size different from the WASM is rejected with the event name", async () => {
+test("a type with another layout is named with both sizes", async () => {
   await assert.rejects(
-    loadRuntime(fixtureFactory(), widerPingSchema),
-    (error: unknown) => error instanceof SchemaMismatchError && /events in WASM: 3, in TS: 3/.test(error.message) && /divergent type, event or action: Ping/.test(error.message),
+    loadRuntime(fixtureFactory(), [positionF64Namespace]),
+    (error: unknown) => error instanceof SchemaMismatchError && /type=game::Position: size 8 and alignment 4 in WASM, size 16 and alignment 8 in TS/.test(error.message),
   );
 });
 
-test("extra action in TS is rejected with the action count", async () => {
+test("an event missing from the module is named", async () => {
   await assert.rejects(
-    loadRuntime(fixtureFactory(), extraActionSchema),
-    (error: unknown) => error instanceof SchemaMismatchError && /actions in WASM: 4, in TS: 5/.test(error.message),
+    loadRuntime(fixtureFactory(), [extraEventNamespace]),
+    (error: unknown) => error instanceof SchemaMismatchError && /event=game::Extra/.test(error.message),
   );
 });
 
-test("action with a kind different from the WASM is rejected with the action name", async () => {
+test("an event with another size is named", async () => {
   await assert.rejects(
-    loadRuntime(fixtureFactory(), fireAxis2dSchema),
-    (error: unknown) => error instanceof SchemaMismatchError && /actions in WASM: 4, in TS: 4/.test(error.message) && /divergent type, event or action: fire/.test(error.message),
+    loadRuntime(fixtureFactory(), [widerPingNamespace]),
+    (error: unknown) => error instanceof SchemaMismatchError && /event=game::Ping/.test(error.message) && /in WASM/.test(error.message),
+  );
+});
+
+test("an action missing from the module is named", async () => {
+  await assert.rejects(
+    loadRuntime(fixtureFactory(), [extraActionNamespace]),
+    (error: unknown) => error instanceof SchemaMismatchError && /action=game::extra/.test(error.message),
+  );
+});
+
+test("an action of another kind is named", async () => {
+  await assert.rejects(
+    loadRuntime(fixtureFactory(), [fireAxis2dNamespace]),
+    (error: unknown) => error instanceof SchemaMismatchError && /action=game::fire/.test(error.message) && /kind button in WASM, kind axis2d in TS/.test(error.message),
   );
 });

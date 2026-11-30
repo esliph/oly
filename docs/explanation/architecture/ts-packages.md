@@ -8,7 +8,7 @@ What each package exports is in [TypeScript client](../../reference/typescript/R
 
 The engine on the TS side (`engine/environments/web/clients/typescript/core/`), with no DOM and no node (`types: []`): it runs in node, in the browser and in a worker. What depends on the environment comes in by injection (the WASM module factory, the time, the input).
 
-`loadRuntime(factory, schema)` returns the `Runtime`, which creates the `Engine` (`createEngine(config)`) and the `World` (`createWorld()`). The objects of the schema come from the game's generated `schema.generated.ts`, built with the `@oly/core/generated` constructors. `@oly/core/internal` (`Bridge`, `bridgeOf`, `moduleOf`, `componentIdOf`, `Heap`, `scalarSize`) is only for `engine/`.
+`loadRuntime(factory, namespaces)` returns the `Runtime`, which creates the `Engine` (`createEngine(config)`) and the `World` (`createWorld()`). The runtime resolves each declaration of `namespaces` by its stable id when it loads. The namespaces come from the game's generated `<namespace>.generated.ts` modules, built with the `@oly/core/generated` constructors. `@oly/core/internal` (`Bridge`, `bridgeOf`, `moduleOf`, `componentIdOf`, `Heap`, `scalarSize`) is only for `engine/`.
 
 The exact public list is `engine/environments/web/clients/typescript/core/api/public-exports.txt` ([how the boundaries are enforced](modules-and-boundaries.md#how-the-boundaries-are-enforced)).
 

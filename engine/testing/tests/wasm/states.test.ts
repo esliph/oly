@@ -5,7 +5,7 @@ import { ContractError, Phase } from "@oly/core";
 import type { Engine, Entity, State, StateContext } from "@oly/core";
 import { moduleOf, scriptTaskCount } from "@oly/core/internal";
 
-import { foreign } from "../../fixture/schemas/foreign_state.generated.js";
+import { foreign } from "../../fixture/schemas/foreign_state/game.generated.js";
 
 import { Ping, Position, Trace, loadFixture, menu, playing } from "./fixture.js";
 
@@ -67,13 +67,13 @@ test("requestState, engine.state and context.state; the last request wins", () =
 
     step();
 
-    assert.deepEqual(seen, [null, "playing"]);
+    assert.deepEqual(seen, [null, "game::playing"]);
   });
 });
 
 test("C++ and TS hooks interleaved in registration order", () => {
   withEngine((engine) => {
-    const entity = engine.world.spawn([Trace], { Trace: { value: 0 } });
+    const entity = engine.world.spawn([Trace], { "game::Trace": { value: 0 } });
     const appendDigit = (digit: number) => (context: StateContext) => {
       context.set(entity, Trace, { value: context.get(entity, Trace).value * 10 + digit });
     };
@@ -105,16 +105,16 @@ test("fromState and toState in onExit and onEnter; null for the empty state", ()
     step();
 
     assert.deepEqual(log, [
-      ["enterMenu", null, "menu"],
-      ["exitMenu", "menu", "playing"],
-      ["enterPlaying", "menu", "playing"],
+      ["enterMenu", null, "game::menu"],
+      ["exitMenu", "game::menu", "game::playing"],
+      ["enterPlaying", "game::menu", "game::playing"],
     ]);
   });
 });
 
 test("inState from TS on a native system, a TS system and a handler", () => {
   withEngine((engine) => {
-    const entity = engine.world.spawn([Trace], { Trace: { value: 0 } });
+    const entity = engine.world.spawn([Trace], { "game::Trace": { value: 0 } });
     let handlerEvents = 0;
     const appendNine = engine.addNativeSystem(Phase.Update, "appendNine").inState(menu);
     engine.addSystem(Phase.Update, "appendSeven", (context) => {
@@ -290,7 +290,7 @@ test("exception in TS onEnter: new state, and the following hooks do not run", (
 
 test("memory grows inside the TS hook and the context stays valid", () => {
   withEngine((engine) => {
-    const entity = engine.world.spawn([Trace], { Trace: { value: 5 } });
+    const entity = engine.world.spawn([Trace], { "game::Trace": { value: 5 } });
     const module = moduleOf(runtime);
     let grew = false;
     let value = -1;

@@ -29,7 +29,7 @@ engine.on(EnemyDied, "spawnCorpses", (context, batch) => {
   const events = batch.read();
 
   for (let index = 0; index < batch.count; ++index) {
-    context.spawn([Corpse, Position], { Position: { x: events.x.get(index), y: events.y.get(index) } });
+    context.spawn([Corpse, Position], { "game::Position": { x: events.x.get(index), y: events.y.get(index) } });
   }
 });
 ```

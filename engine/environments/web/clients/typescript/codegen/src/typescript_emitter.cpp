@@ -1,13 +1,10 @@
 #include "oly/schema_typescript/typescript_emitter.hpp"
 
 #include <algorithm>
-#include <filesystem>
 #include <set>
 #include <sstream>
+#include <string>
 #include <string_view>
-#include <vector>
-
-#include "oly/schema/emitter.hpp"
 
 namespace oly::schema_typescript {
   namespace {
@@ -16,12 +13,12 @@ namespace oly::schema_typescript {
     constexpr std::string_view unavailableNames[] = {
       "arguments", "await", "debugger", "eval", "extends", "finally", "function", "implements", "import", "in", "instanceof",
       "interface", "let", "null", "package", "super", "typeof", "var", "with", "yield",
-      "actionType", "componentType", "eventType", "schemaOf", "stateType", "tagType"};
+      "actionType", "componentType", "eventType", "namespaceOf", "stateType", "tagType"};
 
     struct Constants {
       std::string lines;
       std::vector<std::string> names;
-      std::set<std::string_view> constructors{"schemaOf"};
+      std::set<std::string_view> constructors{"namespaceOf"};
     };
 
     template <typename Entry>
@@ -29,6 +26,13 @@ namespace oly::schema_typescript {
       if (std::find(std::begin(unavailableNames), std::end(unavailableNames), entry.name) != std::end(unavailableNames)) {
         throw oly::schema::SchemaError(schema.fileName, entry.location, std::string(what) + " \"" + entry.name + "\" cannot be a TypeScript constant: it is a reserved word or a name the generated module imports");
       }
+    }
+
+    std::string stableIdLiteral(oly::core::StableId stableId) {
+      std::ostringstream literal;
+      literal << "0x" << std::hex << stableId << "n";
+
+      return literal.str();
     }
 
     std::string fieldTypes(const std::vector<oly::schema::Field>& fields) {
@@ -51,15 +55,21 @@ namespace oly::schema_typescript {
       return "{ " + text + " }";
     }
 
+    // The arguments every constructor starts with: the qualified name and the stable id.
+    template <typename Entry>
+    std::string identityArguments(const Entry& entry) {
+      return "\"" + oly::schema::qualifiedName(entry.namespaceName, entry.name) + "\", " + stableIdLiteral(entry.stableId);
+    }
+
     void addConstant(Constants& constants, std::string_view constructor, const std::string& name, const std::string& arguments) {
       constants.lines += "export const " + name + " = " + std::string(constructor) + "(" + arguments + ");\n";
       constants.names.push_back(name);
       constants.constructors.insert(constructor);
     }
 
-    void addFieldedType(Constants& constants, std::string_view constructor, const oly::schema::Type& type, std::size_t index) {
+    void addFieldedType(Constants& constants, std::string_view constructor, const oly::schema::Type& type) {
       const std::string layout = "{ size: " + std::to_string(type.layout.size) + ", alignment: " + std::to_string(type.layout.alignment) + ", offsets: " + fieldOffsets(type.fields) + " }";
-      addConstant(constants, constructor, type.name, "\"" + type.name + "\", " + fieldTypes(type.fields) + ", " + std::to_string(index) + ", " + layout);
+      addConstant(constants, constructor, type.name, identityArguments(type) + ", " + fieldTypes(type.fields) + ", " + layout);
     }
 
     std::string importLine(const std::set<std::string_view>& constructors) {
@@ -72,14 +82,61 @@ namespace oly::schema_typescript {
       return "import { " + names + " } from \"@oly/core/generated\";\n";
     }
 
-    std::vector<oly::schema::EmittedFile> emitFile(const oly::schema::Schema& schema, const std::filesystem::path& target) {
-      return {{target, emitTypescript(schema)}};
+    // The module of one namespace; empty when the namespace declares nothing.
+    std::string emitNamespace(const oly::schema::Schema& schema, std::string_view namespaceName) {
+      Constants constants;
+
+      for (const oly::schema::Type& type : schema.types) {
+        if (type.namespaceName != namespaceName) {
+          continue;
+        }
+
+        if (type.kind == oly::schema::TypeKind::Tag) {
+          addConstant(constants, "tagType", type.name, identityArguments(type));
+        } else {
+          addFieldedType(constants, "componentType", type);
+        }
+      }
+
+      for (const oly::schema::Type& event : schema.events) {
+        if (event.namespaceName == namespaceName) {
+          addFieldedType(constants, "eventType", event);
+        }
+      }
+
+      for (const oly::schema::Action& action : schema.actions) {
+        if (action.namespaceName == namespaceName) {
+          addConstant(constants, "actionType", action.name, identityArguments(action) + ", \"" + std::string(oly::schema::actionKindName(action.kind)) + "\"");
+        }
+      }
+
+      for (const oly::schema::State& state : schema.states) {
+        if (state.namespaceName == namespaceName) {
+          addConstant(constants, "stateType", state.name, identityArguments(state));
+        }
+      }
+
+      if (constants.names.empty()) {
+        return "";
+      }
+
+      std::string entries;
+
+      for (const std::string& name : constants.names) {
+        entries += (entries.empty() ? "" : ", ") + name;
+      }
+
+      return "// Generated by oly-schema: do not edit.\n" + importLine(constants.constructors) + "\n" + constants.lines + "\nexport default namespaceOf(\"" + std::string(namespaceName) + "\", [" + entries + "]);\n";
     }
 
-    [[maybe_unused]] const bool registered = oly::schema::registerEmitter({"ts", &emitFile});
+    std::vector<oly::schema::EmittedFile> emitFiles(const oly::schema::Schema& schema, const std::filesystem::path& target) {
+      return emitTypescript(schema, target);
+    }
+
+    [[maybe_unused]] const bool registered = oly::schema::registerEmitter({"ts", &emitFiles});
   }
 
-  std::string emitTypescript(const oly::schema::Schema& schema) {
+  std::vector<oly::schema::EmittedFile> emitTypescript(const oly::schema::Schema& schema, const std::filesystem::path& directory) {
     for (const oly::schema::Action& action : schema.actions) {
       checkName(schema, "action", action);
     }
@@ -88,41 +145,24 @@ namespace oly::schema_typescript {
       checkName(schema, "state", state);
     }
 
-    Constants constants;
+    std::vector<std::string> namespaceNames;
 
-    for (std::size_t index = 0; index < schema.types.size(); ++index) {
-      const oly::schema::Type& type = schema.types[index];
+    for (const oly::schema::PluginInfo& plugin : schema.plugins) {
+      namespaceNames.push_back(plugin.name);
+    }
 
-      if (type.kind == oly::schema::TypeKind::Tag) {
-        addConstant(constants, "tagType", type.name, "\"" + type.name + "\", " + std::to_string(index));
-      } else {
-        addFieldedType(constants, "componentType", type, index);
+    namespaceNames.emplace_back(oly::schema::GameNamespace);
+
+    std::vector<oly::schema::EmittedFile> files;
+
+    for (const std::string& namespaceName : namespaceNames) {
+      std::string text = emitNamespace(schema, namespaceName);
+
+      if (!text.empty()) {
+        files.push_back({directory / (namespaceName + ".generated.ts"), std::move(text)});
       }
     }
 
-    for (std::size_t index = 0; index < schema.events.size(); ++index) {
-      addFieldedType(constants, "eventType", schema.events[index], index);
-    }
-
-    for (std::size_t index = 0; index < schema.actions.size(); ++index) {
-      const oly::schema::Action& action = schema.actions[index];
-      addConstant(constants, "actionType", action.name, "\"" + action.name + "\", \"" + std::string(oly::schema::actionKindName(action.kind)) + "\", " + std::to_string(index));
-    }
-
-    for (std::size_t index = 0; index < schema.states.size(); ++index) {
-      const oly::schema::State& state = schema.states[index];
-      addConstant(constants, "stateType", state.name, "\"" + state.name + "\", " + std::to_string(index));
-    }
-
-    std::string entries;
-
-    for (const std::string& name : constants.names) {
-      entries += (entries.empty() ? "" : ", ") + name;
-    }
-
-    std::ostringstream hash;
-    hash << std::hex << schema.hash;
-
-    return "// Generated by oly-schema: do not edit.\n" + importLine(constants.constructors) + "\n" + constants.lines + (constants.names.empty() ? "" : "\n") + "export default schemaOf([" + entries + "], 0x" + hash.str() + ");\n";
+    return files;
   }
 }

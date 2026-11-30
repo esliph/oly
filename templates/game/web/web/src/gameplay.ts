@@ -1,7 +1,8 @@
 import { Phase } from "@oly/core";
 import type { Engine } from "@oly/core";
 
-import { Player, Position, move } from "../schema.generated.js";
+import { Position } from "../schema/essentials2d.generated.js";
+import { Player, move } from "../schema/game.generated.js";
 
 const PlayerSize = 16;
 
@@ -12,7 +13,7 @@ export interface Drawer {
 
 export function startGameplay(engine: Engine, drawer: Drawer): void {
   engine.actions.bind(move, { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" });
-  engine.world.spawn([Player, Position], { Position: { x: 320, y: 180 } });
+  engine.world.spawn([Player, Position], { "essentials2d::Position": { x: 320, y: 180 } });
 
   engine.addNativeSystem(Phase.Update, "movePlayer");
 

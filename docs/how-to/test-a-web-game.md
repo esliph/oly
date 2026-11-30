@@ -32,7 +32,8 @@ import { pathToFileURL } from "node:url";
 import { loadRuntime } from "@oly/core";
 import type { ButtonName, Engine, OlyModuleFactory, Runtime, SchemaType } from "@oly/core";
 
-import schema from "../schema.generated.js";
+import essentials2d from "../schema/essentials2d.generated.js";
+import game from "../schema/game.generated.js";
 import { startGameplay } from "../src/gameplay.js";
 import type { Drawer } from "../src/gameplay.js";
 
@@ -72,7 +73,7 @@ function gameFactory(): OlyModuleFactory {
 }
 
 export function loadGame(): Promise<Runtime> {
-  return loadRuntime(gameFactory(), schema);
+  return loadRuntime(gameFactory(), [essentials2d, game]);
 }
 
 export interface GameTest {
@@ -142,7 +143,8 @@ Tests use `node:test` and `node:assert`, like the engine's own tests.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { Player, Position } from "../schema.generated.js";
+import { Position } from "../schema/essentials2d.generated.js";
+import { Player } from "../schema/game.generated.js";
 import { loadGame, withGame } from "./harness.js";
 
 const PlayerSpeed = 200;
@@ -179,7 +181,7 @@ Between frames, `engine.world` accepts direct changes. Use it to place entities 
 ```ts
 test("a second player is drawn too", () => {
   withGame(runtime, (game) => {
-    game.engine.world.spawn([Player, Position], { Position: { x: 100, y: 100 } });
+    game.engine.world.spawn([Player, Position], { "essentials2d::Position": { x: 100, y: 100 } });
 
     game.step();
 

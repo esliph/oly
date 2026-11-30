@@ -68,9 +68,9 @@ action move: axis2d
 
 `Player` marks the entity that moves. `move` is an input action with two axes. `Position` is not declared here: `DIMENSION 2d` in `cmake/game.cmake` turns the `essentials2d` plugin on, and the plugin brings it ([Transforms](../explanation/concepts/transforms.md)).
 
-The build turns this file into `schema.generated.hpp` for C++ and `web/schema.generated.ts` for TypeScript, so both languages agree on the data. At start-up, `loadRuntime` checks that the WASM and the TS code come from the same schema.
+The build turns this file into `schema.generated.hpp` for C++ and `web/schema/game.generated.ts` for TypeScript, so both languages agree on the data. At start-up, `loadRuntime` checks that the WASM declares what the TS code imports, with the same layout.
 
-You see the result in `web/schema.generated.ts`: open it and find `Player`, `Position` and `move`.
+You see the result in `web/schema/game.generated.ts`: open it and find `Player` and `move`. `Position` is in `web/schema/essentials2d.generated.ts`, which `DIMENSION 2d` brings.
 
 ## 6. Read the C++ system
 
@@ -123,7 +123,8 @@ This is `web/src/gameplay.ts`. It knows nothing about the browser:
 import { Phase } from "@oly/core";
 import type { Engine } from "@oly/core";
 
-import { Player, Position, move } from "../schema.generated.js";
+import { Position } from "../schema/essentials2d.generated.js";
+import { Player, move } from "../schema/game.generated.js";
 
 const PlayerSize = 16;
 
@@ -134,7 +135,7 @@ export interface Drawer {
 
 export function startGameplay(engine: Engine, drawer: Drawer): void {
   engine.actions.bind(move, { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" });
-  engine.world.spawn([Player, Position], { Position: { x: 320, y: 180 } });
+  engine.world.spawn([Player, Position], { "essentials2d::Position": { x: 320, y: 180 } });
 
   engine.addNativeSystem(Phase.Update, "movePlayer");
 
@@ -165,7 +166,8 @@ Two files touch the page. `web/src/game.ts` holds the game as a class, `MyGame`.
 import type { Engine } from "@oly/core";
 import { Game } from "@oly/web-host";
 
-import schema from "../schema.generated.js";
+import essentials2d from "../schema/essentials2d.generated.js";
+import game from "../schema/game.generated.js";
 import { startGameplay } from "./gameplay.js";
 
 const Width = 640;

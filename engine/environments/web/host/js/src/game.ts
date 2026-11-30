@@ -1,5 +1,5 @@
 import { ContractError, loadRuntime } from "@oly/core";
-import type { Engine, EngineConfig, Schema } from "@oly/core";
+import type { Engine, EngineConfig, Namespace } from "@oly/core";
 
 import { attachBrowserInput } from "./browser_input.js";
 import type { BrowserInput } from "./browser_input.js";
@@ -12,7 +12,8 @@ export interface GameOptions {
   readonly canvas: string | HTMLCanvasElement;
   /** URL of the game's WASM module (`<game>.mjs`). */
   readonly module: string | URL;
-  readonly schema: Schema;
+  /** The namespaces the game uses: its own and each plugin's it reads. The module may declare more. */
+  readonly namespaces: readonly Namespace[];
   /** When given, set the canvas size in pixels; otherwise the canvas keeps its own. */
   readonly width?: number;
   readonly height?: number;
@@ -42,7 +43,7 @@ export interface GameEnvironment {
   /** The canvas with this id, or null when the id finds nothing or finds an element that is not a canvas. */
   canvasById(id: string): HTMLCanvasElement | null;
   showError(message: string): void;
-  loadRuntime(module: string | URL, schema: Schema): Promise<{ createEngine(config?: EngineConfig): Engine }>;
+  loadRuntime(module: string | URL, namespaces: readonly Namespace[]): Promise<{ createEngine(config?: EngineConfig): Engine }>;
   attachBrowserInput(engine: Engine, canvas: HTMLCanvasElement): BrowserInput;
   runInBrowser(target: FrameTarget): BrowserLoop;
 }
@@ -58,7 +59,7 @@ function globalGameEnvironment(): GameEnvironment {
     showError: (message) => {
       globalThis.document.body.textContent = message;
     },
-    loadRuntime: (module, schema) => loadRuntime(moduleFactoryFromUrl(module), schema),
+    loadRuntime: (module, namespaces) => loadRuntime(moduleFactoryFromUrl(module), namespaces),
     attachBrowserInput: (engine, canvas) => attachBrowserInput(engine, canvas),
     runInBrowser: (target) => runInBrowser(target),
   };
@@ -100,7 +101,7 @@ export async function runGame(game: Game, environment: GameEnvironment = globalG
       canvas.height = options.height;
     }
 
-    const runtime = await environment.loadRuntime(options.module, options.schema);
+    const runtime = await environment.loadRuntime(options.module, options.namespaces);
     const startedEngine = runtime.createEngine(options.engine);
     engine = startedEngine;
 

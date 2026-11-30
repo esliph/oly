@@ -60,7 +60,7 @@ A plugin's name is `[a-z][a-z0-9_]*`.
 
 Every declaration has a 64-bit stable id: the FNV-1a of the bytes of its qualified name (`core::stableIdOf`). A
 qualified name whose id is `0`, or that shares its id with another qualified name, is refused, and the error names both
-declarations.
+declarations. A client resolves each declaration it imports by this id and compares nothing else.
 
 ## Order
 
@@ -72,11 +72,6 @@ may be interleaved freely.
 
 Fields take natural alignment in declaration order. `entity` has 8 bytes and alignment 4. A component's size is rounded
 up to its largest alignment.
-
-## Hash
-
-The schema hash is the 32-bit FNV-1a of the canonical form defined in `hash.hpp`. The host and the client compare it to
-detect a client built from another schema.
 
 ## Errors
 

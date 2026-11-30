@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { Phase } from "@oly/core";
 import type { Engine, Entity, Runtime, SystemContext } from "@oly/core";
 
-import { Position, Velocity } from "../fixture/fixture.generated.js";
+import { Position, Velocity } from "../fixture/schema/game.generated.js";
 import { expectedPositionX, loadBenchRuntime, median, parseOptions, rotated } from "./common.js";
 
 const DeltaTime = Math.fround(1 / 60);
@@ -69,7 +69,7 @@ function makeEngineCase(runtime: Runtime, name: string, setup: (engine: Engine) 
   const engine = runtime.createEngine({ fixedHz: FixedHz, maxStepsPerFrame: 5 });
 
   for (let index = 0; index < entityCount; ++index) {
-    engine.world.spawn([Position, Velocity], { Position: { x: 0, y: 0 }, Velocity: { x: 1, y: 2 } });
+    engine.world.spawn([Position, Velocity], { "game::Position": { x: 0, y: 0 }, "game::Velocity": { x: 1, y: 2 } });
   }
 
   setup(engine);

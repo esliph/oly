@@ -39,7 +39,7 @@ engine.on(PlayerDied, "endRound", endRound).inState(playing);
 
 ```ts
 engine.onEnter(playing, "startRound", (context) => {
-  context.spawn([Player, Position, Health], { Position: { x: 480, y: 270 }, Health: { value: 3 } });
+  context.spawn([Player, Position, Health], { "game::Position": { x: 480, y: 270 }, "game::Health": { value: 3 } });
   context.schedule.every(5, (task) => spawnWave(task));
 });
 

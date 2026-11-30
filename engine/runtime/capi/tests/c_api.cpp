@@ -8,8 +8,17 @@
 #include "components.hpp"
 #include "oly/capi/world.hpp"
 #include "test_events.hpp"
+#include "test_ids.h"
 
 namespace {
+  uint32_t low(uint64_t stableId) {
+    return static_cast<uint32_t>(stableId & 0xffffffffu);
+  }
+
+  uint32_t high(uint64_t stableId) {
+    return static_cast<uint32_t>(stableId >> 32);
+  }
+
   // 2 + readCount + writeCount for the query read A, write B: [count, entities, column A, column B].
   constexpr uint32_t DescriptorStrideReadAWriteB = 4;
 
@@ -39,10 +48,27 @@ namespace {
   };
 }
 
-TEST_CASE("schema exposed by the C API") {
-  CHECK(olySchemaHash() == 0x1234u);
-  CHECK(olySchemaComponentCount() == 3);
-  CHECK(olySchemaComponentId(1) == oly::ecs::componentId<B>());
+TEST_CASE("resolve finds each schema declaration and returns OLY_UNRESOLVED for an unknown id") {
+  const uint32_t identified = olyResolveComponent(low(CAPI_TEST_COMPONENT_IDENTIFIED), high(CAPI_TEST_COMPONENT_IDENTIFIED));
+
+  CHECK(identified == oly::ecs::componentId<CapiIdentified>());
+  CHECK(olyResolveComponent(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
+  CHECK(olyResolveEvent(low(CAPI_TEST_EVENT), high(CAPI_TEST_EVENT)) == 0);
+  CHECK(olyResolveEvent(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
+  CHECK(olyResolveAction(low(CAPI_TEST_ACTION_JUMP), high(CAPI_TEST_ACTION_JUMP)) == 0);
+  CHECK(olyResolveAction(low(CAPI_TEST_ACTION_AIM), high(CAPI_TEST_ACTION_AIM)) == 2);
+  CHECK(olyResolveAction(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
+  CHECK(olyResolveState(low(CAPI_TEST_STATE_PLAYING), high(CAPI_TEST_STATE_PLAYING)) == 1);
+  CHECK(olyResolveState(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
+  CHECK(olyActionKind(1) == OLY_ACTION_AXIS2D);
+  CHECK(olyComponentSize(identified) == sizeof(CapiIdentified));
+}
+
+TEST_CASE("a component with no identity never resolves, even for the id 0") {
+  CHECK(olyResolveComponent(0, 0) == OLY_UNRESOLVED);
+}
+
+TEST_CASE("component size and alignment by ComponentId") {
   CHECK(olyComponentSize(oly::ecs::componentId<A>()) == sizeof(A));
   CHECK(olyComponentAlignment(oly::ecs::componentId<A>()) == alignof(A));
   CHECK(olyComponentSize(oly::ecs::componentId<Tag>()) == 0);
@@ -219,18 +245,12 @@ TEST_CASE("repeated iteration reuses the slot") {
 }
 
 TEST_CASE("schema events exposed by the C API") {
-  CHECK(olySchemaEventCount() == 1);
   CHECK(olySchemaEventSize(0) == sizeof(CapiTestEvent));
   CHECK(olySchemaEventAlignment(0) == alignof(CapiTestEvent));
 }
 
-TEST_CASE("schema actions exposed by the C API") {
-  CHECK(olySchemaActionCount() == 3);
-  CHECK(olySchemaActionKind(0) == OLY_ACTION_BUTTON);
-  CHECK(olySchemaActionKind(1) == OLY_ACTION_AXIS2D);
-  CHECK(olySchemaActionKind(2) == OLY_ACTION_POINTER);
-}
-
-TEST_CASE("schema states exposed by the C API") {
-  CHECK(olySchemaStateCount() == 2);
+TEST_CASE("action kinds exposed by the C API") {
+  CHECK(olyActionKind(0) == OLY_ACTION_BUTTON);
+  CHECK(olyActionKind(1) == OLY_ACTION_AXIS2D);
+  CHECK(olyActionKind(2) == OLY_ACTION_POINTER);
 }

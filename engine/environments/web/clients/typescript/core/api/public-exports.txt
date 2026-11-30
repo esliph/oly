@@ -20,6 +20,7 @@ Fields
 HandlerContext
 HandlerFunction
 HandlerRegistration
+Namespace
 NullEntity
 OlyModuleFactory
 Phase
@@ -33,7 +34,6 @@ ReadView
 Runtime
 ScalarType
 Scheduler
-Schema
 SchemaMismatchError
 SchemaType
 SingleRow

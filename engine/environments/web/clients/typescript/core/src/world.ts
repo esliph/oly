@@ -161,25 +161,20 @@ export class World {
       seen.add(type);
     }
 
-    const filterIndexes = (types: readonly SchemaType[]): number[] => {
-      types.forEach((type) => componentIdOf(this.#runtime, type));
+    const idsOf = (types: readonly SchemaType[]): number[] => types.map((type) => componentIdOf(this.#runtime, type));
+    const filterIds = (types: readonly SchemaType[]): number[] => [...new Set(idsOf(types))].sort((first, second) => first - second);
+    const withIds = filterIds(withTypes);
+    const withoutIds = filterIds(withoutTypes);
 
-      return [...new Set(types.map((type) => type.schemaIndex))].sort((first, second) => first - second);
-    };
-    const withIndexes = filterIndexes(withTypes);
-    const withoutIndexes = filterIndexes(withoutTypes);
-
-    const key = [read, write].map((types) => types.map((type) => type.schemaIndex).join(",")).join("|") + `|${withIndexes}|${withoutIndexes}`;
+    const key = [read, write].map((types) => idsOf(types).join(",")).join("|") + `|${withIds}|${withoutIds}`;
     const cached = this.#queries.get(key);
 
     if (cached) {
       return cached;
     }
 
-    const ids = [...read, ...write, ...withIndexes.map((index) => this.#runtime.schema.types[index]!), ...withoutIndexes.map((index) => this.#runtime.schema.types[index]!)].map(
-      (type) => componentIdOf(this.#runtime, type),
-    );
-    const handle = this.#bridge.queryCreate(this.handle, ids, read.length, write.length, withIndexes.length, withoutIndexes.length);
+    const ids = [...idsOf(read), ...idsOf(write), ...withIds, ...withoutIds];
+    const handle = this.#bridge.queryCreate(this.handle, ids, read.length, write.length, withIds.length, withoutIds.length);
     const query = new Query(this, this.#bridge, handle, read, write);
     this.#queries.set(key, query);
 

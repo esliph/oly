@@ -1,7 +1,6 @@
 import { entityGeneration, entityIndex, packEntity, type Entity } from "./entity.js";
 import type { ScalarType } from "./layout.js";
 import type { OlyModule } from "./module.js";
-import type { Schema } from "./schema.js";
 
 // Views over the whole WASM buffer. The buffer changes when memory grows: `refresh` recreates the views.
 export class Heap {
@@ -111,15 +110,12 @@ export class Bridge {
   private stringPointer: number;
   private stringCapacity = InitialStringCapacity;
 
-  constructor(module: OlyModule, schema: Schema) {
+  // `valueCapacity` is the size of the largest component or event the client declares.
+  constructor(module: OlyModule, valueCapacity: number) {
     this.module = module;
     this.heap = new Heap(module.HEAPU8.buffer as ArrayBuffer);
 
-    this.valueCapacity = Math.max(
-      8,
-      ...schema.types.map((type) => (type.kind === "component" ? type.layout.size : 0)),
-      ...schema.events.map((type) => type.layout.size),
-    );
+    this.valueCapacity = Math.max(8, valueCapacity);
     this.scratch = this.allocate(ValueOffset + this.valueCapacity + MessageCapacity);
     this.idsPointer = this.allocate(this.idsCapacity * 4);
     this.stringPointer = this.allocate(this.stringCapacity);

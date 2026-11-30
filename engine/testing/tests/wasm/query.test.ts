@@ -25,7 +25,7 @@ function spawnMovers(world: World, count: number): number[] {
 
   for (let index = 0; index < count; ++index) {
     const types = index % 2 === 0 ? ([Position, Velocity] as const) : ([Position, Velocity, Enemy] as const);
-    entities.push(world.spawn(types, { Position: { x: index, y: 0 }, Velocity: { x: 1, y: 2 } }));
+    entities.push(world.spawn(types, { "game::Position": { x: index, y: 0 }, "game::Velocity": { x: 1, y: 2 } }));
   }
 
   return entities;
@@ -140,7 +140,7 @@ test("same spec returns the same Query", () => {
 test("f64, u8, i16 and entity fields through the view", () => {
   withWorld((world) => {
     const other = world.spawn([Player]);
-    const entity = world.spawn([Mixed], { Mixed: { a: 200, b: 1.5, c: -3, owner: other } });
+    const entity = world.spawn([Mixed], { "game::Mixed": { a: 200, b: 1.5, c: -3, owner: other } });
 
     world.query({ read: [Mixed] }).eachBlock((block) => {
       const mixed = block.read(Mixed);
@@ -229,7 +229,7 @@ test("block used outside the callback", () => {
 test("eachBlock nested in the same query", () => {
   withWorld((world) => {
     for (let index = 0; index < 10; ++index) {
-      world.spawn([Position], { Position: { x: index } });
+      world.spawn([Position], { "game::Position": { x: index } });
     }
 
     const query = world.query({ read: [Position] });
@@ -312,7 +312,7 @@ test("checkInvariants syncs the Bridge heap after calling C++", () => {
 
 test("single returns the entity and copies of the components of the only row", () => {
   withWorld((world) => {
-    const player = world.spawn([Position, Velocity, Player], { Position: { x: 1, y: 2 }, Velocity: { x: 3, y: 4 } });
+    const player = world.spawn([Position, Velocity, Player], { "game::Position": { x: 1, y: 2 }, "game::Velocity": { x: 3, y: 4 } });
     world.spawn([Position, Enemy]);
 
     const row = world.query({ read: [Velocity], write: [Position], with: [Player] }).single();
@@ -344,7 +344,7 @@ test("trySingle returns null with no rows and the row with one", () => {
     const query = world.query({ read: [Position], with: [Player] });
     assert.equal(query.trySingle(), null);
 
-    const player = world.spawn([Position, Player], { Position: { x: 5, y: 6 } });
+    const player = world.spawn([Position, Player], { "game::Position": { x: 5, y: 6 } });
     const row = query.trySingle();
 
     assert.equal(row?.entity, player);
@@ -354,7 +354,7 @@ test("trySingle returns null with no rows and the row with one", () => {
 
 test("single inside the eachBlock of another query", () => {
   withWorld((world) => {
-    const player = world.spawn([Position, Player], { Position: { x: 7, y: 8 } });
+    const player = world.spawn([Position, Player], { "game::Position": { x: 7, y: 8 } });
     world.spawn([Velocity]);
     const seen: number[] = [];
 
@@ -381,6 +381,6 @@ test("single, trySingle and SingleRow.get errors", () => {
 
     const only = world.query({ read: [Position], with: [Enemy] });
     world.spawn([Position, Enemy]);
-    assert.throws(() => only.single().get(Velocity), /get type=Velocity: type is not in the query/);
+    assert.throws(() => only.single().get(Velocity), /get type=game::Velocity: type is not in the query/);
   });
 });

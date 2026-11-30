@@ -5,7 +5,7 @@ import { ContractError, Phase } from "@oly/core";
 import type { ButtonName, ButtonState, Engine } from "@oly/core";
 import { moduleOf } from "@oly/core/internal";
 
-import { fire as foreignFire } from "../../fixture/schemas/foreign_action.generated.js";
+import { fire as foreignFire } from "../../fixture/schemas/foreign_action/game.generated.js";
 
 import { aim, fire, loadFixture, move, togglePause } from "./fixture.js";
 

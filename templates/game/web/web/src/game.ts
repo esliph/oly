@@ -1,7 +1,8 @@
 import type { Engine } from "@oly/core";
 import { Game } from "@oly/web-host";
 
-import schema from "../schema.generated.js";
+import essentials2d from "../schema/essentials2d.generated.js";
+import game from "../schema/game.generated.js";
 import { startGameplay } from "./gameplay.js";
 
 const Width = 640;
@@ -9,7 +10,7 @@ const Height = 360;
 
 export class MyGame extends Game {
   constructor() {
-    super({ canvas: "game", module: "./@GAME_TARGET@.mjs", schema, width: Width, height: Height });
+    super({ canvas: "game", module: "./@GAME_TARGET@.mjs", namespaces: [essentials2d, game], width: Width, height: Height });
   }
 
   onStart(engine: Engine, canvas: HTMLCanvasElement): void {

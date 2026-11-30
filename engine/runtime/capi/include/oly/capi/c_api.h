@@ -29,27 +29,27 @@ OLY_API void olyWorldDestroy(OlyWorld* world);
 // 1 if ok; 0 with the reason truncated into `message` (NUL-terminated). With capacity 0, `message` is not written.
 OLY_API int32_t olyWorldCheckInvariants(OlyWorld* world, char* message, uint32_t capacity);
 
-OLY_API uint32_t olySchemaHash(void);
-OLY_API uint32_t olySchemaComponentCount(void);
-// schemaIndex < olySchemaComponentCount(), unchecked.
-OLY_API uint32_t olySchemaComponentId(uint32_t schemaIndex);
+#define OLY_UNRESOLVED 0xFFFFFFFFu
+
+// A client names a declaration by the stable id of its qualified name, which crosses as two halves. Each call returns
+// OLY_UNRESOLVED when the module has no such declaration, so a client may import fewer namespaces than the module holds.
+OLY_API uint32_t olyResolveComponent(uint32_t stableIdLow, uint32_t stableIdHigh); // a ComponentId
+// The event's index in the schema, which is also its event type in the Engine (olyEngineEmit, olyEngineAdd*Handler).
+OLY_API uint32_t olyResolveEvent(uint32_t stableIdLow, uint32_t stableIdHigh);
+OLY_API uint32_t olyResolveAction(uint32_t stableIdLow, uint32_t stableIdHigh); // an ActionId
+OLY_API uint32_t olyResolveState(uint32_t stableIdLow, uint32_t stableIdHigh); // a StateId
+
 OLY_API uint32_t olyComponentSize(uint32_t componentId); // 0 for tag
 OLY_API uint32_t olyComponentAlignment(uint32_t componentId);
-OLY_API uint32_t olySchemaEventCount(void);
-// eventIndex < olySchemaEventCount(), unchecked. The index is the event's index in the schema, which is also its
-// event type in the Engine (olyEngineEmit, olyEngineAdd*Handler).
+// eventIndex is what olyResolveEvent returned, unchecked.
 OLY_API uint32_t olySchemaEventSize(uint32_t eventIndex);
 OLY_API uint32_t olySchemaEventAlignment(uint32_t eventIndex);
 
 #define OLY_ACTION_BUTTON 0u
 #define OLY_ACTION_AXIS2D 1u
 #define OLY_ACTION_POINTER 2u
-OLY_API uint32_t olySchemaActionCount(void);
-// actionIndex < olySchemaActionCount(), unchecked. The index is the action's index in the schema, which is also its
-// ActionId in the Engine.
-OLY_API uint32_t olySchemaActionKind(uint32_t actionIndex);
-// The state's index in the schema is its StateId in the Engine.
-OLY_API uint32_t olySchemaStateCount(void);
+// action is what olyResolveAction returned, unchecked.
+OLY_API uint32_t olyActionKind(uint32_t action);
 
 // Structural changes (spawn, destroy, add, remove) require no open iteration; destroy, add and remove
 // also require an alive entity (OLY_ASSERT). Any structural change invalidates the pointers from

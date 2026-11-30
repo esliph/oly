@@ -70,25 +70,16 @@ TEST_CASE("plugin declarations come first: ComponentId order, event order") {
   CHECK(schema.fileName == "game.oly");
 }
 
-TEST_CASE("without plugins the merged schema equals parseSchema, hash included") {
+TEST_CASE("without plugins the merged schema equals parseSchema") {
   const oly::schema::Schema parsed = oly::schema::parseSchema(gameSource, "game.oly");
 
   const oly::schema::Schema merged = oly::schema::mergeSchemas({}, gameSource, "game.oly");
 
-  CHECK(merged.hash == parsed.hash);
   CHECK(merged.types.size() == parsed.types.size());
   CHECK(merged.events.size() == parsed.events.size());
   CHECK(merged.actions.size() == parsed.actions.size());
   CHECK(merged.states.size() == parsed.states.size());
   CHECK(merged.plugins.empty());
-}
-
-TEST_CASE("the hash changes when a plugin is added") {
-  const oly::schema::Schema withoutPlugin = oly::schema::mergeSchemas({}, gameSource, "game.oly");
-
-  const oly::schema::Schema withPlugin = oly::schema::mergeSchemas({&counting, 1}, gameSource, "game.oly");
-
-  CHECK(withPlugin.hash != withoutPlugin.hash);
 }
 
 TEST_CASE("a game type's qualified name is game::<Name>, a plugin type's <plugin>::<Name>, with no oly:: for an engine plugin") {

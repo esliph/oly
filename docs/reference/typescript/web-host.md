@@ -38,7 +38,7 @@ class MyGame extends Game {
 |---|---|
 | `canvas` | the `<canvas>` element, or the `id` of one in the page |
 | `module` | URL of the game's `.mjs`, relative to the page |
-| `schema` | the schema the build generated (`schema.generated.js`) |
+| `namespaces` | the namespaces the game uses, from the modules the build generated (`game.generated.js`, and a plugin's when the game reads its types) |
 | `width`, `height` | when given, the canvas size in pixels; otherwise the canvas keeps its own |
 | `engine` | the `EngineConfig` for `createEngine` (`fixedHz`, `maxStepsPerFrame`, `maxEventRounds`) |
 
@@ -84,7 +84,7 @@ function moduleFactoryFromUrl(url: string | URL): OlyModuleFactory;
 Returns the factory that `loadRuntime` takes. `url` is the `.mjs` file the build wrote for the game, relative to the page. The `.wasm` file is fetched from the same folder. Nothing loads until `loadRuntime` calls the factory.
 
 ```ts
-const runtime = await loadRuntime(moduleFactoryFromUrl("./game.mjs"), schema);
+const runtime = await loadRuntime(moduleFactoryFromUrl("./game.mjs"), [game]);
 ```
 
 The factory rejects with `Error` if the `.mjs` does not export the Emscripten factory as its default export: `<href>: the module does not export an Emscripten factory as default`. If the module does not link `oly::web_host`, `loadRuntime` throws `ContractError`.

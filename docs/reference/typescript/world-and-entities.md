@@ -13,7 +13,7 @@ The rules (deferred and direct changes, what a handle is) are in the [concept pa
 | inside a system, handler, task or hook | use the `context` methods | — |
 
 ```ts
-const runtime = await loadRuntime(factory, schema);
+const runtime = await loadRuntime(factory, [game]);
 
 const world = runtime.createWorld();
 // ... use it
@@ -48,7 +48,7 @@ type SpawnValues<Ts extends readonly SchemaType[]> = {
 };
 ```
 
-The type of the second argument of `spawn`: an optional object with one optional key per component in the list, named after the component, whose value holds some or all of its fields ([`ValueOf`](schema.md#valueof)). A tag has no key.
+The type of the second argument of `spawn`: an optional object with one optional key per component in the list, named by the component's qualified name (`"game::Position"`), whose value holds some or all of its fields ([`ValueOf`](schema.md#valueof)). A tag has no key.
 
 ## Read and write values
 

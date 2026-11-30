@@ -6,17 +6,16 @@ export interface OlyModule {
 
   _olyWorldCreate(): number;
   _olyWorldDestroy(world: number): void;
-  _olySchemaHash(): number;
-  _olySchemaComponentCount(): number;
-  _olySchemaComponentId(schemaIndex: number): number;
+  // The stable id crosses as two uint32 halves; 0xFFFFFFFF (read with `>>> 0`) is OLY_UNRESOLVED.
+  _olyResolveComponent(stableIdLow: number, stableIdHigh: number): number;
+  _olyResolveEvent(stableIdLow: number, stableIdHigh: number): number;
+  _olyResolveAction(stableIdLow: number, stableIdHigh: number): number;
+  _olyResolveState(stableIdLow: number, stableIdHigh: number): number;
   _olyComponentSize(componentId: number): number;
   _olyComponentAlignment(componentId: number): number;
-  _olySchemaEventCount(): number;
   _olySchemaEventSize(eventIndex: number): number;
   _olySchemaEventAlignment(eventIndex: number): number;
-  _olySchemaActionCount(): number;
-  _olySchemaActionKind(actionIndex: number): number;
-  _olySchemaStateCount(): number;
+  _olyActionKind(action: number): number;
   _olyEntitySpawn(world: number, out: number): void;
   _olyEntityDestroy(world: number, index: number, generation: number): void;
   _olyEntityIsAlive(world: number, index: number, generation: number): number;

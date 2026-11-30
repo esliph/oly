@@ -8,7 +8,7 @@ if(OLY_ENVIRONMENT STREQUAL "web")
     SOURCES fixture/systems.cpp
     DEPENDS ecs app capi input
     PLUGINS doubling
-    TYPESCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/fixture/fixture.generated.ts)
+    TYPESCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/fixture/schema)
 
   if(OLY_BUILD_TESTS)
     add_test(NAME ts.testing.wasm COMMAND ${OLY_NODE} --test ${PROJECT_SOURCE_DIR}/engine/testing/dist/tests/wasm/)
