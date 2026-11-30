@@ -20,6 +20,7 @@
 #include "scenario.hpp"
 #include "schema.generated.hpp"
 #include "statistics.hpp"
+#include "waves/plugin.hpp"
 #include "workloads/s5_replay.hpp"
 #include "world_hash.hpp"
 
@@ -286,8 +287,8 @@ namespace enxame {
         }
       }
 
-      if (*options.scenario == ScenarioId::S8 && world.resource<WaveClock>().wavesCompleted > measurements.waves.size()) {
-        measurements.waves.push_back(waveRecordOf(world, world.resource<WaveClock>().wavesCompleted));
+      if (*options.scenario == ScenarioId::S8 && world.resource<::waves::WaveClock>().wavesCompleted > measurements.waves.size()) {
+        measurements.waves.push_back(waveRecordOf(world, world.resource<::waves::WaveClock>().wavesCompleted));
       }
     }
 

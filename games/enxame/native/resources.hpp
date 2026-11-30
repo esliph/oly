@@ -35,9 +35,7 @@ namespace enxame {
     uint32_t lastStep;
   };
 
-  struct WaveClock {
-    uint32_t waveSize; // enemies per wave
-    uint32_t stepInWave;
-    uint32_t wavesCompleted;
+  struct WaveSize {
+    uint32_t enemies; // per wave
   };
 }

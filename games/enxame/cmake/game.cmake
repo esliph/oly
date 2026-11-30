@@ -6,13 +6,15 @@ target_include_directories(enxame_core PUBLIC core)
 target_link_libraries(enxame_core PUBLIC oly::ecs)
 oly_warnings(enxame_core)
 
+add_subdirectory(plugins/waves)
+
 oly_add_game(enxame
   ENVIRONMENT native
   DIMENSION 2d
   SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/enxame.oly
   SOURCES ${gameSources}
   DEPENDS ecs app input native_host
-  PLUGINS physics2d camera2d)
+  PLUGINS physics2d camera2d waves)
 target_include_directories(enxame PRIVATE native native/workloads desktop)
 target_link_libraries(enxame PRIVATE enxame_core)
 

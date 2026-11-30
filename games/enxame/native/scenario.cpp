@@ -10,6 +10,7 @@
 #include "oly/input/physical_button.hpp"
 #include "schema.generated.hpp"
 #include "systems.hpp"
+#include "waves/plugin.hpp"
 #include "workloads/s1_horde.hpp"
 #include "workloads/s2_factory.hpp"
 #include "workloads/s3_status.hpp"
@@ -122,8 +123,10 @@ namespace enxame {
       world.insertResource(Random(scenarioInfo(ScenarioId::S8).seed));
       world.resource<oly::camera2d::Camera>() = oly::camera2d::Camera{0.0f, 0.0f, 0.3f};
       world.insertResource(WaveParameters(workloads::S8Waves));
-      world.insertResource(WaveClock{size, 0, 0});
-      engine.addSystem<&runWaves>(oly::app::UpdateBefore{}, "runWaves");
+      world.insertResource(WaveSize{size});
+      world.resource<waves::WaveClock>().stepsPerWave = workloads::S8Waves.stepsPerWave;
+      engine.addSystem<&spawnWave>(oly::app::UpdateBefore{}, "spawnWave").inStates({waves::intermission}).before<waves::Clock>();
+      engine.addSystem<&clearWave>(oly::app::UpdateBefore{}, "clearWave").inStates({waves::assault}).before<waves::Clock>();
     }
 
     // Belt b runs along y = beltSpacing * b from x = 0; its assembler sits one tile after the belt's end.
