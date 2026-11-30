@@ -144,7 +144,7 @@ test("inState from TS on a native system, a TS system and a handler", () => {
   });
 });
 
-test("direct TS spawn in a hook and a handler is scoped; World.spawn outside a context is persistent", () => {
+test("direct TS spawn in a hook and a handler is born unscoped, like World.spawn", () => {
   withEngine((engine) => {
     let fromHook: Entity | undefined;
     let fromHandler: Entity | undefined;
@@ -173,22 +173,22 @@ test("direct TS spawn in a hook and a handler is scoped; World.spawn outside a c
     engine.requestState(playing);
     step();
 
-    assert.ok(!engine.world.isAlive(fromHook!));
-    assert.ok(!engine.world.isAlive(fromHandler!));
+    assert.ok(engine.world.isAlive(fromHook!));
+    assert.ok(engine.world.isAlive(fromHandler!));
     assert.ok(engine.world.isAlive(persistent));
   });
 });
 
-test("persist in a TS system, in a direct context and in a task context", () => {
+test("scopeTo from a system, a handler and a task", () => {
   withEngine((engine) => {
     let fromSystem: Entity | undefined;
     let fromHandler: Entity | undefined;
     let fromTask: Entity | undefined;
     let emitted = false;
-    engine.addSystem(Phase.UpdateBefore, "persister", (context) => {
+    engine.addSystem(Phase.UpdateBefore, "scoper", (context) => {
       if (context.state(game) === menu && fromSystem === undefined) {
         fromSystem = context.spawn([Position]);
-        context.persist(fromSystem);
+        context.scopeTo(fromSystem, game);
       }
 
       if (context.state(game) === menu && !emitted) {
@@ -196,32 +196,32 @@ test("persist in a TS system, in a direct context and in a task context", () => 
         context.emit(Ping, { value: 1 });
       }
     });
-    engine.on(Ping, "persister", (context) => {
+    engine.on(Ping, "scoper", (context) => {
       fromHandler = context.spawn([Position]);
-      context.persist(fromHandler);
+      context.scopeTo(fromHandler, game);
     });
     const step = stepper(engine);
     engine.requestState(menu);
     step();
     engine.schedule.after(0, (task) => {
       fromTask = task.spawn([Position]);
-      task.persist(fromTask);
+      task.scopeTo(fromTask, game);
     });
     const kept = engine.schedule.after(100, nothing);
     const dropped = engine.schedule.after(100, nothing);
-    engine.schedule.persist(kept);
+    assert.ok(engine.schedule.scopeTo(dropped, game));
     step();
     step();
 
     engine.requestState(playing);
     step();
 
-    assert.ok(engine.world.isAlive(fromSystem!));
-    assert.ok(engine.world.isAlive(fromHandler!));
-    assert.ok(engine.world.isAlive(fromTask!));
+    assert.ok(!engine.world.isAlive(fromSystem!));
+    assert.ok(!engine.world.isAlive(fromHandler!));
+    assert.ok(!engine.world.isAlive(fromTask!));
     assert.ok(engine.schedule.isPending(kept));
     assert.ok(!engine.schedule.isPending(dropped));
-    assert.ok(!engine.schedule.persist(dropped));
+    assert.ok(!engine.schedule.scopeTo(dropped, game));
     engine.schedule.cancel(kept);
   });
 });
@@ -231,8 +231,8 @@ test("closure map empty after the transition", () => {
     const step = stepper(engine);
     engine.requestState(menu);
     step();
-    engine.schedule.every(1, nothing);
-    engine.schedule.after(100, nothing);
+    engine.schedule.scopeTo(engine.schedule.every(1, nothing), game);
+    engine.schedule.scopeTo(engine.schedule.after(100, nothing), game);
 
     assert.equal(scriptTaskCount(engine.schedule), 2);
 
@@ -248,6 +248,7 @@ test("exception in TS onExit: state does not change and cleanup does not run; th
     let scoped: Entity | undefined;
     engine.onEnter(menu, "spawn", (context) => {
       scoped = context.spawn([Position]);
+      context.scopeTo(scoped, game);
     });
     engine.onExit(menu, "boom", () => {
       throw new Error("boom");
@@ -327,11 +328,11 @@ test("StateContext outside the hook call is ContractError", () => {
   });
 });
 
-test("errors: state from another schema, registration and inState during frame and after an interrupted frame, persist of a dead entity, unknown native hook", () => {
+test("errors: state from another schema, registration and inState during frame and after an interrupted frame, scopeTo of a dead entity, unknown native hook", () => {
   withEngine((engine) => {
     const duringFrame: unknown[] = [];
     const registration = engine.addNativeSystem(Phase.Update, "noop");
-    let deadPersist: unknown;
+    let deadScope: unknown;
     const dead = engine.world.spawn([Position]);
     engine.world.destroy(dead);
     let thrown = false;
@@ -356,9 +357,9 @@ test("errors: state from another schema, registration and inState during frame a
     });
     engine.schedule.after(0, (task) => {
       try {
-        task.persist(dead);
+        task.scopeTo(dead, game);
       } catch (error) {
-        deadPersist = error;
+        deadScope = error;
       }
     });
     const step = stepper(engine);
@@ -380,8 +381,8 @@ test("errors: state from another schema, registration and inState during frame a
     step();
     step();
 
-    assert.ok(deadPersist instanceof ContractError);
-    assert.match((deadPersist as ContractError).message, /dead entity/);
+    assert.ok(deadScope instanceof ContractError);
+    assert.match((deadScope as ContractError).message, /dead entity/);
   });
 });
 

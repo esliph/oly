@@ -8,7 +8,7 @@
 - **`olyQueryBegin` returns an `OlyIteration*`** with its own descriptor buffer (`count`, address of the entities, address of each column). A nested `eachBlock` does not overwrite the outer one. `olyQueryEnd` must close the top slot.
 - **`OlyEngine`** holds an `OlyWorld` and the `Engine` on top of it (one `World` per `OlyEngine`, declared before the `Engine`, so it outlives the `Engine` and its plugins). On creation, `olyEngineCreate` calls `oly::app::setUpGame` ([app.md](app.md#plugins-and-setupgame)), which declares the schema's events, actions and states in schema order, so the index in the TS schema is the id in C++, and then installs the game's plugins. The `capi` test executables are not games, so they define `setUpGame` by hand (`tests/test_schema_registry.cpp`, `tests/contract_death.cpp`).
 - **Native names are resolved at creation.** `OLY_SYSTEM`, `OLY_HANDLER(name, EventType)` and `OLY_STATE_HOOK` register functions by name. An unknown name returns `OLY_INVALID_HANDLER`; a wrong event type, `OLY_HANDLER_TYPE_MISMATCH`.
-- **Current context.** `olyDirectSpawn` and `olyContextPersist` use the context TS is in: direct in a handler, task or hook; deferred in a system.
+- **Current context.** `olyDirectSpawn` and `olyContextScopeTo` use the context TS is in: direct in a handler, task or hook; deferred in a system.
 - A script call with no invoker installed is a contract violation (`OLY_ASSERT`, with kind and id).
 
 ## The script invoker

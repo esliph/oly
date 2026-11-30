@@ -392,13 +392,13 @@ export class Bridge {
     return packEntity(this.heap.u32[base]!, this.heap.u32[base + 1]!);
   }
 
-  contextPersist(engine: number, entity: Entity): void {
-    this.module._olyContextPersist(engine, entityIndex(entity), entityGeneration(entity));
+  contextScopeTo(engine: number, entity: Entity, machine: number): void {
+    this.module._olyContextScopeTo(engine, entityIndex(entity), entityGeneration(entity), machine);
     this.sync();
   }
 
-  enginePersistTask(engine: number, slot: number, generation: number): boolean {
-    return this.module._olyEnginePersistTask(engine, slot, generation) !== 0;
+  engineScopeTaskTo(engine: number, slot: number, generation: number, machine: number): boolean {
+    return this.module._olyEngineScopeTaskTo(engine, slot, generation, machine) !== 0;
   }
 
   engineBindButton(engine: number, action: number, usage: number): void {

@@ -4,6 +4,7 @@
 #include <optional>
 #include <vector>
 
+#include "oly/app/state.hpp"
 #include "oly/app/task.hpp"
 
 namespace oly::app::detail {
@@ -29,7 +30,7 @@ namespace oly::app::detail {
       double interval = 0.0;
       uint32_t generation = 0;
       bool live = false;
-      bool scoped = false;
+      MachineId scope = 0; // 0: unscoped
     };
 
     struct HeapEntry {
@@ -56,14 +57,14 @@ namespace oly::app::detail {
     ~TaskQueue();
 
     // The queue validates neither delay nor function; that belongs to the Scheduler. interval 0 is a single-run task.
-    // A scoped task is cancelled by cancelScoped (state change) until it receives persist.
-    TaskHandle push(double due, double interval, TaskFunction function, TaskDiscardFunction discard, const TaskPayload& payload, bool scoped = false);
+    // A task is born unscoped; scopeTo makes a machine's change of state cancel it.
+    TaskHandle push(double due, double interval, TaskFunction function, TaskDiscardFunction discard, const TaskPayload& payload);
     // The default handle and a stale handle (reused slot) return false. A slot out of range is a contract violation.
     // The discard runs with a copy of the payload after freeing the slot, so it may touch the queue.
     bool cancel(TaskHandle task);
     bool isPending(TaskHandle task) const;
-    // Removes the scope of a pending task; false for the default handle or a task that is not pending.
-    bool persist(TaskHandle task);
+    // Scopes a pending task to the machine, replacing its scope; false for the default handle or a task that is not pending.
+    bool scopeTo(TaskHandle task, MachineId machine);
     uint32_t pendingCount() const noexcept {
       return pendingCount_;
     }
@@ -77,8 +78,8 @@ namespace oly::app::detail {
 
     // Discards each pending task once, including those scheduled by discards.
     void discardAll();
-    // Cancels, with discard, each scoped task, including the scoped ones scheduled by discards.
-    void cancelScoped();
+    // Cancels, with discard, each task scoped to the machine, including the ones scheduled by discards.
+    void cancelScoped(MachineId machine);
 
    private:
     bool matches(TaskHandle task, const char* operation) const;

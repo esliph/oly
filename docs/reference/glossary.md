@@ -4,7 +4,7 @@ The same verb stands for the same concept in C++, in the C API and in TS.
 
 | Concept | C++ (`oly::ecs`, `oly::app`, `oly::input`) | C API | TS (`@oly/core`) |
 |---|---|---|---|
-| create entity | `World::spawn()`, `spawn(components...)`, `CommandBuffer::spawn()` | `olyEntitySpawn`, `olyDirectSpawn` (TS handler, task and hook, with the state scope) | `World.spawn` |
+| create entity | `World::spawn()`, `spawn(components...)`, `CommandBuffer::spawn()` | `olyEntitySpawn`, `olyDirectSpawn` (TS handler, task and hook) | `World.spawn` |
 | destroy / alive | `destroy`, `isAlive` | `olyEntityDestroy`, `olyEntityIsAlive` | `destroy`, `isAlive` |
 | add / remove / has | `add`, `remove`, `has` | `olyComponentAdd/Remove/Has` | `add`, `remove`, `has` |
 | read (exists by contract) / if it exists | `get` -> `T&` / `tryGet` -> `T*` | `olyComponentGet` | `get` -> copy |
@@ -41,7 +41,7 @@ The same verb stands for the same concept in C++, in the C API and in TS.
 | state hook | `Engine::onEnter/onExit(state, name, function)`, `OLY_STATE_HOOK(name)` (by name) | `olyEngineAddNativeStateHook` (by name), `olyEngineAddScriptStateHook` | `onEnter`, `onExit`, `addNativeOnEnter/addNativeOnExit` |
 | call script code | — (C++ code is called directly) | `olyEngineSetScriptInvoker` (per engine, dispatch by `kind`) | installed by `Runtime.createEngine` |
 | restrict to states | `Engine::setSystemStates/setHandlerStates` (and `*StateMask`) | `olyEngineSetSystemStates/SetHandlerStates` | `registration.inState(...states)` |
-| persist (remove the state scope) | `Commands/DirectContext::persist`, `Scheduler::persist` | `olyContextPersist`, `olyEnginePersistTask` | `context.persist`, `schedule.persist` |
+| scope to a machine | `Commands/DirectContext::scopeTo`, `Scheduler::scopeTo` | `olyContextScopeTo`, `olyEngineScopeTaskTo` | `context.scopeTo`, `schedule.scopeTo` |
 | the game: the class a game derives, and the call that runs it | `oly::native_host::Game`, `runGame` (`oly/native_host/game.hpp`) | none | `Game`, `runGame` (`@oly/web-host`) |
 | set up the game: declare the schema (events, actions, states), then install the plugins | `oly::app::setUpGame(engine)` (generated, in `game_setup.generated.cpp`); it calls `oly::app::declareSchema(engine)` (generated, in `schema_declaration.generated.cpp`); on native, `runGame` calls it | (done by `olyEngineCreate`) | (done by `Runtime.createEngine`) |
 | plugin: engine-level functionality a game turns on in its build | `oly::app::Plugin` (`install(engine)`); `oly_add_plugin(NAME <p> ...)` in CMake, turned on with `oly_add_game(... PLUGINS ...)` | — | — |

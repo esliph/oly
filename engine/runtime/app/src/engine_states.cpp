@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <string>
 
-#include "oly/app/detail/state_scoped.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/machine.hpp"
 #include "oly/app/state_context.hpp"
@@ -152,6 +151,7 @@ namespace oly::app {
     }
 
     runStateHooks(machines_[machine].exitHooks[current], State{machine, current}, State{machine, NoStateIndex}, false);
+    clearMachineScope(machine);
     machineStates_.current[machine] = NoStateIndex;
     appliedRequests_[machine] = NoStateIndex;
   }
@@ -166,10 +166,7 @@ namespace oly::app {
 
     runStateHooks(machines_[machine].exitHooks[from], State{machine, from}, State{machine, to}, false);
 
-    if (machine == scopeMachine_) {
-      clearStateScope();
-    }
-
+    clearMachineScope(machine);
     enterMachine(machine, to, from);
   }
 
@@ -236,7 +233,6 @@ namespace oly::app {
     }
 
     machineOrder_.clear();
-    scopeMachine_ = 0;
 
     // A parent before its children: the roots in declaration order, each followed by what is bound under its states.
     auto append = [this](auto&& self, MachineId id) -> void {
@@ -251,19 +247,29 @@ namespace oly::app {
 
     for (const MachineId id : declaredMachines_) {
       if (machines_[id].root) {
-        scopeMachine_ = scopeMachine_ == 0 ? id : scopeMachine_;
         append(append, id);
       }
     }
   }
 
-  void Engine::clearStateScope() {
-    if (scopedQuery_ == nullptr) {
-      scopedQuery_ = &world_.queryById(ecs::QueryByIdSpec{.with = {ecs::componentId<detail::StateScoped>()}});
+  ecs::ComponentId Engine::scopeTagOf(const char* operation, Machine machine) const {
+    checkMachine(operation, machine);
+    OLY_ASSERT(machineStates_.current[machine.id] != NoStateIndex, "%s: machine \"%.*s\" is not active", operation, static_cast<int>(machineName(machine).size()), machineName(machine).data());
+
+    return machineScopeTag(machine);
+  }
+
+  void Engine::clearMachineScope(MachineId machine) {
+    if (scopedQueries_.size() <= machine) {
+      scopedQueries_.resize(machines_.size(), nullptr);
+    }
+
+    if (scopedQueries_[machine] == nullptr) {
+      scopedQueries_[machine] = &world_.queryById(ecs::QueryByIdSpec{.with = {machineScopeTag(Machine{machine})}});
     }
 
     scopedEntities_.clear();
-    scopedQuery_->eachBlock([this](const ecs::BlockById& block) {
+    scopedQueries_[machine]->eachBlock([this](const ecs::BlockById& block) {
       const std::span<const ecs::Entity> entities = block.entities();
       scopedEntities_.insert(scopedEntities_.end(), entities.begin(), entities.end());
     });
@@ -275,7 +281,7 @@ namespace oly::app {
       }
     }
 
-    scheduler_.queue_.cancelScoped();
+    scheduler_.queue_.cancelScoped(machine);
   }
 
   void Engine::checkMachine([[maybe_unused]] const char* operation, [[maybe_unused]] Machine machine) const {

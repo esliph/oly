@@ -6,8 +6,8 @@
 #include "log.hpp"
 #include "machines.hpp"
 #include "oly/app/controls.hpp"
-#include "oly/app/detail/state_scoped.hpp"
 #include "oly/app/engine.hpp"
+#include "oly/app/machine.hpp"
 #include "oly/app/state_context.hpp"
 #include "oly/app/task_context.hpp"
 #include "oly/ecs/diagnostics.hpp"
@@ -15,6 +15,7 @@
 using oly::app::Commands;
 using oly::app::Engine;
 using oly::app::HandlerContext;
+using oly::app::Machine;
 using oly::app::Res;
 using oly::app::Scheduler;
 using oly::app::State;
@@ -23,7 +24,6 @@ using oly::app::StateRequest;
 using oly::app::TaskContext;
 using oly::app::TaskHandle;
 using oly::app::Update;
-using oly::app::detail::StateScoped;
 using oly::ecs::Entity;
 
 namespace {
@@ -52,6 +52,11 @@ namespace {
     int* count;
   };
 
+  struct ScopedSpawn {
+    Entity* entity;
+    Machine machine;
+  };
+
   struct Fixture {
     oly::ecs::World world;
     Engine engine{world};
@@ -62,8 +67,13 @@ namespace {
 
     bool started = false;
 
-    Fixture() {
+    explicit Fixture(bool withWaves = false) {
       engine.declareMachine(machines::game);
+
+      if (withWaves) {
+        engine.declareMachine(machines::waves);
+        engine.bindSubMachine(machines::waves, machines::playing);
+      }
     }
 
     void step() {
@@ -80,6 +90,10 @@ namespace {
       engine.requestState(state);
       step();
     }
+
+    bool tagged(Entity entity, Machine machine) const {
+      return world.hasById(entity, oly::app::machineScopeTag(machine));
+    }
   };
 
   void noopTask(TaskContext&) {}
@@ -91,7 +105,8 @@ namespace {
   void discardAndSchedule(void* payload) {
     const DiscardingEngine& discarding = *static_cast<DiscardingEngine*>(payload);
     ++*discarding.count;
-    discarding.engine->schedule().after(10.0, noopTask, Counter{discarding.count}, countDiscard);
+    const TaskHandle task = discarding.engine->schedule().after(10.0, noopTask, Counter{discarding.count}, countDiscard);
+    discarding.engine->schedule().scopeTo(task, machines::game);
   }
 
   void spawnFromSystem(Res<Created> created, Commands commands) {
@@ -109,36 +124,51 @@ namespace {
     *context.payload<Entity*>() = context.spawn();
   }
 
-  void spawnWithComponentFromTask(TaskContext& context) {
-    *context.payload<Entity*>() = context.spawn(Position{1.0f, 2.0f});
+  void spawnScopedFromTask(TaskContext& context) {
+    const ScopedSpawn spawn = context.payload<ScopedSpawn>();
+    *spawn.entity = context.spawn(Position{1.0f, 2.0f});
+    context.scopeTo(*spawn.entity, spawn.machine);
   }
 
   void spawnFromHook(StateContext& context) {
     static_cast<Created*>(context.userData())->fromHook = context.spawn();
   }
 
-  void spawnPersistFromTask(TaskContext& context) {
-    const Entity entity = context.spawn();
-    context.persist(entity);
-    context.persist(entity);
-    *context.payload<Entity*>() = entity;
-  }
-
-  struct SpawnAndPersist {
+  struct ScopeFromSystem {
     Entity entity;
     State target{};
     bool armed = false;
   };
 
-  void spawnPersistAndRequestFromSystem(Res<SpawnAndPersist> state, Commands commands, StateRequest<machines::Game> stateRequest) {
+  void spawnScopeAndRequestFromSystem(Res<ScopeFromSystem> state, Commands commands, StateRequest<machines::Game> stateRequest) {
     if (!state->armed) {
       return;
     }
 
     state->armed = false;
     state->entity = commands.spawn();
-    commands.persist(state->entity);
+    commands.scopeTo(state->entity, machines::game);
     stateRequest.request(state->target);
+  }
+
+  void spawnAndScopeFromSystem(Res<Created> created, Commands commands) {
+    if (created->armed) {
+      created->armed = false;
+      created->fromSystem = commands.spawn();
+      commands.scopeTo(created->fromSystem, machines::game);
+    }
+  }
+
+  void spawnAndScopeFromHandler(HandlerContext& context) {
+    Created& created = *static_cast<Created*>(context.userData());
+    created.fromHandler = context.spawn();
+    context.scopeTo(created.fromHandler, machines::game);
+  }
+
+  void spawnAndScopeFromHook(StateContext& context) {
+    Created& created = *static_cast<Created*>(context.userData());
+    created.fromHook = context.spawn();
+    context.scopeTo(created.fromHook, machines::game);
   }
 
   struct Link {
@@ -156,6 +186,8 @@ namespace {
     Cascade& cascade = *static_cast<Cascade*>(context.userData());
     cascade.parent = context.spawn(Link{});
     cascade.child = context.spawn(Position{});
+    context.scopeTo(cascade.parent, machines::game);
+    context.scopeTo(cascade.child, machines::game);
   }
 
   void destroyLinked(oly::ecs::ObserverContext& context) {
@@ -176,13 +208,15 @@ namespace {
   void spawnAndScheduleOnExit(StateContext& context) {
     ExitEnter& shared = *static_cast<ExitEnter*>(context.userData());
     shared.fromExit = context.spawn();
-    context.schedule().after(10.0, noopTask, Counter{&shared.exitDiscards}, countDiscard);
+    context.scopeTo(shared.fromExit, machines::game);
+    context.schedule().scopeTo(context.schedule().after(10.0, noopTask, Counter{&shared.exitDiscards}, countDiscard), machines::game);
   }
 
   void spawnAndScheduleOnEnter(StateContext& context) {
     ExitEnter& shared = *static_cast<ExitEnter*>(context.userData());
     shared.fromEnter = context.spawn();
-    context.schedule().after(10.0, noopTask, Counter{&shared.enterDiscards}, countDiscard);
+    context.scopeTo(shared.fromEnter, machines::game);
+    context.schedule().scopeTo(context.schedule().after(10.0, noopTask, Counter{&shared.enterDiscards}, countDiscard), machines::game);
   }
 
   struct CitationProbe {
@@ -203,14 +237,14 @@ namespace {
 
   void spawnThreeAndRepeat(StateContext& context) {
     for (int index = 0; index < 3; ++index) {
-      context.spawn(Position{});
+      context.scopeTo(context.spawn(Position{}), machines::game);
     }
 
-    context.schedule().every(1.0, noopTask);
+    context.schedule().scopeTo(context.schedule().every(1.0, noopTask), machines::game);
   }
 }
 
-TEST_CASE("entities created by a system, handler, task and hook with an active state are destroyed on the change") {
+TEST_CASE("spawns are born unscoped while a machine is active") {
   Fixture fixture;
   Created& created = fixture.world.insertResource(Created());
   Entity fromTask{};
@@ -222,6 +256,33 @@ TEST_CASE("entities created by a system, handler, task and hook with an active s
   created.armed = true;
   fixture.engine.emit(Ping{1});
   fixture.engine.schedule().after(0.0, spawnFromTask, &fromTask);
+  const TaskHandle task = fixture.engine.schedule().after(10.0, noopTask);
+  const Entity setup = fixture.world.spawn(Position{});
+
+  fixture.step();
+  fixture.switchTo(fixture.playing);
+
+  for (const Entity entity : {created.fromSystem, created.fromHandler, fromTask, created.fromHook, setup}) {
+    CHECK(fixture.world.isAlive(entity));
+    CHECK(!fixture.tagged(entity, machines::game));
+  }
+
+  CHECK(fixture.engine.schedule().isPending(task));
+  CHECK_INVARIANTS(fixture.world);
+}
+
+TEST_CASE("an entity scoped to a machine is destroyed when the machine changes state") {
+  Fixture fixture;
+  Created& created = fixture.world.insertResource(Created());
+  Entity fromTask{};
+  fixture.engine.declareEvent<Ping>("Ping");
+  fixture.engine.addSystem<&spawnAndScopeFromSystem>(Update{}, "spawner");
+  fixture.engine.on<Ping>("spawner", spawnAndScopeFromHandler, &created);
+  fixture.engine.onEnter(fixture.menu, "spawner", spawnAndScopeFromHook, &created);
+  fixture.switchTo(fixture.menu);
+  created.armed = true;
+  fixture.engine.emit(Ping{1});
+  fixture.engine.schedule().after(0.0, spawnScopedFromTask, ScopedSpawn{&fromTask, machines::game});
 
   fixture.step();
 
@@ -229,6 +290,7 @@ TEST_CASE("entities created by a system, handler, task and hook with an active s
   CHECK(fixture.world.isAlive(created.fromHandler));
   CHECK(fixture.world.isAlive(fromTask));
   CHECK(fixture.world.isAlive(created.fromHook));
+  CHECK(fixture.tagged(fromTask, machines::game));
 
   fixture.switchTo(fixture.playing);
 
@@ -239,44 +301,88 @@ TEST_CASE("entities created by a system, handler, task and hook with an active s
   CHECK_INVARIANTS(fixture.world);
 }
 
-TEST_CASE("direct spawn on the World is persistent") {
-  Fixture fixture;
-  fixture.switchTo(fixture.menu);
-  const Entity setup = fixture.world.spawn(Position{});
-
-  fixture.switchTo(fixture.playing);
-
-  CHECK(fixture.world.isAlive(setup));
-  CHECK(!fixture.world.has<StateScoped>(setup));
-  CHECK_INVARIANTS(fixture.world);
-}
-
-TEST_CASE("with no active state no entity receives the tag") {
-  Fixture fixture;
+TEST_CASE("an entity scoped to a sub-machine is destroyed when the parent's cascade stops it") {
+  Fixture fixture(true);
   Entity entity{};
-  fixture.engine.schedule().after(0.0, spawnFromTask, &entity);
-
+  fixture.switchTo(fixture.playing);
+  fixture.engine.schedule().after(0.0, spawnScopedFromTask, ScopedSpawn{&entity, machines::waves});
   fixture.step();
 
   CHECK(fixture.world.isAlive(entity));
-  CHECK(!fixture.world.has<StateScoped>(entity));
+
+  fixture.switchTo(fixture.gameOver);
+
+  CHECK(!fixture.world.isAlive(entity));
   CHECK_INVARIANTS(fixture.world);
 }
 
-TEST_CASE("spawn with components in a direct context gets the tag in a single transition") {
+TEST_CASE("an entity scoped to one machine survives another machine's change") {
+  Fixture fixture(true);
+  Entity ofGame{};
+  Entity ofWaves{};
+  fixture.switchTo(fixture.playing);
+  fixture.engine.schedule().after(0.0, spawnScopedFromTask, ScopedSpawn{&ofGame, machines::game});
+  fixture.engine.schedule().after(0.0, spawnScopedFromTask, ScopedSpawn{&ofWaves, machines::waves});
+  fixture.step();
+
+  fixture.switchTo(machines::assault);
+
+  CHECK(fixture.world.isAlive(ofGame));
+  CHECK(!fixture.world.isAlive(ofWaves));
+  CHECK_INVARIANTS(fixture.world);
+}
+
+TEST_CASE("scopeTo in a system in the step of a change: the tag lands at the flush and the entity goes at stage 5") {
   Fixture fixture;
-  Entity entity{};
+  ScopeFromSystem& state = fixture.world.insertResource(ScopeFromSystem());
+  state.target = fixture.playing;
+  fixture.engine.addSystem<&spawnScopeAndRequestFromSystem>(Update{}, "spawner");
   fixture.switchTo(fixture.menu);
-  fixture.engine.schedule().after(0.0, spawnWithComponentFromTask, &entity);
+  state.armed = true;
 
   fixture.step();
 
-  CHECK(fixture.world.has<StateScoped>(entity));
-  CHECK(fixture.world.has<Position>(entity));
+  CHECK(fixture.engine.state(machines::game) == fixture.playing);
+  CHECK(!fixture.world.isAlive(state.entity));
   CHECK_INVARIANTS(fixture.world);
 }
 
-TEST_CASE("what onExit creates is cleared on the same change; what onEnter creates stays until the next change") {
+TEST_CASE("a task scoped to a machine is cancelled with discard once; an unscoped one stays") {
+  Fixture fixture;
+  int discards = 0;
+  fixture.switchTo(fixture.menu);
+  Scheduler& schedule = fixture.engine.schedule();
+  const TaskHandle scoped = schedule.after(10.0, noopTask, Counter{&discards}, countDiscard);
+  const TaskHandle unscoped = schedule.after(10.0, noopTask, Counter{&discards}, countDiscard);
+  const TaskHandle finished = schedule.after(0.0, noopTask);
+  fixture.step();
+
+  const bool scopedPending = schedule.scopeTo(scoped, machines::game);
+  const bool finishedPending = schedule.scopeTo(finished, machines::game);
+  fixture.switchTo(fixture.playing);
+
+  CHECK(scopedPending);
+  CHECK(!finishedPending);
+  CHECK(discards == 1);
+  CHECK(!schedule.isPending(scoped));
+  CHECK(schedule.isPending(unscoped));
+  CHECK_INVARIANTS(fixture.world);
+}
+
+TEST_CASE("a discard that schedules a scoped task during the cleanup is also cancelled") {
+  Fixture fixture;
+  int discards = 0;
+  fixture.switchTo(fixture.menu);
+  const TaskHandle task = fixture.engine.schedule().after(10.0, noopTask, DiscardingEngine{&fixture.engine, &discards}, discardAndSchedule);
+  fixture.engine.schedule().scopeTo(task, machines::game);
+
+  fixture.switchTo(fixture.playing);
+
+  CHECK(discards == 2);
+  CHECK(fixture.engine.schedule().pendingCount() == 0);
+}
+
+TEST_CASE("what onExit scopes is cleared on the same change; what onEnter scopes stays until the next change") {
   Fixture fixture;
   ExitEnter shared;
   fixture.engine.onExit(fixture.menu, "exit", spawnAndScheduleOnExit, &shared);
@@ -297,89 +403,14 @@ TEST_CASE("what onExit creates is cleared on the same change; what onEnter creat
   CHECK_INVARIANTS(fixture.world);
 }
 
-TEST_CASE("persist in a system in the step of the change: the tag's add and remove cancel out and the entity survives") {
-  Fixture fixture;
-  SpawnAndPersist& state = fixture.world.insertResource(SpawnAndPersist());
-  state.target = fixture.playing;
-  fixture.engine.addSystem<&spawnPersistAndRequestFromSystem>(Update{}, "spawner");
-  fixture.switchTo(fixture.menu);
-  state.armed = true;
-
-  fixture.step();
-
-  CHECK(fixture.engine.state(machines::game) == fixture.playing);
-  CHECK(fixture.world.isAlive(state.entity));
-  CHECK(!fixture.world.has<StateScoped>(state.entity));
-  CHECK_INVARIANTS(fixture.world);
-}
-
-TEST_CASE("persist in a direct context removes the tag; without the tag it does nothing") {
-  Fixture fixture;
-  Entity entity{};
-  fixture.switchTo(fixture.menu);
-  fixture.engine.schedule().after(0.0, spawnPersistFromTask, &entity);
-
-  fixture.step();
-
-  CHECK(!fixture.world.has<StateScoped>(entity));
-
-  fixture.switchTo(fixture.playing);
-
-  CHECK(fixture.world.isAlive(entity));
-  CHECK_INVARIANTS(fixture.world);
-}
-
-TEST_CASE("scoped tasks are cancelled with discard once; persist keeps them; not pending returns false") {
-  Fixture fixture;
-  int discards = 0;
-  fixture.switchTo(fixture.menu);
-  Scheduler& schedule = fixture.engine.schedule();
-  schedule.after(10.0, noopTask, Counter{&discards}, countDiscard);
-  const TaskHandle persisted = schedule.after(10.0, noopTask, Counter{&discards}, countDiscard);
-  const TaskHandle finished = schedule.after(0.0, noopTask);
-  fixture.step();
-
-  const bool persistedPending = schedule.persist(persisted);
-  const bool finishedPending = schedule.persist(finished);
-  fixture.switchTo(fixture.playing);
-
-  CHECK(persistedPending);
-  CHECK(!finishedPending);
-  CHECK(discards == 1);
-  CHECK(schedule.isPending(persisted));
-  CHECK_INVARIANTS(fixture.world);
-}
-
-TEST_CASE("task scheduled outside frame with an active state is scoped") {
-  Fixture fixture;
-  fixture.switchTo(fixture.menu);
-
-  const TaskHandle task = fixture.engine.schedule().after(10.0, noopTask);
-  fixture.switchTo(fixture.playing);
-
-  CHECK(!fixture.engine.schedule().isPending(task));
-}
-
-TEST_CASE("discard that schedules during the cleanup is also cancelled") {
-  Fixture fixture;
-  int discards = 0;
-  fixture.switchTo(fixture.menu);
-  fixture.engine.schedule().after(10.0, noopTask, DiscardingEngine{&fixture.engine, &discards}, discardAndSchedule);
-
-  fixture.switchTo(fixture.playing);
-
-  CHECK(discards == 2);
-  CHECK(fixture.engine.schedule().pendingCount() == 0);
-}
-
-TEST_CASE("event emitted in onExit about a scoped entity arrives with the entity already destroyed") {
+TEST_CASE("an event emitted in onExit about a scoped entity arrives with the entity already destroyed") {
   Fixture fixture;
   CitationProbe probe;
   fixture.engine.declareEvent<Cited>("Cited");
   fixture.engine.on<Cited>("recorder", recordCitation, &probe);
   fixture.engine.onExit(fixture.menu, "emitter", emitCitationOnExit, &probe);
   fixture.switchTo(fixture.menu);
-  fixture.engine.schedule().after(0.0, spawnFromTask, &probe.cited);
+  fixture.engine.schedule().after(0.0, spawnScopedFromTask, ScopedSpawn{&probe.cited, machines::game});
   fixture.step();
 
   fixture.switchTo(fixture.playing);

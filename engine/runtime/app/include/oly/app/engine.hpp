@@ -131,9 +131,8 @@ namespace oly::app {
     std::vector<uint32_t> requestedStates_; // [MachineId]: NoStateIndex when none
     std::vector<uint32_t> appliedRequests_; // [MachineId]: the requests taken at stage 5
     detail::MachineStates machineStates_;
-    MachineId scopeMachine_ = 0; // the first declared root machine: the implicit scope follows it until scope is explicit
     StateHookId stateHookCount_ = 0;
-    ecs::QueryById* scopedQuery_ = nullptr; // created on the first cleanup: creating it in the constructor would change the World's query count
+    std::vector<ecs::QueryById*> scopedQueries_; // [MachineId], created on the first cleanup of each machine: creating them in the constructor would change the World's query count
     std::vector<ecs::Entity> scopedEntities_;
 
     double accumulator_ = 0.0;
@@ -305,10 +304,8 @@ namespace oly::app {
     void requestState(State state);
     // index NoStateIndex while the machine is not active. Only changes in stage 5.
     State state(Machine machine) const;
-    // Whether what a context creates is born scoped: the implicit scope follows the first declared root machine.
-    bool spawnsScoped() const noexcept {
-      return scopeMachine_ != 0 && machineStates_.current[scopeMachine_] != NoStateIndex;
-    }
+    // The scope tag of an active machine, for scopeTo; OLY_ASSERT naming the operation and the machine when it is not declared or not active.
+    ecs::ComponentId scopeTagOf(const char* operation, Machine machine) const;
     // On a change, the onExit hooks of the leaving state run, then the scope cleanup and the onEnter hooks of the entering one, each group in
     // registration order. A hook may emit events, schedule tasks and make direct structural changes, but not
     // register anything. Hooks cannot be registered during frame (OLY_ASSERT). StateHookId counts enter and exit together.
@@ -409,7 +406,7 @@ namespace oly::app {
     void setCondition(std::vector<StateCondition>& conditions, Machine machine, StateMask mask);
     StateHookId addStateHook(const char* operation, bool entering, State state, std::string_view name, StateHookFunction function, void* userData);
     void runStateHooks(const std::vector<StateHookEntry>& hooks, State from, State to, bool entering);
-    void clearStateScope();
+    void clearMachineScope(MachineId machine);
     void buildMachineTree(std::vector<std::string>& errors);
     void enterMachine(MachineId machine, uint32_t to, uint32_t from);
     void stopMachine(MachineId machine);

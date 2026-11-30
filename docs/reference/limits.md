@@ -23,7 +23,7 @@
 - **A machine has at most 32 states.** One bit of a `StateMask` per state of a machine; the number of machines is not limited.
 - **The C API and TS parts of a plugin have no build support yet.** Their shape is defined ([plugins.md](../explanation/architecture/plugins.md#parts)); the support comes with the first plugin that needs it.
 - **NF-P5** is not met at N = 100000 ([Benchmark results](benchmarks/README.md)).
-- **Two `Engine`s on the same `World`** share the scope tag: a state change in one cleans up the scoped entities of the other. `capi` avoids this by creating one `World` per `OlyEngine`.
+- **Two `Engine`s on the same `World`** share the scope tag of each machine: a change of state of a machine in one cleans up the entities scoped to that machine in the other. `capi` avoids this by creating one `World` per `OlyEngine`.
 - **Publishing supports Linux and Windows in Git Bash only.** No MSVC (a Windows native game builds with MinGW), no macOS, and no PowerShell or `cmd`: `oly` is a shell script ([Publishing](../explanation/architecture/publishing.md)).
 - **A plugin declared by a game is not supported yet.** A game turns on the plugins that come with the engine release it pins ([plugins.md](../explanation/architecture/plugins.md)).
 - **`FetchContent` at a real tag is first exercised by games, after publishing.** The tag is created last, so the consumer test fetches the engine from the commit being released (`OLY_ENGINE_SOURCE_DIR`) instead.

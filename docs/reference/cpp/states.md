@@ -169,25 +169,25 @@ A hook receives a `StateContext`, a direct context ([Direct and deferred changes
 
 ## Scope: automatic clean-up
 
-`context.spawn` and the scheduler scope what they create to the active state of the machine in scope (the first declared root machine) ([Scope: automatic clean-up](../../explanation/concepts/states.md#scope-automatic-clean-up)). `world.spawn` never does.
+`world.spawn`, `context.spawn`, `Commands::spawn` and the scheduler create unscoped: nothing is cleaned until `scopeTo` names a machine ([Scope: automatic clean-up](../../explanation/concepts/states.md#scope-automatic-clean-up)).
 
-### Keep something across states: `persist`
+### Scope to a machine
 
 ```cpp
-void persist(ecs::Entity entity);
-bool Scheduler::persist(TaskHandle task);
+void Commands::scopeTo(ecs::Entity entity, Machine machine);
+void DirectContext::scopeTo(ecs::Entity entity, Machine machine);
+bool Scheduler::scopeTo(TaskHandle task, Machine machine);
 ```
 
-`context.persist(entity)` removes the scope of an entity, and `context.schedule().persist(handle)` removes the scope of a pending task ([`Scheduler::cancel`](schedule.md#schedulercancel)). The entity must be alive: otherwise the call stops with `OLY_ASSERT`. An entity that is not scoped is left as it is. In a system (`Commands::persist`) it is deferred to the end of the phase, like `remove`. In hooks, handlers and tasks it is direct.
+`scopeTo` ties an entity or a pending task to a machine: when the machine changes state, or stops because its parent left the state it is bound under, the entity is destroyed and the task is cancelled with its discard. The machine must be declared and active (`scopeTo: machine "<name>" is not declared in this Engine`, `scopeTo e=<index>:<generation> machine="<name>": the machine is not active`), and in a direct context the entity must be alive (`OLY_ASSERT`). In a system, `Commands::scopeTo` is deferred to the end of the phase, like `add`: the tag lands at the flush, and the entity goes at step 5 of the same step if the machine changes then. In hooks, handlers and tasks it is direct. `Scheduler::scopeTo` returns `false` if the task is not pending ([`Scheduler::cancel`](schedule.md#schedulercancel)). An entity scoped to one machine survives the change of another.
 
 ```cpp
 OLY_STATE_HOOK(startRound) {
-  oly::ecs::Entity camera = context.spawn(Camera{}, Position{});
-  context.persist(camera);                     // survives every state change
+  context.scopeTo(context.spawn(Player{}, Position{480.0f, 270.0f}, Health{3}), game::game);   // goes when game leaves playing
 
   oly::app::TaskHandle music = context.schedule().every(30.0, changeTrack);
-  context.schedule().persist(music);
+  context.schedule().scopeTo(music, game::game);
 }
 ```
 
-For things that exist from the start (a camera, a background), create them with `engine.world().spawn` before the first frame: they are never scoped.
+For things that exist for the whole game (a camera, a background), do not scope them: create them with `engine.world().spawn` before the first frame, or in a hook and leave them unscoped.

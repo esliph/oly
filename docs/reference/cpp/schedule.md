@@ -2,7 +2,7 @@
 
 [Reference](../../README.md#reference) · Concept: [Schedule](../../explanation/concepts/schedule.md) · TypeScript: [Schedule in TypeScript](../typescript/schedule.md)
 
-Headers: `oly/app/scheduler.hpp` for `Scheduler`, `oly/app/task.hpp` for `TaskHandle`, `TaskFunction` and the payload limits, and `oly/app/task_context.hpp` for `TaskContext`. When tasks run and how pause and states affect them: the [concept page](../../explanation/concepts/schedule.md). The scheduler is `engine.schedule()` and `context.schedule()`. A system appends tasks through the `Tasks` parameter (`after`, `every` and `schedule`, which declare nothing) and reaches `cancel`, `isPending` and `persist` through `Res<Scheduler>`.
+Headers: `oly/app/scheduler.hpp` for `Scheduler`, `oly/app/task.hpp` for `TaskHandle`, `TaskFunction` and the payload limits, and `oly/app/task_context.hpp` for `TaskContext`. When tasks run and how pause and states affect them: the [concept page](../../explanation/concepts/schedule.md). The scheduler is `engine.schedule()` and `context.schedule()`. A system appends tasks through the `Tasks` parameter (`after`, `every` and `schedule`, which declare nothing) and reaches `cancel`, `isPending` and `scopeTo` through `Res<Scheduler>`.
 
 ## `after` and `every`
 
@@ -80,7 +80,7 @@ A task receives a `TaskContext`, a direct context ([Direct and deferred changes]
 | `handle()` | the `TaskHandle` of this task |
 | `lastRun()` | `true` on the run of an `after` (it will not run again) |
 | `payload<P>()` | the payload the task was scheduled with |
-| `spawn`, `destroy`, `add`, `remove`, `persist` | direct changes |
+| `spawn`, `destroy`, `add`, `remove`, `scopeTo` | direct changes |
 | `query`, `get`, `tryGet`, `has`, `isAlive`, `emit`, `actions`, `schedule`, `state`, `requestState`, `time`... | as in systems |
 
 ### `TaskContext::payload`
@@ -99,11 +99,11 @@ Returns the payload as `P`. `P` must be the type given when the task was schedul
 ```cpp
 bool cancel(TaskHandle task);
 bool isPending(TaskHandle task) const;
-bool persist(TaskHandle task);
+bool scopeTo(TaskHandle task, Machine machine);
 uint32_t pendingCount() const noexcept;
 ```
 
-`cancel` removes the task and runs its discard, and returns `true` if the task was pending, `false` if it already ended or was cancelled. `isPending` is `true` while the task may still run. Both return `false` for `TaskHandle{}`, which references no task, and for an `after` that is running or has run. `persist` removes the scope of a pending task, so a state change does not cancel it ([Scope: automatic clean-up](../../explanation/concepts/states.md#scope-automatic-clean-up)); it returns `false` if the task is not pending. A handle with a slot out of range stops with `OLY_ASSERT` (`cancel: slot=<slot> out of range (<n> slots)`, and the same with `isPending` and `persist`).
+`cancel` removes the task and runs its discard, and returns `true` if the task was pending, `false` if it already ended or was cancelled. `isPending` is `true` while the task may still run. Both return `false` for `TaskHandle{}`, which references no task, and for an `after` that is running or has run. `scopeTo` ties a pending task to a machine, so a change of state of the machine, or its stop, cancels the task with its discard ([Scope: automatic clean-up](../../explanation/concepts/states.md#scope-automatic-clean-up)); it returns `false` if the task is not pending. A task is born unscoped. A machine that is not declared or not active stops with `OLY_ASSERT` (`scopeTo: machine "<name>" is not declared in this Engine`, `scopeTo: machine "<name>" is not active`). A handle with a slot out of range stops with `OLY_ASSERT` (`cancel: slot=<slot> out of range (<n> slots)`, and the same with `isPending` and `scopeTo`).
 
 `pendingCount()` is the number of tasks that may still run: every `every` that is not cancelled and every `after` that has not run. Use it in a test to check that a round left nothing behind.
 

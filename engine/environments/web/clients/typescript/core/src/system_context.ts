@@ -3,9 +3,9 @@ import type { Bridge } from "./bridge.js";
 import { assertContextActive, EngineContext } from "./context.js";
 import type { Entity } from "./entity.js";
 import type { Phase } from "./engine.js";
-import { componentIdOf, type Runtime } from "./runtime.js";
+import { componentIdOf, machineIdOf, type Runtime } from "./runtime.js";
 import type { Scheduler } from "./scheduler.js";
-import type { ComponentType, Fields, SchemaType, ValueOf } from "./schema.js";
+import type { ComponentType, Fields, Machine, SchemaType, ValueOf } from "./schema.js";
 import { assertKnownFields, assertSpawnArguments, writeValue } from "./values.js";
 import type { SpawnValues, World } from "./world.js";
 
@@ -54,11 +54,14 @@ export class SystemContext extends EngineContext {
     return entity;
   }
 
-  /** Deferred until the end of the phase, like remove: removes the entity's state scope, so it survives the change. */
-  persist(entity: Entity): void {
-    assertContextActive(this, "persist");
+  /**
+   * Deferred until the end of the phase, like add: the entity is destroyed when the machine changes state or stops. Throws
+   * ContractError for a machine that is not declared or one that is not active.
+   */
+  scopeTo(entity: Entity, machine: Machine): void {
+    assertContextActive(this, "scopeTo");
 
-    this.#bridge.contextPersist(this.#engineHandle, entity);
+    this.#bridge.contextScopeTo(this.#engineHandle, entity, machineIdOf(this.#runtime, machine));
   }
 
   destroy(entity: Entity): void {

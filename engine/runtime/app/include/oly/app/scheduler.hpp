@@ -11,8 +11,7 @@ namespace oly::app {
   // Tasks on the game clock (Engine::time()). Due time = time() + delay: inside a step, time() is the start
   // of the step; outside frame (and in the render phase), the start of the next one. Due tasks run in stage 2 of the fixed step,
   // only in unpaused steps, in due-time order and, on ties, in creation order. A task created during stage 2
-  // only runs from the next step on. With an active state the task is born scoped: a state change cancels it
-  // (with discard) unless it receives persist.
+  // only runs from the next step on. A task is born unscoped; scopeTo makes a change of state of a machine cancel it (with discard).
   class Scheduler {
    private:
     friend class Engine;
@@ -62,10 +61,9 @@ namespace oly::app {
     bool isPending(TaskHandle task) const {
       return queue_.isPending(task);
     }
-    // Removes the scope of a pending task; false if it is not pending.
-    bool persist(TaskHandle task) {
-      return queue_.persist(task);
-    }
+    // Scopes a pending task to the machine, which must be declared and active (OLY_ASSERT): when the machine changes state or stops,
+    // the task is cancelled with discard. False if the task is not pending.
+    bool scopeTo(TaskHandle task, Machine machine);
     uint32_t pendingCount() const noexcept {
       return queue_.pendingCount();
     }

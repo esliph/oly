@@ -72,13 +72,14 @@ A component timer is cheaper than one scheduled task per bullet when you have hu
 
 ```ts
 engine.onEnter(playing, "startSpawner", (context) => {
-  context.schedule.every(2, (task) => {
-    task.spawn([Enemy, Position, Health], { "game::Position": { x: 0, y: 0 }, "game::Health": { value: 1 } });
+  const spawner = context.schedule.every(2, (task) => {
+    task.scopeTo(task.spawn([Enemy, Position, Health], { "game::Position": { x: 0, y: 0 }, "game::Health": { value: 1 } }), game);
   });
+  context.schedule.scopeTo(spawner, game);
 });
 ```
 
-The task is created while `playing` is active, so it is cancelled when the round ends. No clean-up code.
+The task and the enemies it spawns are scoped to the `game` machine, so they go when it leaves `playing`. No clean-up code.
 
 ## Difficulty that ramps up
 
@@ -88,15 +89,16 @@ Keep the counter in the closure of the hook. A new round creates a new closure, 
 engine.onEnter(playing, "startWaves", (context) => {
   let wave = 0;
 
-  context.schedule.every(5, (task) => {
+  const waves = context.schedule.every(5, (task) => {
     wave += 1;
     const enemyCount = 2 + wave;
     const speed = 80 + wave * 10;
 
     for (let index = 0; index < enemyCount; ++index) {
-      task.spawn([Enemy, Position, Velocity, Chaser], { Position: edgePoint(random), Chaser: { speed } });
+      task.scopeTo(task.spawn([Enemy, Position, Velocity, Chaser], { Position: edgePoint(random), Chaser: { speed } }), game);
     }
   });
+  context.schedule.scopeTo(waves, game);
 });
 ```
 
@@ -453,7 +455,7 @@ engine.addSystem(Phase.Render, "pauseOverlay", (context) => {
 
 ## Restart the game
 
-With states, restarting is only a state change. Everything the round created was scoped to `playing`:
+With states, restarting is only a state change. What the round scoped to the `game` machine goes with it:
 
 ```ts
 engine.addSystem(Phase.UpdateBefore, "playAgain", (context) => {
@@ -523,8 +525,8 @@ engine.on(PlayerDied, "endRound", (context) => context.requestState(gameOver));
 
 engine.onEnter(playing, "startRound", (context) => {
   score.kills = 0;
-  context.spawn([Player, Position, Health], { "game::Position": { x: 480, y: 270 }, "game::Health": { value: 3 } });
-  context.schedule.every(5, (task) => spawnWave(task));
+  context.scopeTo(context.spawn([Player, Position, Health], { "game::Position": { x: 480, y: 270 }, "game::Health": { value: 3 } }), game);
+  context.schedule.scopeTo(context.schedule.every(5, (task) => spawnWave(task)), game);
 });
 
 engine.onExit(playing, "resumeOnExit", (context) => context.resume());

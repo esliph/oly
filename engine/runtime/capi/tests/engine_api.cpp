@@ -403,7 +403,7 @@ namespace {
     return count;
   }
 
-  void spawnWithScopeOnce(OlyEngine* engine, uint32_t) {
+  void spawnOnce(OlyEngine* engine, uint32_t) {
     if (olyEngineState(engine, capiGame().id) != MenuState || g_actionCalls > 0) {
       return;
     }
@@ -412,7 +412,7 @@ namespace {
     olyDirectSpawn(engine, &g_created);
   }
 
-  void spawnAndPersistOnce(OlyEngine* engine, uint32_t) {
+  void spawnAndScopeOnce(OlyEngine* engine, uint32_t) {
     if (olyEngineState(engine, capiGame().id) != MenuState || g_actionCalls > 0) {
       return;
     }
@@ -421,10 +421,10 @@ namespace {
 
     if (g_actionKind == OLY_SCRIPT_SYSTEM) {
       olySystemSpawn(engine, &g_created);
-      olyContextPersist(engine, g_created.index, g_created.generation);
+      olyContextScopeTo(engine, g_created.index, g_created.generation, capiGame().id);
     } else {
       olyDirectSpawn(engine, &g_createdByHandler);
-      olyContextPersist(engine, g_createdByHandler.index, g_createdByHandler.generation);
+      olyContextScopeTo(engine, g_createdByHandler.index, g_createdByHandler.generation, capiGame().id);
     }
   }
 }
@@ -662,10 +662,10 @@ TEST_CASE("state mask on system and handler; 0 removes the restriction") {
   CHECK(fixture.invariantsHold());
 }
 
-TEST_CASE("olyDirectSpawn in a script handler is scoped and disappears on the switch") {
+TEST_CASE("olyDirectSpawn in a script handler is born unscoped and survives the switch") {
   EngineFixture fixture;
   olyEngineAddScriptHandler(fixture.engine, 0, "spawner");
-  g_action = spawnWithScopeOnce;
+  g_action = spawnOnce;
   g_actionKind = OLY_SCRIPT_HANDLER;
   olyEngineRequestState(fixture.engine, capiGame().id, MenuState);
   fixture.next();
@@ -679,60 +679,60 @@ TEST_CASE("olyDirectSpawn in a script handler is scoped and disappears on the sw
   olyEngineRequestState(fixture.engine, capiGame().id, PlayingState);
   fixture.next();
 
-  CHECK(olyEntityIsAlive(world, g_created.index, g_created.generation) == 0);
+  CHECK(olyEntityIsAlive(world, g_created.index, g_created.generation) == 1);
   CHECK(fixture.invariantsHold());
 }
 
-TEST_CASE("olyContextPersist in a script system (deferred) and in a script handler (direct)") {
+TEST_CASE("olyContextScopeTo in a script system (deferred) and in a script handler (direct)") {
   EngineFixture fixture;
-  olyEngineAddScriptSystem(fixture.engine, 1, "persister");
-  olyEngineAddScriptHandler(fixture.engine, 0, "persister");
-  g_action = spawnAndPersistOnce;
+  olyEngineAddScriptSystem(fixture.engine, 1, "scoper");
+  olyEngineAddScriptHandler(fixture.engine, 0, "scoper");
+  g_action = spawnAndScopeOnce;
   olyEngineRequestState(fixture.engine, capiGame().id, MenuState);
   fixture.next();
   fixture.next();
-  OlyEntity persistedBySystem = g_created;
+  OlyEntity scopedBySystem = g_created;
   g_actionKind = OLY_SCRIPT_HANDLER;
   g_actionCalls = 0;
   emitValue(fixture.engine, 1);
   fixture.next();
-  OlyEntity persistedByHandler = g_createdByHandler;
+  OlyEntity scopedByHandler = g_createdByHandler;
 
   olyEngineRequestState(fixture.engine, capiGame().id, PlayingState);
   fixture.next();
   OlyWorld* world = olyEngineWorld(fixture.engine);
 
-  CHECK(olyEntityIsAlive(world, persistedBySystem.index, persistedBySystem.generation) == 1);
-  CHECK(olyEntityIsAlive(world, persistedByHandler.index, persistedByHandler.generation) == 1);
+  CHECK(olyEntityIsAlive(world, scopedBySystem.index, scopedBySystem.generation) == 0);
+  CHECK(olyEntityIsAlive(world, scopedByHandler.index, scopedByHandler.generation) == 0);
   CHECK(fixture.invariantsHold());
 }
 
-TEST_CASE("olyEnginePersistTask keeps the script task across the switch and returns 0 for a non-pending task") {
+TEST_CASE("olyEngineScopeTaskTo cancels the script task on the switch, leaves an unscoped one, and returns 0 for a non-pending task") {
   EngineFixture fixture;
   olyEngineRequestState(fixture.engine, capiGame().id, MenuState);
   fixture.next();
   fixture.next();
   OlyTaskHandle scoped{};
-  OlyTaskHandle persisted{};
+  OlyTaskHandle unscoped{};
   olyEngineScheduleScriptTask(fixture.engine, 100.0, 0.0, 11, &scoped);
-  olyEngineScheduleScriptTask(fixture.engine, 100.0, 0.0, 12, &persisted);
+  olyEngineScheduleScriptTask(fixture.engine, 100.0, 0.0, 12, &unscoped);
   OlyTaskHandle canceled{};
   olyEngineScheduleScriptTask(fixture.engine, 100.0, 0.0, 13, &canceled);
   olyEngineCancelTask(fixture.engine, canceled.slot, canceled.generation);
 
-  const int32_t persistedResult = olyEnginePersistTask(fixture.engine, persisted.slot, persisted.generation);
-  const int32_t canceledResult = olyEnginePersistTask(fixture.engine, canceled.slot, canceled.generation);
+  const int32_t scopedResult = olyEngineScopeTaskTo(fixture.engine, scoped.slot, scoped.generation, capiGame().id);
+  const int32_t canceledResult = olyEngineScopeTaskTo(fixture.engine, canceled.slot, canceled.generation, capiGame().id);
   olyEngineRequestState(fixture.engine, capiGame().id, PlayingState);
   fixture.next();
 
-  CHECK(persistedResult == 1);
+  CHECK(scopedResult == 1);
   CHECK(canceledResult == 0);
-  CHECK(olyEngineIsTaskPending(fixture.engine, persisted.slot, persisted.generation) == 1);
+  CHECK(olyEngineIsTaskPending(fixture.engine, unscoped.slot, unscoped.generation) == 1);
   CHECK(olyEngineIsTaskPending(fixture.engine, scoped.slot, scoped.generation) == 0);
   CHECK(discardsOf(11) == 1);
   CHECK(discardsOf(12) == 0);
 
-  olyEngineCancelTask(fixture.engine, persisted.slot, persisted.generation);
+  olyEngineCancelTask(fixture.engine, unscoped.slot, unscoped.generation);
 
   CHECK(fixture.invariantsHold());
 }

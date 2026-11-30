@@ -558,16 +558,45 @@ namespace {
     engine.frame(1.0 / 60);
   }
 
-  void persistFromTask(TaskContext& context) {
-    context.persist(context.payload<oly::ecs::Entity>());
+  void scopeGameFromTask(TaskContext& context) {
+    context.scopeTo(context.payload<oly::ecs::Entity>(), machines::game);
   }
 
-  void persistDeadEntity() {
+  void scopeWavesFromTask(TaskContext& context) {
+    context.scopeTo(context.payload<oly::ecs::Entity>(), machines::waves);
+  }
+
+  void scopeDeadEntity() {
     oly::ecs::World world;
     Engine engine(world);
+    engine.declareMachine(machines::game);
     const oly::ecs::Entity entity = world.spawn();
     world.destroy(entity);
-    engine.schedule().after(0.0, persistFromTask, entity);
+    engine.requestState(machines::menu);
+    engine.frame(0.0);
+    engine.frame(1.0 / 60);
+    engine.schedule().after(0.0, scopeGameFromTask, entity);
+
+    engine.frame(2.0 / 60);
+  }
+
+  void scopeInactiveMachine() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareMachine(machines::game);
+    engine.declareMachine(machines::waves);
+    engine.bindSubMachine(machines::waves, machines::playing);
+    engine.schedule().after(0.0, scopeWavesFromTask, world.spawn());
+
+    engine.frame(0.0);
+    engine.frame(1.0 / 60);
+  }
+
+  void scopeUndeclaredMachine() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareMachine(machines::game);
+    engine.schedule().after(0.0, scopeWavesFromTask, world.spawn());
 
     engine.frame(0.0);
     engine.frame(1.0 / 60);
@@ -685,7 +714,9 @@ int main(int argumentCount, char** arguments) {
     {"system_state_mask_undeclared", systemStateMaskUndeclared, {"setSystemStates", "does not declare"}},
     {"system_states_unknown_system", systemStatesUnknownSystem, {"setSystemStates", "out of range"}},
     {"handler_states_unknown_handler", handlerStatesUnknownHandler, {"setHandlerStates", "out of range"}},
-    {"persist_dead_entity", persistDeadEntity, {"remove", "StateScoped"}},
+    {"scope_dead_entity", scopeDeadEntity, {"add", "e=0:0", "machines::Game"}},
+    {"scope_inactive_machine", scopeInactiveMachine, {"scopeTo", "machines::waves", "is not active"}},
+    {"scope_undeclared_machine", scopeUndeclaredMachine, {"scopeTo", "machines::waves", "is not declared in this Engine"}},
     {"install_plugin_twice", installPluginTwice, {"installPlugin", "ProbePlugin", "already installed"}},
     {"install_plugin_after_first_frame", installPluginAfterFirstFrame, {"installPlugin", "ProbePlugin", "frame"}},
     {"plugin_not_installed", pluginNotInstalled, {"plugin", "MissingPlugin", "not installed"}},

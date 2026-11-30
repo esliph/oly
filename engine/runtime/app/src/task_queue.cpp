@@ -21,7 +21,7 @@ namespace oly::app::detail {
     discardAll();
   }
 
-  TaskHandle TaskQueue::push(double due, double interval, TaskFunction function, TaskDiscardFunction discard, const TaskPayload& payload, bool scoped) {
+  TaskHandle TaskQueue::push(double due, double interval, TaskFunction function, TaskDiscardFunction discard, const TaskPayload& payload) {
     uint32_t index;
 
     if (freeSlots_.empty()) {
@@ -40,7 +40,7 @@ namespace oly::app::detail {
     slot.periods = 0.0;
     slot.interval = interval;
     slot.live = true;
-    slot.scoped = scoped;
+    slot.scope = 0;
     ++pendingCount_;
 
     const HeapEntry entry{due, nextSequence_++, index, slot.generation};
@@ -75,12 +75,12 @@ namespace oly::app::detail {
     return matches(task, "isPending");
   }
 
-  bool TaskQueue::persist(TaskHandle task) {
-    if (!matches(task, "persist")) {
+  bool TaskQueue::scopeTo(TaskHandle task, MachineId machine) {
+    if (!matches(task, "scopeTo")) {
       return false;
     }
 
-    slots_[task.slot].scoped = false;
+    slots_[task.slot].scope = machine;
 
     return true;
   }
@@ -145,14 +145,14 @@ namespace oly::app::detail {
     deferred_.clear();
   }
 
-  void TaskQueue::cancelScoped() {
+  void TaskQueue::cancelScoped(MachineId machine) {
     bool canceledAny = true;
 
     while (canceledAny) {
       canceledAny = false;
 
       for (uint32_t index = 0; index < slots_.size(); ++index) {
-        if (slots_[index].live && slots_[index].scoped) {
+        if (slots_[index].live && slots_[index].scope == machine) {
           cancel(TaskHandle{index, slots_[index].generation});
           canceledAny = true;
         }

@@ -52,7 +52,7 @@ TypeScript: the callback is a closure, so there is no payload and no discard ([C
 ## Pause, states and recovery
 
 - **Pause**: tasks do not run and the clock does not move. A 2-second `after` scheduled before a 10-second pause still fires 2 game seconds later.
-- **States**: a task created while a state is active is **scoped** to it. A state change cancels it, running its discard. This is what makes "play again" safe: the old wave timer does not keep spawning in the menu. `persist` keeps a task across state changes ([Scope: automatic clean-up](states.md#scope-automatic-clean-up)).
+- **States**: a task is unscoped until `scopeTo(task, machine)` ties it to a machine. When the machine changes state or stops, it cancels the task, running its discard. This is what makes "play again" safe: the old wave timer does not keep spawning in the menu ([Scope: automatic clean-up](states.md#scope-automatic-clean-up)).
 - **Created during step 2**: a task scheduled by another task runs from the next step on. `after(0.0, ...)` inside a task is not a loop.
 - **Recovery**: scheduled tasks survive an interrupted frame ([Engine, loop and systems](engine-and-systems.md#when-a-system-throws)).
 

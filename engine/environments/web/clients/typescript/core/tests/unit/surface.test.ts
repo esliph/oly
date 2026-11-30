@@ -109,13 +109,13 @@ test("SystemContext exposes only the glossary API", () => {
     "name",
     "pause",
     "paused",
-    "persist",
     "phase",
     "query",
     "remove",
     "requestState",
     "resume",
     "schedule",
+    "scopeTo",
     "set",
     "spawn",
     "state",
@@ -137,12 +137,12 @@ test("HandlerContext exposes only the glossary API", () => {
     "name",
     "pause",
     "paused",
-    "persist",
     "query",
     "remove",
     "requestState",
     "resume",
     "schedule",
+    "scopeTo",
     "set",
     "spawn",
     "state",
@@ -164,12 +164,12 @@ test("TaskContext exposes only the glossary API", () => {
     "lastRun",
     "pause",
     "paused",
-    "persist",
     "query",
     "remove",
     "requestState",
     "resume",
     "schedule",
+    "scopeTo",
     "set",
     "spawn",
     "state",
@@ -190,12 +190,12 @@ test("StateContext exposes only the glossary API", () => {
     "isAlive",
     "pause",
     "paused",
-    "persist",
     "query",
     "remove",
     "requestState",
     "resume",
     "schedule",
+    "scopeTo",
     "set",
     "spawn",
     "state",
@@ -204,8 +204,8 @@ test("StateContext exposes only the glossary API", () => {
   ]);
 });
 
-test("Scheduler exposes only after, every, cancel, isPending and persist", () => {
-  assert.deepEqual(memberNames("Scheduler"), ["after", "cancel", "every", "isPending", "persist"]);
+test("Scheduler exposes only after, every, cancel, isPending and scopeTo", () => {
+  assert.deepEqual(memberNames("Scheduler"), ["after", "cancel", "every", "isPending", "scopeTo"]);
 });
 
 test("ActionMap exposes only binding, host input and reading", () => {

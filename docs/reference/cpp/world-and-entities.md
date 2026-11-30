@@ -81,7 +81,7 @@ template <class... Ts>
 ecs::Entity spawn(Ts&&... components);
 ```
 
-The `spawn` of `HandlerContext`, `TaskContext` and `StateContext`. It calls `World::spawn`; with an active state the entity is born scoped (it disappears on a state change) until it receives `persist`.
+The `spawn` of `HandlerContext`, `TaskContext` and `StateContext`. It calls `World::spawn`; the entity is born unscoped, until `scopeTo` ties it to a machine.
 
 ### `Commands::spawn`
 
@@ -91,7 +91,7 @@ template <class... Ts>
 ecs::Entity spawn(Ts&&... components);
 ```
 
-Records the `spawn` and one `add` per component in the phase's `CommandBuffer`. The handle is valid at once; the entity is alive when the phase ends. With an active state the entity is born scoped until it receives `persist`.
+Records the `spawn` and one `add` per component in the phase's `CommandBuffer`. The handle is valid at once; the entity is alive when the phase ends. The entity is born unscoped, until `scopeTo` ties it to a machine.
 
 ```cpp
 void spawnWave(oly::app::Commands commands) {

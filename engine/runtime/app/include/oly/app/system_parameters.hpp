@@ -11,13 +11,13 @@
 #include "oly/app/access.hpp"
 #include "oly/app/controls.hpp"
 #include "oly/app/detail/event_queues.hpp"
-#include "oly/app/detail/state_scoped.hpp"
 #include "oly/app/event.hpp"
 #include "oly/app/machine.hpp"
 #include "oly/app/phase.hpp"
 #include "oly/app/scheduler.hpp"
 #include "oly/app/state.hpp"
 #include "oly/app/system.hpp"
+#include "oly/core/assert.hpp"
 #include "oly/core/type_name.hpp"
 #include "oly/ecs/world.hpp"
 
@@ -158,27 +158,21 @@ namespace oly::app {
     }
   };
 
-  // Structural changes deferred to the phase's flush. Entities born while a state is active are scoped until they receive persist.
+  // Structural changes deferred to the phase's flush.
   class Commands {
    private:
     ecs::CommandBuffer* commands_;
     const ecs::World* world_;
-    bool spawnsScoped_;
+    const StepInfo* step_;
 
    public:
-    Commands(ecs::CommandBuffer& commands, const ecs::World& world, bool spawnsScoped) noexcept
+    Commands(ecs::CommandBuffer& commands, const ecs::World& world, const StepInfo& step) noexcept
       : commands_(&commands),
         world_(&world),
-        spawnsScoped_(spawnsScoped) {}
+        step_(&step) {}
 
     ecs::Entity spawn() {
-      const ecs::Entity entity = commands_->spawn();
-
-      if (spawnsScoped_) {
-        commands_->add(entity, detail::StateScoped{});
-      }
-
-      return entity;
+      return commands_->spawn();
     }
     template <class... Ts>
     ecs::Entity spawn(Ts&&... components) {
@@ -187,9 +181,11 @@ namespace oly::app {
 
       return entity;
     }
-    // Deferred like remove: no effect if the entity does not have the tag.
-    void persist(ecs::Entity entity) {
-      commands_->remove<detail::StateScoped>(entity);
+    // Deferred like add: the machine's scope tag lands at the flush, and the entity is destroyed when the machine changes state or stops.
+    // The machine must be active when the system runs (OLY_ASSERT).
+    void scopeTo(ecs::Entity entity, Machine machine) {
+      OLY_ASSERT(step_->state(machine).index != NoStateIndex, "scopeTo e=%u:%u machine=\"%.*s\": the machine is not active", entity.index, entity.generation, static_cast<int>(machineName(machine).size()), machineName(machine).data());
+      commands_->addById(entity, machineScopeTag(machine), nullptr);
     }
     void destroy(ecs::Entity entity) {
       commands_->destroy(entity);
@@ -292,7 +288,6 @@ namespace oly::app {
       EventQueues& queues;
       const StepInfo& step;
       const SystemInfo& system;
-      bool spawnsScoped;
     };
 
     template <class>
@@ -403,7 +398,7 @@ namespace oly::app {
         return nullptr;
       }
       static Commands fetch(void*, RunContext& context) {
-        return Commands(context.commands, context.world, context.spawnsScoped);
+        return Commands(context.commands, context.world, context.step);
       }
     };
 

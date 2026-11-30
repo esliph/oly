@@ -66,18 +66,19 @@ A hook written in C++ is registered with `engine.addNativeOnEnter(playing, "name
 
 ## Scope: automatic clean-up
 
-`engine.world.spawn(...)` is never scoped ([the scope table](../../explanation/concepts/states.md#scope-automatic-clean-up)).
+`engine.world.spawn(...)`, `context.spawn(...)` and `schedule` create unscoped: nothing is cleaned until `scopeTo` names a machine ([the concept](../../explanation/concepts/states.md#scope-automatic-clean-up)).
 
-### Keep something across states: `persist`
+### Scope to a machine
 
 ```ts
 engine.onEnter(playing, "startRound", (context) => {
-  const camera = context.spawn([Camera, Position]);
-  context.persist(camera);                     // survives every state change
+  context.scopeTo(context.spawn([Player, Position, Health]), game);   // goes when game leaves playing
 
   const music = context.schedule.every(30, (task) => changeTrack());
-  context.schedule.persist(music);
+  context.schedule.scopeTo(music, game);
 });
 ```
 
-For things that exist from the start, create them with `engine.world.spawn` before the first frame: they are never scoped.
+`context.scopeTo(entity, machine)` is deferred in a system, like `add`, and direct in a handler, task or hook, where a dead entity throws `ContractError`. `schedule.scopeTo(task, machine)` returns `false` if the task is not pending. A machine that is not declared or not active throws `ContractError`.
+
+For things that exist for the whole game, do not scope them.

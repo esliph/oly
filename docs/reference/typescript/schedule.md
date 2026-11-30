@@ -20,7 +20,7 @@ engine.schedule.every(5, (task) => {
 
 The same scheduler is available as `engine.schedule` and as `context.schedule` in every system, handler, task and hook.
 
-The callback has the type `TaskFunction`, `(task: TaskContext) => void`. Both calls return a `TaskHandle`, an opaque value that you compare with `===` and pass to `isPending`, `cancel` and `persist`.
+The callback has the type `TaskFunction`, `(task: TaskContext) => void`. Both calls return a `TaskHandle`, an opaque value that you compare with `===` and pass to `isPending`, `cancel` and `scopeTo`.
 
 ## The task context
 
@@ -28,7 +28,7 @@ The callback has the type `TaskFunction`, `(task: TaskContext) => void`. Both ca
 |---|---|
 | `handle` | the `TaskHandle` of this task |
 | `lastRun` | `true` on the run of an `after` |
-| `spawn`, `destroy`, `add`, `remove`, `persist` | direct changes |
+| `spawn`, `destroy`, `add`, `remove`, `scopeTo` | direct changes |
 | `query`, `get`, `set`, `has`, `isAlive`, `emit`, `actions`, `schedule`, `state`, `requestState`, `time`... | as in systems |
 
 ## Cancel and check

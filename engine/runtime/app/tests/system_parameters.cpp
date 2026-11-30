@@ -112,8 +112,8 @@ namespace {
     }
 
     template <auto Function>
-    void run(bool spawnsScoped) {
-      oly::app::detail::RunContext context{world, commands, queues, step, system, spawnsScoped};
+    void run() {
+      oly::app::detail::RunContext context{world, commands, queues, step, system};
       oly::app::systemDescriptor<Function>().run(slots, context);
     }
   };
@@ -173,7 +173,7 @@ TEST_CASE("run hands the system the entities of its query, the inserted resource
   Seen& seen = harness.world.insertResource(Seen{});
 
   harness.resolve<&observe>("observe");
-  harness.run<&observe>(false);
+  harness.run<&observe>();
 
   CHECK(harness.errors.empty());
   CHECK(seen.entities == 2);
@@ -182,22 +182,19 @@ TEST_CASE("run hands the system the entities of its query, the inserted resource
   CHECK_INVARIANTS(harness.world);
 }
 
-TEST_CASE("Commands defer until the flush and spawn scoped while a state is active") {
-  for (const bool scoped : {false, true}) {
-    Harness harness;
-    harness.resolve<&spawning>("spawning");
+TEST_CASE("Commands defer until the flush") {
+  Harness harness;
+  harness.resolve<&spawning>("spawning");
 
-    harness.run<&spawning>(scoped);
+  harness.run<&spawning>();
 
-    CHECK(harness.world.query<const Position>().matchedCount() == 0);
+  CHECK(harness.world.query<const Position>().matchedCount() == 0);
 
-    harness.world.flush(harness.commands);
+  harness.world.flush(harness.commands);
 
-    const auto [entity, position] = harness.world.query<Position>().single();
-    CHECK(position.y == 2);
-    CHECK(harness.world.has<oly::app::detail::StateScoped>(entity) == scoped);
-    CHECK_INVARIANTS(harness.world);
-  }
+  const auto [entity, position] = harness.world.query<Position>().single();
+  CHECK(position.y == 2);
+  CHECK_INVARIANTS(harness.world);
 }
 
 TEST_CASE("Events push to the queue of their type") {
@@ -205,7 +202,7 @@ TEST_CASE("Events push to the queue of their type") {
   const oly::app::EventTypeId type = harness.queues.declare(oly::app::eventKey<Ping>(), "Ping", sizeof(Ping));
   harness.resolve<&pinging>("pinging");
 
-  harness.run<&pinging>(false);
+  harness.run<&pinging>();
 
   CHECK(harness.queues.beginRound());
   CHECK(harness.queues.batchCount(type) == 1);

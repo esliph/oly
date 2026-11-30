@@ -46,31 +46,22 @@ TypeScript: [Run only in some states](../../reference/typescript/states.md#run-o
 
 ## Scope: automatic clean-up
 
-While a state is active, **everything created through a context is scoped to that state**:
+Everything is born unscoped: an entity from `Commands::spawn`, `context.spawn` or `world.spawn`, and a task from `schedule().after` or `schedule().every`, stays until the game destroys or cancels it. Scoping is explicit and names a machine:
 
-- entities created with `Commands::spawn` in a system or `context.spawn` in a handler, task or hook;
-- tasks created with `schedule().after` and `schedule().every` ([Schedule](schedule.md#pause-states-and-recovery)).
+- `scopeTo(entity, machine)` on `Commands` or on a direct context, in a system, handler, task or hook;
+- `schedule().scopeTo(task, machine)` for a pending task ([Schedule](schedule.md#pause-states-and-recovery)).
 
-When the state changes, the engine destroys the scoped entities and cancels the scoped tasks. So "play again" needs **no reset code**: leaving `playing` removes the player, the enemies, the bullets and the wave timer.
+When the machine changes state (also to the state it is in), or stops because its parent left the state it is bound under, the engine destroys the entities scoped to it and cancels the tasks scoped to it, running their discard. So "play again" needs **no reset code**: an `onEnter` that scopes the player, the enemies and the wave timer to the machine removes them when the machine leaves `playing`. A change of another machine leaves them alone, and a sub-machine cleans its own scope when it stops.
 
-| Created by | Scoped? |
-|---|---|
-| `commands.spawn(...)` or `context.spawn(...)` with an active state | yes |
-| `schedule().after/every` with an active state | yes |
-| `world.spawn(...)` (direct on the world) | **never** |
-| anything with no active state | no |
-
-What `onExit` creates is cleaned in the same change. What `onEnter` creates belongs to the new state.
+What `onExit` scopes is cleaned in the same change. What `onEnter` scopes belongs to the new state, until the machine changes again.
 
 TypeScript: [Scope: automatic clean-up](../../reference/typescript/states.md#scope-automatic-clean-up).
 
-### Keep something across states: `persist`
+### Scope to a machine
 
-`persist` removes the scope of one entity or one task, so it survives every state change. In a system, `persist` is deferred to the end of the phase, like `remove`. In hooks, handlers and tasks it is direct.
+The machine must be declared and active when `scopeTo` runs, and an entity must be alive in a direct context. In a system, `scopeTo` is deferred to the end of the phase, like `add`; in hooks, handlers and tasks it is direct. Something scoped to a machine that stays active is never cleaned, and something that exists for the whole game needs no call. The calls: [Scope to a machine](../../reference/cpp/states.md#scope-to-a-machine).
 
-For things that exist from the start (a camera, a background), create them with `engine.world().spawn` before the first frame: they are never scoped. The calls: [Keep something across states: `persist`](../../reference/cpp/states.md#keep-something-across-states-persist).
-
-TypeScript: [Keep something across states: `persist`](../../reference/typescript/states.md#keep-something-across-states-persist).
+TypeScript: [Scope to a machine](../../reference/typescript/states.md#scope-to-a-machine).
 
 ## API
 

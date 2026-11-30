@@ -7,10 +7,6 @@ namespace oly::app {
     return engine_->eventTypeOf(key);
   }
 
-  bool EngineContext::spawnsScoped() const noexcept {
-    return engine_->spawnsScoped();
-  }
-
   float EngineContext::fixedDeltaTime() const noexcept {
     return static_cast<float>(engine_->fixedDeltaTime());
   }
@@ -51,7 +47,7 @@ namespace oly::app {
     return engine_->schedule();
   }
 
-  void DirectContext::persist(ecs::Entity entity) {
-    world_->remove<detail::StateScoped>(entity);
+  void DirectContext::scopeTo(ecs::Entity entity, Machine machine) {
+    world_->addById(entity, engine_->scopeTagOf("scopeTo", machine), nullptr);
   }
 }

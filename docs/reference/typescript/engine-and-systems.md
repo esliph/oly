@@ -112,7 +112,7 @@ A system receives a `SystemContext`. It is valid only during that call.
 | `interpolation` | in Render: how far (0..1) the real time is between the last step and the next |
 | `paused`, `pause()`, `resume()` | game pause |
 | `query(spec)`, `get`, `set`, `has`, `isAlive` | read and write component values |
-| `spawn`, `destroy`, `add`, `remove`, `persist` | **deferred** structural changes |
+| `spawn`, `destroy`, `add`, `remove`, `scopeTo` | **deferred** structural changes |
 | `emit(Event, values)` | send an event ([Events](events.md)) |
 | `actions` | input ([Input](input.md)) |
 | `schedule` | timers ([Schedule](schedule.md)) |
@@ -128,7 +128,7 @@ Four contexts reach a game's code. Three change the world at once, and the syste
 | structural changes | deferred to the end of the phase | direct | direct | direct |
 | members only this context has | `phase`, `name`, `interpolation` | `eventType`, `name` (and the batch argument) | `handle`, `lastRun` | `fromState`, `toState` |
 
-Every context has `time`, `fixedDeltaTime`, `paused`, `pause()`, `resume()`, `state`, `requestState()`, `actions`, `schedule`, `query`, `get`, `set`, `has`, `isAlive`, `emit`, `spawn`, `destroy`, `add`, `remove` and `persist`. Each context is valid only during the call it was passed to.
+Every context has `time`, `fixedDeltaTime`, `paused`, `pause()`, `resume()`, `state`, `requestState()`, `actions`, `schedule`, `query`, `get`, `set`, `has`, `isAlive`, `emit`, `spawn`, `destroy`, `add`, `remove` and `scopeTo`. Each context is valid only during the call it was passed to.
 
 ## Structural changes in systems
 

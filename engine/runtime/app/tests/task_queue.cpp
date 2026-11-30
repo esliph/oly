@@ -14,6 +14,9 @@ using oly::app::TaskPayload;
 using oly::app::detail::TaskQueue;
 
 namespace {
+  constexpr oly::app::MachineId ScopeMachine = 1;
+  constexpr oly::app::MachineId OtherMachine = 2;
+
   struct Value {
     uint32_t number;
   };
@@ -46,7 +49,7 @@ namespace {
 
   void discardAndScheduleScoped(void*) {
     ++discardCount;
-    queueToReenter->push(1.0, 0.0, taskC, countDiscard, {}, true);
+    queueToReenter->scopeTo(queueToReenter->push(1.0, 0.0, taskC, countDiscard, {}), ScopeMachine);
   }
 
   struct Fixture {
@@ -62,8 +65,11 @@ namespace {
       return queue.push(due, interval, function, countDiscard, {});
     }
 
-    TaskHandle pushScoped(double due, TaskFunction function) {
-      return queue.push(due, 0.0, function, countDiscard, {}, true);
+    TaskHandle pushScoped(double due, TaskFunction function, oly::app::MachineId machine = ScopeMachine) {
+      const TaskHandle handle = queue.push(due, 0.0, function, countDiscard, {});
+      queue.scopeTo(handle, machine);
+
+      return handle;
     }
   };
 }
@@ -259,7 +265,7 @@ TEST_CASE("push is unscoped by default: cancelScoped does not touch it") {
   Fixture fixture;
   const TaskHandle handle = fixture.push(1.0, taskA);
 
-  fixture.queue.cancelScoped();
+  fixture.queue.cancelScoped(ScopeMachine);
 
   CHECK(fixture.queue.isPending(handle));
   CHECK(discardCount == 0);
@@ -271,7 +277,7 @@ TEST_CASE("cancelScoped cancels only the scoped ones, with discard once") {
   fixture.pushScoped(2.0, taskB);
   const TaskHandle unscoped = fixture.push(3.0, taskC);
 
-  fixture.queue.cancelScoped();
+  fixture.queue.cancelScoped(ScopeMachine);
 
   CHECK(discardCount == 2);
   CHECK(fixture.queue.pendingCount() == 1);
@@ -281,33 +287,38 @@ TEST_CASE("cancelScoped cancels only the scoped ones, with discard once") {
 TEST_CASE("cancelScoped repeats for scoped tasks scheduled by discards") {
   Fixture fixture;
   queueToReenter = &fixture.queue;
-  fixture.queue.push(1.0, 0.0, taskA, discardAndScheduleScoped, {}, true);
+  fixture.queue.scopeTo(fixture.queue.push(1.0, 0.0, taskA, discardAndScheduleScoped, {}), ScopeMachine);
 
-  fixture.queue.cancelScoped();
+  fixture.queue.cancelScoped(ScopeMachine);
 
   CHECK(discardCount == 2);
   CHECK(fixture.queue.pendingCount() == 0);
 }
 
-TEST_CASE("persist removes the scope") {
+TEST_CASE("scopeTo moves a task between machines: cancelScoped of the old one leaves it") {
   Fixture fixture;
   const TaskHandle handle = fixture.pushScoped(1.0, taskA);
 
-  const bool persisted = fixture.queue.persist(handle);
-  fixture.queue.cancelScoped();
+  const bool moved = fixture.queue.scopeTo(handle, OtherMachine);
+  fixture.queue.cancelScoped(ScopeMachine);
 
-  CHECK(persisted);
+  CHECK(moved);
   CHECK(fixture.queue.isPending(handle));
   CHECK(discardCount == 0);
+
+  fixture.queue.cancelScoped(OtherMachine);
+
+  CHECK(!fixture.queue.isPending(handle));
+  CHECK(discardCount == 1);
 }
 
-TEST_CASE("persist of a non-pending task or of TaskHandle{} returns false") {
+TEST_CASE("scopeTo of a non-pending task or of TaskHandle{} returns false") {
   Fixture fixture;
   const TaskHandle canceled = fixture.pushScoped(1.0, taskA);
   fixture.queue.cancel(canceled);
 
-  CHECK(!fixture.queue.persist(canceled));
-  CHECK(!fixture.queue.persist(TaskHandle{}));
+  CHECK(!fixture.queue.scopeTo(canceled, ScopeMachine));
+  CHECK(!fixture.queue.scopeTo(TaskHandle{}, ScopeMachine));
 }
 
 TEST_CASE("cancelScoped does not catch stale entries of a slot reused without scope") {
@@ -316,7 +327,7 @@ TEST_CASE("cancelScoped does not catch stale entries of a slot reused without sc
   fixture.queue.cancel(scoped);
   const TaskHandle unscoped = fixture.push(1.0, taskB);
 
-  fixture.queue.cancelScoped();
+  fixture.queue.cancelScoped(ScopeMachine);
 
   CHECK(unscoped.slot == scoped.slot);
   CHECK(fixture.queue.isPending(unscoped));

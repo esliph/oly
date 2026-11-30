@@ -126,10 +126,10 @@ namespace {
     olyDirectSpawn(engine, &entity);
   }
 
-  void contextPersistOutsideContext() {
+  void contextScopeOutsideContext() {
     OlyEngine* engine = olyEngineCreate(60.0, 5, 16);
 
-    olyContextPersist(engine, 0, 0);
+    olyContextScopeTo(engine, 0, 0, 1);
   }
 
   void stateHookInvalidWhen() {
@@ -179,7 +179,7 @@ int main(int argumentCount, char** arguments) {
   static const std::vector<Case> cases = {
     {"query_end_out_of_order", queryEndOutOfOrder, {"olyQueryEnd", "out of order"}},
     {"direct_spawn_outside_context", directSpawnOutsideContext, {"olyDirectSpawn", "outside"}},
-    {"context_persist_outside_context", contextPersistOutsideContext, {"olyContextPersist", "outside"}},
+    {"context_scope_outside_context", contextScopeOutsideContext, {"olyContextScopeTo", "outside"}},
     {"state_hook_invalid_when", stateHookInvalidWhen, {"when", "invalid"}},
     {"request_state_out_of_range_c", requestStateOutOfRangeC, {"requestState", "out of range"}},
     {"system_spawn_outside_system", systemSpawnOutsideSystem, {"olySystemSpawn", "outside a system"}},

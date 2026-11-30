@@ -190,7 +190,7 @@ test("a second player is drawn too", () => {
 });
 ```
 
-Entities created with `engine.world.spawn` are never scoped to a state, so they survive a state change. Destroy them yourself if a later part of the test changes state.
+Entities are unscoped unless the game calls `scopeTo`, so the ones that your test creates with `engine.world.spawn` survive a state change. Destroy them yourself if a later part of the test changes state.
 
 ### Simulate input
 

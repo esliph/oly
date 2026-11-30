@@ -2,7 +2,8 @@ import type { ActionMap } from "./action_map.js";
 import type { Bridge } from "./bridge.js";
 import { setContextActive } from "./context.js";
 import { ContractError } from "./errors.js";
-import type { Runtime } from "./runtime.js";
+import { machineIdOf, type Runtime } from "./runtime.js";
+import type { Machine } from "./schema.js";
 import { setTaskLastRun, TaskContext } from "./task_context.js";
 import { setStructureLocked, type World } from "./world.js";
 
@@ -111,12 +112,15 @@ export class Scheduler {
     return this.#bridge.engineIsTaskPending(this.#engineHandle, ref.slot, ref.generation);
   }
 
-  /** Removes the state scope of a pending task (true); false if it already finished or was cancelled. */
-  persist(handle: TaskHandle): boolean {
-    this.#assertUsable("persist");
-    const ref = this.#refOf("persist", handle);
+  /**
+   * Cancels a pending task when the machine changes state or stops (true); false if it already finished or was cancelled. Throws
+   * ContractError for a machine that is not declared or one that is not active.
+   */
+  scopeTo(handle: TaskHandle, machine: Machine): boolean {
+    this.#assertUsable("scopeTo");
+    const ref = this.#refOf("scopeTo", handle);
 
-    return this.#bridge.enginePersistTask(this.#engineHandle, ref.slot, ref.generation);
+    return this.#bridge.engineScopeTaskTo(this.#engineHandle, ref.slot, ref.generation, machineIdOf(this.#runtime, machine));
   }
 
   #schedule(delaySeconds: number, intervalSeconds: number, callback: TaskFunction): TaskHandle {

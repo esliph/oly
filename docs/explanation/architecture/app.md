@@ -52,7 +52,7 @@ Contexts and parameters:
 
 ```
 EngineContext      time, pause, query/get/has/isAlive, emit, actions, schedule, state, requestState
-└── DirectContext  direct changes to the World, direct persist
+└── DirectContext  direct changes to the World, direct scopeTo
     ├── HandlerContext  + event batch
     ├── TaskContext     + handle, lastRun, payload<P>()
     └── StateContext    + fromState, toState
@@ -92,8 +92,8 @@ Systems do not make direct structural changes, because they may be inside an ite
 - `requestState` is valid at any time; the last request before step 5 wins. There is no special initial state: the game requests the first state before running.
 - **Change (step 5)**: `onExit` of the leaving state → scope cleanup → new state → `onEnter` of the entering one → new event dispatch, which counts toward the step's round limit. A request made in a hook takes effect in the next step.
 - **`inState`**: systems and handlers can be restricted by mask, in every phase. With no active state, anything with a restriction does not run.
-- **Scope**: with an active state, every context `spawn` adds the internal tag `detail::StateScoped`, and every scheduled task is marked as `scoped`. The change destroys the entities with the tag (through a `QueryById` created once) and cancels the scoped tasks. That way "play again" starts clean with no cleanup code in the game. A direct `World::spawn` is always persistent. `persist` removes the scope (deferred in `SystemContext`, direct in the other contexts). What `onExit` creates is cleaned up in the same change; what `onEnter` creates stays until the next change.
-- Accepted cost of tag-based scope: twin archetypes (with and without the tag) when the game creates the same combination in both modes.
+- **Scope**: a spawn and a task are born unscoped. `scopeTo` adds the machine's scope tag (the `componentId` of the machine's type, which the registry recorded) to an entity, deferred in `Commands` and direct in `DirectContext`, and stores the `MachineId` in the slot of a task. When a machine changes state or stops, right after its `onExit` hooks, the `Engine` destroys the entities with its tag (through a `QueryById` created once per machine) and cancels the tasks scoped to it, again for the ones a discard schedules. That way "play again" starts clean with no cleanup code in the game. What `onExit` scopes is cleaned up in the same change; what `onEnter` scopes stays until the next change of that machine.
+- Accepted cost of tag-based scope: twin archetypes (with and without the tag) when the game scopes some entities of a combination and not others.
 
 ## Plugins and `setUpGame`
 

@@ -11,7 +11,13 @@ namespace oly::app {
     OLY_ASSERT(std::isfinite(intervalSeconds) && intervalSeconds >= 0.0, "schedule: interval=%f negative or not finite", intervalSeconds);
     OLY_ASSERT(function != nullptr, "schedule: null function");
 
-    return queue_.push(engine_.time() + delaySeconds, intervalSeconds, function, discard, payload, engine_.spawnsScoped());
+    return queue_.push(engine_.time() + delaySeconds, intervalSeconds, function, discard, payload);
+  }
+
+  bool Scheduler::scopeTo(TaskHandle task, Machine machine) {
+    engine_.scopeTagOf("scopeTo", machine);
+
+    return queue_.scopeTo(task, machine.id);
   }
 
   void Scheduler::requirePositiveInterval([[maybe_unused]] double intervalSeconds) {

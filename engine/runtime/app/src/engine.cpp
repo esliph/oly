@@ -480,7 +480,7 @@ namespace oly::app {
   }
 
   void Engine::runSystem(SystemEntry& entry, const StepInfo& step) {
-    detail::RunContext context{world_, commands_, queues_, step, entry.info, spawnsScoped()};
+    detail::RunContext context{world_, commands_, queues_, step, entry.info};
     entry.descriptor->run(entry.slots, context);
   }
 

@@ -484,13 +484,13 @@ int32_t olyEngineIsTaskPending(OlyEngine* engine, uint32_t slot, uint32_t genera
 
 Returns 1 if the task is pending and 0 otherwise.
 
-### `olyEnginePersistTask`
+### `olyEngineScopeTaskTo`
 
 ```c
-int32_t olyEnginePersistTask(OlyEngine* engine, uint32_t slot, uint32_t generation);
+int32_t olyEngineScopeTaskTo(OlyEngine* engine, uint32_t slot, uint32_t generation, uint32_t machine);
 ```
 
-Takes the task out of the scope of the current state. Returns 1 if the task was pending and lost its scope, and 0 if it is not pending.
+Cancels the task, with its discard, when `machine` (what `olyResolveMachine` returned) changes state or stops. Returns 1 if the task was pending, and 0 if it is not. The machine must be declared and active.
 
 ## States
 
@@ -558,15 +558,15 @@ Registers a script hook and returns its hook id. The invoker receives `OLY_SCRIP
 void olyDirectSpawn(OlyEngine* engine, OlyEntity* out);
 ```
 
-Spawns an entity at once and writes its handle to `out`. The entity takes the scope of the current state. Valid only inside a script handler, task or hook.
+Spawns an entity at once and writes its handle to `out`. The entity is born unscoped. Valid only inside a script handler, task or hook.
 
-### `olyContextPersist`
+### `olyContextScopeTo`
 
 ```c
-void olyContextPersist(OlyEngine* engine, uint32_t index, uint32_t generation);
+void olyContextScopeTo(OlyEngine* engine, uint32_t index, uint32_t generation, uint32_t machine);
 ```
 
-Takes the entity out of the scope of the current state. Inside a script system the change is deferred; inside a script handler, task or hook it is direct, and the entity must be alive.
+Destroys the entity when `machine` changes state or stops. The machine must be declared and active. Inside a script system the change is deferred; inside a script handler, task or hook it is direct, and the entity must be alive.
 
 ## Types
 

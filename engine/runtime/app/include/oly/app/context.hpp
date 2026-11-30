@@ -4,7 +4,6 @@
 #include <string_view>
 #include <utility>
 
-#include "oly/app/detail/state_scoped.hpp"
 #include "oly/app/event.hpp"
 #include "oly/app/scheduler.hpp"
 #include "oly/app/state.hpp"
@@ -27,8 +26,6 @@ namespace oly::app {
         world_(&world) {}
 
     EventTypeId eventTypeOf(EventKey key) const noexcept;
-    // True while the scope machine is active: what the context creates is born scoped.
-    bool spawnsScoped() const noexcept;
 
    public:
     float fixedDeltaTime() const noexcept;
@@ -84,24 +81,15 @@ namespace oly::app {
       : EngineContext(engine, world) {}
 
    public:
-    // With an active state the entity is born scoped (it disappears on a state change) until it receives persist.
     ecs::Entity spawn() {
-      if (spawnsScoped()) {
-        return world_->spawn(detail::StateScoped{});
-      }
-
       return world_->spawn();
     }
     template <class... Ts>
     ecs::Entity spawn(Ts&&... components) {
-      if (spawnsScoped()) {
-        return world_->spawn(std::forward<Ts>(components)..., detail::StateScoped{});
-      }
-
       return world_->spawn(std::forward<Ts>(components)...);
     }
-    // Removes the scope; the entity must be alive (OLY_ASSERT) and without the tag there is no effect.
-    void persist(ecs::Entity entity);
+    // The entity is destroyed when the machine changes state or stops. The machine must be declared and active, and the entity alive (OLY_ASSERT).
+    void scopeTo(ecs::Entity entity, Machine machine);
     void destroy(ecs::Entity entity) {
       world_->destroy(entity);
     }

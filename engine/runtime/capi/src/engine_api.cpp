@@ -36,7 +36,7 @@ namespace oly::capi {
       engine->currentCommands = nullptr;
     }
 
-    // Holds the current direct context for olyDirectSpawn and olyContextPersist and restores the previous one on exit.
+    // Holds the current direct context for olyDirectSpawn and olyContextScopeTo and restores the previous one on exit.
     class DirectContextScope {
      private:
       OlyEngine* engine_;
@@ -260,8 +260,8 @@ int32_t olyEngineIsTaskPending(OlyEngine* engine, uint32_t slot, uint32_t genera
   return engine->engine.schedule().isPending(oly::app::TaskHandle{slot, generation}) ? 1 : 0;
 }
 
-int32_t olyEnginePersistTask(OlyEngine* engine, uint32_t slot, uint32_t generation) {
-  return engine->engine.schedule().persist(oly::app::TaskHandle{slot, generation}) ? 1 : 0;
+int32_t olyEngineScopeTaskTo(OlyEngine* engine, uint32_t slot, uint32_t generation, uint32_t machine) {
+  return engine->engine.schedule().scopeTo(oly::app::TaskHandle{slot, generation}, oly::app::Machine{machine}) ? 1 : 0;
 }
 
 void olyEngineRequestState(OlyEngine* engine, uint32_t machine, uint32_t state) {
@@ -372,15 +372,15 @@ void olyDirectSpawn(OlyEngine* engine, OlyEntity* out) {
   out->generation = entity.generation;
 }
 
-void olyContextPersist(OlyEngine* engine, uint32_t index, uint32_t generation) {
-  OLY_ASSERT(engine->directContext != nullptr || engine->currentCommands != nullptr, "olyContextPersist: called outside a system, handler, task or hook");
+void olyContextScopeTo(OlyEngine* engine, uint32_t index, uint32_t generation, uint32_t machine) {
+  OLY_ASSERT(engine->directContext != nullptr || engine->currentCommands != nullptr, "olyContextScopeTo: called outside a system, handler, task or hook");
 
   const oly::ecs::Entity entity = oly::capi::entityOf(index, generation);
 
   if (engine->directContext != nullptr) {
-    engine->directContext->persist(entity);
+    engine->directContext->scopeTo(entity, oly::app::Machine{machine});
   } else {
-    engine->currentCommands->persist(entity);
+    engine->currentCommands->scopeTo(entity, oly::app::Machine{machine});
   }
 }
 }

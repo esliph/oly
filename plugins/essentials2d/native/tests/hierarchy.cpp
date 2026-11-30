@@ -144,6 +144,7 @@ TEST_CASE("destroying a parent destroys its descendants (state scope cleanup)") 
   fixture.engine.onEnter(playing, "spawnParent", spawnScopedParent, &parent);
   fixture.engine.requestState(playing);
   fixture.step();
+  fixture.world.addById(parent, oly::app::machineScopeTag(flow), nullptr);
   const Entity child = fixture.world.spawn(oly::essentials2d::Position{1, 0}, oly::essentials2d::Parent{parent});
   const Entity grandchild = fixture.world.spawn(oly::essentials2d::Position{1, 0}, oly::essentials2d::Parent{child});
 

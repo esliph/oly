@@ -68,8 +68,8 @@ export interface OlyModule {
   _olyEngineAddNativeStateHook(engine: number, when: number, machine: number, state: number, name: number): number;
   _olyEngineAddScriptStateHook(engine: number, when: number, machine: number, state: number, name: number): number;
   _olyDirectSpawn(engine: number, out: number): void;
-  _olyContextPersist(engine: number, index: number, generation: number): void;
-  _olyEnginePersistTask(engine: number, slot: number, generation: number): number;
+  _olyContextScopeTo(engine: number, index: number, generation: number, machine: number): void;
+  _olyEngineScopeTaskTo(engine: number, slot: number, generation: number, machine: number): number;
   _olyEngineBindButton(engine: number, action: number, button: number): void;
   _olyEngineBindAxis2d(engine: number, action: number, up: number, down: number, left: number, right: number): void;
   _olyEngineClearBindings(engine: number, action: number): void;

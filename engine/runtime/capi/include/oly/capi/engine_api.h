@@ -123,12 +123,13 @@ OLY_API void olyEngineSetHandlerStates(OlyEngine* engine, uint32_t handlerId, ui
 // in an OLY_STATE_EXIT. The hook's side is olyEngineState at the time of the call.
 OLY_API uint32_t olyEngineAddNativeStateHook(OlyEngine* engine, uint32_t when, uint32_t machine, uint32_t state, const char* name);
 OLY_API uint32_t olyEngineAddScriptStateHook(OlyEngine* engine, uint32_t when, uint32_t machine, uint32_t state, const char* name);
-// Only inside a script handler, task or hook; applies the current state's scope.
+// Only inside a script handler, task or hook; the entity is born unscoped.
 OLY_API void olyDirectSpawn(OlyEngine* engine, OlyEntity* out);
+// The entity is destroyed when `machine` (what olyResolveMachine returned) changes state or stops; the machine must be declared and active.
 // Inside a script system it is deferred; in a script handler, task or hook it is direct (the entity must be alive).
-OLY_API void olyContextPersist(OlyEngine* engine, uint32_t index, uint32_t generation);
-// 1 if the task was pending and lost its scope; 0 if it is not pending.
-OLY_API int32_t olyEnginePersistTask(OlyEngine* engine, uint32_t slot, uint32_t generation);
+OLY_API void olyContextScopeTo(OlyEngine* engine, uint32_t index, uint32_t generation, uint32_t machine);
+// 1 if the task was pending and is now cancelled, with discard, when `machine` changes state or stops; 0 if it is not pending.
+OLY_API int32_t olyEngineScopeTaskTo(OlyEngine* engine, uint32_t slot, uint32_t generation, uint32_t machine);
 
 // Actions: olyEngineCreate declares, after the events, all those from oly::capi::schemaActions(); `action` is what
 // olyResolveAction returned (a per-process ActionId). `button` is a HID usage (page in the high 16 bits). Binding checks that the action is declared

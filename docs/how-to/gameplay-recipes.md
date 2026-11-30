@@ -95,11 +95,11 @@ TypeScript: [Projectile with a lifetime](typescript/gameplay-recipes.md#projecti
 
 ```cpp
 void spawnEnemy(oly::app::TaskContext& context) {
-  context.spawn(Enemy{}, Position{0.0f, 0.0f}, Health{1});
+  context.scopeTo(context.spawn(Enemy{}, Position{0.0f, 0.0f}, Health{1}), game::game);
 }
 
 OLY_STATE_HOOK(startSpawner) {
-  context.schedule().every(2.0, spawnEnemy);
+  context.schedule().scopeTo(context.schedule().every(2.0, spawnEnemy), game::game);
 }
 ```
 
@@ -109,13 +109,13 @@ OLY_STATE_HOOK(startSpawner) {
 engine.onEnter(game::playing, "startSpawner", startSpawner);
 ```
 
-The task is created while `playing` is active, so it is cancelled when the round ends. No clean-up code.
+The task and the enemies it spawns are scoped to the `game` machine, so they go when it leaves `playing`. No clean-up code.
 
 TypeScript: [Spawner every N seconds](typescript/gameplay-recipes.md#spawner-every-n-seconds).
 
 ## Difficulty that ramps up
 
-Keep the counter in a component on a scoped entity. A new round creates a new entity, so the counter restarts.
+Keep the counter in a component on an entity scoped to the machine. A new round creates a new entity, so the counter restarts.
 
 ```
 # game.oly
@@ -131,13 +131,13 @@ void spawnWave(oly::app::TaskContext& context) {
   const float speed = 80.0f + static_cast<float>(difficulty.wave) * 10.0f;
 
   for (uint32_t index = 0; index < enemyCount; ++index) {
-    context.spawn(Enemy{}, Position{static_cast<float>(index) * 40.0f, 0.0f}, Velocity{}, Chaser{speed});
+    context.scopeTo(context.spawn(Enemy{}, Position{static_cast<float>(index) * 40.0f, 0.0f}, Velocity{}, Chaser{speed}), game::game);
   }
 }
 
 OLY_STATE_HOOK(startWaves) {
-  context.spawn(Difficulty{0});
-  context.schedule().every(5.0, spawnWave);
+  context.scopeTo(context.spawn(Difficulty{0}), game::game);
+  context.schedule().scopeTo(context.schedule().every(5.0, spawnWave), game::game);
 }
 ```
 
@@ -594,7 +594,7 @@ TypeScript: [Pause screen](typescript/gameplay-recipes.md#pause-screen).
 
 ## Restart the game
 
-With states, restarting is only a state change. Everything the round created was scoped to `playing`:
+With states, restarting is only a state change. What the round scoped to the `game` machine goes with it:
 
 ```cpp
 void playAgain(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::StateRequest<game::Game> stateRequest) {
@@ -607,8 +607,8 @@ OLY_SYSTEM(playAgain);
 
 OLY_STATE_HOOK(startRound) {
   std::get<1>(context.query<Score>().single()).kills = 0;
-  context.spawn(Player{}, Position{480.0f, 270.0f}, Health{3});
-  context.schedule().every(5.0, spawnWave);
+  context.scopeTo(context.spawn(Player{}, Position{480.0f, 270.0f}, Health{3}), game::game);
+  context.schedule().scopeTo(context.schedule().every(5.0, spawnWave), game::game);
 }
 
 void retry(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::StateRequest<game::Game> stateRequest) {
@@ -680,8 +680,8 @@ OLY_STATE_HOOK(startRound) {
   Score& score = std::get<1>(context.query<Score>().single());
   score.kills = 0;
 
-  context.spawn(Player{}, Position{480.0f, 270.0f}, Health{3});
-  context.schedule().every(5.0, spawnWave);
+  context.scopeTo(context.spawn(Player{}, Position{480.0f, 270.0f}, Health{3}), game::game);
+  context.schedule().scopeTo(context.schedule().every(5.0, spawnWave), game::game);
 }
 
 OLY_STATE_HOOK(resumeOnExit) {

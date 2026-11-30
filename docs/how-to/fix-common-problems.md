@@ -12,8 +12,8 @@ Use this when the game runs but does not do what you expect, with no error, or w
 | nothing runs after pausing | no `whilePaused` system calls `resume()` |
 | the next state is frozen | the game was paused when the state changed; resume in an `onExit` hook |
 | a spawned entity is not found in the same phase | system changes are deferred to the end of the phase |
-| entities disappear on state change | they were created through a context while a state was active: they are scoped. Use `persist`, or create them with `world.spawn` before the first frame |
-| a timer stopped firing | it was scoped to a state that ended, or the game is paused (game clock stopped) |
+| entities disappear on state change | they were scoped to a machine with `scopeTo`, and the machine changed state or stopped. Scope only what the round creates |
+| a timer stopped firing | it was scoped to a machine that changed state or stopped, or the game is paused (game clock stopped) |
 | a handler sees the same entity twice | two emitters reported it; deduplicate in the handler |
 | events from Render are late | events emitted in Render are dispatched in the next step |
 | a key does not respond | it is not bound, or another element has focus; check `engine.actions().isBound(...)` in C++ or `engine.actions.isBound("KeyX")` in TypeScript |

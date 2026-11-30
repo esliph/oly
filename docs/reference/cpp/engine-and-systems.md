@@ -262,7 +262,7 @@ void move(oly::app::Query<Position, const Velocity> bodies, oly::app::Res<const 
 | `Query<Ts...>` | a read of each `const T`, a write of each `T`; `ecs::With<...>` and `ecs::Without<...>` declare nothing | `each`, `eachBlock`, `single`, `trySingle`, `matchedCount`, as `ecs::Query` |
 | `Lookup<const T>`, `Lookup<T>` | a read, a write of component `T` | `get(Entity)`, `tryGet(Entity)`, `has(Entity)`; for a tag only `Lookup<const Tag>`, with `has` alone |
 | `Res<const T>`, `Res<T>` | a read, a write of resource `T` | `get()`, `operator*`, `operator->` |
-| `Commands` | nothing | `spawn`, `destroy`, `add`, `remove<T>`, `addById`, `removeById`, `persist`, `isAlive`; deferred to the phase's flush |
+| `Commands` | nothing | `spawn`, `destroy`, `add`, `remove<T>`, `addById`, `removeById`, `scopeTo`, `isAlive`; deferred to the phase's flush |
 | `Events<E>` | nothing | `emit(const E&)` |
 | `Tasks` | nothing | `schedule`, `after`, `every`; no `cancel` |
 | `const StepInfo&` | nothing | `time`, `fixedDeltaTime`, `interpolation`, `state`, `paused` |
@@ -296,7 +296,7 @@ State that a system keeps goes in a resource, read as `Res<T>` ([Resources](worl
 |---|---|
 | query | `oly::app::Query<Position, const Velocity, oly::ecs::With<Enemy>>` |
 | read / write one component | `Lookup<Health>`: `get(entity)` (reference), `tryGet(entity)` (pointer or `nullptr`), `has(entity)` |
-| create, change structure | `Commands`: `spawn`, `add`, `remove<T>`, `destroy`, `persist`, `isAlive` |
+| create, change structure | `Commands`: `spawn`, `add`, `remove<T>`, `destroy`, `scopeTo`, `isAlive` |
 | events | `Events<EnemyDied>`: `emit(EnemyDied{entity, x, y})` ([Events](events.md#eventsemit-and-contextemit)) |
 | input | `Res<const input::ActionMap>`: `button(game::shoot).held` ([Input](input.md)) |
 | time, state, pause | `const StepInfo&`: `fixedDeltaTime`, `time`, `interpolation`, `state`, `paused` |
@@ -314,7 +314,7 @@ Three contexts reach a game's code besides the system parameters. All of them de
 | structural changes | direct | direct | direct |
 | members only this context has | `eventType()`, `handlerId()`, `name()`, `userData()`, `events<T>()`, `eventCount()`, `eventData()` | `handle()`, `lastRun()`, `payload<P>()` | `hookId()`, `name()`, `userData()`, `fromState()`, `toState()`, `entering()` |
 
-Every context has `time()`, `fixedDeltaTime()`, `paused()`, `pause()`, `resume()`, `state()`, `requestState()`, `actions()`, `schedule()`, `query`, `get`, `tryGet`, `has`, `isAlive`, `emit`, `spawn`, `destroy`, `add`, `remove` and `persist`. Each context is valid only during the call it was passed to. The members of each: [`HandlerContext`](events.md#handlercontextevents), [`TaskContext`](schedule.md#the-task-context) and [`StateContext`](states.md#statecontexthookid). A system does not receive a context: it declares [parameters](#system-parameters).
+Every context has `time()`, `fixedDeltaTime()`, `paused()`, `pause()`, `resume()`, `state()`, `requestState()`, `actions()`, `schedule()`, `query`, `get`, `tryGet`, `has`, `isAlive`, `emit`, `spawn`, `destroy`, `add`, `remove` and `scopeTo`. Each context is valid only during the call it was passed to. The members of each: [`HandlerContext`](events.md#handlercontextevents), [`TaskContext`](schedule.md#the-task-context) and [`StateContext`](states.md#statecontexthookid). A system does not receive a context: it declares [parameters](#system-parameters).
 
 ## Emit from the host
 
