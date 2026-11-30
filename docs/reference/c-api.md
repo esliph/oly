@@ -110,6 +110,8 @@ uint32_t olyActionKind(uint32_t action);
 
 Returns the kind of an action: `OLY_ACTION_BUTTON`, `OLY_ACTION_AXIS2D` or `OLY_ACTION_POINTER`. `action` is what `olyResolveAction` returned; the call does not check it.
 
+## Entities and components
+
 ### `olyEntitySpawn`
 
 ```c
