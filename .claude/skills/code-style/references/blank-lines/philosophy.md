@@ -141,9 +141,13 @@ def can_attack(attacker, target):
 
 ### Control structures: space before and after
 
-A multi-line loop or condition opens a scope, so it gets a blank line right before the line that opens it and right after the line that closes it. Here the rule follows the keyword, not the step: opening a scope is where the reader changes indentation level, and the blank line makes every scope visible in the first scan of the function's shape.
+A multi-line loop or condition opens a scope, and so does a call whose callback or lambda body spans several lines. Every such scope gets a blank line before it and right after the line that closes it. Here the rule follows the shape, not the step: opening a scope is where the reader changes indentation level, and the blank line makes every scope visible in the first scan of the function's shape.
 
-Declarations that exist only to feed the block — the expected value the `if` compares, the accumulator the `for` fills, the uninitialized variable an `if/else` chain assigns, the `clear()` before rebuilding a vector — form the step that prepares it. They stay right above the blank line: still next to their use, so the block above reads as "prepare" and the block below as "do". Inseparable pairs whose second half is a block (opening a file and the `if` that checks it) follow this rule too.
+The lines that exist only to feed the scope — the value the loop condition tests, the default the `if` may overwrite, the result of a lookup the `if` checks, the accumulator the `for` fills, the `clear()` before rebuilding a vector — are part of the same step. They stay glued to the opening line, and the blank line goes above them: the reader sees one unit, "prepare and do", and the values the condition reads sit right above it. Opening a file and the `if` that checks the handle follow this rule too.
+
+Preparation shared by several consumers is different: it has no single scope to belong to, so it forms its own step ("reads the input"), and each consumer starts after it.
+
+**Shape before pairing, steps before shape.** When the scope rule separates an operation from its counterpart — a state change and the callback that undoes it later — the visible scope wins and the pair is split. But the step boundary must not disappear: if the reader can no longer see where the step starts and ends among its neighbours, the fix is to extract the step into a function named after it. The function restores the hierarchy with the language's structure, which is principle 3, instead of with more space.
 
 Exceptions:
 
@@ -153,17 +157,17 @@ Exceptions:
 - Single-line statements without braces are not covered: they follow the step rule.
 
 ```cpp
-// Wrong: the block is glued to its preparation
-const int16_t expected = column == NoColumn ? -1 : column;
-if (mapping[i] != expected) {
-    return false;
+// Wrong: the preparation is detached from the scope it feeds
+std::size_t size = std::max<std::size_t>(minSize, used + reserve);
+
+while (size < required) {
+    size += step;
 }
 
-// Correct: the preparation is its own step, and the block opens after a blank line
-const int16_t expected = column == NoColumn ? -1 : column;
-
-if (mapping[i] != expected) {
-    return false;
+// Correct: preparation and scope form one step; the blank line goes above both
+std::size_t size = std::max<std::size_t>(minSize, used + reserve);
+while (size < required) {
+    size += step;
 }
 ```
 
@@ -171,10 +175,8 @@ Nested blocks follow the same rule, with principle 5 at the opening brace:
 
 ```cpp
 const Order& order = orders.at(id);
-
 if (order.isOpen()) {
     double total = 0.0;
-
     for (const Item& item : order.items) {
         total += item.price * item.quantity;
     }
@@ -182,6 +184,28 @@ if (order.isOpen()) {
     return total;
 }
 ```
+
+Shared preparation, and callbacks as scopes:
+
+```ts
+const { id, timeoutMs, retryMs } = job;
+
+queue.markRunning(id);
+
+timers.after(timeoutMs, () => {
+  if (queue.isRunning(id)) {
+    queue.fail(id, "timeout");
+  }
+});
+
+timers.after(retryMs, () => {
+  if (queue.isFailed(id)) {
+    queue.retry(id);
+  }
+});
+```
+
+`id`, `timeoutMs` and `retryMs` feed three statements, so they form a step of their own. `markRunning` and the two callbacks are one idea, start the job and schedule its end, but each callback is a scope and takes its own blank lines. Inside a longer function, this is the case to extract into `startJob(queue, timers, job)`.
 
 ### Result: the `return` as a step
 
@@ -259,8 +283,9 @@ Each anti-pattern is a blank line that states something false, or the absence of
 - **Uniform spacing.** A blank line between every statement. If everything is separated, nothing is grouped, and the space stops communicating.
 - **Empty frame.** A blank line right after opening a block or before closing it, which duplicates the information of the brace or the indentation.
 - **Split block.** A pair that only makes sense together, separated by a blank line: a `lock` and its `unlock`, a declaration and its single use in the next statement, an operation and its counterpart.
-- **Space by syntax.** A blank line before every single-line `if` or `return`, or after every declaration, because "it looks more organized". It is symmetry, not structure: outside multi-line control blocks, the criterion is the change of step, not the kind of the next statement.
-- **Glued block.** A multi-line `if`, `for` or `while` attached to the line above or below it. The scope disappears in the first scan, and the preparation reads as part of the block.
+- **Space by syntax.** A blank line before every single-line `if` or `return`, or after every declaration, because "it looks more organized". It is symmetry, not structure: outside multi-line scopes, the criterion is the change of step, not the kind of the next statement.
+- **Glued block.** A multi-line scope attached to a line of another step, above or below it. The scope disappears in the first scan, and the other step reads as part of the block.
+- **Detached preparation.** A blank line between a scope and the lines that only feed it. It splits one step in two, and the condition reads values whose origin looks unrelated.
 - **Hierarchy by quantity.** Two or three blank lines to signal a "more important section", outside a formal language convention.
 - **Title comments inside functions.** Lines like `// --- Validation ---` dividing a long body. The need for titles indicates that each section should be a function with that name.
 - **Whitespace diff.** Changing blank lines in code you are not modifying. It pollutes the history and makes review harder.
@@ -332,7 +357,8 @@ Configure the formatter in the project and run it in CI. That way review discuss
 - [ ] No blank line right after opening a block or before closing it
 - [ ] Variables declared next to the block that consumes them
 - [ ] Inseparable pairs (lock/unlock, declare/single use, operation/counterpart) stay together
-- [ ] Multi-line control blocks have a blank line right before the opening line and right after the closing one (except after `{`, before `}`, and between consecutive guards)
+- [ ] Multi-line scopes (control blocks and multi-line callbacks) have a blank line above their own preparation and right after the closing line (except after `{`, before `}`, and between consecutive guards)
+- [ ] Own preparation is glued to the scope's opening line; shared preparation forms its own block
 - [ ] The final `return` is separated only when it delivers the product of earlier steps
 - [ ] Consecutive guards form a single block
 - [ ] Tests follow exactly three blocks: Arrange, Act, Assert

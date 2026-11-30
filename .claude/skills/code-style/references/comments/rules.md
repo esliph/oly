@@ -9,6 +9,8 @@ So every comment is one of two things:
 
 Confusing the two produces both polluted code and mute code. The goal is not "few comments" nor "many": it is zero comments of type 1 and all of type 2.
 
+**The default is no comment.** When writing, a comment has to prove it is type 2; doubt counts against it. Most functions, members and public symbols get none. The opposite rule — preserve when in doubt — applies only to deleting a comment that already exists (see "Editing existing code").
+
 **Applies to:** code in any language, docstrings, public API documentation, configuration files, and code blocks inside plans and specs.
 
 **Philosophy:** `philosophy.md` has the full argument (verification asymmetry, answers to objections). Read it when you need to justify a decision to the user or settle a case this file does not cover.
@@ -31,7 +33,9 @@ Before writing a comment, ask two questions, in this order:
 
 If any of them works, apply it and do not comment.
 
-**2. If it cannot, does the information exist somewhere else in the file?** If it does not, comment. If it already does (it is in the code, the name, the type), the comment is echo — do not write it.
+**2. If it cannot, does the information exist somewhere else?** In the code, the name, the type, an assertion, a test or a spec the code points to. If it does, the comment is echo — do not write it.
+
+**3. If it does not, would a reader act wrongly without it?** True information that changes no one's action is still noise. Comment only when someone would reintroduce a discarded alternative, misuse the code without any error, or break something far away.
 
 When nothing in the table works, that is not a failure of whoever writes: it is a limit of the language.
 
@@ -45,6 +49,11 @@ The common test: **if deleting the comment removes no information from the repos
 - **Commented-out code** — version control exists for that.
 - **Ceremonial noise** — author/date header, ASCII dividers, `// end of if`, `// constructor`, inline changelog.
 - **Empty markers** — `TODO`, `NOTE`, `IMPORTANT` with no concrete action, reason or ticket.
+- **Restated assertion** — `// count must be positive (asserted)` above a function whose body asserts it. The assertion is the contract, and its failure message teaches the caller at the first misuse. This holds for public API too.
+- **Narration of the behaviour** — a paragraph that walks through what the function does, in what order, in which cases. Even above a declaration, that is the implementation told twice; the expected behaviour goes into tests, the design into the spec.
+- **Copy next to the pointer** — `(R-12)` or `see spec §4` followed by a paraphrase of what the spec says. Keep the pointer only when the reader needs to go there, and never the paraphrase.
+- **The same comment in more than one place** — a sentence repeated above several calls is a missing name: extract a function that says it.
+- **Caller obligation on an internal function** — `// the caller holds the lock`, `// the caller must flush after`. Make it a parameter (take the lock or guard as an argument), a return type the caller cannot ignore, or an assertion.
 
 ### Agent-specific traps
 
@@ -53,7 +62,8 @@ Agents tend to produce their own class of echo comments. Do not write:
 - **Narration of the edit** — `// changed to use the new cache`, `// fixed the bug`, `// added error handling`. That describes the change, not the code; it belongs in the commit message or in the answer to the user, and it becomes false the very next moment.
 - **Comments addressed to the user of the conversation** — `// here you can adjust the value`, `// as requested`. The reader of the file is not the user of this session.
 - **Tutorial step by step** — `// Step 1: read the file`, `// Step 2: process`. If the flow needs labels, extract functions with those names.
-- **Docstring on every private function** just because the style "looks complete". Documenting everything hides what matters.
+- **Docstring on every function** — private or public — just because the style "looks complete". Documenting everything hides what matters.
+- **Comment on every declaration of a header** — a header where almost every member has a comment above it is the clearest sign of this skill being ignored, whatever each comment says.
 - **Placeholders** — `// implement logic here`, `// ...rest of the code`. Either implement it, or tell the user what is missing.
 
 ## What must exist
@@ -87,26 +97,43 @@ The closer the comment is to what the code already says, the faster it rots. A p
 - Write at the level of the **decision**, not of the instruction.
 - **Date** measurements.
 - Give an **exit criterion** to what is temporary.
-- **Point** to the ticket/ADR/issue instead of copying its content.
+- **Point** to the ticket/ADR/issue instead of copying its content — and do not paraphrase it next to the pointer.
+- **Keep it short.** One or two lines. A longer comment usually carries behaviour that belongs in a test or a spec, or signals a design too complex to state.
 - **Place it at the point of risk** — next to the part someone will want to "clean up", not at the top of the file.
 
 **Never invent the origin of a number or the reason for a choice.** A comment with a fabricated measurement is worse than none: it has all the authority of a record and none of the truth. If you do not know where a value you found came from, do not write a plausible justification — ask the user or leave an actionable TODO (`// TODO: origin of 64 unknown; measure pool saturation before changing`). If you chose the value yourself without measuring, say so in the comment (`// initial value, not measured; calibrate with benchmark X`).
 
 ## Public API is another category
 
-Public interface documentation is a **contract**, read by people who will never open the file (editor, autocomplete, generated docs, `help()`). The "delete echo" rules do not apply the same way: there the documentation is the only visible surface.
+Public interface documentation is a **contract**, read by people who will never open the file (editor, autocomplete, generated docs, `help()`). That reader is the reason it exists — and also its limit: it carries only what that reader would get wrong. The decision test and the delete list above still apply.
 
-Document what the signature does not say:
+**What is public.** The surface a consumer outside the module or package calls: exported symbols, the installed headers' public members, a published package's exports. Private members, internal headers, `detail` namespaces and file-local functions are not public, even when the language makes them visible.
 
-- error semantics (what it throws, when, what the caller should do);
-- null/empty contract (absence, error, legitimate result?);
-- side effects (disk, network, argument mutation, global state);
-- pre- and postconditions;
-- performance/concurrency guarantees when they are part of the contract (complexity, thread-safety, reentrancy);
+**Comment a public symbol only for what fails silently.** Most public symbols get no comment. Write one only when the caller can misuse the symbol and get no error — the code compiles, passes every assertion and gives a wrong result:
+
+- shared or hidden state (two instances that interfere, a global touched);
+- side effects the name does not suggest (disk, network, argument mutation);
 - resource ownership (who frees what — critical in C/C++);
-- example, when correct usage is not obvious.
+- what an empty or null result means, when the type does not say it;
+- a recoverable error the caller is expected to catch and handle;
+- a performance or concurrency guarantee the caller relies on (complexity, thread-safety, reentrancy);
+- an example, when correct usage is not obvious.
 
-Two limits: document the **public** interface, not every private function; and do not repeat what the type already says.
+**What stays out, even in public API:** preconditions an assertion or a misuse exception already checks; what the name or type says; ordering and behaviour details the tests fix; a paraphrase of the spec. One or two lines per symbol.
+
+```cpp
+// Before
+// capacity must be positive and the call cannot happen during a flush (asserted).
+// Items are kept in insertion order. Returns the id of the new queue.
+// Queues from the same Pool share its memory budget: filling one starves the others.
+QueueId createQueue(Pool& pool, std::size_t capacity);
+
+// After
+// Queues from the same Pool share its memory budget: filling one starves the others.
+QueueId createQueue(Pool& pool, std::size_t capacity);
+```
+
+The asserted preconditions fail loudly at the first misuse; the order and the return value are the name's and the tests' job. Only the shared budget fails silently, so only it stays.
 
 ## Configuration files
 
@@ -132,7 +159,7 @@ Strict JSON does not accept comments: the reason goes into the schema (`descript
 
 ## When the user asks "comment this code"
 
-Do not add line-by-line paraphrases — that produces exactly the noise described above. Apply the decision test: improve names where the code does not explain itself, comment reasons, measurements, constraints and invariants, and document the public API. If the request is clearly didactic (the user wants to understand the code, not maintain it), explain in the conversation reply instead of polluting the file — or ask which of the two they want.
+Do not add line-by-line paraphrases — that produces exactly the noise described above. Apply the decision test: improve names where the code does not explain itself, comment reasons, measurements, constraints and invariants, and document only the public API's silent traps. If the request is clearly didactic (the user wants to understand the code, not maintain it), explain in the conversation reply instead of polluting the file — or ask which of the two they want.
 
 ## Conversion example
 
@@ -171,9 +198,11 @@ When pointing out a comment problem in review, propose the concrete internalized
 - [ ] Are optimized code, non-obvious structure or convention violations justified?
 - [ ] Do calibrated numbers carry origin and date?
 - [ ] Do workarounds carry a reference and a removal condition?
-- [ ] Does new/changed public API document errors, side effects and preconditions?
+- [ ] Does each public API comment carry only a silent trap, a recoverable error, ownership or a guarantee — and nothing an assertion already checks?
+- [ ] Do most declarations have no comment at all?
+- [ ] Is each comment one or two lines, with no repeated sentence and no paraphrase of a spec it points to?
 - [ ] Is there leftover commented-out code, divider, authorship header or empty marker?
 
 ## Delegation summary
 
-Comments only for reason, measurement, external constraint or non-local invariant; what the code can say goes into a name, type or constant; no narration of the edit, no step by step, no placeholders; never invent the origin of a number; a comment touched by the change remains true.
+Default is no comment; most functions and public symbols get none. Comment only a reason for a choice, a measurement with date, an external constraint, a workaround with exit condition, or a non-local invariant no assertion can check. Public API: only what the caller would get wrong silently (shared state, side effect, ownership, recoverable error) — never preconditions an assertion checks, never a narration of the behaviour. One or two lines; no repeated sentence (extract a function); no spec paraphrase; no narration of the edit, no step by step, no placeholders; never invent the origin of a number; a comment touched by the change remains true.

@@ -126,7 +126,7 @@ When none of these forms works, it is not your failure: it is a limit of the lan
 
 ## Public API is another category
 
-Public interface documentation is not an implementation comment — it is a contract, and the rules above do not apply to it. The difference is the reader: the implementation comment is read by whoever opens the file; API documentation is read by whoever **will never open the file**.
+Public interface documentation is not an implementation comment — it is a contract. The difference is the reader: the implementation comment is read by whoever opens the file; API documentation is read by whoever **will never open the file**.
 
 That changes everything. Whoever calls your function sees the documentation in the editor, on the generated page, in autocomplete, in the interpreter's `help()`. For that person, the documentation is not an addition to the code — it is the only visible surface. Being against it is not being against pollution, it is being against documenting the API.
 
@@ -140,7 +140,13 @@ What belongs to that contract and does not fit in the signature:
 - **Resource ownership.** Who frees what — critical in languages with manual memory management.
 - **Usage example**, when the correct way to call is not obvious from the signature.
 
-Two common-sense restrictions still hold. First, document the **public interface**, not every private function: documenting everything produces the same noise as documenting nothing, and hides what matters. Second, do not repeat the signature — if the type already says it, the documentation should say what the type does not say.
+That list is a menu, not a form to fill. Read as a duty, it produces a header where every member carries a paragraph — preconditions, order of effects, edge cases — and the one sentence that matters drowns among the others. The reader who will never open the file needs the **traps that fail silently**: the misuse that compiles, passes every check and gives a wrong result. Everything else already reaches them another way:
+
+- **A precondition checked by an assertion or a misuse exception** teaches the caller at the first wrong call, with a message at the exact point. Writing it in prose as well creates a second copy that nothing checks, and the first one to rot.
+- **Behaviour and order of effects** are fixed by tests, which fail when the behaviour changes; the same paragraph in a header does not.
+- **The design** lives in the spec. A pointer to it is enough; a paraphrase next to the pointer is a copy that diverges.
+
+So the restrictions are three. Document the **public interface** — the surface a consumer outside the module calls — not every function a header happens to expose. Do not repeat the signature, the name or an assertion. And keep each entry to one or two lines: a contract that needs a paragraph is usually a design asking to be simplified, or a guide asking to be written.
 
 ## Configuration files
 
@@ -198,7 +204,7 @@ A comment is part of the code it accompanies: changing one without changing the 
 - [ ] Are optimized code, non-obvious structure or deliberate convention violations justified?
 - [ ] Do calibrated numbers carry origin and date?
 - [ ] Do workarounds carry a reference and a removal condition?
-- [ ] Does the new or changed public interface document errors, side effects and preconditions?
+- [ ] Does each comment on the public interface carry only what the caller would get wrong silently, and nothing an assertion already checks?
 - [ ] Is there leftover commented-out code, divider, authorship header or empty marker?
 
 **Rule of thumb for whoever is about to delete a comment:** if you cannot say where else that information is recorded, you are not cleaning up the file — you are deleting the only copy.

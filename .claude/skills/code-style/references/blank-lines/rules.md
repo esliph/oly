@@ -8,7 +8,7 @@ A blank line is punctuation: it separates **ideas**, not lines. Each one states 
 
 ## Principles
 
-1. **Cohesion defines the block.** Lines that work together toward a single goal form a block — one step of the algorithm — and a block is never split in half. The blank line appears where the goal changes. The one exception tied to syntax is the multi-line control block (`if`, `for`, `while`, `switch`, `try`, `do`): it always gets a blank line before and after, because opening a scope is where the reader changes indentation level, and the space makes every scope visible in the first scan. A single-line statement (`if (x) return;`, `return`, a declaration) never gets a blank line just because of its kind.
+1. **Cohesion defines the block.** Lines that work together toward a single goal form a block — one step of the algorithm — and a block is never split in half. The blank line appears where the goal changes. The one exception tied to syntax is the multi-line scope — a control block (`if`, `for`, `while`, `switch`, `try`, `do`) or a call whose callback or lambda body spans several lines: it always gets a blank line before and after, because opening a scope is where the reader changes indentation level, and the space makes every scope visible in the first scan. The blank line before goes above the preparation that belongs to the scope, never between the two (rules below). When this exception splits a step, the visible scope wins, and a step boundary the split hides is restored by extracting the step into a function — never by more space. A single-line statement (`if (x) return;`, `return`, a declaration) never gets a blank line just because of its kind.
 2. **Mental title test.** Each block must accept a short name ("validates the input", "builds the query", "writes the result"). A block with two names is two blocks; two neighbouring blocks with the same name are one.
 3. **A single intensity.** At most one blank line in a row. Larger hierarchy is expressed by the language's structure (functions, classes, modules), not by more space. Exception: formal conventions, such as PEP 8's 2 lines between top-level definitions in Python.
 4. **Declaration near use.** A variable stays next to the lines that consume it, so each block reads on its own.
@@ -39,10 +39,14 @@ Recurring rules, all derived from the principles:
 - **Constants:** one group per domain.
 - **Type members:** one group per role (data, control state, construction, operations). Parallel members, such as the arrays of an SoA layout, stay together because they are a single idea.
 - **Consecutive guards:** a single block ("reject invalid cases"), with no lines between them — also when each guard is a braced block whose body only leaves (`return`, `throw`, `continue`, `break`). The group as a whole gets the blank line before and after.
-- **Multi-line loops and conditions:** a blank line right before the line that opens the block and right after the line that closes it. The declarations that exist only to feed the block (the expected value the `if` compares, the accumulator the `for` fills, the uninitialized variable the `if/else` chain assigns, the `clear()` before rebuilding) stay right above that blank line, as the step that prepares it — still next to their use, but not glued to the block. Exceptions: no blank line right after `{` or right before `}` (principle 5); `else`, `catch` and `finally` continue the same block; consecutive guards stay together (rule above). Single-line statements without braces are not covered: they follow the step rule.
+- **Multi-line scopes:** a control block, or a call with a multi-line callback or lambda, gets a blank line before it and right after the line that closes it.
+  - **Own preparation stays glued to the opening line.** The lines that exist to feed the scope form one step with it, and the blank line goes above them. This covers the value the loop condition tests, the default the `if` may overwrite, the result of a lookup or insertion the `if` checks (iterator, `[it, inserted]`, handle), a chain of intermediate values that ends in the condition, the accumulator the `for` fills, the `clear()` before rebuilding, and an alias that shortens the condition.
+  - **Shared preparation is a step of its own.** When the values also feed other statements before the scope, or several scopes and statements read them, they form their own block ("reads the input"), with a blank line before the consumers.
+  - **A single-line statement between scopes stands alone**, because each neighbouring scope brings its own blank line.
+  - **Exceptions:** no blank line right after `{` or right before `}` (principle 5); `else`, `catch` and `finally` continue the same block; consecutive guards stay together (rule above). Single-line statements without braces are not scopes: they follow the step rule.
 - **Result:** the final `return` is a block of its own when the title of the last step does not include it — it delivers the product of earlier steps. It stays attached when it is the conclusion of its own step (`return` inside a guard, a single-step function, a value created on the previous line only to be returned).
 - **Tests:** exactly three blocks — Arrange, Act, Assert. If the Act has more than one line, the test probably checks more than one behaviour.
-- **Inseparable pairs stay together:** `lock`/`unlock`, declare/single use in the next statement, operation/its counterpart (destroy the row and fill the hole). When the second half is a multi-line block — the error check `if (!handle) { ... }` after the open — the loops and conditions rule wins and the blank line goes before the block.
+- **Inseparable pairs stay together:** `lock`/`unlock`, declare/single use in the next statement, operation/its counterpart (destroy the row and fill the hole). When the second half is a multi-line scope, the scope rule decides: the open and its error check `if (!handle) { ... }` stay glued, because the open is the check's own preparation; an operation and the callback that undoes it later are split, because the callback is a scope and the operation is not its preparation. If that split hides where the step starts and ends among its neighbours, extract the step into a function whose name is the step's title.
 
 ```cpp
 Entity entity = store.allocate();
@@ -54,14 +58,12 @@ record.archetype = &archetype;
 return entity;
 ```
 
-The preparation stays above the blank line. Inside the `if`, the first statement follows the `{` with no blank line, and the `for` still gets its own:
+Own preparation stays glued to the opening line, and the blank line goes above it. Inside the `if`, the accumulator stays glued to the `for` it feeds, and the `return` that delivers the result comes after a blank line:
 
 ```cpp
 const Order& order = orders.at(id);
-
 if (order.isOpen()) {
   double total = 0.0;
-
   for (const Item& item : order.items) {
     total += item.price * item.quantity;
   }
@@ -69,6 +71,28 @@ if (order.isOpen()) {
   return total;
 }
 ```
+
+Shared preparation is its own step. Each multi-line callback is a scope with a blank line before and after, so the single-line operation between the preparation and the callbacks stands alone:
+
+```ts
+const { id, timeoutMs, retryMs } = job;
+
+queue.markRunning(id);
+
+timers.after(timeoutMs, () => {
+  if (queue.isRunning(id)) {
+    queue.fail(id, "timeout");
+  }
+});
+
+timers.after(retryMs, () => {
+  if (queue.isFailed(id)) {
+    queue.retry(id);
+  }
+});
+```
+
+If this sequence sits in the middle of a longer function, the reader no longer sees where "start the job" begins and ends: extract it into `startJob(queue, timers, job)`.
 
 **Depth:** the deeper the level, the rarer the blank line. A loop body that needs several inner blocks is asking to become a function.
 
@@ -96,7 +120,8 @@ Do not extract on your own unless the request involves refactoring; suggest it.
 | **Empty frame** — line after `{` or before `}`                                                                    | Duplicates the delimiter's information                                                        |
 | **Split block** — inseparable pair with a line in the middle                                                      | States a change of step that does not exist                                                   |
 | **Space by syntax** — line before every single-line `if` or `return`, or between a declaration and its single use | Visual symmetry instead of steps; splits a step that has no scope of its own                  |
-| **Glued block** — multi-line `if`/`for`/`while` attached to the line above or below                               | Hides where the scope starts and ends in the first scan; mixes the preparation with the block |
+| **Glued block** — multi-line scope attached to a line of another step, above or below                             | Hides where the scope starts and ends in the first scan; mixes another step with the block    |
+| **Detached preparation** — blank line between a scope and the lines that only feed it                             | Splits one step in two; the condition reads values whose origin looks unrelated               |
 | **Hierarchy by quantity** — 2–3 lines for an "important section"                                                  | Each author reads it differently; use the language's structure                                |
 | **Title comments inside functions**                                                                               | Indicates functions not extracted                                                             |
 | **Whitespace diff** — touching lines of unrelated code                                                            | Pollutes the history and the review                                                           |
@@ -111,7 +136,9 @@ Review priority: the ones that hide structure (wall, split block, function with 
 - [ ] No blank line right after opening or before closing a block
 - [ ] Variables declared next to the block that consumes them
 - [ ] Inseparable pairs kept together
-- [ ] Multi-line control blocks with a blank line right before the opening line and right after the closing one (except after `{`, before `}`, and between consecutive guards)
+- [ ] Multi-line scopes (control blocks and multi-line callbacks) with a blank line above their own preparation and right after the closing line (except after `{`, before `}`, and between consecutive guards)
+- [ ] Own preparation glued to the scope's opening line; shared preparation in a block of its own
+- [ ] Where a scope split hides a step boundary, the step is extracted into a function
 - [ ] Final `return` separated only when it delivers the product of earlier steps
 - [ ] Consecutive guards in a single block
 - [ ] Tests with exactly three blocks: Arrange, Act, Assert
@@ -120,4 +147,4 @@ Review priority: the ones that hide structure (wall, split block, function with 
 
 ## Delegation summary
 
-Blank lines separate steps, not statements; a multi-line control block gets one before and after; never after `{` or before `}`; at most one in a row; consecutive guards stay together; no whitespace changes in untouched code.
+Blank lines separate steps, not statements; a multi-line scope (control block or multi-line callback) gets one before and after; the lines that only feed a scope stay glued to its opening line, with the blank line above them; values shared by several consumers form their own step; when a scope split hides a step boundary, extract the step into a function; never after `{` or before `}`; at most one in a row; consecutive guards stay together; no whitespace changes in untouched code.
