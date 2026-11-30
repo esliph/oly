@@ -8,7 +8,6 @@
 namespace oly::schema {
   void validateSchema(const Schema& schema);
 
-  // A plugin file declares only components, tags and events: actions and states get constexpr ids from 0 in the
-  // generated header, which a plugin generates once while its ids would depend on each game's install order.
+  // A plugin file declares components, tags, events and actions; a state is refused until a plugin may declare machines.
   void validatePluginSchema(const Schema& schema);
 }

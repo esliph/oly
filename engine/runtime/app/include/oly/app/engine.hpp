@@ -265,6 +265,10 @@ namespace oly::app {
     // Hiding releases all buttons (the player may release them while the tab is out of focus).
     void setHidden(bool hidden);
 
+    // Forwards to actions().declare: the action is resolved already; twice, or during frame, is an OLY_ASSERT.
+    void declareAction(input::ActionId action) {
+      actions_.declare(action);
+    }
     // Declarations are locked during frame; bindings and host input are not.
     input::ActionMap& actions() noexcept {
       return actions_;

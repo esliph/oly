@@ -36,7 +36,7 @@ namespace enxame {
   // sizes (checked in that order). A missing size is valid: the caller picks the first one.
   bool checkScenario(ScenarioId scenario, std::optional<uint32_t> size);
 
-  // Binds actions::place to the left mouse button, inserts the scenario's resources, registers its systems and spawns its world. The Engine
+  // Binds game::place to the left mouse button, inserts the scenario's resources, registers its systems and spawns its world. The Engine
   // already ran setUpGame.
   void setUpScenario(ScenarioId scenario, uint32_t size, oly::app::Engine& engine);
 }

@@ -115,3 +115,16 @@ TEST_CASE("oly-schema lists ts after the C++ emitters when this module is linked
 
   CHECK(names == std::vector<std::string_view>{"cpp", "cpp-plugin", "ts"});
 }
+
+TEST_CASE("a plugin's action is a constant of the plugin's module, by its qualified name") {
+  const oly::schema::PluginSource input{"input", "input.oly", "action poke: button\n", false};
+  const oly::schema::Schema schema = oly::schema::mergeSchemas({&input, 1}, "action go: button\n", "game.oly");
+
+  const std::string pluginModule = moduleOf(schema, "input");
+  const std::string gameModule = moduleOf(schema, "game");
+
+  CHECK(pluginModule.find("export const poke = actionType(\"input::poke\", ") != std::string::npos);
+  CHECK(pluginModule.find("export default namespaceOf(\"input\", [poke]);\n") != std::string::npos);
+  CHECK(gameModule.find("export const go = actionType(\"game::go\", ") != std::string::npos);
+  CHECK(gameModule.find("poke") == std::string::npos);
+}

@@ -64,16 +64,16 @@ namespace enxame {
 
     void moveCamera(oly::app::Res<Camera> camera, oly::app::Res<const oly::input::ActionMap> actionMap, const oly::app::StepInfo& step) {
       const float deltaTime = step.fixedDeltaTime;
-      const oly::input::Vector2 pan = actionMap->axis2d(game::actions::pan);
+      const oly::input::Vector2 pan = actionMap->axis2d(game::pan);
 
       camera->x += pan.x * PanSpeed / camera->zoom * deltaTime;
       camera->y += pan.y * PanSpeed / camera->zoom * deltaTime;
 
-      if (actionMap->button(game::actions::zoomIn).held) {
+      if (actionMap->button(game::zoomIn).held) {
         camera->zoom *= 1.0f + ZoomRate * deltaTime;
       }
 
-      if (actionMap->button(game::actions::zoomOut).held) {
+      if (actionMap->button(game::zoomOut).held) {
         camera->zoom /= 1.0f + ZoomRate * deltaTime;
       }
 
@@ -128,9 +128,9 @@ namespace enxame {
     using oly::input::Key;
 
     oly::input::ActionMap& actionMap = engine.actions();
-    actionMap.bind(game::actions::pan, {Key::W, Key::S, Key::A, Key::D});
-    actionMap.bind(game::actions::zoomIn, Key::E);
-    actionMap.bind(game::actions::zoomOut, Key::Q);
+    actionMap.bind(game::pan, {Key::W, Key::S, Key::A, Key::D});
+    actionMap.bind(game::zoomIn, Key::E);
+    actionMap.bind(game::zoomOut, Key::Q);
 
     SDL_SetRenderLogicalPresentation(window.renderer(), LogicalWidth, LogicalHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     setUpScenario(windowScenario, windowSize, engine);

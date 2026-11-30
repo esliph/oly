@@ -49,10 +49,21 @@ namespace {
     map.bind(ButtonAction{move.id}, Key::Space);
   }
 
-  void actionOutOfRange() {
+  void actionUndeclared() {
     ActionMap map;
-    map.declareButton("jump");
-    map.clearBindings(7);
+    map.declareButton("input_death::declared");
+    const ButtonAction other = buttonAction("input_death::other");
+    map.clearBindings(other.id);
+  }
+
+  void actionUnresolved() {
+    ActionMap map;
+    map.button(ButtonAction{0});
+  }
+
+  void actionKindMismatch() {
+    buttonAction("input_death::mismatch");
+    axis2dAction("input_death::mismatch");
   }
 
   void buttonUsageZero() {
@@ -77,7 +88,9 @@ int main(int argumentCount, char** arguments) {
     {"declare_duplicate_name", declareDuplicateName, {"declare", "jump", "already declared"}},
     {"declare_while_locked", declareWhileLocked, {"declare", "during frame"}},
     {"bind_wrong_kind", bindWrongKind, {"bind", "kind"}},
-    {"action_out_of_range", actionOutOfRange, {"clearBindings", "out of range"}},
+    {"action_undeclared", actionUndeclared, {"clearBindings", "input_death::other", "is not declared in this Engine"}},
+    {"action_unresolved", actionUnresolved, {"button", "action id 0 is unresolved"}},
+    {"action_kind_mismatch", actionKindMismatch, {"input_death::mismatch", "kind"}},
     {"button_usage_zero", buttonUsageZero, {"buttonDown", "usage 0"}},
     {"pointer_not_finite", pointerNotFinite, {"pointerMove", "non-finite"}},
   };

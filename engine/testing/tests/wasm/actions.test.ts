@@ -7,7 +7,7 @@ import { moduleOf } from "@oly/core/internal";
 
 import { fire as foreignFire } from "../../fixture/schemas/foreign_action/game.generated.js";
 
-import { aim, fire, loadFixture, move, togglePause } from "./fixture.js";
+import { aim, fire, loadFixture, move, poke, togglePause } from "./fixture.js";
 
 const { runtime, fixture } = await loadFixture();
 
@@ -256,5 +256,26 @@ test("setHidden that grows memory does not leave the action read on the old heap
 
     assert.notEqual(module.HEAPU8.buffer, bufferBefore);
     assert.deepEqual(engine.actions.axis2d(move), { x: 0, y: -1 });
+  });
+});
+
+test("a plugin action binds and reads through TS", () => {
+  withEngine((engine) => {
+    const seen: ButtonState[] = [];
+    engine.addSystem(Phase.Update, "plugin-reader", (context) => {
+      seen.push(context.actions.button(poke));
+    });
+    engine.actions.bind(poke, "Space");
+    const step = stepper(engine);
+
+    engine.actions.buttonDown("Space");
+    step();
+    engine.actions.buttonUp("Space");
+    step();
+
+    assert.deepEqual(seen, [
+      { pressed: true, held: true, released: false },
+      { pressed: false, held: false, released: true },
+    ]);
   });
 });

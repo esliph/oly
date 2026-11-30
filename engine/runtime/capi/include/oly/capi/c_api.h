@@ -36,7 +36,8 @@ OLY_API int32_t olyWorldCheckInvariants(OlyWorld* world, char* message, uint32_t
 OLY_API uint32_t olyResolveComponent(uint32_t stableIdLow, uint32_t stableIdHigh); // a ComponentId
 // The event's index in the schema, which is also its event type in the Engine (olyEngineEmit, olyEngineAdd*Handler).
 OLY_API uint32_t olyResolveEvent(uint32_t stableIdLow, uint32_t stableIdHigh);
-OLY_API uint32_t olyResolveAction(uint32_t stableIdLow, uint32_t stableIdHigh); // an ActionId
+// The action's per-process ActionId (from 1, not its position in the schema).
+OLY_API uint32_t olyResolveAction(uint32_t stableIdLow, uint32_t stableIdHigh);
 OLY_API uint32_t olyResolveState(uint32_t stableIdLow, uint32_t stableIdHigh); // a StateId
 
 OLY_API uint32_t olyComponentSize(uint32_t componentId); // 0 for tag

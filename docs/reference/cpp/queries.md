@@ -114,7 +114,7 @@ Returns the only row as a tuple of the `Entity` and **references**, valid until 
 ```cpp
 void steerPlayer(oly::app::Query<Velocity, oly::ecs::With<Player>> players, oly::app::Res<const oly::input::ActionMap> actionMap) {
   auto [player, velocity] = players.single();
-  const oly::input::Vector2 direction = actionMap->axis2d(actions::move);
+  const oly::input::Vector2 direction = actionMap->axis2d(game::move);
 
   velocity = Velocity{direction.x * 220.0f, direction.y * 220.0f};
 }

@@ -21,7 +21,7 @@ action aim: pointer
 action shoot: button
 ```
 
-Each action has an `ActionId`, its position in the declaration order, and a kind. An action is typed by its kind: reading an `axis2d` action as a button is a contract violation. The types: [Action kinds and ids](../../reference/cpp/input.md#action-kinds-and-ids).
+Each action has an `ActionId`, its id in the process, and a kind. An action is typed by its kind: reading an `axis2d` action as a button is a contract violation. The types: [Action kinds and ids](../../reference/cpp/input.md#action-kinds-and-ids).
 
 TypeScript: [Action kinds and ids](../../reference/typescript/input.md#action-kinds-and-ids).
 

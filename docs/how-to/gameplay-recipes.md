@@ -60,11 +60,11 @@ void fireWeapon(oly::app::Query<const Position, Weapon, oly::ecs::With<Player>> 
   auto [player, position, weapon] = players.single();
   weapon.cooldown = std::max(0.0f, weapon.cooldown - step.fixedDeltaTime);
 
-  if (!actionMap->button(actions::shoot).held || weapon.cooldown > 0.0f) {
+  if (!actionMap->button(game::shoot).held || weapon.cooldown > 0.0f) {
     return;
   }
 
-  const oly::input::PointerState aim = actionMap->pointer(actions::aim);
+  const oly::input::PointerState aim = actionMap->pointer(game::aim);
   const float deltaX = aim.x - position.x;
   const float deltaY = aim.y - position.y;
   const float length = std::sqrt(deltaX * deltaX + deltaY * deltaY);
@@ -180,7 +180,7 @@ void rechargeDash(oly::app::TaskContext& context) {
 }
 
 void dash(oly::app::Query<Dash, oly::ecs::With<Player>> players, oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Tasks tasks) {
-  if (!actionMap->button(actions::dash).pressed) {
+  if (!actionMap->button(game::dash).pressed) {
     return;
   }
 
@@ -530,7 +530,7 @@ void rebind(oly::input::ActionMap& map, oly::input::ButtonAction action, oly::in
 
 void rebindJump(oly::app::Res<oly::input::ActionMap> map) {
   if (!map->isBound(oly::input::Key::K)) {
-    rebind(*map, actions::jump, oly::input::Key::K);
+    rebind(*map, game::jump, oly::input::Key::K);
   }
 }
 
@@ -551,7 +551,7 @@ TypeScript: [Rebind a key](typescript/gameplay-recipes.md#rebind-a-key).
 
 ```cpp
 void pauseOnPress(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Res<oly::app::PauseRequest> pauseRequest) {
-  if (actionMap->button(actions::pause).pressed) {
+  if (actionMap->button(game::pause).pressed) {
     pauseRequest->pause();
   }
 }
@@ -559,7 +559,7 @@ void pauseOnPress(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app
 OLY_SYSTEM(pauseOnPress);
 
 void resumeOnPress(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Res<oly::app::PauseRequest> pauseRequest) {
-  if (actionMap->button(actions::pause).pressed) {
+  if (actionMap->button(game::pause).pressed) {
     pauseRequest->resume();
   }
 }
@@ -598,7 +598,7 @@ With states, restarting is only a state change. Everything the round created was
 
 ```cpp
 void playAgain(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Res<oly::app::StateRequest> stateRequest) {
-  if (actionMap->button(actions::confirm).pressed) {
+  if (actionMap->button(game::confirm).pressed) {
     stateRequest->request(states::playing);
   }
 }
@@ -612,7 +612,7 @@ OLY_STATE_HOOK(startRound) {
 }
 
 void retry(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Res<oly::app::StateRequest> stateRequest) {
-  if (actionMap->button(actions::retry).pressed) {
+  if (actionMap->button(game::retry).pressed) {
     stateRequest->request(states::playing);
   }
 }
@@ -651,7 +651,7 @@ The bodies, reduced to the state logic:
 
 ```cpp
 void startOnConfirm(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Res<oly::app::StateRequest> stateRequest) {
-  if (actionMap->button(actions::confirm).pressed) {
+  if (actionMap->button(game::confirm).pressed) {
     stateRequest->request(states::playing);
   }
 }
@@ -659,7 +659,7 @@ void startOnConfirm(oly::app::Res<const oly::input::ActionMap> actionMap, oly::a
 OLY_SYSTEM(startOnConfirm);
 
 void pauseOnPress(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Res<oly::app::PauseRequest> pauseRequest) {
-  if (actionMap->button(actions::pause).pressed) {
+  if (actionMap->button(game::pause).pressed) {
     pauseRequest->pause();
   }
 }
@@ -667,7 +667,7 @@ void pauseOnPress(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app
 OLY_SYSTEM(pauseOnPress);
 
 void resumeOnPress(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Res<oly::app::PauseRequest> pauseRequest) {
-  if (actionMap->button(actions::pause).pressed) {
+  if (actionMap->button(game::pause).pressed) {
     pauseRequest->resume();
   }
 }
@@ -694,8 +694,8 @@ OLY_STATE_HOOK(resumeOnExit) {
 **Where you own the `Engine`** (native):
 
 ```cpp
-engine.actions().bind(actions::confirm, oly::input::Key::Enter);
-engine.actions().bind(actions::pause, oly::input::Key::Escape);
+engine.actions().bind(game::confirm, oly::input::Key::Enter);
+engine.actions().bind(game::pause, oly::input::Key::Escape);
 
 engine.addSystem<&startOnConfirm>(oly::app::UpdateBefore{}, "startOnConfirm").inStates({states::menu, states::gameOver});
 

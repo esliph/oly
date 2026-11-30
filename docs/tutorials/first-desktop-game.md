@@ -62,7 +62,7 @@ action move: axis2d
 
 `Player` marks the entity that moves. `move` is an input action with two axes. `Position` is not declared here: `DIMENSION 2d` in `cmake/game.cmake` turns the `essentials2d` plugin on, and the plugin brings it ([Transforms](../explanation/concepts/transforms.md)).
 
-The build turns this file into `schema.generated.hpp`, which has the `Position` and `Player` structs and the `actions::move` handle.
+The build turns this file into `schema.generated.hpp`, which has the `Position` and `Player` structs and the `game::move` handle.
 
 You see the result in the build: `schema.generated.hpp` is somewhere under `build/` after `oly build`.
 
@@ -81,7 +81,7 @@ namespace {
 }
 
 void movePlayer(oly::app::Query<Position, oly::ecs::With<Player>> players, oly::app::Res<const oly::input::ActionMap> actions, const oly::app::StepInfo& step) {
-  const oly::input::Vector2 axis = actions->axis2d(actions::move);
+  const oly::input::Vector2 axis = actions->axis2d(game::move);
   const float distance = PlayerSpeed * step.fixedDeltaTime;
 
   players.each([&](Position& position) {
@@ -149,7 +149,7 @@ namespace {
       : Game({"<game>", LogicalWidth, LogicalHeight}) {}
 
     void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
-      engine.actions().bind(actions::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
+      engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
       engine.world().spawn(Player{}, Position{LogicalWidth / 2.0f, LogicalHeight / 2.0f});
       engine.world().insertResource(Renderer{window.renderer()});
       engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");

@@ -34,14 +34,14 @@ state playing
 
 Whitespace is free and `#` starts a comment. A field list can span several lines and may end with a comma. The field types, the naming rules and the limits are in [The `.oly` schema language](../../../engine/schema/format/README.md).
 
-You use the entries by name, and the names are checked when you compile. There are no string lookups at run time, and a typo such as `actions::shoto` is a compile error. C++: [The five kinds of entries](../../reference/cpp/schema.md#the-five-kinds-of-entries). TypeScript: [The five kinds of entries](../../reference/typescript/schema.md#the-five-kinds-of-entries).
+You use the entries by name, and the names are checked when you compile. There are no string lookups at run time, and a typo such as `game::shoto` is a compile error. C++: [The five kinds of entries](../../reference/cpp/schema.md#the-five-kinds-of-entries). TypeScript: [The five kinds of entries](../../reference/typescript/schema.md#the-five-kinds-of-entries).
 
 ## Order matters
 
 Each entry gets an index inside its group, in the order you write them:
 
 - **Events**: the index is the dispatch order. Earlier events are handled first in each round ([Events](events.md#order)).
-- **Actions** and **states**: the index is the id the game uses (`actions::shoot`, `states::playing` in C++).
+- **States**: the index is the id the game uses (`states::playing` in C++). An action has no index: its id is given by its qualified name when the program starts (`game::shoot` in C++).
 
 Changing the order of the entries of one kind changes the id the engine gives them, and the name of a declaration is its identity: renaming one changes its stable id. Every build that embeds the schema must be rebuilt.
 

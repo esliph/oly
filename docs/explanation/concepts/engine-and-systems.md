@@ -126,13 +126,13 @@ A paused game still needs a way to resume. Register a system that runs only whil
 
 ```cpp
 void pauseOnPress(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Res<oly::app::PauseRequest> pauseRequest) {
-  if (actionMap->button(actions::pause).pressed) {
+  if (actionMap->button(game::pause).pressed) {
     pauseRequest->pause();
   }
 }
 
 void resumeOnPress(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Res<oly::app::PauseRequest> pauseRequest) {
-  if (actionMap->button(actions::pause).pressed) {
+  if (actionMap->button(game::pause).pressed) {
     pauseRequest->resume();
   }
 }

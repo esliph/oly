@@ -18,9 +18,9 @@ Every entry is in the C++ namespace of its file: `game` for the game's, `<plugin
 
 A component, a tag or an event becomes a struct with the name you wrote (`game::Health`, `game::Enemy`, `game::EnemyDied`). A tag is an empty struct. You pass the type to every API call: `context.get<game::Health>(entity)`, `context.emit(game::EnemyDied{...})`.
 
-### `<namespace>::actions::<name>`
+### `<namespace>::<name>` (an action)
 
-An action becomes a constant in the `actions` namespace of its namespace, typed by its kind (`oly::input::ButtonAction`, `oly::input::Axis2dAction` or `oly::input::PointerAction`), with its index as the id: `context.actions().button(game::actions::shoot)`.
+An action becomes a handle in its namespace, typed by its kind (`oly::input::ButtonAction`, `oly::input::Axis2dAction` or `oly::input::PointerAction`) and resolved by its qualified name when the program starts: `context.actions().button(game::shoot)`. A plugin's action is a handle in the plugin's namespace, in the plugin's header.
 
 ### `<namespace>::states::<name>`
 
@@ -43,7 +43,7 @@ On every build, `oly-schema` reads the `.oly` file and writes the generated file
 
 | File | Holds |
 |---|---|
-| `schema.generated.hpp` | the structs, `actions::` and `states::` |
+| `schema.generated.hpp` | the structs, the action handles and `states::` |
 | `schema_registry.generated.cpp` | the component ids and the stable ids of the events, actions and states, which the C API resolves; only web targets compile it |
 | `schema_declaration.generated.cpp` | `oly::app::declareSchema(Engine&)` |
 | `game_setup.generated.cpp` | `oly::app::setUpGame(Engine&)`: `declareSchema`, then the install of each plugin |
@@ -71,11 +71,9 @@ namespace oly::core {
 }
 
 namespace game {
-  namespace actions {
-    inline constexpr oly::input::Axis2dAction move{0};
-    inline constexpr oly::input::PointerAction aim{1};
-    inline constexpr oly::input::ButtonAction shoot{2};
-  }
+  inline const oly::input::Axis2dAction move = oly::input::axis2dAction("game::move");
+  inline const oly::input::PointerAction aim = oly::input::pointerAction("game::aim");
+  inline const oly::input::ButtonAction shoot = oly::input::buttonAction("game::shoot");
 
   namespace states {
     inline constexpr oly::app::StateId menu{0};
@@ -92,7 +90,7 @@ The real header writes each struct over several lines, follows it with `static_a
 void declareSchema(Engine& engine);
 ```
 
-Declares the schema's events, actions and states in schema order, so the index in the schema is the id. Stops with `OLY_ASSERT` (`declareSchema: the Engine already declares events, actions or states`) when the `Engine` already declares any of them.
+Declares the schema's events, actions and states, plugins first: the index of an event or a state in the schema is its id, and an action is declared by its handle (`engine.declareAction(::game::shoot.id)`). Stops with `OLY_ASSERT` (`declareSchema: the Engine already declares events, actions or states`) when the `Engine` already declares any of them.
 
 ### `oly::app::setUpGame`
 

@@ -3,6 +3,7 @@
 #include "oly/app/game.hpp"
 #include "oly/capi/schema_registry.hpp"
 #include "oly/core/stable_id.hpp"
+#include "test_actions.hpp"
 #include "test_events.hpp"
 #include "test_ids.h"
 
@@ -18,9 +19,9 @@ static_assert(oly::core::stableIdOf("capitest::Unknown") == CAPI_TEST_UNKNOWN);
 namespace oly::app {
   void setUpGame(Engine& engine) {
     engine.declareEvent<CapiTestEvent>("CapiTestEvent");
-    engine.actions().declare(oly::input::ActionKind::Button, "capiJump");
-    engine.actions().declare(oly::input::ActionKind::Axis2d, "capiMove");
-    engine.actions().declare(oly::input::ActionKind::Pointer, "capiAim");
+    engine.declareAction(capiJump().id);
+    engine.declareAction(capiMove().id);
+    engine.declareAction(capiAim().id);
     engine.declareState("capiMenu");
     engine.declareState("capiPlaying");
   }
@@ -41,9 +42,9 @@ namespace oly::capi {
 
   std::span<const SchemaAction> schemaActions() {
     static const SchemaAction actions[] = {
-      {"capiJump", CAPI_TEST_ACTION_JUMP, oly::input::ActionKind::Button},
-      {"capiMove", CAPI_TEST_ACTION_MOVE, oly::input::ActionKind::Axis2d},
-      {"capiAim", CAPI_TEST_ACTION_AIM, oly::input::ActionKind::Pointer},
+      {"capitest::capiJump", CAPI_TEST_ACTION_JUMP, oly::input::ActionKind::Button},
+      {"capitest::capiMove", CAPI_TEST_ACTION_MOVE, oly::input::ActionKind::Axis2d},
+      {"capitest::capiAim", CAPI_TEST_ACTION_AIM, oly::input::ActionKind::Pointer},
     };
     return actions;
   }

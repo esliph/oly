@@ -51,7 +51,7 @@ extern "C" {
 typedef void (*OlyScriptInvoker)(void* userData, OlyEngine* engine, uint32_t kind, uint32_t id, const void* events, uint32_t eventCount);
 
 // fixedHz, maxStepsPerFrame and maxEventRounds must be positive (OLY_ASSERT). Declares the schema with
-// oly::app::declareSchema: the event's index in the schema is its event type, the action's index its ActionId and
+// oly::app::declareSchema: the event's index in the schema is its event type, its action ids come from olyResolveAction and
 // the state's index its StateId.
 OLY_API OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds);
 OLY_API void olyEngineDestroy(OlyEngine* engine);
@@ -126,9 +126,9 @@ OLY_API void olyContextPersist(OlyEngine* engine, uint32_t index, uint32_t gener
 // 1 if the task was pending and lost its scope; 0 if it is not pending.
 OLY_API int32_t olyEnginePersistTask(OlyEngine* engine, uint32_t slot, uint32_t generation);
 
-// Actions: olyEngineCreate declares, after the events, all those from oly::capi::schemaActions(); the action's index in the
-// schema is its ActionId (action). `button` is a HID usage (page in the high 16 bits). Binding checks the range
-// and the kind of the action (OLY_ASSERT); clearing checks only the range. Valid inside and outside olyEngineFrame.
+// Actions: olyEngineCreate declares, after the events, all those from oly::capi::schemaActions(); `action` is what
+// olyResolveAction returned (a per-process ActionId). `button` is a HID usage (page in the high 16 bits). Binding checks that the action is declared
+// in this Engine and its kind (OLY_ASSERT); clearing checks only that it is declared. Valid inside and outside olyEngineFrame.
 OLY_API void olyEngineBindButton(OlyEngine* engine, uint32_t action, uint32_t button);
 OLY_API void olyEngineBindAxis2d(OlyEngine* engine, uint32_t action, uint32_t up, uint32_t down, uint32_t left, uint32_t right);
 OLY_API void olyEngineClearBindings(OlyEngine* engine, uint32_t action);
@@ -138,8 +138,8 @@ OLY_API void olyEngineButtonDown(OlyEngine* engine, uint32_t button);
 OLY_API void olyEngineButtonUp(OlyEngine* engine, uint32_t button);
 OLY_API void olyEnginePointerMove(OlyEngine* engine, float x, float y);
 OLY_API void olyEngineReleaseAll(OlyEngine* engine);
-// One OlyActionState per action, in schema order; stable until olyEngineDestroy because all actions are
-// declared at creation.
+// One OlyActionState per ActionId from 0 to the highest declared (an undeclared slot is zero); stable until olyEngineDestroy because all actions are
+// declared at creation. A client reads slot ActionId.
 OLY_API const OlyActionState* olyEngineActionSnapshot(OlyEngine* engine);
 
 // Only valid inside a script system (outside it, OLY_ASSERT). Changes deferred until the end of the phase.

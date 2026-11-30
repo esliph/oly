@@ -63,7 +63,7 @@ A client names a declaration by the [stable id](../../engine/schema/format/READM
 |---|---|
 | `olyResolveComponent` | the `ComponentId` of the component or tag; it first reads the schema registry once, so every schema type is registered |
 | `olyResolveEvent` | the event's index in the schema, which is also its event type in the engine (`olyEngineEmit`, `olyEngineAddNativeHandler`, `olyEngineAddScriptHandler`) |
-| `olyResolveAction` | the `ActionId` |
+| `olyResolveAction` | the per-process `ActionId`, from 1 (the slot of the action in `olyEngineActionSnapshot`) |
 | `olyResolveState` | the `StateId` |
 
 ### `olyComponentSize`
@@ -196,7 +196,7 @@ Ends the innermost open iteration. Any other order is a contract violation.
 OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds);
 ```
 
-Creates an engine with its own world. `fixedHz`, `maxStepsPerFrame` and `maxEventRounds` must be positive. The call declares the schema with `oly::app::declareSchema`, so the index of an event in the schema is its event type, the index of an action is its `ActionId` and the index of a state is its `StateId`. It then installs the game's plugins. The caller owns the engine and ends it with `olyEngineDestroy`.
+Creates an engine with its own world. `fixedHz`, `maxStepsPerFrame` and `maxEventRounds` must be positive. The call declares the schema with `oly::app::declareSchema`, so the index of an event in the schema is its event type, the id of an action is what `olyResolveAction` returns and the index of a state is its `StateId`. It then installs the game's plugins. The caller owns the engine and ends it with `olyEngineDestroy`.
 
 ### `olyEngineDestroy`
 
@@ -380,7 +380,7 @@ Registers a script handler and returns its handler id. The invoker receives that
 
 ## Input
 
-An action id is the index of the action in the schema. `button` is a HID usage, with the usage page in the high 16 bits. All the calls below are valid inside and outside `olyEngineFrame`.
+An action id is what `olyResolveAction` returned: an id per process, from 1, which is also the slot of the action in `olyEngineActionSnapshot`. `button` is a HID usage, with the usage page in the high 16 bits. All the calls below are valid inside and outside `olyEngineFrame`.
 
 ### `olyEngineBindButton`
 
@@ -388,7 +388,7 @@ An action id is the index of the action in the schema. `button` is a HID usage, 
 void olyEngineBindButton(OlyEngine* engine, uint32_t action, uint32_t button);
 ```
 
-Binds a button to a button action. The call checks the range and the kind of the action; otherwise it is a contract violation.
+Binds a button to a button action. The call checks that the action is declared in this engine and its kind; otherwise it is a contract violation.
 
 ### `olyEngineBindAxis2d`
 
@@ -396,7 +396,7 @@ Binds a button to a button action. The call checks the range and the kind of the
 void olyEngineBindAxis2d(OlyEngine* engine, uint32_t action, uint32_t up, uint32_t down, uint32_t left, uint32_t right);
 ```
 
-Binds four buttons to an axis action. It checks the range and the kind of the action like `olyEngineBindButton`.
+Binds four buttons to an axis action. It checks that the action is declared and its kind like `olyEngineBindButton`.
 
 ### `olyEngineClearBindings`
 
@@ -404,7 +404,7 @@ Binds four buttons to an axis action. It checks the range and the kind of the ac
 void olyEngineClearBindings(OlyEngine* engine, uint32_t action);
 ```
 
-Removes every binding of the action. It checks only the range.
+Removes every binding of the action. It checks only that the action is declared in this engine.
 
 ### `olyEngineIsBound`
 

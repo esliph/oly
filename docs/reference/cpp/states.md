@@ -50,7 +50,7 @@ StateId state() const noexcept;
 
 ```cpp
 void startOnConfirm(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Res<oly::app::StateRequest> stateRequest) {
-  if (actionMap->button(actions::confirm).pressed) {
+  if (actionMap->button(game::confirm).pressed) {
     stateRequest->request(states::playing);
   }
 }

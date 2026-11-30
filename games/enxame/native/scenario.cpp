@@ -211,7 +211,7 @@ namespace enxame {
   void setUpScenario(ScenarioId scenario, uint32_t size, oly::app::Engine& engine) {
     OLY_ASSERT(scenarioInfo(scenario).blockedReason.empty(), "setUpScenario: scenario %u is blocked", static_cast<unsigned>(scenario));
 
-    engine.actions().bind(game::actions::place, oly::input::MouseButton::Left);
+    engine.actions().bind(game::place, oly::input::MouseButton::Left);
 
     switch (scenario) {
       case ScenarioId::S1:

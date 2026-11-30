@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "oly/core/stable_id.hpp"
+#include "oly/schema/cpp_emitter.hpp"
 #include "oly/schema/schema.hpp"
 
 namespace {
@@ -141,16 +142,22 @@ TEST_CASE("two plugins with one name are refused") {
   CHECK_THROWS_AS(oly::schema::mergeSchemas(plugins, "tag Player\n", "game.oly"), oly::schema::SchemaError);
 }
 
-TEST_CASE("an action in a plugin file is an error") {
+TEST_CASE("a plugin declares an action; its handle is in the plugin's namespace") {
   const oly::schema::PluginSource input{"input", "input.oly", "tag Pressed\naction jump: button\n"};
 
-  CHECK_THROWS_WITH_AS(oly::schema::mergeSchemas({&input, 1}, "tag Player\n", "game.oly"), "input.oly:2:8: a plugin declares only components, tags and events; action \"jump\" is not allowed", oly::schema::SchemaError);
+  const oly::schema::Schema schema = oly::schema::mergeSchemas({&input, 1}, "action go: button\n", "game.oly");
+
+  REQUIRE(schema.actions.size() == 2);
+  CHECK(schema.actions[0].namespaceName == "input");
+  CHECK(schema.actions[0].stableId == oly::core::stableIdOf("input::jump"));
+  CHECK(schema.actions[1].namespaceName == "game");
+  CHECK(oly::schema::emitCppPluginHeader(schema).find("namespace input {\n  inline const oly::input::ButtonAction jump = oly::input::buttonAction(\"input::jump\");") != std::string::npos);
 }
 
 TEST_CASE("a state in a plugin file is an error") {
   const oly::schema::PluginSource modes{"modes", "modes.oly", "state menu\n"};
 
-  CHECK_THROWS_WITH_AS(oly::schema::mergeSchemas({&modes, 1}, "tag Player\n", "game.oly"), "modes.oly:1:7: a plugin declares only components, tags and events; state \"menu\" is not allowed", oly::schema::SchemaError);
+  CHECK_THROWS_WITH_AS(oly::schema::mergeSchemas({&modes, 1}, "tag Player\n", "game.oly"), "modes.oly:1:7: a plugin declares only components, tags, events and actions; state \"menu\" is not allowed", oly::schema::SchemaError);
 }
 
 TEST_CASE("every merge corpus case matches the expectation of its game.oly") {

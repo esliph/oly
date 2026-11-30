@@ -331,6 +331,17 @@ namespace {
     engine.frame(1.0 / 60);
   }
 
+  void actionOfAnotherEngine() {
+    oly::ecs::World firstWorld;
+    oly::ecs::World secondWorld;
+    Engine first(firstWorld);
+    Engine second(secondWorld);
+    const oly::input::ButtonAction handle = oly::input::buttonAction("death::first_only");
+
+    first.declareAction(handle.id);
+    second.actions().button(handle);
+  }
+
   void emitEchoAgain(HandlerContext& context) {
     context.emit(Echo{0});
   }
@@ -596,6 +607,7 @@ int main(int argumentCount, char** arguments) {
     {"on_during_frame", onDuringFrame, {"on", "during frame"}},
     {"declare_event_during_frame", declareEventDuringFrame, {"declareEvent", "during frame"}},
     {"declare_action_during_frame", declareActionDuringFrame, {"declare", "during frame"}},
+    {"action_of_another_engine", actionOfAnotherEngine, {"button", "death::first_only", "is not declared in this Engine"}},
     {"event_round_limit", eventRoundLimit, {"dispatchEvents", "rounds", "Echo"}},
     {"events_wrong_type", eventsWrongType, {"events", "type"}},
     {"schedule_negative_delay", scheduleNegativeDelay, {"schedule", "delay"}},

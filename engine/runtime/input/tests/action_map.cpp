@@ -2,6 +2,10 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+
+#include "oly/core/stable_id.hpp"
+
 namespace {
   using namespace oly::input;
 
@@ -237,7 +241,7 @@ TEST_CASE("isBound works for button and axis") {
   CHECK_FALSE(map.isBound(Key::Space));
 }
 
-TEST_CASE("snapshot: one ActionState per action in declaration order with the bits") {
+TEST_CASE("snapshot: one ActionState per ActionId with the bits") {
   ActionMap map;
   const ButtonAction jump = map.declareButton("jump");
   const Axis2dAction move = map.declareAxis2d("move");
@@ -246,8 +250,8 @@ TEST_CASE("snapshot: one ActionState per action in declaration order with the bi
   map.bind(move, Axis2dBinding{Key::W, Key::S, Key::A, Key::D});
 
   CHECK(map.actionCount() == 3);
-  CHECK(map.kind(aim.id) == ActionKind::Pointer);
-  CHECK(map.name(move.id) == "move");
+  CHECK(actionKind(aim.id) == ActionKind::Pointer);
+  CHECK(actionName(move.id) == "move");
 
   map.buttonDown(Key::Space);
   map.buttonDown(Key::D);
@@ -255,11 +259,56 @@ TEST_CASE("snapshot: one ActionState per action in declaration order with the bi
   map.capture();
 
   const auto snapshot = map.snapshot();
-  REQUIRE(snapshot.size() == 3);
-  CHECK(snapshot[0].flags == (ActionPressed | ActionHeld));
-  CHECK(snapshot[1].x == 1.0f);
-  CHECK(snapshot[1].flags == 0u);
-  CHECK(snapshot[2].flags == ActionValid);
-  CHECK(snapshot[2].x == 5.0f);
-  CHECK(snapshot[2].y == 6.0f);
+  const ActionId highest = std::max({jump.id, move.id, aim.id});
+  REQUIRE(snapshot.size() == highest + 1);
+  CHECK(snapshot[jump.id].flags == (ActionPressed | ActionHeld));
+  CHECK(snapshot[move.id].x == 1.0f);
+  CHECK(snapshot[move.id].flags == 0u);
+  CHECK(snapshot[aim.id].flags == ActionValid);
+  CHECK(snapshot[aim.id].x == 5.0f);
+  CHECK(snapshot[aim.id].y == 6.0f);
+}
+
+TEST_CASE("ids are per process and start at 1") {
+  const ButtonAction first = buttonAction("ids::first");
+  const Axis2dAction second = axis2dAction("ids::second");
+
+  CHECK(first.id >= 1);
+  CHECK(buttonAction("ids::first").id == first.id);
+  CHECK(second.id == first.id + 1);
+  CHECK(actionName(first.id) == "ids::first");
+  CHECK(actionKind(second.id) == ActionKind::Axis2d);
+  CHECK(resolveAction(oly::core::stableIdOf("ids::first"), "ids::first", ActionKind::Button) == first.id);
+}
+
+TEST_CASE("an undeclared slot reads zero in the snapshot") {
+  const ButtonAction skipped = buttonAction("slots::skipped");
+  ActionMap map;
+  const ButtonAction used = map.declareButton("slots::used");
+  map.bind(used, Key::Space);
+  map.buttonDown(Key::Space);
+  map.capture();
+
+  REQUIRE(map.snapshot().size() > skipped.id);
+  CHECK_FALSE(map.declared(skipped.id));
+  CHECK(map.declared(used.id));
+  CHECK(map.snapshot()[skipped.id].flags == 0u);
+  CHECK(map.snapshot()[0].flags == 0u);
+  CHECK(map.snapshot()[used.id].flags == (ActionPressed | ActionHeld));
+  CHECK(map.actionCount() == 1);
+}
+
+TEST_CASE("the snapshot has a slot per id up to the highest declared") {
+  const ButtonAction low = buttonAction("range::low");
+  const ButtonAction high = buttonAction("range::high");
+  ActionMap map;
+
+  CHECK(map.snapshot().empty());
+
+  map.declare(low.id);
+  CHECK(map.snapshot().size() == low.id + 1);
+
+  map.declare(high.id);
+  CHECK(map.snapshot().size() == high.id + 1);
+  CHECK(map.actionCount() == 2);
 }

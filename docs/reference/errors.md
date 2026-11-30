@@ -34,7 +34,7 @@ The CMake and `oly-schema` messages are the same for every environment: a web ga
 | `invalid type name "<name>": use PascalCase ([A-Z][A-Za-z0-9]*)`, `invalid field ...` | `oly-schema` | same | schema naming rules | `PascalCase` types, `camelCase` fields, no C++ keywords |
 | `repeated name "<name>"` | `oly-schema` | same | the game's `.oly` declares a name twice, or a component that `essentials` already brings (`Position`) | delete it from the `.oly` ([Transforms](../explanation/concepts/transforms.md)) |
 | `repeated name "<name>"; first declared at <file>.oly:<line>:<column>` | `oly-schema`, merge | same | the game and a plugin it turns on (or two plugins) declare the same name | rename the game's type; names are flat across the merged schema ([Types that come from plugins](../explanation/concepts/schema.md#types-that-come-from-plugins)) |
-| `a plugin declares only components, tags and events; action "<name>" is not allowed` (or `state "<name>"`) | `oly-schema` | same | an action or a state in a plugin's `.oly` | declare actions and states in the game's `.oly` |
+| `a plugin declares only components, tags, events and actions; state "<name>" is not allowed` | `oly-schema` | same | a state in a plugin's `.oly` | declare states in the game's `.oly` |
 | `tag in Query<Ts...> is not allowed; use With<Tag>/Without<Tag> (R-QY-2)` | `ecs`, compile error | `query type=<Type>: a tag cannot go in read or write; use with/without` | a tag type in the query's component list | move it to `With<Tag>` (TypeScript: `with`) |
 
 ### At run time

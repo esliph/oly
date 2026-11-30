@@ -98,7 +98,7 @@ struct Game {
 };
 
 void steer(oly::app::Res<Game> game, oly::app::Res<const oly::input::ActionMap> actionMap) {
-  // read actionMap->button(actions::shoot), use game->hits
+  // read actionMap->button(game::shoot), use game->hits
 }
 
 void countHits(oly::app::HandlerContext& context) {
@@ -241,7 +241,7 @@ Include the engine headers you use and the generated schema:
 #include "oly/app/system.hpp"         // OLY_SYSTEM, after system_descriptor.hpp
 #include "oly/app/task_context.hpp"   // TaskContext, payloads
 #include "oly/ecs/query.hpp"          // With, Without
-#include "schema.generated.hpp"       // your components, events, actions:: and states::
+#include "schema.generated.hpp"       // your components, events, actions and states::
 ```
 
 ## System parameters
@@ -298,7 +298,7 @@ State that a system keeps goes in a resource, read as `Res<T>` ([Resources](worl
 | read / write one component | `Lookup<Health>`: `get(entity)` (reference), `tryGet(entity)` (pointer or `nullptr`), `has(entity)` |
 | create, change structure | `Commands`: `spawn`, `add`, `remove<T>`, `destroy`, `persist`, `isAlive` |
 | events | `Events<EnemyDied>`: `emit(EnemyDied{entity, x, y})` ([Events](events.md#eventsemit-and-contextemit)) |
-| input | `Res<const input::ActionMap>`: `button(actions::shoot).held` ([Input](input.md)) |
+| input | `Res<const input::ActionMap>`: `button(game::shoot).held` ([Input](input.md)) |
 | time, state, pause | `const StepInfo&`: `fixedDeltaTime`, `time`, `interpolation`, `state`, `paused` |
 | schedule | `Tasks`: `after(seconds, function, payload)` ([Schedule](schedule.md)) |
 | request a state | `Res<StateRequest>`: `request(states::gameOver)` ([States](states.md)) |

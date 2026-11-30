@@ -5,11 +5,11 @@
 
 namespace enxame {
   void placeTurret(oly::app::Res<TileMap> map, oly::app::Res<const Camera> camera, oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Commands commands) {
-    if (!actionMap->button(game::actions::place).pressed) {
+    if (!actionMap->button(game::place).pressed) {
       return;
     }
 
-    const oly::input::PointerState pointer = actionMap->pointer(game::actions::cursor);
+    const oly::input::PointerState pointer = actionMap->pointer(game::cursor);
 
     if (!pointer.valid) {
       return;

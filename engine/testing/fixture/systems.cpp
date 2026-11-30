@@ -89,7 +89,7 @@ void move(oly::app::Query<game::Position, const game::Velocity> bodies, const ol
 OLY_SYSTEM(move);
 
 void countFirePresses(oly::app::Res<const oly::input::ActionMap> actionMap) {
-  if (actionMap->button(game::actions::fire).pressed) {
+  if (actionMap->button(game::fire).pressed) {
     ++fixtureFirePressCount;
   }
 }

@@ -203,3 +203,21 @@ TEST_CASE("handler reads the actions through the same context") {
   CHECK(fixture.recorder.states[0].pressed);
   CHECK_INVARIANTS(fixture.world);
 }
+
+TEST_CASE("two Engines declare different actions") {
+  oly::ecs::World firstWorld;
+  oly::ecs::World secondWorld;
+  Engine first(firstWorld);
+  Engine second(secondWorld);
+  const ButtonAction firstOnly = oly::input::buttonAction("actions_test::first_only");
+  const ButtonAction secondOnly = oly::input::buttonAction("actions_test::second_only");
+
+  first.declareAction(firstOnly.id);
+  second.declareAction(secondOnly.id);
+
+  CHECK(first.actions().declared(firstOnly.id));
+  CHECK_FALSE(first.actions().declared(secondOnly.id));
+  CHECK(second.actions().declared(secondOnly.id));
+  CHECK_FALSE(second.actions().declared(firstOnly.id));
+  CHECK(first.actions().actionCount() == 1);
+}

@@ -50,6 +50,19 @@ namespace oly::schema {
       return {};
     }
 
+    std::string_view cppActionFactory(ActionKind kind) {
+      switch (kind) {
+        case ActionKind::Button:
+          return "buttonAction";
+        case ActionKind::Axis2d:
+          return "axis2dAction";
+        case ActionKind::Pointer:
+          return "pointerAction";
+      }
+
+      return {};
+    }
+
     std::string_view cppActionKind(ActionKind kind) {
       switch (kind) {
         case ActionKind::Button:
@@ -195,18 +208,19 @@ namespace oly::schema {
       return joined;
     }
 
-    std::string emitActions(const std::vector<Action>& actions) {
-      if (actions.empty()) {
-        return "";
-      }
-
+    // A handle is resolved when the program starts, by the qualified name, so it is the same in every Engine of the process.
+    std::string emitActions(const std::vector<Action>& actions, std::string_view namespaceName) {
       std::string handles;
 
-      for (std::size_t index = 0; index < actions.size(); ++index) {
-        handles += "  inline constexpr oly::input::" + std::string(cppActionHandle(actions[index].kind)) + " " + actions[index].name + "{" + std::to_string(index) + "};\n";
+      for (const Action& action : actions) {
+        if (action.namespaceName != namespaceName) {
+          continue;
+        }
+
+        handles += "inline const oly::input::" + std::string(cppActionHandle(action.kind)) + " " + action.name + " = oly::input::" + std::string(cppActionFactory(action.kind)) + "(\"" + qualifiedName(action.namespaceName, action.name) + "\");\n";
       }
 
-      return "namespace actions {\n" + handles + "}\n";
+      return handles;
     }
 
     std::string emitStates(const std::vector<State>& states) {
@@ -223,9 +237,9 @@ namespace oly::schema {
       return "namespace states {\n" + handles + "}\n";
     }
 
-    // Flat states and action ids stay positions in the game's header until plugins declare them (Tasks 6 and 7).
+    // Flat states stay positions in the game's header until plugins declare them (Task 7).
     std::string emitHandlesBlock(const Schema& schema) {
-      const std::string handles = joinBlocks({emitActions(schema.actions), emitStates(schema.states)});
+      const std::string handles = joinBlocks({emitActions(schema.actions, GameNamespace), emitStates(schema.states)});
 
       if (handles.empty()) {
         return "";
@@ -291,7 +305,7 @@ namespace oly::schema {
       }
 
       const std::string entries = joinEntries(schema.actions, [](const Action& action) {
-        return "      {\"" + action.name + "\", " + stableIdLiteral(action.stableId) + ", oly::input::ActionKind::" + std::string(cppActionKind(action.kind)) + "}";
+        return "      {\"" + qualifiedName(action.namespaceName, action.name) + "\", " + stableIdLiteral(action.stableId) + ", oly::input::ActionKind::" + std::string(cppActionKind(action.kind)) + "}";
       });
 
       return tableRegistryFunction(signature, "SchemaAction", "actions", entries);
@@ -333,9 +347,12 @@ namespace oly::schema {
 
     const PluginInfo& plugin = schema.plugins.back();
     const std::vector<const Type*> types = typesOf(schema, plugin.name);
-    const std::string blocks = joinBlocks({emitStructsBlock(cppNamespace(plugin), types), emitIdentitiesBlock(schema, types)});
+    const std::string handles = emitActions(schema.actions, plugin.name);
+    const std::string inputInclude = handles.empty() ? "" : "#include \"oly/input/action_map.hpp\"\n";
+    const std::string handlesBlock = handles.empty() ? "" : "namespace " + cppNamespace(plugin) + " {\n" + indented(handles) + "}\n";
+    const std::string blocks = joinBlocks({emitStructsBlock(cppNamespace(plugin), types), emitIdentitiesBlock(schema, types), handlesBlock});
 
-    return headerPrologue() + (blocks.empty() ? "" : "\n") + blocks;
+    return headerPrologue() + inputInclude + (blocks.empty() ? "" : "\n") + blocks;
   }
 
   std::string emitCppDeclaration(const Schema& schema) {
@@ -346,7 +363,7 @@ namespace oly::schema {
     }
 
     for (const Action& action : schema.actions) {
-      declarations += "    engine.actions().declare(oly::input::ActionKind::" + std::string(cppActionKind(action.kind)) + ", \"" + action.name + "\");\n";
+      declarations += "    engine.declareAction(::" + cppNamespaceOf(schema, action.namespaceName) + "::" + action.name + ".id);\n";
     }
 
     for (const State& state : schema.states) {

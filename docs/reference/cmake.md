@@ -81,7 +81,7 @@ oly_add_engine_plugin(NAME <name> ...)
 | Argument | Meaning |
 |---|---|
 | `NAME` | the name of the plugin: `[a-z][a-z0-9_]*`, and not `game`, `app` or `oly` (`plugin name <name> must match [a-z][a-z0-9_]*`, `plugin name <name> is reserved: game, app and oly`) |
-| `SCHEMA` | the plugin's `.oly` file, relative to the plugin's folder. The plugin declares only components, tags and events |
+| `SCHEMA` | the plugin's `.oly` file, relative to the plugin's folder. The plugin declares components, tags, events and actions |
 | `DEPENDS` | the modules the plugin links |
 | `PLUGINS` | the plugins it depends on. A game that turns this plugin on gets them too, installed first |
 

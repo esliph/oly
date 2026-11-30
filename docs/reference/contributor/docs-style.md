@@ -243,7 +243,7 @@ The docs do not reference any specific game. Games live in their own repositorie
   **On the web**, the client registers it by name: [TypeScript](../../reference/typescript/engine-and-systems.md#anchor).
   ````
 
-  Setup-only operations (declaring, binding, pause from outside a system) are shown on `Engine` with the same "Where you own the `Engine`" label. Names are the generated ones: `Position`, `actions::move`, `states::playing`, in a file that includes `"schema.generated.hpp"`.
+  Setup-only operations (declaring, binding, pause from outside a system) are shown on `Engine` with the same "Where you own the `Engine`" label. Names are the generated ones: `Position`, `game::move`, `states::playing`, in a file that includes `"schema.generated.hpp"`.
 - **An `OLY_HANDLER` is registered natively with a captureless lambda**, because the macro's function takes the batch as a span and `on<T>` takes a function of the context alone. The first time a page shows it, one sentence says why:
 
   ```cpp

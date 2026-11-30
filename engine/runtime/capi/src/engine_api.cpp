@@ -99,8 +99,8 @@ namespace oly::capi {
     }
 
     void checkedAction([[maybe_unused]] const oly::input::ActionMap& actions, [[maybe_unused]] uint32_t action, [[maybe_unused]] oly::input::ActionKind expected, [[maybe_unused]] const char* operation) {
-      OLY_ASSERT(action < actions.actionCount(), "%s: action=%u out of range (%u declared)", operation, action, actions.actionCount());
-      OLY_ASSERT(actions.kind(action) == expected, "%s: action=%u (%.*s) has a kind other than the expected one (%u)", operation, action, static_cast<int>(actions.name(action).size()), actions.name(action).data(), static_cast<unsigned>(expected));
+      OLY_ASSERT(actions.declared(action), "%s: action=%u is not declared in this Engine", operation, action);
+      OLY_ASSERT(oly::input::actionKind(action) == expected, "%s: action=%u (%.*s) has a kind other than the expected one (%u)", operation, action, static_cast<int>(oly::input::actionName(action).size()), oly::input::actionName(action).data(), static_cast<unsigned>(expected));
     }
 
     // The phase numbers of the C API: the four built-in phases, in the order of olyEngineAddNativeSystem.
@@ -313,7 +313,7 @@ void olyEngineBindAxis2d(OlyEngine* engine, uint32_t action, uint32_t up, uint32
 
 void olyEngineClearBindings(OlyEngine* engine, uint32_t action) {
   oly::input::ActionMap& actions = engine->engine.actions();
-  OLY_ASSERT(action < actions.actionCount(), "olyEngineClearBindings: action=%u out of range (%u declared)", action, actions.actionCount());
+  OLY_ASSERT(actions.declared(action), "olyEngineClearBindings: action=%u is not declared in this Engine", action);
 
   actions.clearBindings(action);
 }

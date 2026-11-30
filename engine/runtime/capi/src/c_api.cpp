@@ -88,7 +88,15 @@ uint32_t olyResolveEvent(uint32_t stableIdLow, uint32_t stableIdHigh) {
 }
 
 uint32_t olyResolveAction(uint32_t stableIdLow, uint32_t stableIdHigh) {
-  return oly::capi::indexOfStableId(oly::capi::schemaActions(), oly::capi::stableIdOf(stableIdLow, stableIdHigh));
+  const oly::core::StableId stableId = oly::capi::stableIdOf(stableIdLow, stableIdHigh);
+
+  for (const oly::capi::SchemaAction& action : oly::capi::schemaActions()) {
+    if (stableId != oly::core::NoStableId && action.stableId == stableId) {
+      return oly::input::resolveAction(stableId, action.name, action.kind);
+    }
+  }
+
+  return OLY_UNRESOLVED;
 }
 
 uint32_t olyResolveState(uint32_t stableIdLow, uint32_t stableIdHigh) {
@@ -115,7 +123,7 @@ static_assert(OLY_ACTION_BUTTON == static_cast<uint32_t>(oly::input::ActionKind:
               "OLY_ACTION_* must match oly::input::ActionKind");
 
 uint32_t olyActionKind(uint32_t action) {
-  return static_cast<uint32_t>(oly::capi::schemaActions()[action].kind);
+  return static_cast<uint32_t>(oly::input::actionKind(action));
 }
 
 void olyEntitySpawn(OlyWorld* world, OlyEntity* out) {

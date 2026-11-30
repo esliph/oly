@@ -32,7 +32,7 @@ namespace oly::capi {
   std::span<const oly::ecs::ComponentId> schemaComponentIds();
   // In schema order, which is the declaration (and dispatch) order of the events in the Engine.
   std::span<const SchemaEvent> schemaEvents();
-  // In schema order; the index is the ActionId in the Engine's ActionMap.
+  // In schema order; olyResolveAction gives each its per-process ActionId.
   std::span<const SchemaAction> schemaActions();
   // In schema order; the index is the StateId in the Engine.
   std::span<const SchemaState> schemaStates();

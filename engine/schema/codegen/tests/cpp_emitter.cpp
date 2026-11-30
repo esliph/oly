@@ -96,8 +96,8 @@ TEST_CASE("the declaration declares events by their qualified name, then actions
                                                    "    OLY_ASSERT(engine.eventTypeCount() == 0 && engine.actions().actionCount() == 0 && engine.stateCount() == 0, \"declareSchema: the Engine already declares events, actions or states\");\n"
                                                    "\n"
                                                    "    engine.declareEvent<::game::E>(\"game::E\");\n"
-                                                   "    engine.actions().declare(oly::input::ActionKind::Button, \"go\");\n"
-                                                   "    engine.actions().declare(oly::input::ActionKind::Pointer, \"aim\");\n"
+                                                   "    engine.declareAction(::game::go.id);\n"
+                                                   "    engine.declareAction(::game::aim.id);\n"
                                                    "    engine.declareState(\"menu\");\n"
                                                    "  }\n"
                                                    "}\n");
@@ -123,12 +123,13 @@ TEST_CASE("schema without events generates an empty schemaEvents") {
   CHECK(contains(oly::schema::emitCppRegistry(schemaOf("component P { a: u8 }\n")), "schemaEvents() {\n    return {};"));
 }
 
-TEST_CASE("header with actions declares game::actions::<name> with the handle of the kind") {
+TEST_CASE("header with actions declares game::<name> as a handle resolved by its qualified name") {
   const std::string header = oly::schema::emitCppHeader(schemaOf("component R { a: u8 }\naction go: button\naction aim: axis2d\n"));
 
   CHECK(contains(header, "#include \"oly/input/action_map.hpp\""));
-  CHECK(contains(header, "    inline constexpr oly::input::ButtonAction go{0};"));
-  CHECK(contains(header, "    inline constexpr oly::input::Axis2dAction aim{1};"));
+  CHECK(contains(header, "  inline const oly::input::ButtonAction go = oly::input::buttonAction(\"game::go\");"));
+  CHECK(contains(header, "  inline const oly::input::Axis2dAction aim = oly::input::axis2dAction(\"game::aim\");"));
+  CHECK(!contains(header, "namespace actions"));
 }
 
 TEST_CASE("header without actions does not include the input module") {
@@ -138,8 +139,8 @@ TEST_CASE("header without actions does not include the input module") {
 TEST_CASE("registry lists the actions in schema order") {
   const std::string registry = oly::schema::emitCppRegistry(schemaOf("component R { a: u8 }\naction go: button\naction aim: axis2d\n"));
 
-  CHECK(contains(registry, "{\"go\", " + literalOf("game::go") + ", oly::input::ActionKind::Button}"));
-  CHECK(registry.find("{\"go\", ") < registry.find("{\"aim\", " + literalOf("game::aim") + ", oly::input::ActionKind::Axis2d}"));
+  CHECK(contains(registry, "{\"game::go\", " + literalOf("game::go") + ", oly::input::ActionKind::Button}"));
+  CHECK(registry.find("{\"game::go\", ") < registry.find("{\"game::aim\", " + literalOf("game::aim") + ", oly::input::ActionKind::Axis2d}"));
 }
 
 TEST_CASE("schema without actions generates an empty schemaActions") {
@@ -223,7 +224,7 @@ TEST_CASE("the header emits the structs, the identities and the handles in that 
   REQUIRE(handles != std::string::npos);
   CHECK(structs < identities);
   CHECK(identities < handles);
-  CHECK(contains(header.substr(handles), "namespace actions {"));
+  CHECK(contains(header.substr(handles), "inline const oly::input::ButtonAction place"));
 }
 
 TEST_CASE("registry: exact text for a schema without events, actions or states") {
@@ -312,4 +313,31 @@ TEST_CASE("the plugin header needs a plugin in the schema") {
 TEST_CASE("cppNamespace of a plugin") {
   CHECK(oly::schema::cppNamespace({"physics2d", true}) == "oly::physics2d");
   CHECK(oly::schema::cppNamespace({"waves", false}) == "waves");
+}
+
+TEST_CASE("a plugin's action handle is in the plugin's namespace, by its qualified name") {
+  const oly::schema::PluginSource engineInput{"input_actions", "input_actions.oly", "action poke: button\naction look: pointer\n", true};
+  const oly::schema::PluginSource publicInput{"waves", "waves.oly", "action surge: axis2d\n", false};
+
+  const std::string engineHeader = oly::schema::emitCppPluginHeader(withPlugin(engineInput, ""));
+  const std::string publicHeader = oly::schema::emitCppPluginHeader(withPlugin(publicInput, ""));
+
+  CHECK(contains(engineHeader, "#include \"oly/input/action_map.hpp\"\n"));
+  CHECK(contains(engineHeader, "namespace oly::input_actions {\n  inline const oly::input::ButtonAction poke = oly::input::buttonAction(\"input_actions::poke\");\n  inline const oly::input::PointerAction look = oly::input::pointerAction(\"input_actions::look\");\n}\n"));
+  CHECK(contains(publicHeader, "namespace waves {\n  inline const oly::input::Axis2dAction surge = oly::input::axis2dAction(\"waves::surge\");\n}\n"));
+}
+
+TEST_CASE("the plugin header without actions does not include the input module") {
+  CHECK(!contains(oly::schema::emitCppPluginHeader(withPlugin(engineCounting, "")), "oly/input"));
+}
+
+TEST_CASE("the declaration declares the plugins' actions before the game's, and the registry lists them in that order") {
+  const oly::schema::PluginSource input{"waves", "waves.oly", "action surge: axis2d\n", false};
+  const oly::schema::Schema schema = withPlugin(input, "action go: button\n");
+
+  const std::string declaration = oly::schema::emitCppDeclaration(schema);
+  const std::string registry = oly::schema::emitCppRegistry(schema);
+
+  CHECK(contains(declaration, "    engine.declareAction(::waves::surge.id);\n    engine.declareAction(::game::go.id);\n"));
+  CHECK(contains(registry, "{\"waves::surge\", " + literalOf("waves::surge") + ", oly::input::ActionKind::Axis2d},\n      {\"game::go\", " + literalOf("game::go") + ", oly::input::ActionKind::Button}"));
 }

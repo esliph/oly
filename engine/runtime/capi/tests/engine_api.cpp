@@ -14,6 +14,7 @@
 #include "oly/app/task_context.hpp"
 #include "oly/capi/c_api.h"
 #include "oly/capi/engine.hpp"
+#include "test_actions.hpp"
 #include "test_events.hpp"
 
 namespace {
@@ -428,7 +429,7 @@ namespace {
 }
 
 void capiTestReadJump(oly::app::Res<const oly::input::ActionMap> actionMap) {
-  g_sawJumpPressed = actionMap->button(oly::input::ButtonAction{0}).pressed;
+  g_sawJumpPressed = actionMap->button(capiJump()).pressed;
 }
 
 OLY_SYSTEM(capiTestReadJump);
@@ -438,8 +439,9 @@ TEST_CASE("schema actions are declared at creation, in order") {
   const oly::input::ActionMap& actions = oly::capi::engineOf(fixture.engine).actions();
 
   CHECK(actions.actionCount() == 3);
-  CHECK(actions.name(0) == "capiJump");
-  CHECK(actions.kind(2) == oly::input::ActionKind::Pointer);
+  CHECK(oly::input::actionName(capiJump().id) == "capitest::capiJump");
+  CHECK(oly::input::actionKind(capiAim().id) == oly::input::ActionKind::Pointer);
+  CHECK(actions.declared(capiMove().id));
 }
 
 TEST_CASE("olyEngineCreate declares the schema states in order") {
@@ -453,53 +455,53 @@ TEST_CASE("bind, press and read through the snapshot") {
   g_sawJumpPressed = false;
   olyEngineAddNativeSystem(fixture.engine, 1, "capiTestReadJump");
 
-  olyEngineBindButton(fixture.engine, 0, SpaceUsage);
+  olyEngineBindButton(fixture.engine, capiJump().id, SpaceUsage);
   olyEngineButtonDown(fixture.engine, SpaceUsage);
   fixture.stepOnce();
 
-  CHECK(olyEngineActionSnapshot(fixture.engine)[0].flags == (OLY_ACTION_PRESSED | OLY_ACTION_HELD));
+  CHECK(olyEngineActionSnapshot(fixture.engine)[capiJump().id].flags == (OLY_ACTION_PRESSED | OLY_ACTION_HELD));
   CHECK(g_sawJumpPressed);
 }
 
 TEST_CASE("axis and pointer through the C API") {
   ActionFixture fixture;
 
-  olyEngineBindAxis2d(fixture.engine, 1, KeyWUsage, KeySUsage, KeyAUsage, KeyDUsage);
+  olyEngineBindAxis2d(fixture.engine, capiMove().id, KeyWUsage, KeySUsage, KeyAUsage, KeyDUsage);
   olyEngineButtonDown(fixture.engine, KeyDUsage);
   olyEnginePointerMove(fixture.engine, 5.0f, 6.0f);
   fixture.stepOnce();
 
   const OlyActionState* snapshot = olyEngineActionSnapshot(fixture.engine);
-  CHECK(snapshot[1].x == 1.0f);
-  CHECK(snapshot[1].y == 0.0f);
-  CHECK(snapshot[2].x == 5.0f);
-  CHECK(snapshot[2].y == 6.0f);
-  CHECK(snapshot[2].flags == OLY_ACTION_VALID);
+  CHECK(snapshot[capiMove().id].x == 1.0f);
+  CHECK(snapshot[capiMove().id].y == 0.0f);
+  CHECK(snapshot[capiAim().id].x == 5.0f);
+  CHECK(snapshot[capiAim().id].y == 6.0f);
+  CHECK(snapshot[capiAim().id].flags == OLY_ACTION_VALID);
 }
 
 TEST_CASE("isBound, clearBindings and releaseAll") {
   ActionFixture fixture;
 
-  olyEngineBindButton(fixture.engine, 0, SpaceUsage);
+  olyEngineBindButton(fixture.engine, capiJump().id, SpaceUsage);
   CHECK(olyEngineIsBound(fixture.engine, SpaceUsage) == 1);
 
-  olyEngineClearBindings(fixture.engine, 0);
+  olyEngineClearBindings(fixture.engine, capiJump().id);
   CHECK(olyEngineIsBound(fixture.engine, SpaceUsage) == 0);
 
-  olyEngineBindButton(fixture.engine, 0, SpaceUsage);
+  olyEngineBindButton(fixture.engine, capiJump().id, SpaceUsage);
   olyEngineButtonDown(fixture.engine, SpaceUsage);
   fixture.stepOnce();
   olyEngineReleaseAll(fixture.engine);
   fixture.stepOnce();
 
-  CHECK((olyEngineActionSnapshot(fixture.engine)[0].flags & OLY_ACTION_RELEASED) != 0);
+  CHECK((olyEngineActionSnapshot(fixture.engine)[capiJump().id].flags & OLY_ACTION_RELEASED) != 0);
 }
 
 TEST_CASE("the snapshot address does not change between frames") {
   ActionFixture fixture;
   const OlyActionState* before = olyEngineActionSnapshot(fixture.engine);
 
-  olyEngineBindButton(fixture.engine, 0, SpaceUsage);
+  olyEngineBindButton(fixture.engine, capiJump().id, SpaceUsage);
 
   for (int step = 0; step < 3; ++step) {
     olyEngineButtonDown(fixture.engine, SpaceUsage);

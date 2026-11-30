@@ -64,7 +64,7 @@ namespace {
 }
 
 void movePlayer(oly::app::Query<oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Res<const oly::input::ActionMap> actions, const oly::app::StepInfo& step) {
-  const oly::input::Vector2 axis = actions->axis2d(game::actions::move);
+  const oly::input::Vector2 axis = actions->axis2d(game::move);
   const float distance = PlayerSpeed * step.fixedDeltaTime;
 
   players.each([&](oly::essentials2d::Position& position) {

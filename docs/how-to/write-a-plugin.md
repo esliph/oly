@@ -35,7 +35,7 @@ The sources are every `src/*.cpp`. A plugin that only declares types, with no `s
 
 ## 3. Declare its types
 
-A plugin `.oly` declares only components, tags and events. An action or a state in it stops the build, because their ids are fixed in each game's header and would depend on the game's other plugins:
+A plugin `.oly` declares components, tags, events and actions. A state in it stops the build, because its id is fixed in each game's header and would depend on the game's other plugins. An action of the plugin is a handle in the plugin's namespace (`oly::<name>::poke` for an engine plugin, `<name>::poke` for a public one), declared in every `Engine` that installs the plugin:
 
 ```
 component Lifetime { seconds: f32 }

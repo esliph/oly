@@ -34,7 +34,7 @@ int main() {
   oly::app::Engine engine(world);
   oly::app::setUpGame(engine);
 
-  engine.actions().bind(actions::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
+  engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
   engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
   oly::ecs::Entity player = world.spawn(Player{}, Position{0.0f, 0.0f});
 

@@ -16,8 +16,8 @@
 
 namespace oly::app {
   void setUpGame(Engine& engine) {
-    engine.actions().declare(oly::input::ActionKind::Button, "jump");
-    engine.actions().declare(oly::input::ActionKind::Axis2d, "move");
+    engine.declareAction(oly::input::buttonAction("jump").id);
+    engine.declareAction(oly::input::axis2dAction("move").id);
   }
 }
 
@@ -108,10 +108,10 @@ namespace {
 
   void bindButtonWrongKind() {
     OlyEngine* engine = olyEngineCreate(60.0, 5, 16);
-    olyEngineBindButton(engine, 1, 0x0007002Cu);
+    olyEngineBindButton(engine, oly::input::axis2dAction("move").id, 0x0007002Cu);
   }
 
-  void actionOutOfRange() {
+  void actionUndeclared() {
     OlyEngine* engine = olyEngineCreate(60.0, 5, 16);
     olyEngineClearBindings(engine, 9);
   }
@@ -182,7 +182,7 @@ int main(int argumentCount, char** arguments) {
     {"system_spawn_outside_system", systemSpawnOutsideSystem, {"olySystemSpawn", "outside a system"}},
     {"engine_phase_out_of_range", enginePhaseOutOfRange, {"phase"}},
     {"bind_button_wrong_kind", bindButtonWrongKind, {"olyEngineBindButton", "kind"}},
-    {"action_out_of_range", actionOutOfRange, {"olyEngineClearBindings", "out of range"}},
+    {"action_undeclared", actionUndeclared, {"olyEngineClearBindings", "is not declared in this Engine"}},
     {"engine_emit_out_of_range", engineEmitOutOfRange, {"olyEngineEmit", "eventType"}},
     {"schedule_script_task_negative_interval", scheduleScriptTaskNegativeInterval, {"schedule", "interval"}},
     {"set_script_invoker_null", setScriptInvokerNull, {"olyEngineSetScriptInvoker", "null"}},

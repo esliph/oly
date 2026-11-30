@@ -111,7 +111,7 @@ TEST_CASE("cpp-plugin writes only the plugin types") {
   CHECK(!std::filesystem::exists(directory / "oly" / "counting" / "schema_registry.generated.cpp"));
 }
 
-TEST_CASE("cpp-plugin rejects an action in the plugin file and writes nothing") {
+TEST_CASE("cpp-plugin emits the handle of an action in the plugin file") {
   const std::filesystem::path directory = freshDirectory("emit_cpp_plugin_action");
   const std::string input = (directory / "input.oly").string();
   writeText(directory / "input.oly", "action jump: button\n");
@@ -119,9 +119,9 @@ TEST_CASE("cpp-plugin rejects an action in the plugin file and writes nothing") 
 
   const int exitCode = run({"--plugin", "input=" + input, "--emit", "cpp-plugin=" + (directory / "out").string()}, errors);
 
-  CHECK(exitCode == 1);
-  CHECK(errors.str() == input + ":1:8: a plugin declares only components, tags and events; action \"jump\" is not allowed\n");
-  CHECK(!std::filesystem::exists(directory / "out"));
+  CHECK(exitCode == 0);
+  CHECK(errors.str().empty());
+  CHECK(readText(directory / "out" / "schema.generated.hpp").find("inline const oly::input::ButtonAction jump = oly::input::buttonAction(\"input::jump\");") != std::string::npos);
 }
 
 TEST_CASE("--plugin is accepted before and after --emit, and a malformed --plugin prints the usage") {

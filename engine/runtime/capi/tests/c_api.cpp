@@ -7,6 +7,7 @@
 
 #include "components.hpp"
 #include "oly/capi/world.hpp"
+#include "test_actions.hpp"
 #include "test_events.hpp"
 #include "test_ids.h"
 
@@ -55,12 +56,12 @@ TEST_CASE("resolve finds each schema declaration and returns OLY_UNRESOLVED for 
   CHECK(olyResolveComponent(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
   CHECK(olyResolveEvent(low(CAPI_TEST_EVENT), high(CAPI_TEST_EVENT)) == 0);
   CHECK(olyResolveEvent(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
-  CHECK(olyResolveAction(low(CAPI_TEST_ACTION_JUMP), high(CAPI_TEST_ACTION_JUMP)) == 0);
-  CHECK(olyResolveAction(low(CAPI_TEST_ACTION_AIM), high(CAPI_TEST_ACTION_AIM)) == 2);
+  CHECK(olyResolveAction(low(CAPI_TEST_ACTION_JUMP), high(CAPI_TEST_ACTION_JUMP)) == capiJump().id);
+  CHECK(olyResolveAction(low(CAPI_TEST_ACTION_AIM), high(CAPI_TEST_ACTION_AIM)) == capiAim().id);
   CHECK(olyResolveAction(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
   CHECK(olyResolveState(low(CAPI_TEST_STATE_PLAYING), high(CAPI_TEST_STATE_PLAYING)) == 1);
   CHECK(olyResolveState(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
-  CHECK(olyActionKind(1) == OLY_ACTION_AXIS2D);
+  CHECK(olyActionKind(capiMove().id) == OLY_ACTION_AXIS2D);
   CHECK(olyComponentSize(identified) == sizeof(CapiIdentified));
 }
 
@@ -250,7 +251,7 @@ TEST_CASE("schema events exposed by the C API") {
 }
 
 TEST_CASE("action kinds exposed by the C API") {
-  CHECK(olyActionKind(0) == OLY_ACTION_BUTTON);
-  CHECK(olyActionKind(1) == OLY_ACTION_AXIS2D);
-  CHECK(olyActionKind(2) == OLY_ACTION_POINTER);
+  CHECK(olyActionKind(capiJump().id) == OLY_ACTION_BUTTON);
+  CHECK(olyActionKind(capiMove().id) == OLY_ACTION_AXIS2D);
+  CHECK(olyActionKind(capiAim().id) == OLY_ACTION_POINTER);
 }
