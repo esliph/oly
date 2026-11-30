@@ -1,6 +1,6 @@
 # The `.oly` schema language
 
-A `.oly` file describes the data layout of one game: its components, tags, events, actions and states. There is one file
+A `.oly` file describes the data layout of one game: its components, tags, events, actions and state machines. There is one file
 per game, named `<game>.oly`, and it is the single source of the layout for every environment: `oly-schema` reads it and
 emits the code of each client (C++, TypeScript, ...), so the layout is never written twice.
 
@@ -8,12 +8,12 @@ emits the code of each client (C++, TypeScript, ...), so the layout is never wri
 
 ```
 file        = { declaration } ;
-declaration = component | event | tag | action | state ;
+declaration = component | event | tag | action | machine ;
 component   = "component" word "{" [ fields ] "}" ;
 event       = "event" word "{" [ fields ] "}" ;
 tag         = "tag" word ;
 action      = "action" word ":" kind ;
-state       = "state" word ;
+machine     = "machine" word "{" word { "," word } [ "," ] "}" ;
 fields      = field { "," field } [ "," ] ;
 field       = word ":" scalar ;
 scalar      = "f32" | "f64" | "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "entity" ;
@@ -25,7 +25,7 @@ word        = ( letter | digit | "_" ) { letter | digit | "_" } ;
 
 - Space, tab and line breaks separate tokens and are otherwise free, so a field list may span several lines.
 - `#` starts a comment that runs to the end of the line.
-- Keywords are recognized only at the start of a declaration, so a field may be named `state` or `tag`.
+- Keywords are recognized only at the start of a declaration, so a field may be named `machine` or `tag`.
 - A word is `[A-Za-z0-9_]+`: `1abc` is one word and reaches the naming rule, which rejects it with its own message.
 
 ## Naming rules and limits
@@ -33,11 +33,12 @@ word        = ( letter | digit | "_" ) { letter | digit | "_" } ;
 | Rule | Applies to |
 |---|---|
 | PascalCase, `[A-Z][A-Za-z0-9]*` | component, tag and event names |
-| camelCase, `[a-z][A-Za-z0-9]*`, and not a C++ reserved word | fields, actions and states |
+| camelCase, `[a-z][A-Za-z0-9]*`, and not a C++ reserved word | fields, actions, machines and states |
 | at least one field (use `tag` for none) | components and events |
 | no repeated field inside a type | fields |
 | no name repeated across the whole file | every declaration |
-| at most 32 | states |
+| at least one state, at most 32 | states of one machine |
+| the type of a machine is its name with the first letter in upper case, and takes a name of the file | machines |
 
 The names become C++ identifiers, hence the reserved-word rule. A target language may add its own restrictions in its
 emitter; the language core knows none.
@@ -65,7 +66,7 @@ declarations. A client resolves each declaration it imports by this id and compa
 ## Order
 
 Each group keeps its declaration order, and that order is its id order: `ComponentId` for components and tags (one
-group), dispatch order for events, `ActionId` for actions and `StateId` for states. Declarations of different groups
+group), dispatch order for events, the declaration order for actions and machines (their ids come from the qualified name at run time) and the order of the states inside a machine for its states. Declarations of different groups
 may be interleaved freely.
 
 ## Layout

@@ -4,12 +4,22 @@
 
 When a state changes, what the scope cleans and in what order hooks run are in the [concept page](../../explanation/concepts/states.md). This page shows the TS calls. A menu, a round and a game over screen, put together: [Menu → playing → game over](../../how-to/typescript/gameplay-recipes.md#menu--playing--game-over).
 
+## Machines and states
+
+A `machine` of the schema is a `Machine` entry and each of its states is a `State` entry, both in the generated namespace: `machineType(qualifiedName, stableId, stateNames)` and `stateType(qualifiedName, stableId, machine, index)`. A machine has at most 32 states.
+
 ## Declare and start
 
-The engine starts with **no state** (`engine.state === null`). Request the first one before the first frame:
+A machine has **no state** (`engine.state(machine) === null`) while it is not active: before the first step, and for a sub-machine outside the state it is bound under. A root machine starts in its first state in step 5 of the first step. Request another one before the first frame:
 
 ```ts
-engine.requestState(menu);
+engine.requestState(playing);   // the game machine starts in playing
+```
+
+A machine bound under a state of another exists only while its parent is in that state, and may be bound under several states of one parent:
+
+```ts
+engine.bindSubMachine(boss, playing);   // boss exists only while the game is playing; before the first frame
 ```
 
 ## Change state
@@ -19,10 +29,10 @@ context.requestState(playing);   // from a system, handler, task or hook
 engine.requestState(gameOver);   // from outside
 ```
 
-Read the current state with `engine.state` or `context.state`. It returns the same object you declared, so compare with `===`:
+`requestState` changes the machine that owns the state. Read the current state of a machine with `engine.state(machine)` or `context.state(machine)`. It returns the same object you declared, or `null` while the machine is not active, so compare with `===`:
 
 ```ts
-if (context.state === playing) {
+if (context.state(game) === playing) {
   // ...
 }
 ```
@@ -30,10 +40,12 @@ if (context.state === playing) {
 ## Run only in some states
 
 ```ts
-engine.addSystem(Phase.UpdateBefore, "startOnConfirm", startOnConfirm).inState(menu, gameOver);
+engine.addSystem(Phase.UpdateBefore, "startOnConfirm", startOnConfirm).inState(menu, gameOver);   // menu or gameOver of the game machine
 engine.addNativeSystem(Phase.Update, "chasePlayer").inState(playing);
 engine.on(PlayerDied, "endRound", endRound).inState(playing);
 ```
+
+The states given for one machine are an OR and the machines named are an AND: `.inState(menu, gameOver, assault)` runs in `menu` or `gameOver` of the game machine, and only while the waves machine is in `assault`. A machine that is not active runs nothing.
 
 ## Enter and exit hooks
 
@@ -48,7 +60,7 @@ engine.onExit(playing, "saveBest", (context) => {
 });
 ```
 
-A hook has the type `StateHookFunction`, `(context: StateContext) => void`, and receives a `StateContext`. `fromState` is the state being left (`null` on the first change) and `toState` the one being entered.
+A hook has the type `StateHookFunction`, `(context: StateContext) => void`, and receives a `StateContext`. `fromState` is the state being left (`null` on a start) and `toState` the one being entered (`null` on a stop). When a parent leaves a state the exit hooks of its children run first, deepest first, then the parent's; on entry the parent's hooks run, then the children's.
 
 A hook written in C++ is registered with `engine.addNativeOnEnter(playing, "name")` and `addNativeOnExit` ([C++ systems, handlers and hooks](engine-and-systems.md#c-systems-handlers-and-hooks)). The same C++ hook can serve both; `context.entering()` tells which side it is on.
 

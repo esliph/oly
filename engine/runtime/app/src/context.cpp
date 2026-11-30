@@ -8,7 +8,7 @@ namespace oly::app {
   }
 
   bool EngineContext::spawnsScoped() const noexcept {
-    return engine_->state() != NoState;
+    return engine_->spawnsScoped();
   }
 
   float EngineContext::fixedDeltaTime() const noexcept {
@@ -19,12 +19,12 @@ namespace oly::app {
     return engine_->time();
   }
 
-  void EngineContext::requestState(StateId state) {
+  void EngineContext::requestState(State state) {
     engine_->requestState(state);
   }
 
-  StateId EngineContext::state() const noexcept {
-    return engine_->state();
+  State EngineContext::state(Machine machine) const {
+    return engine_->state(machine);
   }
 
   void EngineContext::pause() noexcept {

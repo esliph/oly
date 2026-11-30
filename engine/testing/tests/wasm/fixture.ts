@@ -6,12 +6,12 @@ import { moduleOf, type OlyModule } from "@oly/core/internal";
 
 import counting, { Counter, poke } from "../../fixture/schema/counting.generated.js";
 import doubling, { Doubled } from "../../fixture/schema/doubling.generated.js";
-import game, { Echo, Enemy, Mixed, Ping, Player, Position, Trace, Velocity, aim, fire, gameOver, menu, move, playing, togglePause } from "../../fixture/schema/game.generated.js";
+import gameNamespace, { Echo, Enemy, Mixed, Ping, Player, Position, Trace, Velocity, aim, boss, enraged, fire, game, gameOver, idle, menu, move, playing, togglePause } from "../../fixture/schema/game.generated.js";
 
 // The module declares the plugins' namespaces, then the game's; a client lists the ones it uses.
-export const namespaces = [counting, doubling, game];
+export const namespaces = [counting, doubling, gameNamespace];
 
-export { Counter, Doubled, Echo, Enemy, Mixed, Ping, Player, Position, Trace, Velocity, aim, fire, gameOver, menu, move, playing, poke, togglePause };
+export { Counter, Doubled, Echo, Enemy, Mixed, Ping, Player, Position, Trace, Velocity, aim, boss, enraged, fire, game, gameOver, idle, menu, move, playing, poke, togglePause };
 
 export interface FixtureExports {
   fixtureMove(world: number, deltaTime: number): void;

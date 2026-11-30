@@ -164,19 +164,19 @@ engine.on<EnemyDied>("destroyDead", [](oly::app::HandlerContext& context) { dest
 ### `Engine::setHandlerStates`
 
 ```cpp
-void setHandlerStates(HandlerId handler, std::initializer_list<StateId> states);
+void setHandlerStates(HandlerId handler, std::initializer_list<State> states);
 ```
 
 Restricts the handler to the given states. An empty list removes the restriction. With no active state, a restricted handler does not run. Cannot be called during `frame`: it stops with `OLY_ASSERT` (`setHandlerStates: state restriction during frame`). A `handler` that `on` did not return stops with `setHandlerStates: handler=<id> out of range (<n> handlers)`, and a state that is not declared with `setHandlerStates: state=<id> out of range (<n> states)`.
 
 ```cpp
 OLY_HANDLER(endRound, PlayerDied) {
-  context.requestState(states::gameOver);
+  context.requestState(game::gameOver);
 }
 
 oly::app::HandlerId endRoundId = engine.on<PlayerDied>("endRound", [](oly::app::HandlerContext& context) { endRound(context, context.events<PlayerDied>()); });
 
-engine.setHandlerStates(endRoundId, {states::playing});
+engine.setHandlerStates(endRoundId, {game::playing});
 ```
 
 **On the web**, the client uses `.inState(...)`: [TypeScript](../typescript/events.md#restrict-handlers-to-states).
@@ -187,8 +187,8 @@ engine.setHandlerStates(endRoundId, {states::playing});
 void setHandlerStateMask(HandlerId handler, StateMask mask);
 ```
 
-The same restriction, with the states as a `StateMask`: bit `n` is the state with `StateId` `n`, and `0` removes the restriction ([`Engine::setSystemStateMask`](engine-and-systems.md#enginesetsystemstatemask)). Stops with `OLY_ASSERT` (`setHandlerStates: mask 0x<mask> with undeclared state (<n> states)`) when the mask sets a bit of a state that is not declared.
+The same restriction, with the states as a `StateMask`: bit `n` is the state with index `n` of one machine, and `0` removes the restriction ([`Engine::setSystemStateMask`](engine-and-systems.md#enginesetsystemstatemask)). Stops with `OLY_ASSERT` (`setHandlerStates: mask 0x<mask> with undeclared state (<n> states)`) when the mask sets a bit of a state that is not declared.
 
 ```cpp
-engine.setHandlerStateMask(endRoundId, (oly::app::StateMask{1} << states::menu) | (oly::app::StateMask{1} << states::playing));
+engine.setHandlerStateMask(endRoundId, (oly::app::StateMask{1} << game::menu.index) | (oly::app::StateMask{1} << game::playing.index));
 ```

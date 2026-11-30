@@ -4,6 +4,7 @@
 
 #include "components.hpp"
 #include "log.hpp"
+#include "machines.hpp"
 #include "oly/app/controls.hpp"
 #include "oly/app/detail/state_scoped.hpp"
 #include "oly/app/engine.hpp"
@@ -16,8 +17,8 @@ using oly::app::Engine;
 using oly::app::HandlerContext;
 using oly::app::Res;
 using oly::app::Scheduler;
+using oly::app::State;
 using oly::app::StateContext;
-using oly::app::StateId;
 using oly::app::StateRequest;
 using oly::app::TaskContext;
 using oly::app::TaskHandle;
@@ -54,12 +55,16 @@ namespace {
   struct Fixture {
     oly::ecs::World world;
     Engine engine{world};
-    StateId menu = engine.declareState("menu");
-    StateId playing = engine.declareState("playing");
-    StateId gameOver = engine.declareState("gameOver");
+    State menu = machines::menu;
+    State playing = machines::playing;
+    State gameOver = machines::gameOver;
     double now = 0.0;
 
     bool started = false;
+
+    Fixture() {
+      engine.declareMachine(machines::game);
+    }
 
     void step() {
       if (!started) {
@@ -71,7 +76,7 @@ namespace {
       engine.frame(now);
     }
 
-    void switchTo(StateId state) {
+    void switchTo(State state) {
       engine.requestState(state);
       step();
     }
@@ -121,11 +126,11 @@ namespace {
 
   struct SpawnAndPersist {
     Entity entity;
-    StateId target;
+    State target{};
     bool armed = false;
   };
 
-  void spawnPersistAndRequestFromSystem(Res<SpawnAndPersist> state, Commands commands, Res<StateRequest> stateRequest) {
+  void spawnPersistAndRequestFromSystem(Res<SpawnAndPersist> state, Commands commands, StateRequest<machines::Game> stateRequest) {
     if (!state->armed) {
       return;
     }
@@ -133,7 +138,7 @@ namespace {
     state->armed = false;
     state->entity = commands.spawn();
     commands.persist(state->entity);
-    stateRequest->request(state->target);
+    stateRequest.request(state->target);
   }
 
   struct Link {
@@ -302,7 +307,7 @@ TEST_CASE("persist in a system in the step of the change: the tag's add and remo
 
   fixture.step();
 
-  CHECK(fixture.engine.state() == fixture.playing);
+  CHECK(fixture.engine.state(machines::game) == fixture.playing);
   CHECK(fixture.world.isAlive(state.entity));
   CHECK(!fixture.world.has<StateScoped>(state.entity));
   CHECK_INVARIANTS(fixture.world);

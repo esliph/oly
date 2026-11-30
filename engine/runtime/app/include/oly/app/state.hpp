@@ -6,13 +6,27 @@
 namespace oly::app {
   class StateContext;
 
-  // Dense index in declaration order. The inState mask has one bit per state, hence the maximum of 32.
-  using StateId = uint32_t;
+  // Per process, from 1. 0 is an unresolved handle.
+  using MachineId = uint32_t;
+  // One bit per state of one machine, hence the maximum of 32 states per machine.
   using StateMask = uint32_t;
   using StateHookId = uint32_t;
 
-  inline constexpr StateId NoState = 0xFFFFFFFFu;
-  inline constexpr uint32_t MaxStates = 32;
+  inline constexpr uint32_t MaxStatesPerMachine = 32;
+  inline constexpr uint32_t NoStateIndex = 0xFFFFFFFFu;
+
+  struct Machine {
+    MachineId id;
+
+    constexpr bool operator==(const Machine&) const noexcept = default;
+  };
+
+  struct State {
+    MachineId machine;
+    uint32_t index; // NoStateIndex: the machine is not active
+
+    constexpr bool operator==(const State&) const noexcept = default;
+  };
 
   using StateHookFunction = void (*)(StateContext& context);
 

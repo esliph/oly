@@ -349,32 +349,36 @@ export class Bridge {
     this.module._olyEngineSetWhilePaused(engine, systemId, whilePaused ? 1 : 0);
   }
 
-  engineRequestState(engine: number, state: number): void {
-    this.module._olyEngineRequestState(engine, state);
+  engineRequestState(engine: number, machine: number, state: number): void {
+    this.module._olyEngineRequestState(engine, machine, state);
   }
 
-  engineState(engine: number): number {
-    return this.module._olyEngineState(engine) >>> 0;
+  engineState(engine: number, machine: number): number {
+    return this.module._olyEngineState(engine, machine) >>> 0;
   }
 
-  engineSetSystemStates(engine: number, systemId: number, mask: number): void {
-    this.module._olyEngineSetSystemStates(engine, systemId, mask);
+  engineBindSubMachine(engine: number, child: number, parentMachine: number, parentState: number): void {
+    this.module._olyEngineBindSubMachine(engine, child, parentMachine, parentState);
   }
 
-  engineSetHandlerStates(engine: number, handlerId: number, mask: number): void {
-    this.module._olyEngineSetHandlerStates(engine, handlerId, mask);
+  engineSetSystemStates(engine: number, systemId: number, machine: number, mask: number): void {
+    this.module._olyEngineSetSystemStates(engine, systemId, machine, mask);
+  }
+
+  engineSetHandlerStates(engine: number, handlerId: number, machine: number, mask: number): void {
+    this.module._olyEngineSetHandlerStates(engine, handlerId, machine, mask);
   }
 
   // An unknown native name comes back as 0xFFFFFFFF.
-  engineAddNativeStateHook(engine: number, when: number, state: number, name: string): number {
-    const id = this.module._olyEngineAddNativeStateHook(engine, when, state, this.writeString(name)) >>> 0;
+  engineAddNativeStateHook(engine: number, when: number, machine: number, state: number, name: string): number {
+    const id = this.module._olyEngineAddNativeStateHook(engine, when, machine, state, this.writeString(name)) >>> 0;
     this.sync();
 
     return id;
   }
 
-  engineAddScriptStateHook(engine: number, when: number, state: number, name: string): number {
-    const id = this.module._olyEngineAddScriptStateHook(engine, when, state, this.writeString(name)) >>> 0;
+  engineAddScriptStateHook(engine: number, when: number, machine: number, state: number, name: string): number {
+    const id = this.module._olyEngineAddScriptStateHook(engine, when, machine, state, this.writeString(name)) >>> 0;
     this.sync();
 
     return id;

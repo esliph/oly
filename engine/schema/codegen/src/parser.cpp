@@ -178,13 +178,34 @@ namespace oly::schema {
         } else if (keyword == "action") {
           advance();
           parseAction();
-        } else if (keyword == "state") {
+        } else if (keyword == "machine") {
           advance();
-          const Token name = take(TokenKind::Word, "expected a state name after state");
-          schema_.states.push_back({name.text, name.location});
+          parseMachine();
         } else {
-          fail(current_.location, "unknown declaration \"" + keyword + "\"; use component, tag, event, action or state");
+          fail(current_.location, "unknown declaration \"" + keyword + "\"; use component, tag, event, action or machine");
         }
+      }
+
+      void parseMachine() {
+        const Token name = take(TokenKind::Word, "expected a machine name after machine");
+        take(TokenKind::LeftBrace, "expected \"{\" after machine " + name.text);
+        Machine machine;
+        machine.name = name.text;
+        machine.location = name.location;
+
+        while (current_.kind != TokenKind::RightBrace) {
+          const Token state = take(TokenKind::Word, "expected a state name in machine " + name.text);
+          machine.states.push_back({state.text, state.location, core::NoStableId});
+
+          if (current_.kind == TokenKind::Comma) {
+            advance();
+          } else if (current_.kind != TokenKind::RightBrace) {
+            fail(current_.location, "expected \",\" or \"}\" after state " + state.text + ", found " + describe(current_));
+          }
+        }
+
+        advance();
+        schema_.machines.push_back(std::move(machine));
       }
 
       void parseTag() {
@@ -263,9 +284,13 @@ namespace oly::schema {
       action.stableId = core::stableIdOf(qualifiedName(namespaceName, action.name));
     }
 
-    for (State& state : schema.states) {
-      state.namespaceName = std::string(namespaceName);
-      state.stableId = core::stableIdOf(qualifiedName(namespaceName, state.name));
+    for (Machine& machine : schema.machines) {
+      machine.namespaceName = std::string(namespaceName);
+      machine.stableId = core::stableIdOf(qualifiedName(namespaceName, machine.name));
+
+      for (MachineState& state : machine.states) {
+        state.stableId = core::stableIdOf(qualifiedName(namespaceName, state.name));
+      }
     }
 
     return schema;

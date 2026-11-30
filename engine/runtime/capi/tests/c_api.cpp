@@ -10,6 +10,7 @@
 #include "test_actions.hpp"
 #include "test_events.hpp"
 #include "test_ids.h"
+#include "test_machines.hpp"
 
 namespace {
   uint32_t low(uint64_t stableId) {
@@ -59,8 +60,14 @@ TEST_CASE("resolve finds each schema declaration and returns OLY_UNRESOLVED for 
   CHECK(olyResolveAction(low(CAPI_TEST_ACTION_JUMP), high(CAPI_TEST_ACTION_JUMP)) == capiJump().id);
   CHECK(olyResolveAction(low(CAPI_TEST_ACTION_AIM), high(CAPI_TEST_ACTION_AIM)) == capiAim().id);
   CHECK(olyResolveAction(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
-  CHECK(olyResolveState(low(CAPI_TEST_STATE_PLAYING), high(CAPI_TEST_STATE_PLAYING)) == 1);
-  CHECK(olyResolveState(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
+  uint32_t machine = 0;
+
+  CHECK(olyResolveMachine(low(CAPI_TEST_MACHINE_GAME), high(CAPI_TEST_MACHINE_GAME)) == capiGame().id);
+  CHECK(olyResolveMachine(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
+  CHECK(olyResolveState(low(CAPI_TEST_STATE_PLAYING), high(CAPI_TEST_STATE_PLAYING), &machine) == 1);
+  CHECK(machine == capiGame().id);
+  CHECK(olyMachineStateCount(machine) == 2);
+  CHECK(olyResolveState(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN), &machine) == OLY_UNRESOLVED);
   CHECK(olyActionKind(capiMove().id) == OLY_ACTION_AXIS2D);
   CHECK(olyComponentSize(identified) == sizeof(CapiIdentified));
 }

@@ -2,35 +2,48 @@
 
 [Reference](../../README.md#reference) · Concept: [States](../../explanation/concepts/states.md) · TypeScript: [States in TypeScript](../typescript/states.md)
 
-Headers: `oly/app/state.hpp` for `StateId`, `StateMask`, `NoState` and `MaxStates`, `oly/app/state_context.hpp` for `StateContext`, and `oly/app/engine.hpp` and `oly/app/context.hpp` for the calls. When a state changes, what the scope cleans and in what order hooks run: the [concept page](../../explanation/concepts/states.md). A menu, a round and a game over screen, put together: [Menu → playing → game over](../../how-to/gameplay-recipes.md#menu--playing--game-over).
+Headers: `oly/app/state.hpp` for `Machine`, `State`, `StateMask`, `MaxStatesPerMachine` and `NoStateIndex`, `oly/app/machine.hpp` for `machineOf` and the lookups, `oly/app/state_context.hpp` for `StateContext`, and `oly/app/engine.hpp` and `oly/app/context.hpp` for the calls. When a state changes, what the scope cleans and in what order hooks run: the [concept page](../../explanation/concepts/states.md). A menu, a round and a game over screen, put together: [Menu → playing → game over](../../how-to/gameplay-recipes.md#menu--playing--game-over).
+
+## Machines and states
+
+A `machine name { a, b }` in a `.oly` declares a machine and its states. A machine is in one of its states, or in none while it is not active. For `machine waves { intermission, assault }` the generated code has:
+
+```cpp
+inline const oly::app::Machine waves = oly::app::machineOf<Waves>();
+inline const oly::app::State intermission{waves.id, 0};
+inline const oly::app::State assault{waves.id, 1};
+```
+
+```cpp
+using MachineId = uint32_t;   // per process, from 1
+using StateMask = uint32_t;
+
+inline constexpr uint32_t MaxStatesPerMachine = 32;
+inline constexpr uint32_t NoStateIndex = 0xFFFFFFFFu;
+
+struct Machine { MachineId id; };
+struct State { MachineId machine; uint32_t index; };   // NoStateIndex: the machine is not active
+```
+
+`MaxStatesPerMachine` is 32, one bit of a `StateMask` per state of a machine. `machineName(machine)`, `stateName(state)` and `machineStateCount(machine)` read what the schema declared, and `findMachine(stableId)` and `findState(stableId)` look a declaration up by the stable id of its qualified name. `machineOf<M>()` resolves the machine of type `M` once, so every `Engine` sees the same `MachineId`.
 
 ## Declare and start
 
-### `Engine::declareState`
+### `Engine::declareMachine`
 
 ```cpp
-StateId declareState(std::string_view name);
-uint32_t stateCount() const noexcept;
+void declareMachine(Machine machine);
+void bindSubMachine(Machine child, State parentState);
 ```
 
-Declares a state and returns its `StateId`, a dense index in declaration order. `setUpGame` declares the states of the schema, so a game does not call it, and the generated `states::menu`, `states::playing` and `states::gameOver` are the ids. `stateCount()` is the number of declared states. The call stops with `OLY_ASSERT` when it happens during `frame` (`declareState: state "<name>" declared during frame`), repeats a name (`declareState: state "<name>" already declared`) or goes past the maximum (`declareState: state "<name>" exceeds the maximum of 32`).
+`setUpGame` declares the machines of the schema, so a game does not call `declareMachine`. A machine that is not declared cannot be requested or read (`<operation>: machine "<name>" is not declared in this Engine`). `bindSubMachine` makes `child` exist only while its parent machine is in `parentState`: the child starts in its first state when the parent enters `parentState` and stops when the parent leaves it. A child may be bound under several states of one parent, and restarts when the parent moves between them. Both calls are valid only before the first `frame`. At the first `frame`, a machine bound under two parents stops with `OLY_ASSERT` (`frame: machine "<child>" is bound under two parents, "<a>" and "<b>"`), and so do machines bound in a cycle (`frame: machines bound in a cycle: <a> -> <b> -> <a>`).
 
-### `NoState`
-
-```cpp
-using StateId = uint32_t;
-inline constexpr StateId NoState = 0xFFFFFFFFu;
-inline constexpr uint32_t MaxStates = 32;
-```
-
-`NoState` is what `engine.state()` returns before the first change. `MaxStates` is 32, one bit of a `StateMask` per state.
-
-The engine starts with `NoState`. Request the first state before the first frame:
+A root machine, one bound under no state, starts in its first state in step 5 of the first step, with its `onEnter` hooks. Before that it is not active (`NoStateIndex`), and a sub-machine is not active outside the state it is bound under.
 
 **Where you own the `Engine`** (native):
 
 ```cpp
-engine.requestState(states::menu);
+engine.requestState(game::playing);   // before the first frame: the machine starts in playing instead of its first state
 ```
 
 **On the web**, the client requests it: [TypeScript](../typescript/states.md#declare-and-start).
@@ -40,35 +53,35 @@ engine.requestState(states::menu);
 ### `Engine::requestState`
 
 ```cpp
-void requestState(StateId state);
-StateId state() const noexcept;
+void requestState(State state);
+State state(Machine machine) const;
 ```
 
-`requestState` asks for a change. The change happens at step 5 of the fixed step, paused or not, and the last request before step 5 wins. It is valid inside and outside `frame`. A state that is not declared stops with `OLY_ASSERT` (`requestState: state=<id> out of range (<n> states)`). `state()` is `NoState` until the first change, and it changes only at step 5.
+`requestState` asks for a change of the machine that owns `state`. The change happens at step 5 of the fixed step, paused or not, and the last request to a machine before step 5 wins. Requests of one step apply parent first, and a request to a machine that stops in the same step is discarded. It is valid inside and outside `frame`. A machine that is not declared stops with `OLY_ASSERT` (`requestState: machine "<name>" is not declared in this Engine`). `state(machine)` has `index == NoStateIndex` while the machine is not active, and it changes only at step 5.
 
-`context.requestState(state)` and `context.state()` do the same in a handler, task or hook. A system requests with `Res<StateRequest>` (`request(state)`) and reads `StepInfo::state`. A request made in a hook takes effect in the next step.
+`context.requestState(state)` and `context.state(machine)` do the same in a handler, task or hook. A system requests with `StateRequest<M>`, a parameter for the machine of type `M` that declares a write of `ecs::resourceId<StateRequest<M>>()`, and reads `StepInfo::state(machine)`. `request(state)` with a state of another machine stops with `OLY_ASSERT`, naming both machines. Two systems of one phase that request two machines need no order; two that request one machine do. A request made in a hook takes effect in the next step.
 
 ```cpp
-void startOnConfirm(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Res<oly::app::StateRequest> stateRequest) {
+void startOnConfirm(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::StateRequest<game::Game> stateRequest) {
   if (actionMap->button(game::confirm).pressed) {
-    stateRequest->request(states::playing);
+    stateRequest.request(game::playing);
   }
 }
 
 OLY_SYSTEM(startOnConfirm);
 ```
 
-From outside the loop, call `engine.requestState(states::gameOver)`. Read the current state and compare it with the generated id:
+From outside the loop, call `engine.requestState(game::gameOver)`. Read the current state of a machine and compare it with the generated handle:
 
 ```cpp
-if (step.state == states::playing) {   // step: const StepInfo&
+if (step.state(game::game) == game::playing) {   // step: const StepInfo&
   // ...
 }
 ```
 
 ## Run only in some states
 
-[`Engine::setSystemStates`](engine-and-systems.md#enginesetsystemstates) restricts a system, and [`Engine::setHandlerStates`](events.md#enginesethandlerstates) restricts a handler. Each also has a form that takes a `StateMask`.
+[`Engine::setSystemStates`](engine-and-systems.md#enginesetsystemstates) restricts a system, and [`Engine::setHandlerStates`](events.md#enginesethandlerstates) restricts a handler. Each also has a form that takes a machine and a `StateMask`. The states given for one machine are an OR, and the machines named are an AND: `inStates({menu, gameOver, assault})` runs in `menu` or `gameOver` of the game machine, and only while the waves machine is in `assault`. A machine that is not active runs nothing.
 
 ### `StateMask`
 
@@ -76,18 +89,18 @@ if (step.state == states::playing) {   // step: const StepInfo&
 using StateMask = uint32_t;
 ```
 
-One bit per state: bit `n` is the state with `StateId` `n`, and `0` removes the restriction. A mask that sets a bit of a state that is not declared stops with `OLY_ASSERT` (`<call>: mask 0x<mask> with undeclared state (<n> states)`). The forms: [`Engine::setSystemStateMask`](engine-and-systems.md#enginesetsystemstatemask) and [`Engine::setHandlerStateMask`](events.md#enginesethandlerstatemask).
+One bit per state of one machine: bit `n` is the state with index `n`, and `0` removes the restriction on that machine. A mask that sets a bit of a state the machine does not have stops with `OLY_ASSERT` (`<call>: mask 0x<mask> with undeclared state (<n> states)`). The forms: [`Engine::setSystemStateMask`](engine-and-systems.md#enginesetsystemstatemask) and [`Engine::setHandlerStateMask`](events.md#enginesethandlerstatemask).
 
 ```cpp
-const oly::app::StateMask menuOrGameOver = (oly::app::StateMask{1} << states::menu) | (oly::app::StateMask{1} << states::gameOver);
+const oly::app::StateMask menuOrGameOver = (oly::app::StateMask{1} << game::menu.index) | (oly::app::StateMask{1} << game::gameOver.index);
 ```
 
 **Where you own the `Engine`** (native):
 
 ```cpp
-engine.addSystem<&startOnConfirm>(oly::app::UpdateBefore{}, "startOnConfirm").inStates({states::menu, states::gameOver});
-engine.addSystem<&chasePlayer>(oly::app::Update{}, "chasePlayer").inStates({states::playing});
-engine.setHandlerStates(engine.on<PlayerDied>("endRound", [](oly::app::HandlerContext& context) { endRound(context, context.events<PlayerDied>()); }), {states::playing});
+engine.addSystem<&startOnConfirm>(oly::app::UpdateBefore{}, "startOnConfirm").inStates({game::menu, game::gameOver});
+engine.addSystem<&chasePlayer>(oly::app::Update{}, "chasePlayer").inStates({game::playing});
+engine.setHandlerStates(engine.on<PlayerDied>("endRound", [](oly::app::HandlerContext& context) { endRound(context, context.events<PlayerDied>()); }), {game::playing});
 ```
 
 **On the web**, the client uses `.inState(...)`: [TypeScript](../typescript/states.md#run-only-in-some-states).
@@ -97,11 +110,11 @@ engine.setHandlerStates(engine.on<PlayerDied>("endRound", [](oly::app::HandlerCo
 ### `Engine::onEnter`
 
 ```cpp
-StateHookId onEnter(StateId state, std::string_view name, StateHookFunction function, void* userData = nullptr);
-StateHookId onExit(StateId state, std::string_view name, StateHookFunction function, void* userData = nullptr);
+StateHookId onEnter(State state, std::string_view name, StateHookFunction function, void* userData = nullptr);
+StateHookId onExit(State state, std::string_view name, StateHookFunction function, void* userData = nullptr);
 ```
 
-Registers `function` to run when the engine enters or leaves `state`, and returns its `StateHookId`. `StateHookFunction` is `void (*)(StateContext& context)`. Hooks of one state and one moment run in registration order. The ids count `onEnter` and `onExit` hooks together. Register everything at start-up: a call during `frame` stops with `OLY_ASSERT` (`onEnter: hook "<name>" registered during frame`, or `onExit: ...`), and a state that is not declared stops with `onEnter: state=<id> out of range (<n> states)`.
+Registers `function` to run when the engine enters or leaves `state`, and returns its `StateHookId`. `StateHookFunction` is `void (*)(StateContext& context)`. Hooks of one state and one moment run in registration order. The ids count `onEnter` and `onExit` hooks together. Register everything at start-up: a call during `frame` stops with `OLY_ASSERT` (`onEnter: hook "<name>" registered during frame`, or `onExit: ...`), and a state of a machine that is not declared stops with `onEnter: machine "<name>" is not declared in this Engine`. A hook runs for the state of its machine: when a parent leaves a state, the exit hooks of its children run first, deepest first, then the parent's; on entry the parent's hooks run, then the children's.
 
 ### `OLY_STATE_HOOK`
 
@@ -126,8 +139,8 @@ OLY_STATE_HOOK(saveBest) {
 **Where you own the `Engine`** (native):
 
 ```cpp
-engine.onEnter(states::playing, "startRound", startRound);
-engine.onExit(states::playing, "saveBest", saveBest);
+engine.onEnter(game::playing, "startRound", startRound);
+engine.onExit(game::playing, "saveBest", saveBest);
 ```
 
 **On the web**, the client registers hooks by name or as closures: [TypeScript](../typescript/states.md#enter-and-exit-hooks).
@@ -138,8 +151,8 @@ engine.onExit(states::playing, "saveBest", saveBest);
 StateHookId hookId() const noexcept;
 std::string_view name() const noexcept;
 void* userData() const noexcept;
-StateId fromState() const noexcept;
-StateId toState() const noexcept;
+State fromState() const noexcept;
+State toState() const noexcept;
 bool entering() const noexcept;
 ```
 
@@ -150,13 +163,13 @@ A hook receives a `StateContext`, a direct context ([Direct and deferred changes
 | `hookId()` | the id that `onEnter` or `onExit` returned for the running hook |
 | `name()` | the name the hook was registered with |
 | `userData()` | the pointer given at registration |
-| `fromState()` | the state being left (`oly::app::NoState` on the first change) |
-| `toState()` | the state being entered |
+| `fromState()` | the state being left (`index == NoStateIndex` on a start) |
+| `toState()` | the state being entered (`index == NoStateIndex` on a stop) |
 | `entering()` | `true` in an `onEnter`; a hook registered for both moments uses it to know which side it is on |
 
 ## Scope: automatic clean-up
 
-`context.spawn` and the scheduler scope what they create to the active state ([Scope: automatic clean-up](../../explanation/concepts/states.md#scope-automatic-clean-up)). `world.spawn` never does.
+`context.spawn` and the scheduler scope what they create to the active state of the machine in scope (the first declared root machine) ([Scope: automatic clean-up](../../explanation/concepts/states.md#scope-automatic-clean-up)). `world.spawn` never does.
 
 ### Keep something across states: `persist`
 

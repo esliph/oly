@@ -1,0 +1,3 @@
+# expect: 3:11: repeated name "Waves"
+machine waves { a }
+component Waves { a: u8 }

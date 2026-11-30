@@ -1,0 +1,2 @@
+# expect: ok
+machine game { menu, playing, gameOver }

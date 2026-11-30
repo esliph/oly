@@ -11,7 +11,7 @@ namespace oly::app {
     OLY_ASSERT(std::isfinite(intervalSeconds) && intervalSeconds >= 0.0, "schedule: interval=%f negative or not finite", intervalSeconds);
     OLY_ASSERT(function != nullptr, "schedule: null function");
 
-    return queue_.push(engine_.time() + delaySeconds, intervalSeconds, function, discard, payload, engine_.state() != NoState);
+    return queue_.push(engine_.time() + delaySeconds, intervalSeconds, function, discard, payload, engine_.spawnsScoped());
   }
 
   void Scheduler::requirePositiveInterval([[maybe_unused]] double intervalSeconds) {

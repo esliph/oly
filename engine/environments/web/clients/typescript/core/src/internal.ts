@@ -7,5 +7,5 @@ export type { OlyModule } from "./module.js";
 export { engineHandleOf } from "./engine.js";
 export { scriptTaskCount } from "./scheduler.js";
 export { buttonUsages, isButtonName } from "./buttons.js";
-export { actionIndexOf, bridgeOf, componentIdOf, eventIndexOf, moduleOf, stateAt, stateIndexOf } from "./runtime.js";
+export { actionIndexOf, bridgeOf, componentIdOf, eventIndexOf, machineIdOf, moduleOf, stateAt } from "./runtime.js";
 export { stateMaskOf } from "./state_mask.js";

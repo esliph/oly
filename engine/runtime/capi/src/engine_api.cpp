@@ -64,7 +64,7 @@ namespace oly::capi {
 
     void runScriptStateHook(oly::app::StateContext& context) {
       OlyEngine* engine = static_cast<OlyEngine*>(context.userData());
-      const oly::app::StateId otherSide = context.entering() ? context.fromState() : context.toState();
+      const uint32_t otherSide = context.entering() ? context.fromState().index : context.toState().index;
 
       DirectContextScope scope(engine, context);
       invokeScript(engine, OLY_SCRIPT_STATE_HOOK, context.hookId(), nullptr, otherSide);
@@ -264,23 +264,27 @@ int32_t olyEnginePersistTask(OlyEngine* engine, uint32_t slot, uint32_t generati
   return engine->engine.schedule().persist(oly::app::TaskHandle{slot, generation}) ? 1 : 0;
 }
 
-void olyEngineRequestState(OlyEngine* engine, uint32_t state) {
-  engine->engine.requestState(state);
+void olyEngineRequestState(OlyEngine* engine, uint32_t machine, uint32_t state) {
+  engine->engine.requestState(oly::app::State{machine, state});
 }
 
-uint32_t olyEngineState(OlyEngine* engine) {
-  return engine->engine.state();
+uint32_t olyEngineState(OlyEngine* engine, uint32_t machine) {
+  return engine->engine.state(oly::app::Machine{machine}).index;
 }
 
-void olyEngineSetSystemStates(OlyEngine* engine, uint32_t systemId, uint32_t stateMask) {
-  engine->engine.setSystemStateMask(systemId, stateMask);
+void olyEngineBindSubMachine(OlyEngine* engine, uint32_t child, uint32_t parentMachine, uint32_t parentState) {
+  engine->engine.bindSubMachine(oly::app::Machine{child}, oly::app::State{parentMachine, parentState});
 }
 
-void olyEngineSetHandlerStates(OlyEngine* engine, uint32_t handlerId, uint32_t stateMask) {
-  engine->engine.setHandlerStateMask(handlerId, stateMask);
+void olyEngineSetSystemStates(OlyEngine* engine, uint32_t systemId, uint32_t machine, uint32_t stateMask) {
+  engine->engine.setSystemStateMask(systemId, oly::app::Machine{machine}, stateMask);
 }
 
-uint32_t olyEngineAddNativeStateHook(OlyEngine* engine, uint32_t when, uint32_t state, const char* name) {
+void olyEngineSetHandlerStates(OlyEngine* engine, uint32_t handlerId, uint32_t machine, uint32_t stateMask) {
+  engine->engine.setHandlerStateMask(handlerId, oly::app::Machine{machine}, stateMask);
+}
+
+uint32_t olyEngineAddNativeStateHook(OlyEngine* engine, uint32_t when, uint32_t machine, uint32_t state, const char* name) {
   const uint32_t hookWhen = oly::capi::checkedWhen(when, "olyEngineAddNativeStateHook");
   const oly::app::StateHookFunction function = oly::app::findNamedStateHook(name);
 
@@ -288,13 +292,13 @@ uint32_t olyEngineAddNativeStateHook(OlyEngine* engine, uint32_t when, uint32_t 
     return OLY_INVALID_STATE_HOOK;
   }
 
-  return hookWhen == OLY_STATE_ENTER ? engine->engine.onEnter(state, name, function) : engine->engine.onExit(state, name, function);
+  return hookWhen == OLY_STATE_ENTER ? engine->engine.onEnter(oly::app::State{machine, state}, name, function) : engine->engine.onExit(oly::app::State{machine, state}, name, function);
 }
 
-uint32_t olyEngineAddScriptStateHook(OlyEngine* engine, uint32_t when, uint32_t state, const char* name) {
+uint32_t olyEngineAddScriptStateHook(OlyEngine* engine, uint32_t when, uint32_t machine, uint32_t state, const char* name) {
   const uint32_t hookWhen = oly::capi::checkedWhen(when, "olyEngineAddScriptStateHook");
 
-  return hookWhen == OLY_STATE_ENTER ? engine->engine.onEnter(state, name, &oly::capi::runScriptStateHook, engine) : engine->engine.onExit(state, name, &oly::capi::runScriptStateHook, engine);
+  return hookWhen == OLY_STATE_ENTER ? engine->engine.onEnter(oly::app::State{machine, state}, name, &oly::capi::runScriptStateHook, engine) : engine->engine.onExit(oly::app::State{machine, state}, name, &oly::capi::runScriptStateHook, engine);
 }
 
 void olyEngineBindButton(OlyEngine* engine, uint32_t action, uint32_t button) {

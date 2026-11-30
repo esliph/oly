@@ -16,6 +16,7 @@
 #include "oly/capi/engine.hpp"
 #include "test_actions.hpp"
 #include "test_events.hpp"
+#include "test_machines.hpp"
 
 namespace {
   std::vector<std::string> g_order;
@@ -403,7 +404,7 @@ namespace {
   }
 
   void spawnWithScopeOnce(OlyEngine* engine, uint32_t) {
-    if (olyEngineState(engine) != MenuState || g_actionCalls > 0) {
+    if (olyEngineState(engine, capiGame().id) != MenuState || g_actionCalls > 0) {
       return;
     }
 
@@ -412,7 +413,7 @@ namespace {
   }
 
   void spawnAndPersistOnce(OlyEngine* engine, uint32_t) {
-    if (olyEngineState(engine) != MenuState || g_actionCalls > 0) {
+    if (olyEngineState(engine, capiGame().id) != MenuState || g_actionCalls > 0) {
       return;
     }
 
@@ -444,10 +445,10 @@ TEST_CASE("schema actions are declared at creation, in order") {
   CHECK(actions.declared(capiMove().id));
 }
 
-TEST_CASE("olyEngineCreate declares the schema states in order") {
+TEST_CASE("olyEngineCreate declares the schema machines") {
   EngineFixture fixture;
 
-  CHECK(oly::capi::engineOf(fixture.engine).stateCount() == 2);
+  CHECK(oly::capi::engineOf(fixture.engine).machineCount() == 1);
 }
 
 TEST_CASE("bind, press and read through the snapshot") {
@@ -582,30 +583,30 @@ OLY_STATE_HOOK(capiNamedEnter) {
 
 TEST_CASE("olyEngineState starts at OLY_NO_STATE and changes in step 5") {
   EngineFixture fixture;
-  CHECK(olyEngineState(fixture.engine) == OLY_NO_STATE);
+  CHECK(olyEngineState(fixture.engine, capiGame().id) == OLY_NO_STATE);
 
-  olyEngineRequestState(fixture.engine, PlayingState);
+  olyEngineRequestState(fixture.engine, capiGame().id, PlayingState);
 
-  CHECK(olyEngineState(fixture.engine) == OLY_NO_STATE);
+  CHECK(olyEngineState(fixture.engine, capiGame().id) == OLY_NO_STATE);
 
   fixture.next();
 
-  CHECK(olyEngineState(fixture.engine) == PlayingState);
+  CHECK(olyEngineState(fixture.engine, capiGame().id) == PlayingState);
   CHECK(fixture.invariantsHold());
 }
 
 TEST_CASE("script hook: OLY_SCRIPT_STATE_HOOK with the hookId and the other state") {
   EngineFixture fixture;
-  const uint32_t enterPlaying = olyEngineAddScriptStateHook(fixture.engine, OLY_STATE_ENTER, PlayingState, "enterPlaying");
-  const uint32_t exitMenu = olyEngineAddScriptStateHook(fixture.engine, OLY_STATE_EXIT, MenuState, "exitMenu");
-  olyEngineRequestState(fixture.engine, MenuState);
+  const uint32_t enterPlaying = olyEngineAddScriptStateHook(fixture.engine, OLY_STATE_ENTER, capiGame().id, PlayingState, "enterPlaying");
+  const uint32_t exitMenu = olyEngineAddScriptStateHook(fixture.engine, OLY_STATE_EXIT, capiGame().id, MenuState, "exitMenu");
+  olyEngineRequestState(fixture.engine, capiGame().id, MenuState);
   fixture.next();
   fixture.next();
   g_kinds.clear();
   g_eventCounts.clear();
   g_invocations.clear();
 
-  olyEngineRequestState(fixture.engine, PlayingState);
+  olyEngineRequestState(fixture.engine, capiGame().id, PlayingState);
   fixture.next();
 
   CHECK(g_kinds == std::vector<uint32_t>{OLY_SCRIPT_STATE_HOOK, OLY_SCRIPT_STATE_HOOK});
@@ -618,9 +619,9 @@ TEST_CASE("script hook: OLY_SCRIPT_STATE_HOOK with the hookId and the other stat
 
 TEST_CASE("native hook by name and OLY_INVALID_STATE_HOOK for an unknown name") {
   EngineFixture fixture;
-  const uint32_t named = olyEngineAddNativeStateHook(fixture.engine, OLY_STATE_ENTER, MenuState, "capiNamedEnter");
-  const uint32_t unknown = olyEngineAddNativeStateHook(fixture.engine, OLY_STATE_ENTER, MenuState, "doesNotExist");
-  olyEngineRequestState(fixture.engine, MenuState);
+  const uint32_t named = olyEngineAddNativeStateHook(fixture.engine, OLY_STATE_ENTER, capiGame().id, MenuState, "capiNamedEnter");
+  const uint32_t unknown = olyEngineAddNativeStateHook(fixture.engine, OLY_STATE_ENTER, capiGame().id, MenuState, "doesNotExist");
+  olyEngineRequestState(fixture.engine, capiGame().id, MenuState);
 
   fixture.next();
   fixture.next();
@@ -635,8 +636,8 @@ TEST_CASE("state mask on system and handler; 0 removes the restriction") {
   EngineFixture fixture;
   const uint32_t system = olyEngineAddScriptSystem(fixture.engine, 1, "restricted");
   const uint32_t handler = olyEngineAddScriptHandler(fixture.engine, 0, "restricted");
-  olyEngineSetSystemStates(fixture.engine, system, 1u << PlayingState);
-  olyEngineSetHandlerStates(fixture.engine, handler, 1u << PlayingState);
+  olyEngineSetSystemStates(fixture.engine, system, capiGame().id, 1u << PlayingState);
+  olyEngineSetHandlerStates(fixture.engine, handler, capiGame().id, 1u << PlayingState);
   emitValue(fixture.engine, 1);
 
   fixture.next();
@@ -644,7 +645,7 @@ TEST_CASE("state mask on system and handler; 0 removes the restriction") {
   CHECK(countKind(OLY_SCRIPT_SYSTEM) == 0);
   CHECK(countKind(OLY_SCRIPT_HANDLER) == 0);
 
-  olyEngineRequestState(fixture.engine, PlayingState);
+  olyEngineRequestState(fixture.engine, capiGame().id, PlayingState);
   fixture.next();
   emitValue(fixture.engine, 2);
   fixture.next();
@@ -652,8 +653,8 @@ TEST_CASE("state mask on system and handler; 0 removes the restriction") {
   CHECK(countKind(OLY_SCRIPT_SYSTEM) == 1);
   CHECK(countKind(OLY_SCRIPT_HANDLER) == 1);
 
-  olyEngineSetSystemStates(fixture.engine, system, 0);
-  olyEngineRequestState(fixture.engine, MenuState);
+  olyEngineSetSystemStates(fixture.engine, system, capiGame().id, 0);
+  olyEngineRequestState(fixture.engine, capiGame().id, MenuState);
   fixture.next();
   fixture.next();
 
@@ -666,7 +667,7 @@ TEST_CASE("olyDirectSpawn in a script handler is scoped and disappears on the sw
   olyEngineAddScriptHandler(fixture.engine, 0, "spawner");
   g_action = spawnWithScopeOnce;
   g_actionKind = OLY_SCRIPT_HANDLER;
-  olyEngineRequestState(fixture.engine, MenuState);
+  olyEngineRequestState(fixture.engine, capiGame().id, MenuState);
   fixture.next();
   fixture.next();
   emitValue(fixture.engine, 1);
@@ -675,7 +676,7 @@ TEST_CASE("olyDirectSpawn in a script handler is scoped and disappears on the sw
 
   CHECK(olyEntityIsAlive(world, g_created.index, g_created.generation) == 1);
 
-  olyEngineRequestState(fixture.engine, PlayingState);
+  olyEngineRequestState(fixture.engine, capiGame().id, PlayingState);
   fixture.next();
 
   CHECK(olyEntityIsAlive(world, g_created.index, g_created.generation) == 0);
@@ -687,7 +688,7 @@ TEST_CASE("olyContextPersist in a script system (deferred) and in a script handl
   olyEngineAddScriptSystem(fixture.engine, 1, "persister");
   olyEngineAddScriptHandler(fixture.engine, 0, "persister");
   g_action = spawnAndPersistOnce;
-  olyEngineRequestState(fixture.engine, MenuState);
+  olyEngineRequestState(fixture.engine, capiGame().id, MenuState);
   fixture.next();
   fixture.next();
   OlyEntity persistedBySystem = g_created;
@@ -697,7 +698,7 @@ TEST_CASE("olyContextPersist in a script system (deferred) and in a script handl
   fixture.next();
   OlyEntity persistedByHandler = g_createdByHandler;
 
-  olyEngineRequestState(fixture.engine, PlayingState);
+  olyEngineRequestState(fixture.engine, capiGame().id, PlayingState);
   fixture.next();
   OlyWorld* world = olyEngineWorld(fixture.engine);
 
@@ -708,7 +709,7 @@ TEST_CASE("olyContextPersist in a script system (deferred) and in a script handl
 
 TEST_CASE("olyEnginePersistTask keeps the script task across the switch and returns 0 for a non-pending task") {
   EngineFixture fixture;
-  olyEngineRequestState(fixture.engine, MenuState);
+  olyEngineRequestState(fixture.engine, capiGame().id, MenuState);
   fixture.next();
   fixture.next();
   OlyTaskHandle scoped{};
@@ -721,7 +722,7 @@ TEST_CASE("olyEnginePersistTask keeps the script task across the switch and retu
 
   const int32_t persistedResult = olyEnginePersistTask(fixture.engine, persisted.slot, persisted.generation);
   const int32_t canceledResult = olyEnginePersistTask(fixture.engine, canceled.slot, canceled.generation);
-  olyEngineRequestState(fixture.engine, PlayingState);
+  olyEngineRequestState(fixture.engine, capiGame().id, PlayingState);
   fixture.next();
 
   CHECK(persistedResult == 1);

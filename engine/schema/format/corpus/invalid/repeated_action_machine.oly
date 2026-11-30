@@ -1,0 +1,3 @@
+# expect: 3:9: repeated name "go"
+action go: button
+machine go { a }

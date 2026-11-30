@@ -22,9 +22,9 @@ A component, a tag or an event becomes a struct with the name you wrote (`game::
 
 An action becomes a handle in its namespace, typed by its kind (`oly::input::ButtonAction`, `oly::input::Axis2dAction` or `oly::input::PointerAction`) and resolved by its qualified name when the program starts: `context.actions().button(game::shoot)`. A plugin's action is a handle in the plugin's namespace, in the plugin's header.
 
-### `<namespace>::states::<name>`
+### `<namespace>::<machine>` and `<namespace>::<state>`
 
-A state becomes an `oly::app::StateId` constant in the `states` namespace of its namespace, with its index as the id: `game::states::playing`.
+A `machine` becomes a type, its `Identity` and `MachineDefinition`, and an `oly::app::Machine` handle (`game::game`). Each of its states becomes an `oly::app::State` handle in the same namespace, with its machine and its index: `game::playing` ([Machines and states](states.md#machines-and-states)).
 
 ## Field types
 
@@ -43,7 +43,7 @@ On every build, `oly-schema` reads the `.oly` file and writes the generated file
 
 | File | Holds |
 |---|---|
-| `schema.generated.hpp` | the structs, the action handles and `states::` |
+| `schema.generated.hpp` | the structs, the action, machine and state handles |
 | `schema_registry.generated.cpp` | the component ids and the stable ids of the events, actions and states, which the C API resolves; only web targets compile it |
 | `schema_declaration.generated.cpp` | `oly::app::declareSchema(Engine&)` |
 | `game_setup.generated.cpp` | `oly::app::setUpGame(Engine&)`: `declareSchema`, then the install of each plugin |
@@ -75,10 +75,9 @@ namespace game {
   inline const oly::input::PointerAction aim = oly::input::pointerAction("game::aim");
   inline const oly::input::ButtonAction shoot = oly::input::buttonAction("game::shoot");
 
-  namespace states {
-    inline constexpr oly::app::StateId menu{0};
-    inline constexpr oly::app::StateId playing{1};
-  }
+  inline const oly::app::Machine game = oly::app::machineOf<Game>();
+  inline const oly::app::State menu{game.id, 0};
+  inline const oly::app::State playing{game.id, 1};
 }
 ```
 

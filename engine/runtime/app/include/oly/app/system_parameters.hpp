@@ -9,9 +9,11 @@
 #include <vector>
 
 #include "oly/app/access.hpp"
+#include "oly/app/controls.hpp"
 #include "oly/app/detail/event_queues.hpp"
 #include "oly/app/detail/state_scoped.hpp"
 #include "oly/app/event.hpp"
+#include "oly/app/machine.hpp"
 #include "oly/app/phase.hpp"
 #include "oly/app/scheduler.hpp"
 #include "oly/app/state.hpp"
@@ -20,13 +22,27 @@
 #include "oly/ecs/world.hpp"
 
 namespace oly::app {
+  namespace detail {
+    // The current state index of every machine, by MachineId, which the Engine updates in stage 5.
+    struct MachineStates {
+      std::vector<uint32_t> current;
+    };
+  }
+
   // Constant for a whole phase run: `paused` is the pause request read when the phase starts.
   struct StepInfo {
     double time;
     float fixedDeltaTime;
     float interpolation;
-    StateId state;
     bool paused;
+    const detail::MachineStates* machines;
+
+    // index is NoStateIndex when the machine is not active.
+    State state(Machine machine) const noexcept {
+      const bool known = machines != nullptr && machine.id < machines->current.size();
+
+      return State{machine.id, known ? machines->current[machine.id] : NoStateIndex};
+    }
   };
 
   struct SystemInfo {
@@ -244,7 +260,7 @@ namespace oly::app {
     inline constexpr uint32_t MaxSystemParameters = 16;
     using SystemSlots = std::array<void*, MaxSystemParameters>;
 
-    // The Engine's own resources (StateRequest, PauseRequest, ActionMap, Scheduler), looked up before the World's. An entry
+    // The Engine's own resources (PauseRequest, ActionMap, Scheduler), looked up before the World's. An entry
     // with a null pointer is empty.
     struct EngineControls {
       std::array<std::pair<ecs::ResourceId, void*>, 4> entries;
@@ -265,6 +281,7 @@ namespace oly::app {
       const EngineControls& controls;
       EventQueues& queues;
       Scheduler& scheduler;
+      Engine& engine;
       std::string_view systemName;
       std::vector<std::string>& errors;
     };
@@ -363,6 +380,19 @@ namespace oly::app {
       }
       static Res<T> fetch(void* slot, RunContext&) {
         return Res<T>(static_cast<T*>(slot));
+      }
+    };
+
+    template <class M>
+    struct SystemParameter<StateRequest<M>> {
+      static void declare(Access& access) {
+        access.writeResource(ecs::resourceId<StateRequest<M>>());
+      }
+      static void* resolve(ResolveContext& context) {
+        return &context.engine;
+      }
+      static StateRequest<M> fetch(void* slot, RunContext&) {
+        return StateRequest<M>(*static_cast<Engine*>(slot));
       }
     };
 

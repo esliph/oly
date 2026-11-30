@@ -76,6 +76,7 @@ test("Engine exposes only the glossary API", () => {
     "addNativeOnExit",
     "addNativeSystem",
     "addSystem",
+    "bindSubMachine",
     "dispose",
     "fixedDeltaTime",
     "frame",

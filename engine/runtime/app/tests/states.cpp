@@ -5,6 +5,7 @@
 
 #include "components.hpp"
 #include "log.hpp"
+#include "machines.hpp"
 #include "oly/app/controls.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/state_context.hpp"
@@ -14,11 +15,11 @@ using oly::app::Engine;
 using oly::app::EngineConfig;
 using oly::app::Events;
 using oly::app::HandlerContext;
-using oly::app::NoState;
+using oly::app::NoStateIndex;
 using oly::app::Render;
 using oly::app::Res;
+using oly::app::State;
 using oly::app::StateContext;
-using oly::app::StateId;
 using oly::app::StateRequest;
 using oly::app::StepInfo;
 using oly::app::SystemInfo;
@@ -30,13 +31,16 @@ namespace {
     uint32_t value;
   };
 
+  // The state of the machine game that no state is: what state(game) reads while the machine is not active.
+  const State inactive{machines::game.id, NoStateIndex};
+
   struct Probe {
     Log log;
-    std::vector<StateId> froms;
-    std::vector<StateId> tos;
-    std::vector<StateId> seen;
-    StateId next = NoState;
-    StateId requestWhen = NoState;
+    std::vector<State> froms;
+    std::vector<State> tos;
+    std::vector<State> seen;
+    State next = inactive;
+    State requestWhen = inactive;
   };
 
   void recordHook(StateContext& context) {
@@ -70,29 +74,29 @@ namespace {
     static_cast<Log*>(context.userData())->calls.push_back("handler");
   }
 
-  void requestWhenSeen(Res<Probe> probe, const StepInfo& step, Res<StateRequest> stateRequest) {
-    probe->seen.push_back(step.state);
+  void requestWhenSeen(Res<Probe> probe, const StepInfo& step, StateRequest<machines::Game> stateRequest) {
+    probe->seen.push_back(step.state(machines::game));
 
-    if (step.state == probe->requestWhen) {
-      stateRequest->request(probe->next);
+    if (step.state(machines::game) == probe->requestWhen) {
+      stateRequest.request(probe->next);
     }
   }
 
-  void seeAndRequestSystem(Res<Probe> probe, const StepInfo& step, Res<StateRequest> stateRequest) {
-    probe->seen.push_back(step.state);
-    stateRequest->request(probe->next);
+  void seeAndRequestSystem(Res<Probe> probe, const StepInfo& step, StateRequest<machines::Game> stateRequest) {
+    probe->seen.push_back(step.state(machines::game));
+    stateRequest.request(probe->next);
   }
 
   template <class Context>
   void seeAndRequest(Context& context) {
     Probe& probe = *static_cast<Probe*>(context.userData());
-    probe.seen.push_back(context.state());
+    probe.seen.push_back(context.state(machines::game));
     context.requestState(probe.next);
   }
 
   void seeAndRequestTask(TaskContext& context) {
     Probe& probe = *context.payload<Probe*>();
-    probe.seen.push_back(context.state());
+    probe.seen.push_back(context.state(machines::game));
     context.requestState(probe.next);
   }
 
@@ -100,16 +104,15 @@ namespace {
     oly::ecs::World world;
     Engine engine;
     Probe& probe = world.insertResource(Probe());
-    StateId menu;
-    StateId playing;
-    StateId gameOver;
+    State menu = machines::menu;
+    State playing = machines::playing;
+    State gameOver = machines::gameOver;
     double now = 0.0;
 
     explicit Fixture(EngineConfig config = {})
-      : engine(world, config),
-        menu(engine.declareState("menu")),
-        playing(engine.declareState("playing")),
-        gameOver(engine.declareState("gameOver")) {}
+      : engine(world, config) {
+      engine.declareMachine(machines::game);
+    }
 
     void start() {
       engine.frame(0.0);
@@ -120,7 +123,7 @@ namespace {
       engine.frame(now);
     }
 
-    void enter(StateId state) {
+    void enter(State state) {
       engine.requestState(state);
       step();
       probe = Probe{};
@@ -140,8 +143,8 @@ TEST_CASE("initial state enters in stage 5 of the first step; inState systems on
   fixture.step();
 
   CHECK(fixture.probe.log.calls == std::vector<std::string>{"enter:menu"});
-  CHECK(fixture.probe.froms == std::vector<StateId>{NoState});
-  CHECK(fixture.probe.tos == std::vector<StateId>{fixture.menu});
+  CHECK(fixture.probe.froms == std::vector<State>{inactive});
+  CHECK(fixture.probe.tos == std::vector<State>{fixture.menu});
 
   fixture.step();
 
@@ -161,8 +164,8 @@ TEST_CASE("state() only changes in stage 5") {
 
   fixture.step();
 
-  CHECK(fixture.probe.seen == std::vector<StateId>{fixture.playing});
-  CHECK(fixture.engine.state() == fixture.gameOver);
+  CHECK(fixture.probe.seen == std::vector<State>{fixture.playing});
+  CHECK(fixture.engine.state(machines::game) == fixture.gameOver);
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -179,8 +182,8 @@ TEST_CASE("onExit before onEnter, each in registration order, with fromState and
   fixture.step();
 
   CHECK(fixture.probe.log.calls == std::vector<std::string>{"exit:a1", "exit:a2", "enter:b1", "enter:b2"});
-  CHECK(fixture.probe.froms == std::vector<StateId>(4, fixture.menu));
-  CHECK(fixture.probe.tos == std::vector<StateId>(4, fixture.playing));
+  CHECK(fixture.probe.froms == std::vector<State>(4, fixture.menu));
+  CHECK(fixture.probe.tos == std::vector<State>(4, fixture.playing));
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -193,7 +196,7 @@ TEST_CASE("two requests in the same step: the last one wins") {
   fixture.engine.requestState(fixture.playing);
   fixture.step();
 
-  CHECK(fixture.engine.state() == fixture.playing);
+  CHECK(fixture.engine.state(machines::game) == fixture.playing);
   CHECK(fixture.probe.log.calls.empty());
   CHECK_INVARIANTS(fixture.world);
 }
@@ -221,11 +224,11 @@ TEST_CASE("request made in a hook takes effect in the next step") {
 
   fixture.step();
 
-  CHECK(fixture.engine.state() == fixture.playing);
+  CHECK(fixture.engine.state(machines::game) == fixture.playing);
 
   fixture.step();
 
-  CHECK(fixture.engine.state() == fixture.gameOver);
+  CHECK(fixture.engine.state(machines::game) == fixture.gameOver);
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -237,7 +240,7 @@ TEST_CASE("change in a paused step happens and does not touch the pause") {
 
   fixture.step();
 
-  CHECK(fixture.engine.state() == fixture.playing);
+  CHECK(fixture.engine.state(machines::game) == fixture.playing);
   CHECK(fixture.engine.paused());
   CHECK_INVARIANTS(fixture.world);
 }
@@ -341,11 +344,11 @@ TEST_CASE("request with the hidden tab waits for the first step after returning"
   fixture.engine.setHidden(false);
   fixture.engine.frame(3.0);
 
-  CHECK(fixture.engine.state() == NoState);
+  CHECK(fixture.engine.state(machines::game) == inactive);
 
   fixture.engine.frame(3.0 + 1.0 / 60);
 
-  CHECK(fixture.engine.state() == fixture.menu);
+  CHECK(fixture.engine.state(machines::game) == fixture.menu);
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -357,8 +360,8 @@ TEST_CASE("requestState and state through StateRequest and StepInfo") {
 
   fixture.step();
 
-  CHECK(fixture.probe.seen.front() == NoState);
-  CHECK(fixture.engine.state() == fixture.playing);
+  CHECK(fixture.probe.seen.front() == inactive);
+  CHECK(fixture.engine.state(machines::game) == fixture.playing);
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -372,8 +375,8 @@ TEST_CASE("requestState and state through the handler context") {
 
   fixture.step();
 
-  CHECK(fixture.probe.seen == std::vector<StateId>{NoState});
-  CHECK(fixture.engine.state() == fixture.playing);
+  CHECK(fixture.probe.seen == std::vector<State>{inactive});
+  CHECK(fixture.engine.state(machines::game) == fixture.playing);
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -386,8 +389,8 @@ TEST_CASE("requestState and state through the task context") {
 
   fixture.step();
 
-  CHECK(fixture.probe.seen == std::vector<StateId>{NoState});
-  CHECK(fixture.engine.state() == fixture.playing);
+  CHECK(fixture.probe.seen == std::vector<State>{inactive});
+  CHECK(fixture.engine.state(machines::game) == fixture.playing);
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -400,11 +403,11 @@ TEST_CASE("requestState and state through the hook context") {
 
   fixture.step();
 
-  CHECK(fixture.probe.seen == std::vector<StateId>{fixture.menu});
+  CHECK(fixture.probe.seen == std::vector<State>{fixture.menu});
 
   fixture.step();
 
-  CHECK(fixture.engine.state() == fixture.playing);
+  CHECK(fixture.engine.state(machines::game) == fixture.playing);
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -417,16 +420,13 @@ TEST_CASE("inState with the state at index 31 uses the highest bit of the mask")
   oly::ecs::World world;
   Engine engine(world);
   Log& log = world.insertResource(Log());
-  StateId last = NoState;
-
-  for (uint32_t index = 0; index < oly::app::MaxStates; ++index) {
-    last = engine.declareState("state" + std::to_string(index));
-  }
+  engine.declareMachine(machines::many);
+  const State last = machines::manyState(oly::app::MaxStatesPerMachine - 1);
 
   engine.addSystem<&recordName>(Update{}, "lastOnly").inStates({last});
   engine.frame(0.0);
 
-  engine.requestState(0);
+  engine.requestState(machines::manyState(0));
   engine.frame(1.0 / 60);
   engine.frame(2.0 / 60);
 
@@ -436,7 +436,7 @@ TEST_CASE("inState with the state at index 31 uses the highest bit of the mask")
   engine.frame(3.0 / 60);
   engine.frame(4.0 / 60);
 
-  CHECK(last == 31);
+  CHECK(last.index == 31);
   CHECK(log.count("lastOnly") == 1);
   CHECK_INVARIANTS(world);
 }

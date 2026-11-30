@@ -6,6 +6,7 @@
 
 #include "components.hpp"
 #include "log.hpp"
+#include "machines.hpp"
 #include "oly/app/engine.hpp"
 
 using oly::app::Engine;
@@ -98,7 +99,8 @@ TEST_CASE("timing on: one entry per system, in dispatch order, with its id and p
 
 TEST_CASE("a system skipped by the pause or by its states has ran false and 0 ns") {
   Fixture fixture;
-  const auto playing = fixture.engine.declareState("playing");
+  fixture.engine.declareMachine(machines::game);
+  const auto playing = machines::playing;
   fixture.engine.addSystem<&recordName>(Update{}, "gameplay");
   fixture.engine.addSystem<&recordName>(Update{}, "paused").after("gameplay").whilePaused();
   fixture.engine.addSystem<&recordName>(Update{}, "restricted").after("paused").whilePaused().inStates({playing});

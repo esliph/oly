@@ -1,11 +1,13 @@
 #include <doctest/doctest.h>
 
+#include <array>
 #include <numbers>
 #include <string>
 #include <vector>
 
 #include "components.hpp"
 #include "fixture.hpp"
+#include "oly/app/machine.hpp"
 #include "oly/app/state_context.hpp"
 #include "oly/ecs/command_buffer.hpp"
 #include "oly/ecs/diagnostics.hpp"
@@ -38,6 +40,22 @@ namespace {
     family.child = fixture.world.spawn(oly::essentials2d::Position{2, 0}, oly::essentials2d::Parent{family.parent});
     return family;
   }
+}
+
+namespace hierarchy_machines {
+  struct Flow {};
+}
+
+namespace oly::app {
+  template <>
+  struct MachineDefinition<hierarchy_machines::Flow> {
+    static constexpr std::string_view qualifiedName = "hierarchy::flow";
+    static constexpr std::array<std::string_view, 2> states = {"hierarchy::playing", "hierarchy::menu"};
+  };
+}
+
+namespace {
+  const oly::app::Machine flow = oly::app::machineOf<hierarchy_machines::Flow>();
 }
 
 TEST_CASE("re-parenting keeps the local values and moves the entity in the world") {
@@ -119,8 +137,9 @@ TEST_CASE("destroying a parent destroys its descendants (CommandBuffer)") {
 
 TEST_CASE("destroying a parent destroys its descendants (state scope cleanup)") {
   Fixture fixture;
-  const auto playing = fixture.engine.declareState("playing");
-  const auto menu = fixture.engine.declareState("menu");
+  fixture.engine.declareMachine(flow);
+  const oly::app::State playing{flow.id, 0};
+  const oly::app::State menu{flow.id, 1};
   Entity parent = oly::ecs::NullEntity;
   fixture.engine.onEnter(playing, "spawnParent", spawnScopedParent, &parent);
   fixture.engine.requestState(playing);

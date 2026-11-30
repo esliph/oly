@@ -34,10 +34,7 @@ namespace oly::app {
     phaseConstraints_.emplace_back(scheduleKey<UpdateBefore>(), scheduleKey<Update>());
     phaseConstraints_.emplace_back(scheduleKey<Update>(), scheduleKey<UpdateAfter>());
 
-    controls_.entries = {{{ecs::resourceId<StateRequest>(), &stateRequest_},
-                          {ecs::resourceId<PauseRequest>(), &pauseRequest_},
-                          {ecs::resourceId<input::ActionMap>(), &actions_},
-                          {ecs::resourceId<Scheduler>(), &scheduler_}}};
+    controls_.entries = {{{ecs::resourceId<PauseRequest>(), &pauseRequest_}, {ecs::resourceId<input::ActionMap>(), &actions_}, {ecs::resourceId<Scheduler>(), &scheduler_}}};
   }
 
   Engine::~Engine() {
@@ -231,7 +228,7 @@ namespace oly::app {
     return *this;
   }
 
-  SystemBuilder& SystemBuilder::inStates(std::initializer_list<StateId> states) {
+  SystemBuilder& SystemBuilder::inStates(std::initializer_list<State> states) {
     engine_->setSystemStates(system_, states);
 
     return *this;
@@ -269,9 +266,11 @@ namespace oly::app {
     }
 
     for (SystemEntry& entry : systems_) {
-      detail::ResolveContext context{world_, controls_, queues_, scheduler_, entry.name, errors};
+      detail::ResolveContext context{world_, controls_, queues_, scheduler_, *this, entry.name, errors};
       entry.descriptor->resolve(context, entry.slots);
     }
+
+    buildMachineTree(errors);
 
     registrationClosed_ = true;
     fixedStepPhases_ = plan.fixedStepPhases;
@@ -310,7 +309,7 @@ namespace oly::app {
 
     const HandlerId id = static_cast<HandlerId>(handlerLocations_.size());
     handlerLocations_.emplace_back(type, static_cast<uint32_t>(handlers_[type].size()));
-    handlers_[type].push_back(HandlerEntry{function, userData, std::string(name), id, 0});
+    handlers_[type].push_back(HandlerEntry{function, userData, std::string(name), id, {}});
 
     return id;
   }
@@ -340,7 +339,7 @@ namespace oly::app {
   void Engine::recoverFromInterruptedFrame() {
     commands_ = world_.commands();
     queues_.clear();
-    requestedState_ = NoState;
+    std::fill(requestedStates_.begin(), requestedStates_.end(), NoStateIndex);
     scheduler_.queue_.recoverFromInterruptedRun();
     inFrame_ = false;
     actions_.setDeclarationsLocked(false);
@@ -453,7 +452,7 @@ namespace oly::app {
         const std::byte* data = queues_.batchData(type);
 
         for (HandlerEntry& entry : handlers_[type]) {
-          if (!runsInState(entry.states)) {
+          if (!runsIn(entry.conditions)) {
             continue;
           }
 
@@ -481,14 +480,14 @@ namespace oly::app {
   }
 
   void Engine::runSystem(SystemEntry& entry, const StepInfo& step) {
-    detail::RunContext context{world_, commands_, queues_, step, entry.info, state_ != NoState};
+    detail::RunContext context{world_, commands_, queues_, step, entry.info, spawnsScoped()};
     entry.descriptor->run(entry.slots, context);
   }
 
   template <bool Timed>
   void Engine::runSystems(uint32_t phase) {
     const bool pausable = phases_[phase].schedule == ScheduleKind::FixedStep;
-    const StepInfo step{time(), static_cast<float>(fixedDeltaTime_), static_cast<float>(interpolation_), state_, pauseRequest_.requested()};
+    const StepInfo step{time(), static_cast<float>(fixedDeltaTime_), static_cast<float>(interpolation_), pauseRequest_.requested(), &machineStates_};
     uint32_t slot = Timed ? firstTimingSlot_[phase] : 0;
 
     for (const SystemId id : dispatch_[phase]) {
@@ -505,7 +504,7 @@ namespace oly::app {
         continue;
       }
 
-      if (!runsInState(entry.states)) {
+      if (!runsIn(entry.conditions)) {
         continue;
       }
 

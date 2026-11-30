@@ -3,9 +3,9 @@ import type { Bridge } from "./bridge.js";
 import type { Entity } from "./entity.js";
 import { ContractError } from "./errors.js";
 import type { Query, QuerySpec } from "./query.js";
-import { eventIndexOf, stateAt, stateIndexOf, type Runtime } from "./runtime.js";
+import { eventIndexOf, machineIdOf, stateAt, type Runtime } from "./runtime.js";
 import type { Scheduler } from "./scheduler.js";
-import type { ComponentType, EventType, Fields, SchemaType, State, ValueOf } from "./schema.js";
+import type { ComponentType, EventType, Fields, Machine, SchemaType, State, ValueOf } from "./schema.js";
 import { assertKnownFields, writeValue } from "./values.js";
 import type { World } from "./world.js";
 
@@ -110,14 +110,17 @@ export class EngineContext {
   requestState(state: State): void {
     contextInternals.assertActive(this, "requestState");
 
-    this.#bridge.engineRequestState(this.#engineHandle, stateIndexOf(this.#runtime, state));
+    this.#bridge.engineRequestState(this.#engineHandle, machineIdOf(this.#runtime, state.machine), state.index);
   }
 
   /** `null` until the first change. Only changes in step 5. */
-  get state(): State | null {
+  /** The state the machine is in, or `null` while it is not active. */
+  state(machine: Machine): State | null {
     contextInternals.assertActive(this, "state");
 
-    return stateAt(this.#runtime, this.#bridge.engineState(this.#engineHandle));
+    const machineId = machineIdOf(this.#runtime, machine);
+
+    return stateAt(this.#runtime, machineId, this.#bridge.engineState(this.#engineHandle, machineId));
   }
 
   query(spec: QuerySpec): Query {

@@ -148,8 +148,8 @@ namespace oly::app {
     // In the fixed-step phases, a whilePaused system runs only in paused steps and the others only in unpaused ones. A
     // frame system cannot be whilePaused (OLY_ASSERT).
     SystemBuilder& whilePaused(bool whilePaused = true);
-    // Restricts the system to the given states; an empty list removes the restriction.
-    SystemBuilder& inStates(std::initializer_list<StateId> states);
+    // Restricts the system to the given states: OR within a machine, AND across machines. An empty list removes the restriction.
+    SystemBuilder& inStates(std::initializer_list<State> states);
 
     SystemId id() const noexcept {
       return system_;

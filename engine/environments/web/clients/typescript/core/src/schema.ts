@@ -44,10 +44,21 @@ export type ButtonAction = ActionType<string, "button">;
 export type Axis2dAction = ActionType<string, "axis2d">;
 export type PointerAction = ActionType<string, "pointer">;
 
+/** A state machine: its states are listed in order, by qualified name. */
+export interface Machine<Name extends string = string> {
+  readonly kind: "machine";
+  readonly name: Name;
+  readonly stableId: bigint;
+  readonly stateNames: readonly string[];
+}
+
+/** A state of one machine: `index` is its position in `machine.stateNames`. */
 export interface State<Name extends string = string> {
   readonly kind: "state";
   readonly name: Name;
   readonly stableId: bigint;
+  readonly machine: Machine;
+  readonly index: number;
 }
 
 /** What one `.oly` file declares: the game's, or a plugin's. A client imports the namespaces it uses. */
@@ -58,5 +69,7 @@ export interface Namespace {
   readonly events: readonly EventType[];
   /** Input actions. */
   readonly actions: readonly ActionType[];
+  readonly machines: readonly Machine[];
+  /** The states of the machines of this namespace. */
   readonly states: readonly State[];
 }

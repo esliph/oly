@@ -44,6 +44,12 @@ namespace oly::schema {
       }
     }
 
+    void appendMachines(std::vector<Machine>& merged, std::vector<Machine>& machines) {
+      for (Machine& machine : machines) {
+        merged.push_back(std::move(machine));
+      }
+    }
+
     void appendActions(std::vector<Action>& merged, std::vector<Action>& actions) {
       for (Action& action : actions) {
         merged.push_back(std::move(action));
@@ -58,7 +64,6 @@ namespace oly::schema {
 
     for (const PluginSource& plugin : plugins) {
       Schema schema = parseSchema(plugin.source, plugin.fileName, plugin.name);
-      validatePluginSchema(schema);
       pluginSchemas.push_back(std::move(schema));
     }
 
@@ -71,13 +76,14 @@ namespace oly::schema {
       append(merged.types, pluginSchemas[index].types);
       append(merged.events, pluginSchemas[index].events);
       appendActions(merged.actions, pluginSchemas[index].actions);
+      appendMachines(merged.machines, pluginSchemas[index].machines);
       merged.plugins.push_back({plugins[index].name, plugins[index].engine});
     }
 
     append(merged.types, game.types);
     append(merged.events, game.events);
     appendActions(merged.actions, game.actions);
-    merged.states = std::move(game.states);
+    appendMachines(merged.machines, game.machines);
     checkStableIds(merged, &core::stableIdOf);
 
     return merged;

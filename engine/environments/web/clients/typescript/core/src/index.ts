@@ -21,6 +21,7 @@ export type {
   ComponentType,
   EventType,
   Fields,
+  Machine,
   Namespace,
   PointerAction,
   SchemaType,

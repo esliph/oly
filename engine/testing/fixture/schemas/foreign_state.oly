@@ -1,1 +1,1 @@
-state foreign
+machine foreignMachine { foreign }

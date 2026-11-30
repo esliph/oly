@@ -7,7 +7,7 @@ import { moduleOf, scriptTaskCount } from "@oly/core/internal";
 
 import { foreign } from "../../fixture/schemas/foreign_state/game.generated.js";
 
-import { Ping, Position, Trace, loadFixture, menu, playing } from "./fixture.js";
+import { Ping, Position, Trace, boss, enraged, game, gameOver, idle, loadFixture, menu, playing } from "./fixture.js";
 
 const { runtime } = await loadFixture();
 
@@ -51,19 +51,19 @@ function names(...states: (State | null)[]): (string | null)[] {
 test("requestState, engine.state and context.state; the last request wins", () => {
   withEngine((engine) => {
     const seen: (string | null)[] = [];
-    engine.addSystem(Phase.Update, "watch", (context) => seen.push(context.state?.name ?? null));
+    engine.addSystem(Phase.Update, "watch", (context) => seen.push(context.state(game)?.name ?? null));
     const step = stepper(engine);
 
-    assert.equal(engine.state, null);
+    assert.equal(engine.state(game), null);
 
     engine.requestState(menu);
     engine.requestState(playing);
 
-    assert.equal(engine.state, null);
+    assert.equal(engine.state(game), null);
 
     step();
 
-    assert.equal(engine.state, playing);
+    assert.equal(engine.state(game), playing);
 
     step();
 
@@ -131,8 +131,6 @@ test("inState from TS on a native system, a TS system and a handler", () => {
     assert.equal(engine.world.get(entity, Trace).value, 0);
     assert.equal(handlerEvents, 0);
 
-    engine.requestState(menu);
-    step();
     step();
 
     assert.equal(engine.world.get(entity, Trace).value, 9);
@@ -155,7 +153,7 @@ test("direct TS spawn in a hook and a handler is scoped; World.spawn outside a c
       fromHook = context.spawn([Position]);
     });
     engine.addSystem(Phase.UpdateBefore, "emitOnce", (context) => {
-      if (context.state === menu && !emitted) {
+      if (context.state(game) === menu && !emitted) {
         emitted = true;
         context.emit(Ping, { value: 1 });
       }
@@ -188,12 +186,12 @@ test("persist in a TS system, in a direct context and in a task context", () => 
     let fromTask: Entity | undefined;
     let emitted = false;
     engine.addSystem(Phase.UpdateBefore, "persister", (context) => {
-      if (context.state === menu && fromSystem === undefined) {
+      if (context.state(game) === menu && fromSystem === undefined) {
         fromSystem = context.spawn([Position]);
         context.persist(fromSystem);
       }
 
-      if (context.state === menu && !emitted) {
+      if (context.state(game) === menu && !emitted) {
         emitted = true;
         context.emit(Ping, { value: 1 });
       }
@@ -261,13 +259,13 @@ test("exception in TS onExit: state does not change and cleanup does not run; th
     engine.requestState(playing);
 
     assert.throws(() => step(), /boom/);
-    assert.equal(engine.state, menu);
+    assert.equal(engine.state(game), menu);
     assert.ok(engine.world.isAlive(scoped!));
 
     step();
     step();
 
-    assert.equal(engine.state, menu);
+    assert.equal(engine.state(game), menu);
   });
 });
 
@@ -283,7 +281,7 @@ test("exception in TS onEnter: new state, and the following hooks do not run", (
     engine.requestState(playing);
 
     assert.throws(() => stepper(engine)(), /boom/);
-    assert.equal(engine.state, playing);
+    assert.equal(engine.state(game), playing);
     assert.equal(secondCalls, 0);
   });
 });
@@ -384,5 +382,59 @@ test("errors: state from another schema, registration and inState during frame a
 
     assert.ok(deadPersist instanceof ContractError);
     assert.match((deadPersist as ContractError).message, /dead entity/);
+  });
+});
+
+test("a sub-machine bound from TS exists only while its parent is in the state", () => {
+  withEngine((engine) => {
+    engine.bindSubMachine(boss, playing);
+    const step = stepper(engine);
+    engine.requestState(menu);
+    step();
+
+    assert.equal(engine.state(boss), null);
+
+    engine.requestState(playing);
+    step();
+
+    assert.equal(engine.state(boss), idle);
+
+    engine.requestState(enraged);
+    step();
+
+    assert.equal(engine.state(boss), enraged);
+
+    engine.requestState(gameOver);
+    step();
+
+    assert.equal(engine.state(boss), null);
+    assert.throws(() => engine.bindSubMachine(boss, menu), ContractError);
+  });
+});
+
+test("inState is OR within a machine and AND across machines, and an empty list lifts both", () => {
+  withEngine((engine) => {
+    let runs = 0;
+    engine.bindSubMachine(boss, playing);
+    const gated = engine.addSystem(Phase.Update, "gated", () => {
+      ++runs;
+    }).inState(menu, playing, enraged);
+    const step = stepper(engine);
+    engine.requestState(playing);
+    step();
+    step();
+
+    assert.equal(runs, 0);
+
+    engine.requestState(enraged);
+    step();
+    step();
+
+    assert.equal(runs, 1);
+
+    gated.inState();
+    step();
+
+    assert.equal(runs, 2);
   });
 });

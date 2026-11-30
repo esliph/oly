@@ -6,12 +6,14 @@
 #include "test_actions.hpp"
 #include "test_events.hpp"
 #include "test_ids.h"
+#include "test_machines.hpp"
 
 static_assert(oly::core::stableIdOf("capitest::CapiIdentified") == CAPI_TEST_COMPONENT_IDENTIFIED);
 static_assert(oly::core::stableIdOf("capitest::CapiTestEvent") == CAPI_TEST_EVENT);
 static_assert(oly::core::stableIdOf("capitest::capiJump") == CAPI_TEST_ACTION_JUMP);
 static_assert(oly::core::stableIdOf("capitest::capiMove") == CAPI_TEST_ACTION_MOVE);
 static_assert(oly::core::stableIdOf("capitest::capiAim") == CAPI_TEST_ACTION_AIM);
+static_assert(oly::core::stableIdOf("capitest::capiGame") == CAPI_TEST_MACHINE_GAME);
 static_assert(oly::core::stableIdOf("capitest::capiMenu") == CAPI_TEST_STATE_MENU);
 static_assert(oly::core::stableIdOf("capitest::capiPlaying") == CAPI_TEST_STATE_PLAYING);
 static_assert(oly::core::stableIdOf("capitest::Unknown") == CAPI_TEST_UNKNOWN);
@@ -22,8 +24,7 @@ namespace oly::app {
     engine.declareAction(capiJump().id);
     engine.declareAction(capiMove().id);
     engine.declareAction(capiAim().id);
-    engine.declareState("capiMenu");
-    engine.declareState("capiPlaying");
+    engine.declareMachine(capiGame());
   }
 }
 
@@ -49,11 +50,8 @@ namespace oly::capi {
     return actions;
   }
 
-  std::span<const SchemaState> schemaStates() {
-    static const SchemaState states[] = {
-      {"capiMenu", CAPI_TEST_STATE_MENU},
-      {"capiPlaying", CAPI_TEST_STATE_PLAYING},
-    };
-    return states;
+  std::span<const oly::app::Machine> schemaMachines() {
+    static const oly::app::Machine machines[] = {capiGame()};
+    return machines;
   }
 }

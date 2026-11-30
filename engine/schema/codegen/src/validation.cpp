@@ -6,7 +6,7 @@
 
 namespace oly::schema {
   namespace {
-    // The names become C++ identifiers (struct names, fields, actions::name, states::name).
+    // The names become C++ identifiers (struct names, fields, handles).
     constexpr std::string_view cppReservedWords[] = {
       "class", "struct", "int", "float", "double", "char", "long", "short", "unsigned", "signed", "bool", "void", "auto", "return",
       "operator", "template", "namespace", "new", "delete", "this", "default", "case", "switch", "register", "union", "enum", "const",
@@ -18,6 +18,7 @@ namespace oly::schema {
                                  Tag,
                                  Event,
                                  Action,
+                                 Machine,
                                  State };
 
     struct Declaration {
@@ -25,6 +26,8 @@ namespace oly::schema {
       const Type* type;
       const std::string* name;
       SourceLocation location;
+      const oly::schema::Machine* machine = nullptr; // the machine itself or the one a state belongs to
+      std::size_t stateIndex = 0;
     };
 
     bool isLetter(char character, bool upper) {
@@ -66,8 +69,12 @@ namespace oly::schema {
         declarations.push_back({DeclarationKind::Action, nullptr, &action.name, action.location});
       }
 
-      for (const State& state : schema.states) {
-        declarations.push_back({DeclarationKind::State, nullptr, &state.name, state.location});
+      for (const oly::schema::Machine& machine : schema.machines) {
+        declarations.push_back({DeclarationKind::Machine, nullptr, &machine.name, machine.location, &machine, 0});
+
+        for (std::size_t index = 0; index < machine.states.size(); ++index) {
+          declarations.push_back({DeclarationKind::State, nullptr, &machine.states[index].name, machine.states[index].location, &machine, index});
+        }
       }
 
       std::stable_sort(declarations.begin(), declarations.end(), [](const Declaration& left, const Declaration& right) {
@@ -89,8 +96,14 @@ namespace oly::schema {
       }
 
       if (!isType && !isCamelCase(*declaration.name)) {
-        const std::string_view what = declaration.kind == DeclarationKind::Action ? "action" : "state";
+        const std::string_view what = declaration.kind == DeclarationKind::Action ? "action" : (declaration.kind == DeclarationKind::Machine ? "machine" : "state");
         throw SchemaError(schema.fileName, declaration.location, camelCaseMessage(what, *declaration.name) + ": use camelCase ([a-z][A-Za-z0-9]*) and avoid C++ reserved words");
+      }
+    }
+
+    void validateMachine(const Schema& schema, const Declaration& declaration) {
+      if (declaration.machine->states.empty()) {
+        throw SchemaError(schema.fileName, declaration.location, "machine " + declaration.machine->name + " has no state: a machine needs at least one");
       }
     }
 
@@ -120,8 +133,7 @@ namespace oly::schema {
   }
 
   void validateSchema(const Schema& schema) {
-    std::set<std::string_view> names;
-    std::size_t stateCount = 0;
+    std::set<std::string> names;
 
     for (const Declaration& declaration : inSourceOrder(schema)) {
       validateName(schema, declaration);
@@ -134,19 +146,19 @@ namespace oly::schema {
         throw SchemaError(schema.fileName, declaration.location, "repeated name \"" + *declaration.name + "\"");
       }
 
-      if (declaration.kind == DeclarationKind::State && ++stateCount > MaxStates) {
-        throw SchemaError(schema.fileName, declaration.location, std::to_string(stateCount) + " states; the maximum is " + std::to_string(MaxStates));
+      if (declaration.kind == DeclarationKind::Machine) {
+        validateMachine(schema, declaration);
+
+        // The scope tag type of the machine takes a name of the namespace.
+        if (!names.insert(machineTypeName(*declaration.name)).second) {
+          throw SchemaError(schema.fileName, declaration.location, "repeated name \"" + machineTypeName(*declaration.name) + "\"");
+        }
+      }
+
+      if (declaration.kind == DeclarationKind::State && declaration.stateIndex >= MaxStatesPerMachine) {
+        throw SchemaError(schema.fileName, declaration.location, "machine " + declaration.machine->name + " has " + std::to_string(declaration.machine->states.size()) + " states; the maximum is " + std::to_string(MaxStatesPerMachine));
       }
     }
   }
 
-  void validatePluginSchema(const Schema& schema) {
-    for (const Declaration& declaration : inSourceOrder(schema)) {
-      if (declaration.kind != DeclarationKind::State) {
-        continue;
-      }
-
-      throw SchemaError(schema.fileName, declaration.location, "a plugin declares only components, tags, events and actions; state \"" + *declaration.name + "\" is not allowed");
-    }
-  }
 }

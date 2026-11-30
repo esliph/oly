@@ -4,9 +4,9 @@ import { setContextActive } from "./context.js";
 import { ContractError } from "./errors.js";
 import { EventBatch, endBatch } from "./event_batch.js";
 import { HandlerContext, type HandlerFunction } from "./handler_context.js";
-import { bridgeOf, eventIndexOf, stateAt, stateIndexOf, type Runtime } from "./runtime.js";
+import { bridgeOf, eventIndexOf, machineIdOf, stateAt, type Runtime } from "./runtime.js";
 import { discardScriptTask, invokeScriptTask, Scheduler } from "./scheduler.js";
-import type { EventType, Fields, State } from "./schema.js";
+import type { EventType, Fields, Machine, State } from "./schema.js";
 import { setStateContextSides, StateContext, type StateHookFunction } from "./state_context.js";
 import { stateMaskOf } from "./state_mask.js";
 import { SystemContext, type SystemFunction } from "./system_context.js";
@@ -24,8 +24,9 @@ export interface EngineConfig {
 export interface HandlerRegistration {
   readonly id: number;
   /**
-   * Makes the handler run only in the given states, checked every round; an empty list removes the restriction. Throws
-   * ContractError during a frame, after an interrupted frame and for a state from another schema.
+   * Makes the handler run only in the given states, checked every round: one of the given states of a machine (OR), for every
+   * machine named (AND). An empty list removes the restriction. Throws ContractError during a frame, after an interrupted
+   * frame and for a state from another schema.
    */
   inState(...states: State[]): HandlerRegistration;
 }
@@ -72,6 +73,7 @@ interface ScriptHandlerEntry {
 }
 
 interface ScriptStateHookEntry {
+  readonly machine: number;
   readonly function: StateHookFunction;
   readonly context: StateContext;
   readonly entering: boolean;
@@ -208,20 +210,36 @@ export class Engine {
 
   /**
    * The last request before step 5 wins (inside or outside `frame`); the change happens there, paused or not: `onExit`,
-   * scope cleanup, `onEnter`. A request made in a hook takes effect in the next step. Throws ContractError for a state
-   * from another schema.
+   * scope cleanup, `onEnter`. A request made in a hook takes effect in the next step; one to a machine that stops in the
+   * same step is discarded. Throws ContractError for a state from another schema.
    */
   requestState(state: State): void {
     this.#assertUsable("requestState");
 
-    this.#bridge.engineRequestState(this.#handle, stateIndexOf(this.#runtime, state));
+    this.#bridge.engineRequestState(this.#handle, machineIdOf(this.#runtime, state.machine), state.index);
   }
 
-  /** `null` until the first change. Only changes in step 5. */
-  get state(): State | null {
+  /** The state of the machine, or `null` while it is not active. Only changes in step 5. */
+  state(machine: Machine): State | null {
     this.#assertUsable("state");
 
-    return stateAt(this.#runtime, this.#bridge.engineState(this.#handle));
+    const machineId = machineIdOf(this.#runtime, machine);
+
+    return stateAt(this.#runtime, machineId, this.#bridge.engineState(this.#handle, machineId));
+  }
+
+  /**
+   * The machine exists only while `parentState` is the state of its parent machine. A machine may be bound under several
+   * states of one parent. Throws ContractError after the first `frame` call; a second parent or a cycle stops the first frame.
+   */
+  bindSubMachine(machine: Machine, parentState: State): void {
+    this.#assertUsable("bindSubMachine");
+
+    if (this.#started) {
+      throw new ContractError(`bindSubMachine machine=${machine.name}: binding after the first frame`);
+    }
+
+    this.#bridge.engineBindSubMachine(this.#handle, machineIdOf(this.#runtime, machine), machineIdOf(this.#runtime, parentState.machine), parentState.index);
   }
 
   /** Hooks of the same state run in registration order, C++ and TS interleaved. Throws ContractError during a frame. */
@@ -334,6 +352,8 @@ export class Engine {
   }
 
   #registration(id: number, phase: Phase, name: string): SystemRegistration {
+    // The machines the last `inState` restricted: the next one lifts the restriction of those it does not name again.
+    const restricted = new Set<number>();
     const registration: SystemRegistration = {
       id,
       whilePaused: () => {
@@ -348,8 +368,8 @@ export class Engine {
         return registration;
       },
       inState: (...states) => {
-        this.#restrictToStates("inState", `system=${name}`, states, (mask) => {
-          this.#bridge.engineSetSystemStates(this.#handle, id, mask);
+        this.#restrictToStates("inState", `system=${name}`, states, restricted, (machine, mask) => {
+          this.#bridge.engineSetSystemStates(this.#handle, id, machine, mask);
         });
 
         return registration;
@@ -388,11 +408,13 @@ export class Engine {
   }
 
   #handlerRegistration(id: number, name: string): HandlerRegistration {
+    // The machines the last `inState` restricted: the next one lifts the restriction of those it does not name again.
+    const restricted = new Set<number>();
     const registration: HandlerRegistration = {
       id,
       inState: (...states) => {
-        this.#restrictToStates("inState", `handler=${name}`, states, (mask) => {
-          this.#bridge.engineSetHandlerStates(this.#handle, id, mask);
+        this.#restrictToStates("inState", `handler=${name}`, states, restricted, (machine, mask) => {
+          this.#bridge.engineSetHandlerStates(this.#handle, id, machine, mask);
         });
 
         return registration;
@@ -402,7 +424,7 @@ export class Engine {
     return registration;
   }
 
-  #restrictToStates(operation: string, subject: string, states: readonly State[], apply: (mask: number) => void): void {
+  #restrictToStates(operation: string, subject: string, states: readonly State[], restricted: Set<number>, apply: (machine: number, mask: number) => void): void {
     this.#assertUsable(operation);
 
     if (this.#inFrame) {
@@ -411,21 +433,39 @@ export class Engine {
 
     this.#assertNotInterrupted(operation, subject);
 
-    apply(stateMaskOf(states.map((state) => stateIndexOf(this.#runtime, state))));
+    const indexesByMachine = new Map<number, number[]>();
+
+    for (const state of states) {
+      const machineId = machineIdOf(this.#runtime, state.machine);
+      indexesByMachine.set(machineId, [...(indexesByMachine.get(machineId) ?? []), state.index]);
+    }
+
+    for (const machineId of restricted) {
+      if (!indexesByMachine.has(machineId)) {
+        apply(machineId, 0);
+      }
+    }
+
+    restricted.clear();
+
+    for (const [machineId, indexes] of indexesByMachine) {
+      apply(machineId, stateMaskOf(indexes));
+      restricted.add(machineId);
+    }
   }
 
   #addStateHook(operation: string, when: number, state: State, name: string, hook: StateHookFunction): void {
-    const index = this.#assertCanRegisterStateHook(operation, state, name);
+    const machine = this.#assertCanRegisterStateHook(operation, state, name);
 
-    const id = this.#bridge.engineAddScriptStateHook(this.#handle, when, index, name);
+    const id = this.#bridge.engineAddScriptStateHook(this.#handle, when, machine, state.index, name);
     const context = new StateContext(name, this.#runtime, this.#bridge, this.#handle, this.world, this.#actions, this.#scheduler);
-    this.#scriptStateHooks.set(id, { function: hook, context, entering: when === StateEnter });
+    this.#scriptStateHooks.set(id, { machine, function: hook, context, entering: when === StateEnter });
   }
 
   #addNativeStateHook(operation: string, when: number, state: State, name: string): void {
-    const index = this.#assertCanRegisterStateHook(operation, state, name);
+    const machine = this.#assertCanRegisterStateHook(operation, state, name);
 
-    const id = this.#bridge.engineAddNativeStateHook(this.#handle, when, index, name);
+    const id = this.#bridge.engineAddNativeStateHook(this.#handle, when, machine, state.index, name);
 
     if (id === InvalidStateHook) {
       throw new ContractError(`${operation} name=${name}: no native state hook with that name (declare it with OLY_STATE_HOOK)`);
@@ -441,7 +481,7 @@ export class Engine {
 
     this.#assertNotInterrupted(operation, `hook=${name}`);
 
-    return stateIndexOf(this.#runtime, state);
+    return machineIdOf(this.#runtime, state.machine);
   }
 
   #invoke(systemId: number): void {
@@ -493,8 +533,8 @@ export class Engine {
 
     // A previous C++ hook, system or handler may have grown the WASM memory.
     this.#bridge.sync();
-    const current = stateAt(this.#runtime, this.#bridge.engineState(this.#handle));
-    const other = stateAt(this.#runtime, otherSide >>> 0);
+    const current = stateAt(this.#runtime, entry.machine, this.#bridge.engineState(this.#handle, entry.machine));
+    const other = stateAt(this.#runtime, entry.machine, otherSide >>> 0);
 
     if (entry.entering) {
       setStateContextSides(entry.context, other, current);

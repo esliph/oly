@@ -13,7 +13,7 @@ namespace oly::schema_typescript {
     constexpr std::string_view unavailableNames[] = {
       "arguments", "await", "debugger", "eval", "extends", "finally", "function", "implements", "import", "in", "instanceof",
       "interface", "let", "null", "package", "super", "typeof", "var", "with", "yield",
-      "actionType", "componentType", "eventType", "namespaceOf", "stateType", "tagType"};
+      "actionType", "componentType", "eventType", "machineType", "namespaceOf", "stateType", "tagType"};
 
     struct Constants {
       std::string lines;
@@ -110,9 +110,22 @@ namespace oly::schema_typescript {
         }
       }
 
-      for (const oly::schema::State& state : schema.states) {
-        if (state.namespaceName == namespaceName) {
-          addConstant(constants, "stateType", state.name, identityArguments(state));
+      for (const oly::schema::Machine& machine : schema.machines) {
+        if (machine.namespaceName != namespaceName) {
+          continue;
+        }
+
+        std::string stateNames;
+
+        for (const oly::schema::MachineState& state : machine.states) {
+          stateNames += (stateNames.empty() ? "" : ", ") + std::string("\"") + oly::schema::qualifiedName(machine.namespaceName, state.name) + "\"";
+        }
+
+        addConstant(constants, "machineType", machine.name, identityArguments(machine) + ", [" + stateNames + "]");
+
+        for (std::size_t index = 0; index < machine.states.size(); ++index) {
+          const oly::schema::MachineState& state = machine.states[index];
+          addConstant(constants, "stateType", state.name, "\"" + oly::schema::qualifiedName(machine.namespaceName, state.name) + "\", " + stableIdLiteral(state.stableId) + ", " + machine.name + ", " + std::to_string(index));
         }
       }
 
@@ -141,8 +154,12 @@ namespace oly::schema_typescript {
       checkName(schema, "action", action);
     }
 
-    for (const oly::schema::State& state : schema.states) {
-      checkName(schema, "state", state);
+    for (const oly::schema::Machine& machine : schema.machines) {
+      checkName(schema, "machine", machine);
+
+      for (const oly::schema::MachineState& state : machine.states) {
+        checkName(schema, "state", state);
+      }
     }
 
     std::vector<std::string> namespaceNames;

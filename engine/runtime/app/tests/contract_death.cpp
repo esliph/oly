@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "machines.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/handler.hpp"
 #include "oly/app/plugin.hpp"
@@ -21,6 +22,8 @@ namespace {
   using oly::app::Engine;
   using oly::app::HandlerContext;
   using oly::app::Res;
+  using oly::app::State;
+  using oly::app::StateRequest;
   using oly::app::SystemInfo;
   using oly::app::TaskContext;
   using oly::app::TaskHandle;
@@ -431,55 +434,109 @@ namespace {
     engine.schedule().cancel(TaskHandle{7, 0});
   }
 
-  void declareStateFromSystem(Res<EngineHandle> handle) {
-    handle->engine->declareState("late");
+  void declareMachineFromSystem(Res<EngineHandle> handle) {
+    handle->engine->declareMachine(machines::waves);
   }
 
-  void declareStateDuringFrame() {
+  void declareMachineDuringFrame() {
     oly::ecs::World world;
     Engine engine(world);
     world.insertResource(EngineHandle{&engine});
-    engine.addSystem<&declareStateFromSystem>(Update{}, "declarer");
+    engine.addSystem<&declareMachineFromSystem>(Update{}, "declarer");
 
     engine.frame(0.0);
     engine.frame(1.0 / 60);
   }
 
-  void declareStateTwice() {
+  void declareMachineTwice() {
     oly::ecs::World world;
     Engine engine(world);
 
-    engine.declareState("a");
-    engine.declareState("a");
-  }
-
-  void tooManyStates() {
-    oly::ecs::World world;
-    Engine engine(world);
-
-    for (uint32_t index = 0; index <= oly::app::MaxStates; ++index) {
-      engine.declareState("state" + std::to_string(index));
-    }
+    engine.declareMachine(machines::game);
+    engine.declareMachine(machines::game);
   }
 
   void requestStateOutOfRange() {
     oly::ecs::World world;
     Engine engine(world);
-    engine.declareState("a");
-    engine.declareState("b");
+    engine.declareMachine(machines::game);
 
-    engine.requestState(5);
+    engine.requestState(State{machines::game.id, 5});
+  }
+
+  void machineUndeclared() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareMachine(machines::game);
+
+    engine.requestState(machines::assault);
+  }
+
+  void requestGameA(StateRequest<machines::Game> request) {
+    request.request(machines::menu);
+  }
+
+  void requestGameB(StateRequest<machines::Game> request) {
+    request.request(machines::playing);
+  }
+
+  void stateRequestConflict() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareMachine(machines::game);
+    engine.addSystem<&requestGameA>(Update{}, "a");
+    engine.addSystem<&requestGameB>(Update{}, "b");
+
+    engine.frame(0.0);
+  }
+
+  void requestOtherMachineFromSystem(StateRequest<machines::Game> request) {
+    request.request(machines::assault);
+  }
+
+  void requestOtherMachine() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareMachine(machines::game);
+    engine.declareMachine(machines::waves);
+    engine.addSystem<&requestOtherMachineFromSystem>(Update{}, "requester");
+
+    engine.frame(0.0);
+    engine.frame(1.0 / 60);
+  }
+
+  void machineSecondParent() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareMachine(machines::game);
+    engine.declareMachine(machines::boss);
+    engine.declareMachine(machines::waves);
+    engine.bindSubMachine(machines::waves, machines::playing);
+    engine.bindSubMachine(machines::waves, machines::enraged);
+
+    engine.frame(0.0);
+  }
+
+  void machineCycle() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareMachine(machines::game);
+    engine.declareMachine(machines::waves);
+    engine.bindSubMachine(machines::game, machines::assault);
+    engine.bindSubMachine(machines::waves, machines::playing);
+
+    engine.frame(0.0);
   }
 
   void onEnterFromSystem(Res<EngineHandle> handle) {
-    handle->engine->onEnter(0, "late", [](oly::app::StateContext&) {});
+    handle->engine->onEnter(machines::menu, "late", [](oly::app::StateContext&) {});
   }
 
   void onEnterDuringFrame() {
     oly::ecs::World world;
     Engine engine(world);
     world.insertResource(EngineHandle{&engine});
-    engine.declareState("a");
+    engine.declareMachine(machines::game);
     engine.addSystem<&onEnterFromSystem>(Update{}, "registrar");
 
     engine.frame(0.0);
@@ -487,14 +544,14 @@ namespace {
   }
 
   void setSystemStatesFromSystem(Res<EngineHandle> handle, const SystemInfo& self) {
-    handle->engine->setSystemStates(self.id, {0});
+    handle->engine->setSystemStates(self.id, {machines::menu});
   }
 
   void systemStatesDuringFrame() {
     oly::ecs::World world;
     Engine engine(world);
     world.insertResource(EngineHandle{&engine});
-    engine.declareState("a");
+    engine.declareMachine(machines::game);
     engine.addSystem<&setSystemStatesFromSystem>(Update{}, "restrictor");
 
     engine.frame(0.0);
@@ -519,27 +576,26 @@ namespace {
   void systemStateMaskUndeclared() {
     oly::ecs::World world;
     Engine engine(world);
-    engine.declareState("a");
-    engine.declareState("b");
+    engine.declareMachine(machines::game);
     const auto system = engine.addSystem<&idle>(Update{}, "s").id();
 
-    engine.setSystemStateMask(system, 0b100);
+    engine.setSystemStateMask(system, machines::game, 0b1000);
   }
 
   void systemStatesUnknownSystem() {
     oly::ecs::World world;
     Engine engine(world);
-    engine.declareState("a");
+    engine.declareMachine(machines::game);
 
-    engine.setSystemStateMask(7, 0b1);
+    engine.setSystemStateMask(7, machines::game, 0b1);
   }
 
   void handlerStatesUnknownHandler() {
     oly::ecs::World world;
     Engine engine(world);
-    engine.declareState("a");
+    engine.declareMachine(machines::game);
 
-    engine.setHandlerStateMask(7, 0b1);
+    engine.setHandlerStateMask(7, machines::game, 0b1);
   }
 
   struct ProbePlugin : oly::app::Plugin {
@@ -616,13 +672,17 @@ int main(int argumentCount, char** arguments) {
     {"schedule_null_function", scheduleNullFunction, {"schedule", "null function"}},
     {"task_payload_wrong_type", taskPayloadWrongType, {"payload", "Other"}},
     {"cancel_slot_out_of_range", cancelSlotOutOfRange, {"cancel", "out of range"}},
-    {"declare_state_during_frame", declareStateDuringFrame, {"declareState", "during frame"}},
-    {"declare_state_twice", declareStateTwice, {"declareState", "already declared"}},
-    {"too_many_states", tooManyStates, {"declareState", "maximum"}},
+    {"declare_machine_during_frame", declareMachineDuringFrame, {"declareMachine", "during frame"}},
+    {"declare_machine_twice", declareMachineTwice, {"declareMachine", "already declared"}},
     {"request_state_out_of_range", requestStateOutOfRange, {"requestState", "out of range"}},
+    {"state_request_conflict", stateRequestConflict, {"frame: systems", "have no order", "resource", "StateRequest"}},
+    {"machine_undeclared", machineUndeclared, {"requestState", "machines::waves", "is not declared in this Engine"}},
+    {"request_other_machine", requestOtherMachine, {"request", "machines::assault", "machines::waves", "machines::game"}},
+    {"machine_second_parent", machineSecondParent, {"frame", "machines::waves", "is bound under two parents", "machines::game", "machines::boss"}},
+    {"machine_cycle", machineCycle, {"frame", "machines bound in a cycle", "machines::game", "machines::waves"}},
     {"on_enter_during_frame", onEnterDuringFrame, {"onEnter", "during frame"}},
     {"system_states_during_frame", systemStatesDuringFrame, {"setSystemStates", "during frame"}},
-    {"system_state_mask_undeclared", systemStateMaskUndeclared, {"setSystemStates", "undeclared"}},
+    {"system_state_mask_undeclared", systemStateMaskUndeclared, {"setSystemStates", "does not declare"}},
     {"system_states_unknown_system", systemStatesUnknownSystem, {"setSystemStates", "out of range"}},
     {"handler_states_unknown_handler", handlerStatesUnknownHandler, {"setHandlerStates", "out of range"}},
     {"persist_dead_entity", persistDeadEntity, {"remove", "StateScoped"}},

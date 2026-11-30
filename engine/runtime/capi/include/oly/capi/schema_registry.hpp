@@ -4,6 +4,7 @@
 #include <span>
 #include <string_view>
 
+#include "oly/app/machine.hpp"
 #include "oly/core/stable_id.hpp"
 #include "oly/ecs/component.hpp"
 #include "oly/input/action_map.hpp"
@@ -23,17 +24,12 @@ namespace oly::capi {
     oly::input::ActionKind kind;
   };
 
-  struct SchemaState {
-    std::string_view name;
-    oly::core::StableId stableId;
-  };
-
   // Defined by the game's generated code (or, in tests, by a hand-written registry).
   std::span<const oly::ecs::ComponentId> schemaComponentIds();
   // In schema order, which is the declaration (and dispatch) order of the events in the Engine.
   std::span<const SchemaEvent> schemaEvents();
   // In schema order; olyResolveAction gives each its per-process ActionId.
   std::span<const SchemaAction> schemaActions();
-  // In schema order; the index is the StateId in the Engine.
-  std::span<const SchemaState> schemaStates();
+  // Resolves every machine of the schema, so findMachine and findState know them.
+  std::span<const oly::app::Machine> schemaMachines();
 }

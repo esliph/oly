@@ -82,7 +82,7 @@ void spin(oly::app::Query<Rotation> rotations, const oly::app::StepInfo& step) {
 ```cpp
 oly::app::SystemId spinId = engine.addSystem<&spin>(oly::app::Update{}, "spin").id();
 
-engine.setSystemStates(spinId, {states::playing});
+engine.setSystemStates(spinId, {game::playing});
 engine.addSystem<&resumeOnPress>(oly::app::UpdateBefore{}, "resumeOnPress").whilePaused();
 ```
 
@@ -106,9 +106,9 @@ void countHits(oly::app::HandlerContext& context) {
 }
 
 world.insertResource(Game{});
-engine.addSystem<&steer>(oly::app::UpdateBefore{}, "steer").inStates({states::playing});
+engine.addSystem<&steer>(oly::app::UpdateBefore{}, "steer").inStates({game::playing});
 engine.on<Hit>("countHits", countHits, &world.resource<Game>());
-engine.requestState(states::playing);
+engine.requestState(game::playing);
 ```
 
 `OLY_SYSTEM`, `OLY_HANDLER` and `OLY_STATE_HOOK` are only needed when a client registers by name ([C++ systems, handlers and hooks](#c-systems-handlers-and-hooks)). A desktop game with no client can use plain functions, as above.
@@ -124,13 +124,13 @@ In the gameplay phases, a `whilePaused` system runs only in paused steps and the
 ### `Engine::setSystemStates`
 
 ```cpp
-void setSystemStates(SystemId system, std::initializer_list<StateId> states);
+void setSystemStates(SystemId system, std::initializer_list<State> states);
 ```
 
 Restricts the system to the given states ([States](states.md)), in every phase, including Render. An empty list removes the restriction. With no active state, a restricted system does not run. Cannot be called during `frame`.
 
 ```cpp
-engine.setSystemStates(spinId, {states::playing});
+engine.setSystemStates(spinId, {game::playing});
 ```
 
 ### `Engine::setSystemStateMask`
@@ -139,10 +139,10 @@ engine.setSystemStates(spinId, {states::playing});
 void setSystemStateMask(SystemId system, StateMask mask);
 ```
 
-The same restriction, with the states as a `StateMask`: bit `n` is the state with `StateId` `n`, and `0` removes the restriction. Stops with `OLY_ASSERT` (`setSystemStates: mask 0x<mask> with undeclared state (<n> states)`) when the mask sets a bit of a state that is not declared, and with `setSystemStates: state restriction during frame` during `frame`.
+The same restriction, with the states as a `StateMask`: bit `n` is the state with index `n` of one machine, and `0` removes the restriction. Stops with `OLY_ASSERT` (`setSystemStates: mask 0x<mask> with undeclared state (<n> states)`) when the mask sets a bit of a state that is not declared, and with `setSystemStates: state restriction during frame` during `frame`.
 
 ```cpp
-engine.setSystemStateMask(spinId, (oly::app::StateMask{1} << states::menu) | (oly::app::StateMask{1} << states::playing));
+engine.setSystemStateMask(spinId, (oly::app::StateMask{1} << game::menu.index) | (oly::app::StateMask{1} << game::playing.index));
 ```
 
 ## Phases, sets and constraints
@@ -219,7 +219,7 @@ A constraint across two phases must agree with the order of the phases; it adds 
 
 ### Engine controls as parameters
 
-`Res<StateRequest>` requests a state (`request(StateId)`, as `Engine::requestState`); `Res<PauseRequest>` pauses and resumes (`pause()`, `resume()`, `requested()`); `Res<const ActionMap>` reads the actions of the step. They resolve to the `Engine` that runs the system, so two `Engine`s on one `World` do not share them. `StepInfo` holds the clock, the state and the pause as they were at the start of the phase; `SystemInfo` holds the system's name and id.
+`StateRequest<M>` requests a state of the machine of type `M` (`request(State)`, as `Engine::requestState`); `Res<PauseRequest>` pauses and resumes (`pause()`, `resume()`, `requested()`); `Res<const ActionMap>` reads the actions of the step. They resolve to the `Engine` that runs the system, so two `Engine`s on one `World` do not share them. `StepInfo` holds the clock, the state and the pause as they were at the start of the phase; `SystemInfo` holds the system's name and id.
 
 ## C++ systems, handlers and hooks
 
@@ -241,7 +241,7 @@ Include the engine headers you use and the generated schema:
 #include "oly/app/system.hpp"         // OLY_SYSTEM, after system_descriptor.hpp
 #include "oly/app/task_context.hpp"   // TaskContext, payloads
 #include "oly/ecs/query.hpp"          // With, Without
-#include "schema.generated.hpp"       // your components, events, actions and states::
+#include "schema.generated.hpp"       // your components, events, actions, machines and states
 ```
 
 ## System parameters
@@ -301,7 +301,7 @@ State that a system keeps goes in a resource, read as `Res<T>` ([Resources](worl
 | input | `Res<const input::ActionMap>`: `button(game::shoot).held` ([Input](input.md)) |
 | time, state, pause | `const StepInfo&`: `fixedDeltaTime`, `time`, `interpolation`, `state`, `paused` |
 | schedule | `Tasks`: `after(seconds, function, payload)` ([Schedule](schedule.md)) |
-| request a state | `Res<StateRequest>`: `request(states::gameOver)` ([States](states.md)) |
+| request a state | `StateRequest<game::Game>`: `request(game::gameOver)` ([States](states.md)) |
 | pause, resume | `Res<PauseRequest>`: `pause()`, `resume()`, `requested()` |
 | where it runs | `const SystemInfo&` |
 

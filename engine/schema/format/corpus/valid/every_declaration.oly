@@ -11,5 +11,4 @@ event Hit { target: entity, damage: u8 }
 
 action aim: pointer
 action move: axis2d
-state menu
-state playing
+machine game { menu, playing }

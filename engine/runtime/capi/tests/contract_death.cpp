@@ -13,11 +13,13 @@
 #include "oly/capi/schema_registry.hpp"
 #include "oly/core/assert.hpp"
 #include "oly/ecs/component.hpp"
+#include "test_machines.hpp"
 
 namespace oly::app {
   void setUpGame(Engine& engine) {
     engine.declareAction(oly::input::buttonAction("jump").id);
     engine.declareAction(oly::input::axis2dAction("move").id);
+    engine.declareMachine(capiGame());
   }
 }
 
@@ -38,8 +40,9 @@ namespace oly::capi {
     return actions;
   }
 
-  std::span<const SchemaState> schemaStates() {
-    return {};
+  std::span<const oly::app::Machine> schemaMachines() {
+    static const oly::app::Machine machines[] = {capiGame()};
+    return machines;
   }
 }
 
@@ -132,13 +135,13 @@ namespace {
   void stateHookInvalidWhen() {
     OlyEngine* engine = olyEngineCreate(60.0, 5, 16);
 
-    olyEngineAddScriptStateHook(engine, 2, 0, "x");
+    olyEngineAddScriptStateHook(engine, 2, capiGame().id, 0, "x");
   }
 
   void requestStateOutOfRangeC() {
     OlyEngine* engine = olyEngineCreate(60.0, 5, 16);
 
-    olyEngineRequestState(engine, 9);
+    olyEngineRequestState(engine, capiGame().id, 9);
   }
 
   void setScriptInvokerNull() {

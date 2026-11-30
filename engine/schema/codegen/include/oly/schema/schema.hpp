@@ -67,8 +67,18 @@ namespace oly::schema {
     core::StableId stableId = core::NoStableId;
   };
 
-  struct State {
+  // A state of a machine: its qualified name is <namespace>::<name>.
+  struct MachineState {
     std::string name{};
+    SourceLocation location{};
+    core::StableId stableId = core::NoStableId;
+  };
+
+  // A machine and its states in order. Its scope tag is the type machineTypeName(name), with the qualified name
+  // <namespace>::<name>#scope.
+  struct Machine {
+    std::string name{};
+    std::vector<MachineState> states{};
     SourceLocation location{};
     std::string namespaceName{};
     core::StableId stableId = core::NoStableId;
@@ -81,14 +91,14 @@ namespace oly::schema {
   };
 
   // Each group in declaration order, which is its id order: the ComponentId order for `types`, the dispatch order for
-  // `events`, the ActionId for `actions` and the StateId for `states`. A merged schema lists the plugins' declarations
+  // `events`, and the declaration order for `actions` and `machines`. A merged schema lists the plugins' declarations
   // first, in install order, and `plugins` names the plugins whose files it merged, in that order.
   struct Schema {
     std::string fileName{};
     std::vector<Type> types{};
     std::vector<Type> events{};
     std::vector<Action> actions{};
-    std::vector<State> states{};
+    std::vector<Machine> machines{};
     std::vector<PluginInfo> plugins{};
   };
 
@@ -102,7 +112,10 @@ namespace oly::schema {
 
   inline constexpr std::string_view GameNamespace = "game";
 
-  inline constexpr std::size_t MaxStates = 32;
+  inline constexpr std::size_t MaxStatesPerMachine = 32;
+
+  // The name of the scope tag type of a machine: its name with the first letter upper-cased.
+  std::string machineTypeName(std::string_view machineName);
 
   // A syntax or validation error in a .oly file; what() is "<file>:<line>:<column>: <message>".
   class SchemaError : public std::runtime_error {
@@ -130,7 +143,7 @@ namespace oly::schema {
 
   // Parses each plugin file and the game's, then merges them: the plugins in the given order (the install order), then
   // the game. With no plugins the result equals parseSchema. Throws SchemaError at the
-  // first error of any file, when a plugin file declares an action or a state, when a plugin is named game, app or oly
+  // first error of any file, when a plugin is named game, app or oly
   // or twice, and when two qualified names share a stable id.
   Schema mergeSchemas(std::span<const PluginSource> plugins, std::string_view gameSource, std::string_view gameFileName);
 }

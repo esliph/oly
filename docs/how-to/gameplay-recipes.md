@@ -106,7 +106,7 @@ OLY_STATE_HOOK(startSpawner) {
 **Where you own the `Engine`** (native):
 
 ```cpp
-engine.onEnter(states::playing, "startSpawner", startSpawner);
+engine.onEnter(game::playing, "startSpawner", startSpawner);
 ```
 
 The task is created while `playing` is active, so it is cancelled when the round ends. No clean-up code.
@@ -144,7 +144,7 @@ OLY_STATE_HOOK(startWaves) {
 **Where you own the `Engine`** (native):
 
 ```cpp
-engine.onEnter(states::playing, "startWaves", startWaves);
+engine.onEnter(game::playing, "startWaves", startWaves);
 ```
 
 TypeScript: [Difficulty that ramps up](typescript/gameplay-recipes.md#difficulty-that-ramps-up).
@@ -480,7 +480,7 @@ component Round { endTime: f64 }
 constexpr double RoundSeconds = 60.0;
 
 void endRound(oly::app::TaskContext& context) {
-  context.requestState(states::gameOver);
+  context.requestState(game::gameOver);
 }
 
 OLY_STATE_HOOK(startClock) {
@@ -489,7 +489,7 @@ OLY_STATE_HOOK(startClock) {
 }
 
 void readClock(oly::app::Query<const Round> rounds, const oly::app::StepInfo& step) {
-  if (step.state != states::playing) {
+  if (step.state(game::game) != game::playing) {
     return;
   }
 
@@ -505,7 +505,7 @@ OLY_SYSTEM(readClock);
 **Where you own the `Engine`** (native):
 
 ```cpp
-engine.onEnter(states::playing, "startClock", startClock);
+engine.onEnter(game::playing, "startClock", startClock);
 engine.addSystem<&readClock>(oly::app::Render{}, "readClock");
 ```
 
@@ -582,11 +582,11 @@ OLY_SYSTEM(pauseOverlay);
 **Where you own the `Engine`** (native):
 
 ```cpp
-engine.addSystem<&pauseOnPress>(oly::app::UpdateBefore{}, "pauseOnPress").inStates({states::playing});
+engine.addSystem<&pauseOnPress>(oly::app::UpdateBefore{}, "pauseOnPress").inStates({game::playing});
 
-engine.addSystem<&resumeOnPress>(oly::app::UpdateBefore{}, "resumeOnPress").whilePaused().inStates({states::playing});
+engine.addSystem<&resumeOnPress>(oly::app::UpdateBefore{}, "resumeOnPress").whilePaused().inStates({game::playing});
 
-engine.onExit(states::playing, "resumeOnExit", resumeOnExit);
+engine.onExit(game::playing, "resumeOnExit", resumeOnExit);
 engine.addSystem<&pauseOverlay>(oly::app::Render{}, "pauseOverlay");
 ```
 
@@ -597,9 +597,9 @@ TypeScript: [Pause screen](typescript/gameplay-recipes.md#pause-screen).
 With states, restarting is only a state change. Everything the round created was scoped to `playing`:
 
 ```cpp
-void playAgain(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Res<oly::app::StateRequest> stateRequest) {
+void playAgain(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::StateRequest<game::Game> stateRequest) {
   if (actionMap->button(game::confirm).pressed) {
-    stateRequest->request(states::playing);
+    stateRequest.request(game::playing);
   }
 }
 
@@ -611,9 +611,9 @@ OLY_STATE_HOOK(startRound) {
   context.schedule().every(5.0, spawnWave);
 }
 
-void retry(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Res<oly::app::StateRequest> stateRequest) {
+void retry(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::StateRequest<game::Game> stateRequest) {
   if (actionMap->button(game::retry).pressed) {
-    stateRequest->request(states::playing);
+    stateRequest.request(game::playing);
   }
 }
 
@@ -623,9 +623,9 @@ OLY_SYSTEM(retry);
 **Where you own the `Engine`** (native):
 
 ```cpp
-engine.addSystem<&playAgain>(oly::app::UpdateBefore{}, "playAgain").inStates({states::gameOver});
-engine.onEnter(states::playing, "startRound", startRound);
-engine.addSystem<&retry>(oly::app::UpdateBefore{}, "retry").inStates({states::playing});
+engine.addSystem<&playAgain>(oly::app::UpdateBefore{}, "playAgain").inStates({game::gameOver});
+engine.onEnter(game::playing, "startRound", startRound);
+engine.addSystem<&retry>(oly::app::UpdateBefore{}, "retry").inStates({game::playing});
 ```
 
 To restart from inside `playing` (a "retry" key), request `playing` again. A request for the active state is a full change: `onExit`, scope clean-up, then `onEnter`.
@@ -642,17 +642,15 @@ tag Player
 component Health { value: i32 }
 component Score { kills: i32 }
 event PlayerDied { entity: entity }
-state menu
-state playing
-state gameOver
+machine game { menu, playing, gameOver }
 ```
 
 The bodies, reduced to the state logic:
 
 ```cpp
-void startOnConfirm(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Res<oly::app::StateRequest> stateRequest) {
+void startOnConfirm(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::StateRequest<game::Game> stateRequest) {
   if (actionMap->button(game::confirm).pressed) {
-    stateRequest->request(states::playing);
+    stateRequest.request(game::playing);
   }
 }
 
@@ -675,7 +673,7 @@ void resumeOnPress(oly::app::Res<const oly::input::ActionMap> actionMap, oly::ap
 OLY_SYSTEM(resumeOnPress);
 
 OLY_HANDLER(endRound, PlayerDied) {
-  context.requestState(states::gameOver);
+  context.requestState(game::gameOver);
 }
 
 OLY_STATE_HOOK(startRound) {
@@ -697,18 +695,18 @@ OLY_STATE_HOOK(resumeOnExit) {
 engine.actions().bind(game::confirm, oly::input::Key::Enter);
 engine.actions().bind(game::pause, oly::input::Key::Escape);
 
-engine.addSystem<&startOnConfirm>(oly::app::UpdateBefore{}, "startOnConfirm").inStates({states::menu, states::gameOver});
+engine.addSystem<&startOnConfirm>(oly::app::UpdateBefore{}, "startOnConfirm").inStates({game::menu, game::gameOver});
 
-engine.addSystem<&pauseOnPress>(oly::app::UpdateBefore{}, "pauseOnPress").inStates({states::playing});
+engine.addSystem<&pauseOnPress>(oly::app::UpdateBefore{}, "pauseOnPress").inStates({game::playing});
 
-engine.addSystem<&resumeOnPress>(oly::app::UpdateBefore{}, "resumeOnPress").whilePaused().inStates({states::playing});
+engine.addSystem<&resumeOnPress>(oly::app::UpdateBefore{}, "resumeOnPress").whilePaused().inStates({game::playing});
 
 engine.on<PlayerDied>("endRound", [](oly::app::HandlerContext& context) { endRound(context, context.events<PlayerDied>()); });
 
-engine.onEnter(states::playing, "startRound", startRound);
-engine.onExit(states::playing, "resumeOnExit", resumeOnExit);
+engine.onEnter(game::playing, "startRound", startRound);
+engine.onExit(game::playing, "resumeOnExit", resumeOnExit);
 
-engine.requestState(states::menu);
+engine.requestState(game::menu);
 ```
 
 Notice:
@@ -731,7 +729,7 @@ component Banner { number: u8 }
 ```cpp
 void showGo(oly::app::TaskContext& context) {
   std::get<1>(context.query<Banner>().single()).number = 0;
-  context.requestState(states::playing);
+  context.requestState(game::playing);
 }
 
 void showOne(oly::app::TaskContext& context) {
@@ -753,7 +751,7 @@ OLY_STATE_HOOK(startCountdown) {
 **Where you own the `Engine`** (native):
 
 ```cpp
-engine.onEnter(states::countdown, "startCountdown", startCountdown);
+engine.onEnter(game::countdown, "startCountdown", startCountdown);
 ```
 
 A task created inside another task runs from the next step on, so the chain cannot loop within one step.

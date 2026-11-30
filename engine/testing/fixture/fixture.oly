@@ -13,6 +13,5 @@ action move: axis2d
 action aim: pointer
 action togglePause: button
 
-state menu
-state playing
-state gameOver
+machine game { menu, playing, gameOver }
+machine boss { idle, enraged }

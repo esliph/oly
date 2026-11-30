@@ -44,8 +44,12 @@ namespace oly::schema {
       check(action.namespaceName, action.name);
     }
 
-    for (const State& state : schema.states) {
-      check(state.namespaceName, state.name);
+    for (const Machine& machine : schema.machines) {
+      check(machine.namespaceName, machine.name);
+
+      for (const MachineState& state : machine.states) {
+        check(machine.namespaceName, state.name);
+      }
     }
   }
 }

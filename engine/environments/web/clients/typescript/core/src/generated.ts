@@ -1,5 +1,5 @@
 import type { ComponentLayout } from "./layout.js";
-import type { ActionKind, ActionType, ComponentType, EventType, Fields, Namespace, SchemaType, State, TagType } from "./schema.js";
+import type { ActionKind, ActionType, ComponentType, EventType, Fields, Machine, Namespace, SchemaType, State, TagType } from "./schema.js";
 
 // Constructors for the code oly-schema generates (`*.generated.ts`); the boundary lint keeps hand-written code out.
 // They trust their input: oly-schema has validated the names and computed the layout and the stable id. Properties
@@ -51,16 +51,21 @@ export function actionType<const Name extends string, const Kind extends ActionK
   return Object.freeze({ kind: "action", actionKind: kind, name, stableId });
 }
 
-export function stateType<const Name extends string>(name: Name, stableId: bigint): State<Name> {
-  return Object.freeze({ kind: "state", name, stableId });
+export function machineType<const Name extends string>(name: Name, stableId: bigint, stateNames: readonly string[]): Machine<Name> {
+  return Object.freeze({ kind: "machine", name, stableId, stateNames: Object.freeze([...stateNames]) });
 }
 
-export function namespaceOf(name: string, entries: readonly (SchemaType | EventType | ActionType | State)[]): Namespace {
+export function stateType<const Name extends string>(name: Name, stableId: bigint, machine: Machine, index: number): State<Name> {
+  return Object.freeze({ kind: "state", name, stableId, machine, index });
+}
+
+export function namespaceOf(name: string, entries: readonly (SchemaType | EventType | ActionType | Machine | State)[]): Namespace {
   return Object.freeze({
     name,
     types: Object.freeze(entries.filter((entry): entry is SchemaType => entry.kind === "component" || entry.kind === "tag")),
     events: Object.freeze(entries.filter((entry): entry is EventType => entry.kind === "event")),
     actions: Object.freeze(entries.filter((entry): entry is ActionType => entry.kind === "action")),
+    machines: Object.freeze(entries.filter((entry): entry is Machine => entry.kind === "machine")),
     states: Object.freeze(entries.filter((entry): entry is State => entry.kind === "state")),
   });
 }

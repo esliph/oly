@@ -29,6 +29,16 @@ namespace oly::schema {
     return {};
   }
 
+  std::string machineTypeName(std::string_view machineName) {
+    std::string typeName(machineName);
+
+    if (!typeName.empty() && typeName.front() >= 'a' && typeName.front() <= 'z') {
+      typeName.front() = static_cast<char>(typeName.front() - 'a' + 'A');
+    }
+
+    return typeName;
+  }
+
   std::string_view actionKindName(ActionKind kind) {
     switch (kind) {
       case ActionKind::Button:

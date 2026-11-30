@@ -153,8 +153,26 @@ namespace oly::schema {
       return types;
     }
 
-    std::string emitStructsBlock(const std::string& cppNamespaceName, const std::vector<const Type*>& types) {
-      if (types.empty()) {
+    // The machines of one namespace, in schema order.
+    std::vector<const Machine*> machinesOf(const Schema& schema, std::string_view namespaceName) {
+      std::vector<const Machine*> machines;
+
+      for (const Machine& machine : schema.machines) {
+        if (machine.namespaceName == namespaceName) {
+          machines.push_back(&machine);
+        }
+      }
+
+      return machines;
+    }
+
+    // `::waves::Waves`: the scope tag type of a machine.
+    std::string cppMachineName(const Schema& schema, const Machine& machine) {
+      return "::" + cppNamespaceOf(schema, machine.namespaceName) + "::" + machineTypeName(machine.name);
+    }
+
+    std::string emitStructsBlock(const std::string& cppNamespaceName, const std::vector<const Type*>& types, const std::vector<const Machine*>& machines) {
+      if (types.empty() && machines.empty()) {
         return "";
       }
 
@@ -168,12 +186,20 @@ namespace oly::schema {
         structs += emitStruct(*type);
       }
 
+      for (const Machine* machine : machines) {
+        if (!structs.empty()) {
+          structs += "\n";
+        }
+
+        structs += "struct " + machineTypeName(machine->name) + " {};\n";
+      }
+
       return "namespace " + cppNamespaceName + " {\n" + indented(structs) + "}\n";
     }
 
     // Specializes Identity before the handles below, whose initializers instantiate templates that read it.
-    std::string emitIdentitiesBlock(const Schema& schema, const std::vector<const Type*>& types) {
-      if (types.empty()) {
+    std::string emitIdentitiesBlock(const Schema& schema, const std::vector<const Type*>& types, const std::vector<const Machine*>& machines) {
+      if (types.empty() && machines.empty()) {
         return "";
       }
 
@@ -187,7 +213,27 @@ namespace oly::schema {
         specializations += "template <>\nstruct Identity<" + cppFullName(schema, *type) + "> {\n  static constexpr std::string_view qualifiedName = \"" + qualifiedName(type->namespaceName, type->name) + "\";\n};\n";
       }
 
-      return "namespace oly::core {\n" + indented(specializations) + "}\n";
+      for (const Machine* machine : machines) {
+        if (!specializations.empty()) {
+          specializations += "\n";
+        }
+
+        specializations += "template <>\nstruct Identity<" + cppMachineName(schema, *machine) + "> {\n  static constexpr std::string_view qualifiedName = \"" + qualifiedName(machine->namespaceName, machine->name) + "#scope\";\n};\n";
+      }
+
+      std::string block = "namespace oly::core {\n" + indented(specializations) + "}\n";
+
+      for (const Machine* machine : machines) {
+        std::string stateNames;
+
+        for (const MachineState& state : machine->states) {
+          stateNames += std::string(stateNames.empty() ? "" : ", ") + "\"" + qualifiedName(machine->namespaceName, state.name) + "\"";
+        }
+
+        block += "\nnamespace oly::app {\n  template <>\n  struct MachineDefinition<" + cppMachineName(schema, *machine) + "> {\n    static constexpr std::string_view qualifiedName = \"" + qualifiedName(machine->namespaceName, machine->name) + "\";\n    static constexpr std::array<std::string_view, " + std::to_string(machine->states.size()) + "> states = {" + stateNames + "};\n  };\n}\n";
+      }
+
+      return block;
     }
 
     std::string joinBlocks(const std::vector<std::string>& blocks) {
@@ -223,23 +269,23 @@ namespace oly::schema {
       return handles;
     }
 
-    std::string emitStates(const std::vector<State>& states) {
-      if (states.empty()) {
-        return "";
-      }
-
+    // The machine and its states are handles resolved when the program starts.
+    std::string emitMachines(const std::vector<const Machine*>& machines) {
       std::string handles;
 
-      for (std::size_t index = 0; index < states.size(); ++index) {
-        handles += "  inline constexpr oly::app::StateId " + states[index].name + "{" + std::to_string(index) + "};\n";
+      for (const Machine* machine : machines) {
+        handles += "inline const oly::app::Machine " + machine->name + " = oly::app::machineOf<" + machineTypeName(machine->name) + ">();\n";
+
+        for (std::size_t index = 0; index < machine->states.size(); ++index) {
+          handles += "inline const oly::app::State " + machine->states[index].name + "{" + machine->name + ".id, " + std::to_string(index) + "};\n";
+        }
       }
 
-      return "namespace states {\n" + handles + "}\n";
+      return handles;
     }
 
-    // Flat states stay positions in the game's header until plugins declare them (Task 7).
     std::string emitHandlesBlock(const Schema& schema) {
-      const std::string handles = joinBlocks({emitActions(schema.actions, GameNamespace), emitStates(schema.states)});
+      const std::string handles = emitActions(schema.actions, GameNamespace) + emitMachines(machinesOf(schema, GameNamespace));
 
       if (handles.empty()) {
         return "";
@@ -274,11 +320,21 @@ namespace oly::schema {
     std::string emitComponentIdsRegistry(const Schema& schema) {
       constexpr std::string_view signature = "std::span<const oly::ecs::ComponentId> schemaComponentIds()";
 
-      if (schema.types.empty()) {
+      if (schema.types.empty() && schema.machines.empty()) {
         return emptyRegistryFunction(signature);
       }
 
-      const std::string ids = joinEntries(schema.types, [&schema](const Type& type) { return "      oly::ecs::componentId<" + cppFullName(schema, type) + ">()"; });
+      std::vector<std::string> names;
+
+      for (const Type& type : schema.types) {
+        names.push_back(cppFullName(schema, type));
+      }
+
+      for (const Machine& machine : schema.machines) {
+        names.push_back(cppMachineName(schema, machine));
+      }
+
+      const std::string ids = joinEntries(names, [](const std::string& name) { return "      oly::ecs::componentId<" + name + ">()"; });
 
       return "  " + std::string(signature) + " {\n    static const oly::ecs::ComponentId ids[] = {\n" + ids + "};\n    return ids;\n  }\n";
     }
@@ -311,16 +367,16 @@ namespace oly::schema {
       return tableRegistryFunction(signature, "SchemaAction", "actions", entries);
     }
 
-    std::string emitStatesRegistry(const Schema& schema) {
-      constexpr std::string_view signature = "std::span<const SchemaState> schemaStates()";
+    std::string emitMachinesRegistry(const Schema& schema) {
+      constexpr std::string_view signature = "std::span<const oly::app::Machine> schemaMachines()";
 
-      if (schema.states.empty()) {
+      if (schema.machines.empty()) {
         return emptyRegistryFunction(signature);
       }
 
-      const std::string entries = joinEntries(schema.states, [](const State& state) { return "      {\"" + state.name + "\", " + stableIdLiteral(state.stableId) + "}"; });
+      const std::string entries = joinEntries(schema.machines, [&schema](const Machine& machine) { return "      oly::app::machineOf<" + cppMachineName(schema, machine) + ">()"; });
 
-      return tableRegistryFunction(signature, "SchemaState", "states", entries);
+      return "  " + std::string(signature) + " {\n    static const oly::app::Machine machines[] = {\n" + entries + ",\n    };\n    return machines;\n  }\n";
     }
   }
 
@@ -332,11 +388,11 @@ namespace oly::schema {
     }
 
     const std::string inputInclude = schema.actions.empty() ? "" : "#include \"oly/input/action_map.hpp\"\n";
-    const std::string stateInclude = schema.states.empty() ? "" : "#include \"oly/app/state.hpp\"\n";
+    const std::string machineInclude = schema.machines.empty() ? "" : "#include <array>\n#include \"oly/app/machine.hpp\"\n";
     const std::vector<const Type*> gameTypes = typesOf(schema, GameNamespace);
-    const std::string blocks = joinBlocks({emitStructsBlock(std::string(GameNamespace), gameTypes), emitIdentitiesBlock(schema, gameTypes), emitHandlesBlock(schema)});
+    const std::string blocks = joinBlocks({emitStructsBlock(std::string(GameNamespace), gameTypes, machinesOf(schema, GameNamespace)), emitIdentitiesBlock(schema, gameTypes, machinesOf(schema, GameNamespace)), emitHandlesBlock(schema)});
 
-    return headerPrologue() + inputInclude + stateInclude + pluginIncludes + (blocks.empty() ? "" : "\n") + blocks;
+    return headerPrologue() + inputInclude + machineInclude + pluginIncludes + (blocks.empty() ? "" : "\n") + blocks;
   }
 
   // The header of the last plugin of the schema: the plugin whose file the command line named last.
@@ -347,10 +403,11 @@ namespace oly::schema {
 
     const PluginInfo& plugin = schema.plugins.back();
     const std::vector<const Type*> types = typesOf(schema, plugin.name);
-    const std::string handles = emitActions(schema.actions, plugin.name);
-    const std::string inputInclude = handles.empty() ? "" : "#include \"oly/input/action_map.hpp\"\n";
+    const std::vector<const Machine*> machines = machinesOf(schema, plugin.name);
+    const std::string handles = emitActions(schema.actions, plugin.name) + emitMachines(machines);
+    const std::string inputInclude = std::string(emitActions(schema.actions, plugin.name).empty() ? "" : "#include \"oly/input/action_map.hpp\"\n") + (machines.empty() ? "" : "#include <array>\n#include \"oly/app/machine.hpp\"\n");
     const std::string handlesBlock = handles.empty() ? "" : "namespace " + cppNamespace(plugin) + " {\n" + indented(handles) + "}\n";
-    const std::string blocks = joinBlocks({emitStructsBlock(cppNamespace(plugin), types), emitIdentitiesBlock(schema, types), handlesBlock});
+    const std::string blocks = joinBlocks({emitStructsBlock(cppNamespace(plugin), types, machines), emitIdentitiesBlock(schema, types, machines), handlesBlock});
 
     return headerPrologue() + inputInclude + (blocks.empty() ? "" : "\n") + blocks;
   }
@@ -366,8 +423,8 @@ namespace oly::schema {
       declarations += "    engine.declareAction(::" + cppNamespaceOf(schema, action.namespaceName) + "::" + action.name + ".id);\n";
     }
 
-    for (const State& state : schema.states) {
-      declarations += "    engine.declareState(\"" + state.name + "\");\n";
+    for (const Machine& machine : schema.machines) {
+      declarations += "    engine.declareMachine(::" + cppNamespaceOf(schema, machine.namespaceName) + "::" + machine.name + ");\n";
     }
 
     const bool declaresAnything = !declarations.empty();
@@ -381,7 +438,7 @@ namespace oly::schema {
            "namespace oly::app {\n"
            "  void declareSchema("
       + std::string(declaresAnything ? "" : "[[maybe_unused]] ") + "Engine& engine) {\n"
-                                                                   "    OLY_ASSERT(engine.eventTypeCount() == 0 && engine.actions().actionCount() == 0 && engine.stateCount() == 0, \"declareSchema: the Engine already declares events, actions or states\");\n"
+                                                                   "    OLY_ASSERT(engine.eventTypeCount() == 0 && engine.actions().actionCount() == 0 && engine.machineCount() == 0, \"declareSchema: the Engine already declares events, actions or machines\");\n"
       + (declaresAnything ? "\n" : "") + declarations + "  }\n}\n";
   }
 
@@ -391,7 +448,7 @@ namespace oly::schema {
            "#include \"schema.generated.hpp\"\n"
            "\n"
            "namespace oly::capi {\n"
-      + emitComponentIdsRegistry(schema) + "\n" + emitEventsRegistry(schema) + "\n" + emitActionsRegistry(schema) + "\n" + emitStatesRegistry(schema) + "}\n";
+      + emitComponentIdsRegistry(schema) + "\n" + emitEventsRegistry(schema) + "\n" + emitActionsRegistry(schema) + "\n" + emitMachinesRegistry(schema) + "}\n";
   }
 
   std::vector<EmittedFile> emitCpp(const Schema& schema, const std::filesystem::path& target) {

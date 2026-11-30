@@ -390,7 +390,7 @@ engine.onEnter(playing, "startClock", (context) => {
 });
 
 engine.addSystem(Phase.Render, "drawClock", (context) => {
-  if (context.state !== playing) {
+  if (context.state(game) !== playing) {
     return;
   }
 
@@ -489,9 +489,7 @@ tag Player
 component Health { value: i32 }
 component Score { kills: i32 }
 event PlayerDied { entity: entity }
-state menu
-state playing
-state gameOver
+machine game { menu, playing, gameOver }
 ```
 
 The registrations, reduced to the state logic:

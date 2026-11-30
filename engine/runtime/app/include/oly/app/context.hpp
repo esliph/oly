@@ -27,15 +27,15 @@ namespace oly::app {
         world_(&world) {}
 
     EventTypeId eventTypeOf(EventKey key) const noexcept;
-    // True when a state is active: what the context creates is born scoped.
+    // True while the scope machine is active: what the context creates is born scoped.
     bool spawnsScoped() const noexcept;
 
    public:
     float fixedDeltaTime() const noexcept;
     double time() const noexcept;
 
-    void requestState(StateId state);
-    StateId state() const noexcept;
+    void requestState(State state);
+    State state(Machine machine) const;
 
     void pause() noexcept;
     void resume() noexcept;

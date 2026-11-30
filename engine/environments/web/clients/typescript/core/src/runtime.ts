@@ -2,7 +2,7 @@ import { Bridge } from "./bridge.js";
 import { Engine, invokeScript, type EngineConfig } from "./engine.js";
 import { ContractError, SchemaMismatchError } from "./errors.js";
 import type { OlyModule, OlyModuleFactory } from "./module.js";
-import type { ActionKind, ActionType, EventType, Namespace, SchemaType, State } from "./schema.js";
+import type { ActionKind, ActionType, EventType, Machine, Namespace, SchemaType, State } from "./schema.js";
 import { World } from "./world.js";
 
 interface RuntimeInternals {
@@ -11,8 +11,8 @@ interface RuntimeInternals {
   componentIdOf(runtime: Runtime, type: SchemaType): number;
   eventIndexOf(runtime: Runtime, type: EventType): number;
   actionIndexOf(runtime: Runtime, action: ActionType): number;
-  stateIndexOf(runtime: Runtime, state: State): number;
-  stateAt(runtime: Runtime, index: number): State | null;
+  machineIdOf(runtime: Runtime, machine: Machine): number;
+  stateAt(runtime: Runtime, machineId: number, index: number): State | null;
 }
 
 let runtimeInternals!: RuntimeInternals;
@@ -25,7 +25,7 @@ export interface Resolved {
   readonly componentIds: Map<SchemaType, number>;
   readonly eventIndexes: Map<EventType, number>;
   readonly actionIds: Map<ActionType, number>;
-  readonly stateIds: Map<State, number>;
+  readonly machineIds: Map<Machine, number>;
   readonly valueCapacity: number;
 }
 
@@ -42,8 +42,10 @@ function resolveNamespaces(module: OlyModule, namespaces: readonly Namespace[]):
   const componentIds = new Map<SchemaType, number>();
   const eventIndexes = new Map<EventType, number>();
   const actionIds = new Map<ActionType, number>();
-  const stateIds = new Map<State, number>();
+  const machineIds = new Map<Machine, number>();
   const problems: string[] = [];
+  // A state resolves with the id of its machine, which the module writes here.
+  const machineScratch = module._malloc(4);
   let valueCapacity = 8;
 
   for (const namespace of namespaces) {
@@ -107,20 +109,44 @@ function resolveNamespaces(module: OlyModule, namespaces: readonly Namespace[]):
       actionIds.set(action, actionId);
     }
 
-    for (const state of namespace.states) {
-      const stateId = resolveWith((low, high) => module._olyResolveState(low, high), state.stableId);
+    for (const machine of namespace.machines) {
+      const machineId = resolveWith((low, high) => module._olyResolveMachine(low, high), machine.stableId);
 
-      if (stateId === null) {
+      if (machineId === null) {
+        problems.push(`machine=${machine.name}: the module declares no such machine`);
+
+        continue;
+      }
+
+      const stateCount = module._olyMachineStateCount(machineId);
+
+      if (stateCount !== machine.stateNames.length) {
+        problems.push(`machine=${machine.name}: ${stateCount} states in WASM, ${machine.stateNames.length} in TS`);
+      }
+
+      machineIds.set(machine, machineId);
+    }
+
+    for (const state of namespace.states) {
+      const index = resolveWith((low, high) => module._olyResolveState(low, high, machineScratch), state.stableId);
+
+      if (index === null) {
         problems.push(`state=${state.name}: the module declares no such state`);
 
         continue;
       }
 
-      stateIds.set(state, stateId);
+      const machineId = new DataView(module.HEAPU8.buffer).getUint32(machineScratch, true);
+
+      if (machineId !== machineIds.get(state.machine) || index !== state.index) {
+        problems.push(`state=${state.name}: index ${index} of machine id ${machineId} in WASM, index ${state.index} of machine ${state.machine.name} in TS`);
+      }
     }
   }
 
-  return { resolved: { componentIds, eventIndexes, actionIds, stateIds, valueCapacity }, problems };
+  module._free(machineScratch);
+
+  return { resolved: { componentIds, eventIndexes, actionIds, machineIds, valueCapacity }, problems };
 }
 
 export class Runtime {
@@ -129,7 +155,7 @@ export class Runtime {
   readonly #module: OlyModule;
   readonly #bridge: Bridge;
   readonly #resolved: Resolved;
-  readonly #statesById = new Map<number, State>();
+  readonly #statesByMachine = new Map<number, State[]>();
   readonly #engines = new Map<number, Engine>();
 
   static {
@@ -164,16 +190,16 @@ export class Runtime {
 
         return actionId;
       },
-      stateIndexOf: (runtime, state) => {
-        const stateId = runtime.#resolved.stateIds.get(state);
+      machineIdOf: (runtime, machine) => {
+        const machineId = runtime.#resolved.machineIds.get(machine);
 
-        if (stateId === undefined) {
-          throw new ContractError(`state=${state.name}: state does not belong to this runtime`);
+        if (machineId === undefined) {
+          throw new ContractError(`machine=${machine.name}: machine does not belong to this runtime`);
         }
 
-        return stateId;
+        return machineId;
       },
-      stateAt: (runtime, index) => runtime.#statesById.get(index) ?? null,
+      stateAt: (runtime, machineId, index) => runtime.#statesByMachine.get(machineId)?.[index] ?? null,
     };
   }
 
@@ -183,8 +209,18 @@ export class Runtime {
     this.#resolved = resolved;
     this.#bridge = new Bridge(module, resolved.valueCapacity);
 
-    for (const [state, stateId] of resolved.stateIds) {
-      this.#statesById.set(stateId, state);
+    for (const namespace of namespaces) {
+      for (const state of namespace.states) {
+        const machineId = resolved.machineIds.get(state.machine);
+
+        if (machineId === undefined) {
+          continue;
+        }
+
+        const states = this.#statesByMachine.get(machineId) ?? [];
+        states[state.index] = state;
+        this.#statesByMachine.set(machineId, states);
+      }
     }
 
     module.olyInvokeScript = (engineHandle, kind, id, events, eventCount) => {
@@ -249,13 +285,13 @@ export function actionIndexOf(runtime: Runtime, action: ActionType): number {
   return runtimeInternals.actionIndexOf(runtime, action);
 }
 
-export function stateIndexOf(runtime: Runtime, state: State): number {
-  return runtimeInternals.stateIndexOf(runtime, state);
+export function machineIdOf(runtime: Runtime, machine: Machine): number {
+  return runtimeInternals.machineIdOf(runtime, machine);
 }
 
 /** `null` for the empty state (0xFFFFFFFF), which no schema declares, and for a state of a namespace not imported. */
-export function stateAt(runtime: Runtime, index: number): State | null {
-  return runtimeInternals.stateAt(runtime, index);
+export function stateAt(runtime: Runtime, machineId: number, index: number): State | null {
+  return runtimeInternals.stateAt(runtime, machineId, index);
 }
 
 /**

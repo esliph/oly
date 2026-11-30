@@ -101,13 +101,13 @@ namespace {
     oly::app::detail::EngineControls controls{};
     std::vector<std::string> errors;
     oly::ecs::CommandBuffer commands = world.commands();
-    StepInfo step{2.5, 0.01f, 0.0f, oly::app::NoState, false};
+    StepInfo step{2.5, 0.01f, 0.0f, false, nullptr};
     SystemInfo system{0, "sample", 0, oly::app::ScheduleKind::FixedStep};
     oly::app::detail::SystemSlots slots{};
 
     template <auto Function>
     void resolve(std::string_view name) {
-      oly::app::detail::ResolveContext context{world, controls, queues, engine.schedule(), name, errors};
+      oly::app::detail::ResolveContext context{world, controls, queues, engine.schedule(), engine, name, errors};
       oly::app::systemDescriptor<Function>().resolve(context, slots);
     }
 

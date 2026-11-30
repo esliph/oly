@@ -56,6 +56,12 @@ namespace oly::app {
       bool declared; // false while the phase is only named by a constraint or a system
     };
 
+    // The machine must be active in one of the states of the mask.
+    struct StateCondition {
+      MachineId machine;
+      StateMask mask;
+    };
+
     struct SystemEntry {
       std::string name;
       SystemId id;
@@ -65,7 +71,7 @@ namespace oly::app {
       SystemInfo info; // filled when registration closes, once the names stop moving
       std::vector<ScheduleKey> sets;
       bool whilePaused;
-      StateMask states;
+      std::vector<StateCondition> conditions;
     };
 
     struct HandlerEntry {
@@ -73,7 +79,7 @@ namespace oly::app {
       void* userData;
       std::string name;
       HandlerId id;
-      StateMask states;
+      std::vector<StateCondition> conditions;
     };
 
     ecs::World& world_;
@@ -98,7 +104,6 @@ namespace oly::app {
 
     input::ActionMap actions_;
     Scheduler scheduler_{*this};
-    StateRequest stateRequest_{*this};
     PauseRequest pauseRequest_;
     detail::EngineControls controls_{}; // the Engine's own resources, looked up before the World's
 
@@ -109,16 +114,25 @@ namespace oly::app {
       StateHookId id;
     };
 
-    struct StateEntry {
-      std::string name;
-      std::vector<StateHookEntry> enterHooks;
-      std::vector<StateHookEntry> exitHooks;
+    // Hooks are by state index of the machine; children by the state index of the parent they are bound under.
+    struct MachineEntry {
+      bool declared = false;
+      uint32_t stateCount = 0;
+      std::vector<std::vector<StateHookEntry>> enterHooks;
+      std::vector<std::vector<StateHookEntry>> exitHooks;
+      std::vector<State> bindings; // (parent machine, state) this machine is bound under, in call order
+      std::vector<std::vector<MachineId>> children; // [state index of this machine]
+      bool root = true; // set when registration closes
     };
 
-    std::vector<StateEntry> states_; // [StateId]
+    std::vector<MachineEntry> machines_; // [MachineId]
+    std::vector<MachineId> declaredMachines_; // declaration order
+    std::vector<MachineId> machineOrder_; // tree order, a parent before its children, built when registration closes
+    std::vector<uint32_t> requestedStates_; // [MachineId]: NoStateIndex when none
+    std::vector<uint32_t> appliedRequests_; // [MachineId]: the requests taken at stage 5
+    detail::MachineStates machineStates_;
+    MachineId scopeMachine_ = 0; // the first declared root machine: the implicit scope follows it until scope is explicit
     StateHookId stateHookCount_ = 0;
-    StateId state_ = NoState;
-    StateId requestedState_ = NoState;
     ecs::QueryById* scopedQuery_ = nullptr; // created on the first cleanup: creating it in the constructor would change the World's query count
     std::vector<ecs::Entity> scopedEntities_;
 
@@ -277,31 +291,36 @@ namespace oly::app {
       return actions_;
     }
 
-    // Flat states: declaration order gives the StateId (dense, at most MaxStates). Cannot be called during
-    // frame, repeat a name or exceed the maximum (OLY_ASSERT).
-    StateId declareState(std::string_view name);
-    uint32_t stateCount() const noexcept {
-      return static_cast<uint32_t>(states_.size());
+    // The Engine uses the machines it declares: requesting, reading or conditioning on one it did not declare is an OLY_ASSERT.
+    // Cannot be called during frame, and a machine is declared once.
+    void declareMachine(Machine machine);
+    uint32_t machineCount() const noexcept {
+      return static_cast<uint32_t>(declaredMachines_.size());
     }
+    // The child exists only while the parent machine is in parentState. A machine may be bound under several states of one
+    // parent; a second parent or a cycle stops the first frame.
+    void bindSubMachine(Machine child, State parentState);
     // Valid inside and outside frame; the last request before stage 5 wins and the change happens there, paused or not.
     // A request made in a state hook takes effect in the next step.
-    void requestState(StateId state);
-    // NoState until the first change. Only changes in stage 5.
-    StateId state() const noexcept {
-      return state_;
+    void requestState(State state);
+    // index NoStateIndex while the machine is not active. Only changes in stage 5.
+    State state(Machine machine) const;
+    // Whether what a context creates is born scoped: the implicit scope follows the first declared root machine.
+    bool spawnsScoped() const noexcept {
+      return scopeMachine_ != 0 && machineStates_.current[scopeMachine_] != NoStateIndex;
     }
     // On a change, the onExit hooks of the leaving state run, then the scope cleanup and the onEnter hooks of the entering one, each group in
     // registration order. A hook may emit events, schedule tasks and make direct structural changes, but not
     // register anything. Hooks cannot be registered during frame (OLY_ASSERT). StateHookId counts enter and exit together.
-    StateHookId onEnter(StateId state, std::string_view name, StateHookFunction function, void* userData = nullptr);
-    StateHookId onExit(StateId state, std::string_view name, StateHookFunction function, void* userData = nullptr);
+    StateHookId onEnter(State state, std::string_view name, StateHookFunction function, void* userData = nullptr);
+    StateHookId onExit(State state, std::string_view name, StateHookFunction function, void* userData = nullptr);
     // Restricts the system or handler to the given states, in all phases, including render; an empty list or mask
     // removes the restriction. With no active state, restricted ones do not run. These cannot be called during frame
     // (OLY_ASSERT).
-    void setSystemStates(SystemId system, std::initializer_list<StateId> states);
-    void setSystemStateMask(SystemId system, StateMask mask);
-    void setHandlerStates(HandlerId handler, std::initializer_list<StateId> states);
-    void setHandlerStateMask(HandlerId handler, StateMask mask);
+    void setSystemStates(SystemId system, std::initializer_list<State> states);
+    void setSystemStateMask(SystemId system, Machine machine, StateMask mask);
+    void setHandlerStates(HandlerId handler, std::initializer_list<State> states);
+    void setHandlerStateMask(HandlerId handler, Machine machine, StateMask mask);
 
     // Valid inside and outside frame; tasks survive exception recovery.
     Scheduler& schedule() noexcept {
@@ -383,15 +402,29 @@ namespace oly::app {
     void dispatchEvents();
     void runDueSchedule();
 
-    void checkState(const char* operation, StateId state) const;
-    void checkStateMask(const char* operation, StateMask mask) const;
-    StateMask maskOf(const char* operation, std::initializer_list<StateId> states) const;
-    StateHookId addStateHook(const char* operation, bool entering, StateId state, std::string_view name, StateHookFunction function, void* userData);
-    void runStateHooks(const std::vector<StateHookEntry>& hooks, StateId from, StateId to, bool entering);
+    void checkMachine(const char* operation, Machine machine) const;
+    void checkState(const char* operation, State state) const;
+    void checkStateMask(const char* operation, Machine machine, StateMask mask) const;
+    std::vector<StateCondition> conditionsOf(const char* operation, std::initializer_list<State> states) const;
+    void setCondition(std::vector<StateCondition>& conditions, Machine machine, StateMask mask);
+    StateHookId addStateHook(const char* operation, bool entering, State state, std::string_view name, StateHookFunction function, void* userData);
+    void runStateHooks(const std::vector<StateHookEntry>& hooks, State from, State to, bool entering);
     void clearStateScope();
+    void buildMachineTree(std::vector<std::string>& errors);
+    void enterMachine(MachineId machine, uint32_t to, uint32_t from);
+    void stopMachine(MachineId machine);
+    void transitionMachine(MachineId machine, uint32_t to);
 
-    bool runsInState(StateMask states) const noexcept {
-      return states == 0 || (state_ != NoState && ((states >> state_) & 1u) != 0);
+    bool runsIn(const std::vector<StateCondition>& conditions) const noexcept {
+      for (const StateCondition& condition : conditions) {
+        const uint32_t current = machineStates_.current[condition.machine];
+
+        if (current == NoStateIndex || ((condition.mask >> current) & 1u) == 0) {
+          return false;
+        }
+      }
+
+      return true;
     }
 
     // Stages of the fixed step defined in the spec (2026-11-09-game-engine-design.md §4.3).

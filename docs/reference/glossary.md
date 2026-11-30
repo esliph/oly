@@ -19,7 +19,7 @@ The same verb stands for the same concept in C++, in the C API and in TS.
 | system set: a tag that groups systems so a constraint names them together | `Engine::set<S>()`, `SystemBuilder::inSet<S>()` | — | — |
 | constraint: one `before`/`after` that orders two phases, sets, functions or systems; the rest runs in name order | `PhaseBuilder`, `SetBuilder`, `SystemBuilder::before/after`, `Engine::orderSystems` | — | — |
 | `StepInfo`, `SystemInfo`: the clock, state and pause at the start of the phase, and the system's name and id | `StepInfo`, `SystemInfo` (system parameters) | — | — |
-| engine controls: the request to change state or to pause, and the actions, as the system's own `Engine` sees them | `Res<StateRequest>`, `Res<PauseRequest>`, `Res<const ActionMap>` | — | — |
+| engine controls: the request to change state or to pause, and the actions, as the system's own `Engine` sees them | `StateRequest<M>`, `Res<PauseRequest>`, `Res<const ActionMap>` | — | — |
 | system runs while paused | `Engine::setWhilePaused` | `olyEngineSetWhilePaused` | `SystemRegistration.whilePaused()` |
 | deferred structural change (inside a system) | `Commands::spawn/destroy/add/remove` | `olySystemSpawn/Destroy/Add/Remove` | `context.spawn/destroy/add/remove` |
 | observer: run code when an entity gains (**on add**) or loses (**on remove**) a component | `World::onAdd<T>`, `onRemove<T>`, `observeById(kind, componentId, ...)`, `removeObserver`; `ObserverContext` | — | — |
@@ -36,7 +36,7 @@ The same verb stands for the same concept in C++, in the C API and in TS.
 | handler by name | `OLY_HANDLER(name, EventType)` | `olyEngineAddNativeHandler` | `addNativeHandler` |
 | schedule task (game clock) | `Scheduler::after/every` (`engine.schedule()`, `context.schedule()`) | `olyEngineScheduleScriptTask` | `schedule.after/every` |
 | cancel / query task | `Scheduler::cancel/isPending` | `olyEngineCancelTask`, `olyEngineIsTaskPending` | `schedule.cancel/isPending` |
-| declare state (order = StateId) | `Engine::declareState(name)` | (schema states, when the `OlyEngine` is created) | `state name` in the `.oly` schema |
+| declare a machine and its states (order = index in the machine) | `Engine::declareMachine(machine)` | (schema machines, when the `OlyEngine` is created) | `machine name { a, b }` in the `.oly` schema |
 | request / read state | `Engine::requestState`, `state`; `EngineContext::requestState/state` | `olyEngineRequestState`, `olyEngineState` | `engine.requestState`, `engine.state`, `context.requestState/state` |
 | state hook | `Engine::onEnter/onExit(state, name, function)`, `OLY_STATE_HOOK(name)` (by name) | `olyEngineAddNativeStateHook` (by name), `olyEngineAddScriptStateHook` | `onEnter`, `onExit`, `addNativeOnEnter/addNativeOnExit` |
 | call script code | — (C++ code is called directly) | `olyEngineSetScriptInvoker` (per engine, dispatch by `kind`) | installed by `Runtime.createEngine` |

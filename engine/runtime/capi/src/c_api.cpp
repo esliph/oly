@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "handles.hpp"
+#include "oly/app/machine.hpp"
 #include "oly/capi/schema_registry.hpp"
 #include "oly/capi/world.hpp"
 #include "oly/core/assert.hpp"
@@ -99,8 +100,31 @@ uint32_t olyResolveAction(uint32_t stableIdLow, uint32_t stableIdHigh) {
   return OLY_UNRESOLVED;
 }
 
-uint32_t olyResolveState(uint32_t stableIdLow, uint32_t stableIdHigh) {
-  return oly::capi::indexOfStableId(oly::capi::schemaStates(), oly::capi::stableIdOf(stableIdLow, stableIdHigh));
+uint32_t olyResolveMachine(uint32_t stableIdLow, uint32_t stableIdHigh) {
+  // A machine registers on its first machineOf<M>(), so every one is registered before the lookup.
+  static_cast<void>(oly::capi::schemaMachines());
+
+  const std::optional<oly::app::Machine> found = oly::app::findMachine(oly::capi::stableIdOf(stableIdLow, stableIdHigh));
+
+  return found.has_value() ? found->id : OLY_UNRESOLVED;
+}
+
+uint32_t olyResolveState(uint32_t stableIdLow, uint32_t stableIdHigh, uint32_t* machineOut) {
+  static_cast<void>(oly::capi::schemaMachines());
+
+  const std::optional<oly::app::State> found = oly::app::findState(oly::capi::stableIdOf(stableIdLow, stableIdHigh));
+
+  if (!found.has_value()) {
+    return OLY_UNRESOLVED;
+  }
+
+  *machineOut = found->machine;
+
+  return found->index;
+}
+
+uint32_t olyMachineStateCount(uint32_t machine) {
+  return oly::app::machineStateCount(oly::app::Machine{machine});
 }
 
 uint32_t olyComponentSize(uint32_t componentId) {

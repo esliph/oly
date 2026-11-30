@@ -106,7 +106,9 @@ int main(void) {
   CHECK(olyResolveEvent(low(CAPI_TEST_EVENT), high(CAPI_TEST_EVENT)) == 0);
   CHECK(olySchemaEventSize(0) == 8);
   CHECK(olyActionKind(olyResolveAction(low(CAPI_TEST_ACTION_MOVE), high(CAPI_TEST_ACTION_MOVE))) == OLY_ACTION_AXIS2D);
-  CHECK(olyResolveState(low(CAPI_TEST_STATE_PLAYING), high(CAPI_TEST_STATE_PLAYING)) == 1);
+  uint32_t machine = 0;
+  CHECK(olyResolveState(low(CAPI_TEST_STATE_PLAYING), high(CAPI_TEST_STATE_PLAYING), &machine) == 1);
+  CHECK(machine == olyResolveMachine(low(CAPI_TEST_MACHINE_GAME), high(CAPI_TEST_MACHINE_GAME)));
   OlyEngine* engine = olyEngineCreate(60.0, 5, 16);
   olyEngineSetScriptInvoker(engine, invoke, &record);
   olyEntitySpawn(olyEngineWorld(engine), &entity);
@@ -114,8 +116,8 @@ int main(void) {
   olyEngineAddScriptSystem(engine, 1, "addOne");
   olyEngineAddScriptHandler(engine, 0, "sum");
   olyEngineScheduleScriptTask(engine, 0.5, 0.0, 9, &handle);
-  olyEngineAddScriptStateHook(engine, OLY_STATE_ENTER, 1, "entered");
-  olyEngineRequestState(engine, 1);
+  olyEngineAddScriptStateHook(engine, OLY_STATE_ENTER, machine, 1, "entered");
+  olyEngineRequestState(engine, machine, 1);
   olyEngineEmit(engine, 0, &event);
 
   olyEngineFrame(engine, 0.0);
@@ -134,7 +136,7 @@ int main(void) {
   CHECK(record.taskId == 9);
   CHECK(record.enteredCalls == 1);
   CHECK(record.enteredFrom == OLY_NO_STATE);
-  CHECK(olyEngineState(engine) == 1);
+  CHECK(olyEngineState(engine, machine) == 1);
   CHECK(olyEngineIsTaskPending(engine, handle.slot, handle.generation) == 0);
 
   olyEngineDestroy(engine);

@@ -5,6 +5,7 @@
 
 #include "components.hpp"
 #include "log.hpp"
+#include "machines.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/system_descriptor.hpp"
 
@@ -193,7 +194,8 @@ TEST_CASE("a phase flushes once, after every system of the phase") {
 
 TEST_CASE("whilePaused and inStates apply to systems ordered by constraints") {
   Clock clock;
-  const auto menu = clock.engine.declareState("menu");
+  clock.engine.declareMachine(machines::game);
+  const auto menu = machines::menu;
   clock.engine.addSystem<&recordName>(Update{}, "plain");
   clock.engine.addSystem<&recordName>(Update{}, "whilePaused").after("plain").whilePaused();
   clock.engine.addSystem<&recordName>(Update{}, "inMenu").after("whilePaused").inStates({menu});

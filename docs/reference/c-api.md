@@ -54,7 +54,9 @@ Checks the structural invariants of the world. Returns 1 when they hold. Returns
 uint32_t olyResolveComponent(uint32_t stableIdLow, uint32_t stableIdHigh);
 uint32_t olyResolveEvent(uint32_t stableIdLow, uint32_t stableIdHigh);
 uint32_t olyResolveAction(uint32_t stableIdLow, uint32_t stableIdHigh);
-uint32_t olyResolveState(uint32_t stableIdLow, uint32_t stableIdHigh);
+uint32_t olyResolveMachine(uint32_t stableIdLow, uint32_t stableIdHigh);
+uint32_t olyResolveState(uint32_t stableIdLow, uint32_t stableIdHigh, uint32_t* machineOut);
+uint32_t olyMachineStateCount(uint32_t machine);
 ```
 
 A client names a declaration by the [stable id](../../engine/schema/format/README.md#stable-ids) of its qualified name, which crosses as two `uint32_t` halves, the low one first. Each call returns `OLY_UNRESOLVED` when the module has no declaration with that id, so a client may import fewer namespaces than the module holds.
@@ -64,7 +66,9 @@ A client names a declaration by the [stable id](../../engine/schema/format/READM
 | `olyResolveComponent` | the `ComponentId` of the component or tag; it first reads the schema registry once, so every schema type is registered |
 | `olyResolveEvent` | the event's index in the schema, which is also its event type in the engine (`olyEngineEmit`, `olyEngineAddNativeHandler`, `olyEngineAddScriptHandler`) |
 | `olyResolveAction` | the per-process `ActionId`, from 1 (the slot of the action in `olyEngineActionSnapshot`) |
-| `olyResolveState` | the `StateId` |
+| `olyResolveMachine` | the per-process `MachineId`, from 1; a machine is named by the stable id of its scope tag, `"<namespace>::<machine>#scope"` |
+| `olyResolveState` | the index of the state in its machine, and writes the `MachineId` to `machineOut` (left unchanged when unresolved) |
+| `olyMachineStateCount` | the number of states of `machine`, from `olyResolveMachine`, unchecked |
 
 ### `olyComponentSize`
 
@@ -196,7 +200,7 @@ Ends the innermost open iteration. Any other order is a contract violation.
 OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds);
 ```
 
-Creates an engine with its own world. `fixedHz`, `maxStepsPerFrame` and `maxEventRounds` must be positive. The call declares the schema with `oly::app::declareSchema`, so the index of an event in the schema is its event type, the id of an action is what `olyResolveAction` returns and the index of a state is its `StateId`. It then installs the game's plugins. The caller owns the engine and ends it with `olyEngineDestroy`.
+Creates an engine with its own world. `fixedHz`, `maxStepsPerFrame` and `maxEventRounds` must be positive. The call declares the schema with `oly::app::declareSchema`, so the index of an event in the schema is its event type, the id of an action is what `olyResolveAction` returns and the index of a state is its index in its machine, which `olyResolveState` returns. It then installs the game's plugins. The caller owns the engine and ends it with `olyEngineDestroy`.
 
 ### `olyEngineDestroy`
 
@@ -490,34 +494,44 @@ Takes the task out of the scope of the current state. Returns 1 if the task was 
 
 ## States
 
+A state belongs to a machine. `machine` is what `olyResolveMachine` returned and `state` the index that `olyResolveState` returned. `olyEngineCreate` declares the machines of the schema.
+
 ### `olyEngineRequestState`
 
 ```c
-void olyEngineRequestState(OlyEngine* engine, uint32_t state);
+void olyEngineRequestState(OlyEngine* engine, uint32_t machine, uint32_t state);
 ```
 
-Requests a switch to `state`. The request is valid inside and outside `olyEngineFrame`, the last request wins and the switch happens in step 5. A state out of range is a contract violation.
+Requests a switch of `machine` to `state`. The request is valid inside and outside `olyEngineFrame`, the last request to a machine wins and the switch happens in step 5. A machine the engine did not declare (`requestState: machine "<name>" is not declared in this Engine`) or a state out of range is a contract violation.
 
 ### `olyEngineState`
 
 ```c
-uint32_t olyEngineState(OlyEngine* engine);
+uint32_t olyEngineState(OlyEngine* engine, uint32_t machine);
 ```
 
-Returns the current state, or `OLY_NO_STATE` until the first switch.
+Returns the index of the current state of `machine`, or `OLY_NO_STATE` while the machine is not active: before the first step, or outside the state it is bound under.
+
+### `olyEngineBindSubMachine`
+
+```c
+void olyEngineBindSubMachine(OlyEngine* engine, uint32_t child, uint32_t parentMachine, uint32_t parentState);
+```
+
+The machine `child` exists only while `parentMachine` is in `parentState`. Call it before the first frame; a machine bound under two parents, or machines bound in a cycle, stop the first `olyEngineFrame` ([Errors](errors.md)).
 
 ### `olyEngineSetSystemStates`
 
 ```c
-void olyEngineSetSystemStates(OlyEngine* engine, uint32_t systemId, uint32_t stateMask);
+void olyEngineSetSystemStates(OlyEngine* engine, uint32_t systemId, uint32_t machine, uint32_t stateMask);
 ```
 
-Restricts the system to the states whose bit is set in `stateMask`, one bit per state. A `stateMask` of 0 removes the restriction. A bit of an undeclared state is a contract violation.
+Restricts the system to the states of `machine` whose bit is set in `stateMask`, one bit per state of that machine. A `stateMask` of 0 removes the restriction on that machine. The restrictions of several machines are ANDed. A bit of an undeclared state is a contract violation.
 
 ### `olyEngineSetHandlerStates`
 
 ```c
-void olyEngineSetHandlerStates(OlyEngine* engine, uint32_t handlerId, uint32_t stateMask);
+void olyEngineSetHandlerStates(OlyEngine* engine, uint32_t handlerId, uint32_t machine, uint32_t stateMask);
 ```
 
 The same restriction for a handler.
@@ -525,18 +539,18 @@ The same restriction for a handler.
 ### `olyEngineAddNativeStateHook`
 
 ```c
-uint32_t olyEngineAddNativeStateHook(OlyEngine* engine, uint32_t when, uint32_t state, const char* name);
+uint32_t olyEngineAddNativeStateHook(OlyEngine* engine, uint32_t when, uint32_t machine, uint32_t state, const char* name);
 ```
 
-Registers the C++ hook that `OLY_STATE_HOOK` defined under `name`, to run when `state` is entered (`when` is `OLY_STATE_ENTER`) or left (`OLY_STATE_EXIT`). Returns the hook id, or `OLY_INVALID_STATE_HOOK` if no hook has that name. Any other value of `when` is a contract violation.
+Registers the C++ hook that `OLY_STATE_HOOK` defined under `name`, to run when `state` of `machine` is entered (`when` is `OLY_STATE_ENTER`) or left (`OLY_STATE_EXIT`). Returns the hook id, or `OLY_INVALID_STATE_HOOK` if no hook has that name. Any other value of `when` is a contract violation.
 
 ### `olyEngineAddScriptStateHook`
 
 ```c
-uint32_t olyEngineAddScriptStateHook(OlyEngine* engine, uint32_t when, uint32_t state, const char* name);
+uint32_t olyEngineAddScriptStateHook(OlyEngine* engine, uint32_t when, uint32_t machine, uint32_t state, const char* name);
 ```
 
-Registers a script hook and returns its hook id. The invoker receives `OLY_SCRIPT_STATE_HOOK` with that id and the state on the other side of the switch. The `when` rule is the same.
+Registers a script hook and returns its hook id. The invoker receives `OLY_SCRIPT_STATE_HOOK` with that id and the index of the state of the same machine on the other side of the switch (`OLY_NO_STATE` on a start or a stop). The `when` rule is the same.
 
 ### `olyDirectSpawn`
 
@@ -582,7 +596,7 @@ Takes the entity out of the scope of the current state. Inside a script system t
 | `OLY_INVALID_HANDLER` | `0xFFFFFFFFu` | returned by `olyEngineAddNativeHandler` for an unknown name |
 | `OLY_HANDLER_TYPE_MISMATCH` | `0xFFFFFFFEu` | returned by `olyEngineAddNativeHandler` when the named handler is for another event type |
 | `OLY_INVALID_STATE_HOOK` | `0xFFFFFFFFu` | returned by `olyEngineAddNativeStateHook` for an unknown name |
-| `OLY_NO_STATE` | `0xFFFFFFFFu` | returned by `olyEngineState` until the first switch |
+| `OLY_NO_STATE` | `0xFFFFFFFFu` | returned by `olyEngineState` while the machine is not active |
 | `OLY_STATE_ENTER` | `0u` | `when` of a state hook: run on entering the state |
 | `OLY_STATE_EXIT` | `1u` | `when` of a state hook: run on leaving the state |
 | `OLY_SCRIPT_SYSTEM` | `0u` | `kind` of a script call: a system |

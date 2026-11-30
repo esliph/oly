@@ -10,7 +10,10 @@ export interface OlyModule {
   _olyResolveComponent(stableIdLow: number, stableIdHigh: number): number;
   _olyResolveEvent(stableIdLow: number, stableIdHigh: number): number;
   _olyResolveAction(stableIdLow: number, stableIdHigh: number): number;
-  _olyResolveState(stableIdLow: number, stableIdHigh: number): number;
+  _olyResolveMachine(stableIdLow: number, stableIdHigh: number): number;
+  // The index of the state in its machine; the MachineId is written to the uint32 at machineOut.
+  _olyResolveState(stableIdLow: number, stableIdHigh: number, machineOut: number): number;
+  _olyMachineStateCount(machine: number): number;
   _olyComponentSize(componentId: number): number;
   _olyComponentAlignment(componentId: number): number;
   _olySchemaEventSize(eventIndex: number): number;
@@ -57,12 +60,13 @@ export interface OlyModule {
   _olyEngineAddScriptSystem(engine: number, phase: number, name: number): number;
   _olyEngineOrderSystems(engine: number, firstSystemId: number, secondSystemId: number): void;
   _olyEngineSetWhilePaused(engine: number, systemId: number, whilePaused: number): void;
-  _olyEngineRequestState(engine: number, state: number): void;
-  _olyEngineState(engine: number): number;
-  _olyEngineSetSystemStates(engine: number, systemId: number, stateMask: number): void;
-  _olyEngineSetHandlerStates(engine: number, handlerId: number, stateMask: number): void;
-  _olyEngineAddNativeStateHook(engine: number, when: number, state: number, name: number): number;
-  _olyEngineAddScriptStateHook(engine: number, when: number, state: number, name: number): number;
+  _olyEngineRequestState(engine: number, machine: number, state: number): void;
+  _olyEngineState(engine: number, machine: number): number;
+  _olyEngineBindSubMachine(engine: number, child: number, parentMachine: number, parentState: number): void;
+  _olyEngineSetSystemStates(engine: number, systemId: number, machine: number, stateMask: number): void;
+  _olyEngineSetHandlerStates(engine: number, handlerId: number, machine: number, stateMask: number): void;
+  _olyEngineAddNativeStateHook(engine: number, when: number, machine: number, state: number, name: number): number;
+  _olyEngineAddScriptStateHook(engine: number, when: number, machine: number, state: number, name: number): number;
   _olyDirectSpawn(engine: number, out: number): void;
   _olyContextPersist(engine: number, index: number, generation: number): void;
   _olyEnginePersistTask(engine: number, slot: number, generation: number): number;

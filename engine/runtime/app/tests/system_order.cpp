@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "components.hpp"
+#include "machines.hpp"
 #include "oly/app/controls.hpp"
 #include "oly/app/detail/schedule_graph.hpp"
 #include "oly/app/engine.hpp"
@@ -226,8 +227,8 @@ namespace {
     commands.spawn(Order{2});
   }
 
-  void requestFirstState(Res<StateRequest> request) {
-    request->request(0);
+  void requestFirstState(StateRequest<machines::Game> request) {
+    request.request(machines::menu);
   }
 
   void readJump(Res<const oly::input::ActionMap> actions) {
@@ -602,15 +603,15 @@ TEST_CASE("StepInfo holds the clock, the state and the pause read at the phase s
   CHECK_INVARIANTS(fixture.world);
 }
 
-TEST_CASE("Res<StateRequest> requests a state that changes in stage 5") {
+TEST_CASE("StateRequest<M> requests a state that changes in stage 5") {
   Fixture fixture;
-  fixture.engine.declareState("play");
+  fixture.engine.declareMachine(machines::game);
   fixture.engine.addSystem<&requestFirstState>(Update{}, "request");
 
   fixture.engine.frame(0.0);
   fixture.step();
 
-  CHECK(fixture.engine.state() == 0);
+  CHECK(fixture.engine.state(machines::game) == machines::menu);
   CHECK_INVARIANTS(fixture.world);
 }
 

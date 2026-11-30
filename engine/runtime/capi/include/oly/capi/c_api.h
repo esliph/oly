@@ -38,7 +38,12 @@ OLY_API uint32_t olyResolveComponent(uint32_t stableIdLow, uint32_t stableIdHigh
 OLY_API uint32_t olyResolveEvent(uint32_t stableIdLow, uint32_t stableIdHigh);
 // The action's per-process ActionId (from 1, not its position in the schema).
 OLY_API uint32_t olyResolveAction(uint32_t stableIdLow, uint32_t stableIdHigh);
-OLY_API uint32_t olyResolveState(uint32_t stableIdLow, uint32_t stableIdHigh); // a StateId
+// A MachineId: per process, from 1.
+OLY_API uint32_t olyResolveMachine(uint32_t stableIdLow, uint32_t stableIdHigh);
+// The index of the state in its machine; `machineOut` receives the MachineId (left unchanged when unresolved).
+OLY_API uint32_t olyResolveState(uint32_t stableIdLow, uint32_t stableIdHigh, uint32_t* machineOut);
+// machine is what olyResolveMachine returned, unchecked.
+OLY_API uint32_t olyMachineStateCount(uint32_t machine);
 
 OLY_API uint32_t olyComponentSize(uint32_t componentId); // 0 for tag
 OLY_API uint32_t olyComponentAlignment(uint32_t componentId);

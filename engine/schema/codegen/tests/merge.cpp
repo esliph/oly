@@ -16,7 +16,7 @@ namespace {
 
   const oly::schema::PluginSource counting{"counting", "counting.oly", "component Counter { value: u32 }\nevent Counted { value: u32 }\n"};
 
-  const std::string gameSource = "component Position { x: f32, y: f32 }\nevent Hit { amount: f32 }\naction jump: button\nstate menu\n";
+  const std::string gameSource = "component Position { x: f32, y: f32 }\nevent Hit { amount: f32 }\naction jump: button\nmachine game { menu }\n";
 
   std::string readText(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
@@ -79,7 +79,7 @@ TEST_CASE("without plugins the merged schema equals parseSchema") {
   CHECK(merged.types.size() == parsed.types.size());
   CHECK(merged.events.size() == parsed.events.size());
   CHECK(merged.actions.size() == parsed.actions.size());
-  CHECK(merged.states.size() == parsed.states.size());
+  CHECK(merged.machines.size() == parsed.machines.size());
   CHECK(merged.plugins.empty());
 }
 
@@ -105,7 +105,8 @@ TEST_CASE("stable ids equal core::stableIdOf of the qualified name") {
   CHECK(schema.types[1].stableId == oly::core::stableIdOf("game::Position"));
   CHECK(schema.events[1].stableId == oly::core::stableIdOf("game::Hit"));
   CHECK(schema.actions[0].stableId == oly::core::stableIdOf("game::jump"));
-  CHECK(schema.states[0].stableId == oly::core::stableIdOf("game::menu"));
+  CHECK(schema.machines[0].stableId == oly::core::stableIdOf("game::game"));
+  CHECK(schema.machines[0].states[0].stableId == oly::core::stableIdOf("game::menu"));
 }
 
 TEST_CASE("two qualified names with one stable id are refused, naming both") {
@@ -154,10 +155,15 @@ TEST_CASE("a plugin declares an action; its handle is in the plugin's namespace"
   CHECK(oly::schema::emitCppPluginHeader(schema).find("namespace input {\n  inline const oly::input::ButtonAction jump = oly::input::buttonAction(\"input::jump\");") != std::string::npos);
 }
 
-TEST_CASE("a state in a plugin file is an error") {
-  const oly::schema::PluginSource modes{"modes", "modes.oly", "state menu\n"};
+TEST_CASE("a plugin declares a machine; its handles are in the plugin's namespace") {
+  const oly::schema::PluginSource modes{"modes", "modes.oly", "machine waves { intermission, assault }\n"};
 
-  CHECK_THROWS_WITH_AS(oly::schema::mergeSchemas({&modes, 1}, "tag Player\n", "game.oly"), "modes.oly:1:7: a plugin declares only components, tags, events and actions; state \"menu\" is not allowed", oly::schema::SchemaError);
+  const oly::schema::Schema schema = oly::schema::mergeSchemas({&modes, 1}, "machine game { menu }\n", "game.oly");
+
+  REQUIRE(schema.machines.size() == 2);
+  CHECK(schema.machines[0].namespaceName == "modes");
+  CHECK(schema.machines[1].namespaceName == "game");
+  CHECK(oly::schema::emitCppPluginHeader(schema).find("inline const oly::app::Machine waves = oly::app::machineOf<Waves>();") != std::string::npos);
 }
 
 TEST_CASE("every merge corpus case matches the expectation of its game.oly") {

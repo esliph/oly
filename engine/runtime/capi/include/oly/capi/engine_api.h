@@ -52,7 +52,7 @@ typedef void (*OlyScriptInvoker)(void* userData, OlyEngine* engine, uint32_t kin
 
 // fixedHz, maxStepsPerFrame and maxEventRounds must be positive (OLY_ASSERT). Declares the schema with
 // oly::app::declareSchema: the event's index in the schema is its event type, its action ids come from olyResolveAction and
-// the state's index its StateId.
+// its machines from olyResolveMachine.
 OLY_API OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds);
 OLY_API void olyEngineDestroy(OlyEngine* engine);
 // Owned by the engine: valid until olyEngineDestroy and never passed to olyWorldDestroy.
@@ -105,20 +105,24 @@ OLY_API void olyEngineScheduleScriptTask(OlyEngine* engine, double delaySeconds,
 OLY_API int32_t olyEngineCancelTask(OlyEngine* engine, uint32_t slot, uint32_t generation);
 OLY_API int32_t olyEngineIsTaskPending(OlyEngine* engine, uint32_t slot, uint32_t generation);
 
-// States: olyEngineCreate declares the schema's states, so the index in the schema is the StateId. The request is valid inside and outside
-// olyEngineFrame (the last one wins) and the switch happens in step 5. A state out of range is a contract violation (OLY_ASSERT).
-OLY_API void olyEngineRequestState(OlyEngine* engine, uint32_t state);
-// OLY_NO_STATE until the first switch.
-OLY_API uint32_t olyEngineState(OlyEngine* engine);
-// One bit per state; stateMask 0 removes the restriction. A mask with the bit of an undeclared state is a contract violation.
-OLY_API void olyEngineSetSystemStates(OlyEngine* engine, uint32_t systemId, uint32_t stateMask);
-OLY_API void olyEngineSetHandlerStates(OlyEngine* engine, uint32_t handlerId, uint32_t stateMask);
+// Machines: olyEngineCreate declares the machines of the schema. `machine` is what olyResolveMachine returned, `state` the index that
+// olyResolveState returned. The request is valid inside and outside olyEngineFrame (the last one wins) and the switch happens in
+// step 5. A machine the engine did not declare or a state out of range is a contract violation (OLY_ASSERT).
+OLY_API void olyEngineRequestState(OlyEngine* engine, uint32_t machine, uint32_t state);
+// OLY_NO_STATE while the machine is not active (before the first step, or outside the state it is bound under).
+OLY_API uint32_t olyEngineState(OlyEngine* engine, uint32_t machine);
+// `child` exists only while `parentMachine` is in `parentState`; before the first frame.
+OLY_API void olyEngineBindSubMachine(OlyEngine* engine, uint32_t child, uint32_t parentMachine, uint32_t parentState);
+// One bit per state of `machine`; stateMask 0 removes the restriction on that machine. The restrictions of several machines are ANDed.
+// A mask with the bit of an undeclared state is a contract violation.
+OLY_API void olyEngineSetSystemStates(OlyEngine* engine, uint32_t systemId, uint32_t machine, uint32_t stateMask);
+OLY_API void olyEngineSetHandlerStates(OlyEngine* engine, uint32_t handlerId, uint32_t machine, uint32_t stateMask);
 // `when` is OLY_STATE_ENTER or OLY_STATE_EXIT (any other value is a contract violation). The native one returns OLY_INVALID_STATE_HOOK if
 // there is no hook with that name (OLY_STATE_HOOK). The script one calls the engine's invoker with (OLY_SCRIPT_STATE_HOOK,
-// hookId, NULL, other), where `other` is the state on the other side of the switch: the source one in an OLY_STATE_ENTER and the destination one
+// hookId, NULL, other), where `other` is the index of the state of the same machine on the other side of the switch (OLY_NO_STATE on a start or a stop): the source one in an OLY_STATE_ENTER and the destination one
 // in an OLY_STATE_EXIT. The hook's side is olyEngineState at the time of the call.
-OLY_API uint32_t olyEngineAddNativeStateHook(OlyEngine* engine, uint32_t when, uint32_t state, const char* name);
-OLY_API uint32_t olyEngineAddScriptStateHook(OlyEngine* engine, uint32_t when, uint32_t state, const char* name);
+OLY_API uint32_t olyEngineAddNativeStateHook(OlyEngine* engine, uint32_t when, uint32_t machine, uint32_t state, const char* name);
+OLY_API uint32_t olyEngineAddScriptStateHook(OlyEngine* engine, uint32_t when, uint32_t machine, uint32_t state, const char* name);
 // Only inside a script handler, task or hook; applies the current state's scope.
 OLY_API void olyDirectSpawn(OlyEngine* engine, OlyEntity* out);
 // Inside a script system it is deferred; in a script handler, task or hook it is direct (the entity must be alive).

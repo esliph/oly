@@ -17,11 +17,11 @@ namespace oly::app {
     StateHookId hookId_;
     std::string_view name_;
     void* userData_;
-    StateId fromState_;
-    StateId toState_;
+    State fromState_;
+    State toState_;
     bool entering_;
 
-    StateContext(Engine& engine, ecs::World& world, StateHookId hookId, std::string_view name, void* userData, StateId fromState, StateId toState, bool entering) noexcept
+    StateContext(Engine& engine, ecs::World& world, StateHookId hookId, std::string_view name, void* userData, State fromState, State toState, bool entering) noexcept
       : DirectContext(engine, world),
         hookId_(hookId),
         name_(name),
@@ -40,11 +40,11 @@ namespace oly::app {
     void* userData() const noexcept {
       return userData_;
     }
-    // fromState is NoState on the first change.
-    StateId fromState() const noexcept {
+    // The index of fromState is NoStateIndex when the machine starts, and the one of toState when it stops.
+    State fromState() const noexcept {
       return fromState_;
     }
-    StateId toState() const noexcept {
+    State toState() const noexcept {
       return toState_;
     }
     // True in onEnter; a native hook registered for both moments uses this to know which side it is on.

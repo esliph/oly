@@ -7,6 +7,7 @@
 
 #include "components.hpp"
 #include "log.hpp"
+#include "machines.hpp"
 #include "oly/app/controls.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/handler.hpp"
@@ -86,15 +87,15 @@ namespace {
   }
 
   struct StateShared {
-    oly::app::StateId target = oly::app::NoState;
+    oly::app::State target{};
     int calls = 0;
   };
 
-  void requestThenThrowOnSecondCall(Res<StateShared> shared, Res<StateRequest> stateRequest) {
+  void requestThenThrowOnSecondCall(Res<StateShared> shared, StateRequest<machines::Game> stateRequest) {
     ++shared->calls;
 
     if (shared->calls == 2) {
-      stateRequest->request(shared->target);
+      stateRequest.request(shared->target);
       throw std::runtime_error("boom");
     }
   }
@@ -193,8 +194,9 @@ TEST_CASE("recovery discards the pending request") {
   oly::ecs::World world;
   Engine engine(world);
   StateShared& shared = world.insertResource(StateShared());
-  const auto first = engine.declareState("a");
-  shared.target = engine.declareState("b");
+  engine.declareMachine(machines::game);
+  const auto first = machines::menu;
+  shared.target = machines::playing;
   engine.addSystem<&requestThenThrowOnSecondCall>(Update{}, "requester");
   engine.requestState(first);
   engine.frame(0.0);
@@ -205,15 +207,16 @@ TEST_CASE("recovery discards the pending request") {
   engine.frame(4.0 / 60);
   engine.frame(5.0 / 60);
 
-  CHECK(engine.state() == first);
+  CHECK(engine.state(machines::game) == first);
   CHECK_INVARIANTS(world);
 }
 
 TEST_CASE("exception in onExit: the state does not change") {
   oly::ecs::World world;
   Engine engine(world);
-  const auto first = engine.declareState("a");
-  const auto second = engine.declareState("b");
+  engine.declareMachine(machines::game);
+  const auto first = machines::menu;
+  const auto second = machines::playing;
   engine.onExit(first, "thrower", throwHook);
   engine.requestState(first);
   engine.frame(0.0);
@@ -222,7 +225,7 @@ TEST_CASE("exception in onExit: the state does not change") {
 
   CHECK_THROWS(engine.frame(2.0 / 60));
 
-  CHECK(engine.state() == first);
+  CHECK(engine.state(machines::game) == first);
   CHECK_INVARIANTS(world);
 }
 
@@ -230,7 +233,8 @@ TEST_CASE("exception in onEnter: the state is already the new one and the follow
   oly::ecs::World world;
   Engine engine(world);
   StateShared shared;
-  const auto first = engine.declareState("a");
+  engine.declareMachine(machines::game);
+  const auto first = machines::menu;
   engine.onEnter(first, "thrower", throwHook);
   engine.onEnter(first, "second", countHook, &shared);
   engine.requestState(first);
@@ -238,7 +242,7 @@ TEST_CASE("exception in onEnter: the state is already the new one and the follow
 
   CHECK_THROWS(engine.frame(1.0 / 60));
 
-  CHECK(engine.state() == first);
+  CHECK(engine.state(machines::game) == first);
   CHECK(shared.calls == 0);
   CHECK_INVARIANTS(world);
 }
@@ -247,8 +251,9 @@ TEST_CASE("exception in onExit does not clear the scope") {
   oly::ecs::World world;
   Engine engine(world);
   oly::ecs::Entity scoped{};
-  const auto first = engine.declareState("a");
-  const auto second = engine.declareState("b");
+  engine.declareMachine(machines::game);
+  const auto first = machines::menu;
+  const auto second = machines::playing;
   engine.onEnter(first, "spawner", spawnHook, &scoped);
   engine.onExit(first, "thrower", throwHook);
   engine.requestState(first);
