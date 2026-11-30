@@ -17,8 +17,5 @@ component Projectile { velocityX: f32, velocityY: f32, life: f32 }
 component BeltItem { belt: u32, offset: f32 }
 component Assembler { belt: u32, stock: u32, timer: f32 }
 component VehicleMotion { centerX: f32, centerY: f32, radius: f32, angle: f32, angularSpeed: f32 }
-action pan: axis2d
-action zoomIn: button
-action zoomOut: button
 action place: button
 action cursor: pointer

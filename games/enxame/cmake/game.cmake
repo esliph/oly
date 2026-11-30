@@ -12,7 +12,7 @@ oly_add_game(enxame
   SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/enxame.oly
   SOURCES ${gameSources}
   DEPENDS ecs app input native_host
-  PLUGINS physics2d)
+  PLUGINS physics2d camera2d)
 target_include_directories(enxame PRIVATE native native/workloads desktop)
 target_link_libraries(enxame PRIVATE enxame_core)
 

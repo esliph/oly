@@ -5,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "oly/camera2d/plugin.hpp"
 #include "oly/core/assert.hpp"
 #include "oly/input/physical_button.hpp"
 #include "schema.generated.hpp"
@@ -66,7 +67,7 @@ namespace enxame {
       const TileMap& map = world.insertResource(TileMap::generate(horde.mapWidth, horde.mapHeight, horde.tileSize, horde.obstacleRate, random));
 
       world.insertResource(FlowField()).build(map);
-      world.insertResource(Camera{map.centerX(map.base()), map.centerY(map.base()), 1.0f});
+      world.resource<oly::camera2d::Camera>() = oly::camera2d::Camera{map.centerX(map.base()), map.centerY(map.base()), 1.0f};
       world.insertResource(SpatialHash(0.0f, 0.0f, static_cast<float>(horde.mapWidth) * horde.tileSize, static_cast<float>(horde.mapHeight) * horde.tileSize, horde.tileSize));
       world.insertResource(HordeParameters(horde));
       world.insertResource(GatheredEnemies());
@@ -111,7 +112,7 @@ namespace enxame {
       }
 
       const uint32_t rows = (size + vehicles.columns - 1) / vehicles.columns;
-      world.insertResource(Camera{static_cast<float>(vehicles.columns - 1) * vehicles.spacing / 2.0f, static_cast<float>(rows - 1) * vehicles.spacing / 2.0f, 0.2f});
+      world.resource<oly::camera2d::Camera>() = oly::camera2d::Camera{static_cast<float>(vehicles.columns - 1) * vehicles.spacing / 2.0f, static_cast<float>(rows - 1) * vehicles.spacing / 2.0f, 0.2f};
       engine.addSystem<&moveVehicles>(oly::app::Update{}, "moveVehicles");
     }
 
@@ -119,7 +120,7 @@ namespace enxame {
       oly::ecs::World& world = engine.world();
 
       world.insertResource(Random(scenarioInfo(ScenarioId::S8).seed));
-      world.insertResource(Camera{0.0f, 0.0f, 0.3f});
+      world.resource<oly::camera2d::Camera>() = oly::camera2d::Camera{0.0f, 0.0f, 0.3f};
       world.insertResource(WaveParameters(workloads::S8Waves));
       world.insertResource(WaveClock{size, 0, 0});
       engine.addSystem<&runWaves>(oly::app::UpdateBefore{}, "runWaves");
@@ -145,7 +146,7 @@ namespace enxame {
 
       world.insertResource(std::move(belts));
       world.insertResource(FactoryParameters(factory));
-      world.insertResource(Camera{(beltLength + factory.tileSize) / 2.0f, static_cast<float>(factory.assemblers - 1) * factory.beltSpacing / 2.0f, 1.0f});
+      world.resource<oly::camera2d::Camera>() = oly::camera2d::Camera{(beltLength + factory.tileSize) / 2.0f, static_cast<float>(factory.assemblers - 1) * factory.beltSpacing / 2.0f, 1.0f};
       engine.addSystem<&moveBeltItems>(oly::app::Update{}, "moveBeltItems");
       engine.addSystem<&runAssemblers>(oly::app::Update{}, "runAssemblers").after<&moveBeltItems>();
     }

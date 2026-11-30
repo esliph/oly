@@ -1,0 +1,3 @@
+action pan: axis2d
+action zoomIn: button
+action zoomOut: button

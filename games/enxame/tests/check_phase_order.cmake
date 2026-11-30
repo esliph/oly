@@ -1,5 +1,5 @@
 # Runs COMMAND (a ; list), requires exit 0 and checks the JSON in OUT: flushes[].phase is the phase order of a game with
-# essentials2d and physics2d, physics2d.integrate runs in Physics, and fireTurrets and moveProjectiles run in UpdateAfter, after the physics.
+# essentials2d and physics2d, physics2d.integrate runs in Physics, moveCamera in Update, and fireTurrets and moveProjectiles run in UpdateAfter, after the physics.
 execute_process(
   COMMAND ${COMMAND}
   RESULT_VARIABLE exitCode
@@ -35,6 +35,7 @@ string(JSON systemCount LENGTH "${json}" systems)
 math(EXPR lastSystem "${systemCount} - 1")
 set(combatSystemsSeen 0)
 set(integrationSeen 0)
+set(cameraSeen 0)
 
 foreach(slot RANGE ${lastSystem})
   string(JSON name GET "${json}" systems ${slot} name)
@@ -42,6 +43,14 @@ foreach(slot RANGE ${lastSystem})
 
   if((name STREQUAL "fireTurrets" OR name STREQUAL "moveProjectiles") AND NOT phase STREQUAL "oly::app::UpdateAfter")
     message(FATAL_ERROR "${name} runs in ${phase}, expected oly::app::UpdateAfter")
+  endif()
+
+  if(name STREQUAL "moveCamera")
+    if(NOT phase STREQUAL "oly::app::Update")
+      message(FATAL_ERROR "moveCamera runs in ${phase}, expected oly::app::Update")
+    endif()
+
+    math(EXPR cameraSeen "${cameraSeen} + 1")
   endif()
 
   if(name STREQUAL "physics2d.integrate")
@@ -59,6 +68,10 @@ endforeach()
 
 if(NOT combatSystemsSeen EQUAL 2)
   message(FATAL_ERROR "expected fireTurrets and moveProjectiles in systems, saw ${combatSystemsSeen} of them")
+endif()
+
+if(NOT cameraSeen EQUAL 1)
+  message(FATAL_ERROR "expected moveCamera once in systems, saw ${cameraSeen}")
 endif()
 
 if(NOT integrationSeen EQUAL 1)

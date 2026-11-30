@@ -15,12 +15,6 @@ namespace enxame {
   inline constexpr int LogicalWidth = 640;
   inline constexpr int LogicalHeight = 360;
 
-  struct Camera {
-    float x = 0.0f;
-    float y = 0.0f;
-    float zoom = 1.0f;
-  };
-
   struct GatheredEnemies {
     std::vector<oly::ecs::Entity> entities;
     std::vector<float> xs;

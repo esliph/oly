@@ -4,7 +4,7 @@
 #include "systems.hpp"
 
 namespace enxame {
-  void placeTurret(oly::app::Res<TileMap> map, oly::app::Res<const Camera> camera, oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Commands commands) {
+  void placeTurret(oly::app::Res<TileMap> map, oly::app::Res<const oly::camera2d::Camera> camera, oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Commands commands) {
     if (!actionMap->button(game::place).pressed) {
       return;
     }

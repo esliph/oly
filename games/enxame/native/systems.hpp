@@ -1,6 +1,7 @@
 #pragma once
 
 #include "oly/app/system_parameters.hpp"
+#include "oly/camera2d/plugin.hpp"
 #include "oly/ecs/query.hpp"
 #include "oly/input/action_map.hpp"
 #include "resources.hpp"
@@ -8,7 +9,7 @@
 
 namespace enxame {
   // Playable world and S5.
-  void placeTurret(oly::app::Res<TileMap> map, oly::app::Res<const Camera> camera, oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Commands commands);
+  void placeTurret(oly::app::Res<TileMap> map, oly::app::Res<const oly::camera2d::Camera> camera, oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Commands commands);
   void fireTurrets(oly::app::Query<game::Turret, const oly::essentials2d::Position> turrets, oly::app::Res<const SpatialHash> hash, oly::app::Res<const CombatParameters> combat, oly::app::Commands commands, const oly::app::StepInfo& step);
   void moveProjectiles(oly::app::Query<oly::essentials2d::Position, game::Projectile> projectiles, oly::app::Res<const SpatialHash> hash, oly::app::Res<const CombatParameters> combat, oly::app::Res<HitEnemies> hitEnemies, oly::app::Commands commands, const oly::app::StepInfo& step);
 

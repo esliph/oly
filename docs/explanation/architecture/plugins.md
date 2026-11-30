@@ -118,6 +118,10 @@ There is no target. What the perf review found and left as is: each child pays s
 
 `plugins/physics2d/` declares the component `physics2d::Body { velocityX, velocityY }` and the `Physics` phase in the fixed step, after `Update` and before `essentials2d::Propagation`; the order is the same whichever plugin installs first. Its system `physics2d.integrate` adds `Body` velocity times the fixed step to `essentials2d::Position` for every entity with both. Collision and separation are not done: the roadmap's rule 7 re-measures them first.
 
+## camera2d
+
+`plugins/camera2d/` declares the actions `camera2d::pan` (axis2d), `zoomIn` and `zoomOut` (buttons) and the C++ resource `camera2d::Camera { x, y, zoom }`, which `install` inserts when the `World` has none, so two `Engine`s on one `World` share one. Its system `moveCamera` runs in `app::Update`: `pan` moves the camera by 400 / `zoom` units per second, and `zoomIn` and `zoomOut` change `zoom` by a factor of 1.5 per second, clamped to [0.05, 8]. A game binds the three actions and sets `Camera` directly; `Camera` stays a C++ resource until the schema has resources.
+
 ## Test plugins
 
 Two test plugins in `engine/testing/fixture/plugins/` prove the mechanism on `native` and `web`:
