@@ -24,7 +24,13 @@ if(OLY_BUILD_TESTS)
     "transitive|order=\\[a,b,c\\]"
     "shared_dependency_once|order=\\[a,b,c\\]"
     "cycle|plugin cycle: a -> b -> a"
-    "unknown|unknown plugin z")
+    "unknown|unknown plugin z"
+    "name_game|plugin name game is reserved: game, app and oly"
+    "name_app|plugin name app is reserved: game, app and oly"
+    "name_oly|plugin name oly is reserved: game, app and oly"
+    "name_capital|plugin name Bad must match \\[a-z\\]\\[a-z0-9_\\]\\*"
+    "name_digit_first|plugin name 2d must match \\[a-z\\]\\[a-z0-9_\\]\\*"
+    "name_ok|order=\\[ok\\]")
 
   foreach(pluginOrderCase IN LISTS pluginOrderCases)
     string(REPLACE "|" ";" fields "${pluginOrderCase}")
