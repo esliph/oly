@@ -85,6 +85,30 @@ Ratios are B over A. Step times are the median over repetitions.
 - **S5 world hash**: equal on both sides (`0x21c16d888746fd84`). S5 is the only scenario whose phase 0 run wrote a hash, so the summary marks the others `DIFFERENT`: the A side has none. Their phase 0 values are recorded as the `enxame.hash.*` tests of `games/enxame/tests`, which pass at `ca934ce`.
 - Five of the eight p50 ratios are inside the A/A spread of phase 0. S6 leaves it, by 3.6 points (`propagateTransforms` runs in its own phase now, with its own flush); S2 and S3 leave it by 1 point or less. The p99 ratios are inside the wide p99 spread of every scenario.
 
+## Phase 2a
+
+The cost of the systems every scenario now runs against phase 0. Not a gate: the ratios are recorded, with no target.
+
+- Command: `sh games/enxame/compare/compare.sh 5eec212 63dbe81`, A is phase 0 (`5eec212`) and B is the end of phase 2a (`63dbe81`), built in two worktrees (`oly build --release`), 10 repetitions each, alternating, same machine and method as above.
+- What B runs that A does not, in every scenario: `moveCamera` (`camera2d`, in `Update`), `advanceWaves` (`waves`, in `UpdateBefore`, with the machine `waves`), `physics2d.integrate` (in `Physics`, its own phase and flush), and `fireRailgun` and `expireSlugs` (`railgun`, in `UpdateAfter`). S8 also runs `spawnWave` and `clearWave` restricted to a state of `waves` instead of `runWaves`, with the same spawns and destroys in the same steps.
+- The raw summaries are the `5eec212-63dbe81-<scenario>-<size>.json` files in this folder.
+
+Ratios are B over A. Step times are the median over repetitions.
+
+| scenario | size | A p50 (µs) | B p50 (µs) | ratio p50 | pairs p50 | ratio p99 | against the A/A noise of p50 |
+|---|---|---|---|---|---|---|---|
+| S1 | 1000 | 147.7 | 148.9 | 1.008 | 0.989 to 1.023 | 0.964 | inside |
+| S1 | 10000 | 783.0 | 806.3 | 1.030 | 0.967 to 1.242 | 1.378 | inside |
+| S1 | 100000 | 14928.9 | 14425.5 | 0.966 | 0.927 to 1.006 | 1.088 | inside |
+| S2 | 50000 | 51.9 | 51.6 | 0.994 | 0.986 to 0.999 | 0.999 | inside |
+| S3 | 10000 | 979.0 | 1036.1 | 1.058 | 0.950 to 1.331 | 1.348 | outside, 4.5 points slower than the A/A maximum |
+| S5 | 2000 | 26.9 | 25.2 | 0.936 | 0.737 to 1.038 | 0.951 | outside, 5.6 points faster than the A/A minimum |
+| S6 | 1000 | 122.8 | 128.5 | 1.046 | 1.033 to 1.077 | 0.953 | outside, 3.3 points slower than the A/A maximum |
+| S8 | 2000 | 2.32 | 2.72 | 1.168 | 1.090 to 1.194 | 1.017 | outside, 8.6 points slower than the A/A maximum |
+
+- **World hash**: S5 is equal on both sides. The other summaries are marked `DIFFERENT` because phase 0 wrote a hash only for S5; their phase 0 values are the `enxame.hash.*` tests of `games/enxame/tests`, which pass at `63dbe81`.
+- Four of the eight p50 ratios are inside the A/A spread. S8 is the one that matters: 2.3 µs per step is small enough that a few fixed costs (the camera, the wave clock, one more flush for `Physics`) are a visible share of it. S5 gets faster although it does more, and its pairs range from 0.737 to 1.038, so that point is noise, not a gain.
+
 ## Blocked scenarios
 
 - **S4**: blocked, the engine has no stable ids. The baseline is taken in phase 2.
