@@ -510,7 +510,7 @@ Requests a switch of `machine` to `state`. The request is valid inside and outsi
 uint32_t olyEngineState(OlyEngine* engine, uint32_t machine);
 ```
 
-Returns the index of the current state of `machine`, or `OLY_NO_STATE` while the machine is not active: before the first step, or outside the state it is bound under.
+Returns the index of the current state of `machine`, or `OLY_NO_STATE` while the machine is not active: a root machine is active from the first `olyEngineFrame`, and a sub-machine is not active outside the state it is bound under.
 
 ### `olyEngineBindSubMachine`
 

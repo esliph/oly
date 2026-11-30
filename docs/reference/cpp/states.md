@@ -38,12 +38,12 @@ void bindSubMachine(Machine child, State parentState);
 
 `setUpGame` declares the machines of the schema, so a game does not call `declareMachine`. A machine that is not declared cannot be requested or read (`<operation>: machine "<name>" is not declared in this Engine`). `bindSubMachine` makes `child` exist only while its parent machine is in `parentState`: the child starts in its first state when the parent enters `parentState` and stops when the parent leaves it. A child may be bound under several states of one parent, and restarts when the parent moves between them. Both calls are valid only before the first `frame`. At the first `frame`, a machine bound under two parents stops with `OLY_ASSERT` (`frame: machine "<child>" is bound under two parents, "<a>" and "<b>"`), and so do machines bound in a cycle (`frame: machines bound in a cycle: <a> -> <b> -> <a>`).
 
-A root machine, one bound under no state, starts in its first state in step 5 of the first step, with its `onEnter` hooks. Before that it is not active (`NoStateIndex`), and a sub-machine is not active outside the state it is bound under.
+A root machine, one bound under no state, starts in its first state on the first `frame`, with its `onEnter` hooks (the events they emit wait for the first step). A request made before the first `frame` applies in step 5 of the first step, as a transition from the first state. A sub-machine is not active (`NoStateIndex`) outside the state it is bound under.
 
 **Where you own the `Engine`** (native):
 
 ```cpp
-engine.requestState(game::playing);   // before the first frame: the machine starts in playing instead of its first state
+engine.requestState(game::playing);   // before the first frame: the machine starts in its first state and moves to playing in step 5 of the first step
 ```
 
 **On the web**, the client requests it: [TypeScript](../typescript/states.md#declare-and-start).

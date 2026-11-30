@@ -200,7 +200,6 @@ TEST_CASE("whilePaused and inStates apply to systems ordered by constraints") {
   clock.engine.addSystem<&recordName>(Update{}, "whilePaused").after("plain").whilePaused();
   clock.engine.addSystem<&recordName>(Update{}, "inMenu").after("whilePaused").inStates({menu});
   clock.engine.frame(0.0);
-  clock.engine.requestState(menu);
 
   clock.step();
   clock.engine.pause();
@@ -208,6 +207,6 @@ TEST_CASE("whilePaused and inStates apply to systems ordered by constraints") {
   clock.engine.resume();
   clock.step();
 
-  CHECK(clock.log.calls == std::vector<std::string>{"plain", "whilePaused", "plain", "inMenu"});
+  CHECK(clock.log.calls == std::vector<std::string>{"plain", "inMenu", "whilePaused", "plain", "inMenu"});
   CHECK_INVARIANTS(clock.world);
 }

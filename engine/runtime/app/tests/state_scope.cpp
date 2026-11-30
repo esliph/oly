@@ -387,7 +387,7 @@ TEST_CASE("what onExit scopes is cleared on the same change; what onEnter scopes
   ExitEnter shared;
   fixture.engine.onExit(fixture.menu, "exit", spawnAndScheduleOnExit, &shared);
   fixture.engine.onEnter(fixture.playing, "enter", spawnAndScheduleOnEnter, &shared);
-  fixture.switchTo(fixture.menu);
+  fixture.step();
 
   fixture.switchTo(fixture.playing);
 
@@ -441,7 +441,7 @@ TEST_CASE("the scope cleanup runs on remove observers and tolerates a cascade") 
   Cascade cascade;
   fixture.world.onRemove<Link>(&destroyLinked, &cascade);
   fixture.engine.onEnter(fixture.menu, "spawner", spawnParentAndChild, &cascade);
-  fixture.switchTo(fixture.menu);
+  fixture.step();
   fixture.world.get<Link>(cascade.parent).next = cascade.child;
 
   fixture.switchTo(fixture.playing);

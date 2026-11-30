@@ -621,7 +621,6 @@ TEST_CASE("native hook by name and OLY_INVALID_STATE_HOOK for an unknown name") 
   EngineFixture fixture;
   const uint32_t named = olyEngineAddNativeStateHook(fixture.engine, OLY_STATE_ENTER, capiGame().id, MenuState, "capiNamedEnter");
   const uint32_t unknown = olyEngineAddNativeStateHook(fixture.engine, OLY_STATE_ENTER, capiGame().id, MenuState, "doesNotExist");
-  olyEngineRequestState(fixture.engine, capiGame().id, MenuState);
 
   fixture.next();
   fixture.next();

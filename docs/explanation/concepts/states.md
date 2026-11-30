@@ -8,7 +8,7 @@ States split the game into screens or modes: `menu`, `playing`, `gameOver`. Each
 
 The schema declares state machines (`machine game { menu, playing, gameOver }`, see [Schema](schema.md)). A machine is in one state at a time, and the declaration order gives each state its index in the machine.
 
-A machine has at most 32 states, and there is no stack. A machine may be bound under a state of another machine, its parent: it exists only while the parent is in that state, starting in its first state when the parent enters it and stopping when the parent leaves it. A machine bound under no state is a root, and it starts in its first state at the first step, so a game that wants another first state requests it before the first frame. A machine that is not active has **no state**. A machine has one parent, and the bindings form no cycle: the first `frame` stops otherwise. The calls: [Declare and start](../../reference/cpp/states.md#declare-and-start).
+A machine has at most 32 states, and there is no stack. A machine may be bound under a state of another machine, its parent: it exists only while the parent is in that state, starting in its first state when the parent enters it and stopping when the parent leaves it. A machine bound under no state is a root, and it starts in its first state on the first frame, so a game that wants another first state requests it before the first frame and moves there in step 5 of the first step. A machine that is not active has **no state**. A machine has one parent, and the bindings form no cycle: the first `frame` stops otherwise. The calls: [Declare and start](../../reference/cpp/states.md#declare-and-start).
 
 TypeScript: [Declare and start](../../reference/typescript/states.md#declare-and-start).
 

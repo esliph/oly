@@ -355,6 +355,7 @@ namespace oly::app {
 
     if (!registrationClosed_) {
       closeRegistration();
+      startRootMachines();
     }
 
     if (hidden_) {

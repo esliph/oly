@@ -218,7 +218,6 @@ TEST_CASE("exception in onExit: the state does not change") {
   const auto first = machines::menu;
   const auto second = machines::playing;
   engine.onExit(first, "thrower", throwHook);
-  engine.requestState(first);
   engine.frame(0.0);
   engine.frame(1.0 / 60);
   engine.requestState(second);
@@ -237,10 +236,8 @@ TEST_CASE("exception in onEnter: the state is already the new one and the follow
   const auto first = machines::menu;
   engine.onEnter(first, "thrower", throwHook);
   engine.onEnter(first, "second", countHook, &shared);
-  engine.requestState(first);
-  engine.frame(0.0);
 
-  CHECK_THROWS(engine.frame(1.0 / 60));
+  CHECK_THROWS(engine.frame(0.0));
 
   CHECK(engine.state(machines::game) == first);
   CHECK(shared.calls == 0);
@@ -256,7 +253,6 @@ TEST_CASE("exception in onExit does not clear the scope") {
   const auto second = machines::playing;
   engine.onEnter(first, "spawner", spawnHook, &scoped);
   engine.onExit(first, "thrower", throwHook);
-  engine.requestState(first);
   engine.frame(0.0);
   engine.frame(1.0 / 60);
   engine.requestState(second);

@@ -135,7 +135,7 @@ int main(void) {
   CHECK(record.taskEventCount == 1);
   CHECK(record.taskId == 9);
   CHECK(record.enteredCalls == 1);
-  CHECK(record.enteredFrom == OLY_NO_STATE);
+  CHECK(record.enteredFrom == 0);
   CHECK(olyEngineState(engine, machine) == 1);
   CHECK(olyEngineIsTaskPending(engine, handle.slot, handle.generation) == 0);
 

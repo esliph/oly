@@ -88,7 +88,7 @@ Systems do not make direct structural changes, because they may be inside an ite
 
 ## States
 
-- State machines, a tree and no stack. A machine has at most 32 states, so the restriction on a machine is a `uint32_t` mask; `Engine` keeps one entry per `MachineId` (declared flag, current and requested index, parent binding, hooks, children per state) and, once registration closes at the first `frame`, the machines in tree order. A machine starts `NoStateIndex` and is not active until its first step.
+- State machines, a tree and no stack. A machine has at most 32 states, so the restriction on a machine is a `uint32_t` mask; `Engine` keeps one entry per `MachineId` (declared flag, current and requested index, parent binding, hooks, children per state) and, once registration closes at the first `frame`, the machines in tree order. A machine is `NoStateIndex` until it starts: a root machine on the first `frame`, a sub-machine when its parent enters a state it is bound under.
 - `requestState` is valid at any time; the last request before step 5 wins. There is no special initial state: the game requests the first state before running.
 - **Change (step 5)**: `onExit` of the leaving state → scope cleanup → new state → `onEnter` of the entering one → new event dispatch, which counts toward the step's round limit. A request made in a hook takes effect in the next step.
 - **`inState`**: systems and handlers can be restricted by mask, in every phase. With no active state, anything with a restriction does not run.

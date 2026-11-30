@@ -133,14 +133,11 @@ namespace {
 
 OLY_STATE_HOOK(namedEnter) {}
 
-TEST_CASE("initial state enters in stage 5 of the first step; inState systems only run from the next one") {
+TEST_CASE("the initial state enters on the first frame; inState systems run from the first step") {
   Fixture fixture;
   fixture.engine.onEnter(fixture.menu, "menu", recordHook, &fixture.probe);
   fixture.engine.addSystem<&recordProbeName>(Update{}, "menuSystem").inStates({fixture.menu});
-  fixture.engine.requestState(fixture.menu);
   fixture.start();
-
-  fixture.step();
 
   CHECK(fixture.probe.log.calls == std::vector<std::string>{"enter:menu"});
   CHECK(fixture.probe.froms == std::vector<State>{inactive});
@@ -197,7 +194,7 @@ TEST_CASE("two requests in the same step: the last one wins") {
   fixture.step();
 
   CHECK(fixture.engine.state(machines::game) == fixture.playing);
-  CHECK(fixture.probe.log.calls.empty());
+  CHECK(fixture.probe.log.calls == std::vector<std::string>{"enter:menu"});
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -337,18 +334,18 @@ TEST_CASE("request with the hidden tab waits for the first step after returning"
   Fixture fixture;
   fixture.start();
   fixture.engine.setHidden(true);
-  fixture.engine.requestState(fixture.menu);
+  fixture.engine.requestState(fixture.playing);
 
   fixture.engine.frame(1.0);
   fixture.engine.frame(2.0);
   fixture.engine.setHidden(false);
   fixture.engine.frame(3.0);
 
-  CHECK(fixture.engine.state(machines::game) == inactive);
+  CHECK(fixture.engine.state(machines::game) == fixture.menu);
 
   fixture.engine.frame(3.0 + 1.0 / 60);
 
-  CHECK(fixture.engine.state(machines::game) == fixture.menu);
+  CHECK(fixture.engine.state(machines::game) == fixture.playing);
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -360,7 +357,7 @@ TEST_CASE("requestState and state through StateRequest and StepInfo") {
 
   fixture.step();
 
-  CHECK(fixture.probe.seen.front() == inactive);
+  CHECK(fixture.probe.seen.front() == fixture.menu);
   CHECK(fixture.engine.state(machines::game) == fixture.playing);
   CHECK_INVARIANTS(fixture.world);
 }
@@ -375,7 +372,7 @@ TEST_CASE("requestState and state through the handler context") {
 
   fixture.step();
 
-  CHECK(fixture.probe.seen == std::vector<State>{inactive});
+  CHECK(fixture.probe.seen == std::vector<State>{fixture.menu});
   CHECK(fixture.engine.state(machines::game) == fixture.playing);
   CHECK_INVARIANTS(fixture.world);
 }
@@ -389,7 +386,7 @@ TEST_CASE("requestState and state through the task context") {
 
   fixture.step();
 
-  CHECK(fixture.probe.seen == std::vector<State>{inactive});
+  CHECK(fixture.probe.seen == std::vector<State>{fixture.menu});
   CHECK(fixture.engine.state(machines::game) == fixture.playing);
   CHECK_INVARIANTS(fixture.world);
 }
@@ -398,10 +395,7 @@ TEST_CASE("requestState and state through the hook context") {
   Fixture fixture;
   fixture.probe.next = fixture.playing;
   fixture.engine.onEnter(fixture.menu, "requester", seeAndRequest<StateContext>, &fixture.probe);
-  fixture.engine.requestState(fixture.menu);
   fixture.start();
-
-  fixture.step();
 
   CHECK(fixture.probe.seen == std::vector<State>{fixture.menu});
 

@@ -92,6 +92,15 @@ namespace oly::app {
     setCondition(handlers_[type][position].conditions, machine, mask);
   }
 
+  // Every root machine enters its first state when registration closes, with its onEnter hooks and its cascade.
+  void Engine::startRootMachines() {
+    for (const MachineId id : machineOrder_) {
+      if (machines_[id].root) {
+        enterMachine(id, 0, NoStateIndex);
+      }
+    }
+  }
+
   // The machines are applied in tree order, so a parent request goes before its children, and a request to a machine that
   // stopped (or has not started) in the same step is discarded.
   void Engine::applyStateTransition() {
@@ -104,11 +113,6 @@ namespace oly::app {
       const uint32_t request = appliedRequests_[id];
 
       if (machineStates_.current[id] == NoStateIndex) {
-        if (machines_[id].root) {
-          enterMachine(id, request != NoStateIndex ? request : 0, NoStateIndex);
-          changed = true;
-        }
-
         continue;
       }
 

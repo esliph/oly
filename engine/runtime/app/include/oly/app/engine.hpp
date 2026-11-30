@@ -428,6 +428,7 @@ namespace oly::app {
     void captureActions() {
       actions_.capture();
     }
+    void startRootMachines();
     void applyStateTransition();
   };
 }

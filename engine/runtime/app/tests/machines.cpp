@@ -107,7 +107,8 @@ TEST_CASE("a root machine starts in its first state on the first frame, with its
   fixture.hook(machines::menu, "game.menu", true);
   fixture.engine.frame(0.0);
 
-  CHECK(fixture.state(machines::game) == gameInactive);
+  CHECK(fixture.state(machines::game) == machines::menu);
+  CHECK(fixture.trace.calls == std::vector<std::string>{"enter game.menu"});
 
   fixture.started = true;
   fixture.step();
@@ -126,7 +127,7 @@ TEST_CASE("a request before the first frame applies in stage 5 of the first step
   fixture.step();
 
   CHECK(fixture.state(machines::game) == machines::playing);
-  CHECK(fixture.trace.calls == std::vector<std::string>{"enter game.playing"});
+  CHECK(fixture.trace.calls == std::vector<std::string>{"enter game.menu", "enter game.playing"});
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -282,7 +283,7 @@ TEST_CASE("StepInfo::state reads each machine; inactive reads NoStateIndex") {
   fixture.step();
 
   REQUIRE(trace.seenGame.size() == 3);
-  CHECK(trace.seenGame[0] == gameInactive);
+  CHECK(trace.seenGame[0] == machines::menu);
   CHECK(trace.seenWaves[0] == wavesInactive);
   CHECK(trace.seenGame[1] == machines::menu);
   CHECK(trace.seenWaves[1] == wavesInactive);

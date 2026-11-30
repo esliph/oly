@@ -10,10 +10,10 @@ A `machine` of the schema is a `Machine` entry and each of its states is a `Stat
 
 ## Declare and start
 
-A machine has **no state** (`engine.state(machine) === null`) while it is not active: before the first step, and for a sub-machine outside the state it is bound under. A root machine starts in its first state in step 5 of the first step. Request another one before the first frame:
+A machine has **no state** (`engine.state(machine) === null`) while it is not active: for a sub-machine outside the state it is bound under. A root machine starts in its first state on the first frame. Request another one before the first frame and it moves there in step 5 of the first step:
 
 ```ts
-engine.requestState(playing);   // the game machine starts in playing
+engine.requestState(playing);   // the game machine moves to playing in step 5 of the first step
 ```
 
 A machine bound under a state of another exists only while its parent is in that state, and may be bound under several states of one parent:
