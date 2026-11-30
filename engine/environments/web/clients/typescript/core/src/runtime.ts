@@ -289,6 +289,17 @@ export function machineIdOf(runtime: Runtime, machine: Machine): number {
   return runtimeInternals.machineIdOf(runtime, machine);
 }
 
+/** The id of a machine that is declared and active, for a call that scopes something to it. Throws ContractError for any other. */
+export function activeMachineIdOf(runtime: Runtime, bridge: Bridge, engineHandle: number, machine: Machine, operation: string): number {
+  const machineId = machineIdOf(runtime, machine);
+
+  if (stateAt(runtime, machineId, bridge.engineState(engineHandle, machineId)) === null) {
+    throw new ContractError(`${operation} machine=${machine.name}: machine is not active`);
+  }
+
+  return machineId;
+}
+
 /** `null` for the empty state (0xFFFFFFFF), which no schema declares, and for a state of a namespace not imported. */
 export function stateAt(runtime: Runtime, machineId: number, index: number): State | null {
   return runtimeInternals.stateAt(runtime, machineId, index);

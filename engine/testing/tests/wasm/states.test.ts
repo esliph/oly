@@ -67,7 +67,7 @@ test("requestState, engine.state and context.state; the last request wins", () =
 
     step();
 
-    assert.deepEqual(seen, [null, "game::playing"]);
+    assert.deepEqual(seen, ["game::menu", "game::playing"]);
   });
 });
 
@@ -99,7 +99,6 @@ test("fromState and toState in onExit and onEnter; null for the empty state", ()
     engine.onEnter(playing, "enterPlaying", record("enterPlaying"));
     const step = stepper(engine);
 
-    engine.requestState(menu);
     step();
     engine.requestState(playing);
     step();
@@ -128,16 +127,15 @@ test("inState from TS on a native system, a TS system and a handler", () => {
 
     step();
 
-    assert.equal(engine.world.get(entity, Trace).value, 0);
-    assert.equal(handlerEvents, 0);
-
-    step();
-
     assert.equal(engine.world.get(entity, Trace).value, 9);
     assert.equal(handlerEvents, 1);
 
     engine.requestState(playing);
     step();
+
+    assert.equal(engine.world.get(entity, Trace).value, 99);
+    assert.equal(handlerEvents, 2);
+
     step();
 
     assert.equal(engine.world.get(entity, Trace).value, 997);
@@ -254,7 +252,6 @@ test("exception in TS onExit: state does not change and cleanup does not run; th
       throw new Error("boom");
     });
     const step = stepper(engine);
-    engine.requestState(menu);
     step();
 
     engine.requestState(playing);
@@ -383,6 +380,51 @@ test("errors: state from another schema, registration and inState during frame a
 
     assert.ok(deadScope instanceof ContractError);
     assert.match((deadScope as ContractError).message, /dead entity/);
+  });
+});
+
+test("scopeTo to a machine that is not active is ContractError from a system, a task and the scheduler", () => {
+  withEngine((engine) => {
+    const attempts: unknown[] = [];
+    let task: ReturnType<typeof engine.schedule.after> | undefined;
+    engine.bindSubMachine(boss, playing);
+    engine.addSystem(Phase.UpdateBefore, "scoper", (context) => {
+      if (attempts.length === 0) {
+        const entity = context.spawn([Position]);
+
+        try {
+          context.scopeTo(entity, boss);
+        } catch (error) {
+          attempts.push(error);
+        }
+      }
+    });
+    const step = stepper(engine);
+    step();
+    task = engine.schedule.after(0, (taskContext) => {
+      const entity = taskContext.spawn([Position]);
+
+      try {
+        taskContext.scopeTo(entity, boss);
+      } catch (error) {
+        attempts.push(error);
+      }
+    });
+    const pending = engine.schedule.after(100, nothing);
+
+    assert.equal(engine.state(boss), null);
+    assert.throws(() => engine.schedule.scopeTo(pending, boss), ContractError);
+    step();
+
+    assert.equal(attempts.length, 2);
+
+    for (const error of attempts) {
+      assert.ok(error instanceof ContractError);
+      assert.match((error as ContractError).message, /scopeTo machine=.*boss.*: machine is not active/);
+    }
+
+    assert.ok(task !== undefined);
+    engine.schedule.cancel(pending);
   });
 });
 

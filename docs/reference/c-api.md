@@ -66,7 +66,7 @@ A client names a declaration by the [stable id](../../engine/schema/format/READM
 | `olyResolveComponent` | the `ComponentId` of the component or tag; it first reads the schema registry once, so every schema type is registered |
 | `olyResolveEvent` | the event's index in the schema, which is also its event type in the engine (`olyEngineEmit`, `olyEngineAddNativeHandler`, `olyEngineAddScriptHandler`) |
 | `olyResolveAction` | the per-process `ActionId`, from 1 (the slot of the action in `olyEngineActionSnapshot`) |
-| `olyResolveMachine` | the per-process `MachineId`, from 1; a machine is named by the stable id of its scope tag, `"<namespace>::<machine>#scope"` |
+| `olyResolveMachine` | the per-process `MachineId`, from 1; a machine is named by the stable id of its qualified name, `"<namespace>::<machine>"` |
 | `olyResolveState` | the index of the state in its machine, and writes the `MachineId` to `machineOut` (left unchanged when unresolved) |
 | `olyMachineStateCount` | the number of states of `machine`, from `olyResolveMachine`, unchecked |
 

@@ -3,7 +3,7 @@ import type { Bridge } from "./bridge.js";
 import { assertContextActive, EngineContext } from "./context.js";
 import type { Entity } from "./entity.js";
 import type { Phase } from "./engine.js";
-import { componentIdOf, machineIdOf, type Runtime } from "./runtime.js";
+import { activeMachineIdOf, componentIdOf, type Runtime } from "./runtime.js";
 import type { Scheduler } from "./scheduler.js";
 import type { ComponentType, Fields, Machine, SchemaType, ValueOf } from "./schema.js";
 import { assertKnownFields, assertSpawnArguments, writeValue } from "./values.js";
@@ -61,7 +61,7 @@ export class SystemContext extends EngineContext {
   scopeTo(entity: Entity, machine: Machine): void {
     assertContextActive(this, "scopeTo");
 
-    this.#bridge.contextScopeTo(this.#engineHandle, entity, machineIdOf(this.#runtime, machine));
+    this.#bridge.contextScopeTo(this.#engineHandle, entity, activeMachineIdOf(this.#runtime, this.#bridge, this.#engineHandle, machine, "scopeTo"));
   }
 
   destroy(entity: Entity): void {

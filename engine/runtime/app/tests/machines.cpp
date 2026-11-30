@@ -98,7 +98,6 @@ namespace {
     }
   };
 
-  const State gameInactive{machines::game.id, NoStateIndex};
   const State wavesInactive{machines::waves.id, NoStateIndex};
 }
 

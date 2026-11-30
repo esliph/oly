@@ -464,6 +464,14 @@ namespace {
     engine.requestState(State{machines::game.id, 5});
   }
 
+  void machineUnresolved() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareMachine(machines::game);
+
+    engine.requestState(State{0, 0});
+  }
+
   void machineUndeclared() {
     oly::ecs::World world;
     Engine engine(world);
@@ -705,6 +713,7 @@ int main(int argumentCount, char** arguments) {
     {"declare_machine_twice", declareMachineTwice, {"declareMachine", "already declared"}},
     {"request_state_out_of_range", requestStateOutOfRange, {"requestState", "out of range"}},
     {"state_request_conflict", stateRequestConflict, {"frame: systems", "have no order", "resource", "StateRequest"}},
+    {"machine_unresolved", machineUnresolved, {"requestState", "machine id 0 is unresolved"}},
     {"machine_undeclared", machineUndeclared, {"requestState", "machines::waves", "is not declared in this Engine"}},
     {"request_other_machine", requestOtherMachine, {"request", "machines::assault", "machines::waves", "machines::game"}},
     {"machine_second_parent", machineSecondParent, {"frame", "machines::waves", "is bound under two parents", "machines::game", "machines::boss"}},

@@ -289,7 +289,8 @@ namespace oly::app {
   }
 
   void Engine::checkMachine([[maybe_unused]] const char* operation, [[maybe_unused]] Machine machine) const {
-    OLY_ASSERT(machine.id != 0 && machine.id < machines_.size() && machines_[machine.id].declared, "%s: machine \"%.*s\" is not declared in this Engine", operation, static_cast<int>(machineName(machine).size()), machineName(machine).data());
+    OLY_ASSERT(machine.id != 0, "%s: machine id 0 is unresolved (a handle read before its initialization)", operation);
+    OLY_ASSERT(machine.id < machines_.size() && machines_[machine.id].declared, "%s: machine \"%.*s\" is not declared in this Engine", operation, static_cast<int>(machineName(machine).size()), machineName(machine).data());
   }
 
   void Engine::checkState(const char* operation, [[maybe_unused]] State state) const {

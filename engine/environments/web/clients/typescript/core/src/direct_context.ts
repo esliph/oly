@@ -3,7 +3,7 @@ import type { Bridge } from "./bridge.js";
 import { assertContextActive, EngineContext, type ContextKind } from "./context.js";
 import { formatEntity, type Entity } from "./entity.js";
 import { ContractError } from "./errors.js";
-import { machineIdOf, type Runtime } from "./runtime.js";
+import { activeMachineIdOf, type Runtime } from "./runtime.js";
 import type { Scheduler } from "./scheduler.js";
 import type { ComponentType, Fields, Machine, SchemaType, ValueOf } from "./schema.js";
 import { spawnWith, type SpawnValues, type World } from "./world.js";
@@ -45,7 +45,7 @@ export class DirectContext extends EngineContext {
       throw new ContractError(`scopeTo entity=${formatEntity(entity)}: dead entity`);
     }
 
-    this.#bridge.contextScopeTo(this.#engineHandle, entity, machineIdOf(this.#runtime, machine));
+    this.#bridge.contextScopeTo(this.#engineHandle, entity, activeMachineIdOf(this.#runtime, this.#bridge, this.#engineHandle, machine, "scopeTo"));
   }
 
   destroy(entity: Entity): void {

@@ -198,7 +198,7 @@ A name of a group that a reference page already documents is documented, not exc
 | C++ | The query `ById` variants: `queryById`; `QueryByIdSpec`, `BlockById`, `QueryIteration`, `QueryById` |
 | C++ | Query and type diagnostics: `Query::matchedCount`, `Query::writes`; `TypeInfo`, `typeInfo()`, `registeredTypeCount`; `signatureLookupCount`, `archetypeCount()` |
 | C++ | Action map internals: `ActionState`, `ActionPressed`, `ActionHeld`, `ActionReleased`, `ActionValid`, `ActionMap::declare*`, `capture`, `snapshot`, `setDeclarationsLocked`, `PhysicalButton(uint32_t)`, `.usage` |
-| C++ | Schema registry: `capi::SchemaEvent`, `SchemaAction`, `SchemaState`, `schemaComponentIds`, `schemaEvents`, `schemaActions`, `schemaStates` |
+| C++ | Schema registry: `capi::SchemaEvent`, `SchemaAction`, `schemaComponentIds`, `schemaEvents`, `schemaActions`, `schemaMachines` |
 | C++ | Plugin classes and checks: `essentials2d::Plugin`, `essentials3d::Plugin`, `checkHierarchy` |
 | TypeScript | Layout and view types: `ComponentLayout`, `FieldLayout`, `ScalarType`, `RawField`, `ReadView`, `WriteView`, `Fields` |
 | TypeScript | `@oly/web-host` test hooks: `BrowserEnvironment`, `InputEnvironment` and the injection parameters (`runInBrowser(…, environment)`, `attachBrowserInput(…, environment)`, `moduleFactoryFromUrl(…, importModule)`) |

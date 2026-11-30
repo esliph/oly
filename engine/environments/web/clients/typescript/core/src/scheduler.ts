@@ -2,7 +2,7 @@ import type { ActionMap } from "./action_map.js";
 import type { Bridge } from "./bridge.js";
 import { setContextActive } from "./context.js";
 import { ContractError } from "./errors.js";
-import { machineIdOf, type Runtime } from "./runtime.js";
+import { activeMachineIdOf, type Runtime } from "./runtime.js";
 import type { Machine } from "./schema.js";
 import { setTaskLastRun, TaskContext } from "./task_context.js";
 import { setStructureLocked, type World } from "./world.js";
@@ -120,7 +120,7 @@ export class Scheduler {
     this.#assertUsable("scopeTo");
     const ref = this.#refOf("scopeTo", handle);
 
-    return this.#bridge.engineScopeTaskTo(this.#engineHandle, ref.slot, ref.generation, machineIdOf(this.#runtime, machine));
+    return this.#bridge.engineScopeTaskTo(this.#engineHandle, ref.slot, ref.generation, activeMachineIdOf(this.#runtime, this.#bridge, this.#engineHandle, machine, "scopeTo"));
   }
 
   #schedule(delaySeconds: number, intervalSeconds: number, callback: TaskFunction): TaskHandle {
