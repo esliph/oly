@@ -10,6 +10,7 @@
 #include "oly/ecs/query.hpp"
 #include "oly/input/action_map.hpp"
 #include "oly/input/physical_button.hpp"
+#include "railgun/schema.generated.hpp"
 #include "schema.generated.hpp"
 
 namespace enxame {
@@ -23,6 +24,7 @@ namespace enxame {
     constexpr float AssemblerSize = 8.0f;
     constexpr float VehicleSize = 6.0f;
     constexpr float VehicleTurretSize = 3.0f;
+    constexpr float SlugSize = 3.0f;
 
     ScenarioId windowScenario = ScenarioId::Playable;
     uint32_t windowSize = 0;
@@ -84,7 +86,7 @@ namespace enxame {
       fillSquare(view->renderer, screenX(*camera, map->centerX(map->base())), screenY(*camera, map->centerY(map->base())), side);
     }
 
-    void drawEntities(oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Enemy>> enemies, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Turret>> turrets, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Projectile>> projectiles, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::BeltItem>> beltItems, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Assembler>> assemblers, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Vehicle>> vehicles, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::VehicleTurret>> vehicleTurrets, oly::app::Res<View> view, oly::app::Res<const oly::camera2d::Camera> camera) {
+    void drawEntities(oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Enemy>> enemies, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Turret>> turrets, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Projectile>> projectiles, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::BeltItem>> beltItems, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Assembler>> assemblers, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Vehicle>> vehicles, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::VehicleTurret>> vehicleTurrets, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<railgun::Body>> slugs, oly::app::Res<View> view, oly::app::Res<const oly::camera2d::Camera> camera) {
       drawTagged(enemies, *view, *camera, {220, 60, 60}, EnemySize);
       drawTagged(turrets, *view, *camera, {80, 140, 255}, TurretSize);
       drawTagged(projectiles, *view, *camera, {255, 220, 80}, ProjectileSize);
@@ -92,6 +94,7 @@ namespace enxame {
       drawTagged(assemblers, *view, *camera, {230, 140, 40}, AssemblerSize);
       drawTagged(vehicles, *view, *camera, {80, 200, 120}, VehicleSize);
       drawTagged(vehicleTurrets, *view, *camera, {160, 240, 170}, VehicleTurretSize);
+      drawTagged(slugs, *view, *camera, {240, 240, 255}, SlugSize);
     }
   }
 
@@ -110,6 +113,7 @@ namespace enxame {
     actionMap.bind(oly::camera2d::pan, {Key::W, Key::S, Key::A, Key::D});
     actionMap.bind(oly::camera2d::zoomIn, Key::E);
     actionMap.bind(oly::camera2d::zoomOut, Key::Q);
+    actionMap.bind(railgun::fire, Key::Space);
 
     SDL_SetRenderLogicalPresentation(window.renderer(), LogicalWidth, LogicalHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     setUpScenario(windowScenario, windowSize, engine);

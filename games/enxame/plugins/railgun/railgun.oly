@@ -1,0 +1,2 @@
+component Body { life: f32 }
+action fire: button

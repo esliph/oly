@@ -8,6 +8,7 @@
 #include "oly/camera2d/plugin.hpp"
 #include "oly/core/assert.hpp"
 #include "oly/input/physical_button.hpp"
+#include "railgun/plugin.hpp"
 #include "schema.generated.hpp"
 #include "systems.hpp"
 #include "waves/plugin.hpp"
@@ -163,7 +164,7 @@ namespace enxame {
       engine.addSystem<&placeTurret>(oly::app::UpdateBefore{}, "placeTurret").before<&updateFlowField>();
       addHordeSystems(engine);
       engine.addSystem<&fireTurrets>(oly::app::UpdateAfter{}, "fireTurrets");
-      engine.addSystem<&moveProjectiles>(oly::app::UpdateAfter{}, "moveProjectiles").after<&fireTurrets>();
+      engine.addSystem<&moveProjectiles>(oly::app::UpdateAfter{}, "moveProjectiles").after<&fireTurrets>().before<railgun::Railgun>();
       spawnHorde(engine.world(), size);
     }
   }

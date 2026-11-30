@@ -1,5 +1,5 @@
 # Runs COMMAND (a ; list), requires exit 0 and checks the JSON in OUT: flushes[].phase is the phase order of a game with
-# essentials2d and physics2d, physics2d.integrate runs in Physics, moveCamera in Update, advanceWaves in UpdateBefore, and fireTurrets and moveProjectiles run in UpdateAfter, after the physics.
+# essentials2d and physics2d, physics2d.integrate runs in Physics, moveCamera in Update, advanceWaves in UpdateBefore, fireRailgun and expireSlugs in UpdateAfter after moveProjectiles, and fireTurrets and moveProjectiles run in UpdateAfter, after the physics.
 execute_process(
   COMMAND ${COMMAND}
   RESULT_VARIABLE exitCode
@@ -37,6 +37,9 @@ set(combatSystemsSeen 0)
 set(integrationSeen 0)
 set(cameraSeen 0)
 set(wavesSeen 0)
+set(railgunSystemsSeen 0)
+set(moveProjectilesSlot -1)
+set(firstRailgunSlot -1)
 
 foreach(slot RANGE ${lastSystem})
   string(JSON name GET "${json}" systems ${slot} name)
@@ -44,6 +47,22 @@ foreach(slot RANGE ${lastSystem})
 
   if((name STREQUAL "fireTurrets" OR name STREQUAL "moveProjectiles") AND NOT phase STREQUAL "oly::app::UpdateAfter")
     message(FATAL_ERROR "${name} runs in ${phase}, expected oly::app::UpdateAfter")
+  endif()
+
+  if((name STREQUAL "fireRailgun" OR name STREQUAL "expireSlugs") AND NOT phase STREQUAL "oly::app::UpdateAfter")
+    message(FATAL_ERROR "${name} runs in ${phase}, expected oly::app::UpdateAfter")
+  endif()
+
+  if(name STREQUAL "fireRailgun" OR name STREQUAL "expireSlugs")
+    math(EXPR railgunSystemsSeen "${railgunSystemsSeen} + 1")
+
+    if(firstRailgunSlot EQUAL -1)
+      set(firstRailgunSlot ${slot})
+    endif()
+  endif()
+
+  if(name STREQUAL "moveProjectiles")
+    set(moveProjectilesSlot ${slot})
   endif()
 
   if(name STREQUAL "advanceWaves")
@@ -77,6 +96,14 @@ endforeach()
 
 if(NOT combatSystemsSeen EQUAL 2)
   message(FATAL_ERROR "expected fireTurrets and moveProjectiles in systems, saw ${combatSystemsSeen} of them")
+endif()
+
+if(NOT railgunSystemsSeen EQUAL 2)
+  message(FATAL_ERROR "expected fireRailgun and expireSlugs in systems, saw ${railgunSystemsSeen} of them")
+endif()
+
+if(NOT moveProjectilesSlot LESS ${firstRailgunSlot})
+  message(FATAL_ERROR "moveProjectiles is at slot ${moveProjectilesSlot}, expected before the railgun systems (first at ${firstRailgunSlot})")
 endif()
 
 if(NOT wavesSeen EQUAL 1)
