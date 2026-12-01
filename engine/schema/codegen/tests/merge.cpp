@@ -137,6 +137,32 @@ TEST_CASE("a struct of a dependency lays out inside the plugin that names it") {
   CHECK(schema.types[0].layout.size == 24);
 }
 
+TEST_CASE("a reference qualified with the game's own namespace equals the unqualified one") {
+  const std::string qualified = "struct ItemStack { id: u32, count: u16 }\ncomponent Inventory { slots: [game::ItemStack; 16] }\n";
+  const std::string plain = "struct ItemStack { id: u32, count: u16 }\ncomponent Inventory { slots: [ItemStack; 16] }\n";
+
+  const oly::schema::Schema qualifiedSchema = oly::schema::mergeSchemas({}, qualified, "game.oly");
+  const oly::schema::Schema plainSchema = oly::schema::mergeSchemas({}, plain, "game.oly");
+
+  REQUIRE(qualifiedSchema.types.size() == 1);
+  CHECK(qualifiedSchema.types[0].fields[0].typeNamespace == "game");
+  CHECK(qualifiedSchema.types[0].layout.size == plainSchema.types[0].layout.size);
+  CHECK(oly::schema::emitCppHeader(qualifiedSchema) == oly::schema::emitCppHeader(plainSchema));
+}
+
+TEST_CASE("a plugin file may qualify a reference with its own namespace") {
+  const oly::schema::PluginSource qualified{"counting", "counting.oly", "struct Tally { hits: u32 }\ncomponent Ledger { tally: counting::Tally }\n"};
+  const oly::schema::PluginSource plain{"counting", "counting.oly", "struct Tally { hits: u32 }\ncomponent Ledger { tally: Tally }\n"};
+
+  const oly::schema::Schema qualifiedSchema = oly::schema::mergeSchemas({&qualified, 1}, "", "game.oly");
+  const oly::schema::Schema plainSchema = oly::schema::mergeSchemas({&plain, 1}, "", "game.oly");
+
+  REQUIRE(qualifiedSchema.types.size() == 1);
+  CHECK(qualifiedSchema.types[0].fields[0].typeNamespace == "counting");
+  CHECK(qualifiedSchema.types[0].layout.size == plainSchema.types[0].layout.size);
+  CHECK(oly::schema::emitCppPluginHeader(qualifiedSchema) == oly::schema::emitCppPluginHeader(plainSchema));
+}
+
 TEST_CASE("two structs with one stable id are refused, naming both") {
   CHECK_THROWS_WITH_AS(oly::schema::checkStableIds(oly::schema::parseSchema("struct A { x: f32 }\nenum B { a }\n", "game.oly"), &everyNameHashesTo42), "game.oly:1:1: \"game::A\" and \"game::B\" share the stable id 0x2a", oly::schema::SchemaError);
 }

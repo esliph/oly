@@ -91,7 +91,7 @@ largest alignment. A type has padding when its fields fill less than its size, o
 ## Declared before use
 
 A field names a `struct` or an `enum` declared earlier in its file. A struct cannot contain itself, which rules out cycles.
-A reference to another namespace is written `<namespace>::<Name>`, and an unqualified name means the file's own namespace. A plugin's file sees the namespaces of the plugins it declares it uses (`oly-schema --uses`, transitively), and the game's file sees every plugin it turns on. The engine's `app` namespace is reserved and no file declares it yet, so a reference to `app::...` is refused like any namespace a file may not see. In a file alone, no other namespace is visible.
+A reference to another namespace is written `<namespace>::<Name>`, and an unqualified name means the file's own namespace; the file's own namespace may also be written as the qualifier (`game::ItemStack` in the game's file), with the same meaning and the same declared-before rule as the unqualified name. A plugin's file sees the namespaces of the plugins it declares it uses (`oly-schema --uses`, transitively), and the game's file sees every plugin it turns on. The engine's `app` namespace is reserved and no file declares it yet, so a reference to `app::...` is refused like any namespace a file may not see. In a file alone, no other namespace is visible.
 
 ## Errors
 

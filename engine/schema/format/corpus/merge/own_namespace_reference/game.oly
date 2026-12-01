@@ -1,0 +1,3 @@
+# expect: ok
+struct ItemStack { id: u32, count: u16 }
+component Inventory { slots: [game::ItemStack; 16] }

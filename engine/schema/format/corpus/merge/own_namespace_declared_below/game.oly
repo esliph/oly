@@ -1,0 +1,3 @@
+# expect: game.oly:2:18: S is declared after field s in A: declare it first
+component A { s: game::S }
+struct S { x: f32 }

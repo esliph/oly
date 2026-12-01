@@ -103,7 +103,7 @@ namespace oly::schema {
       }
 
       void resolveReference(const Type& owner, Field& field) const {
-        const Type* found = field.typeNamespace.empty() ? findOwn(owner, field) : findForeign(owner, field);
+        const Type* found = field.typeNamespace.empty() || field.typeNamespace == namespaceName_ ? findOwn(owner, field) : findForeign(owner, field);
 
         field.kind = found->kind == TypeKind::Enum ? FieldKind::Enum : FieldKind::Struct;
         field.typeNamespace = found->namespaceName;

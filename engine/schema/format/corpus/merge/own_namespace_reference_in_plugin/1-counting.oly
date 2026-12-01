@@ -1,0 +1,2 @@
+struct Tally { hits: u32 }
+component Ledger { tally: counting::Tally }
