@@ -45,7 +45,7 @@ Each entry has `name`, its qualified name (`game::Health`), and `stableId`, a `b
 
 A `bigint` allocates on every read, so a hot loop works on the field view’s `raw()` array (a `BigInt64Array` or a `BigUint64Array`) instead of `get`.
 
-A value to write is partial at every level: a field, a struct field or an array element it leaves out is written as zero bits (`entity` too). An array value longer than the field is a `ContractError` that names the operation, the type and the field. A struct a write names is written whole: its padding stays zero.
+A value to write is partial at every level. `spawn`, `add` and `emit` write it into zeroed memory, so a field the value leaves out is zero bits (`entity` too). `set` writes into the component in place, so a top-level field the value leaves out keeps its current value. In both, a struct or an array the value names is written whole: what it leaves out of that struct or array is zero bits, and its padding stays zero. An array value longer than the field is a `ContractError` that names the operation, the type and the field.
 
 ### `ValueOf` and `ValueInput`
 
