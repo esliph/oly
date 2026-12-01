@@ -6,6 +6,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 
 ### Breaking
 
+- A hand-written schema registry also defines `oly::app::reflectionTable()`, which the C API reads; return `{}` for a registry with no reflected type ([C API](docs/reference/c-api.md#reflection)).
 - `SystemContext`, the `userData` of a system, `OrderBand`, the `Phase` enum and `addSystem(Phase, name, function, userData, band)` are removed. A system declares its access through its parameters and is registered with `addSystem<&f>(phase, name)`.
 - The order of systems of one phase is the constraints `before` / `after` and then the system name, never the registration order or the plugin install order. Two systems that conflict (one writes what the other touches) with no constraint between them stop the first `frame`.
 - Registration closes at the first `frame`: `addSystem`, `addPhase`, `set` and a constraint after it stop with `OLY_ASSERT`.
@@ -37,6 +38,7 @@ A game from phase 0 moves in this order:
 6. Make a game's own plugin with `oly_add_plugin`, and keep `oly_add_engine_plugin` for the engine's ([CMake](docs/reference/cmake.md#oly_add_plugin-and-oly_add_engine_plugin)).
 
 - The schema declares `struct`, `enum` and `resource`, the scalars `u64` and `i64`, fixed arrays `[T; N]`, and fields of another namespace's struct or enum (`counting::Tally`); in C++ they are `enum class`, plain structs, `std::array<T, N>`, `uint64_t` and `int64_t` ([Schema in C++](docs/reference/cpp/schema.md), [The `.oly` schema language](engine/schema/format/README.md)). A game keeps working without them.
+- `olyReflectionFind`, `olyReflectionName`, `olyReflectionKind`, `olyReflectionSize`, `olyReflectionAlignment`, `olyReflectionFieldCount`, `olyReflectionFieldName`, `olyReflectionField`, `olyReflectionEnumValueCount`, `olyReflectionEnumValueName` and `olyReflectionCount` read the reflection table from another language ([C API](docs/reference/c-api.md#reflection)). A client keeps working without them.
 - `oly::app::reflectionTable()` describes every type of the game's schema as `core::TypeDescriptor` data: qualified name, stable id, kind, size, alignment, padding, fields and enum values ([Schema in C++](docs/reference/cpp/schema.md#reflection-table)). `oly_add_game` compiles it from `schema_reflection.generated.cpp`. A game keeps working without it.
 - `camera2d` is a new plugin with the actions `pan`, `zoomIn` and `zoomOut`, the resource `camera2d::Camera { x, y, zoom }` and the system `moveCamera` in `app::Update`; a game that turns it on with `PLUGINS camera2d` binds the actions as `oly::camera2d::pan` and sets the camera with `world.resource<oly::camera2d::Camera>()` ([camera2d](docs/explanation/architecture/plugins.md#camera2d)). A game keeps working without it.
 - `physics2d` declares the component `physics2d::Body { velocityX, velocityY }` and a system `physics2d.integrate` in `Physics` that adds `Body` velocity times the fixed step to `essentials2d::Position`; an entity with no `Body` does not move ([physics2d](docs/explanation/architecture/plugins.md#physics2d)). A game keeps working without it.

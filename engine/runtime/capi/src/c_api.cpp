@@ -10,9 +10,11 @@
 
 #include "handles.hpp"
 #include "oly/app/machine.hpp"
+#include "oly/app/schema.hpp"
 #include "oly/capi/schema_registry.hpp"
 #include "oly/capi/world.hpp"
 #include "oly/core/assert.hpp"
+#include "oly/core/reflection.hpp"
 #include "oly/core/stable_id.hpp"
 #include "oly/ecs/diagnostics.hpp"
 #include "oly/ecs/entity.hpp"
@@ -148,6 +150,65 @@ static_assert(OLY_ACTION_BUTTON == static_cast<uint32_t>(oly::input::ActionKind:
 
 uint32_t olyActionKind(uint32_t action) {
   return static_cast<uint32_t>(oly::input::actionKind(action));
+}
+
+static_assert(OLY_DESCRIPTOR_COMPONENT == static_cast<uint32_t>(oly::core::DescriptorKind::Component) && OLY_DESCRIPTOR_TAG == static_cast<uint32_t>(oly::core::DescriptorKind::Tag) && OLY_DESCRIPTOR_EVENT == static_cast<uint32_t>(oly::core::DescriptorKind::Event) && OLY_DESCRIPTOR_STRUCT == static_cast<uint32_t>(oly::core::DescriptorKind::Struct) && OLY_DESCRIPTOR_ENUM == static_cast<uint32_t>(oly::core::DescriptorKind::Enum) && OLY_DESCRIPTOR_RESOURCE == static_cast<uint32_t>(oly::core::DescriptorKind::Resource),
+              "OLY_DESCRIPTOR_* must match oly::core::DescriptorKind");
+
+static_assert(OLY_FIELD_F32 == static_cast<uint32_t>(oly::core::FieldType::F32) && OLY_FIELD_F64 == static_cast<uint32_t>(oly::core::FieldType::F64) && OLY_FIELD_I8 == static_cast<uint32_t>(oly::core::FieldType::I8) && OLY_FIELD_U8 == static_cast<uint32_t>(oly::core::FieldType::U8) && OLY_FIELD_I16 == static_cast<uint32_t>(oly::core::FieldType::I16) && OLY_FIELD_U16 == static_cast<uint32_t>(oly::core::FieldType::U16) && OLY_FIELD_I32 == static_cast<uint32_t>(oly::core::FieldType::I32) && OLY_FIELD_U32 == static_cast<uint32_t>(oly::core::FieldType::U32) && OLY_FIELD_I64 == static_cast<uint32_t>(oly::core::FieldType::I64) && OLY_FIELD_U64 == static_cast<uint32_t>(oly::core::FieldType::U64) && OLY_FIELD_ENTITY == static_cast<uint32_t>(oly::core::FieldType::Entity) && OLY_FIELD_STRUCT == static_cast<uint32_t>(oly::core::FieldType::Struct) && OLY_FIELD_ENUM == static_cast<uint32_t>(oly::core::FieldType::Enum),
+              "OLY_FIELD_* must match oly::core::FieldType");
+
+uint32_t olyReflectionCount() {
+  return static_cast<uint32_t>(oly::app::reflectionTable().size());
+}
+
+uint32_t olyReflectionFind(uint32_t stableIdLow, uint32_t stableIdHigh) {
+  const std::span<const oly::core::TypeDescriptor> table = oly::app::reflectionTable();
+  const oly::core::TypeDescriptor* found = oly::core::findTypeDescriptor(table, oly::capi::stableIdOf(stableIdLow, stableIdHigh));
+
+  return found == nullptr ? OLY_UNRESOLVED : static_cast<uint32_t>(found - table.data());
+}
+
+const char* olyReflectionName(uint32_t index) {
+  return oly::app::reflectionTable()[index].qualifiedName.data();
+}
+
+uint32_t olyReflectionKind(uint32_t index) {
+  return static_cast<uint32_t>(oly::app::reflectionTable()[index].kind);
+}
+
+uint32_t olyReflectionSize(uint32_t index) {
+  return oly::app::reflectionTable()[index].size;
+}
+
+uint32_t olyReflectionAlignment(uint32_t index) {
+  return oly::app::reflectionTable()[index].alignment;
+}
+
+uint32_t olyReflectionFieldCount(uint32_t index) {
+  return static_cast<uint32_t>(oly::app::reflectionTable()[index].fields.size());
+}
+
+const char* olyReflectionFieldName(uint32_t index, uint32_t field) {
+  return oly::app::reflectionTable()[index].fields[field].name.data();
+}
+
+void olyReflectionField(uint32_t index, uint32_t field, OlyFieldDescriptor* out) {
+  const oly::core::FieldDescriptor& descriptor = oly::app::reflectionTable()[index].fields[field];
+
+  out->type = static_cast<uint32_t>(descriptor.type);
+  out->offset = descriptor.offset;
+  out->arrayLength = descriptor.arrayLength;
+  out->typeIdLow = static_cast<uint32_t>(descriptor.typeId & 0xffffffffu);
+  out->typeIdHigh = static_cast<uint32_t>(descriptor.typeId >> 32);
+}
+
+uint32_t olyReflectionEnumValueCount(uint32_t index) {
+  return static_cast<uint32_t>(oly::app::reflectionTable()[index].enumValues.size());
+}
+
+const char* olyReflectionEnumValueName(uint32_t index, uint32_t value) {
+  return oly::app::reflectionTable()[index].enumValues[value].data();
 }
 
 void olyEntitySpawn(OlyWorld* world, OlyEntity* out) {

@@ -110,6 +110,27 @@ uint32_t olyActionKind(uint32_t action);
 
 Returns the kind of an action: `OLY_ACTION_BUTTON`, `OLY_ACTION_AXIS2D` or `OLY_ACTION_POINTER`. `action` is what `olyResolveAction` returned; the call does not check it.
 
+## Reflection
+
+The calls read `oly::app::reflectionTable()` ([Reflection table](cpp/schema.md#reflection-table)): a client in another language reads the layout of any type of the schema. A type is named by its index, which `olyReflectionFind` returns from the stable id (two `uint32_t` halves, like `olyResolveComponent`) or which is below `olyReflectionCount()`. Every call that takes an `index`, a `field` or a `value` does not check it.
+
+| Call | Returns |
+|---|---|
+| `uint32_t olyReflectionCount(void)` | the number of types of the table |
+| `uint32_t olyReflectionFind(uint32_t stableIdLow, uint32_t stableIdHigh)` | the index of the type, or `OLY_UNRESOLVED` |
+| `const char* olyReflectionName(uint32_t index)` | the qualified name, NUL-terminated, valid for the life of the module |
+| `uint32_t olyReflectionKind(uint32_t index)` | an `OLY_DESCRIPTOR_*`: `COMPONENT`, `TAG`, `EVENT`, `STRUCT`, `ENUM` or `RESOURCE` (0 to 5) |
+| `uint32_t olyReflectionSize(uint32_t index)`, `olyReflectionAlignment(uint32_t index)` | the size and the alignment in bytes |
+| `uint32_t olyReflectionFieldCount(uint32_t index)` | the number of fields |
+| `const char* olyReflectionFieldName(uint32_t index, uint32_t field)` | the field's name, NUL-terminated |
+| `void olyReflectionField(uint32_t index, uint32_t field, OlyFieldDescriptor* out)` | fills `out` |
+| `uint32_t olyReflectionEnumValueCount(uint32_t index)` | the number of values of an enum, 0 for any other kind |
+| `const char* olyReflectionEnumValueName(uint32_t index, uint32_t value)` | the value's name, in value order |
+
+`OlyFieldDescriptor` has `type` (an `OLY_FIELD_*`: `F32`, `F64`, `I8`, `U8`, `I16`, `U16`, `I32`, `U32`, `I64`, `U64`, `ENTITY`, `STRUCT`, `ENUM`, 0 to 12), `offset`, `arrayLength` (0 when the field is not an array) and `typeIdLow` / `typeIdHigh`: the stable id of the struct or enum of the field or of its elements, 0 otherwise.
+
+A hand-written schema registry also defines `oly::app::reflectionTable()`; return `{}` for a registry with no reflected type.
+
 ## Entities and components
 
 ### `olyEntitySpawn`

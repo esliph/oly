@@ -102,6 +102,7 @@ int main(void) {
   record.componentId = olyResolveComponent(low(CAPI_TEST_COMPONENT_IDENTIFIED), high(CAPI_TEST_COMPONENT_IDENTIFIED));
   CHECK(record.componentId != OLY_UNRESOLVED);
   CHECK(olyComponentSize(record.componentId) == 8);
+  CHECK(olyReflectionCount() > 0);
   CHECK(olyResolveComponent(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
   CHECK(olyResolveEvent(low(CAPI_TEST_EVENT), high(CAPI_TEST_EVENT)) == 0);
   CHECK(olySchemaEventSize(0) == 8);

@@ -8,6 +8,7 @@
 
 #include "oly/app/engine.hpp"
 #include "oly/app/game.hpp"
+#include "oly/app/schema.hpp"
 #include "oly/capi/c_api.h"
 #include "oly/capi/engine_api.h"
 #include "oly/capi/schema_registry.hpp"
@@ -212,4 +213,10 @@ int main(int argumentCount, char** arguments) {
 
   std::fprintf(stderr, "unknown case: %s\n", arguments[1]);
   return 64;
+}
+
+namespace oly::app {
+  std::span<const core::TypeDescriptor> reflectionTable() {
+    return {};
+  }
 }

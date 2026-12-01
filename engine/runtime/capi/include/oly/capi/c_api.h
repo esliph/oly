@@ -57,6 +57,55 @@ OLY_API uint32_t olySchemaEventAlignment(uint32_t eventIndex);
 // action is what olyResolveAction returned, unchecked.
 OLY_API uint32_t olyActionKind(uint32_t action);
 
+#define OLY_DESCRIPTOR_COMPONENT 0u
+#define OLY_DESCRIPTOR_TAG 1u
+#define OLY_DESCRIPTOR_EVENT 2u
+#define OLY_DESCRIPTOR_STRUCT 3u
+#define OLY_DESCRIPTOR_ENUM 4u
+#define OLY_DESCRIPTOR_RESOURCE 5u
+
+#define OLY_FIELD_F32 0u
+#define OLY_FIELD_F64 1u
+#define OLY_FIELD_I8 2u
+#define OLY_FIELD_U8 3u
+#define OLY_FIELD_I16 4u
+#define OLY_FIELD_U16 5u
+#define OLY_FIELD_I32 6u
+#define OLY_FIELD_U32 7u
+#define OLY_FIELD_I64 8u
+#define OLY_FIELD_U64 9u
+#define OLY_FIELD_ENTITY 10u
+#define OLY_FIELD_STRUCT 11u
+#define OLY_FIELD_ENUM 12u
+
+// One field of a type of the reflection table: `type` is an OLY_FIELD_*, `arrayLength` is 0 when the field is not an array,
+// and the type id (two halves) is the stable id of the struct or enum of the field or of its elements, 0 otherwise.
+typedef struct OlyFieldDescriptor {
+  uint32_t type;
+  uint32_t offset;
+  uint32_t arrayLength;
+  uint32_t typeIdLow;
+  uint32_t typeIdHigh;
+} OlyFieldDescriptor;
+
+OLY_API uint32_t olyReflectionCount(void);
+// The index of the type with that stable id in the reflection table, or OLY_UNRESOLVED.
+OLY_API uint32_t olyReflectionFind(uint32_t stableIdLow, uint32_t stableIdHigh);
+// index is what olyReflectionFind returned, or below olyReflectionCount(), unchecked. A name is NUL-terminated and lives as long
+// as the module.
+OLY_API const char* olyReflectionName(uint32_t index);
+// An OLY_DESCRIPTOR_*.
+OLY_API uint32_t olyReflectionKind(uint32_t index);
+OLY_API uint32_t olyReflectionSize(uint32_t index);
+OLY_API uint32_t olyReflectionAlignment(uint32_t index);
+OLY_API uint32_t olyReflectionFieldCount(uint32_t index);
+// field is below olyReflectionFieldCount(index), unchecked.
+OLY_API const char* olyReflectionFieldName(uint32_t index, uint32_t field);
+OLY_API void olyReflectionField(uint32_t index, uint32_t field, OlyFieldDescriptor* out);
+OLY_API uint32_t olyReflectionEnumValueCount(uint32_t index);
+// value is below olyReflectionEnumValueCount(index), unchecked.
+OLY_API const char* olyReflectionEnumValueName(uint32_t index, uint32_t value);
+
 // Structural changes (spawn, destroy, add, remove) require no open iteration; destroy, add and remove
 // also require an alive entity (OLY_ASSERT). Any structural change invalidates the pointers from
 // olyComponentGet; only (index, generation) is a stable handle.

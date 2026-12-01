@@ -3,6 +3,7 @@
 #include <doctest/doctest.h>
 
 #include <cstring>
+#include <string_view>
 #include <vector>
 
 #include "components.hpp"
@@ -261,4 +262,34 @@ TEST_CASE("action kinds exposed by the C API") {
   CHECK(olyActionKind(capiJump().id) == OLY_ACTION_BUTTON);
   CHECK(olyActionKind(capiMove().id) == OLY_ACTION_AXIS2D);
   CHECK(olyActionKind(capiAim().id) == OLY_ACTION_POINTER);
+}
+
+TEST_CASE("olyReflectionFind gives the index of a type, and the calls read its descriptor") {
+  const uint32_t pair = olyReflectionFind(low(CAPI_TEST_STRUCT_PAIR), high(CAPI_TEST_STRUCT_PAIR));
+
+  REQUIRE(pair != OLY_UNRESOLVED);
+  CHECK(std::string_view(olyReflectionName(pair)) == "capitest::CapiPair");
+  CHECK(olyReflectionKind(pair) == OLY_DESCRIPTOR_STRUCT);
+  CHECK(olyReflectionSize(pair) == 8);
+  CHECK(olyReflectionAlignment(pair) == 4);
+  REQUIRE(olyReflectionFieldCount(pair) == 2);
+  CHECK(std::string_view(olyReflectionFieldName(pair, 1)) == "large");
+
+  OlyFieldDescriptor large{};
+  olyReflectionField(pair, 1, &large);
+
+  CHECK(large.type == OLY_FIELD_U32);
+  CHECK(large.offset == 4);
+  CHECK(large.arrayLength == 0);
+  CHECK(large.typeIdLow == 0);
+  CHECK(large.typeIdHigh == 0);
+}
+
+TEST_CASE("an enum's value names are read in order, and an unknown stable id is unresolved") {
+  const uint32_t mode = olyReflectionFind(low(CAPI_TEST_ENUM_MODE), high(CAPI_TEST_ENUM_MODE));
+
+  REQUIRE(olyReflectionEnumValueCount(mode) == 2);
+  CHECK(std::string_view(olyReflectionEnumValueName(mode, 0)) == "calm");
+  CHECK(std::string_view(olyReflectionEnumValueName(mode, 1)) == "angry");
+  CHECK(olyReflectionFind(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
 }
