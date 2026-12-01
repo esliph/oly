@@ -1,0 +1,2 @@
+# expect: 2:24: array length "n" of field x in A: use an integer from 1 to 65535
+component A { x: [f32; n] }

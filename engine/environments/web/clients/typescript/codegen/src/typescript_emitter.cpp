@@ -39,7 +39,7 @@ namespace oly::schema_typescript {
       std::string text;
 
       for (const oly::schema::Field& field : fields) {
-        text += (text.empty() ? "" : ", ") + field.name + ": \"" + std::string(oly::schema::scalarTypeName(field.type)) + "\"";
+        text += (text.empty() ? "" : ", ") + field.name + ": \"" + std::string(oly::schema::scalarTypeName(field.scalar)) + "\"";
       }
 
       return "{ " + text + " }";

@@ -1,2 +1,2 @@
-# expect: 2:18: unknown type "f16" for field x in A; use f32, f64, i8, u8, i16, u16, i32, u32 or entity
+# expect: 2:18: unknown type "f16" for field x in A; use a scalar (f32, f64, i8, u8, i16, u16, i32, u32, i64, u64, entity), or a struct or enum declared above
 component A { x: f16 }

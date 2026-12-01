@@ -1,0 +1,2 @@
+# expect: 2:19: struct S cannot contain itself
+struct S { inner: S }

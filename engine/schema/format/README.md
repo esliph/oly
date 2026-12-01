@@ -1,6 +1,6 @@
 # The `.oly` schema language
 
-A `.oly` file describes the data layout of one game: its components, tags, events, actions and state machines. There is one file
+A `.oly` file describes the data layout of one game: its components, tags, events, resources, structs, enums, actions and state machines. There is one file
 per game, named `<game>.oly`, and it is the single source of the layout for every environment: `oly-schema` reads it and
 emits the code of each client (C++, TypeScript, ...), so the layout is never written twice.
 
@@ -8,15 +8,21 @@ emits the code of each client (C++, TypeScript, ...), so the layout is never wri
 
 ```
 file        = { declaration } ;
-declaration = component | event | tag | action | machine ;
+declaration = component | event | tag | action | machine | struct | enum | resource ;
 component   = "component" word "{" [ fields ] "}" ;
 event       = "event" word "{" [ fields ] "}" ;
 tag         = "tag" word ;
 action      = "action" word ":" kind ;
 machine     = "machine" word "{" word { "," word } [ "," ] "}" ;
+struct      = "struct" word "{" [ fields ] "}" ;
+resource    = "resource" word "{" [ fields ] "}" ;
+enum        = "enum" word "{" word { "," word } [ "," ] "}" ;
 fields      = field { "," field } [ "," ] ;
-field       = word ":" scalar ;
-scalar      = "f32" | "f64" | "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "entity" ;
+field       = word ":" fieldType ;
+fieldType   = element | "[" element ";" word "]" ;
+element     = scalar | reference ;
+reference   = word [ "::" word ] ;
+scalar      = "f32" | "f64" | "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" | "entity" ;
 kind        = "button" | "axis2d" | "pointer" ;
 word        = ( letter | digit | "_" ) { letter | digit | "_" } ;
 ```
@@ -24,6 +30,7 @@ word        = ( letter | digit | "_" ) { letter | digit | "_" } ;
 ## Lexical rules
 
 - Space, tab and line breaks separate tokens and are otherwise free, so a field list may span several lines.
+- `[`, `]`, `;` and `::` (two colons with nothing between them) are tokens; a single `:` stays the field separator.
 - `#` starts a comment that runs to the end of the line.
 - Keywords are recognized only at the start of a declaration, so a field may be named `machine` or `tag`.
 - A word is `[A-Za-z0-9_]+`: `1abc` is one word and reaches the naming rule, which rejects it with its own message.
@@ -32,9 +39,14 @@ word        = ( letter | digit | "_" ) { letter | digit | "_" } ;
 
 | Rule | Applies to |
 |---|---|
-| PascalCase, `[A-Z][A-Za-z0-9]*` | component, tag and event names |
-| camelCase, `[a-z][A-Za-z0-9]*`, and not a C++ reserved word | fields, actions, machines and states |
-| at least one field (use `tag` for none) | components and events |
+| PascalCase, `[A-Z][A-Za-z0-9]*` | component, tag, event, struct, enum and resource names |
+| camelCase, `[a-z][A-Za-z0-9]*`, and not a C++ reserved word | fields, actions, machines, states and enum values |
+| at least one field (use `tag` for none) | components, events, structs and resources |
+| at least one value, no value repeated in the enum, no value that is a name of the file | enums |
+| an integer literal from 1 to 65535 | the length of an array |
+| a scalar, a struct or an enum, never an array | the element of an array |
+| declared earlier in the file, and not the declaring struct itself | a struct or an enum named by a field |
+| at most 2147483647 bytes | the size of a type |
 | no repeated field inside a type | fields |
 | no name repeated across the whole file | every declaration |
 | at least one state, at most 32 | states of one machine |
@@ -71,8 +83,15 @@ may be interleaved freely.
 
 ## Layout
 
-Fields take natural alignment in declaration order. `entity` has 8 bytes and alignment 4. A component's size is rounded
-up to its largest alignment.
+Fields take natural alignment in declaration order. `entity` has 8 bytes and alignment 4, `u64` and `i64` 8 bytes and
+alignment 8. A struct field takes the struct's size and alignment, an array its element's alignment and `N` times its
+size, and an enum its storage: `u8` up to 256 values, `u16` up to 65536, `u32` above. A type's size is rounded up to its
+largest alignment. A type has padding when its fields fill less than its size, or a struct it holds has padding.
+
+## Declared before use
+
+A field names a `struct` or an `enum` declared earlier in its file. A struct cannot contain itself, which rules out cycles.
+A reference to another namespace is written `<namespace>::<Name>`; in a file alone, no other namespace is visible.
 
 ## Errors
 

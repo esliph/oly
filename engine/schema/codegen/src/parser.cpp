@@ -1,9 +1,10 @@
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <utility>
 
-#include "oly/schema/layout.hpp"
 #include "oly/schema/schema.hpp"
+#include "resolution.hpp"
 #include "validation.hpp"
 
 namespace oly::schema {
@@ -11,9 +12,15 @@ namespace oly::schema {
     enum class TokenKind { Word,
                            LeftBrace,
                            RightBrace,
+                           LeftBracket,
+                           RightBracket,
                            Colon,
+                           DoubleColon,
+                           Semicolon,
                            Comma,
                            End };
+
+    constexpr uint32_t MaxArrayLength = 65535;
 
     struct Token {
       TokenKind kind = TokenKind::End;
@@ -69,6 +76,12 @@ namespace oly::schema {
         }
 
         advance();
+
+        if (*punctuation == TokenKind::Colon && position_ < source_.size() && source_[position_] == ':') {
+          advance();
+          return {TokenKind::DoubleColon, "::", start};
+        }
+
         return {*punctuation, std::string(1, character), start};
       }
 
@@ -79,8 +92,14 @@ namespace oly::schema {
             return TokenKind::LeftBrace;
           case '}':
             return TokenKind::RightBrace;
+          case '[':
+            return TokenKind::LeftBracket;
+          case ']':
+            return TokenKind::RightBracket;
           case ':':
             return TokenKind::Colon;
+          case ';':
+            return TokenKind::Semicolon;
           case ',':
             return TokenKind::Comma;
           default:
@@ -172,6 +191,15 @@ namespace oly::schema {
         } else if (keyword == "event") {
           advance();
           parseTypeWithFields(TypeKind::Event, keyword);
+        } else if (keyword == "struct") {
+          advance();
+          parseTypeWithFields(TypeKind::Struct, keyword);
+        } else if (keyword == "resource") {
+          advance();
+          parseTypeWithFields(TypeKind::Resource, keyword);
+        } else if (keyword == "enum") {
+          advance();
+          parseEnum();
         } else if (keyword == "tag") {
           advance();
           parseTag();
@@ -182,7 +210,7 @@ namespace oly::schema {
           advance();
           parseMachine();
         } else {
-          fail(current_.location, "unknown declaration \"" + keyword + "\"; use component, tag, event, action or machine");
+          fail(current_.location, "unknown declaration \"" + keyword + "\"; use component, tag, event, action, machine, struct, enum or resource");
         }
       }
 
@@ -208,6 +236,26 @@ namespace oly::schema {
         schema_.machines.push_back(std::move(machine));
       }
 
+      void parseEnum() {
+        const Token name = take(TokenKind::Word, "expected an enum name after enum");
+        take(TokenKind::LeftBrace, "expected \"{\" after enum " + name.text);
+        Type type{TypeKind::Enum, name.text, {}, {}, name.location};
+
+        while (current_.kind != TokenKind::RightBrace) {
+          const Token value = take(TokenKind::Word, "expected a value name in enum " + name.text);
+          type.values.push_back({value.text, value.location});
+
+          if (current_.kind == TokenKind::Comma) {
+            advance();
+          } else if (current_.kind != TokenKind::RightBrace) {
+            fail(current_.location, "expected \",\" or \"}\" after value " + value.text + ", found " + describe(current_));
+          }
+        }
+
+        advance();
+        schema_.enums.push_back(std::move(type));
+      }
+
       void parseTag() {
         const Token name = take(TokenKind::Word, "expected a type name after tag");
         schema_.types.push_back({TypeKind::Tag, name.text, {}, {}, name.location});
@@ -218,15 +266,31 @@ namespace oly::schema {
         take(TokenKind::LeftBrace, "expected \"{\" after " + keyword + " " + name.text);
         Type type{kind, name.text, {}, {}, name.location};
         parseFields(type);
-        (kind == TypeKind::Event ? schema_.events : schema_.types).push_back(std::move(type));
+        groupOf(kind).push_back(std::move(type));
+      }
+
+      std::vector<Type>& groupOf(TypeKind kind) {
+        switch (kind) {
+          case TypeKind::Event:
+            return schema_.events;
+          case TypeKind::Struct:
+            return schema_.structs;
+          case TypeKind::Resource:
+            return schema_.resources;
+          default:
+            return schema_.types;
+        }
       }
 
       void parseFields(Type& type) {
         while (current_.kind != TokenKind::RightBrace) {
           const Token name = take(TokenKind::Word, "expected a field name in " + type.name);
           take(TokenKind::Colon, "expected \":\" after field " + name.text);
-          const Token typeToken = take(TokenKind::Word, "expected a type for field " + name.text);
-          type.fields.push_back({name.text, scalarTypeOf(typeToken, name.text, type.name), 0, name.location});
+          Field field;
+          field.name = name.text;
+          field.location = name.location;
+          parseFieldType(field, type.name);
+          type.fields.push_back(std::move(field));
 
           if (current_.kind == TokenKind::Comma) {
             advance();
@@ -238,14 +302,59 @@ namespace oly::schema {
         advance();
       }
 
-      ScalarType scalarTypeOf(const Token& token, const std::string& fieldName, const std::string& typeName) const {
+      void parseFieldType(Field& field, const std::string& typeName) {
+        if (current_.kind != TokenKind::LeftBracket) {
+          parseElement(field);
+          return;
+        }
+
+        advance();
+
+        if (current_.kind == TokenKind::LeftBracket) {
+          fail(current_.location, "field " + field.name + " in " + typeName + ": an array element is a scalar, a struct or an enum, not an array");
+        }
+
+        parseElement(field);
+        take(TokenKind::Semicolon, "expected \";\" after the element of field " + field.name);
+        const Token length = take(TokenKind::Word, "expected an array length for field " + field.name);
+        field.arrayLength = arrayLengthOf(length, field.name, typeName);
+        take(TokenKind::RightBracket, "expected \"]\" after the array length of field " + field.name);
+      }
+
+      void parseElement(Field& field) {
+        const Token first = take(TokenKind::Word, "expected a type for field " + field.name);
+        field.typeLocation = first.location;
+
+        if (current_.kind == TokenKind::DoubleColon) {
+          advance();
+          field.typeNamespace = first.text;
+          field.typeName = take(TokenKind::Word, "expected a type name after \"" + first.text + "::\"").text;
+        } else if (const std::optional<ScalarType> scalar = scalarTypeOf(first.text)) {
+          field.scalar = *scalar;
+        } else {
+          field.typeName = first.text;
+        }
+      }
+
+      static std::optional<ScalarType> scalarTypeOf(const std::string& text) {
         for (int index = 0; index <= static_cast<int>(ScalarType::Entity); ++index) {
-          if (scalarTypeName(static_cast<ScalarType>(index)) == token.text) {
+          if (scalarTypeName(static_cast<ScalarType>(index)) == text) {
             return static_cast<ScalarType>(index);
           }
         }
 
-        fail(token.location, "unknown type \"" + token.text + "\" for field " + fieldName + " in " + typeName + "; use f32, f64, i8, u8, i16, u16, i32, u32 or entity");
+        return std::nullopt;
+      }
+
+      uint32_t arrayLengthOf(const Token& token, const std::string& fieldName, const std::string& typeName) const {
+        const bool isDecimal = token.text.size() <= 5 && std::all_of(token.text.begin(), token.text.end(), [](char character) { return character >= '0' && character <= '9'; });
+        const uint32_t length = isDecimal ? static_cast<uint32_t>(std::stoul(token.text)) : 0;
+
+        if (length < 1 || length > MaxArrayLength) {
+          fail(token.location, "array length \"" + token.text + "\" of field " + fieldName + " in " + typeName + ": use an integer from 1 to " + std::to_string(MaxArrayLength));
+        }
+
+        return length;
       }
 
       void parseAction() {
@@ -267,17 +376,10 @@ namespace oly::schema {
     };
   }
 
-  Schema parseSchema(std::string_view source, std::string_view fileName, std::string_view namespaceName) {
+  Schema parseSchema(std::string_view source, std::string_view fileName, std::string_view namespaceName, std::span<const Schema* const> visible) {
     Schema schema = Parser(source, fileName).parse();
     validateSchema(schema);
-
-    for (std::vector<Type>* group : {&schema.types, &schema.events}) {
-      for (Type& type : *group) {
-        type.layout = computeLayout(type.fields);
-        type.namespaceName = std::string(namespaceName);
-        type.stableId = core::stableIdOf(qualifiedName(namespaceName, type.name));
-      }
-    }
+    resolveSchema(schema, namespaceName, visible);
 
     for (Action& action : schema.actions) {
       action.namespaceName = std::string(namespaceName);

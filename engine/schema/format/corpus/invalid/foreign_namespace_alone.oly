@@ -1,0 +1,2 @@
+# expect: 2:18: field x in A names namespace inventory, which this file cannot see
+component A { x: inventory::Stack }

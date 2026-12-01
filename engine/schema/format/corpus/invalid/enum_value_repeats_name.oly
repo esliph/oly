@@ -1,0 +1,3 @@
+# expect: 2:10: enum value "go" in E repeats a name of the file
+enum E { go }
+action go: button

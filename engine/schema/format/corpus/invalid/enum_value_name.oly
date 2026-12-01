@@ -1,0 +1,2 @@
+# expect: 2:10: invalid enum value "Big" in E: use camelCase ([a-z][A-Za-z0-9]*) and avoid C++ reserved words
+enum E { Big }

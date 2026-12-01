@@ -30,6 +30,10 @@ namespace oly::schema {
           return "int32_t";
         case ScalarType::U32:
           return "uint32_t";
+        case ScalarType::I64:
+          return "int64_t";
+        case ScalarType::U64:
+          return "uint64_t";
         case ScalarType::Entity:
           return "oly::ecs::Entity";
       }
@@ -95,7 +99,7 @@ namespace oly::schema {
       std::string fields;
 
       for (const Field& field : type.fields) {
-        fields += "  " + std::string(cppType(field.type)) + " " + field.name + ";\n";
+        fields += "  " + std::string(cppType(field.scalar)) + " " + field.name + ";\n";
       }
 
       return "struct " + type.name + " {\n" + fields + "};\n" + emitLayoutAsserts(type);

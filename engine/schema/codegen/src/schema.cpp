@@ -22,11 +22,46 @@ namespace oly::schema {
         return "i32";
       case ScalarType::U32:
         return "u32";
+      case ScalarType::I64:
+        return "i64";
+      case ScalarType::U64:
+        return "u64";
       case ScalarType::Entity:
         return "entity";
     }
 
     return {};
+  }
+
+  std::string_view typeKindName(TypeKind kind) {
+    switch (kind) {
+      case TypeKind::Component:
+        return "component";
+      case TypeKind::Tag:
+        return "tag";
+      case TypeKind::Event:
+        return "event";
+      case TypeKind::Struct:
+        return "struct";
+      case TypeKind::Enum:
+        return "enum";
+      case TypeKind::Resource:
+        return "resource";
+    }
+
+    return {};
+  }
+
+  const Type* findDataType(const Schema& schema, std::string_view name) {
+    for (const std::vector<Type>* group : {&schema.structs, &schema.enums}) {
+      for (const Type& type : *group) {
+        if (type.name == name) {
+          return &type;
+        }
+      }
+    }
+
+    return nullptr;
   }
 
   std::string machineTypeName(std::string_view machineName) {

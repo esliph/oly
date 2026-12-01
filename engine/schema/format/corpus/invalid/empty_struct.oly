@@ -1,0 +1,2 @@
+# expect: 2:8: struct S has no fields: a struct needs at least one field
+struct S { }

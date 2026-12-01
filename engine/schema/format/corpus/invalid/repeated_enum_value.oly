@@ -1,0 +1,2 @@
+# expect: 2:16: repeated value "a" in enum E
+enum E { a, b, a }

@@ -17,6 +17,9 @@ namespace oly::schema {
     enum class DeclarationKind { Component,
                                  Tag,
                                  Event,
+                                 Struct,
+                                 Enum,
+                                 Resource,
                                  Action,
                                  Machine,
                                  State };
@@ -65,6 +68,18 @@ namespace oly::schema {
         declarations.push_back({DeclarationKind::Event, &event, &event.name, event.location});
       }
 
+      for (const Type& type : schema.structs) {
+        declarations.push_back({DeclarationKind::Struct, &type, &type.name, type.location});
+      }
+
+      for (const Type& type : schema.enums) {
+        declarations.push_back({DeclarationKind::Enum, &type, &type.name, type.location});
+      }
+
+      for (const Type& type : schema.resources) {
+        declarations.push_back({DeclarationKind::Resource, &type, &type.name, type.location});
+      }
+
       for (const Action& action : schema.actions) {
         declarations.push_back({DeclarationKind::Action, nullptr, &action.name, action.location});
       }
@@ -107,6 +122,28 @@ namespace oly::schema {
       }
     }
 
+    std::string withArticle(TypeKind kind) {
+      return std::string(kind == TypeKind::Event ? "an " : "a ") + std::string(typeKindName(kind));
+    }
+
+    void validateEnum(const Schema& schema, const Type& type) {
+      if (type.values.empty()) {
+        throw SchemaError(schema.fileName, type.location, "enum " + type.name + " has no value: an enum needs at least one");
+      }
+
+      std::set<std::string_view> seen;
+
+      for (const EnumValue& value : type.values) {
+        if (!isCamelCase(value.name)) {
+          throw SchemaError(schema.fileName, value.location, camelCaseMessage("enum value", value.name) + " in " + type.name + ": use camelCase ([a-z][A-Za-z0-9]*) and avoid C++ reserved words");
+        }
+
+        if (!seen.insert(value.name).second) {
+          throw SchemaError(schema.fileName, value.location, "repeated value \"" + value.name + "\" in enum " + type.name);
+        }
+      }
+    }
+
     void validateFields(const Schema& schema, const Declaration& declaration) {
       const Type& type = *declaration.type;
 
@@ -114,8 +151,8 @@ namespace oly::schema {
         throw SchemaError(schema.fileName, declaration.location, "component " + type.name + " has no fields: use tag " + type.name);
       }
 
-      if (type.fields.empty() && declaration.kind == DeclarationKind::Event) {
-        throw SchemaError(schema.fileName, declaration.location, "event " + type.name + " has no fields: an event needs at least one field");
+      if (type.fields.empty() && declaration.kind != DeclarationKind::Component && declaration.kind != DeclarationKind::Tag) {
+        throw SchemaError(schema.fileName, declaration.location, std::string(typeKindName(type.kind)) + " " + type.name + " has no fields: " + withArticle(type.kind) + " needs at least one field");
       }
 
       std::set<std::string_view> seen;
@@ -138,7 +175,9 @@ namespace oly::schema {
     for (const Declaration& declaration : inSourceOrder(schema)) {
       validateName(schema, declaration);
 
-      if (declaration.type != nullptr) {
+      if (declaration.kind == DeclarationKind::Enum) {
+        validateEnum(schema, *declaration.type);
+      } else if (declaration.type != nullptr) {
         validateFields(schema, declaration);
       }
 
@@ -159,6 +198,13 @@ namespace oly::schema {
         throw SchemaError(schema.fileName, declaration.location, "machine " + declaration.machine->name + " has " + std::to_string(declaration.machine->states.size()) + " states; the maximum is " + std::to_string(MaxStatesPerMachine));
       }
     }
-  }
 
+    for (const Type& type : schema.enums) {
+      for (const EnumValue& value : type.values) {
+        if (names.count(value.name) != 0) {
+          throw SchemaError(schema.fileName, value.location, "enum value \"" + value.name + "\" in " + type.name + " repeats a name of the file");
+        }
+      }
+    }
+  }
 }

@@ -1,0 +1,3 @@
+# expect: 3:18: P is a component; a field takes a scalar, a struct or an enum
+component P { x: f32 }
+component A { p: P }

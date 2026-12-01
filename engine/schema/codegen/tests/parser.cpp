@@ -35,7 +35,7 @@ TEST_CASE("fields keep their order and get the layout") {
 
   REQUIRE(type.fields.size() == 3);
   CHECK(type.fields[2].name == "owner");
-  CHECK(type.fields[2].type == oly::schema::ScalarType::Entity);
+  CHECK(type.fields[2].scalar == oly::schema::ScalarType::Entity);
   CHECK(type.fields[2].offset == 16);
   CHECK(type.layout.size == 24);
   CHECK(type.layout.alignment == 8);
@@ -113,4 +113,39 @@ TEST_CASE("33 states in one machine are refused") {
 
 TEST_CASE("a declared type named like a machine's type is refused") {
   CHECK_THROWS_WITH_AS(oly::schema::parseSchema("machine waves { a }\ncomponent Waves { a: u8 }\n", "test.oly"), "test.oly:2:11: repeated name \"Waves\"", oly::schema::SchemaError);
+}
+
+TEST_CASE("data declarations keep source order per kind and resolve their fields") {
+  const oly::schema::Schema schema = oly::schema::parseSchema(
+    "enum Recipe { gear, circuit, motor }\n"
+    "struct ItemStack { item: u16, count: u16 }\n"
+    "component Inventory { slots: [ItemStack; 16], recipe: Recipe, seed: u64 }\n"
+    "resource Random { state: u64 }\n",
+    "test.oly");
+
+  REQUIRE(schema.enums.size() == 1);
+  REQUIRE(schema.structs.size() == 1);
+  REQUIRE(schema.resources.size() == 1);
+  CHECK(schema.enums[0].values.size() == 3);
+  CHECK(schema.enums[0].values[1].name == "circuit");
+  const oly::schema::Field& slots = schema.types[0].fields[0];
+  CHECK(slots.kind == oly::schema::FieldKind::Struct);
+  CHECK(slots.typeNamespace == "game");
+  CHECK(slots.typeName == "ItemStack");
+  CHECK(slots.arrayLength == 16);
+  CHECK(schema.types[0].fields[1].kind == oly::schema::FieldKind::Enum);
+  CHECK(schema.types[0].fields[1].scalar == oly::schema::ScalarType::U8);
+  CHECK(schema.resources[0].fields[0].scalar == oly::schema::ScalarType::U64);
+}
+
+TEST_CASE("a struct, an enum and a resource get the stable id of their qualified name") {
+  const oly::schema::Schema schema = oly::schema::parseSchema("enum E { a }\nstruct S { x: f32 }\nresource R { x: f32 }\n", "test.oly", "inventory");
+
+  CHECK(schema.enums[0].stableId == oly::core::stableIdOf("inventory::E"));
+  CHECK(schema.structs[0].stableId == oly::core::stableIdOf("inventory::S"));
+  CHECK(schema.resources[0].stableId == oly::core::stableIdOf("inventory::R"));
+}
+
+TEST_CASE("a field may be named resource, since keywords count only at the start of a declaration") {
+  CHECK_NOTHROW(oly::schema::parseSchema("component A { resource: u32 }\n", "test.oly"));
 }

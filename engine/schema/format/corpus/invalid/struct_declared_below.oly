@@ -1,0 +1,3 @@
+# expect: 2:18: S is declared after field s in A: declare it first
+component A { s: S }
+struct S { x: f32 }
