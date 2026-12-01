@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <string_view>
+#include <utility>
 
 #include "compose.hpp"
 #include "oly/app/engine.hpp"
@@ -65,7 +66,7 @@ namespace oly::essentials2d {
     siblings.push_back(entity);
 
     if (firstChild) {
-      context.commands().add(parent, detail::HasChildren{});
+      context.commands().add(parent, HasChildren{});
     }
 
     hierarchy.orderDirty = true;
@@ -103,7 +104,7 @@ namespace oly::essentials2d {
       hierarchy.children.erase(found);
 
       if (world.isAlive(parent)) {
-        context.commands().remove<detail::HasChildren>(parent);
+        context.commands().remove<HasChildren>(parent);
       }
     }
   }
@@ -122,11 +123,16 @@ namespace oly::essentials2d {
       return;
     }
 
-    for (const ecs::Entity child : found->second) {
+    std::vector<ecs::Entity> children = std::move(found->second);
+    hierarchy.children.erase(found);
+
+    // Ascending index, so a restored World, whose list is rebuilt without the order of adding, frees the same slots as one that never saved.
+    std::sort(children.begin(), children.end(), [](ecs::Entity left, ecs::Entity right) { return left.index < right.index; });
+
+    for (const ecs::Entity child : children) {
       context.commands().destroy(child);
     }
 
-    hierarchy.children.erase(found);
     hierarchy.orderDirty = true;
   }
 }

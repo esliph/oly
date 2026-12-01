@@ -46,7 +46,7 @@ namespace oly::essentials3d {
     observers_[0] = world_->onAdd<Parent>(onParentAdded, &hierarchy);
     observers_[1] = world_->onRemove<Parent>(onParentRemoved, &hierarchy);
     observers_[2] = world_->onAdd<WorldTransform>(onWorldTransformAdded, &hierarchy);
-    observers_[3] = world_->onRemove<detail::HasChildren>(onHasChildrenRemoved, &hierarchy);
+    observers_[3] = world_->onRemove<HasChildren>(onHasChildrenRemoved, &hierarchy);
     engine.addPhase<Propagation>(app::FixedStep{}).after<app::Update>().before<app::UpdateAfter>();
     detail::addPropagation(engine);
   }
@@ -61,7 +61,7 @@ namespace oly::essentials3d {
       if (!world.isAlive(parent)) {
         return fail(why, "dead parent in the index", parent);
       }
-      if (!world.has<detail::HasChildren>(parent)) {
+      if (!world.has<HasChildren>(parent)) {
         return fail(why, "parent without HasChildren", parent);
       }
       if (children.empty()) {
@@ -88,7 +88,7 @@ namespace oly::essentials3d {
     bool markedWithoutChildren = false;
     ecs::Entity markedEntity = ecs::NullEntity;
     world.query<Parent>().each([&](Parent&) { ++linked; });
-    world.query<>(ecs::With<detail::HasChildren>{}).each([&](ecs::Entity entity) {
+    world.query<>(ecs::With<HasChildren>{}).each([&](ecs::Entity entity) {
       if (hierarchy.children.find(detail::Hierarchy::keyOf(entity)) == hierarchy.children.end()) {
         markedWithoutChildren = true;
         markedEntity = entity;

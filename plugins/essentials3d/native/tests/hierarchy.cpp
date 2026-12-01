@@ -13,7 +13,7 @@
 #include "oly/ecs/diagnostics.hpp"
 
 using oly::ecs::Entity;
-using oly::essentials3d::detail::HasChildren;
+using oly::essentials3d::HasChildren;
 
 #define CHECK_HIERARCHY(fixture)                                                                    \
   do {                                                                                              \
@@ -268,5 +268,28 @@ TEST_CASE("two children added to the same parent in one flush are both indexed")
 
   CHECK(fixture.world.get<oly::essentials3d::WorldTransform>(first).x == doctest::Approx(6));
   CHECK(fixture.world.get<oly::essentials3d::WorldTransform>(second).x == doctest::Approx(7));
+  CHECK_HIERARCHY(fixture);
+}
+
+TEST_CASE("destroying a parent destroys its children in ascending index order") {
+  Fixture fixture;
+  const Entity parent = fixture.world.spawn(oly::essentials3d::Position{0, 0, 0});
+  const std::array<Entity, 4> children = {
+      fixture.world.spawn(oly::essentials3d::Position{1, 0, 0}),
+      fixture.world.spawn(oly::essentials3d::Position{2, 0, 0}),
+      fixture.world.spawn(oly::essentials3d::Position{3, 0, 0}),
+      fixture.world.spawn(oly::essentials3d::Position{4, 0, 0})};
+
+  for (const size_t index : {2, 0, 3, 1}) {
+    fixture.world.add(children[index], oly::essentials3d::Parent{parent});
+  }
+
+  fixture.world.destroy(parent);
+  fixture.step();
+
+  for (size_t index = children.size(); index-- > 0;) {
+    CHECK(fixture.world.spawn().index == children[index].index);
+  }
+
   CHECK_HIERARCHY(fixture);
 }

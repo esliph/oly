@@ -5,6 +5,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 ## Unreleased
 
 ### Breaking
+- `detail::HasChildren` of `essentials2d` and `essentials3d` is `oly::essentials2d::HasChildren` and `oly::essentials3d::HasChildren`, a tag of the plugin's `.oly`; and destroying a parent destroys its children in ascending entity index, not in the order they were added, so the slots they free come back in another order ([Transforms](docs/reference/cpp/transforms.md)).
 - A TypeScript write of an enum field (a `World` value or a view `set`) that is not an integer in `[0, valueNames.length)` raises `ContractError`; before, it was stored, or wrapped in the storage width ([Schema in TypeScript](docs/reference/typescript/schema.md)).
 
 - `loadRuntime` compares each imported type field by field (name, type, offset, array length) and an enum's values in order (also the structs and enums they name from namespaces the client did not import), and rejects with `SchemaMismatchError` a module whose field differs at the same size, which it used to load ([Schema in TypeScript](docs/reference/typescript/schema.md)).

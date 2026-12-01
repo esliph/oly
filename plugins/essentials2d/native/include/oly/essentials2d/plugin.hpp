@@ -15,9 +15,6 @@ namespace oly::essentials2d {
   struct Propagation {};
 
   namespace detail {
-    // Marks an entity that has children; C++ only, so it is not in the .oly.
-    struct HasChildren {};
-
     // The state of the plugin, a World resource; the observers get its address as userData. It changes only inside observers,
     // so it is off the hot path.
     struct Hierarchy {

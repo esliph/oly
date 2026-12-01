@@ -86,17 +86,17 @@ What the CMake calls take and do is in [CMake](../../reference/cmake.md). This s
 At install the plugin:
 
 - registers `imply<Position, WorldTransform>()` on the `World`; the implication cannot be undone, so it outlives the plugin's destructor;
-- registers four observers (`onAdd<Parent>`, `onRemove<Parent>`, `onAdd<WorldTransform>`, `onRemove<detail::HasChildren>`), which its destructor removes;
+- registers four observers (`onAdd<Parent>`, `onRemove<Parent>`, `onAdd<WorldTransform>`, `onRemove<HasChildren>`), which its destructor removes;
 - inserts the `detail::Hierarchy` resource (the children index, the slots and the propagation order), which the observers receive as `userData`. The resource outlives the `Engine`, so it marks a `World` that already had the plugin installed. `install` checks it before anything else and stops with an `OLY_ASSERT` when it is there, by a live `Engine` or by one already destroyed: the plugin installs once per `World`;
 - declares the `Propagation` phase in the fixed step, after `Update` and before `UpdateAfter`, and registers `propagateTransforms` in it.
 
 | Part | What it does |
 |---|---|
 | `detail::Hierarchy` children index | `unordered_map` keyed by `(index << 32) \| generation` of the parent, with the list of its children, plus a slot per child so it leaves in O(1); they change only in observers |
-| `detail::HasChildren` | a tag, C++ only, recorded on a parent with its first child and removed with its last; parents and non-parents live in different archetypes |
+| `HasChildren` | a tag of the `.oly` (`oly::essentials2d::HasChildren`, with the schema, so a save holds it), recorded on a parent with its first child and removed with its last; parents and non-parents live in different archetypes |
 | `onAdd<Parent>` | asserts the parent is alive, not the entity and not a descendant; adds the child to the index; records the tag on the parent; recomputes the child's `WorldTransform` |
 | `onRemove<Parent>` | removes the child from the index in O(1), through the slot it keeps for each child; skips a child the index does not list (a `Parent` written through `get`); removes the tag from a parent left with no children |
-| `onRemove<HasChildren>` | if the index still lists children, the parent is being destroyed: records `destroy` for each. When the plugin removes the tag itself, the list is already empty |
+| `onRemove<HasChildren>` | if the index still lists children, the parent is being destroyed: records `destroy` for each, in ascending entity index, so a rebuilt list frees the same slots as one built by adding. When the plugin removes the tag itself, the list is already empty |
 | `onAdd<WorldTransform>` | computes the value at once from the locals and the parent's `WorldTransform`, so a child spawned by a command buffer is right in `UpdateAfter` |
 | `propagateTransforms` | roots: three block passes over entities without `Parent` (`Position`, then `Rotation`, then `Scale`, each writing its part of `WorldTransform`); children: a cached vector in parent-before-child order, rebuilt by a breadth-first walk of the index when a `Parent` was added or removed |
 
