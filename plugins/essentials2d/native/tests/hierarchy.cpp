@@ -275,10 +275,10 @@ TEST_CASE("destroying a parent destroys its children in ascending index order") 
   Fixture fixture;
   const Entity parent = fixture.world.spawn(oly::essentials2d::Position{0, 0});
   const std::array<Entity, 4> children = {
-      fixture.world.spawn(oly::essentials2d::Position{1, 0}),
-      fixture.world.spawn(oly::essentials2d::Position{2, 0}),
-      fixture.world.spawn(oly::essentials2d::Position{3, 0}),
-      fixture.world.spawn(oly::essentials2d::Position{4, 0})};
+    fixture.world.spawn(oly::essentials2d::Position{1, 0}),
+    fixture.world.spawn(oly::essentials2d::Position{2, 0}),
+    fixture.world.spawn(oly::essentials2d::Position{3, 0}),
+    fixture.world.spawn(oly::essentials2d::Position{4, 0})};
 
   for (const size_t index : {2, 0, 3, 1}) {
     fixture.world.add(children[index], oly::essentials2d::Parent{parent});
