@@ -8,15 +8,15 @@
 #include "oly/schema/schema.hpp"
 
 namespace oly::schema {
-  // Includes the header of each plugin in `schema.plugins` and defines only the types with an empty origin.
+  // Includes the header of each plugin in `schema.plugins` and defines only the types of the game's namespace.
   std::string emitCppHeader(const Schema& schema);
 
   std::string emitCppDeclaration(const Schema& schema);
 
   std::string emitCppRegistry(const Schema& schema);
 
-  // A plugin's own header: its types with an empty origin, no declaration and no registry. Throws SchemaError when the
-  // schema declares an action or a state.
+  // The header of the last plugin of the schema: its types, its handles and the includes of the plugins whose types its
+  // fields name; no declaration and no registry. Throws SchemaError when the schema has no plugin.
   std::string emitCppPluginHeader(const Schema& schema);
 
   // `target` is a directory: schema.generated.hpp, schema_declaration.generated.cpp and schema_registry.generated.cpp.

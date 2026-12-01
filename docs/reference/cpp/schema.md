@@ -18,6 +18,10 @@ Every entry is in the C++ namespace of its file: `game` for the game's, `<plugin
 
 A component, a tag or an event becomes a struct with the name you wrote (`game::Health`, `game::Enemy`, `game::EnemyDied`). A tag is an empty struct. You pass the type to every API call: `context.get<game::Health>(entity)`, `context.emit(game::EnemyDied{...})`.
 
+### `enum class`, nested `struct` and resource
+
+An `enum` becomes an `enum class` over the smallest unsigned integer that holds its values (`enum class Recipe : uint8_t { gear, circuit, motor };`). A `struct` becomes a plain struct that a field can name, alone or in an array, and a `resource` becomes a plain struct that has no component id: you insert it with `world.insertResource`. All three get an `oly::core::Identity<T>`, and a generated header declares the enums and structs of a namespace before its components, so a field can use them. A field that names a type of another namespace uses its full name (`::oly::counting::Tally`), and the header of a plugin includes the generated header of each namespace it names.
+
 ### `<namespace>::<name>` (an action)
 
 An action becomes a handle in its namespace, typed by its kind (`oly::input::ButtonAction`, `oly::input::Axis2dAction` or `oly::input::PointerAction`) and resolved by its qualified name when the program starts: `context.actions().button(game::shoot)`. A plugin's action is a handle in the plugin's namespace, in the plugin's header.
@@ -32,10 +36,12 @@ A `machine` becomes a type, its `Identity` and `MachineDefinition`, and an `oly:
 |---|---|
 | `f32` | `float` |
 | `f64` | `double` |
-| `i8` `u8` `i16` `u16` `i32` `u32` | `int8_t` `uint8_t` `int16_t` `uint16_t` `int32_t` `uint32_t` |
+| `i8` `u8` `i16` `u16` `i32` `u32` `i64` `u64` | `int8_t` `uint8_t` `int16_t` `uint16_t` `int32_t` `uint32_t` `int64_t` `uint64_t` |
 | `entity` | `oly::ecs::Entity` |
+| `[T; N]` | `std::array<T, N>` |
+| a `struct` or an `enum` | the generated struct or `enum class`, named by its qualified name in another namespace |
 
-A tag (`tag Name`) is a struct with no fields. A component needs at least one field, and so does an event: `oly-schema` stops with `event <Name> has no fields: an event needs at least one field`.
+A tag (`tag Name`) is a struct with no fields. A component needs at least one field, and so does an event, a struct and a resource: `oly-schema` stops with `event <Name> has no fields: an event needs at least one field`.
 
 ## What the build generates
 

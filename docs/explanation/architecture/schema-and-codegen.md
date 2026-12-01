@@ -13,7 +13,7 @@ action move: axis2d
 machine game { menu, playing }
 ```
 
-- Scalar types: `f32 f64 i8 u8 i16 u16 i32 u32 entity`. There are no 64-bit integers (they would require `BigInt`).
+- Scalar types: `f32 f64 i8 u8 i16 u16 i32 u32 i64 u64 entity`. The other declarations are `struct`, `enum` and `resource`, and a field may be a fixed array `[T; N]` or name a struct or an enum of its own namespace or of one it sees. C++ emits `uint64_t`, `enum class`, plain structs and `std::array`.
 - Fields in declaration order, natural alignment. A component becomes a trivial struct; the column stores structs (SoA across components, AoS inside the component).
 - The grammar, the naming rules, the limits and the test corpus are in `engine/schema/format/README.md`.
 - A plugin may bring its own `.oly`, with components, tags and events only. `oly-schema` merges it with the game's ([Plugin schemas](#plugin-schemas)).

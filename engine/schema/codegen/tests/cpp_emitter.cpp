@@ -344,3 +344,42 @@ TEST_CASE("the declaration declares the plugins' actions before the game's, and 
   CHECK(contains(declaration, "    engine.declareAction(::waves::surge.id);\n    engine.declareAction(::game::go.id);\n"));
   CHECK(contains(registry, "{\"waves::surge\", " + literalOf("waves::surge") + ", oly::input::ActionKind::Axis2d},\n      {\"game::go\", " + literalOf("game::go") + ", oly::input::ActionKind::Button}"));
 }
+
+TEST_CASE("an enum and a struct are emitted first, then components and resources, each with its layout asserts") {
+  const oly::schema::Schema schema = oly::schema::parseSchema(
+    "enum Recipe { gear, circuit }\n"
+    "struct ItemStack { item: u16, count: u16 }\n"
+    "component Inventory { slots: [ItemStack; 2], recipe: Recipe, seed: u64 }\n"
+    "resource Random { state: u64 }\n",
+    "test.oly");
+
+  const std::string header = oly::schema::emitCppHeader(schema);
+
+  CHECK(header.find("#include <array>\n") != std::string::npos);
+  CHECK(header.find("  enum class Recipe : uint8_t { gear, circuit };\n") != std::string::npos);
+  CHECK(header.find("  struct ItemStack {\n    uint16_t item;\n    uint16_t count;\n  };\n") != std::string::npos);
+  CHECK(header.find("  struct Inventory {\n    std::array<ItemStack, 2> slots;\n    Recipe recipe;\n    uint64_t seed;\n  };\n") != std::string::npos);
+  CHECK(header.find("  static_assert(offsetof(Inventory, seed) == 16, ") != std::string::npos);
+  CHECK(header.find("  struct Random {\n    uint64_t state;\n  };\n") != std::string::npos);
+  CHECK(header.find("struct Identity<::game::Recipe>") != std::string::npos);
+  CHECK(header.find("struct Identity<::game::Random>") != std::string::npos);
+  CHECK(header.find("enum class Recipe") < header.find("struct ItemStack"));
+  CHECK(header.find("struct ItemStack") < header.find("struct Inventory"));
+}
+
+TEST_CASE("a plugin header names a dependency's struct by its full C++ name and includes only the headers it references") {
+  const oly::schema::PluginSource counting{"counting", "counting.oly", "struct Tally { hits: u32 }\n", true};
+  const oly::schema::PluginSource thruster{"thruster", "thruster.oly", "struct Part { mass: f32 }\n"};
+  const oly::schema::PluginSource doubling{"doubling", "doubling.oly", "component Ledger { tally: counting::Tally }\n", true, {"counting", "thruster"}};
+  const oly::schema::PluginSource plugins[] = {counting, thruster, doubling};
+
+  const std::string header = oly::schema::emitCppPluginHeader(oly::schema::mergeSchemas(plugins, "", "game.oly"));
+
+  CHECK(header.find("#include \"oly/counting/schema.generated.hpp\"\n") != std::string::npos);
+  CHECK(header.find("thruster/schema.generated.hpp") == std::string::npos);
+  CHECK(header.find("    ::oly::counting::Tally tally;\n") != std::string::npos);
+}
+
+TEST_CASE("a header with no array does not include <array>") {
+  CHECK(oly::schema::emitCppHeader(oly::schema::parseSchema("component A { x: u64 }\n", "test.oly")).find("<array>") == std::string::npos);
+}
