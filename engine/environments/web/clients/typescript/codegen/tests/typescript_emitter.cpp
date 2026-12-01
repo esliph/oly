@@ -133,3 +133,33 @@ TEST_CASE("a plugin's action is a constant of the plugin's module, by its qualif
   CHECK(gameModule.find("export const go = actionType(\"game::go\", ") != std::string::npos);
   CHECK(gameModule.find("poke") == std::string::npos);
 }
+
+TEST_CASE("enums and structs come first, and a field names its struct, its enum or an array of them") {
+  const oly::schema::Schema schema = oly::schema::parseSchema(
+    "enum Recipe { gear, circuit }\n"
+    "struct ItemStack { item: u16, count: u16 }\n"
+    "component Inventory { slots: [ItemStack; 2], recipe: Recipe, seed: u64 }\n"
+    "resource Random { state: u64 }\n",
+    "test.oly");
+
+  const std::string module = moduleOf(schema, "game");
+
+  CHECK(module.find("import { arrayOf, componentType, enumType, namespaceOf, resourceType, structType } from \"@oly/core/generated\";\n") != std::string::npos);
+  CHECK(module.find("export const Recipe = enumType(\"game::Recipe\", ") != std::string::npos);
+  CHECK(module.find(", \"u8\", [\"gear\", \"circuit\"]);\n") != std::string::npos);
+  CHECK(module.find("{ slots: arrayOf(ItemStack, 2), recipe: Recipe, seed: \"u64\" }, { size: 24, alignment: 8, offsets: { slots: 0, recipe: 8, seed: 16 } }") != std::string::npos);
+  CHECK(module.find("export const Random = resourceType(") != std::string::npos);
+  CHECK(module.find("export const Recipe") < module.find("export const ItemStack"));
+  CHECK(module.find("export const ItemStack") < module.find("export const Inventory"));
+  CHECK(module.find("namespaceOf(\"game\", [Recipe, ItemStack, Inventory, Random]);\n") != std::string::npos);
+}
+
+TEST_CASE("a field of another namespace imports that namespace's module under $<namespace>") {
+  const oly::schema::PluginSource counting{"counting", "counting.oly", "struct Tally { hits: u32 }\n", true};
+  const oly::schema::PluginSource plugins[] = {counting};
+
+  const std::string module = moduleOf(oly::schema::mergeSchemas(plugins, "component Board { tally: counting::Tally }\n", "game.oly"), "game");
+
+  CHECK(module.find("import * as $counting from \"./counting.generated.js\";\n") != std::string::npos);
+  CHECK(module.find("{ tally: $counting.Tally }") != std::string::npos);
+}
