@@ -16,7 +16,8 @@
   "enabledPlugins": {
     "engineering@esliph": true,
     "documentation@esliph": true,
-    "skill-design@esliph": true
+    "skill-design@esliph": true,
+    "superpowers@anthropic-plugin-directory": true
   },
   "hooks": {
     "PostToolUse": [
