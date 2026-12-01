@@ -11,14 +11,14 @@ namespace enxame {
       tileSize_(tileSize),
       base_(base) {}
 
-  TileMap TileMap::generate(uint32_t width, uint32_t height, float tileSize, float obstacleRate, Random& random) {
+  TileMap TileMap::generate(uint32_t width, uint32_t height, float tileSize, float obstacleRate, uint64_t& randomState) {
     TileMap map(width, height, tileSize, {static_cast<int32_t>(width / 2), static_cast<int32_t>(height / 2)});
 
     for (int32_t y = 0; y < static_cast<int32_t>(height); ++y) {
       for (int32_t x = 0; x < static_cast<int32_t>(width); ++x) {
         const bool nearBase = std::abs(x - map.base_.x) <= 1 && std::abs(y - map.base_.y) <= 1;
 
-        if (!nearBase && random.chance(obstacleRate)) {
+        if (!nearBase && chance(randomState, obstacleRate)) {
           map.blocked_[static_cast<size_t>(y) * width + x] = 1;
         }
       }

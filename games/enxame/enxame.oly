@@ -19,3 +19,4 @@ component Assembler { belt: u32, stock: u32, timer: f32 }
 component VehicleMotion { centerX: f32, centerY: f32, radius: f32, angle: f32, angularSpeed: f32 }
 action place: button
 action cursor: pointer
+resource Random { state: u64 }

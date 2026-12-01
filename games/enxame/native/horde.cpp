@@ -5,12 +5,12 @@
 namespace enxame {
   namespace {
     // A random free tile on the border of the map. Bounded: a map that blocks its whole border still gets an answer.
-    TilePosition randomBorderTile(const TileMap& map, Random& random) {
+    TilePosition randomBorderTile(const TileMap& map, uint64_t& randomState) {
       const uint32_t perimeter = 2 * (map.width() + map.height()) - 4;
       TilePosition tile{0, 0};
 
       for (uint32_t attempt = 0; attempt < 64; ++attempt) {
-        const uint32_t slot = random.nextBelow(perimeter);
+        const uint32_t slot = nextBelow(randomState, perimeter);
 
         if (slot < map.width()) {
           tile = {static_cast<int32_t>(slot), 0};
@@ -51,7 +51,7 @@ namespace enxame {
     hash->rebuild(gathered->entities, gathered->xs, gathered->ys);
   }
 
-  void moveHorde(oly::app::Query<oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Res<const SpatialHash> hash, oly::app::Res<const FlowField> flowField, oly::app::Res<const TileMap> map, oly::app::Res<const HordeParameters> horde, oly::app::Res<Random> random, const oly::app::StepInfo& step) {
+  void moveHorde(oly::app::Query<oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Res<const SpatialHash> hash, oly::app::Res<const FlowField> flowField, oly::app::Res<const TileMap> map, oly::app::Res<const HordeParameters> horde, oly::app::Res<game::Random> random, const oly::app::StepInfo& step) {
     const float deltaTime = step.fixedDeltaTime;
     const TilePosition baseTile = map->base();
     const float baseX = map->centerX(baseTile);
@@ -62,7 +62,7 @@ namespace enxame {
       const float toBaseY = baseY - position.y;
 
       if (toBaseX * toBaseX + toBaseY * toBaseY < horde->tileSize * horde->tileSize) {
-        const TilePosition tile = randomBorderTile(*map, *random);
+        const TilePosition tile = randomBorderTile(*map, random->state);
         position.x = map->centerX(tile);
         position.y = map->centerY(tile);
 

@@ -34,13 +34,13 @@ namespace {
   }
 
   void randomFollowsSplitMix64() {
-    enxame::Random random(0);
+    uint64_t state = 0;
 
-    const uint64_t first = random.nextU64();
-    const uint64_t second = random.nextU64();
+    const uint64_t first = enxame::nextU64(state);
+    const uint64_t second = enxame::nextU64(state);
 
-    check(first == 0xe220a8397b1dcdafull, "Random(0): first value is SplitMix64's");
-    check(second == 0x6e789e6aa1b965f4ull, "Random(0): second value is SplitMix64's");
+    check(first == 0xe220a8397b1dcdafull, "nextU64 from state 0: first value is SplitMix64's");
+    check(second == 0x6e789e6aa1b965f4ull, "nextU64 from state 0: second value is SplitMix64's");
   }
 
   void blockRefusesOutsideBaseAndBlockedTiles() {
@@ -152,8 +152,8 @@ namespace {
   }
 
   void generateKeepsTheBaseFree() {
-    enxame::Random full(7);
-    enxame::Random none(7);
+    uint64_t full = 7;
+    uint64_t none = 7;
 
     const enxame::TileMap blocked = enxame::TileMap::generate(7, 7, 8.0f, 1.0f, full);
     const enxame::TileMap open = enxame::TileMap::generate(7, 7, 8.0f, 0.0f, none);

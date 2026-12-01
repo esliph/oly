@@ -49,24 +49,24 @@ namespace enxame {
 
     void spawnHorde(oly::ecs::World& world, uint32_t size) {
       const TileMap& map = world.resource<TileMap>();
-      Random& random = world.resource<Random>();
+      uint64_t& randomState = world.resource<game::Random>().state;
 
       for (uint32_t index = 0; index < size; ++index) {
         TilePosition tile{0, 0};
 
         do {
-          tile = {static_cast<int32_t>(random.nextBelow(map.width())), static_cast<int32_t>(random.nextBelow(map.height()))};
+          tile = {static_cast<int32_t>(nextBelow(randomState, map.width())), static_cast<int32_t>(nextBelow(randomState, map.height()))};
         } while (map.blocked(tile) || (tile.x == map.base().x && tile.y == map.base().y));
 
-        const float jitterX = (random.nextFloat() - 0.5f) * map.tileSize();
-        const float jitterY = (random.nextFloat() - 0.5f) * map.tileSize();
+        const float jitterX = (nextFloat(randomState) - 0.5f) * map.tileSize();
+        const float jitterY = (nextFloat(randomState) - 0.5f) * map.tileSize();
         world.spawn(game::Enemy{}, oly::essentials2d::Position{map.centerX(tile) + jitterX, map.centerY(tile) + jitterY});
       }
     }
 
     void insertHordeResources(oly::ecs::World& world, const ScenarioInfo& info, const HordeParameters& horde) {
-      Random& random = world.insertResource(Random(info.seed));
-      const TileMap& map = world.insertResource(TileMap::generate(horde.mapWidth, horde.mapHeight, horde.tileSize, horde.obstacleRate, random));
+      game::Random& random = world.insertResource(game::Random{info.seed});
+      const TileMap& map = world.insertResource(TileMap::generate(horde.mapWidth, horde.mapHeight, horde.tileSize, horde.obstacleRate, random.state));
 
       world.insertResource(FlowField()).build(map);
       world.resource<oly::camera2d::Camera>() = oly::camera2d::Camera{map.centerX(map.base()), map.centerY(map.base()), 1.0f};
@@ -121,7 +121,7 @@ namespace enxame {
     void setUpWaves(uint32_t size, oly::app::Engine& engine) {
       oly::ecs::World& world = engine.world();
 
-      world.insertResource(Random(scenarioInfo(ScenarioId::S8).seed));
+      world.insertResource(game::Random{scenarioInfo(ScenarioId::S8).seed});
       world.resource<oly::camera2d::Camera>() = oly::camera2d::Camera{0.0f, 0.0f, 0.3f};
       world.insertResource(WaveParameters(workloads::S8Waves));
       world.insertResource(WaveSize{size});

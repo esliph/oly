@@ -26,7 +26,7 @@ namespace enxame {
 
     // The base is the centre tile; it and its 8 neighbours are never blocked. Each other tile is blocked with
     // probability obstacleRate, drawn once per tile in index order.
-    static TileMap generate(uint32_t width, uint32_t height, float tileSize, float obstacleRate, Random& random);
+    static TileMap generate(uint32_t width, uint32_t height, float tileSize, float obstacleRate, uint64_t& randomState);
 
     uint32_t width() const noexcept {
       return width_;
