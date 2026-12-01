@@ -69,10 +69,12 @@ A query view ([Queries](queries.md)) of a `u64` or `i64` field is a `BigReadFiel
 Each namespace that declares something has its own module, `<namespace>.generated.ts`, in the directory that `TYPESCRIPT` names ([`oly_add_game`](../cmake.md)). A module has one constant per entry and the namespace as the default export:
 
 ```ts
-export const Health = componentType("game::Health", 0x4865173c81f94251n, { value: "i32" }, { size: 4, alignment: 4, offsets: { value: 0 } });
+export const Health = componentType("game::Health", 0x4865173c81f94251n, { value: "i32" }, { size: 4, alignment: 4, hasPadding: false, offsets: { value: 0 } });
 // ...
 export default namespaceOf("game", [Position, Health, Weapon, Target, Enemy, Frozen, EnemyDied, move, aim, shoot, menu, playing]);
 ```
+
+The layout of a component, event, struct or resource has `size`, `alignment` and `hasPadding`: `true` when its fields do not fill `size`, or a struct it holds has padding. The padding bytes are not data, so a client that copies a value or hashes its bytes skips them. `Health.layout.hasPadding` is the same fact as `olyReflectionHasPadding` ([C API](../c-api.md#reflection)).
 
 A namespace that declares nothing has no module. Import `@oly/core/generated` only in `*.generated.ts`. The files are generated, never committed and never edited.
 
@@ -92,6 +94,6 @@ try {
 }
 ```
 
-`loadRuntime` resolves each entry of the namespaces you pass by its stable id, and checks the size and alignment of each type and event and the kind of each action. The message names every entry that differs: `type=game::Ghost: the module declares no such type`, or `type=game::Position: size 8 and alignment 4 in WASM, size 16 and alignment 8 in TS`. The module may declare namespaces that you do not pass: a client imports only what it uses.
+`loadRuntime` resolves each entry of the namespaces you pass by its stable id, and checks the size, the alignment and the padding of each type and event and the kind of each action. The message names every entry that differs: `type=game::Ghost: the module declares no such type`, or `type=game::Position: size 8 and alignment 4 in WASM, size 16 and alignment 8 in TS`. The module may declare namespaces that you do not pass: a client imports only what it uses.
 
 An entry from a namespace that you did not pass to `loadRuntime` is refused by the API calls with a `ContractError` (`type=<qualified name>: type does not belong to this runtime`).

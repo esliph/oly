@@ -92,7 +92,7 @@ namespace oly::schema_typescript {
     }
 
     void addFieldedType(Constants& constants, std::string_view namespaceName, std::string_view constructor, const oly::schema::Type& type) {
-      const std::string layout = "{ size: " + std::to_string(type.layout.size) + ", alignment: " + std::to_string(type.layout.alignment) + ", offsets: " + fieldOffsets(type.fields) + " }";
+      const std::string layout = "{ size: " + std::to_string(type.layout.size) + ", alignment: " + std::to_string(type.layout.alignment) + ", hasPadding: " + (type.hasPadding ? "true" : "false") + ", offsets: " + fieldOffsets(type.fields) + " }";
       addConstant(constants, constructor, type.name, identityArguments(type) + ", " + fieldTypes(constants, namespaceName, type.fields) + ", " + layout);
     }
 

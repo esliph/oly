@@ -98,6 +98,8 @@ OLY_API const char* olyReflectionName(uint32_t index);
 OLY_API uint32_t olyReflectionKind(uint32_t index);
 OLY_API uint32_t olyReflectionSize(uint32_t index);
 OLY_API uint32_t olyReflectionAlignment(uint32_t index);
+// 1 when the type has padding bytes, which are not data: its fields fill less than its size, or a struct it holds has padding.
+OLY_API uint32_t olyReflectionHasPadding(uint32_t index);
 OLY_API uint32_t olyReflectionFieldCount(uint32_t index);
 // field is below olyReflectionFieldCount(index), unchecked.
 OLY_API const char* olyReflectionFieldName(uint32_t index, uint32_t field);

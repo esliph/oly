@@ -26,6 +26,7 @@ export interface OlyModule {
   _olyReflectionKind(index: number): number;
   _olyReflectionSize(index: number): number;
   _olyReflectionAlignment(index: number): number;
+  _olyReflectionHasPadding(index: number): number;
   _olyReflectionFieldCount(index: number): number;
   _olyReflectionFieldName(index: number, field: number): number;
   _olyReflectionField(index: number, field: number, out: number): void;

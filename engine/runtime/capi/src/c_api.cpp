@@ -185,6 +185,10 @@ uint32_t olyReflectionAlignment(uint32_t index) {
   return oly::app::reflectionTable()[index].alignment;
 }
 
+uint32_t olyReflectionHasPadding(uint32_t index) {
+  return oly::app::reflectionTable()[index].hasPadding ? 1 : 0;
+}
+
 uint32_t olyReflectionFieldCount(uint32_t index) {
   return static_cast<uint32_t>(oly::app::reflectionTable()[index].fields.size());
 }

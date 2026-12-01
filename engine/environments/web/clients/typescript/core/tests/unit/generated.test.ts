@@ -4,9 +4,9 @@ import { test } from "node:test";
 import type { ValueOf } from "@oly/core";
 import { actionType, arrayOf, componentType, enumType, eventType, machineType, namespaceOf, resourceType, stateType, structType, tagType } from "@oly/core/generated";
 
-const P = componentType("game::P", 0xc7d7733e816d2975n, { a: "u8", b: "f64" }, { size: 16, alignment: 8, offsets: { a: 0, b: 8 } });
+const P = componentType("game::P", 0xc7d7733e816d2975n, { a: "u8", b: "f64" }, { size: 16, alignment: 8, hasPadding: true, offsets: { a: 0, b: 8 } });
 const T = tagType("game::T", 0xc7d76f3e816d22a9n);
-const E = eventType("game::E", 0xc7d75e3e816d05c6n, { target: "entity", amount: "f32" }, { size: 12, alignment: 4, offsets: { target: 0, amount: 8 } });
+const E = eventType("game::E", 0xc7d75e3e816d05c6n, { target: "entity", amount: "f32" }, { size: 12, alignment: 4, hasPadding: false, offsets: { target: 0, amount: 8 } });
 const go = actionType("game::go", 0xff87cd35ebdf609dn, "button");
 const game = machineType("game::game", 0x1111111111111111n, ["game::menu", "game::playing"]);
 const menu = stateType("game::menu", 0x3824c4d7f1889b98n, game, 0);
@@ -16,6 +16,7 @@ test("componentType builds the layout in field order from the generator's offset
   assert.deepEqual(P.layout, {
     size: 16,
     alignment: 8,
+    hasPadding: true,
     fields: [
       { name: "a", spec: "u8", offset: 0 },
       { name: "b", spec: "f64", offset: 8 },
@@ -73,8 +74,8 @@ test("enumType numbers its values in order, and arrayOf keeps its element and le
 });
 
 test("structType and resourceType freeze their layout like componentType, and namespaceOf groups them", () => {
-  const Pair = structType("t::Pair", 2n, { small: "u8", large: "u32" }, { size: 8, alignment: 4, offsets: { small: 0, large: 4 } });
-  const Bank = resourceType("t::Bank", 3n, { total: "u64" }, { size: 8, alignment: 8, offsets: { total: 0 } });
+  const Pair = structType("t::Pair", 2n, { small: "u8", large: "u32" }, { size: 8, alignment: 4, hasPadding: true, offsets: { small: 0, large: 4 } });
+  const Bank = resourceType("t::Bank", 3n, { total: "u64" }, { size: 8, alignment: 8, hasPadding: false, offsets: { total: 0 } });
   const Mode = enumType("t::Mode", 1n, "u8", ["a", "b"]);
 
   const namespace = namespaceOf("t", [Mode, Pair, Bank]);

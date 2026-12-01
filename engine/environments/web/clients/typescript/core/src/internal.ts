@@ -5,6 +5,7 @@ export { makeView } from "./fields.js";
 export { scalarSize } from "./layout.js";
 export { readValue } from "./values.js";
 export type { OlyModule } from "./module.js";
+export { firstDifference, type ExpectedDescriptor } from "./load_check.js";
 export { engineHandleOf } from "./engine.js";
 export { scriptTaskCount } from "./scheduler.js";
 export { buttonUsages, isButtonName } from "./buttons.js";

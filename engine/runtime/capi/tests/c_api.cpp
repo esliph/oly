@@ -272,6 +272,7 @@ TEST_CASE("olyReflectionFind gives the index of a type, and the calls read its d
   CHECK(olyReflectionKind(pair) == OLY_DESCRIPTOR_STRUCT);
   CHECK(olyReflectionSize(pair) == 8);
   CHECK(olyReflectionAlignment(pair) == 4);
+  CHECK(olyReflectionHasPadding(pair) == 1);
   REQUIRE(olyReflectionFieldCount(pair) == 2);
   CHECK(std::string_view(olyReflectionFieldName(pair, 1)) == "large");
 
@@ -283,6 +284,13 @@ TEST_CASE("olyReflectionFind gives the index of a type, and the calls read its d
   CHECK(large.arrayLength == 0);
   CHECK(large.typeIdLow == 0);
   CHECK(large.typeIdHigh == 0);
+}
+
+TEST_CASE("olyReflectionHasPadding is 0 for a type whose fields fill its size") {
+  const uint32_t identified = olyReflectionFind(low(CAPI_TEST_COMPONENT_IDENTIFIED), high(CAPI_TEST_COMPONENT_IDENTIFIED));
+
+  REQUIRE(identified != OLY_UNRESOLVED);
+  CHECK(olyReflectionHasPadding(identified) == 0);
 }
 
 TEST_CASE("an enum's value names are read in order, and an unknown stable id is unresolved") {

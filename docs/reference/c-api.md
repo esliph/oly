@@ -121,6 +121,7 @@ The calls read `oly::app::reflectionTable()` ([Reflection table](cpp/schema.md#r
 | `const char* olyReflectionName(uint32_t index)` | the qualified name, NUL-terminated, valid for the life of the module |
 | `uint32_t olyReflectionKind(uint32_t index)` | an `OLY_DESCRIPTOR_*`: `COMPONENT`, `TAG`, `EVENT`, `STRUCT`, `ENUM` or `RESOURCE` (0 to 5) |
 | `uint32_t olyReflectionSize(uint32_t index)`, `olyReflectionAlignment(uint32_t index)` | the size and the alignment in bytes |
+| `uint32_t olyReflectionHasPadding(uint32_t index)` | 1 when the type has padding, 0 otherwise: the padding bytes are not data, so a client that copies or hashes the type by bytes must not treat them as such |
 | `uint32_t olyReflectionFieldCount(uint32_t index)` | the number of fields |
 | `const char* olyReflectionFieldName(uint32_t index, uint32_t field)` | the field's name, NUL-terminated |
 | `void olyReflectionField(uint32_t index, uint32_t field, OlyFieldDescriptor* out)` | fills `out` |

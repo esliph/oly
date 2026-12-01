@@ -16,6 +16,7 @@ export interface FieldLayout {
 export interface ComponentLayout {
   size: number;
   alignment: number;
+  hasPadding: boolean;
   fields: readonly FieldLayout[];
 }
 

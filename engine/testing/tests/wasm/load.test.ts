@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { ContractError, SchemaMismatchError, loadRuntime } from "@oly/core";
 import type { OlyModuleFactory } from "@oly/core";
-import { componentIdOf } from "@oly/core/internal";
+import { componentIdOf, moduleOf } from "@oly/core/internal";
 
 import extraActionNamespace from "../../fixture/schemas/extra_action/game.generated.js";
 import extraEventNamespace from "../../fixture/schemas/extra_event/game.generated.js";
@@ -15,8 +15,8 @@ import staleTallyNamespace from "../../fixture/schemas/nested/stale_tally/game.g
 import renamedFieldNamespace from "../../fixture/schemas/renamed_field/game.generated.js";
 import reorderedEnumNamespace from "../../fixture/schemas/reordered_enum/game.generated.js";
 import widerPingNamespace from "../../fixture/schemas/wider_ping/game.generated.js";
-import game from "../../fixture/schema/game.generated.js";
-import { Counter, Doubled, Position, fixtureFactory, loadFixture, namespaces } from "./fixture.js";
+import game, { Bank, ItemStack, Pair } from "../../fixture/schema/game.generated.js";
+import { Counter, Doubled, Inventory, Paid, Position, Wallet, fixtureFactory, loadFixture, namespaces } from "./fixture.js";
 
 test("loads with the fixture namespaces", async () => {
   const { runtime } = await loadFixture();
@@ -153,4 +153,25 @@ test("a struct of a namespace the client did not import is checked field by fiel
     loadRuntime(fixtureFactory(), [staleTallyNamespace]),
     (error: unknown) => error instanceof SchemaMismatchError && /struct=counting::Tally: field 0: hits u32 at 0 in WASM, last entity at 0 in TS/.test(error.message),
   );
+});
+
+test("a generated layout reports the padding the module's reflection table records", async () => {
+  const { runtime } = await loadFixture();
+  const module = moduleOf(runtime);
+  const types = [
+    { type: Pair, hasPadding: true },
+    { type: ItemStack, hasPadding: false },
+    { type: Position, hasPadding: false },
+    { type: Wallet, hasPadding: true },
+    { type: Paid, hasPadding: true },
+    { type: Bank, hasPadding: false },
+    { type: Inventory, hasPadding: true },
+  ];
+
+  for (const { type, hasPadding } of types) {
+    const index = module._olyReflectionFind(Number(type.stableId & 0xffffffffn), Number(type.stableId >> 32n)) >>> 0;
+
+    assert.equal(type.layout.hasPadding, hasPadding, type.name);
+    assert.equal(module._olyReflectionHasPadding(index), hasPadding ? 1 : 0, type.name);
+  }
 });

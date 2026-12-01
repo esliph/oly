@@ -76,7 +76,7 @@ function wasmFieldText(module: OlyModule, index: number, field: number, scratch:
 
 /**
  * The first difference between the descriptor at `index` and what the client imported, or null. The order is the order of
- * the messages of the load check: kind, size and alignment, the fields in order, then an enum's values.
+ * the messages of the load check: kind, size and alignment, padding, the fields in order, then an enum's values.
  */
 export function firstDifference(module: OlyModule, index: number, expected: ExpectedDescriptor, compareKinds: boolean): string | null {
   const kind = descriptorKinds[module._olyReflectionKind(index)] ?? "unknown";
@@ -90,6 +90,13 @@ export function firstDifference(module: OlyModule, index: number, expected: Expe
 
   if (size !== expected.size || alignment !== expected.alignment) {
     return `size ${size} and alignment ${alignment} in WASM, size ${expected.size} and alignment ${expected.alignment} in TS`;
+  }
+
+  const hasPadding = module._olyReflectionHasPadding(index) === 1;
+  const expectedHasPadding = expected.layout?.hasPadding ?? false;
+
+  if (hasPadding !== expectedHasPadding) {
+    return `hasPadding ${hasPadding} in WASM, hasPadding ${expectedHasPadding} in TS`;
   }
 
   const fields = expected.layout?.fields ?? [];

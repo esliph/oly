@@ -23,6 +23,7 @@ import type {
 export interface GeneratedLayout<F extends Fields> {
   readonly size: number;
   readonly alignment: number;
+  readonly hasPadding: boolean;
   readonly offsets: { readonly [K in keyof F]: number };
 }
 
@@ -32,6 +33,7 @@ function layoutOf<F extends Fields>(fields: F, layout: GeneratedLayout<F>): Comp
   return Object.freeze({
     size: layout.size,
     alignment: layout.alignment,
+    hasPadding: layout.hasPadding,
     fields: Object.freeze(Object.entries(fields).map(([name, spec]) => Object.freeze({ name, spec, offset: offsets[name]! }))),
   });
 }
