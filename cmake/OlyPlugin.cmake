@@ -12,7 +12,7 @@ function(oly_schema_tool toolVariable dependencyVariable)
 
   if(NOT EXISTS ${OLY_SCHEMA_TOOL})
     if(OLY_ENGINE_IS_TOP_LEVEL)
-      message(FATAL_ERROR "oly-schema not found at ${OLY_SCHEMA_TOOL}: run './spur schema-tool' (or './spur ts') before configuring with OLY_BUILD_GAMES=ON")
+      message(FATAL_ERROR "oly-schema not found at ${OLY_SCHEMA_TOOL}: run './spur schema-tool' (or './spur ts') before configuring a web build")
     endif()
 
     message(FATAL_ERROR "oly-schema not found at ${OLY_SCHEMA_TOOL}: pass -DOLY_SCHEMA_TOOL=<path to oly-schema>")
@@ -20,6 +20,12 @@ function(oly_schema_tool toolVariable dependencyVariable)
 
   set(${toolVariable} ${OLY_SCHEMA_TOOL} PARENT_SCOPE)
   set(${dependencyVariable} ${OLY_SCHEMA_TOOL} PARENT_SCOPE)
+endfunction()
+
+# oly_app_schema(<variable>): the engine's own .oly, which every oly-schema run for a game or a plugin takes as --app.
+function(oly_app_schema outputVariable)
+  cmake_path(SET appSchema NORMALIZE ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../engine/runtime/app/app.oly)
+  set(${outputVariable} ${appSchema} PARENT_SCOPE)
 endfunction()
 
 # oly_check_plugin_name(<name>): a plugin name is [a-z][a-z0-9_]* and is not game, app or oly, the names the generated code
@@ -159,12 +165,13 @@ function(_oly_add_plugin_target isEngine)
       set(usesArguments --uses ${name}=${usedList})
     endif()
 
+    oly_app_schema(appSchema)
     set(generatedRoot ${CMAKE_CURRENT_BINARY_DIR}/${target}_generated)
     set(generatedHeader ${generatedRoot}/${headerDirectory}/schema.generated.hpp)
     add_custom_command(
       OUTPUT ${generatedHeader}
-      COMMAND ${schemaTool} ${dependencyArguments} ${schemaFlag} ${name}=${schemaFile} ${usesArguments} --emit cpp-plugin=${generatedRoot}/${headerDirectory}
-      DEPENDS ${schemaFile} ${dependencySchemas} ${schemaToolDependency}
+      COMMAND ${schemaTool} --app ${appSchema} ${dependencyArguments} ${schemaFlag} ${name}=${schemaFile} ${usesArguments} --emit cpp-plugin=${generatedRoot}/${headerDirectory}
+      DEPENDS ${schemaFile} ${appSchema} ${dependencySchemas} ${schemaToolDependency}
       COMMENT "Generating the C++ schema of plugin ${name}"
       VERBATIM)
     if(pluginSources)

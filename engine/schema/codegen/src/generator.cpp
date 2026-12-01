@@ -13,7 +13,7 @@
 
 namespace oly::schema {
   namespace {
-    constexpr std::string_view usage = "usage: oly-schema [<game.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] [--uses <name>=<name>[,<name>...] ...] --emit <emitter>=<target> [--emit <emitter>=<target> ...]\n";
+    constexpr std::string_view usage = "usage: oly-schema [<game.oly>] [--app <file.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] [--uses <name>=<name>[,<name>...] ...] --emit <emitter>=<target> [--emit <emitter>=<target> ...]\n";
 
     // `--emit <name>=<target>`, `--plugin <name>=<file.oly>`, `--engine-plugin <name>=<file.oly>` or
     // `--uses <name>=<name>[,<name>...]`.
@@ -23,9 +23,11 @@ namespace oly::schema {
       bool engine = false;
     };
 
-    // `game` is empty without a game file. `plugins` keeps the order of the command line, which is the install order.
+    // `game` and `app` are empty without their files. `plugins` keeps the order of the command line, which is the install
+    // order.
     struct Requests {
       std::string game;
+      std::string app;
       std::vector<NamedValue> plugins;
       std::vector<NamedValue> uses;
       std::vector<NamedValue> emits;
@@ -55,6 +57,15 @@ namespace oly::schema {
       for (std::size_t index = first; index < arguments.size(); index += 2) {
         if (index + 1 >= arguments.size()) {
           return std::nullopt;
+        }
+
+        if (arguments[index] == "--app") {
+          if (!requests.app.empty() || arguments[index + 1].empty()) {
+            return std::nullopt;
+          }
+
+          requests.app = std::string(arguments[index + 1]);
+          continue;
         }
 
         std::optional<NamedValue> request = splitNamedValue(arguments[index + 1]);
@@ -193,6 +204,19 @@ namespace oly::schema {
       return 1;
     }
 
+    std::optional<AppSource> app;
+
+    if (!requests->app.empty()) {
+      std::optional<std::string> appText = readText(requests->app);
+
+      if (!appText) {
+        errors << "cannot read " << requests->app << "\n";
+        return 1;
+      }
+
+      app = AppSource{requests->app, std::move(*appText)};
+    }
+
     std::vector<PluginSource> plugins;
 
     for (const NamedValue& request : requests->plugins) {
@@ -214,7 +238,7 @@ namespace oly::schema {
     std::vector<EmittedFile> files;
 
     try {
-      const Schema schema = mergeSchemas(plugins, *text, input);
+      const Schema schema = mergeSchemas(plugins, *text, input, app);
 
       for (const NamedValue& request : requests->emits) {
         for (EmittedFile& file : findEmitter(request.name)->emit(schema, request.value)) {

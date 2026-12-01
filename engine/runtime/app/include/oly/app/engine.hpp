@@ -26,6 +26,7 @@
 #include "oly/app/system_parameters.hpp"
 #include "oly/app/timing.hpp"
 #include "oly/core/assert.hpp"
+#include "oly/core/reflection.hpp"
 #include "oly/core/type_name.hpp"
 #include "oly/ecs/world.hpp"
 #include "oly/input/action_map.hpp"
@@ -141,6 +142,9 @@ namespace oly::app {
     uint64_t steps_ = 0;
     double interpolation_ = 0.0;
 
+    std::span<const core::TypeDescriptor> reflection_;
+    bool reflectionDeclared_ = false;
+
     std::vector<std::pair<PluginKey, std::unique_ptr<Plugin>>> plugins_; // install order
 
     // Slot i is the i-th system in dispatch order; each runPhase overwrites the slots of its phase in place.
@@ -166,6 +170,14 @@ namespace oly::app {
 
     ecs::World& world() noexcept {
       return world_;
+    }
+
+    // Only before the first frame call, and once (OLY_ASSERT); the generated declareSchema calls it. The Engine keeps the
+    // span, not a copy: the table must outlive the Engine.
+    void declareReflection(std::span<const core::TypeDescriptor> table);
+    // Empty until declared.
+    std::span<const core::TypeDescriptor> reflection() const noexcept {
+      return reflection_;
     }
 
     // Constructs P, keeps it and runs its install once. Only before the first frame call, and once per type

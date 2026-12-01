@@ -251,3 +251,45 @@ TEST_CASE("every merge corpus case matches the expectation of its game.oly") {
     }
   }
 }
+
+TEST_CASE("--app merges the engine's file first: app::Clock leads the table, laid out with padding") {
+  const oly::schema::AppSource app{"app.oly", readText(OLY_APP_SCHEMA)};
+
+  const oly::schema::Schema schema = oly::schema::mergeSchemas({&counting, 1}, gameSource, "game.oly", app);
+
+  REQUIRE(schema.structs.size() == 1);
+  const oly::schema::Type& clock = schema.structs.front();
+  CHECK(oly::schema::qualifiedName(clock.namespaceName, clock.name) == "app::Clock");
+  CHECK(clock.layout.size == 24);
+  CHECK(clock.layout.alignment == 8);
+  CHECK(clock.hasPadding);
+  REQUIRE(clock.fields.size() == 3);
+  CHECK(clock.fields[0].name == "steps");
+  CHECK(clock.fields[0].scalar == oly::schema::ScalarType::U64);
+  CHECK(clock.fields[0].offset == 0);
+  CHECK(clock.fields[1].name == "accumulator");
+  CHECK(clock.fields[1].scalar == oly::schema::ScalarType::F64);
+  CHECK(clock.fields[1].offset == 8);
+  CHECK(clock.fields[2].name == "paused");
+  CHECK(clock.fields[2].scalar == oly::schema::ScalarType::U8);
+  CHECK(clock.fields[2].offset == 16);
+  const std::string reflection = oly::schema::emitCppReflection(schema);
+  CHECK(reflection.find("{\"app::Clock\"") < reflection.find("{\"counting::Counter\""));
+  const std::string header = oly::schema::emitCppHeader(schema);
+  CHECK(header.find("#include \"oly/app/schema.generated.hpp\"\n") != std::string::npos);
+  CHECK(header.find("struct Clock") == std::string::npos);
+}
+
+TEST_CASE("with --app every file may name app's types, and a plugin named app is still refused") {
+  const oly::schema::AppSource app{"app.oly", readText(OLY_APP_SCHEMA)};
+  const oly::schema::PluginSource uses{"counting", "counting.oly", "component Held { clock: app::Clock }\n", true};
+  const oly::schema::PluginSource impostor{"app", "impostor.oly", "tag T\n"};
+
+  const oly::schema::Schema schema = oly::schema::mergeSchemas({&uses, 1}, "component Saved { clock: app::Clock }\n", "game.oly", app);
+
+  REQUIRE(schema.types.size() == 2);
+  CHECK(schema.types[0].fields[0].typeNamespace == "app");
+  CHECK(schema.types[1].fields[0].typeNamespace == "app");
+  CHECK(oly::schema::emitCppPluginHeader(schema).find("#include \"oly/app/schema.generated.hpp\"\n") != std::string::npos);
+  CHECK_THROWS_WITH_AS(oly::schema::mergeSchemas({&impostor, 1}, "", "game.oly", app), "impostor.oly:1:1: plugin name \"app\" is reserved: game, app and oly belong to the engine and the game", oly::schema::SchemaError);
+}

@@ -20,7 +20,7 @@ if(OLY_ENVIRONMENT STREQUAL "web")
   endif()
 
   # The native-only fixtures are not built on web, but the boundary lint still reads their sources: register their owner.
-  oly_register_target(OLY_GAMES namespaces_fixture_game ${CMAKE_CURRENT_SOURCE_DIR}/fixture/plugins/namespaces ecs app kinematics thruster)
+  oly_register_target(OLY_GAMES namespaces_fixture_game ${CMAKE_CURRENT_SOURCE_DIR}/fixture/plugins/namespaces core ecs app kinematics thruster)
   oly_register_target(OLY_GAMES order_lights_first_game ${CMAKE_CURRENT_SOURCE_DIR}/fixture/plugins/order ecs app input lights bells)
   oly_register_target(OLY_GAMES order_bells_first_game ${CMAKE_CURRENT_SOURCE_DIR}/fixture/plugins/order ecs app input lights bells)
 else()

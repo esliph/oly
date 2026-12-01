@@ -1,11 +1,14 @@
+# oly-schema runs at build time, so it is built for the machine; WASM builds use the schema-tool preset's. It comes before
+# the runtime, whose app module runs it.
+if(NOT EMSCRIPTEN)
+  add_subdirectory(schema/codegen)
+  add_subdirectory(environments/web/clients/typescript/codegen)
+endif()
+
 add_subdirectory(runtime)
 
 if(EMSCRIPTEN)
   add_subdirectory(environments/web/host/native)
-else()
-  # oly-schema runs at build time, so it is built for the machine; WASM builds use the schema-tool preset's.
-  add_subdirectory(schema/codegen)
-  add_subdirectory(environments/web/clients/typescript/codegen)
 endif()
 
 if(OLY_BUILD_NATIVE_HOST)

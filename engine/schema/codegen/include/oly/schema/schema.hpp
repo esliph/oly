@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -142,7 +143,15 @@ namespace oly::schema {
     std::vector<std::string> uses{};
   };
 
+  // The engine's own .oly, whose declarations every file of a merged schema may name.
+  struct AppSource {
+    std::string fileName;
+    std::string source;
+  };
+
   inline constexpr std::string_view GameNamespace = "game";
+
+  inline constexpr std::string_view AppNamespace = "app";
 
   inline constexpr std::size_t MaxStatesPerMachine = 32;
 
@@ -180,9 +189,10 @@ namespace oly::schema {
   // declarations when two qualified names get one stable id, and naming the declaration whose id is NoStableId.
   void checkStableIds(const Schema& schema, core::StableId (*hash)(std::string_view));
 
-  // Parses each plugin file and the game's, then merges them: the plugins in the given order (the install order), then
-  // the game. A plugin's file sees the namespaces of its `uses`, the game's file every plugin. With no plugins the result
-  // equals parseSchema. Throws SchemaError at the first error of any file, when a plugin is named game, app or oly or twice,
-  // when a plugin uses one not given before it, and when two qualified names share a stable id.
-  Schema mergeSchemas(std::span<const PluginSource> plugins, std::string_view gameSource, std::string_view gameFileName);
+  // Merges `app` first, as the engine plugin of that name, then the plugins in the given order (the install order), then
+  // the game. Every file sees app; a plugin's file also sees the namespaces of its `uses`, the game's file every plugin.
+  // With no app and no plugins the result equals parseSchema. Throws SchemaError at the first error of any file, when a
+  // plugin is named game, app or oly or twice, when a plugin uses one not given before it, and when two qualified names
+  // share a stable id.
+  Schema mergeSchemas(std::span<const PluginSource> plugins, std::string_view gameSource, std::string_view gameFileName, const std::optional<AppSource>& app = std::nullopt);
 }

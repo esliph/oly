@@ -27,7 +27,7 @@ Defines the game target `<target>`, an executable written to `build/games/` of t
 | `SOURCES` | the game's `.cpp` files |
 | `DEPENDS` | the modules the game links, such as `ecs app capi` for a web game or `ecs app input native_host` for a desktop game |
 | `PLUGINS` | the plugins to turn on, besides the one `DIMENSION` brings |
-| `TYPESCRIPT` | the directory where the build writes the merged schema as TypeScript, one `<namespace>.generated.ts` for the game and for each plugin with a schema. Only a web game that has TypeScript passes it |
+| `TYPESCRIPT` | the directory where the build writes the merged schema as TypeScript, one `<namespace>.generated.ts` for the game, for the engine's `app` namespace and for each plugin with a schema. Only a web game that has TypeScript passes it |
 
 What the call does:
 

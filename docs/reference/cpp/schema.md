@@ -88,7 +88,7 @@ namespace game {
 }
 ```
 
-The real header writes each struct over several lines, follows it with `static_assert`s of its size, alignment and field offsets, and lists every component, tag and event. A type that comes from a plugin is not defined here: the header includes the plugin's own header, which has the same shape in the plugin's namespace.
+The real header writes each struct over several lines, follows it with `static_assert`s of its size, alignment and field offsets, and lists every component, tag and event. A type that comes from a plugin is not defined here: the header includes the plugin's own header, which has the same shape in the plugin's namespace. The engine's own types work the same way: the `app::Clock` of a `.oly` file is `oly::app::Clock`, from `oly/app/schema.generated.hpp`.
 
 ### `oly::app::declareSchema`
 
@@ -96,7 +96,7 @@ The real header writes each struct over several lines, follows it with `static_a
 void declareSchema(Engine& engine);
 ```
 
-Declares the schema's events, actions and states, plugins first: the index of an event or a state in the schema is its id, and an action is declared by its handle (`engine.declareAction(::game::shoot.id)`). Stops with `OLY_ASSERT` (`declareSchema: the Engine already declares events, actions or states`) when the `Engine` already declares any of them.
+Registers every component, tag and resource of the schema, in the order of the [reflection table](#reflection-table), so each resolves by its stable id before the first use of its type, and hands that table to the `Engine` ([`declareReflection`](engine-and-systems.md#enginedeclarereflection-and-enginereflection)). Then declares the events, actions and machines, plugins first: the index of an event in the schema is its id, and an action is declared by its handle (`engine.declareAction(::game::shoot.id)`). Stops with `OLY_ASSERT` (`declareSchema: the Engine already declares events, actions or machines`) when the `Engine` already declares any of them.
 
 ### Reflection table
 
@@ -104,7 +104,7 @@ Declares the schema's events, actions and states, plugins first: the index of an
 std::span<const oly::core::TypeDescriptor> reflectionTable();
 ```
 
-Declared in `oly/app/schema.hpp` and defined by `schema_reflection.generated.cpp`. It describes every type of the game's schema as constant data, so a tool reads a type without the header that defines it. The order is the merge order of the namespaces, plugins first; inside one namespace, the enums and structs in source order, then the components and tags, the resources, the events and the scope tags of the machines (`<namespace>::<machine>#scope`, kind `Tag`).
+Declared in `oly/app/schema.hpp` and defined by `schema_reflection.generated.cpp`. It describes every type of the game's schema as constant data, so a tool reads a type without the header that defines it. The order is the merge order of the namespaces, the engine's `app` first, then the plugins; inside one namespace, the enums and structs in source order, then the components and tags, the resources, the events and the scope tags of the machines (`<namespace>::<machine>#scope`, kind `Tag`).
 
 | `TypeDescriptor` member | Holds |
 |---|---|

@@ -4,6 +4,8 @@
 
 #include "oly/app/engine.hpp"
 #include "oly/app/game.hpp"
+#include "oly/core/stable_id.hpp"
+#include "oly/ecs/component.hpp"
 #include "oly/ecs/diagnostics.hpp"
 #include "oly/ecs/world.hpp"
 #include "oly/kinematics/plugin.hpp"
@@ -35,4 +37,17 @@ TEST_CASE("setUpGame installs the plugin with an install and skips the one witho
 
   CHECK(oly::kinematics::Plugin::installCount() == before + 1);
   CHECK_NOTHROW(engine.plugin<oly::kinematics::Plugin>());
+}
+
+// Its own ctest entry (fixture.namespaces.resolution): alone in the process, only declareSchema can have registered
+// thruster::Body, which no install names.
+TEST_CASE("setUpGame resolves every schema type before its first use") {
+  oly::ecs::World world;
+  oly::app::Engine engine(world);
+
+  oly::app::setUpGame(engine);
+
+  CHECK(oly::ecs::findComponentId(oly::core::stableIdOf("thruster::Body")).has_value());
+  REQUIRE(!engine.reflection().empty());
+  CHECK(engine.reflection().front().qualifiedName == "app::Clock");
 }

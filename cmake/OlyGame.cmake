@@ -12,8 +12,8 @@ add_custom_target(oly_typescript_schemas)
 # order. Compiles the game with the modules and plugins. On web it also generates the registry and links the WASM module
 # (.mjs) with the web host's script invoker; on native the sources bring their own main, which calls runGame (it calls setUpGame), and
 # link the native host through DEPENDS. With TYPESCRIPT, oly_typescript_schemas writes the same merged schema as TS to
-# that directory, one <namespace>.generated.ts for the game and for each plugin with a schema, so the TS client names
-# what the WASM module declares.
+# that directory, one <namespace>.generated.ts for the game, for app and for each plugin with a schema, so the TS client
+# names what the WASM module declares.
 function(oly_add_game target)
   cmake_parse_arguments(GAME "" "ENVIRONMENT;DIMENSION;SCHEMA;TYPESCRIPT" "SOURCES;DEPENDS;PLUGINS" ${ARGN})
 
@@ -66,8 +66,9 @@ function(_oly_add_game_target target)
   oly_schema_tool(schemaTool schemaToolDependency)
   oly_plugin_order(plugins ${GAME_PLUGINS})
 
+  oly_app_schema(appSchema)
   oly_plugin_schema_arguments(pluginArguments pluginSchemas ${plugins})
-  set(typescriptModules "")
+  set(typescriptModules ${GAME_TYPESCRIPT}/app.generated.ts)
   set(pluginIncludes "")
   set(pluginInstalls "")
 
@@ -120,16 +121,16 @@ ${pluginInstalls}  }
   set(generatedRegistry ${generatedDirectory}/schema_registry.generated.cpp)
   add_custom_command(
     OUTPUT ${generatedHeader} ${generatedDeclaration} ${generatedReflection} ${generatedRegistry}
-    COMMAND ${schemaTool} ${GAME_SCHEMA} ${pluginArguments} --emit cpp=${generatedDirectory}
-    DEPENDS ${GAME_SCHEMA} ${pluginSchemas} ${gameSetup} ${schemaToolDependency}
+    COMMAND ${schemaTool} ${GAME_SCHEMA} --app ${appSchema} ${pluginArguments} --emit cpp=${generatedDirectory}
+    DEPENDS ${GAME_SCHEMA} ${appSchema} ${pluginSchemas} ${gameSetup} ${schemaToolDependency}
     COMMENT "Generating the C++ schema for ${target}"
     VERBATIM)
 
   if(GAME_TYPESCRIPT)
     add_custom_command(
       OUTPUT ${typescriptModules} ${GAME_TYPESCRIPT}/game.generated.ts
-      COMMAND ${schemaTool} ${GAME_SCHEMA} ${pluginArguments} --emit ts=${GAME_TYPESCRIPT}
-      DEPENDS ${GAME_SCHEMA} ${pluginSchemas} ${gameSetup} ${schemaToolDependency}
+      COMMAND ${schemaTool} ${GAME_SCHEMA} --app ${appSchema} ${pluginArguments} --emit ts=${GAME_TYPESCRIPT}
+      DEPENDS ${GAME_SCHEMA} ${appSchema} ${pluginSchemas} ${gameSetup} ${schemaToolDependency}
       COMMENT "Generating the TS schema for ${target}"
       VERBATIM)
     add_custom_target(${target}_typescript_schema DEPENDS ${typescriptModules} ${GAME_TYPESCRIPT}/game.generated.ts)

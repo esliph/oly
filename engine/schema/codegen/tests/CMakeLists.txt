@@ -5,4 +5,4 @@ target_compile_definitions(schema_corpus PRIVATE OLY_SCHEMA_CORPUS="${PROJECT_SO
 oly_add_test(MODULE schema NAME cpp_emitter SOURCES cpp_emitter.cpp)
 oly_add_test(MODULE schema NAME generator SOURCES generator.cpp)
 oly_add_test(MODULE schema NAME merge SOURCES merge.cpp)
-target_compile_definitions(schema_merge PRIVATE OLY_SCHEMA_CORPUS="${PROJECT_SOURCE_DIR}/engine/schema/format/corpus")
+target_compile_definitions(schema_merge PRIVATE OLY_SCHEMA_CORPUS="${PROJECT_SOURCE_DIR}/engine/schema/format/corpus" OLY_APP_SCHEMA="${PROJECT_SOURCE_DIR}/engine/runtime/app/app.oly")

@@ -86,7 +86,7 @@ TEST_CASE("usage errors: no input, no --emit, --emit without a value or without 
     std::ostringstream errors;
 
     CHECK(run(arguments, errors) == 1);
-    CHECK(errors.str().rfind("usage: oly-schema [<game.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] [--uses <name>=<name>[,<name>...] ...] --emit <emitter>=<target>", 0) == 0);
+    CHECK(errors.str().rfind("usage: oly-schema [<game.oly>] [--app <file.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] [--uses <name>=<name>[,<name>...] ...] --emit <emitter>=<target>", 0) == 0);
   }
 }
 
@@ -151,7 +151,7 @@ TEST_CASE("--plugin is accepted before and after --emit, and a malformed --plugi
     std::ostringstream errors;
 
     CHECK(run(arguments, errors) == 1);
-    CHECK(errors.str().rfind("usage: oly-schema [<game.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] [--uses <name>=<name>[,<name>...] ...] --emit <emitter>=<target>", 0) == 0);
+    CHECK(errors.str().rfind("usage: oly-schema [<game.oly>] [--app <file.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] [--uses <name>=<name>[,<name>...] ...] --emit <emitter>=<target>", 0) == 0);
   }
 }
 
@@ -242,4 +242,36 @@ TEST_CASE("--uses without = prints the usage") {
 
   CHECK(exitCode == 1);
   CHECK(errors.str().rfind("usage:", 0) == 0);
+}
+
+TEST_CASE("--app alone writes the engine's header, and a game merged with it lists app's types first") {
+  const std::filesystem::path directory = freshDirectory("app_argument");
+  writeText(directory / "app.oly", "struct Clock { steps: u64 }\n");
+  writeText(directory / "game.oly", "component Position { x: f32 }\n");
+  const std::string app = (directory / "app.oly").string();
+  const std::string game = (directory / "game.oly").string();
+  std::ostringstream errors;
+
+  const int headerCode = run({"--app", app, "--emit", "cpp-plugin=" + (directory / "app").string()}, errors);
+  const int gameCode = run({game, "--app", app, "--emit", "cpp=" + (directory / "game").string()}, errors);
+
+  CHECK(headerCode == 0);
+  CHECK(gameCode == 0);
+  CHECK(errors.str().empty());
+  CHECK(readText(directory / "app" / "schema.generated.hpp").find("namespace oly::app {\n  struct Clock {") != std::string::npos);
+  const std::string reflection = readText(directory / "game" / "schema_reflection.generated.cpp");
+  CHECK(reflection.find("{\"app::Clock\"") < reflection.find("{\"game::Position\""));
+}
+
+TEST_CASE("--app twice prints the usage, and an unreadable --app file is reported") {
+  std::ostringstream usageErrors;
+  std::ostringstream readErrors;
+
+  const int usageCode = run({"--app", "a.oly", "--app", "b.oly", "--emit", "cpp=out"}, usageErrors);
+  const int readCode = run({"--app", "missing.oly", "--emit", "cpp=out"}, readErrors);
+
+  CHECK(usageCode == 1);
+  CHECK(usageErrors.str().rfind("usage: oly-schema", 0) == 0);
+  CHECK(readCode == 1);
+  CHECK(readErrors.str() == "cannot read missing.oly\n");
 }

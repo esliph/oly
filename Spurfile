@@ -160,6 +160,11 @@ configure: ## cmake --preset $PRESET (default debug-asan)
   preset=${PRESET:-debug-asan}
   _in "$(_image_for "$preset")" -- "$@"
 
+  # A web build runs the oly-schema built for the machine; native presets build it with the tree.
+  case $preset in
+    wasm*) spur schema-tool ;;
+  esac
+
   cmake --preset "$preset"
 
 build: ## configure and build $PRESET (default debug-asan)

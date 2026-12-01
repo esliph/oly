@@ -37,6 +37,15 @@ oly::app::setUpGame(engine);
 
 **On the web**, the host creates the engine: [TypeScript](../typescript/engine-and-systems.md#create-the-engine).
 
+### `Engine::declareReflection` and `Engine::reflection`
+
+```cpp
+void declareReflection(std::span<const core::TypeDescriptor> table);
+std::span<const core::TypeDescriptor> reflection() const noexcept;
+```
+
+`declareSchema` calls `declareReflection` with the game's [reflection table](schema.md#reflection-table), so a game does not call it. The `Engine` keeps the span, not a copy: a table declared by hand must outlive the `Engine`. It is accepted once, before the first `frame` (`declareReflection: the reflection table is already declared`, `declareReflection: declared after the first frame call`). `reflection()` is empty until then.
+
 ## The loop
 
 ### `Engine::frame`

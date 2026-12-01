@@ -651,6 +651,22 @@ namespace {
     engine.installPlugin<ProbePlugin>();
   }
 
+  void declareReflectionTwice() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareReflection({});
+
+    engine.declareReflection({});
+  }
+
+  void declareReflectionAfterFirstFrame() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.frame(0.0);
+
+    engine.declareReflection({});
+  }
+
   void installPluginAfterFirstFrame() {
     oly::ecs::World world;
     Engine engine(world);
@@ -728,6 +744,8 @@ int main(int argumentCount, char** arguments) {
     {"scope_undeclared_machine", scopeUndeclaredMachine, {"scopeTo", "machines::waves", "is not declared in this Engine"}},
     {"install_plugin_twice", installPluginTwice, {"installPlugin", "ProbePlugin", "already installed"}},
     {"install_plugin_after_first_frame", installPluginAfterFirstFrame, {"installPlugin", "ProbePlugin", "frame"}},
+    {"declare_reflection_twice", declareReflectionTwice, {"declareReflection", "already declared"}},
+    {"declare_reflection_after_first_frame", declareReflectionAfterFirstFrame, {"declareReflection", "after the first frame call"}},
     {"plugin_not_installed", pluginNotInstalled, {"plugin", "MissingPlugin", "not installed"}},
   };
 

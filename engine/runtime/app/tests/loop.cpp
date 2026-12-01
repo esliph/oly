@@ -130,3 +130,17 @@ TEST_CASE("time is the start of the step and fixedDeltaTime comes from fixedHz")
   CHECK(engine.time() == doctest::Approx(0.06));
   CHECK_INVARIANTS(world);
 }
+
+TEST_CASE("reflection is empty until declared and is the declared table afterwards") {
+  static constexpr oly::core::TypeDescriptor table[] = {{"tests::Wallet", 1, oly::core::DescriptorKind::Resource, 4, 4, false, {}, {}}};
+  oly::ecs::World world;
+  Engine engine(world);
+  const bool emptyBefore = engine.reflection().empty();
+
+  engine.declareReflection(table);
+
+  CHECK(emptyBefore);
+  CHECK(engine.reflection().data() == table);
+  CHECK(engine.reflection().size() == 1);
+  CHECK_INVARIANTS(world);
+}

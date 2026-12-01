@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -10,7 +11,7 @@
 
 namespace oly::schema {
   namespace {
-    constexpr std::string_view reservedNamespaces[] = {GameNamespace, "app", "oly"};
+    constexpr std::string_view reservedNamespaces[] = {GameNamespace, AppNamespace, "oly"};
 
     bool isPluginName(std::string_view name) {
       auto isLower = [](char character) { return character >= 'a' && character <= 'z'; };
@@ -62,8 +63,12 @@ namespace oly::schema {
       return nullptr;
     }
 
-    std::vector<const Schema*> visibleTo(const PluginSource& plugin, std::span<const PluginSource> plugins, const std::vector<Schema>& parsed) {
+    std::vector<const Schema*> visibleTo(const PluginSource& plugin, std::span<const PluginSource> plugins, const std::vector<Schema>& parsed, const std::optional<Schema>& app) {
       std::vector<const Schema*> visible;
+
+      if (app) {
+        visible.push_back(&*app);
+      }
 
       for (const std::string& used : plugin.uses) {
         const Schema* schema = findParsed(plugins, parsed, used);
@@ -89,35 +94,53 @@ namespace oly::schema {
         merged.push_back(std::move(action));
       }
     }
+
+    void appendNamespace(Schema& merged, Schema& schema, PluginInfo info) {
+      appendTypes(merged, schema);
+      appendActions(merged.actions, schema.actions);
+      appendMachines(merged.machines, schema.machines);
+      merged.plugins.push_back(std::move(info));
+    }
   }
 
-  Schema mergeSchemas(std::span<const PluginSource> plugins, std::string_view gameSource, std::string_view gameFileName) {
+  Schema mergeSchemas(std::span<const PluginSource> plugins, std::string_view gameSource, std::string_view gameFileName, const std::optional<AppSource>& app) {
     checkPluginNames(plugins);
+
+    std::optional<Schema> appSchema;
+
+    if (app) {
+      appSchema = parseSchema(app->source, app->fileName, AppNamespace);
+    }
 
     std::vector<Schema> pluginSchemas;
     pluginSchemas.reserve(plugins.size());
 
     for (const PluginSource& plugin : plugins) {
-      const std::vector<const Schema*> visible = visibleTo(plugin, plugins, pluginSchemas);
+      const std::vector<const Schema*> visible = visibleTo(plugin, plugins, pluginSchemas, appSchema);
       pluginSchemas.push_back(parseSchema(plugin.source, plugin.fileName, plugin.name, visible));
     }
 
-    std::vector<const Schema*> everyPlugin;
+    std::vector<const Schema*> visibleToGame;
 
-    for (const Schema& schema : pluginSchemas) {
-      everyPlugin.push_back(&schema);
+    if (appSchema) {
+      visibleToGame.push_back(&*appSchema);
     }
 
-    Schema game = parseSchema(gameSource, gameFileName, GameNamespace, everyPlugin);
+    for (const Schema& schema : pluginSchemas) {
+      visibleToGame.push_back(&schema);
+    }
+
+    Schema game = parseSchema(gameSource, gameFileName, GameNamespace, visibleToGame);
 
     Schema merged;
     merged.fileName = game.fileName;
 
+    if (appSchema) {
+      appendNamespace(merged, *appSchema, {std::string(AppNamespace), true});
+    }
+
     for (std::size_t index = 0; index < plugins.size(); ++index) {
-      appendTypes(merged, pluginSchemas[index]);
-      appendActions(merged.actions, pluginSchemas[index].actions);
-      appendMachines(merged.machines, pluginSchemas[index].machines);
-      merged.plugins.push_back({plugins[index].name, plugins[index].engine});
+      appendNamespace(merged, pluginSchemas[index], {plugins[index].name, plugins[index].engine});
     }
 
     appendTypes(merged, game);

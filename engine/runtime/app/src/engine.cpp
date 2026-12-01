@@ -64,6 +64,14 @@ namespace oly::app {
     return installed;
   }
 
+  void Engine::declareReflection(std::span<const core::TypeDescriptor> table) {
+    OLY_ASSERT(!inFrame_ && !started_, "declareReflection: declared after the first frame call");
+    OLY_ASSERT(!reflectionDeclared_, "declareReflection: the reflection table is already declared");
+
+    reflection_ = table;
+    reflectionDeclared_ = true;
+  }
+
   void Engine::requireOpenRegistration([[maybe_unused]] const char* operation, [[maybe_unused]] std::string_view name) const {
     OLY_ASSERT(!registrationClosed_, "%s: \"%.*s\" registered after the first frame", operation, static_cast<int>(name.size()), name.data());
   }
