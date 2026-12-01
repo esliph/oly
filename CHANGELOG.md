@@ -5,6 +5,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 ## Unreleased
 
 ### Breaking
+- A TypeScript write of an enum field (a `World` value or a view `set`) that is not an integer in `[0, valueNames.length)` raises `ContractError`; before, it was stored, or wrapped in the storage width ([Schema in TypeScript](docs/reference/typescript/schema.md)).
 
 - `loadRuntime` compares each imported type field by field (name, type, offset, array length) and an enum's values in order (also the structs and enums they name from namespaces the client did not import), and rejects with `SchemaMismatchError` a module whose field differs at the same size, which it used to load ([Schema in TypeScript](docs/reference/typescript/schema.md)).
 - `camera2d::Camera{}` is all zeros: the struct is generated from `camera2d.oly`, which has no default member values; write `Camera{x, y, 1.0f}`.

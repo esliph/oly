@@ -297,6 +297,31 @@ class U64Field implements BigWriteField {
   }
 }
 
+// The storage is wider than the values, so a write outside the enum would otherwise be stored (or wrap) silently.
+class EnumField implements WriteField {
+  constructor(
+    private readonly inner: WriteField,
+    private readonly name: string,
+    private readonly type: EnumType,
+  ) {}
+
+  get(row: number): number {
+    return this.inner.get(row);
+  }
+
+  set(row: number, value: number): void {
+    if (!Number.isInteger(value) || value < 0 || value >= this.type.valueNames.length) {
+      throw new ContractError(`set field=${this.name} type=${this.type.name}: ${String(value)} is not an index in [0, ${this.type.valueNames.length})`);
+    }
+
+    this.inner.set(row, value);
+  }
+
+  raw(): RawField {
+    return this.inner.raw();
+  }
+}
+
 class ElementArray<V> implements ArrayView<V> {
   readonly length: number;
 
@@ -360,7 +385,7 @@ function makeSpecView(heap: Heap, name: string, spec: FieldSpec, rowSize: number
 
   switch (spec.kind) {
     case "enum":
-      return makeScalarField(heap, spec.storage, rowSize, address);
+      return new EnumField(makeScalarField(heap, spec.storage, rowSize, address) as WriteField, name, spec);
     case "struct":
       return makeFieldsView(heap, spec.layout, rowSize, address);
     case "array": {

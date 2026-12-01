@@ -419,3 +419,26 @@ test("a u64 view reads and writes a bigint", () => {
     assert.equal(world.get(entity, Wallet).coins, 2n ** 64n - 1n);
   });
 });
+
+test("a view set of an enum field refuses an index outside the enum and stores a valid one", () => {
+  withWorld((world) => {
+    const entity = world.spawn([Inventory], { "game::Inventory": { recipe: 1 } });
+
+    world.query({ write: [Inventory] }).eachBlock((block) => {
+      const recipe = block.write(Inventory).recipe;
+
+      for (const invalid of [3, 300, -1]) {
+        assert.throws(
+          () => recipe.set(0, invalid),
+          (error: unknown) => error instanceof ContractError && /recipe/.test(error.message) && /game::Recipe/.test(error.message),
+        );
+      }
+
+      assert.equal(recipe.get(0), 1);
+
+      recipe.set(0, 2);
+    });
+
+    assert.equal(world.get(entity, Inventory).recipe, 2);
+  });
+});

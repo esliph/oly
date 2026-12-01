@@ -174,3 +174,66 @@ test("a write leaves the padding of a struct zero", () => {
     assert.deepEqual([...bytes.subarray(pair.offset + 1, pair.offset + 4)], [0, 0, 0]);
   });
 });
+
+test("a set with an unknown nested field is refused naming the component and leaves the stored bytes untouched", () => {
+  withWorld((world) => {
+    const stored = { coins: 5n, debt: -3n, pair: { small: 7, large: 70000 }, crew: [0, 0] };
+    const entity = world.spawn([Wallet], { "game::Wallet": { coins: 5n, debt: -3n, pair: { small: 7, large: 70000 } } });
+    const before = world.get(entity, Wallet);
+
+    assert.throws(
+      () => world.set(entity, Wallet, { pair: { smal: 1 } } as never),
+      (error: unknown) => error instanceof ContractError && /^set e=\S+ type=game::Wallet: /.test(error.message) && /smal/.test(error.message),
+    );
+
+    assert.deepEqual(world.get(entity, Wallet), before);
+    assert.deepEqual(world.get(entity, Wallet).pair, stored.pair);
+  });
+});
+
+test("a set with a bad element of an array of structs leaves the elements before it untouched", () => {
+  withWorld((world) => {
+    const entity = world.spawn([Inventory], { "game::Inventory": { slots: [{ item: 1, count: 2 }, { item: 3, count: 4 }] } });
+    const before = world.get(entity, Inventory);
+
+    assert.throws(
+      () => world.set(entity, Inventory, { slots: [{ item: 9, count: 9 }, { itm: 1 }] } as never),
+      (error: unknown) => error instanceof ContractError && /type=game::Inventory/.test(error.message) && /itm/.test(error.message),
+    );
+
+    assert.deepEqual(world.get(entity, Inventory), before);
+  });
+});
+
+test("an enum value that is not an index of the enum is refused by add, and a valid one is stored", () => {
+  withWorld((world) => {
+    const entity = world.spawn([Position]);
+
+    for (const invalid of [3, 300, -1, 1.5]) {
+      assert.throws(
+        () => world.add(entity, Inventory, { recipe: invalid }),
+        (error: unknown) => error instanceof ContractError && /^add e=\S+ type=game::Inventory: /.test(error.message) && /recipe/.test(error.message),
+      );
+    }
+
+    assert.equal(world.has(entity, Inventory), false);
+
+    world.add(entity, Inventory, { recipe: 2 });
+
+    assert.equal(world.get(entity, Inventory).recipe, 2);
+  });
+});
+
+test("an invalid enum value in a set leaves the component untouched", () => {
+  withWorld((world) => {
+    const entity = world.spawn([Inventory], { "game::Inventory": { recipe: Recipe.values.circuit, seed: 9n } });
+
+    assert.throws(
+      () => world.set(entity, Inventory, { seed: 1n, recipe: 7 }),
+      (error: unknown) => error instanceof ContractError && /^set e=\S+ type=game::Inventory: /.test(error.message) && /recipe/.test(error.message),
+    );
+
+    assert.equal(world.get(entity, Inventory).recipe, 1);
+    assert.equal(world.get(entity, Inventory).seed, 9n);
+  });
+});

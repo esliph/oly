@@ -95,19 +95,74 @@ function readSpec(heap: Heap, spec: FieldSpec, address: number): unknown {
   }
 }
 
-// Writes the fields `value` names; a field it leaves out keeps what the memory holds. A struct or an array it names is
-// written whole: what it leaves out becomes zero bits.
-export function writeFields(heap: Heap, layout: ComponentLayout, address: number, value: FieldValues, site: WriteSite): void {
-  for (const field of layout.fields) {
-    const fieldValue = value[field.name];
+// Refuses a value that does not fit before any byte is written, so a refused write leaves the memory untouched.
+function assertSpecFits(name: string, spec: FieldSpec, value: unknown, site: WriteSite): void {
+  if (typeof spec === "string") {
+    return;
+  }
 
-    if (fieldValue !== undefined) {
-      writeSpec(heap, field.name, field.spec, address + field.offset, fieldValue, site);
+  switch (spec.kind) {
+    case "enum":
+      if (!Number.isInteger(value) || (value as number) < 0 || (value as number) >= spec.valueNames.length) {
+        throw contractError(site.operation, site.entity, site.type, `field "${name}" holds an index of ${spec.name} in [0, ${spec.valueNames.length}) and the value is ${String(value)}`);
+      }
+
+      return;
+    case "struct":
+      assertFieldsFit(spec, spec.layout, value as FieldValues, site);
+      return;
+    case "array": {
+      const elements = value as readonly unknown[];
+
+      if (elements.length > spec.length) {
+        throw contractError(site.operation, site.entity, site.type, `field "${name}" holds ${spec.length} elements and the value has ${elements.length}`);
+      }
+
+      for (const element of elements) {
+        if (element !== undefined) {
+          assertSpecFits(name, spec.element, element, site);
+        }
+      }
     }
   }
 }
 
-function writeSpec(heap: Heap, name: string, spec: FieldSpec, address: number, value: unknown, site: WriteSite): void {
+function assertFieldsFit(owner: { readonly name: string }, layout: ComponentLayout, value: FieldValues, site: WriteSite): void {
+  const known = new Set(layout.fields.map((field) => field.name));
+
+  for (const name of Object.keys(value)) {
+    if (!known.has(name)) {
+      throw contractError(site.operation, site.entity, site.type, `unknown field "${name}" in ${owner.name}`);
+    }
+  }
+
+  for (const field of layout.fields) {
+    const fieldValue = value[field.name];
+
+    if (fieldValue !== undefined) {
+      assertSpecFits(field.name, field.spec, fieldValue, site);
+    }
+  }
+}
+
+// Writes the fields `value` names; a field it leaves out keeps what the memory holds. A struct or an array it names is
+// written whole: what it leaves out becomes zero bits. The whole value is checked first, so a refusal writes nothing.
+export function writeFields(heap: Heap, layout: ComponentLayout, address: number, value: FieldValues, site: WriteSite): void {
+  assertFieldsFit(site.type, layout, value, site);
+  writeFieldsChecked(heap, layout, address, value);
+}
+
+function writeFieldsChecked(heap: Heap, layout: ComponentLayout, address: number, value: FieldValues): void {
+  for (const field of layout.fields) {
+    const fieldValue = value[field.name];
+
+    if (fieldValue !== undefined) {
+      writeSpec(heap, field.spec, address + field.offset, fieldValue);
+    }
+  }
+}
+
+function writeSpec(heap: Heap, spec: FieldSpec, address: number, value: unknown): void {
   if (typeof spec === "string") {
     if (isBigScalar(spec)) {
       writeBigScalar(heap, spec, address, value as bigint);
@@ -124,22 +179,15 @@ function writeSpec(heap: Heap, name: string, spec: FieldSpec, address: number, v
       return;
     case "struct":
       heap.u8.fill(0, address, address + spec.layout.size);
-      assertKnownFields(site.operation, site.entity, spec, value as FieldValues);
-      writeFields(heap, spec.layout, address, value as FieldValues, site);
+      writeFieldsChecked(heap, spec.layout, address, value as FieldValues);
       return;
     case "array": {
-      const elements = value as readonly unknown[];
-
-      if (elements.length > spec.length) {
-        throw contractError(site.operation, site.entity, site.type, `field "${name}" holds ${spec.length} elements and the value has ${elements.length}`);
-      }
-
       const elementSize = specSize(spec.element);
       heap.u8.fill(0, address, address + elementSize * spec.length);
 
-      elements.forEach((element, index) => {
+      (value as readonly unknown[]).forEach((element, index) => {
         if (element !== undefined) {
-          writeSpec(heap, name, spec.element, address + index * elementSize, element, site);
+          writeSpec(heap, spec.element, address + index * elementSize, element);
         }
       });
     }
