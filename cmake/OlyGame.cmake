@@ -116,9 +116,10 @@ ${pluginInstalls}  }
   # stale. game_setup lists the plugins and file(GENERATE) rewrites it only when that list changes: it is the stamp.
   set(generatedHeader ${generatedDirectory}/schema.generated.hpp)
   set(generatedDeclaration ${generatedDirectory}/schema_declaration.generated.cpp)
+  set(generatedReflection ${generatedDirectory}/schema_reflection.generated.cpp)
   set(generatedRegistry ${generatedDirectory}/schema_registry.generated.cpp)
   add_custom_command(
-    OUTPUT ${generatedHeader} ${generatedDeclaration} ${generatedRegistry}
+    OUTPUT ${generatedHeader} ${generatedDeclaration} ${generatedReflection} ${generatedRegistry}
     COMMAND ${schemaTool} ${GAME_SCHEMA} ${pluginArguments} --emit cpp=${generatedDirectory}
     DEPENDS ${GAME_SCHEMA} ${pluginSchemas} ${gameSetup} ${schemaToolDependency}
     COMMENT "Generating the C++ schema for ${target}"
@@ -135,7 +136,7 @@ ${pluginInstalls}  }
     add_dependencies(oly_typescript_schemas ${target}_typescript_schema)
   endif()
 
-  add_executable(${target} ${GAME_SOURCES} ${generatedDeclaration} ${generatedHeader} ${gameSetup})
+  add_executable(${target} ${GAME_SOURCES} ${generatedDeclaration} ${generatedReflection} ${generatedHeader} ${gameSetup})
   target_include_directories(${target} PRIVATE ${generatedDirectory})
 
   foreach(dependency IN LISTS GAME_DEPENDS)

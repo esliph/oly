@@ -383,3 +383,29 @@ TEST_CASE("a plugin header names a dependency's struct by its full C++ name and 
 TEST_CASE("a header with no array does not include <array>") {
   CHECK(oly::schema::emitCppHeader(oly::schema::parseSchema("component A { x: u64 }\n", "test.oly")).find("<array>") == std::string::npos);
 }
+
+TEST_CASE("the reflection table lists enums and structs first, with fields, array lengths, nested ids and padding") {
+  const oly::schema::Schema schema = oly::schema::parseSchema(
+    "enum Recipe { gear, circuit }\n"
+    "struct Pair { small: u8, large: u32 }\n"
+    "component Inventory { slots: [Pair; 2], recipe: Recipe }\n"
+    "tag Player\n"
+    "resource Random { state: u64 }\n"
+    "event Spent { amount: i64 }\n"
+    "machine game { menu }\n",
+    "test.oly");
+
+  const std::string reflection = oly::schema::emitCppReflection(schema);
+
+  CHECK(reflection.find("std::span<const core::TypeDescriptor> reflectionTable()") != std::string::npos);
+  CHECK(reflection.find("{\"slots\", core::FieldType::Struct, 0, 2, 0x") != std::string::npos);
+  CHECK(reflection.find("{\"recipe\", core::FieldType::Enum, 16, 0, 0x") != std::string::npos);
+  CHECK(reflection.find("\"gear\", \"circuit\"") != std::string::npos);
+  CHECK(reflection.find("\"game::Recipe\"") < reflection.find("\"game::Pair\""));
+  CHECK(reflection.find("\"game::Pair\"") < reflection.find("\"game::Inventory\""));
+  CHECK(reflection.find("\"game::Inventory\"") < reflection.find("\"game::Player\""));
+  CHECK(reflection.find("\"game::Player\"") < reflection.find("\"game::Random\""));
+  CHECK(reflection.find("\"game::Random\"") < reflection.find("\"game::Spent\""));
+  CHECK(reflection.find("\"game::Spent\"") < reflection.find("\"game::game#scope\""));
+  CHECK(reflection.find("core::DescriptorKind::Struct, 8, 4, true,") != std::string::npos);
+}

@@ -52,6 +52,7 @@ On every build, `oly-schema` reads the `.oly` file and writes the generated file
 | `schema.generated.hpp` | the structs, the action, machine and state handles |
 | `schema_registry.generated.cpp` | the component ids and the stable ids of the events, actions and states, which the C API resolves; only web targets compile it |
 | `schema_declaration.generated.cpp` | `oly::app::declareSchema(Engine&)` |
+| `schema_reflection.generated.cpp` | `oly::app::reflectionTable()`, the [reflection table](#reflection-table); every environment compiles it |
 | `game_setup.generated.cpp` | `oly::app::setUpGame(Engine&)`: `declareSchema`, then the install of each plugin |
 
 ### `schema.generated.hpp`
@@ -96,6 +97,32 @@ void declareSchema(Engine& engine);
 ```
 
 Declares the schema's events, actions and states, plugins first: the index of an event or a state in the schema is its id, and an action is declared by its handle (`engine.declareAction(::game::shoot.id)`). Stops with `OLY_ASSERT` (`declareSchema: the Engine already declares events, actions or states`) when the `Engine` already declares any of them.
+
+### Reflection table
+
+```cpp
+std::span<const oly::core::TypeDescriptor> reflectionTable();
+```
+
+Declared in `oly/app/schema.hpp` and defined by `schema_reflection.generated.cpp`. It describes every type of the game's schema as constant data, so a tool reads a type without the header that defines it. The order is the merge order of the namespaces, plugins first; inside one namespace, the enums and structs in source order, then the components and tags, the resources, the events and the scope tags of the machines (`<namespace>::<machine>#scope`, kind `Tag`).
+
+| `TypeDescriptor` member | Holds |
+|---|---|
+| `qualifiedName` | the qualified name, NUL-terminated |
+| `stableId` | the [stable id](../glossary.md) of that name |
+| `kind` | `DescriptorKind::Component`, `Tag`, `Event`, `Struct`, `Enum` or `Resource` |
+| `size`, `alignment` | the layout `oly-schema` computed, which the generated `static_assert`s tie to the C++ type; an enum has its storage's, a tag has 0 and 1 |
+| `hasPadding` | `true` when the fields do not fill `size`, or a struct the type holds has padding |
+| `fields` | one `FieldDescriptor` per field, in order |
+| `enumValues` | the names of an enum, in value order; empty for any other kind |
+
+A `FieldDescriptor` holds the `name` (NUL-terminated), the `FieldType` (a scalar, `Entity`, `Struct` or `Enum`), the `offset`, the `arrayLength` (0 when the field is not an array) and the `typeId`: the stable id of the struct or enum of the field or of its elements, `NoStableId` otherwise.
+
+```cpp
+const oly::core::TypeDescriptor* inventory = oly::core::findTypeDescriptor(oly::app::reflectionTable(), oly::core::stableIdOf("game::Inventory"));
+```
+
+`findTypeDescriptor(table, stableId)` is a linear search and returns `nullptr` for an id the table does not hold.
 
 ### `oly::app::setUpGame`
 

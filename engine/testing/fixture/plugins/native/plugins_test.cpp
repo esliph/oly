@@ -1,12 +1,15 @@
 #include <doctest/doctest.h>
 
+#include <cstddef>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "oly/app/engine.hpp"
 #include "oly/app/game.hpp"
+#include "oly/app/schema.hpp"
 #include "oly/app/system_parameters.hpp"
+#include "oly/core/reflection.hpp"
 #include "oly/counting/plugin.hpp"
 #include "oly/doubling/plugin.hpp"
 #include "oly/ecs/diagnostics.hpp"
@@ -115,4 +118,22 @@ TEST_CASE("a plugin's component holds an array of a dependency's struct, laid ou
   CHECK(ledger.tallies[1].hits == 4);
   std::string why;
   CHECK_MESSAGE(oly::ecs::checkInvariants(world, &why), why);
+}
+
+TEST_CASE("the game's reflection table describes a plugin type that holds a dependency's struct") {
+  const std::span<const oly::core::TypeDescriptor> table = oly::app::reflectionTable();
+
+  const oly::core::TypeDescriptor* ledger = oly::core::findTypeDescriptor(table, oly::core::stableIdOf("doubling::Ledger"));
+  const oly::core::TypeDescriptor* tally = oly::core::findTypeDescriptor(table, oly::core::stableIdOf("counting::Tally"));
+
+  REQUIRE(ledger != nullptr);
+  REQUIRE(tally != nullptr);
+  CHECK(ledger->kind == oly::core::DescriptorKind::Component);
+  CHECK(ledger->size == sizeof(oly::doubling::Ledger));
+  REQUIRE(ledger->fields.size() == 1);
+  CHECK(ledger->fields[0].type == oly::core::FieldType::Struct);
+  CHECK(ledger->fields[0].arrayLength == 2);
+  CHECK(ledger->fields[0].typeId == tally->stableId);
+  CHECK(tally->fields[1].type == oly::core::FieldType::Entity);
+  CHECK(tally->fields[1].offset == offsetof(oly::counting::Tally, last));
 }
