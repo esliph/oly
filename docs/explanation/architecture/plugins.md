@@ -121,7 +121,7 @@ There is no target. What the perf review found and left as is: each child pays s
 
 ## camera2d
 
-`plugins/camera2d/` declares the actions `camera2d::pan` (axis2d), `zoomIn` and `zoomOut` (buttons) and the C++ resource `camera2d::Camera { x, y, zoom }`, which `install` inserts when the `World` has none, so two `Engine`s on one `World` share one. Its system `moveCamera` runs in `app::Update`: `pan` moves the camera by 400 / `zoom` units per second, and `zoomIn` and `zoomOut` change `zoom` by a factor of 1.5 per second, clamped to [0.05, 8]. A game binds the three actions and sets `Camera` directly; `Camera` stays a C++ resource until the schema has resources.
+`plugins/camera2d/` declares the actions `camera2d::pan` (axis2d), `zoomIn` and `zoomOut` (buttons) and the resource `Camera { x, y, zoom }` of `camera2d.oly`, which `install` inserts at zoom 1 when the `World` has none, so two `Engine`s on one `World` share one. Its system `moveCamera` runs in `app::Update`: `pan` moves the camera by 400 / `zoom` units per second, and `zoomIn` and `zoomOut` change `zoom` by a factor of 1.5 per second, clamped to [0.05, 8]. A game binds the three actions and sets `Camera` directly.
 
 ## Test plugins
 

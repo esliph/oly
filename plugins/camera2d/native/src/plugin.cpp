@@ -35,7 +35,7 @@ namespace oly::camera2d {
 
   void Plugin::install(app::Engine& engine) {
     if (engine.world().tryResource<Camera>() == nullptr) {
-      engine.world().insertResource(Camera{});
+      engine.world().insertResource(Camera{0.0f, 0.0f, 1.0f});
     }
 
     engine.addSystem<&moveCamera>(app::Update{}, "moveCamera");

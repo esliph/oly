@@ -6,6 +6,7 @@
 #include "oly/app/engine.hpp"
 #include "oly/camera2d/plugin.hpp"
 #include "oly/camera2d/schema.generated.hpp"
+#include "oly/core/identity.hpp"
 #include "oly/ecs/diagnostics.hpp"
 #include "oly/ecs/world.hpp"
 #include "oly/input/physical_button.hpp"
@@ -83,4 +84,14 @@ TEST_CASE("two Engines on one World share one Camera") {
 
   CHECK(world.resource<oly::camera2d::Camera>().x == 5.0f);
   CHECK_INVARIANTS(world);
+}
+
+TEST_CASE("the camera is a schema resource with a stable id, inserted at zoom 1") {
+  static_assert(oly::core::HasIdentity<oly::camera2d::Camera>);
+
+  Fixture fixture;
+
+  CHECK(oly::core::Identity<oly::camera2d::Camera>::qualifiedName == "camera2d::Camera");
+  CHECK(fixture.camera().zoom == 1.0f);
+  CHECK_INVARIANTS(fixture.world);
 }

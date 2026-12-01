@@ -1,3 +1,5 @@
 action pan: axis2d
 action zoomIn: button
 action zoomOut: button
+
+resource Camera { x: f32, y: f32, zoom: f32 }
