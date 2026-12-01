@@ -5,7 +5,7 @@ import { ContractError } from "@oly/core";
 import type { Block, World } from "@oly/core";
 import { bridgeOf, moduleOf } from "@oly/core/internal";
 
-import { Enemy, Mixed, Player, Position, Velocity, loadFixture } from "./fixture.js";
+import { Enemy, Inventory, Mixed, Player, Position, Velocity, Wallet, loadFixture } from "./fixture.js";
 
 const { runtime, fixture } = await loadFixture();
 
@@ -382,5 +382,40 @@ test("single, trySingle and SingleRow.get errors", () => {
     const only = world.query({ read: [Position], with: [Enemy] });
     world.spawn([Position, Enemy]);
     assert.throws(() => only.single().get(Velocity), /get type=game::Velocity: type is not in the query/);
+  });
+});
+
+test("writing the last element of an array through a view changes nothing else", () => {
+  withWorld((world) => {
+    const rows = [0, 1, 2].map((index) => world.spawn([Inventory], { "game::Inventory": { after: 100 + index } }));
+
+    world.query({ write: [Inventory] }).eachBlock((block) => {
+      block.write(Inventory).slots.at(15).count.set(1, 9);
+    });
+
+    assert.equal(world.get(rows[1]!, Inventory).slots[15]!.count, 9);
+    assert.equal(world.get(rows[0]!, Inventory).slots[15]!.count, 0);
+    assert.equal(world.get(rows[2]!, Inventory).slots[15]!.count, 0);
+    assert.equal(world.get(rows[1]!, Inventory).after, 101);
+    assert.throws(
+      () => world.query({ write: [Inventory] }).eachBlock((block) => block.write(Inventory).slots.at(16)),
+      (error: unknown) => error instanceof ContractError && /slots/.test(error.message) && /16/.test(error.message),
+    );
+  });
+});
+
+test("a u64 view reads and writes a bigint", () => {
+  withWorld((world) => {
+    const entity = world.spawn([Wallet], { "game::Wallet": { coins: 2n ** 63n } });
+    let read = 0n;
+
+    world.query({ write: [Wallet] }).eachBlock((block) => {
+      const wallet = block.write(Wallet);
+      read = wallet.coins.get(0);
+      wallet.coins.set(0, 2n ** 64n - 1n);
+    });
+
+    assert.equal(read, 2n ** 63n);
+    assert.equal(world.get(entity, Wallet).coins, 2n ** 64n - 1n);
   });
 });

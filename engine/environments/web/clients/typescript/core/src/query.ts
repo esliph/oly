@@ -1,8 +1,9 @@
 import { packEntity, type Entity } from "./entity.js";
 import { ContractError } from "./errors.js";
-import { readScalar, type Bridge } from "./bridge.js";
+import type { Bridge } from "./bridge.js";
 import { makeView, type ReadView, type WriteView } from "./fields.js";
 import type { ComponentType, Fields, SchemaType, ValueOf } from "./schema.js";
+import { readValue } from "./values.js";
 import { assertWorldUsable, enterIteration, leaveIteration, type World } from "./world.js";
 
 export interface QuerySpec {
@@ -245,13 +246,7 @@ export class Query {
     const values = new Map<ComponentType, unknown>();
     this.#components.forEach((type, position) => {
       const columnAddress = heap.u32[blockOffset + DescriptorHeaderLength + position]!;
-      const value: Record<string, number> = {};
-
-      for (const field of type.layout.fields) {
-        value[field.name] = readScalar(heap, field.type, columnAddress + field.offset);
-      }
-
-      values.set(type, value);
+      values.set(type, readValue(heap, type.layout, columnAddress));
     });
 
     return makeSingleRow(packEntity(heap.u32[entityPosition]!, heap.u32[entityPosition + 1]!), values);

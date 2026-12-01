@@ -5,7 +5,7 @@ import { formatEntity, type Entity } from "./entity.js";
 import { ContractError } from "./errors.js";
 import { activeMachineIdOf, type Runtime } from "./runtime.js";
 import type { Scheduler } from "./scheduler.js";
-import type { ComponentType, Fields, Machine, SchemaType, ValueOf } from "./schema.js";
+import type { ComponentType, Fields, Machine, SchemaType, ValueInput } from "./schema.js";
 import { spawnWith, type SpawnValues, type World } from "./world.js";
 
 /**
@@ -31,7 +31,7 @@ export class DirectContext extends EngineContext {
   spawn<const Ts extends readonly SchemaType[]>(types: Ts, values?: SpawnValues<Ts>): Entity {
     assertContextActive(this, "spawn");
 
-    return spawnWith(this.#world, types, values as Readonly<Record<string, Partial<Record<string, number>>>> | undefined, () => this.#bridge.directSpawn(this.#engineHandle));
+    return spawnWith(this.#world, types, values as Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined, () => this.#bridge.directSpawn(this.#engineHandle));
   }
 
   /**
@@ -54,13 +54,13 @@ export class DirectContext extends EngineContext {
     this.#world.destroy(entity);
   }
 
-  add<F extends Fields>(entity: Entity, type: ComponentType<string, F>, value?: Partial<ValueOf<F>>): void;
+  add<F extends Fields>(entity: Entity, type: ComponentType<string, F>, value?: ValueInput<F>): void;
   add(entity: Entity, type: SchemaType): void;
-  add(entity: Entity, type: SchemaType, value?: Partial<Record<string, number>>): void {
+  add(entity: Entity, type: SchemaType, value?: Readonly<Record<string, unknown>>): void {
     assertContextActive(this, "add");
 
     if (type.kind === "component") {
-      this.#world.add(entity, type, value);
+      this.#world.add(entity, type, value as ValueInput<Fields>);
     } else {
       this.#world.add(entity, type);
     }

@@ -1,5 +1,5 @@
 import { entityGeneration, entityIndex, packEntity, type Entity } from "./entity.js";
-import type { ScalarType } from "./layout.js";
+import type { BigScalarType, NumberScalarType } from "./layout.js";
 import type { OlyModule } from "./module.js";
 
 // Views over the whole WASM buffer. The buffer changes when memory grows: `refresh` recreates the views.
@@ -13,6 +13,8 @@ export class Heap {
   i32!: Int32Array;
   f32!: Float32Array;
   f64!: Float64Array;
+  i64!: BigInt64Array;
+  u64!: BigUint64Array;
 
   constructor(buffer: ArrayBuffer) {
     this.refresh(buffer);
@@ -28,10 +30,12 @@ export class Heap {
     this.i32 = new Int32Array(buffer);
     this.f32 = new Float32Array(buffer);
     this.f64 = new Float64Array(buffer);
+    this.i64 = new BigInt64Array(buffer);
+    this.u64 = new BigUint64Array(buffer);
   }
 }
 
-export function readScalar(heap: Heap, type: ScalarType, address: number): number {
+export function readScalar(heap: Heap, type: NumberScalarType, address: number): number {
   switch (type) {
     case "f32":
       return heap.f32[address >> 2]!;
@@ -54,7 +58,7 @@ export function readScalar(heap: Heap, type: ScalarType, address: number): numbe
   }
 }
 
-export function writeScalar(heap: Heap, type: ScalarType, address: number, value: number): void {
+export function writeScalar(heap: Heap, type: NumberScalarType, address: number, value: number): void {
   switch (type) {
     case "f32":
       heap.f32[address >> 2] = value;
@@ -84,6 +88,19 @@ export function writeScalar(heap: Heap, type: ScalarType, address: number, value
       heap.u32[address >> 2] = entityIndex(value);
       heap.u32[(address >> 2) + 1] = entityGeneration(value);
       return;
+  }
+}
+
+// A 64-bit integer reads as a bigint, which allocates: use the views (`raw()`) for a hot loop.
+export function readBigScalar(heap: Heap, type: BigScalarType, address: number): bigint {
+  return type === "i64" ? heap.i64[address >> 3]! : heap.u64[address >> 3]!;
+}
+
+export function writeBigScalar(heap: Heap, type: BigScalarType, address: number, value: bigint): void {
+  if (type === "i64") {
+    heap.i64[address >> 3] = value;
+  } else {
+    heap.u64[address >> 3] = value;
   }
 }
 

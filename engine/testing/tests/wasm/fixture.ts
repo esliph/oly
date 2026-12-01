@@ -1,17 +1,17 @@
 import { pathToFileURL } from "node:url";
 
-import { loadRuntime } from "@oly/core";
-import type { OlyModuleFactory, Runtime } from "@oly/core";
-import { moduleOf, type OlyModule } from "@oly/core/internal";
+import { entityGeneration, entityIndex, loadRuntime } from "@oly/core";
+import type { ComponentType, Entity, OlyModuleFactory, Runtime, World } from "@oly/core";
+import { bridgeOf, componentIdOf, moduleOf, type OlyModule } from "@oly/core/internal";
 
 import counting, { Counter, poke } from "../../fixture/schema/counting.generated.js";
 import doubling, { Doubled } from "../../fixture/schema/doubling.generated.js";
-import gameNamespace, { Echo, Enemy, Mixed, Ping, Player, Position, Trace, Velocity, aim, boss, enraged, fire, game, gameOver, idle, menu, move, playing, togglePause } from "../../fixture/schema/game.generated.js";
+import gameNamespace, { Board, Echo, Enemy, Inventory, Mixed, Paid, Ping, Player, Position, Recipe, Trace, Velocity, Wallet, aim, boss, enraged, fire, game, gameOver, idle, menu, move, playing, togglePause } from "../../fixture/schema/game.generated.js";
 
 // The module declares the plugins' namespaces, then the game's; a client lists the ones it uses.
 export const namespaces = [counting, doubling, gameNamespace];
 
-export { Counter, Doubled, Echo, Enemy, Mixed, Ping, Player, Position, Trace, Velocity, aim, boss, enraged, fire, game, gameOver, idle, menu, move, playing, poke, togglePause };
+export { Board, Counter, Doubled, Echo, Enemy, Inventory, Mixed, Paid, Ping, Player, Position, Recipe, Trace, Velocity, Wallet, aim, boss, enraged, fire, game, gameOver, idle, menu, move, playing, poke, togglePause };
 
 export interface FixtureExports {
   fixtureMove(world: number, deltaTime: number): void;
@@ -63,4 +63,11 @@ export async function loadFixture(): Promise<{ runtime: Runtime; fixture: Fixtur
       fixtureScheduleDigit: (engine, delaySeconds, index, generation, digit) => module._fixtureScheduleDigit(engine, delaySeconds, index, generation, digit),
     },
   };
+}
+
+// The bytes of a component as they sit in the WASM memory, to check what a write leaves in the padding.
+export function bytesOfComponent(runtime: Runtime, world: World, entity: Entity, type: ComponentType): Uint8Array {
+  const address = moduleOf(runtime)._olyComponentGet(world.handle, entityIndex(entity), entityGeneration(entity), componentIdOf(runtime, type)) >>> 0;
+
+  return bridgeOf(runtime).heap.u8.slice(address, address + type.layout.size);
 }

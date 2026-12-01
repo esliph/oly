@@ -10,7 +10,7 @@ if(OLY_ENVIRONMENT STREQUAL "web")
     ENVIRONMENT web
     SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/fixture/fixture.oly
     SOURCES fixture/systems.cpp
-    DEPENDS ecs app capi input
+    DEPENDS core ecs app capi input
     PLUGINS doubling
     TYPESCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/fixture/schema)
 

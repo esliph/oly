@@ -1,8 +1,9 @@
 // Internal surface: for the engine's sibling packages (web-host, testing). Games do not import from here.
-export { Bridge, Heap, readScalar, writeScalar } from "./bridge.js";
+export { Bridge, Heap, readBigScalar, readScalar, writeBigScalar, writeScalar } from "./bridge.js";
 export { MaxEntityGeneration, packEntity } from "./entity.js";
 export { makeView } from "./fields.js";
 export { scalarSize } from "./layout.js";
+export { readValue } from "./values.js";
 export type { OlyModule } from "./module.js";
 export { engineHandleOf } from "./engine.js";
 export { scriptTaskCount } from "./scheduler.js";

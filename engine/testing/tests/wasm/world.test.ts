@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { ContractError, entityGeneration, entityIndex } from "@oly/core";
 import type { World } from "@oly/core";
 
-import { Enemy, Mixed, Player, Position, Velocity, loadFixture } from "./fixture.js";
+import { Enemy, Inventory, Mixed, Player, Position, Recipe, Velocity, Wallet, bytesOfComponent, loadFixture } from "./fixture.js";
 
 const { runtime, fixture } = await loadFixture();
 
@@ -133,4 +133,44 @@ test("dispose", () => {
   world.dispose();
 
   assert.throws(() => world.spawn([Position]), ContractError);
+});
+
+test("a u64 above 2^53, an i64 below zero and a struct round-trip through add and get", () => {
+  withWorld((world) => {
+    const entity = world.spawn([Wallet], { "game::Wallet": { coins: 2n ** 64n - 1n, debt: -(2n ** 62n), pair: { small: 7, large: 70000 } } });
+
+    const wallet = world.get(entity, Wallet);
+
+    assert.equal(wallet.coins, 2n ** 64n - 1n);
+    assert.equal(wallet.debt, -(2n ** 62n));
+    assert.deepEqual(wallet.pair, { small: 7, large: 70000 });
+  });
+});
+
+test("an array value shorter than its field writes zero for the rest, and a longer one is refused", () => {
+  withWorld((world) => {
+    const entity = world.spawn([Inventory], { "game::Inventory": { slots: [{ item: 1, count: 2 }], recipe: Recipe.values.motor } });
+
+    const inventory = world.get(entity, Inventory);
+
+    assert.equal(inventory.slots.length, 16);
+    assert.deepEqual(inventory.slots[0], { item: 1, count: 2 });
+    assert.deepEqual(inventory.slots[15], { item: 0, count: 0 });
+    assert.equal(inventory.recipe, 2);
+    assert.throws(
+      () => world.set(entity, Inventory, { slots: Array.from({ length: 17 }, () => ({ item: 0, count: 0 })) }),
+      (error: unknown) => error instanceof ContractError && /type=game::Inventory/.test(error.message) && /slots/.test(error.message),
+    );
+  });
+});
+
+test("a write leaves the padding of a struct zero", () => {
+  withWorld((world) => {
+    const entity = world.spawn([Wallet], { "game::Wallet": { pair: { small: 255, large: 1 } } });
+
+    const bytes = bytesOfComponent(runtime, world, entity, Wallet);
+
+    const pair = Wallet.layout.fields[2]!;
+    assert.deepEqual([...bytes.subarray(pair.offset + 1, pair.offset + 4)], [0, 0, 0]);
+  });
 });

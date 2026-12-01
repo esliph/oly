@@ -117,4 +117,4 @@ world.query({ read: [Velocity], write: [Position] }).eachBlock((block) => {
 });
 ```
 
-A raw array is valid only until the next call that can allocate in the WASM (any spawn, add or engine call can grow the memory). Take it inside the block and use it right away. For `entity` fields, the array is `u32`: `base` points to the index and `base + 1` to the generation.
+A raw array is valid only until the next call that can allocate in the WASM (any spawn, add or engine call can grow the memory). Take it inside the block and use it right away. For a `u64` or `i64` field, the array is a `BigUint64Array` or a `BigInt64Array` (`RawBigField`), and each element is a `bigint`. For `entity` fields, the array is `u32`: `base` points to the index and `base + 1` to the generation.

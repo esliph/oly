@@ -7,26 +7,34 @@ export type { Entity } from "./entity.js";
 export { Engine, Phase } from "./engine.js";
 export type { EngineConfig, HandlerRegistration, SystemRegistration } from "./engine.js";
 export { ContractError, SchemaMismatchError } from "./errors.js";
-export type { ComponentLayout, FieldLayout, ScalarType } from "./layout.js";
+export type { BigScalarType, ComponentLayout, FieldLayout, NumberScalarType, ScalarType } from "./layout.js";
 export type { OlyModuleFactory } from "./module.js";
-export type { RawField, ReadField, ReadView, WriteField, WriteView } from "./fields.js";
+export type { ArrayView, BigReadField, BigWriteField, RawBigField, RawField, ReadField, ReadView, WriteField, WriteView } from "./fields.js";
 export { Block, Query, SingleRow } from "./query.js";
 export type { QuerySpec } from "./query.js";
 export { loadRuntime, Runtime } from "./runtime.js";
 export type {
   ActionKind,
   ActionType,
+  ArraySpec,
   Axis2dAction,
   ButtonAction,
   ComponentType,
+  EnumType,
   EventType,
+  FieldSpec,
   Fields,
   Machine,
   Namespace,
   PointerAction,
+  ResourceType,
   SchemaType,
+  SpecInput,
+  SpecValue,
   State,
+  StructType,
   TagType,
+  ValueInput,
   ValueOf,
 } from "./schema.js";
 export { EventBatch } from "./event_batch.js";

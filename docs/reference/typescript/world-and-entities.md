@@ -44,7 +44,7 @@ Tags go in the list and take no values.
 
 ```ts
 type SpawnValues<Ts extends readonly SchemaType[]> = {
-  [C in Extract<Ts[number], ComponentType> as C["name"]]?: Partial<ValueOf<C["fields"]>>;
+  [C in Extract<Ts[number], ComponentType> as C["name"]]?: ValueInput<C["fields"]>;
 };
 ```
 

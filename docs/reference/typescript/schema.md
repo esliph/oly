@@ -23,6 +23,9 @@ The default export is a `Namespace`. The runtime keeps the ones you pass as `run
 | `name` | the namespace's name: `game`, or the plugin's |
 | `types` | the components and tags of the namespace, in declaration order |
 | `events` | the events, in declaration order |
+| `structs` | the structs, in declaration order |
+| `enums` | the enums, in declaration order |
+| `resources` | the resources, in declaration order |
 | `actions` | the input actions, in declaration order |
 | `states` | the states, in declaration order |
 
@@ -34,17 +37,32 @@ Each entry has `name`, its qualified name (`game::Health`), and `stableId`, a `b
 |---|---|
 | `f32` `f64` | `number` |
 | `i8` `u8` `i16` `u16` `i32` `u32` | `number` |
+| `i64` `u64` | `bigint` |
 | `entity` | `Entity` |
+| an `enum` | its index, a `number`: `Recipe.values.motor` is `2` |
+| a `struct` | an object of its fields |
+| `[T; N]` | a `readonly` array of `N` elements |
 
-The schema has no 64-bit integers because they would need `BigInt`.
+A `bigint` allocates on every read, so a hot loop works on the field view’s `raw()` array (a `BigInt64Array` or a `BigUint64Array`) instead of `get`.
 
-### `ValueOf`
+A value to write is partial at every level: a field, a struct field or an array element it leaves out is written as zero bits (`entity` too). An array value longer than the field is a `ContractError` that names the operation, the type and the field. A struct a write names is written whole: its padding stays zero.
+
+### `ValueOf` and `ValueInput`
 
 ```ts
-type ValueOf<F extends Fields> = { [K in keyof F]: number };
+type ValueOf<F extends Fields> = { [K in keyof F]: SpecValue<F[K]> };
+type ValueInput<F extends Fields> = { [K in keyof F]?: SpecInput<F[K]> };
 ```
 
-The type of the values of a component's fields: one `number` per field name. `Partial<ValueOf<C["fields"]>>` is what `spawn`, `add` and `emit` accept for a component or an event `C` ([`SpawnValues`](world-and-entities.md#spawnvalues)).
+`ValueOf` is the type of what `get` returns: one value per field name, a `bigint` for a 64-bit integer, an object for a struct and an array for an array. `ValueInput<C["fields"]>` is what `spawn`, `add`, `set` and `emit` accept for a component or an event `C` ([`SpawnValues`](world-and-entities.md#spawnvalues)).
+
+### Views of the new types
+
+A query view ([Queries](queries.md)) of a `u64` or `i64` field is a `BigReadField` or `BigWriteField` (`get(row): bigint`, `set(row, value: bigint)`, `raw()`). An enum field is a `ReadField` or `WriteField` over its storage. A struct field is a nested view of its fields. An array field is an `ArrayView`: `length` and `at(index)`, which stops with a `ContractError` naming the field and the index when the index is out of range.
+
+### `FieldLayout`
+
+`FieldLayout.spec` is the field’s `FieldSpec`: a scalar name, an `EnumType`, a `StructType` or an `ArraySpec`. Code that reads `spec` as a scalar checks `typeof spec === "string"` first.
 
 ## What the build generates
 

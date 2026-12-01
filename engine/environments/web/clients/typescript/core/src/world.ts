@@ -1,13 +1,13 @@
-import { readScalar, writeScalar, type Bridge } from "./bridge.js";
+import type { Bridge } from "./bridge.js";
 import { type Entity } from "./entity.js";
 import { ContractError } from "./errors.js";
 import { bridgeOf, componentIdOf, type Runtime } from "./runtime.js";
-import type { ComponentType, Fields, SchemaType, ValueOf } from "./schema.js";
+import type { ComponentType, Fields, SchemaType, ValueInput, ValueOf } from "./schema.js";
 import { Query, type QuerySpec } from "./query.js";
-import { assertKnownFields, assertSpawnArguments, contractError, writeValue } from "./values.js";
+import { assertKnownFields, assertSpawnArguments, contractError, readValue, writeFields, writeValue } from "./values.js";
 
 export type SpawnValues<Ts extends readonly SchemaType[]> = {
-  [C in Extract<Ts[number], ComponentType> as C["name"]]?: Partial<ValueOf<C["fields"]>>;
+  [C in Extract<Ts[number], ComponentType> as C["name"]]?: ValueInput<C["fields"]>;
 };
 
 interface WorldInternals {
@@ -19,7 +19,7 @@ interface WorldInternals {
   spawnWith(world: World, types: readonly SchemaType[], values: SpawnValuesByName | undefined, create: () => Entity): Entity;
 }
 
-type SpawnValuesByName = Readonly<Record<string, Partial<Record<string, number>>>>;
+type SpawnValuesByName = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 
 let worldInternals!: WorldInternals;
 
@@ -90,9 +90,9 @@ export class World {
     return this.#bridge.has(this.handle, entity, componentIdOf(this.#runtime, type));
   }
 
-  add<F extends Fields>(entity: Entity, type: ComponentType<string, F>, value?: Partial<ValueOf<F>>): void;
+  add<F extends Fields>(entity: Entity, type: ComponentType<string, F>, value?: ValueInput<F>): void;
   add(entity: Entity, type: SchemaType): void;
-  add(entity: Entity, type: SchemaType, value?: Partial<Record<string, number>>): void {
+  add(entity: Entity, type: SchemaType, value?: Readonly<Record<string, unknown>>): void {
     this.#assertStructuralChangeAllowed("add", entity, type);
     this.#assertAlive("add", entity, type);
 
@@ -112,26 +112,15 @@ export class World {
 
   get<F extends Fields>(entity: Entity, type: ComponentType<string, F>): ValueOf<F> {
     const address = this.#addressOf("get", entity, type);
-    const result: Record<string, number> = {};
 
-    for (const field of type.layout.fields) {
-      result[field.name] = readScalar(this.#bridge.heap, field.type, address + field.offset);
-    }
-
-    return result as ValueOf<F>;
+    return readValue<F>(this.#bridge.heap, type.layout, address);
   }
 
-  set<F extends Fields>(entity: Entity, type: ComponentType<string, F>, value: Partial<ValueOf<F>>): void {
+  set<F extends Fields>(entity: Entity, type: ComponentType<string, F>, value: ValueInput<F>): void {
     const address = this.#addressOf("set", entity, type);
     assertKnownFields("set", entity, type, value);
 
-    for (const field of type.layout.fields) {
-      const fieldValue = (value as Partial<Record<string, number>>)[field.name];
-
-      if (fieldValue !== undefined) {
-        writeScalar(this.#bridge.heap, field.type, address + field.offset, fieldValue);
-      }
-    }
+    writeFields(this.#bridge.heap, type.layout, address, value, { operation: "set", entity, type });
   }
 
   /**
@@ -202,9 +191,9 @@ export class World {
     this.#bridge.worldDestroy(this.handle);
   }
 
-  #addToEntity(entity: Entity, type: SchemaType, value: Partial<Record<string, number>> | undefined): void {
+  #addToEntity(entity: Entity, type: SchemaType, value: Readonly<Record<string, unknown>> | undefined): void {
     const componentId = componentIdOf(this.#runtime, type);
-    const address = writeValue(this.#bridge, type.kind === "tag" ? null : type.layout, value);
+    const address = writeValue(this.#bridge, type.kind === "tag" ? null : type.layout, value, { operation: "add", entity, type });
 
     this.#bridge.add(this.handle, entity, componentId, address);
   }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { ValueOf } from "@oly/core";
-import { actionType, componentType, eventType, machineType, namespaceOf, stateType, tagType } from "@oly/core/generated";
+import { actionType, arrayOf, componentType, enumType, eventType, machineType, namespaceOf, resourceType, stateType, structType, tagType } from "@oly/core/generated";
 
 const P = componentType("game::P", 0xc7d7733e816d2975n, { a: "u8", b: "f64" }, { size: 16, alignment: 8, offsets: { a: 0, b: 8 } });
 const T = tagType("game::T", 0xc7d76f3e816d22a9n);
@@ -17,8 +17,8 @@ test("componentType builds the layout in field order from the generator's offset
     size: 16,
     alignment: 8,
     fields: [
-      { name: "a", type: "u8", offset: 0 },
-      { name: "b", type: "f64", offset: 8 },
+      { name: "a", spec: "u8", offset: 0 },
+      { name: "b", spec: "f64", offset: 8 },
     ],
   });
   assert.ok(Object.isFrozen(P));
@@ -58,4 +58,35 @@ test("the generated constants keep literal names, fields and kinds", () => {
   const unknownField: ValueOf<typeof P.fields> = { a: 1, b: 2, c: 3 };
 
   assert.deepEqual([name, kind, value.a, unknownField.a], ["game::P", "button", 1, 1]);
+});
+
+test("enumType numbers its values in order, and arrayOf keeps its element and length", () => {
+  const Mode = enumType("t::Mode", 1n, "u8", ["a", "b"]);
+  const four = arrayOf("u8", 4);
+
+  assert.equal(Mode.values.b, 1);
+  assert.deepEqual(Mode.valueNames, ["a", "b"]);
+  assert.equal(Mode.storage, "u8");
+  assert.equal(four.kind, "array");
+  assert.equal(four.length, 4);
+  assert.equal(four.element, "u8");
+});
+
+test("structType and resourceType freeze their layout like componentType, and namespaceOf groups them", () => {
+  const Pair = structType("t::Pair", 2n, { small: "u8", large: "u32" }, { size: 8, alignment: 4, offsets: { small: 0, large: 4 } });
+  const Bank = resourceType("t::Bank", 3n, { total: "u64" }, { size: 8, alignment: 8, offsets: { total: 0 } });
+  const Mode = enumType("t::Mode", 1n, "u8", ["a", "b"]);
+
+  const namespace = namespaceOf("t", [Mode, Pair, Bank]);
+
+  assert.deepEqual(Pair.layout.fields, [
+    { name: "small", spec: "u8", offset: 0 },
+    { name: "large", spec: "u32", offset: 4 },
+  ]);
+  assert.ok(Object.isFrozen(Pair));
+  assert.ok(Object.isFrozen(Pair.layout));
+  assert.deepEqual(namespace.enums, [Mode]);
+  assert.deepEqual(namespace.structs, [Pair]);
+  assert.deepEqual(namespace.resources, [Bank]);
+  assert.deepEqual(namespace.types, []);
 });

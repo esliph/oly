@@ -5,7 +5,7 @@ import type { Entity } from "./entity.js";
 import type { Phase } from "./engine.js";
 import { activeMachineIdOf, componentIdOf, type Runtime } from "./runtime.js";
 import type { Scheduler } from "./scheduler.js";
-import type { ComponentType, Fields, Machine, SchemaType, ValueOf } from "./schema.js";
+import type { ComponentType, Fields, Machine, SchemaType, ValueInput } from "./schema.js";
 import { assertKnownFields, assertSpawnArguments, writeValue } from "./values.js";
 import type { SpawnValues, World } from "./world.js";
 
@@ -42,7 +42,7 @@ export class SystemContext extends EngineContext {
   spawn<const Ts extends readonly SchemaType[]>(types: Ts, values?: SpawnValues<Ts>): Entity {
     assertContextActive(this, "spawn");
 
-    const valuesByName = (values ?? {}) as Readonly<Record<string, Partial<Record<string, number>>>>;
+    const valuesByName = (values ?? {}) as Readonly<Record<string, Readonly<Record<string, unknown>>>>;
     assertSpawnArguments(this.#runtime, types, valuesByName);
 
     const entity = this.#bridge.systemSpawn(this.#engineHandle);
@@ -70,9 +70,9 @@ export class SystemContext extends EngineContext {
     this.#bridge.systemDestroy(this.#engineHandle, entity);
   }
 
-  add<F extends Fields>(entity: Entity, type: ComponentType<string, F>, value?: Partial<ValueOf<F>>): void;
+  add<F extends Fields>(entity: Entity, type: ComponentType<string, F>, value?: ValueInput<F>): void;
   add(entity: Entity, type: SchemaType): void;
-  add(entity: Entity, type: SchemaType, value?: Partial<Record<string, number>>): void {
+  add(entity: Entity, type: SchemaType, value?: Readonly<Record<string, unknown>>): void {
     assertContextActive(this, "add");
 
     if (type.kind === "component") {
@@ -88,9 +88,9 @@ export class SystemContext extends EngineContext {
     this.#bridge.systemRemove(this.#engineHandle, entity, componentIdOf(this.#runtime, type));
   }
 
-  #queueAdd(entity: Entity, type: SchemaType, value: Partial<Record<string, number>> | undefined): void {
+  #queueAdd(entity: Entity, type: SchemaType, value: Readonly<Record<string, unknown>> | undefined): void {
     const componentId = componentIdOf(this.#runtime, type);
-    const address = writeValue(this.#bridge, type.kind === "tag" ? null : type.layout, value);
+    const address = writeValue(this.#bridge, type.kind === "tag" ? null : type.layout, value, { operation: "add", entity, type });
 
     this.#bridge.systemAdd(this.#engineHandle, entity, componentId, address);
   }

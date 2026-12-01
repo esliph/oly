@@ -1,7 +1,8 @@
 import type { Heap } from "./bridge.js";
 import { entityGeneration, entityIndex, packEntity } from "./entity.js";
-import { scalarSize, type ComponentLayout, type FieldLayout, type ScalarType } from "./layout.js";
-import type { Fields } from "./schema.js";
+import { ContractError } from "./errors.js";
+import { scalarSize, specSize as specSizeOf, type ComponentLayout, type ScalarType } from "./layout.js";
+import type { ArraySpec, EnumType, FieldSpec, Fields, StructType } from "./schema.js";
 
 /** element = array[base + row * stride]; for `entity`, array is u32, `base` points to the index and `base + 1` to the generation. */
 export interface RawField {
@@ -20,9 +21,56 @@ export interface WriteField extends ReadField {
   set(row: number, value: number): void;
 }
 
-export type ReadView<F extends Fields> = { readonly [K in keyof F]: ReadField };
-export type WriteView<F extends Fields> = { readonly [K in keyof F]: WriteField };
+/** element = array[base + row * stride] of a 64-bit integer field. */
+export interface RawBigField {
+  readonly array: BigInt64Array | BigUint64Array;
+  readonly base: number;
+  readonly stride: number;
+}
 
+/** A `u64` or `i64` field: each read and write allocates a bigint, so a hot loop works on `raw()`. */
+export interface BigReadField {
+  get(row: number): bigint;
+  /** Valid until the next call that allocates in the WASM (memory may grow and replace the buffer). */
+  raw(): RawBigField;
+}
+
+export interface BigWriteField extends BigReadField {
+  set(row: number, value: bigint): void;
+}
+
+/** The elements of an array field, built with the view. `at` out of range is a ContractError. */
+export interface ArrayView<V> {
+  readonly length: number;
+  at(index: number): V;
+}
+
+export type ReadViewOf<S extends FieldSpec> = S extends "i64" | "u64"
+  ? BigReadField
+  : S extends ScalarType
+    ? ReadField
+    : S extends EnumType
+      ? ReadField
+      : S extends StructType<string, infer F>
+        ? ReadView<F>
+        : S extends ArraySpec<infer E>
+          ? ArrayView<ReadViewOf<E>>
+          : never;
+
+export type WriteViewOf<S extends FieldSpec> = S extends "i64" | "u64"
+  ? BigWriteField
+  : S extends ScalarType
+    ? WriteField
+    : S extends EnumType
+      ? WriteField
+      : S extends StructType<string, infer F>
+        ? WriteView<F>
+        : S extends ArraySpec<infer E>
+          ? ArrayView<WriteViewOf<E>>
+          : never;
+
+export type ReadView<F extends Fields> = { readonly [K in keyof F]: ReadViewOf<F[K]> };
+export type WriteView<F extends Fields> = { readonly [K in keyof F]: WriteViewOf<F[K]> };
 // One class per scalar type keeps each get/set monomorphic. The array is read from the Heap on every access:
 // that way the view follows the growth of the WASM memory.
 class F32Field implements WriteField {
@@ -209,17 +257,77 @@ class EntityField implements WriteField {
   }
 }
 
+class I64Field implements BigWriteField {
+  constructor(
+    private readonly heap: Heap,
+    private readonly base: number,
+    private readonly stride: number,
+  ) {}
+
+  get(row: number): bigint {
+    return this.heap.i64[this.base + row * this.stride]!;
+  }
+
+  set(row: number, value: bigint): void {
+    this.heap.i64[this.base + row * this.stride] = value;
+  }
+
+  raw(): RawBigField {
+    return { array: this.heap.i64, base: this.base, stride: this.stride };
+  }
+}
+
+class U64Field implements BigWriteField {
+  constructor(
+    private readonly heap: Heap,
+    private readonly base: number,
+    private readonly stride: number,
+  ) {}
+
+  get(row: number): bigint {
+    return this.heap.u64[this.base + row * this.stride]!;
+  }
+
+  set(row: number, value: bigint): void {
+    this.heap.u64[this.base + row * this.stride] = value;
+  }
+
+  raw(): RawBigField {
+    return { array: this.heap.u64, base: this.base, stride: this.stride };
+  }
+}
+
+class ElementArray<V> implements ArrayView<V> {
+  readonly length: number;
+
+  constructor(
+    private readonly name: string,
+    private readonly elements: readonly V[],
+  ) {
+    this.length = elements.length;
+  }
+
+  at(index: number): V {
+    if (!Number.isInteger(index) || index < 0 || index >= this.length) {
+      throw new ContractError(`at field=${this.name} index=${index}: out of range, the array holds ${this.length} elements`);
+    }
+
+    return this.elements[index]!;
+  }
+}
+
 // `entity` is read as two u32 (index and generation), so the element is 4 B, not the scalar's 8 B.
 function elementSize(type: ScalarType): number {
   return type === "entity" ? 4 : scalarSize(type);
 }
 
-function makeField(heap: Heap, layout: ComponentLayout, field: FieldLayout, columnAddress: number): WriteField {
-  const size = elementSize(field.type);
-  const base = (columnAddress + field.offset) / size;
-  const stride = layout.size / size;
+// `address` is where the field of row 0 starts and `rowSize` the size of the whole component, which is the stride of a row.
+function makeScalarField(heap: Heap, type: ScalarType, rowSize: number, address: number): WriteField | BigWriteField {
+  const size = elementSize(type);
+  const base = address / size;
+  const stride = rowSize / size;
 
-  switch (field.type) {
+  switch (type) {
     case "f32":
       return new F32Field(heap, base, stride);
     case "f64":
@@ -236,17 +344,48 @@ function makeField(heap: Heap, layout: ComponentLayout, field: FieldLayout, colu
       return new I32Field(heap, base, stride);
     case "u32":
       return new U32Field(heap, base, stride);
+    case "i64":
+      return new I64Field(heap, base, stride);
+    case "u64":
+      return new U64Field(heap, base, stride);
     case "entity":
       return new EntityField(heap, base, stride);
   }
 }
 
-export function makeView(heap: Heap, layout: ComponentLayout, columnAddress: number): WriteView<Fields> {
-  const view: Record<string, WriteField> = {};
+function makeSpecView(heap: Heap, name: string, spec: FieldSpec, rowSize: number, address: number): unknown {
+  if (typeof spec === "string") {
+    return makeScalarField(heap, spec, rowSize, address);
+  }
+
+  switch (spec.kind) {
+    case "enum":
+      return makeScalarField(heap, spec.storage, rowSize, address);
+    case "struct":
+      return makeFieldsView(heap, spec.layout, rowSize, address);
+    case "array": {
+      const size = specSizeOf(spec.element);
+      const elements: unknown[] = [];
+
+      for (let index = 0; index < spec.length; ++index) {
+        elements.push(makeSpecView(heap, name, spec.element, rowSize, address + index * size));
+      }
+
+      return new ElementArray(name, elements);
+    }
+  }
+}
+
+function makeFieldsView(heap: Heap, layout: ComponentLayout, rowSize: number, address: number): Record<string, unknown> {
+  const view: Record<string, unknown> = {};
 
   for (const field of layout.fields) {
-    view[field.name] = makeField(heap, layout, field, columnAddress);
+    view[field.name] = makeSpecView(heap, field.name, field.spec, rowSize, address + field.offset);
   }
 
   return view;
+}
+
+export function makeView(heap: Heap, layout: ComponentLayout, columnAddress: number): WriteView<Fields> {
+  return makeFieldsView(heap, layout, layout.size, columnAddress) as WriteView<Fields>;
 }

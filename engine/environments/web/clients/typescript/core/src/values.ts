@@ -1,9 +1,9 @@
-import { writeScalar, type Bridge } from "./bridge.js";
+import { readBigScalar, readScalar, writeBigScalar, writeScalar, type Bridge, type Heap } from "./bridge.js";
 import { formatEntity, type Entity } from "./entity.js";
 import { ContractError } from "./errors.js";
 import { componentIdOf, type Runtime } from "./runtime.js";
-import type { ComponentLayout } from "./layout.js";
-import type { ComponentType, EventType, SchemaType } from "./schema.js";
+import { isBigScalar, specSize, type ComponentLayout } from "./layout.js";
+import type { ComponentType, FieldSpec, Fields, SchemaType, ValueOf } from "./schema.js";
 
 // Value validation and writing shared by World and the contexts (same rules and messages).
 
@@ -14,7 +14,16 @@ export function contractError(operation: string, entity: Entity | null, type: { 
   return new ContractError(`${operation}${entityPart}${typePart}: ${reason}`);
 }
 
-export function assertKnownFields(operation: string, entity: Entity | null, type: ComponentType | EventType, value: Partial<Record<string, number>>): void {
+type FieldValues = Readonly<Record<string, unknown>>;
+
+// Where a write happens, for the ContractError of a value that does not fit.
+export interface WriteSite {
+  readonly operation: string;
+  readonly entity: Entity | null;
+  readonly type: { readonly name: string };
+}
+
+export function assertKnownFields(operation: string, entity: Entity | null, type: { readonly name: string; readonly layout: ComponentLayout }, value: FieldValues): void {
   const known = new Set(type.layout.fields.map((field) => field.name));
 
   for (const name of Object.keys(value)) {
@@ -27,7 +36,7 @@ export function assertKnownFields(operation: string, entity: Entity | null, type
 export function assertSpawnArguments(
   runtime: Runtime,
   types: readonly SchemaType[],
-  valuesByName: Readonly<Record<string, Partial<Record<string, number>>>>,
+  valuesByName: Readonly<Record<string, FieldValues>>,
 ): void {
   const seen = new Set<SchemaType>();
 
@@ -52,8 +61,93 @@ export function assertSpawnArguments(
   }
 }
 
+// Reads the fields of `layout` at `address`: a 64-bit integer is a bigint, an enum its index, a struct an object, an array an array.
+export function readValue<F extends Fields>(heap: Heap, layout: ComponentLayout, address: number): ValueOf<F> {
+  const result: Record<string, unknown> = {};
+
+  for (const field of layout.fields) {
+    result[field.name] = readSpec(heap, field.spec, address + field.offset);
+  }
+
+  return result as ValueOf<F>;
+}
+
+function readSpec(heap: Heap, spec: FieldSpec, address: number): unknown {
+  if (typeof spec === "string") {
+    return isBigScalar(spec) ? readBigScalar(heap, spec, address) : readScalar(heap, spec, address);
+  }
+
+  switch (spec.kind) {
+    case "enum":
+      return readScalar(heap, spec.storage, address);
+    case "struct":
+      return readValue(heap, spec.layout, address);
+    case "array": {
+      const elementSize = specSize(spec.element);
+      const elements: unknown[] = [];
+
+      for (let index = 0; index < spec.length; ++index) {
+        elements.push(readSpec(heap, spec.element, address + index * elementSize));
+      }
+
+      return elements;
+    }
+  }
+}
+
+// Writes the fields `value` names; a field it leaves out keeps what the memory holds. A struct or an array it names is
+// written whole: what it leaves out becomes zero bits.
+export function writeFields(heap: Heap, layout: ComponentLayout, address: number, value: FieldValues, site: WriteSite): void {
+  for (const field of layout.fields) {
+    const fieldValue = value[field.name];
+
+    if (fieldValue !== undefined) {
+      writeSpec(heap, field.name, field.spec, address + field.offset, fieldValue, site);
+    }
+  }
+}
+
+function writeSpec(heap: Heap, name: string, spec: FieldSpec, address: number, value: unknown, site: WriteSite): void {
+  if (typeof spec === "string") {
+    if (isBigScalar(spec)) {
+      writeBigScalar(heap, spec, address, value as bigint);
+    } else {
+      writeScalar(heap, spec, address, value as number);
+    }
+
+    return;
+  }
+
+  switch (spec.kind) {
+    case "enum":
+      writeScalar(heap, spec.storage, address, value as number);
+      return;
+    case "struct":
+      heap.u8.fill(0, address, address + spec.layout.size);
+      assertKnownFields(site.operation, site.entity, spec, value as FieldValues);
+      writeFields(heap, spec.layout, address, value as FieldValues, site);
+      return;
+    case "array": {
+      const elements = value as readonly unknown[];
+
+      if (elements.length > spec.length) {
+        throw contractError(site.operation, site.entity, site.type, `field "${name}" holds ${spec.length} elements and the value has ${elements.length}`);
+      }
+
+      const elementSize = specSize(spec.element);
+      heap.u8.fill(0, address, address + elementSize * spec.length);
+
+      elements.forEach((element, index) => {
+        if (element !== undefined) {
+          writeSpec(heap, name, spec.element, address + index * elementSize, element, site);
+        }
+      });
+    }
+  }
+}
+
 // Builds the value in the bridge scratch area and returns the address (0 for a tag, which has no layout).
-export function writeValue(bridge: Bridge, layout: ComponentLayout | null, value: Partial<Record<string, number>> | undefined): number {
+export function writeValue(bridge: Bridge, layout: ComponentLayout | null, value: FieldValues | undefined, site: WriteSite): number {
   if (layout === null) {
     return 0;
   }
@@ -61,12 +155,8 @@ export function writeValue(bridge: Bridge, layout: ComponentLayout | null, value
   const address = bridge.valuePointer;
   bridge.heap.u8.fill(0, address, address + layout.size);
 
-  for (const field of layout.fields) {
-    const fieldValue = value?.[field.name];
-
-    if (fieldValue !== undefined) {
-      writeScalar(bridge.heap, field.type, address + field.offset, fieldValue);
-    }
+  if (value !== undefined) {
+    writeFields(bridge.heap, layout, address, value, site);
   }
 
   return address;

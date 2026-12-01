@@ -5,7 +5,7 @@ import { ContractError } from "./errors.js";
 import type { Query, QuerySpec } from "./query.js";
 import { eventIndexOf, machineIdOf, stateAt, type Runtime } from "./runtime.js";
 import type { Scheduler } from "./scheduler.js";
-import type { ComponentType, EventType, Fields, Machine, SchemaType, State, ValueOf } from "./schema.js";
+import type { ComponentType, EventType, Fields, Machine, SchemaType, State, ValueInput, ValueOf } from "./schema.js";
 import { assertKnownFields, writeValue } from "./values.js";
 import type { World } from "./world.js";
 
@@ -135,7 +135,7 @@ export class EngineContext {
     return this.#world.get(entity, type);
   }
 
-  set<F extends Fields>(entity: Entity, type: ComponentType<string, F>, value: Partial<ValueOf<F>>): void {
+  set<F extends Fields>(entity: Entity, type: ComponentType<string, F>, value: ValueInput<F>): void {
     contextInternals.assertActive(this, "set");
 
     this.#world.set(entity, type, value);
@@ -154,14 +154,14 @@ export class EngineContext {
   }
 
   /** Missing fields are 0. The event is dispatched in the next round of the current step. */
-  emit<F extends Fields>(type: EventType<string, F>, value?: Partial<ValueOf<F>>): void {
+  emit<F extends Fields>(type: EventType<string, F>, value?: ValueInput<F>): void {
     contextInternals.assertActive(this, "emit");
 
     const eventType = eventIndexOf(this.#runtime, type);
-    const fieldValues = value as Partial<Record<string, number>> | undefined;
+    const fieldValues = value as Readonly<Record<string, unknown>> | undefined;
     assertKnownFields("emit", null, type, fieldValues ?? {});
 
-    this.#bridge.engineEmit(this.#engineHandle, eventType, writeValue(this.#bridge, type.layout, fieldValues));
+    this.#bridge.engineEmit(this.#engineHandle, eventType, writeValue(this.#bridge, type.layout, fieldValues, { operation: "emit", entity: null, type }));
   }
 }
 

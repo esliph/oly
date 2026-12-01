@@ -5,7 +5,7 @@ import { ContractError, Phase } from "@oly/core";
 import type { Engine, HandlerContext, SystemContext } from "@oly/core";
 import { moduleOf } from "@oly/core/internal";
 
-import { Echo, Mixed, Ping, Position, Trace, Velocity, loadFixture } from "./fixture.js";
+import { Echo, Mixed, Paid, Ping, Position, Trace, Velocity, loadFixture } from "./fixture.js";
 
 const { runtime } = await loadFixture();
 
@@ -394,4 +394,23 @@ test("maxEventRounds that is not a positive integer is ContractError in createEn
 
   const engine = runtime.createEngine({ maxEventRounds: 3 });
   engine.dispose();
+});
+
+test("a u64 and a struct of an event reach a script handler through the view", () => {
+  withEngine((engine) => {
+    const seen = { coins: 0n, small: 0, large: 0 };
+    engine.addSystem(Phase.Update, "pay", (context) => context.emit(Paid, { coins: 2n ** 64n - 1n, pair: { small: 1, large: 2 } }));
+    engine.on(Paid, "read", (_context, batch) => {
+      const view = batch.read();
+      seen.coins = view.coins.get(0);
+      seen.small = view.pair.small.get(0);
+      seen.large = view.pair.large.get(0);
+    });
+
+    stepper(engine)();
+
+    assert.equal(seen.coins, 2n ** 64n - 1n);
+    assert.equal(seen.small, 1);
+    assert.equal(seen.large, 2);
+  });
 });

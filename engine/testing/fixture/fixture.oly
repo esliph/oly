@@ -5,6 +5,15 @@ component Trace { value: f64 }
 tag Player
 tag Enemy
 
+enum Recipe { gear, circuit, motor }
+struct ItemStack { item: u16, count: u16 }
+struct Pair { small: u8, large: u32 }
+component Inventory { slots: [ItemStack; 16], recipe: Recipe, seed: u64, after: u32 }
+component Wallet { coins: u64, debt: i64, pair: Pair, crew: [entity; 2] }
+event Paid { coins: u64, pair: Pair }
+resource Bank { total: u64 }
+component Board { tally: counting::Tally }
+
 event Ping { target: entity, value: f32 }
 event Echo { depth: u32 }
 
