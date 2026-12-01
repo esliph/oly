@@ -1,10 +1,10 @@
 import { Bridge } from "./bridge.js";
 import { Engine, invokeScript, type EngineConfig } from "./engine.js";
 import { ContractError, SchemaMismatchError } from "./errors.js";
-import { scalarSize } from "./layout.js";
+import { scalarSize, type ComponentLayout } from "./layout.js";
 import { findDescriptor, firstDifference, type ExpectedDescriptor } from "./load_check.js";
 import type { OlyModule, OlyModuleFactory } from "./module.js";
-import type { ActionKind, ActionType, EventType, Machine, Namespace, SchemaType, State } from "./schema.js";
+import type { ActionKind, ActionType, EnumType, EventType, Machine, Namespace, SchemaType, State, StructType } from "./schema.js";
 import { World } from "./world.js";
 
 interface RuntimeInternals {
@@ -38,6 +38,33 @@ function checkDescribed(module: OlyModule, problems: string[], label: string, na
 
   if (difference !== null) {
     problems.push(`${label}=${name}: ${difference}`);
+  }
+}
+
+function checkStruct(module: OlyModule, problems: string[], struct: StructType): void {
+  checkDescribed(module, problems, "struct", struct.name, struct.stableId, { kind: "struct", size: struct.layout.size, alignment: struct.layout.alignment, layout: struct.layout, valueNames: null }, true);
+}
+
+function checkEnum(module: OlyModule, problems: string[], enumeration: EnumType): void {
+  const size = scalarSize(enumeration.storage);
+
+  checkDescribed(module, problems, "enum", enumeration.name, enumeration.stableId, { kind: "enum", size, alignment: size, layout: null, valueNames: enumeration.valueNames }, true);
+}
+
+// Adds each struct and enum that the fields of `layout` name, through arrays and nested structs, once.
+function collectNamedTypes(layout: ComponentLayout, found: Map<bigint, StructType | EnumType>): void {
+  for (const field of layout.fields) {
+    const target = typeof field.spec === "string" ? null : field.spec.kind === "array" ? field.spec.element : field.spec;
+
+    if (target === null || typeof target === "string" || found.has(target.stableId)) {
+      continue;
+    }
+
+    found.set(target.stableId, target);
+
+    if (target.kind === "struct") {
+      collectNamedTypes(target.layout, found);
+    }
   }
 }
 
@@ -171,17 +198,56 @@ function resolveNamespaces(module: OlyModule, namespaces: readonly Namespace[]):
 
   for (const namespace of namespaces) {
     for (const struct of namespace.structs) {
-      checkDescribed(module, problems, "struct", struct.name, struct.stableId, { kind: "struct", size: struct.layout.size, alignment: struct.layout.alignment, layout: struct.layout, valueNames: null }, true);
+      checkStruct(module, problems, struct);
     }
 
     for (const enumeration of namespace.enums) {
-      const size = scalarSize(enumeration.storage);
-
-      checkDescribed(module, problems, "enum", enumeration.name, enumeration.stableId, { kind: "enum", size, alignment: size, layout: null, valueNames: enumeration.valueNames }, true);
+      checkEnum(module, problems, enumeration);
     }
 
     for (const resource of namespace.resources) {
       checkDescribed(module, problems, "resource", resource.name, resource.stableId, { kind: "resource", size: resource.layout.size, alignment: resource.layout.alignment, layout: resource.layout, valueNames: null }, true);
+    }
+  }
+
+  // A struct or enum of a namespace the client did not import is still read through the layouts that name it.
+  const named = new Map<bigint, StructType | EnumType>();
+
+  for (const namespace of namespaces) {
+    for (const type of namespace.types) {
+      if (type.kind === "component") {
+        collectNamedTypes(type.layout, named);
+      }
+    }
+
+    for (const event of namespace.events) {
+      collectNamedTypes(event.layout, named);
+    }
+
+    for (const struct of namespace.structs) {
+      collectNamedTypes(struct.layout, named);
+    }
+
+    for (const resource of namespace.resources) {
+      collectNamedTypes(resource.layout, named);
+    }
+  }
+
+  for (const namespace of namespaces) {
+    for (const struct of namespace.structs) {
+      named.delete(struct.stableId);
+    }
+
+    for (const enumeration of namespace.enums) {
+      named.delete(enumeration.stableId);
+    }
+  }
+
+  for (const type of named.values()) {
+    if (type.kind === "struct") {
+      checkStruct(module, problems, type);
+    } else {
+      checkEnum(module, problems, type);
     }
   }
 

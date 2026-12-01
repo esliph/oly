@@ -6,7 +6,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 
 ### Breaking
 
-- `loadRuntime` compares each imported type field by field (name, type, offset, array length) and an enum's values in order, and rejects with `SchemaMismatchError` a module whose field differs at the same size, which it used to load ([Schema in TypeScript](docs/reference/typescript/schema.md)).
+- `loadRuntime` compares each imported type field by field (name, type, offset, array length) and an enum's values in order (also the structs and enums they name from namespaces the client did not import), and rejects with `SchemaMismatchError` a module whose field differs at the same size, which it used to load ([Schema in TypeScript](docs/reference/typescript/schema.md)).
 - `camera2d::Camera{}` is all zeros: the struct is generated from `camera2d.oly`, which has no default member values; write `Camera{x, y, 1.0f}`.
 - `Fields`, `FieldLayout` and `ValueOf` describe struct, enum and array fields: `FieldLayout.type` becomes `FieldLayout.spec` (a `FieldSpec`), and code that read `layout.fields[i].type` as a `ScalarType` checks `typeof spec === "string"` first ([Schema in TypeScript](docs/reference/typescript/schema.md)).
 - A hand-written schema registry also defines `oly::app::reflectionTable()`, which the C API reads; return `{}` for a registry with no reflected type ([C API](docs/reference/c-api.md#reflection)).

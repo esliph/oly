@@ -263,6 +263,10 @@ ts: ## generate the schemas from a wasm-games* preset (default wasm-games) and b
     build/schema-tool/bin/oly-schema "$schema" --emit "ts=${schema%.oly}"
   done
 
+  # A test-only schema that names a plugin's struct needs the plugin's file too: the pair goes into one directory.
+  nested=engine/testing/fixture/schemas/nested
+  build/schema-tool/bin/oly-schema "$nested/stale_tally.oly" --engine-plugin "counting=$nested/stale_tally_counting.oly" --emit "ts=$nested/stale_tally"
+
   # npm is the one next to node: in the emsdk image it is not on the PATH.
   npm="$(dirname "$(command -v node)")/npm"
   [ -d node_modules ] || "$npm" ci --no-audit --no-fund

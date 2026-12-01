@@ -11,6 +11,7 @@ import fireAxis2dNamespace from "../../fixture/schemas/fire_axis2d/game.generate
 import ghostNamespace, { Ghost } from "../../fixture/schemas/ghost/game.generated.js";
 import movedFieldNamespace from "../../fixture/schemas/moved_field/game.generated.js";
 import positionF64Namespace from "../../fixture/schemas/position_f64/game.generated.js";
+import staleTallyNamespace from "../../fixture/schemas/nested/stale_tally/game.generated.js";
 import renamedFieldNamespace from "../../fixture/schemas/renamed_field/game.generated.js";
 import reorderedEnumNamespace from "../../fixture/schemas/reordered_enum/game.generated.js";
 import widerPingNamespace from "../../fixture/schemas/wider_ping/game.generated.js";
@@ -145,4 +146,11 @@ test("the fixture's structs, enums and resources load with the module", async ()
   assert.ok(game.enums.some((enumeration) => enumeration.name === "game::Recipe"));
   assert.ok(game.resources.some((resource) => resource.name === "game::Bank"));
   assert.ok(runtime);
+});
+
+test("a struct of a namespace the client did not import is checked field by field", async () => {
+  await assert.rejects(
+    loadRuntime(fixtureFactory(), [staleTallyNamespace]),
+    (error: unknown) => error instanceof SchemaMismatchError && /struct=counting::Tally: field 0: hits u32 at 0 in WASM, last entity at 0 in TS/.test(error.message),
+  );
 });
