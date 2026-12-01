@@ -485,7 +485,25 @@ void* tryResourceById(ResourceId id) noexcept;
 
 `insertResource` moves or copies `value` into the `World` and returns it. The address never changes until the `World` is destroyed, which destroys the resources in reverse insertion order. Inserting a type twice stops with `OLY_ASSERT` (`insertResource type=<T> already inserted`); with asserts off, the second call keeps the first resource, destroys the new value and returns the first. `resource` stops with `resource type=<T> not inserted` when the type is missing; `tryResource` returns `nullptr` instead. `tryResourceById` answers for an id that was never inserted, or is beyond the registry, with `nullptr`.
 
-`resourceId<T>()` is dense, assigned on the first call for each type, and ignores `const`, `volatile` and references. It depends on the order of those calls, so it is not for persisting. `resourceName(id)` is the type name and `registeredResourceCount()` the number of ids assigned.
+`resourceId<T>()` is dense, assigned on the first call for each type, and ignores `const`, `volatile` and references. It depends on the order of those calls, so it is not for persisting. `resourceName(id)` is the name of `resourceInfo(id)` and `registeredResourceCount()` the number of ids assigned.
+
+### `resourceInfo`, `findResourceId`, `World::insertedResources`
+
+```cpp
+struct ResourceInfo {
+  std::string_view name;
+  core::StableId stableId;
+  uint32_t size;
+  uint32_t alignment;
+};
+
+const ResourceInfo& resourceInfo(ResourceId id);
+std::optional<ResourceId> findResourceId(core::StableId stableId) noexcept;
+
+std::span<const ResourceId> World::insertedResources() const noexcept;
+```
+
+A resource declared in an `.oly` has its qualified name as `name` and that name's stable id; any other has the C++ type name and `core::NoStableId`. `resourceInfo` does not check that `id` is below `registeredResourceCount()`. `findResourceId` returns the id of a resource registered with that stable id, and a schema resource registers on its first `resourceId<T>()`. Two types with one stable id stop with `OLY_ASSERT` (`registerResource: stable id of "<name>" is shared by <T> and <U>`). `insertedResources` lists the `ResourceId`s the `World` holds, in insertion order, and the span is valid until the next `insertResource`.
 
 ```cpp
 world.insertResource(Score{0});

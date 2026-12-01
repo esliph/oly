@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <new>
+#include <span>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
@@ -160,6 +161,10 @@ namespace oly::ecs {
     T* tryResource() noexcept;
     void* tryResourceById(ResourceId id) noexcept {
       return resources_.find(id);
+    }
+    // In insertion order; the span is valid until the next insertResource.
+    std::span<const ResourceId> insertedResources() const noexcept {
+      return resources_.insertionOrder();
     }
 
     // Cached by (Ts..., filters): same instance for the same combination, valid while the World exists.

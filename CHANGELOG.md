@@ -64,6 +64,7 @@ A game from phase 0 moves in this order:
   6. A plugin that used `OrderBand::Last` declares a phase with `addPhase<P>(FixedStep{}).after<Update>()` and registers its system there.
   7. A native host game whose `Game` kept `this` in `userData` inserts that state as a resource in `onStart`.
 - `oly build`, `oly test` and `oly run` accept `--release`, a `Release` build in `build/cmake-release` for measuring ([The `oly` command](docs/reference/cli.md#oly-build-oly-test-and-oly-run)). A game keeps working without it.
+- C++: a resource declared in an `.oly` has a stable id. `resourceInfo(id)`, `findResourceId(stableId)` and `World::insertedResources()` are new ([Resources](docs/reference/cpp/world-and-entities.md#resources)). A game keeps working without it.
 
 ## 0.2.0
 

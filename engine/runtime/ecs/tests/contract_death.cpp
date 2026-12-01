@@ -23,6 +23,14 @@ namespace identity_death {
   struct SecondBody {
     float mass;
   };
+
+  struct FirstPurse {
+    int coins;
+  };
+
+  struct SecondPurse {
+    int coins;
+  };
 }
 
 namespace oly::core {
@@ -34,6 +42,16 @@ namespace oly::core {
   template <>
   struct Identity<identity_death::SecondBody> {
     static constexpr std::string_view qualifiedName = "test::Body";
+  };
+
+  template <>
+  struct Identity<identity_death::FirstPurse> {
+    static constexpr std::string_view qualifiedName = "test::Purse";
+  };
+
+  template <>
+  struct Identity<identity_death::SecondPurse> {
+    static constexpr std::string_view qualifiedName = "test::Purse";
   };
 }
 
@@ -242,6 +260,12 @@ namespace {
     oly::ecs::componentId<identity_death::SecondBody>();
   }
 
+  void resourceStableIdCollision() {
+    oly::ecs::resourceId<identity_death::FirstPurse>();
+
+    oly::ecs::resourceId<identity_death::SecondPurse>();
+  }
+
   void singleEmpty() {
     oly::ecs::World world;
     world.query<A>().single();
@@ -297,6 +321,7 @@ int main(int argumentCount, char** arguments) {
     {"insert_resource_twice", insertResourceTwice, {"insertResource", "Score", "already inserted"}},
     {"resource_not_inserted", resourceNotInserted, {"resource", "Score", "not inserted"}},
     {"stable_id_collision", stableIdCollision, {"registerType", "test::Body", "identity_death::FirstBody", "identity_death::SecondBody"}},
+    {"resource_stable_id_collision", resourceStableIdCollision, {"registerResource", "test::Purse", "identity_death::FirstPurse", "identity_death::SecondPurse"}},
   };
 
   if (argumentCount != 2) {

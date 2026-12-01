@@ -1,12 +1,26 @@
 #include <doctest/doctest.h>
 
+#include <cstdint>
+#include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "components.hpp"
+#include "oly/core/identity.hpp"
+#include "oly/core/stable_id.hpp"
 #include "oly/ecs/resource.hpp"
 #include "oly/ecs/world.hpp"
+
+namespace {
+  struct Wallet;
+}
+
+template <>
+struct oly::core::Identity<Wallet> {
+  static constexpr std::string_view qualifiedName = "tests::Wallet";
+};
 
 namespace {
   struct Score {
@@ -47,6 +61,11 @@ namespace {
 
   struct Second : Destruction {
     using Destruction::Destruction;
+  };
+
+  struct Wallet {
+    uint32_t coins;
+    uint64_t debt;
   };
 
   template <int... Indices>
@@ -152,4 +171,37 @@ TEST_CASE("resourceName is the type name") {
   const std::string_view name = oly::ecs::resourceName(oly::ecs::resourceId<Score>());
 
   CHECK(name.find("Score") != std::string_view::npos);
+}
+
+TEST_CASE("a resource with an identity is found by its stable id") {
+  const oly::ecs::ResourceId id = oly::ecs::resourceId<Wallet>();
+
+  const oly::ecs::ResourceInfo& info = oly::ecs::resourceInfo(id);
+
+  CHECK(oly::ecs::findResourceId(oly::core::stableIdOf("tests::Wallet")) == id);
+  CHECK(info.name == "tests::Wallet");
+  CHECK(info.stableId == oly::core::stableIdOf("tests::Wallet"));
+  CHECK(info.size == sizeof(Wallet));
+  CHECK(info.alignment == alignof(Wallet));
+}
+
+TEST_CASE("a resource without an identity has no stable id") {
+  const oly::ecs::ResourceId id = oly::ecs::resourceId<Score>();
+
+  const oly::ecs::ResourceInfo& info = oly::ecs::resourceInfo(id);
+
+  CHECK(info.stableId == oly::core::NoStableId);
+  CHECK(info.name.find("Score") != std::string_view::npos);
+  CHECK(oly::ecs::findResourceId(oly::core::stableIdOf("tests::Unknown")) == std::nullopt);
+}
+
+TEST_CASE("insertedResources lists the insertion order") {
+  oly::ecs::World world;
+  world.insertResource(Score{1});
+  world.insertResource(Wallet{2, 3});
+
+  const std::span<const oly::ecs::ResourceId> inserted = world.insertedResources();
+
+  CHECK(std::vector<oly::ecs::ResourceId>(inserted.begin(), inserted.end()) == std::vector<oly::ecs::ResourceId>{oly::ecs::resourceId<Score>(), oly::ecs::resourceId<Wallet>()});
+  CHECK_INVARIANTS(world);
 }

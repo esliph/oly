@@ -1,26 +1,57 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <type_traits>
 #include <vector>
 
+#include "oly/core/identity.hpp"
+#include "oly/core/stable_id.hpp"
 #include "oly/core/type_name.hpp"
 
 namespace oly::ecs {
   using ResourceId = uint32_t;
 
-  // The name stays valid until the end of the process. `id` must be less than registeredResourceCount() (not checked).
+  struct ResourceInfo {
+    std::string_view name; // the qualified name for a schema resource, the C++ name otherwise
+    core::StableId stableId; // NoStableId outside the schema
+    uint32_t size;
+    uint32_t alignment;
+  };
+
+  // `id` must be less than registeredResourceCount() (not checked). The reference stays valid until the end of the
+  // process.
+  const ResourceInfo& resourceInfo(ResourceId id);
   std::string_view resourceName(ResourceId id);
   uint32_t registeredResourceCount() noexcept;
 
+  // The ResourceId of a registered resource with that stable id. A schema resource registers on its first resourceId<T>().
+  std::optional<ResourceId> findResourceId(core::StableId stableId) noexcept;
+
   namespace detail {
-    ResourceId registerResource(std::string_view name);
+    ResourceId registerResource(const ResourceInfo& info, std::string_view cppName);
+
+    template <class U>
+    ResourceInfo makeResourceInfo() {
+      ResourceInfo info{};
+      info.name = core::typeName<U>();
+      info.stableId = core::NoStableId;
+      info.size = static_cast<uint32_t>(sizeof(U));
+      info.alignment = static_cast<uint32_t>(alignof(U));
+
+      if constexpr (core::HasIdentity<U>) {
+        info.name = core::Identity<U>::qualifiedName;
+        info.stableId = core::stableIdOf(info.name);
+      }
+
+      return info;
+    }
 
     // The static lives in U (already without cvref) so that resourceId<const A&> and resourceId<A> share the ID.
     template <class U>
     ResourceId resourceIdOf() {
-      static const ResourceId id = registerResource(core::typeName<U>());
+      static const ResourceId id = registerResource(makeResourceInfo<U>(), core::typeName<U>());
       return id;
     }
 

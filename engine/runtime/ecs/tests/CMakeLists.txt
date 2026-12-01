@@ -22,4 +22,4 @@ oly_add_contract_death(MODULE ecs SOURCE contract_death.cpp
         single_empty single_many try_single_many structural_change_in_observer observe_during_each observe_in_observer
         remove_unknown_observer remove_observer_in_observer observe_by_id_in_observer observe_by_id_unknown_component
         imply_after_archetype remove_implied_component
-        insert_resource_twice resource_not_inserted stable_id_collision)
+        insert_resource_twice resource_not_inserted stable_id_collision resource_stable_id_collision)
