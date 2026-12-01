@@ -121,6 +121,7 @@ namespace oly::schema {
   // first, in install order, and `plugins` names the plugins whose files it merged, in that order.
   struct Schema {
     std::string fileName{};
+    std::string namespaceName{}; // empty in a merged schema, which holds several namespaces
     std::vector<Type> types{};
     std::vector<Type> events{};
     std::vector<Type> structs{};
@@ -131,12 +132,14 @@ namespace oly::schema {
     std::vector<PluginInfo> plugins{};
   };
 
-  // A plugin's .oly: `fileName` prefixes its errors.
+  // A plugin's .oly: `fileName` prefixes its errors. `uses` names the plugins whose namespaces the file may name, already
+  // transitive and each given before this one.
   struct PluginSource {
     std::string name;
     std::string fileName;
     std::string source;
     bool engine = false;
+    std::vector<std::string> uses{};
   };
 
   inline constexpr std::string_view GameNamespace = "game";
@@ -178,8 +181,8 @@ namespace oly::schema {
   void checkStableIds(const Schema& schema, core::StableId (*hash)(std::string_view));
 
   // Parses each plugin file and the game's, then merges them: the plugins in the given order (the install order), then
-  // the game. With no plugins the result equals parseSchema. Throws SchemaError at the
-  // first error of any file, when a plugin is named game, app or oly
-  // or twice, and when two qualified names share a stable id.
+  // the game. A plugin's file sees the namespaces of its `uses`, the game's file every plugin. With no plugins the result
+  // equals parseSchema. Throws SchemaError at the first error of any file, when a plugin is named game, app or oly or twice,
+  // when a plugin uses one not given before it, and when two qualified names share a stable id.
   Schema mergeSchemas(std::span<const PluginSource> plugins, std::string_view gameSource, std::string_view gameFileName);
 }

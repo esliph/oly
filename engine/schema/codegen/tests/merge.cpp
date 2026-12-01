@@ -37,11 +37,27 @@ namespace {
     return entries;
   }
 
-  // A corpus plugin file is "<order>-<plugin>.oly"; the order only sorts the files.
+  std::vector<std::string> usesOf(const std::string& source) {
+    const std::string marker = "# uses:";
+    std::vector<std::string> uses;
+
+    if (source.rfind(marker, 0) == 0) {
+      std::istringstream names(source.substr(marker.size(), source.find('\n') - marker.size()));
+      std::string name;
+
+      while (std::getline(names, name, ',')) {
+        uses.push_back(name.substr(name.find_first_not_of(' ')));
+      }
+    }
+
+    return uses;
+  }
+
+  // A corpus plugin file is "<order>-<plugin>.oly"; the order only sorts the files. Its first line may be "# uses: <plugin>[, <plugin>...]".
   oly::schema::PluginSource pluginSourceOf(const std::filesystem::path& file) {
     const std::string stem = file.stem().string();
 
-    return {stem.substr(stem.find('-') + 1), file.filename().string(), readText(file)};
+    return {stem.substr(stem.find('-') + 1), file.filename().string(), readText(file), false, usesOf(readText(file))};
   }
 
   oly::core::StableId everyNameHashesTo42(std::string_view) {
@@ -107,6 +123,22 @@ TEST_CASE("stable ids equal core::stableIdOf of the qualified name") {
   CHECK(schema.actions[0].stableId == oly::core::stableIdOf("game::jump"));
   CHECK(schema.machines[0].stableId == oly::core::stableIdOf("game::game"));
   CHECK(schema.machines[0].states[0].stableId == oly::core::stableIdOf("game::menu"));
+}
+
+TEST_CASE("a struct of a dependency lays out inside the plugin that names it") {
+  const oly::schema::PluginSource counting{"counting", "counting.oly", "struct Tally { hits: u32, last: entity }\n"};
+  const oly::schema::PluginSource doubling{"doubling", "doubling.oly", "component Ledger { tallies: [counting::Tally; 2] }\n", false, {"counting"}};
+  const oly::schema::PluginSource plugins[] = {counting, doubling};
+
+  const oly::schema::Schema schema = oly::schema::mergeSchemas(plugins, "", "game.oly");
+
+  REQUIRE(schema.types.size() == 1);
+  CHECK(schema.types[0].fields[0].typeNamespace == "counting");
+  CHECK(schema.types[0].layout.size == 24);
+}
+
+TEST_CASE("two structs with one stable id are refused, naming both") {
+  CHECK_THROWS_WITH_AS(oly::schema::checkStableIds(oly::schema::parseSchema("struct A { x: f32 }\nenum B { a }\n", "game.oly"), &everyNameHashesTo42), "game.oly:1:1: \"game::A\" and \"game::B\" share the stable id 0x2a", oly::schema::SchemaError);
 }
 
 TEST_CASE("two qualified names with one stable id are refused, naming both") {

@@ -1,0 +1,2 @@
+# uses: counting
+component Ledger { tallies: [counting::Tally; 2] }

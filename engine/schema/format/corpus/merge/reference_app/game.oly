@@ -1,0 +1,2 @@
+# expect: game.oly:2:22: field x in Board names namespace app, which this file cannot see
+component Board { x: app::Clock }

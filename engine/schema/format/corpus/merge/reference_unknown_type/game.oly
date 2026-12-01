@@ -1,0 +1,2 @@
+# expect: game.oly:2:22: counting has no struct or enum Missing
+component Board { x: counting::Missing }

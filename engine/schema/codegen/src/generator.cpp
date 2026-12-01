@@ -1,5 +1,6 @@
 #include "oly/schema/generator.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -12,9 +13,10 @@
 
 namespace oly::schema {
   namespace {
-    constexpr std::string_view usage = "usage: oly-schema [<game.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] --emit <emitter>=<target> [--emit <emitter>=<target> ...]\n";
+    constexpr std::string_view usage = "usage: oly-schema [<game.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] [--uses <name>=<name>[,<name>...] ...] --emit <emitter>=<target> [--emit <emitter>=<target> ...]\n";
 
-    // `--emit <name>=<target>`, `--plugin <name>=<file.oly>` or `--engine-plugin <name>=<file.oly>`.
+    // `--emit <name>=<target>`, `--plugin <name>=<file.oly>`, `--engine-plugin <name>=<file.oly>` or
+    // `--uses <name>=<name>[,<name>...]`.
     struct NamedValue {
       std::string name;
       std::string value;
@@ -25,6 +27,7 @@ namespace oly::schema {
     struct Requests {
       std::string game;
       std::vector<NamedValue> plugins;
+      std::vector<NamedValue> uses;
       std::vector<NamedValue> emits;
     };
 
@@ -62,6 +65,8 @@ namespace oly::schema {
 
         if (arguments[index] == "--emit") {
           requests.emits.push_back(std::move(*request));
+        } else if (arguments[index] == "--uses" && !request->value.empty()) {
+          requests.uses.push_back(std::move(*request));
         } else if ((arguments[index] == "--plugin" || arguments[index] == "--engine-plugin") && !request->value.empty()) {
           request->engine = arguments[index] == "--engine-plugin";
           requests.plugins.push_back(std::move(*request));
@@ -112,6 +117,35 @@ namespace oly::schema {
       text << file.rdbuf();
 
       return text.str();
+    }
+
+    std::vector<std::string> splitNames(const std::string& text) {
+      std::vector<std::string> names;
+      std::istringstream stream(text);
+      std::string name;
+
+      while (std::getline(stream, name, ',')) {
+        names.push_back(name);
+      }
+
+      return names;
+    }
+
+    // Returns the plugin a --uses names that no --plugin or --engine-plugin gives, or nothing.
+    std::optional<std::string> applyUses(const std::vector<NamedValue>& uses, std::vector<PluginSource>& plugins) {
+      for (const NamedValue& request : uses) {
+        const auto plugin = std::find_if(plugins.begin(), plugins.end(), [&](const PluginSource& candidate) { return candidate.name == request.name; });
+
+        if (plugin == plugins.end()) {
+          return request.name;
+        }
+
+        for (std::string& name : splitNames(request.value)) {
+          plugin->uses.push_back(std::move(name));
+        }
+      }
+
+      return std::nullopt;
     }
 
     bool writeFile(const EmittedFile& file) {
@@ -170,6 +204,11 @@ namespace oly::schema {
       }
 
       plugins.push_back({request.name, request.value, std::move(*pluginText), request.engine});
+    }
+
+    if (const std::optional<std::string> ghost = applyUses(requests->uses, plugins)) {
+      errors << "--uses names plugin " << *ghost << ", which no --plugin or --engine-plugin gives\n";
+      return 1;
     }
 
     std::vector<EmittedFile> files;

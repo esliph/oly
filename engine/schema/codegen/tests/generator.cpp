@@ -85,7 +85,7 @@ TEST_CASE("usage errors: no input, no --emit, --emit without a value or without 
     std::ostringstream errors;
 
     CHECK(run(arguments, errors) == 1);
-    CHECK(errors.str().rfind("usage: oly-schema [<game.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] --emit <emitter>=<target>", 0) == 0);
+    CHECK(errors.str().rfind("usage: oly-schema [<game.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] [--uses <name>=<name>[,<name>...] ...] --emit <emitter>=<target>", 0) == 0);
   }
 }
 
@@ -150,7 +150,7 @@ TEST_CASE("--plugin is accepted before and after --emit, and a malformed --plugi
     std::ostringstream errors;
 
     CHECK(run(arguments, errors) == 1);
-    CHECK(errors.str().rfind("usage: oly-schema [<game.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] --emit <emitter>=<target>", 0) == 0);
+    CHECK(errors.str().rfind("usage: oly-schema [<game.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] [--uses <name>=<name>[,<name>...] ...] --emit <emitter>=<target>", 0) == 0);
   }
 }
 
@@ -200,4 +200,45 @@ TEST_CASE("with no game file, cpp-plugin emits the last plugin's header") {
   const std::string header = readText(directory / "out" / "schema.generated.hpp");
   CHECK(header.find("struct Doubled") != std::string::npos);
   CHECK(header.find("struct Counter") == std::string::npos);
+}
+
+TEST_CASE("--uses lets a plugin's file name the types of the plugin it uses") {
+  const std::filesystem::path directory = freshDirectory("uses");
+  writeText(directory / "counting.oly", "struct Tally { hits: u32 }\n");
+  writeText(directory / "doubling.oly", "component Ledger { tally: counting::Tally }\n");
+  const std::string counting = "counting=" + (directory / "counting.oly").string();
+  const std::string doubling = "doubling=" + (directory / "doubling.oly").string();
+  std::ostringstream withUses;
+  std::ostringstream withoutUses;
+
+  const int exitWithUses = run({"--plugin", counting, "--plugin", doubling, "--uses", "doubling=counting", "--emit", "cpp-plugin=" + (directory / "out").string()}, withUses);
+  const int exitWithoutUses = run({"--plugin", counting, "--plugin", doubling, "--emit", "cpp-plugin=" + (directory / "without").string()}, withoutUses);
+
+  CHECK(exitWithUses == 0);
+  CHECK(withUses.str().empty());
+  CHECK(std::filesystem::exists(directory / "out" / "schema.generated.hpp"));
+  CHECK(exitWithoutUses == 1);
+  CHECK(withoutUses.str().find("field tally in Ledger names namespace counting, which this file cannot see") != std::string::npos);
+  CHECK_FALSE(std::filesystem::exists(directory / "without"));
+}
+
+TEST_CASE("--uses naming a plugin that no --plugin gives is reported and nothing is written") {
+  const std::filesystem::path directory = freshDirectory("uses_ghost");
+  writeText(directory / "counting.oly", "struct Tally { hits: u32 }\n");
+  std::ostringstream errors;
+
+  const int exitCode = run({"--plugin", "counting=" + (directory / "counting.oly").string(), "--uses", "ghost=counting", "--emit", "cpp-plugin=" + (directory / "out").string()}, errors);
+
+  CHECK(exitCode == 1);
+  CHECK(errors.str() == "--uses names plugin ghost, which no --plugin or --engine-plugin gives\n");
+  CHECK_FALSE(std::filesystem::exists(directory / "out"));
+}
+
+TEST_CASE("--uses without = prints the usage") {
+  std::ostringstream errors;
+
+  const int exitCode = run({"--uses", "doubling", "--emit", "cpp=out"}, errors);
+
+  CHECK(exitCode == 1);
+  CHECK(errors.str().rfind("usage:", 0) == 0);
 }

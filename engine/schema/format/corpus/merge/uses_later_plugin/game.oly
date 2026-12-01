@@ -1,0 +1,1 @@
+# expect: 1-doubling.oly:1:1: plugin doubling uses counting, which is not given before it

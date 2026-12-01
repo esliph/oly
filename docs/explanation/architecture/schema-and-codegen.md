@@ -23,10 +23,10 @@ machine game { menu, playing }
 `oly-schema` (`engine/schema/codegen/`) is a C++ executable:
 
 ```
-usage: oly-schema <file.oly> [--plugin <name>=<file.oly> ...] --emit <emitter>=<target> [--emit <emitter>=<target> ...]
+usage: oly-schema [<game.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] [--uses <name>=<name>[,<name>...] ...] --emit <emitter>=<target> [--emit <emitter>=<target> ...]
 ```
 
-For example, `oly-schema game.oly --plugin counting=counting.oly --emit cpp=<dir> --emit ts=<file>`. The `--plugin` and `--emit` arguments may come in any order; the order of the `--plugin` arguments is the install order. A malformed `--plugin` prints the usage.
+For example, `oly-schema game.oly --plugin counting=counting.oly --emit cpp=<dir> --emit ts=<file>`. The `--plugin` and `--emit` arguments may come in any order; the order of the `--plugin` arguments is the install order. `--uses <name>=<other>[,<other>...]` lists, for a plugin given before, every plugin whose namespaces its file may name (CMake passes the transitive closure); a plugin without `--uses` sees none, and a `--uses` that names a plugin no `--plugin` gives, or a used plugin not given before it, is an error naming both. A malformed `--plugin` or `--uses` prints the usage.
 
 - It parses, validates, lays out and hashes the schema once. Every client gets the same layout and the same hash, because no client computes them.
 - An emitter turns the schema into the code of one language. The C++ emitter is part of the core (C++ is the engine language, not a client). A client's emitter lives in its environment folder and registers itself into `oly-schema` when linked; the TS emitter is `engine/environments/web/clients/typescript/codegen/`. Adding a language is one folder and one `add_subdirectory`; the generator core does not change.

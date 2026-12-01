@@ -44,6 +44,40 @@ namespace oly::schema {
       }
     }
 
+    void appendTypes(Schema& merged, Schema& schema) {
+      append(merged.types, schema.types);
+      append(merged.events, schema.events);
+      append(merged.structs, schema.structs);
+      append(merged.enums, schema.enums);
+      append(merged.resources, schema.resources);
+    }
+
+    const Schema* findParsed(std::span<const PluginSource> plugins, const std::vector<Schema>& parsed, std::string_view name) {
+      for (std::size_t index = 0; index < parsed.size(); ++index) {
+        if (plugins[index].name == name) {
+          return &parsed[index];
+        }
+      }
+
+      return nullptr;
+    }
+
+    std::vector<const Schema*> visibleTo(const PluginSource& plugin, std::span<const PluginSource> plugins, const std::vector<Schema>& parsed) {
+      std::vector<const Schema*> visible;
+
+      for (const std::string& used : plugin.uses) {
+        const Schema* schema = findParsed(plugins, parsed, used);
+
+        if (schema == nullptr) {
+          throw SchemaError(plugin.fileName, {}, "plugin " + plugin.name + " uses " + used + ", which is not given before it");
+        }
+
+        visible.push_back(schema);
+      }
+
+      return visible;
+    }
+
     void appendMachines(std::vector<Machine>& merged, std::vector<Machine>& machines) {
       for (Machine& machine : machines) {
         merged.push_back(std::move(machine));
@@ -61,27 +95,32 @@ namespace oly::schema {
     checkPluginNames(plugins);
 
     std::vector<Schema> pluginSchemas;
+    pluginSchemas.reserve(plugins.size());
 
     for (const PluginSource& plugin : plugins) {
-      Schema schema = parseSchema(plugin.source, plugin.fileName, plugin.name);
-      pluginSchemas.push_back(std::move(schema));
+      const std::vector<const Schema*> visible = visibleTo(plugin, plugins, pluginSchemas);
+      pluginSchemas.push_back(parseSchema(plugin.source, plugin.fileName, plugin.name, visible));
     }
 
-    Schema game = parseSchema(gameSource, gameFileName, GameNamespace);
+    std::vector<const Schema*> everyPlugin;
+
+    for (const Schema& schema : pluginSchemas) {
+      everyPlugin.push_back(&schema);
+    }
+
+    Schema game = parseSchema(gameSource, gameFileName, GameNamespace, everyPlugin);
 
     Schema merged;
     merged.fileName = game.fileName;
 
     for (std::size_t index = 0; index < plugins.size(); ++index) {
-      append(merged.types, pluginSchemas[index].types);
-      append(merged.events, pluginSchemas[index].events);
+      appendTypes(merged, pluginSchemas[index]);
       appendActions(merged.actions, pluginSchemas[index].actions);
       appendMachines(merged.machines, pluginSchemas[index].machines);
       merged.plugins.push_back({plugins[index].name, plugins[index].engine});
     }
 
-    append(merged.types, game.types);
-    append(merged.events, game.events);
+    appendTypes(merged, game);
     appendActions(merged.actions, game.actions);
     appendMachines(merged.machines, game.machines);
     checkStableIds(merged, &core::stableIdOf);

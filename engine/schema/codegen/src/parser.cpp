@@ -378,6 +378,7 @@ namespace oly::schema {
 
   Schema parseSchema(std::string_view source, std::string_view fileName, std::string_view namespaceName, std::span<const Schema* const> visible) {
     Schema schema = Parser(source, fileName).parse();
+    schema.namespaceName = std::string(namespaceName);
     validateSchema(schema);
     resolveSchema(schema, namespaceName, visible);
 

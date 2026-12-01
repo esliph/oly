@@ -59,12 +59,10 @@ namespace oly::schema {
         return nullptr;
       }
 
-      const Type* findVisible(std::string_view namespaceName, std::string_view name) const {
+      const Schema* findVisible(std::string_view namespaceName) const {
         for (const Schema* schema : visible_) {
-          const Type* found = findDataType(*schema, name);
-
-          if (found != nullptr && found->namespaceName == namespaceName) {
-            return found;
+          if (schema->namespaceName == namespaceName) {
+            return schema;
           }
         }
 
@@ -105,11 +103,7 @@ namespace oly::schema {
       }
 
       void resolveReference(const Type& owner, Field& field) const {
-        const Type* found = field.typeNamespace.empty() ? findOwn(owner, field) : findVisible(field.typeNamespace, field.typeName);
-
-        if (found == nullptr && !field.typeNamespace.empty()) {
-          fail(field.typeLocation, "field " + field.name + " in " + owner.name + " names namespace " + field.typeNamespace + ", which this file cannot see");
-        }
+        const Type* found = field.typeNamespace.empty() ? findOwn(owner, field) : findForeign(owner, field);
 
         field.kind = found->kind == TypeKind::Enum ? FieldKind::Enum : FieldKind::Struct;
         field.typeNamespace = found->namespaceName;
@@ -117,6 +111,22 @@ namespace oly::schema {
         if (found->kind == TypeKind::Enum) {
           field.scalar = found->storage;
         }
+      }
+
+      const Type* findForeign(const Type& owner, const Field& field) const {
+        const Schema* schema = findVisible(field.typeNamespace);
+
+        if (schema == nullptr) {
+          fail(field.typeLocation, "field " + field.name + " in " + owner.name + " names namespace " + field.typeNamespace + ", which this file cannot see");
+        }
+
+        const Type* found = findDataType(*schema, field.typeName);
+
+        if (found == nullptr) {
+          fail(field.typeLocation, field.typeNamespace + " has no struct or enum " + field.typeName);
+        }
+
+        return found;
       }
 
       const Type* findOwn(const Type& owner, const Field& field) const {
