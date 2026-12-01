@@ -3,6 +3,7 @@
 #
 #   inside.sh compare <dir-a> <dir-b> <commit-a> <commit-b> <results>
 #   inside.sh overhead <dir> <commit> <results>
+#   inside.sh single <dir> <commit> <scenario> <results>
 #
 # <dir-*> are checkouts of the two commits and <results> a folder, all relative to /app. The environment holds
 # ENXAME_REPETITIONS (default 10) and ENXAME_STEPS (empty: the frozen run length).
@@ -62,9 +63,19 @@ compare() {
   build "$dirB"
   binaryA="$(binaryOf "$dirA")"
   binaryB="$(binaryOf "$dirB")"
-  runs="$("$binaryA" --list)"
-  [ "$runs" = "$("$binaryB" --list)" ] || fail "the two commits list different runs"
   mkdir -p "$results/a" "$results/b"
+  listA="$warmUpFolder/runs-a.txt"
+  listB="$warmUpFolder/runs-b.txt"
+  "$binaryA" --list > "$listA"
+  "$binaryB" --list > "$listB"
+  # grep exits 1 when it selects nothing, which is a valid answer here.
+  runs="$(grep -Fx -f "$listB" "$listA" || true)"
+  [ -n "$runs" ] || fail "the two commits list no run in common"
+
+  {
+    grep -vFx -f "$listB" "$listA" || true
+    grep -vFx -f "$listA" "$listB" || true
+  } > "$results/one-side.txt"
 
   echo "$runs" | while read -r scenario size; do
     run "$binaryA" "$commitA" "$scenario" "$size" warmup "$warmUpFolder"
@@ -103,6 +114,31 @@ overhead() {
   summarize "$results" "timing off" "timing on"
 }
 
+single() {
+  dir="$1"
+  commit="$2"
+  scenarioName="$3"
+  results="/app/$4"
+  build "$dir"
+  binary="$(binaryOf "$dir")"
+  runs="$("$binary" --list | grep "^$scenarioName " || true)"
+  [ -n "$runs" ] || fail "the commit lists no run of $scenarioName"
+  mkdir -p "$results/a"
+
+  echo "$runs" | while read -r scenario size; do
+    run "$binary" "$commit" "$scenario" "$size" warmup "$warmUpFolder"
+    discardWarmUp "$scenario" "$size"
+    repetition=1
+
+    while [ "$repetition" -le "$repetitions" ]; do
+      run "$binary" "$commit" "$scenario" "$size" "$repetition" "$results/a"
+      repetition=$((repetition + 1))
+    done
+  done
+
+  python3 -I /app/games/enxame/compare/summarize.py "$results" --single --a-label "$scenarioName"
+}
+
 mode="${1:-}"
 [ "$#" -gt 0 ] && shift
 
@@ -115,7 +151,11 @@ case "$mode" in
     [ "$#" -eq 3 ] || fail "usage: inside.sh overhead <dir> <commit> <results>"
     overhead "$@"
     ;;
+  single)
+    [ "$#" -eq 4 ] || fail "usage: inside.sh single <dir> <commit> <scenario> <results>"
+    single "$@"
+    ;;
   *)
-    fail "usage: inside.sh compare|overhead ..."
+    fail "usage: inside.sh compare|overhead|single ..."
     ;;
 esac

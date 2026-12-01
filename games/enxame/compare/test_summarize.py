@@ -15,10 +15,14 @@ class SummarizeTest(unittest.TestCase):
         self.addCleanup(self.temporaryDirectory.cleanup)
         self.results = self.temporaryDirectory.name
 
-    def writeRun(self, side, scenario, size, repetition, p50, worldHash=None, stepsOverridden=False):
+    def writeRun(self, side, scenario, size, repetition, p50, worldHash=None, stepsOverridden=False, measures=None):
         directory = os.path.join(self.results, side)
         os.makedirs(directory, exist_ok=True)
-        measures = {} if worldHash is None else {"worldHash": worldHash}
+        measures = dict(measures or {})
+
+        if worldHash is not None:
+            measures["worldHash"] = worldHash
+
         run = {
             "commit": side,
             "scenario": scenario,
@@ -32,6 +36,10 @@ class SummarizeTest(unittest.TestCase):
 
         with open(os.path.join(directory, f"{scenario}-{size}-{repetition}.json"), "w", encoding="utf-8") as handle:
             json.dump(run, handle)
+
+    def readSummary(self):
+        with open(os.path.join(self.results, "summary.md"), encoding="utf-8") as handle:
+            return handle.read()
 
     def summarizeResults(self):
         return summarize.summarize(self.results, "A", "B")["S1-1000"]
@@ -79,8 +87,40 @@ class SummarizeTest(unittest.TestCase):
 
         summarize.summarize(self.results, "A", "B")
 
-        with open(os.path.join(self.results, "summary.md"), encoding="utf-8") as handle:
-            self.assertIn("--steps", handle.read())
+        self.assertIn("--steps", self.readSummary())
+
+    def testSingleReportsTheMedianOfEachMeasure(self):
+        for repetition, (size, nanoseconds) in enumerate(zip([10, 30, 20], [5, 1, 3]), start=1):
+            measures = {"horde": {"bytes": size, "saveNanoseconds": nanoseconds}}
+            self.writeRun("a", "S4", 1000, repetition, 100, measures=measures)
+
+        summarize.main([self.results, "--single"])
+
+        summary = self.readSummary()
+        self.assertIn("horde.bytes | 20", summary)
+        self.assertIn("horde.saveNanoseconds | 3", summary)
+        self.assertNotIn("ratio", summary)
+
+    def testCompareNamesRunsOneSideLacks(self):
+        self.writeRun("a", "S1", 1000, 1, 100)
+        self.writeRun("a", "S4", 1000, 1, 100)
+        self.writeRun("b", "S1", 1000, 1, 100)
+
+        summaries = summarize.summarize(self.results, "A", "B")
+
+        self.assertEqual(list(summaries), ["S1-1000"])
+        self.assertIn("## Listed by one commit only\n\n- S4-1000\n", self.readSummary())
+
+    def testCompareNamesRunsTheHarnessSkipped(self):
+        self.writeRun("a", "S1", 1000, 1, 100)
+        self.writeRun("b", "S1", 1000, 1, 100)
+
+        with open(os.path.join(self.results, "one-side.txt"), "w", encoding="utf-8") as handle:
+            handle.write("S4 1000\n")
+
+        summarize.summarize(self.results, "A", "B")
+
+        self.assertIn("## Listed by one commit only\n\n- S4-1000\n", self.readSummary())
 
 
 if __name__ == "__main__":

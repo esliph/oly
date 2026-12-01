@@ -1,8 +1,11 @@
 """Summarizes the runs of compare.sh: one JSON per scenario and size, and summary.md.
 
 Usage: summarize.py <results> [--a-label <text>] [--b-label <text>]
+       summarize.py <results> --single [--a-label <text>]
 
 <results> holds a/ and b/ with one run JSON per scenario, size and repetition, named <scenario>-<size>-<repetition>.json.
+With --single it holds a/ only and the summary gives the median of every measure. one-side.txt, when present, lists the
+runs ("<scenario> <size>") that only one of the compared binaries has.
 """
 
 import argparse
@@ -144,6 +147,33 @@ def spreadText(pairs):
     return f"{formatNumber(pairs['min'])} to {formatNumber(pairs['max'])} (IQR {formatNumber(pairs['iqr'])})"
 
 
+def runsOfOneSide(results, aRuns, bRuns):
+    keys = set(aRuns) ^ set(bRuns)
+    listing = os.path.join(results, "one-side.txt")
+
+    if os.path.isfile(listing):
+        with open(listing, encoding="utf-8") as handle:
+            keys.update("-".join(line.split()) for line in handle if line.strip())
+
+    return sorted(keys, key=keyOrder)
+
+
+def writeText(results, name, text):
+    with open(os.path.join(results, name), "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+
+
+def writeKey(results, key, summary):
+    writeText(results, f"{key}.json", json.dumps(summary, indent=2) + "\n")
+
+
+def overrideNote(sides):
+    if not any(run.get("stepsOverridden") for side in sides for run in side["runs"]):
+        return []
+
+    return ["", "The runs used `--steps`: a short check of the script, not the frozen length. These numbers are not a baseline."]
+
+
 def summaryRow(result):
     hashes = result.get("worldHashEqual")
     hashText = "-" if hashes is None else ("equal" if hashes else "DIFFERENT")
@@ -156,7 +186,7 @@ def summaryRow(result):
     )
 
 
-def writeSummary(results, summaries, aLabel, bLabel):
+def writeSummary(results, summaries, oneSide, aLabel, bLabel):
     lines = [
         f"# {bLabel} against {aLabel}",
         "",
@@ -166,13 +196,13 @@ def writeSummary(results, summaries, aLabel, bLabel):
         "|---|---|---|---|---|---|---|---|---|",
     ]
     lines += [summaryRow(summaries[key]) for key in sorted(summaries, key=keyOrder)]
-    overridden = any(run.get("stepsOverridden") for result in summaries.values() for side in ("a", "b") for run in result[side]["runs"])
 
-    if overridden:
-        lines += ["", "The runs used `--steps`: a short check of the script, not the frozen length. These numbers are not a baseline."]
+    if oneSide:
+        lines += ["", "## Listed by one commit only", ""]
+        lines += [f"- {key}" for key in oneSide]
 
-    with open(os.path.join(results, "summary.md"), "w", encoding="utf-8", newline="\n") as handle:
-        handle.write("\n".join(lines) + "\n")
+    lines += overrideNote([result[side] for result in summaries.values() for side in ("a", "b")])
+    writeText(results, "summary.md", "\n".join(lines) + "\n")
 
 
 def summarize(results, aLabel, bLabel):
@@ -182,12 +212,42 @@ def summarize(results, aLabel, bLabel):
 
     for key in sorted(set(aRuns) & set(bRuns), key=keyOrder):
         summaries[key] = summarizeKey(aRuns[key], bRuns[key], aLabel, bLabel)
+        writeKey(results, key, summaries[key])
 
-        with open(os.path.join(results, f"{key}.json"), "w", encoding="utf-8", newline="\n") as handle:
-            json.dump(summaries[key], handle, indent=2)
-            handle.write("\n")
+    writeSummary(results, summaries, runsOfOneSide(results, aRuns, bRuns), aLabel, bLabel)
 
-    writeSummary(results, summaries, aLabel, bLabel)
+    return summaries
+
+
+def singleSection(key, side):
+    lines = ["", f"## {key}", "", "| measure | median |", "|---|---|"]
+    lines += [f"| {name} | {value} |" for name, value in sorted(side["median"]["measures"].items())]
+
+    return lines
+
+
+def writeSingleSummary(results, summaries, label):
+    commit = next(iter(summaries.values()))["a"]["commit"]
+    lines = [f"# {label}: {commit}", "", "Each value is the median over repetitions."]
+
+    for key, summary in summaries.items():
+        lines += singleSection(key, summary["a"])
+
+    lines += overrideNote([summary["a"] for summary in summaries.values()])
+    writeText(results, "summary.md", "\n".join(lines) + "\n")
+
+
+def summarizeSingle(results, label):
+    runs = loadRuns(results, "a")
+    summaries = {}
+
+    for key in sorted(runs, key=keyOrder):
+        first = next(iter(runs[key].values()))
+        summaries[key] = {"scenario": first["scenario"], "size": first["size"], "a": sideSummary(runs[key], first["commit"], label)}
+        writeKey(results, key, summaries[key])
+
+    if summaries:
+        writeSingleSummary(results, summaries, label)
 
     return summaries
 
@@ -197,8 +257,13 @@ def main(arguments):
     parser.add_argument("results")
     parser.add_argument("--a-label", default="A")
     parser.add_argument("--b-label", default="B")
+    parser.add_argument("--single", action="store_true")
     options = parser.parse_args(arguments)
-    summaries = summarize(options.results, options.a_label, options.b_label)
+
+    if options.single:
+        summaries = summarizeSingle(options.results, options.a_label)
+    else:
+        summaries = summarize(options.results, options.a_label, options.b_label)
 
     if not summaries:
         print(f"summarize: no run found in {options.results}", file=sys.stderr)
