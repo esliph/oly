@@ -95,7 +95,7 @@ Each kind follows one convention:
 | sources | `src/*.cpp`, at least one | `src/*.cpp`, optional |
 | generated header, with `SCHEMA` | `oly/<name>/schema.generated.hpp`, with `--engine-plugin` | `<name>/schema.generated.hpp`, with `--plugin` |
 
-A plugin with no `plugin.hpp` has no install: the generated `setUpGame` neither includes nor installs it, and its schema still reaches the game.
+A plugin with no `plugin.hpp` has no install: the generated `setUpGame` neither includes nor installs it, and its schema still reaches the game. With `SCHEMA`, the `.oly` of each plugin in `PLUGINS` (and of their dependencies) reaches `oly-schema` too, with `--uses`, so the file may name their structs and enums.
 
 How to write a plugin: [Write a plugin](../how-to/write-a-plugin.md). The rules a plugin follows: [Boundary rules](contributor/boundary-rules.md).
 

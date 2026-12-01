@@ -34,6 +34,60 @@ function(oly_check_plugin_name name)
   endif()
 endfunction()
 
+# _oly_plugin_schema_dependencies(<outputVariable> <plugins...>): the plugins with a schema among `plugins` and their
+# transitive dependencies, dependencies first.
+function(_oly_plugin_schema_dependencies outputVariable)
+  oly_plugin_order(closure ${ARGN})
+  set(withSchema "")
+
+  foreach(plugin IN LISTS closure)
+    get_property(schemaFile GLOBAL PROPERTY OLY_PLUGIN_SCHEMA_${plugin})
+
+    if(schemaFile)
+      list(APPEND withSchema ${plugin})
+    endif()
+  endforeach()
+
+  set(${outputVariable} "${withSchema}" PARENT_SCOPE)
+endfunction()
+
+# oly_plugin_schema_arguments(<outputVariable> <outputSchemas> <plugins...>): the oly-schema arguments of plugins given in
+# install order: --engine-plugin or --plugin <p>=<file> for each plugin with a schema, then --uses <p>=<q,...> for each with
+# a schema-bearing transitive dependency. <outputSchemas> lists the files, for DEPENDS.
+function(oly_plugin_schema_arguments outputVariable outputSchemas)
+  set(pluginArguments "")
+  set(usesArguments "")
+  set(schemas "")
+
+  foreach(plugin IN LISTS ARGN)
+    get_property(schemaFile GLOBAL PROPERTY OLY_PLUGIN_SCHEMA_${plugin})
+
+    if(NOT schemaFile)
+      continue()
+    endif()
+
+    get_property(isEngine GLOBAL PROPERTY OLY_PLUGIN_ENGINE_${plugin})
+    get_property(directDependencies GLOBAL PROPERTY OLY_PLUGIN_DEPENDENCIES_${plugin})
+    _oly_plugin_schema_dependencies(used ${directDependencies})
+
+    if(isEngine)
+      list(APPEND pluginArguments --engine-plugin ${plugin}=${schemaFile})
+    else()
+      list(APPEND pluginArguments --plugin ${plugin}=${schemaFile})
+    endif()
+
+    list(APPEND schemas ${schemaFile})
+
+    if(used)
+      list(JOIN used "," usedList)
+      list(APPEND usesArguments --uses ${plugin}=${usedList})
+    endif()
+  endforeach()
+
+  set(${outputVariable} ${pluginArguments} ${usesArguments} PARENT_SCOPE)
+  set(${outputSchemas} ${schemas} PARENT_SCOPE)
+endfunction()
+
 # _oly_add_plugin_target(<isEngine> NAME <p> [SCHEMA <file.oly>] DEPENDS <modules...> [PLUGINS <plugins...>])
 # An engine plugin is target oly_<p> (alias oly::<p>), namespace oly::<p>, header include/oly/<p>/plugin.hpp and generated
 # oly/<p>/schema.generated.hpp, and has src/*.cpp. A public plugin is target <p>, namespace <p>, include/<p>/plugin.hpp and
@@ -95,12 +149,22 @@ function(_oly_add_plugin_target isEngine)
   if(PLUGIN_SCHEMA)
     cmake_path(ABSOLUTE_PATH PLUGIN_SCHEMA BASE_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} OUTPUT_VARIABLE schemaFile)
     oly_schema_tool(schemaTool schemaToolDependency)
+    oly_plugin_order(dependencies ${PLUGIN_PLUGINS})
+    oly_plugin_schema_arguments(dependencyArguments dependencySchemas ${dependencies})
+    _oly_plugin_schema_dependencies(usedPlugins ${PLUGIN_PLUGINS})
+    set(usesArguments "")
+
+    if(usedPlugins)
+      list(JOIN usedPlugins "," usedList)
+      set(usesArguments --uses ${name}=${usedList})
+    endif()
+
     set(generatedRoot ${CMAKE_CURRENT_BINARY_DIR}/${target}_generated)
     set(generatedHeader ${generatedRoot}/${headerDirectory}/schema.generated.hpp)
     add_custom_command(
       OUTPUT ${generatedHeader}
-      COMMAND ${schemaTool} ${schemaFlag} ${name}=${schemaFile} --emit cpp-plugin=${generatedRoot}/${headerDirectory}
-      DEPENDS ${schemaFile} ${schemaToolDependency}
+      COMMAND ${schemaTool} ${dependencyArguments} ${schemaFlag} ${name}=${schemaFile} ${usesArguments} --emit cpp-plugin=${generatedRoot}/${headerDirectory}
+      DEPENDS ${schemaFile} ${dependencySchemas} ${schemaToolDependency}
       COMMENT "Generating the C++ schema of plugin ${name}"
       VERBATIM)
     if(pluginSources)

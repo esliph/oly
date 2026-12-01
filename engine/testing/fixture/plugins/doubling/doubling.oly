@@ -1,1 +1,3 @@
 component Doubled { value: u32 }
+
+component Ledger { tallies: [counting::Tally; 2] }

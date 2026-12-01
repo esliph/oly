@@ -20,6 +20,7 @@ if(OLY_BUILD_TESTS)
   set(pluginOrderCases
     "independent_keep_list_order|order=\\[a,b\\]"
     "dependency_first|order=\\[a,b\\]"
+    "schema_arguments|order=\\[--plugin,a=a\\.oly,--engine-plugin,c=c\\.oly,--uses,c=a\\]"
     "dependency_listed_after|order=\\[a,b\\]"
     "transitive|order=\\[a,b,c\\]"
     "shared_dependency_once|order=\\[a,b,c\\]"

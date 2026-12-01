@@ -103,3 +103,16 @@ TEST_CASE("the Engine times a plugin's systems like the game's") {
   CHECK(timings[1].name == "writeDoubles");
   CHECK(timings[1].ran);
 }
+
+TEST_CASE("a plugin's component holds an array of a dependency's struct, laid out as in oly-schema") {
+  static_assert(sizeof(oly::doubling::Ledger) == 24 && alignof(oly::doubling::Ledger) == 4);
+
+  oly::ecs::World world;
+  const oly::ecs::Entity holder = world.spawn(oly::doubling::Ledger{{oly::counting::Tally{3, oly::ecs::NullEntity}, oly::counting::Tally{4, oly::ecs::NullEntity}}});
+
+  const oly::doubling::Ledger& ledger = world.get<oly::doubling::Ledger>(holder);
+
+  CHECK(ledger.tallies[1].hits == 4);
+  std::string why;
+  CHECK_MESSAGE(oly::ecs::checkInvariants(world, &why), why);
+}

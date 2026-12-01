@@ -3,3 +3,5 @@ component Counter { value: u32 }
 event Counted { value: u32 }
 
 action poke: button
+
+struct Tally { hits: u32, last: entity }
