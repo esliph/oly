@@ -45,8 +45,8 @@ function(oly_add_test)
   cmake_parse_arguments(TEST "" "MODULE;NAME" "SOURCES;SUPPORT" ${ARGN})
   set(target ${TEST_MODULE}_${TEST_NAME})
 
-  add_executable(${target} ${TEST_SOURCES} ${PROJECT_SOURCE_DIR}/engine/runtime/core/tests/support/doctest_main.cpp)
-  target_link_libraries(${target} PRIVATE oly::${TEST_MODULE} doctest::doctest)
+  add_executable(${target} ${TEST_SOURCES})
+  target_link_libraries(${target} PRIVATE oly::${TEST_MODULE} oly_doctest_main)
 
   target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support)
 

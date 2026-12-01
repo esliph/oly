@@ -8,6 +8,12 @@ if(OLY_BUILD_TESTS)
     GIT_TAG v2.4.11
     SYSTEM)
   FetchContent_MakeAvailable(doctest)
+
+  # The doctest implementation is costly to compile: build it once, not in every test executable.
+  add_library(oly_doctest_main STATIC ${PROJECT_SOURCE_DIR}/engine/runtime/core/tests/support/doctest_main.cpp)
+  target_link_libraries(oly_doctest_main PUBLIC doctest::doctest)
+  oly_warnings(oly_doctest_main)
+  oly_wasm_exceptions(oly_doctest_main)
 endif()
 
 if(OLY_BUILD_BENCH)
