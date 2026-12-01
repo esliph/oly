@@ -26,6 +26,7 @@ The same verb stands for the same concept in C++, in the C API and in TS.
 | implied component: added with the component that implies it, removed with its last implier | `World::imply<T, Implied>()` | — | — |
 | resource: one object per type owned by the `World` | `World::insertResource<T>`, `resource<T>`, `tryResource<T>` | — | — |
 | declare component / tag (order = ComponentId) | the generated `struct Name { ... }` / `struct Name {}` | (schema types, when the `OlyEngine` is created) | `component Name { ... }` / `tag Name` in the `.oly` schema |
+| declare struct / enum / resource (the layout follows natural alignment; a resource is a `World` resource) | the generated `struct Name { ... }` / `enum class Name : uint8_t { ... }`, one per declaration | the reflection table (`olyReflection*`) | `struct Name { ... }` / `enum Name { a, b }` / `resource Name { ... }` in the `.oly` schema |
 | declare event (order = dispatch order) | `Engine::declareEvent<T>(name)` | (schema events, when the `OlyEngine` is created) | `event Name { ... }` in the `.oly` schema |
 | emit event | `Engine::emit`, `Events<T>::emit`, `HandlerContext::emit` | `olyEngineEmit` | `context.emit` |
 | declare action | `ActionMap::declareButton/declareAxis2d/declarePointer` | (schema actions, when the `OlyEngine` is created) | `action name: kind` in the `.oly` schema |
