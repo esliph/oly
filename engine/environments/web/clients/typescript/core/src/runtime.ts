@@ -1,6 +1,8 @@
 import { Bridge } from "./bridge.js";
 import { Engine, invokeScript, type EngineConfig } from "./engine.js";
 import { ContractError, SchemaMismatchError } from "./errors.js";
+import { scalarSize } from "./layout.js";
+import { findDescriptor, firstDifference, type ExpectedDescriptor } from "./load_check.js";
 import type { OlyModule, OlyModuleFactory } from "./module.js";
 import type { ActionKind, ActionType, EventType, Machine, Namespace, SchemaType, State } from "./schema.js";
 import { World } from "./world.js";
@@ -19,6 +21,25 @@ let runtimeInternals!: RuntimeInternals;
 
 const Unresolved = 0xffffffff;
 const actionKindCodes: readonly ActionKind[] = ["button", "axis2d", "pointer"];
+
+// Compares an imported type with the module's descriptor of it and reports the first difference, with the `label` of its kind.
+function checkDescribed(module: OlyModule, problems: string[], label: string, name: string, stableId: bigint, expected: ExpectedDescriptor, mustExist: boolean): void {
+  const index = findDescriptor(module, stableId);
+
+  if (index === null) {
+    if (mustExist) {
+      problems.push(`${label}=${name}: the module declares no such ${label}`);
+    }
+
+    return;
+  }
+
+  const difference = firstDifference(module, index, expected, true);
+
+  if (difference !== null) {
+    problems.push(`${label}=${name}: ${difference}`);
+  }
+}
 
 // The ids a loaded module gave to the declarations of the namespaces a client imported.
 export interface Resolved {
@@ -65,6 +86,8 @@ function resolveNamespaces(module: OlyModule, namespaces: readonly Namespace[]):
 
       if (size !== expectedSize || alignment !== expectedAlignment) {
         problems.push(`type=${type.name}: size ${size} and alignment ${alignment} in WASM, size ${expectedSize} and alignment ${expectedAlignment} in TS`);
+      } else {
+        checkDescribed(module, problems, "type", type.name, type.stableId, { kind: type.kind === "tag" ? "tag" : "type", size: expectedSize, alignment: expectedAlignment, layout: type.kind === "component" ? type.layout : null, valueNames: null }, false);
       }
 
       valueCapacity = Math.max(valueCapacity, expectedSize);
@@ -85,6 +108,8 @@ function resolveNamespaces(module: OlyModule, namespaces: readonly Namespace[]):
 
       if (size !== event.layout.size || alignment !== event.layout.alignment) {
         problems.push(`event=${event.name}: size ${size} and alignment ${alignment} in WASM, size ${event.layout.size} and alignment ${event.layout.alignment} in TS`);
+      } else {
+        checkDescribed(module, problems, "event", event.name, event.stableId, { kind: "event", size: event.layout.size, alignment: event.layout.alignment, layout: event.layout, valueNames: null }, false);
       }
 
       valueCapacity = Math.max(valueCapacity, event.layout.size);
@@ -141,6 +166,22 @@ function resolveNamespaces(module: OlyModule, namespaces: readonly Namespace[]):
       if (machineId !== machineIds.get(state.machine) || index !== state.index) {
         problems.push(`state=${state.name}: index ${index} of machine id ${machineId} in WASM, index ${state.index} of machine ${state.machine.name} in TS`);
       }
+    }
+  }
+
+  for (const namespace of namespaces) {
+    for (const struct of namespace.structs) {
+      checkDescribed(module, problems, "struct", struct.name, struct.stableId, { kind: "struct", size: struct.layout.size, alignment: struct.layout.alignment, layout: struct.layout, valueNames: null }, true);
+    }
+
+    for (const enumeration of namespace.enums) {
+      const size = scalarSize(enumeration.storage);
+
+      checkDescribed(module, problems, "enum", enumeration.name, enumeration.stableId, { kind: "enum", size, alignment: size, layout: null, valueNames: enumeration.valueNames }, true);
+    }
+
+    for (const resource of namespace.resources) {
+      checkDescribed(module, problems, "resource", resource.name, resource.stableId, { kind: "resource", size: resource.layout.size, alignment: resource.layout.alignment, layout: resource.layout, valueNames: null }, true);
     }
   }
 

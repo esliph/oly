@@ -19,6 +19,18 @@ export interface OlyModule {
   _olySchemaEventSize(eventIndex: number): number;
   _olySchemaEventAlignment(eventIndex: number): number;
   _olyActionKind(action: number): number;
+  // The reflection table: an index is what _olyReflectionFind returned, or below _olyReflectionCount(). A name is a pointer to a NUL-terminated string.
+  _olyReflectionCount(): number;
+  _olyReflectionFind(stableIdLow: number, stableIdHigh: number): number;
+  _olyReflectionName(index: number): number;
+  _olyReflectionKind(index: number): number;
+  _olyReflectionSize(index: number): number;
+  _olyReflectionAlignment(index: number): number;
+  _olyReflectionFieldCount(index: number): number;
+  _olyReflectionFieldName(index: number, field: number): number;
+  _olyReflectionField(index: number, field: number, out: number): void;
+  _olyReflectionEnumValueCount(index: number): number;
+  _olyReflectionEnumValueName(index: number, value: number): number;
   _olyEntitySpawn(world: number, out: number): void;
   _olyEntityDestroy(world: number, index: number, generation: number): void;
   _olyEntityIsAlive(world: number, index: number, generation: number): number;

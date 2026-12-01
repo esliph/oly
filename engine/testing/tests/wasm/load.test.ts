@@ -9,7 +9,10 @@ import extraActionNamespace from "../../fixture/schemas/extra_action/game.genera
 import extraEventNamespace from "../../fixture/schemas/extra_event/game.generated.js";
 import fireAxis2dNamespace from "../../fixture/schemas/fire_axis2d/game.generated.js";
 import ghostNamespace, { Ghost } from "../../fixture/schemas/ghost/game.generated.js";
+import movedFieldNamespace from "../../fixture/schemas/moved_field/game.generated.js";
 import positionF64Namespace from "../../fixture/schemas/position_f64/game.generated.js";
+import renamedFieldNamespace from "../../fixture/schemas/renamed_field/game.generated.js";
+import reorderedEnumNamespace from "../../fixture/schemas/reordered_enum/game.generated.js";
 import widerPingNamespace from "../../fixture/schemas/wider_ping/game.generated.js";
 import game from "../../fixture/schema/game.generated.js";
 import { Counter, Doubled, Position, fixtureFactory, loadFixture, namespaces } from "./fixture.js";
@@ -112,4 +115,34 @@ test("an action of another kind is named", async () => {
     loadRuntime(fixtureFactory(), [fireAxis2dNamespace]),
     (error: unknown) => error instanceof SchemaMismatchError && /action=game::fire/.test(error.message) && /kind button in WASM, kind axis2d in TS/.test(error.message),
   );
+});
+
+test("a field renamed at the same size is named with both fields", async () => {
+  await assert.rejects(
+    loadRuntime(fixtureFactory(), [renamedFieldNamespace]),
+    (error: unknown) => error instanceof SchemaMismatchError && /type=game::Position: field 1: y f32 at 4 in WASM, z f32 at 4 in TS/.test(error.message),
+  );
+});
+
+test("an enum whose values are reordered is named with both lists", async () => {
+  await assert.rejects(
+    loadRuntime(fixtureFactory(), [reorderedEnumNamespace]),
+    (error: unknown) => error instanceof SchemaMismatchError && /enum=game::Recipe: values gear, circuit, motor in WASM, circuit, gear, motor in TS/.test(error.message),
+  );
+});
+
+test("two fields swapped at the same size are named", async () => {
+  await assert.rejects(
+    loadRuntime(fixtureFactory(), [movedFieldNamespace]),
+    (error: unknown) => error instanceof SchemaMismatchError && /type=game::Wallet: field 0: coins u64 at 0 in WASM, debt i64 at 0 in TS/.test(error.message),
+  );
+});
+
+test("the fixture's structs, enums and resources load with the module", async () => {
+  const runtime = await loadRuntime(fixtureFactory(), [game]);
+
+  assert.ok(game.structs.some((struct) => struct.name === "game::ItemStack"));
+  assert.ok(game.enums.some((enumeration) => enumeration.name === "game::Recipe"));
+  assert.ok(game.resources.some((resource) => resource.name === "game::Bank"));
+  assert.ok(runtime);
 });

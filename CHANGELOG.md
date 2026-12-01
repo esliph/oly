@@ -6,6 +6,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 
 ### Breaking
 
+- `loadRuntime` compares each imported type field by field (name, type, offset, array length) and an enum's values in order, and rejects with `SchemaMismatchError` a module whose field differs at the same size, which it used to load ([Schema in TypeScript](docs/reference/typescript/schema.md)).
 - `Fields`, `FieldLayout` and `ValueOf` describe struct, enum and array fields: `FieldLayout.type` becomes `FieldLayout.spec` (a `FieldSpec`), and code that read `layout.fields[i].type` as a `ScalarType` checks `typeof spec === "string"` first ([Schema in TypeScript](docs/reference/typescript/schema.md)).
 - A hand-written schema registry also defines `oly::app::reflectionTable()`, which the C API reads; return `{}` for a registry with no reflected type ([C API](docs/reference/c-api.md#reflection)).
 - `SystemContext`, the `userData` of a system, `OrderBand`, the `Phase` enum and `addSystem(Phase, name, function, userData, band)` are removed. A system declares its access through its parameters and is registered with `addSystem<&f>(phase, name)`.

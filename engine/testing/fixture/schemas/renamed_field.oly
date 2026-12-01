@@ -1,0 +1,1 @@
+component Position { x: f32, z: f32 }

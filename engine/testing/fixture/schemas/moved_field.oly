@@ -1,0 +1,2 @@
+struct Pair { small: u8, large: u32 }
+component Wallet { debt: i64, coins: u64, pair: Pair, crew: [entity; 2] }
