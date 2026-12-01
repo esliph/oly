@@ -124,6 +124,6 @@ TEST_CASE("the propagation phase runs after Update and before UpdateAfter") {
 
   fixture.start();
 
-  CHECK(phaseNames(fixture.engine.flushTimings()) == std::vector<std::string>{"oly::app::UpdateBefore", "oly::app::Update", "oly::essentials3d::Propagation", "oly::app::UpdateAfter", "oly::app::Render"});
+  CHECK(phaseNames(fixture.engine.flushTimings()) == std::vector<std::string>{"oly::app::RebuildDerived", "oly::app::UpdateBefore", "oly::app::Update", "oly::essentials3d::Propagation", "oly::app::UpdateAfter", "oly::app::Render"});
   CHECK_INVARIANTS(fixture.world);
 }

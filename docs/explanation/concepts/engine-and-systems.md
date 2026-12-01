@@ -38,12 +38,13 @@ TypeScript: [The loop](../../reference/typescript/engine-and-systems.md#the-loop
 | `Update` | movement, AI, shooting, most gameplay |
 | `UpdateAfter` | collision and physics, after everything moved |
 | `Render` | drawing; runs once per frame, not per step |
+| `RebuildDerived` | building what the true state implies (an index, a cache); runs once, on the first frame, before anything else |
 
 Systems in a phase run in the order their **constraints** give, and in name order where none applies. Systems written in different languages mix in one phase, and a script system is exclusive, so it is ordered against every other system of its phase.
 
 ### Order by constraints
 
-A phase is a group that ends with one flush of the deferred changes, and a schedule says when it runs: `FixedStep` in each step, `Frame` once per frame. A plugin declares its own phase (`addPhase<Physics>(FixedStep{}).after<Update>().before<UpdateAfter>()`), and the engine puts it between the two. Systems join a **set** (`inSet<Spatial>()`) and say what they run before or after: a set, a function (every registration of it) or one system by name.
+A phase is a group that ends with one flush of the deferred changes, and a schedule says when it runs: `FixedStep` in each step, `Frame` once per frame, `Rebuild` once, on the first frame. A plugin declares its own phase (`addPhase<Physics>(FixedStep{}).after<Update>().before<UpdateAfter>()`), and the engine puts it between the two. Systems join a **set** (`inSet<Spatial>()`) and say what they run before or after: a set, a function (every registration of it) or one system by name.
 
 Registration closes at the first `frame`, and the engine builds the order then. The rule is: constraints first, then **name order**. The result never depends on registration order or on the order the plugins were installed, so adding a plugin does not move unrelated systems. A cycle, two phases with no order between them, and a system that needs a missing resource stop the first `frame` with every problem listed ([Errors](../../reference/errors.md#c)).
 

@@ -54,6 +54,7 @@ namespace oly::app::detail {
   struct SchedulePlan {
     std::vector<uint32_t> fixedStepPhases; // indices into ScheduleInput::phases, in run order
     std::vector<uint32_t> framePhases;
+    std::vector<uint32_t> rebuildPhases;
     std::vector<std::vector<SystemId>> systemsByPhase; // [phase index], dispatch order
     std::vector<std::string> errors; // without the "frame: " prefix
   };

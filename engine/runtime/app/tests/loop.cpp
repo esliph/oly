@@ -5,10 +5,14 @@
 
 #include "components.hpp"
 #include "log.hpp"
+#include "machines.hpp"
 #include "oly/app/engine.hpp"
+#include "oly/app/state_context.hpp"
 
 using oly::app::Engine;
 using oly::app::EngineConfig;
+using oly::app::Rebuild;
+using oly::app::RebuildDerived;
 using oly::app::Render;
 using oly::app::Res;
 using oly::app::StepInfo;
@@ -128,6 +132,59 @@ TEST_CASE("time is the start of the step and fixedDeltaTime comes from fixedHz")
   CHECK(log.times[2] == doctest::Approx(0.04));
   CHECK(fixedDelta.value == 0.02f);
   CHECK(engine.time() == doctest::Approx(0.06));
+  CHECK_INVARIANTS(world);
+}
+
+namespace {
+  void recordEnter(oly::app::StateContext& context) {
+    static_cast<Log*>(context.userData())->calls.push_back("enter");
+  }
+}
+
+TEST_CASE("a rebuild system runs once, on the first frame, before any step and before the root machines start") {
+  oly::ecs::World world;
+  Engine engine(world);
+  Log& log = world.insertResource(Log());
+  engine.declareMachine(machines::game);
+  engine.onEnter(machines::menu, "game.menu", recordEnter, &log);
+  engine.addSystem<&recordName>(RebuildDerived{}, "rebuild");
+  engine.addSystem<&recordName>(Update{}, "update");
+
+  engine.frame(0.0);
+  engine.frame(1.0 / 60);
+  engine.frame(2.0 / 60);
+
+  CHECK(log.calls == std::vector<std::string>{"rebuild", "enter", "update", "update"});
+  CHECK_INVARIANTS(world);
+}
+
+TEST_CASE("a rebuild system runs on a hidden first frame") {
+  oly::ecs::World world;
+  Engine engine(world);
+  Log& log = world.insertResource(Log());
+  engine.declareMachine(machines::game);
+  engine.onEnter(machines::menu, "game.menu", recordEnter, &log);
+  engine.addSystem<&recordName>(RebuildDerived{}, "rebuild");
+  engine.setHidden(true);
+
+  engine.frame(0.0);
+
+  CHECK(log.calls == std::vector<std::string>{"rebuild", "enter"});
+  CHECK_INVARIANTS(world);
+}
+
+TEST_CASE("a phase of the rebuild schedule runs after RebuildDerived when it is ordered so") {
+  struct Late {};
+  oly::ecs::World world;
+  Engine engine(world);
+  Log& log = world.insertResource(Log());
+  engine.addPhase<Late>(Rebuild{}).after<RebuildDerived>();
+  engine.addSystem<&recordName>(Late{}, "late");
+  engine.addSystem<&recordName>(RebuildDerived{}, "derived");
+
+  engine.frame(0.0);
+
+  CHECK(log.calls == std::vector<std::string>{"derived", "late"});
   CHECK_INVARIANTS(world);
 }
 

@@ -513,7 +513,7 @@ TEST_CASE("phase order does not depend on which plugin declares first") {
   second.frame(0.0);
 
   const std::vector<std::string> expected = phaseNames(first.flushTimings());
-  CHECK(expected.size() == 6);
+  CHECK(expected.size() == 7);
   CHECK(phaseNames(second.flushTimings()) == expected);
   CHECK_INVARIANTS(firstWorld);
   CHECK_INVARIANTS(secondWorld);

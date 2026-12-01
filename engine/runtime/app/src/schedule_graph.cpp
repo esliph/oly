@@ -215,7 +215,16 @@ namespace oly::app::detail {
     }
 
     std::string scheduleLabel(ScheduleKind schedule) {
-      return schedule == ScheduleKind::FixedStep ? "the fixed step" : "the frame";
+      switch (schedule) {
+        case ScheduleKind::FixedStep:
+          return "the fixed step";
+        case ScheduleKind::Frame:
+          return "the frame";
+        case ScheduleKind::Rebuild:
+          return "the rebuild";
+      }
+
+      return {};
     }
 
     // Orders the phases of one schedule; returns their indices into input.phases in run order.
@@ -380,11 +389,12 @@ namespace oly::app::detail {
 
     plan.fixedStepPhases = orderPhases(input, ScheduleKind::FixedStep, phaseEdges, errors);
     plan.framePhases = orderPhases(input, ScheduleKind::Frame, phaseEdges, errors);
+    plan.rebuildPhases = orderPhases(input, ScheduleKind::Rebuild, phaseEdges, errors);
 
     std::vector<uint32_t> position(input.phases.size(), Missing);
     uint32_t next = 0;
 
-    for (const auto* phases : {&plan.fixedStepPhases, &plan.framePhases}) {
+    for (const auto* phases : {&plan.rebuildPhases, &plan.fixedStepPhases, &plan.framePhases}) {
       for (const uint32_t phase : *phases) {
         position[phase] = next++;
       }

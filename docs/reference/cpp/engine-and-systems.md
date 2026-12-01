@@ -161,13 +161,15 @@ A **phase** is a group of systems that runs together and ends with one flush of 
 ```cpp
 struct FixedStep {};
 struct Frame {};
-struct UpdateBefore {};  // FixedStep, id 0
-struct Update {};        // FixedStep, id 1
-struct UpdateAfter {};   // FixedStep, id 2
-struct Render {};        // Frame, id 3
+struct Rebuild {};
+struct UpdateBefore {};    // FixedStep, id 0
+struct Update {};          // FixedStep, id 1
+struct UpdateAfter {};     // FixedStep, id 2
+struct Render {};          // Frame, id 3
+struct RebuildDerived {};  // Rebuild, id 4
 ```
 
-`UpdateBefore` runs before `Update`, and `Update` before `UpdateAfter`. A phase id is its declaration order, built-ins first.
+`UpdateBefore` runs before `Update`, and `Update` before `UpdateAfter`. A phase id is its declaration order, built-ins first. The `Rebuild` schedule runs once, in the first `frame` call, after `closeRegistration` and before the root machines start, whether or not the `Engine` is hidden, then flushes like any phase; `engine.addSystem<&rebuildIndex>(oly::app::RebuildDerived{}, "rebuildIndex")` registers a system there. `whilePaused` is a contract error on a rebuild system (`OLY_ASSERT`: `setWhilePaused: rebuild system "<name>" cannot be whilePaused`).
 
 ```cpp
 engine.addPhase<Physics>(oly::app::FixedStep{}).after<oly::app::Update>().before<oly::app::UpdateAfter>();

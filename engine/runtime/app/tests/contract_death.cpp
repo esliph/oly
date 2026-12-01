@@ -107,6 +107,14 @@ namespace {
     engine.setWhilePaused(system.id(), true);
   }
 
+  void whilePausedRebuildSystem() {
+    oly::ecs::World world;
+    Engine engine(world);
+    const auto system = engine.addSystem<&idle>(oly::app::RebuildDerived{}, "rebuilding");
+
+    engine.setWhilePaused(system.id(), true);
+  }
+
   void whilePausedBeforeFramePhase() {
     oly::ecs::World world;
     Engine engine(world);
@@ -696,6 +704,7 @@ int main(int argumentCount, char** arguments) {
     {"set_timing_enabled_during_frame", setTimingEnabledDuringFrame, {"setTimingEnabled", "during frame"}},
     {"while_paused_frame_system", whilePausedFrameSystem, {"setWhilePaused", "cannot be whilePaused"}},
     {"while_paused_before_frame_phase", whilePausedBeforeFramePhase, {"frame: system \"overlay\"", "DeathOverlay", "of the frame cannot be whilePaused"}},
+    {"while_paused_rebuild_system", whilePausedRebuildSystem, {"setWhilePaused", "rebuild system \"rebuilding\"", "cannot be whilePaused"}},
     {"system_cycle", systemCycle, {"frame: cycle of system constraints", "a", "b"}},
     {"phase_cycle", phaseCycle, {"frame: cycle of phase constraints"}},
     {"unordered_phases", unorderedPhases, {"frame: ", "have no order between them"}},

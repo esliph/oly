@@ -95,6 +95,7 @@ namespace oly::app {
     bool registrationClosed_ = false; // set by the first frame call, which builds the schedule below
     std::vector<uint32_t> fixedStepPhases_; // run order
     std::vector<uint32_t> framePhases_;
+    std::vector<uint32_t> rebuildPhases_;
     std::vector<std::vector<SystemId>> dispatch_; // [PhaseId], dispatch order
     ecs::CommandBuffer commands_;
 
@@ -203,17 +204,20 @@ namespace oly::app {
     }
 
     // In the fixed-step phases, a whilePaused system runs only in paused steps and the others only in unpaused ones.
-    // A frame system does not accept whilePaused (OLY_ASSERT).
+    // A frame or rebuild system does not accept whilePaused (OLY_ASSERT).
     void setWhilePaused(SystemId system, bool whilePaused);
 
-    // Built in: UpdateBefore -> Update -> UpdateAfter in the fixed step, Render in the frame. Registration closes on the first
+    // Built in: UpdateBefore -> Update -> UpdateAfter in the fixed step, Render in the frame, RebuildDerived in the rebuild,
+    // which runs once, in the first frame call, before the root machines start. Registration closes on the first
     // frame call: a later addSystem, addPhase, set, phase or constraint is a contract error (OLY_ASSERT), and the schedule is
     // built then (order and conflicts are checked, every parameter is resolved once).
     template <class P, class Schedule>
     PhaseBuilder addPhase(Schedule) {
-      static_assert(std::is_same_v<Schedule, FixedStep> || std::is_same_v<Schedule, Frame>, "addPhase: the schedule is FixedStep or Frame");
+      static_assert(std::is_same_v<Schedule, FixedStep> || std::is_same_v<Schedule, Frame> || std::is_same_v<Schedule, Rebuild>, "addPhase: the schedule is FixedStep, Frame or Rebuild");
+      constexpr ScheduleKind kind = std::is_same_v<Schedule, FixedStep> ? ScheduleKind::FixedStep : std::is_same_v<Schedule, Frame> ? ScheduleKind::Frame :
+                                                                                                                                      ScheduleKind::Rebuild;
 
-      return declarePhase(scheduleKey<P>(), std::is_same_v<Schedule, FixedStep> ? ScheduleKind::FixedStep : ScheduleKind::Frame);
+      return declarePhase(scheduleKey<P>(), kind);
     }
     // Constraints on a phase declared now or later by a plugin.
     template <class P>
@@ -371,7 +375,7 @@ namespace oly::app {
     bool timingEnabled() const noexcept {
       return timingEnabled_;
     }
-    // One entry per registered system, in dispatch order (the fixed-step phases, then the frame phases), each with ran false
+    // One entry per registered system, in dispatch order (the rebuild, fixed-step and frame phases), each with ran false
     // and 0 ns until its phase runs. Each runPhase overwrites the entries of its phase, so after a frame the fixed-step entries
     // hold the last fixed step and the frame entries the last frame; a frame with no fixed step keeps the last step's.
     // Empty while timing is off and until registration closes. The span, and the names in it, stay valid until the next
@@ -394,6 +398,7 @@ namespace oly::app {
     void recoverFromInterruptedFrame();
     void runFixedStep();
     void runPhase(uint32_t phase);
+    void runRebuild();
     template <bool Timed>
     void runSystems(uint32_t phase);
     void runSystem(SystemEntry& entry, const StepInfo& step);

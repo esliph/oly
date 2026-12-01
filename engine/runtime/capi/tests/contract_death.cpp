@@ -93,7 +93,7 @@ namespace {
   void enginePhaseOutOfRange() {
     OlyEngine* engine = olyEngineCreate(60.0, 5, 16);
 
-    olyEngineAddScriptSystem(engine, 4, "x");
+    olyEngineAddScriptSystem(engine, 5, "x");
   }
 
   void engineEmitOutOfRange() {

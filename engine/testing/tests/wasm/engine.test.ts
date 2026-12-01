@@ -60,6 +60,22 @@ test("script systems of a phase run in declaration order", () => {
   });
 });
 
+test("a RebuildDerived system runs once, on the first frame", () => {
+  withEngine((engine) => {
+    let rebuilds = 0;
+    engine.addSystem(Phase.RebuildDerived, "rebuild", () => {
+      ++rebuilds;
+    });
+
+    const step = stepper(engine);
+    step();
+    step();
+    step();
+
+    assert.equal(rebuilds, 1);
+  });
+});
+
 test("registration.after orders a script system after a native one", () => {
   withEngine((engine) => {
     const entity = engine.world.spawn([Trace], { "game::Trace": { value: 0 } });

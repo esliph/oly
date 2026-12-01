@@ -120,7 +120,7 @@ TEST_CASE("a system skipped by the pause or by its states has ran false and 0 ns
   CHECK_INVARIANTS(fixture.world);
 }
 
-TEST_CASE("each gameplay phase and Render has its flush entry, in phase order") {
+TEST_CASE("each gameplay phase, Render and RebuildDerived has its flush entry, in run order") {
   Fixture fixture;
   fixture.engine.setTimingEnabled(true);
   fixture.engine.frame(0.0);
@@ -128,11 +128,12 @@ TEST_CASE("each gameplay phase and Render has its flush entry, in phase order") 
   fixture.step();
 
   const std::span<const FlushTiming> flushes = fixture.engine.flushTimings();
-  REQUIRE(flushes.size() == 4);
-  CHECK(flushes[0].phase == fixture.engine.phaseId<oly::app::UpdateBefore>());
-  CHECK(flushes[1].phase == fixture.engine.phaseId<oly::app::Update>());
-  CHECK(flushes[2].phase == fixture.engine.phaseId<oly::app::UpdateAfter>());
-  CHECK(flushes[3].phase == fixture.engine.phaseId<oly::app::Render>());
+  REQUIRE(flushes.size() == 5);
+  CHECK(flushes[0].phase == fixture.engine.phaseId<oly::app::RebuildDerived>());
+  CHECK(flushes[1].phase == fixture.engine.phaseId<oly::app::UpdateBefore>());
+  CHECK(flushes[2].phase == fixture.engine.phaseId<oly::app::Update>());
+  CHECK(flushes[3].phase == fixture.engine.phaseId<oly::app::UpdateAfter>());
+  CHECK(flushes[4].phase == fixture.engine.phaseId<oly::app::Render>());
   CHECK_INVARIANTS(fixture.world);
 }
 

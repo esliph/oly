@@ -66,6 +66,7 @@ A game from phase 0 moves in this order:
   7. A native host game whose `Game` kept `this` in `userData` inserts that state as a resource in `onStart`.
 - `oly build`, `oly test` and `oly run` accept `--release`, a `Release` build in `build/cmake-release` for measuring ([The `oly` command](docs/reference/cli.md#oly-build-oly-test-and-oly-run)). A game keeps working without it.
 - C++: a resource declared in an `.oly` has a stable id. `resourceInfo(id)`, `findResourceId(stableId)` and `World::insertedResources()` are new ([Resources](docs/reference/cpp/world-and-entities.md#resources)). A game keeps working without it.
+- A game keeps working without the rebuild phase. `engine.addSystem<&f>(oly::app::RebuildDerived{}, "name")`, `olyEngineAddNativeSystem` and `olyEngineAddScriptSystem` with phase `4`, and `engine.addSystem(Phase.RebuildDerived, name, f)` register a system that runs once, in the first `frame` call, before the root machines start; `addPhase<P>(oly::app::Rebuild{})` declares another phase of that schedule. `Engine::systemTimings()` and `flushTimings()` list the rebuild phase first, and `olyEngineAddNativeSystem` accepts phase `4` where it used to refuse it ([Engine and systems](docs/reference/cpp/engine-and-systems.md#phases-sets-and-constraints)).
 
 ## 0.2.0
 

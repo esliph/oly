@@ -14,8 +14,9 @@ The same verb stands for the same concept in C++, in the C API and in TS.
 | pause / resume | `Engine::pause`, `resume`, `paused`; `PauseRequest::pause/resume` (`Res<PauseRequest>`) | `olyEnginePause/Resume/IsPaused` | `pause`, `resume`, `paused` |
 | register system | `Engine::addSystem<&f>(phase, name)`, `OLY_SYSTEM(name);` (by name) | `olyEngineAddNativeSystem` (by name), `olyEngineAddScriptSystem` | `addSystem`, `addNativeSystem` |
 | system order: a constraint between two systems, phases or sets (then name order) | `SystemBuilder::before/after`, `Engine::orderSystems`, `PhaseBuilder`, `SetBuilder` | `olyEngineOrderSystems` | `SystemRegistration.before` / `after` |
-| phase: a group of systems that runs together and ends with one flush (the built-ins are `UpdateBefore`, `Update`, `UpdateAfter`, `Render`) | `Engine::addPhase<P>(FixedStep{} or Frame{})`, `Engine::phase<P>()`, `PhaseId`, `Engine::phaseId<P>()` | — | — |
-| schedule: when a phase runs (`FixedStep`: each fixed step; `Frame`: once per frame, after the steps) | `FixedStep`, `Frame` | — | — |
+| phase: a group of systems that runs together and ends with one flush (the built-ins are `UpdateBefore`, `Update`, `UpdateAfter`, `Render`, `RebuildDerived`) | `Engine::addPhase<P>(FixedStep{}, Frame{} or Rebuild{})`, `Engine::phase<P>()`, `PhaseId`, `Engine::phaseId<P>()` | — | — |
+| schedule: when a phase runs (`FixedStep`: each fixed step; `Frame`: once per frame, after the steps; `Rebuild`: once, on the first frame) | `FixedStep`, `Frame`, `Rebuild` | — | — |
+| rebuild phase: the schedule that builds derived state (an index, a cache) from the true state, once, on the first frame, before the root machines start; a new game and a restored one run the same systems | `Rebuild`, `RebuildDerived` | `olyEngineAddNativeSystem(engine, 4, name)` | `Phase.RebuildDerived` |
 | system set: a tag that groups systems so a constraint names them together | `Engine::set<S>()`, `SystemBuilder::inSet<S>()` | — | — |
 | constraint: one `before`/`after` that orders two phases, sets, functions or systems; the rest runs in name order | `PhaseBuilder`, `SetBuilder`, `SystemBuilder::before/after`, `Engine::orderSystems` | — | — |
 | `StepInfo`, `SystemInfo`: the clock, state and pause at the start of the phase, and the system's name and id | `StepInfo`, `SystemInfo` (system parameters) | — | — |

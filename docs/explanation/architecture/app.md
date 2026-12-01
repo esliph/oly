@@ -11,6 +11,11 @@ Code in `engine/runtime/app/`. Spec: `docs/superpowers/specs/2026-11-09-game-eng
 The host calls `frame(nowSeconds)` once per frame and `setHidden(bool)` when the tab changes visibility. The core decides the rest.
 
 ```
+first frame call only:
+  close registration, build the schedule
+  the Rebuild phases, in constraint order (RebuildDerived), CommandBuffer applied at the end of each phase
+  start the root machines
+
 frame(now):
   if the previous frame was interrupted by an exception → recover (see "Exception recovery")
   if the tab is hidden → return
@@ -31,7 +36,8 @@ fixed step:
 ```
 
 - `time()` = completed unpaused steps × `fixedDeltaTime`. Inside a step, it is the start of the step; outside `frame` and in the `render` phase, it is the start of the next step. There is no accumulated `double` sum.
-- The phases are types a plugin adds with `addPhase<P>(FixedStep{})` or `Frame{}`; `physics2d` declares `Physics` and `essentials2d` and `essentials3d` declare `Propagation`. The order of phases and of the systems inside a phase comes from constraints and names ([Phases, sets and order](#phases-sets-and-order)).
+- The rebuild phase makes derived state, such as an index or a cache a system can compute from the true state. It runs once, in the first `frame` call, whether or not the `Engine` is hidden, after the registration closes and before the root machines start, so a new game and a restored one build the same state with the same systems. It follows the rules of every phase: declared access, the conflict check and a total order. `whilePaused` is refused there as in the frame.
+- The phases are types a plugin adds with `addPhase<P>(FixedStep{})`, `Frame{}` or `Rebuild{}`; `physics2d` declares `Physics` and `essentials2d` and `essentials3d` declare `Propagation`. The order of phases and of the systems inside a phase comes from constraints and names ([Phases, sets and order](#phases-sets-and-order)).
 
 ## Systems and contexts
 

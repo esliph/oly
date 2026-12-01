@@ -197,6 +197,18 @@ TEST_CASE("script system is called by the invoker, in order with the native ones
   CHECK(fixture.invariantsHold());
 }
 
+TEST_CASE("a system registered at phase 4 is the rebuild and runs once") {
+  EngineFixture fixture;
+  const uint32_t rebuild = olyEngineAddScriptSystem(fixture.engine, 4, "rebuild");
+  fixture.next();
+  fixture.next();
+  fixture.next();
+
+  REQUIRE(g_invocations.size() == 1);
+  CHECK(g_invocations[0].second == rebuild);
+  CHECK(fixture.invariantsHold());
+}
+
 TEST_CASE("olyEngineOrderSystems orders two native systems of one phase") {
   EngineFixture fixture;
   const uint32_t alpha = olyEngineAddNativeSystem(fixture.engine, 1, "capiTestAlpha");

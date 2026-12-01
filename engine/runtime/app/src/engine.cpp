@@ -31,6 +31,7 @@ namespace oly::app {
     declarePhase(scheduleKey<Update>(), ScheduleKind::FixedStep);
     declarePhase(scheduleKey<UpdateAfter>(), ScheduleKind::FixedStep);
     declarePhase(scheduleKey<Render>(), ScheduleKind::Frame);
+    declarePhase(scheduleKey<RebuildDerived>(), ScheduleKind::Rebuild);
     phaseConstraints_.emplace_back(scheduleKey<UpdateBefore>(), scheduleKey<Update>());
     phaseConstraints_.emplace_back(scheduleKey<Update>(), scheduleKey<UpdateAfter>());
 
@@ -180,7 +181,7 @@ namespace oly::app {
     SystemEntry& entry = systemEntry(system);
 
     for ([[maybe_unused]] const PhaseEntry& phase : phases_) {
-      OLY_ASSERT(phase.key != entry.phaseKey || phase.schedule == ScheduleKind::FixedStep, "setWhilePaused: frame system \"%s\" cannot be whilePaused", entry.name.c_str());
+      OLY_ASSERT(phase.key != entry.phaseKey || phase.schedule == ScheduleKind::FixedStep, "setWhilePaused: %s system \"%s\" cannot be whilePaused", phase.schedule == ScheduleKind::Rebuild ? "rebuild" : "frame", entry.name.c_str());
     }
 
     entry.whilePaused = whilePaused;
@@ -268,8 +269,8 @@ namespace oly::app {
 
     // setWhilePaused checks only a phase declared by then; a phase that addPhase declared later is checked here.
     for (const SystemEntry& entry : systems_) {
-      if (entry.whilePaused && entry.info.schedule == ScheduleKind::Frame) {
-        errors.push_back("system \"" + entry.name + "\" of phase \"" + phases_[entry.info.phase].name + "\" of the frame cannot be whilePaused");
+      if (entry.whilePaused && entry.info.schedule != ScheduleKind::FixedStep) {
+        errors.push_back("system \"" + entry.name + "\" of phase \"" + phases_[entry.info.phase].name + "\" of " + (entry.info.schedule == ScheduleKind::Rebuild ? "the rebuild" : "the frame") + " cannot be whilePaused");
       }
     }
 
@@ -283,6 +284,7 @@ namespace oly::app {
     registrationClosed_ = true;
     fixedStepPhases_ = plan.fixedStepPhases;
     framePhases_ = plan.framePhases;
+    rebuildPhases_ = plan.rebuildPhases;
     dispatch_ = plan.systemsByPhase;
 
     if (timingEnabled_) {
@@ -363,6 +365,8 @@ namespace oly::app {
 
     if (!registrationClosed_) {
       closeRegistration();
+
+      runRebuild();
       startRootMachines();
     }
 
@@ -536,6 +540,16 @@ namespace oly::app {
     }
   }
 
+  void Engine::runRebuild() {
+    inFrame_ = true;
+
+    for (const uint32_t phase : rebuildPhases_) {
+      runPhase(phase);
+    }
+
+    inFrame_ = false;
+  }
+
   void Engine::runPhase(uint32_t phase) {
     if (timingEnabled_) {
       runSystems<true>(phase);
@@ -567,7 +581,7 @@ namespace oly::app {
       return;
     }
 
-    for (const std::vector<uint32_t>* order : {&fixedStepPhases_, &framePhases_}) {
+    for (const std::vector<uint32_t>* order : {&rebuildPhases_, &fixedStepPhases_, &framePhases_}) {
       for (const uint32_t phase : *order) {
         firstTimingSlot_[phase] = static_cast<uint32_t>(systemTimings_.size());
 
