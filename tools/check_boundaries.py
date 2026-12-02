@@ -22,6 +22,8 @@ MODULE_INCLUDE_DIRECTORY = re.compile(r"^(.+)/include/oly/([a-z0-9_]+)$")
 
 # Plugins depend on the engine, never the reverse; the engine's own test plugins live under engine/testing/fixture/.
 ENGINE_PREFIX = "engine/"
+# An engine test game reads a module's detail headers to inspect what the module writes, such as the save format.
+ENGINE_FIXTURE_PREFIX = "engine/testing/fixture/"
 PLUGINS_PREFIX = "plugins/"
 GAMES_DIRECTORY = "games"
 ENGINE_TEST_GAME_PATTERN = re.compile(r"\boly_add_engine_test_game\s*\(")
@@ -207,7 +209,7 @@ def check_cpp_file(path, relative_path, owners, module_directories):
             included_directory = module_directories.get(included_module)
             inside_included_module = owner == included_module or (included_directory is not None and relative_path.startswith(included_directory))
 
-            if included_path.startswith("detail/") and not inside_included_module:
+            if included_path.startswith("detail/") and not inside_included_module and not relative_path.startswith(ENGINE_FIXTURE_PREFIX):
                 violations.append(f"{relative_path}:{line_number}: oly/{included_module}/detail is internal to module {included_module}")
 
             environment_message = environment_violation(relative_path, module_directories.get(included_module), f"oly/{included_module}")

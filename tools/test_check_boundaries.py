@@ -75,6 +75,14 @@ class CheckBoundariesTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(output, "")
 
+    def test_detail_in_engine_test_fixture_passes(self):
+        self.write("engine/testing/fixture/plugins/saves/t.cpp", '#include "oly/ecs/detail/table.hpp"\n')
+
+        code, output = self.run_check([("ecs", "engine/runtime/ecs", [])], games=[("saves_game", "engine/testing/fixture/plugins/saves", ["ecs"])])
+
+        self.assertEqual(code, 0)
+        self.assertEqual(output, "")
+
     def test_detail_in_environment_module_passes(self):
         self.write("engine/environments/native/host/src/x.cpp", '#include "oly/native_host/detail/input_translation.hpp"\n')
         self.write("engine/environments/native/host/tests/t.cpp", '#include "oly/native_host/detail/input_translation.hpp"\n')
