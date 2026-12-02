@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <memory>
@@ -19,6 +20,7 @@
 #include "oly/app/order.hpp"
 #include "oly/app/phase.hpp"
 #include "oly/app/plugin.hpp"
+#include "oly/app/save.hpp"
 #include "oly/app/scheduler.hpp"
 #include "oly/app/state.hpp"
 #include "oly/app/system.hpp"
@@ -145,6 +147,7 @@ namespace oly::app {
 
     std::span<const core::TypeDescriptor> reflection_;
     bool reflectionDeclared_ = false;
+    bool restored_ = false;
 
     std::vector<std::pair<PluginKey, std::unique_ptr<Plugin>>> plugins_; // install order
 
@@ -180,6 +183,16 @@ namespace oly::app {
     std::span<const core::TypeDescriptor> reflection() const noexcept {
       return reflection_;
     }
+
+    // Everything the schema reflects, as bytes: the entities, the resources the schema declares, the clock and the active machines.
+    // Between frames only, after declareReflection, with no event, state request or scheduled task pending, and with every
+    // component in the World a schema type with a stable id (OLY_ASSERT naming the operation and the type). Tasks and anything
+    // the schema does not declare are not saved.
+    std::vector<std::byte> save() const;
+    // Loads a save into a fresh World and Engine: before the first frame call, once, on a World that never held an entity
+    // (OLY_ASSERT). A save this build cannot read is a refusal in the report, never an assert, and changes nothing. The machines
+    // the save holds are set without running a hook; the first frame runs the rebuild phase, then starts the machines it lacks.
+    LoadReport restore(std::span<const std::byte> bytes);
 
     // Constructs P, keeps it and runs its install once. Only before the first frame call, and once per type
     // (OLY_ASSERT). Plugins installed earlier are reachable from install through plugin<Q>().

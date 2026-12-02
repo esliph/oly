@@ -92,10 +92,11 @@ namespace oly::app {
     setCondition(handlers_[type][position].conditions, machine, mask);
   }
 
-  // Every root machine enters its first state when registration closes, with its onEnter hooks and its cascade.
+  // Every root machine enters its first state when registration closes, with its onEnter hooks and its cascade. A root machine
+  // that restore already set stays where it is.
   void Engine::startRootMachines() {
     for (const MachineId id : machineOrder_) {
-      if (machines_[id].root) {
+      if (machines_[id].root && machineStates_.current[id] == NoStateIndex) {
         enterMachine(id, 0, NoStateIndex);
       }
     }

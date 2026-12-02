@@ -78,6 +78,7 @@ Pages are not numbered. Each path lists every page of its environment in the ord
 | [Keep the hot path fast](how-to/keep-the-hot-path-fast.md) | How do I keep a system that runs on many entities every step cheap? |
 | [Use a plugin](how-to/use-a-plugin.md) | How do I turn on a plugin that already exists in my game? |
 | [Write a plugin](how-to/write-a-plugin.md) | How do I make a plugin with its own components, events and systems? |
+| [Save and restore](how-to/save-and-restore.md) | How do I save a game to bytes and load it into a new one? |
 | [Fix common problems](how-to/fix-common-problems.md) | Why does my game run but not do what I expect, and what do I rebuild after a schema change? |
 | [Upgrade the engine](how-to/upgrade-the-engine.md) | How do I move a game to another engine release? |
 | [Set up the CI of a game](how-to/set-up-game-ci.md) | How do I run the tests of a game on every push? |

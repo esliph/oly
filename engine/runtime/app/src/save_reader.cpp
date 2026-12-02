@@ -1,0 +1,377 @@
+#include <algorithm>
+#include <cstdio>
+#include <set>
+
+#include "oly/app/detail/save_format.hpp"
+
+namespace oly::app::detail {
+  namespace {
+    constexpr uint64_t MinimumTypeBytes = 30;
+    constexpr uint64_t MinimumFieldBytes = 21;
+    constexpr uint64_t EntityBytes = 8;
+    constexpr uint32_t RetiredGeneration = UINT32_MAX;
+
+    std::string hex(core::StableId stableId) {
+      char text[17];
+      std::snprintf(text, sizeof text, "%016llx", static_cast<unsigned long long>(stableId));
+
+      return text;
+    }
+  }
+
+  SaveReader::SaveReader(std::span<const std::byte> bytes) {
+    ByteReader reader(bytes);
+    const std::span<const std::byte> magic = reader.take(sizeof SaveMagic);
+
+    if (reader.failed()) {
+      refuse("the save is truncated: it ends inside the header");
+      return;
+    }
+
+    if (std::memcmp(magic.data(), SaveMagic, sizeof SaveMagic) != 0) {
+      refuse("not a save: the magic is wrong");
+      return;
+    }
+
+    const uint32_t version = reader.u32();
+
+    if (reader.failed()) {
+      refuse("the save is truncated: it ends inside the header");
+      return;
+    }
+
+    if (version != SaveVersion) {
+      refuse("the save is format version " + std::to_string(version) + " and this build reads version " + std::to_string(SaveVersion));
+      return;
+    }
+
+    readTypeTable(reader);
+
+    if (ok()) {
+      readAllocator(reader);
+    }
+
+    if (ok()) {
+      readEngine(reader);
+    }
+
+    if (ok()) {
+      readResources(reader);
+    }
+
+    if (ok()) {
+      readArchetypes(reader);
+    }
+
+    if (ok() && reader.remaining() != 0) {
+      refuse("the save has " + std::to_string(reader.remaining()) + " bytes after its last section");
+    }
+
+    if (ok() && checkAllocator()) {
+      checkArchetypes();
+    }
+  }
+
+  const SavedType* SaveReader::findType(core::StableId stableId) const noexcept {
+    for (const SavedType& type : types_) {
+      if (type.stableId == stableId) {
+        return &type;
+      }
+    }
+
+    return nullptr;
+  }
+
+  void SaveReader::refuse(std::string reason) {
+    if (refusal_.empty()) {
+      refusal_ = std::move(reason);
+    }
+  }
+
+  void SaveReader::readTypeTable(ByteReader& reader) {
+    const uint32_t count = reader.u32();
+
+    if (reader.failed() || !reader.fits(count, MinimumTypeBytes)) {
+      refuse("the save is truncated: it ends inside the type table");
+      return;
+    }
+
+    types_.reserve(count);
+
+    for (uint32_t index = 0; index < count; ++index) {
+      SavedType type{};
+      type.stableId = reader.u64();
+      type.qualifiedName = reader.string();
+      const uint8_t kind = reader.u8();
+      type.size = reader.u32();
+      type.alignment = reader.u32();
+      type.hasPadding = reader.u8() != 0;
+      const uint32_t fieldCount = reader.u32();
+
+      if (reader.failed() || !reader.fits(fieldCount, MinimumFieldBytes)) {
+        refuse("the save is truncated: it ends inside the type table");
+        return;
+      }
+
+      if (kind > static_cast<uint8_t>(core::DescriptorKind::Resource)) {
+        refuse("the type " + type.qualifiedName + " has an unknown kind " + std::to_string(kind));
+        return;
+      }
+
+      type.kind = static_cast<core::DescriptorKind>(kind);
+      type.fields.reserve(fieldCount);
+
+      for (uint32_t field = 0; field < fieldCount; ++field) {
+        SavedField saved{};
+        saved.name = reader.string();
+        saved.typeOffset = reader.position();
+        const uint8_t fieldType = reader.u8();
+        saved.offset = reader.u32();
+        saved.arrayLength = reader.u32();
+        saved.typeId = reader.u64();
+
+        if (reader.failed()) {
+          refuse("the save is truncated: it ends inside the type table");
+          return;
+        }
+
+        if (fieldType > static_cast<uint8_t>(core::FieldType::Enum)) {
+          refuse("the field " + type.qualifiedName + "." + saved.name + " has an unknown type " + std::to_string(fieldType));
+          return;
+        }
+
+        saved.type = static_cast<core::FieldType>(fieldType);
+        type.fields.push_back(std::move(saved));
+      }
+
+      const uint32_t valueCount = reader.u32();
+
+      if (reader.failed() || !reader.fits(valueCount, sizeof(uint32_t))) {
+        refuse("the save is truncated: it ends inside the type table");
+        return;
+      }
+
+      for (uint32_t value = 0; value < valueCount; ++value) {
+        type.enumValueOffsets.push_back(reader.position() + sizeof(uint32_t));
+        type.enumValues.push_back(reader.string());
+      }
+
+      if (reader.failed()) {
+        refuse("the save is truncated: it ends inside the type table");
+        return;
+      }
+
+      if (findType(type.stableId) != nullptr) {
+        refuse("the save names the type " + type.qualifiedName + " twice");
+        return;
+      }
+
+      types_.push_back(std::move(type));
+    }
+  }
+
+  void SaveReader::readAllocator(ByteReader& reader) {
+    const uint32_t slotCount = reader.u32();
+
+    if (reader.failed() || !reader.fits(slotCount, sizeof(uint32_t))) {
+      refuse("the save is truncated: it ends inside the allocator");
+      return;
+    }
+
+    generations_.resize(slotCount);
+
+    for (uint32_t& generation : generations_) {
+      generation = reader.u32();
+    }
+
+    const uint32_t freeCount = reader.u32();
+
+    if (reader.failed() || !reader.fits(freeCount, sizeof(uint32_t))) {
+      refuse("the save is truncated: it ends inside the allocator");
+      return;
+    }
+
+    freeList_.resize(freeCount);
+
+    for (uint32_t& slot : freeList_) {
+      slot = reader.u32();
+    }
+
+    if (reader.failed()) {
+      refuse("the save is truncated: it ends inside the allocator");
+    }
+  }
+
+  void SaveReader::readEngine(ByteReader& reader) {
+    const std::span<const std::byte> clock = reader.take(clock_.size());
+
+    if (!clock.empty()) {
+      std::memcpy(clock_.data(), clock.data(), clock_.size());
+    }
+
+    const uint32_t machineCount = reader.u32();
+
+    if (reader.failed() || !reader.fits(machineCount, 2 * sizeof(uint64_t))) {
+      refuse("the save is truncated: it ends inside the engine part");
+      return;
+    }
+
+    for (uint32_t index = 0; index < machineCount; ++index) {
+      SavedMachine machine{};
+      machine.machine = reader.u64();
+      machine.state = reader.u64();
+      machines_.push_back(machine);
+    }
+
+    if (reader.failed()) {
+      refuse("the save is truncated: it ends inside the engine part");
+    }
+  }
+
+  void SaveReader::readResources(ByteReader& reader) {
+    const uint32_t count = reader.u32();
+
+    if (reader.failed() || !reader.fits(count, sizeof(uint64_t) + sizeof(uint32_t))) {
+      refuse("the save is truncated: it ends inside the resources");
+      return;
+    }
+
+    for (uint32_t index = 0; index < count; ++index) {
+      SavedResource resource{};
+      resource.stableId = reader.u64();
+      const uint32_t size = reader.u32();
+      resource.bytes = reader.take(size);
+
+      if (reader.failed()) {
+        refuse("the save is truncated: it ends inside the resources");
+        return;
+      }
+
+      if (findType(resource.stableId) == nullptr) {
+        refuse("the save holds the resource " + hex(resource.stableId) + " without a type");
+        return;
+      }
+
+      resources_.push_back(resource);
+    }
+  }
+
+  void SaveReader::readArchetypes(ByteReader& reader) {
+    const uint32_t count = reader.u32();
+
+    if (reader.failed() || !reader.fits(count, 2 * sizeof(uint32_t))) {
+      refuse("the save is truncated: it ends inside the archetypes");
+      return;
+    }
+
+    archetypes_.reserve(count);
+
+    for (uint32_t index = 0; index < count; ++index) {
+      SavedArchetype archetype{};
+      const uint32_t componentCount = reader.u32();
+
+      if (reader.failed() || !reader.fits(componentCount, sizeof(uint64_t))) {
+        refuse("the save is truncated: it ends inside the archetypes");
+        return;
+      }
+
+      for (uint32_t component = 0; component < componentCount; ++component) {
+        archetype.signature.push_back(reader.u64());
+      }
+
+      archetype.rowCount = reader.u32();
+      archetype.entities = reader.take(static_cast<uint64_t>(archetype.rowCount) * EntityBytes);
+
+      for (const core::StableId stableId : archetype.signature) {
+        const SavedType* type = findType(stableId);
+
+        if (reader.failed()) {
+          break;
+        }
+
+        if (type == nullptr || (type->kind != core::DescriptorKind::Component && type->kind != core::DescriptorKind::Tag)) {
+          refuse("an archetype of the save holds the component " + hex(stableId) + " without a type");
+          return;
+        }
+
+        if (type->kind == core::DescriptorKind::Component) {
+          archetype.columns.push_back(reader.take(static_cast<uint64_t>(archetype.rowCount) * type->size));
+        }
+      }
+
+      if (reader.failed()) {
+        refuse("the save is truncated: it ends inside the archetypes");
+        return;
+      }
+
+      archetypes_.push_back(std::move(archetype));
+    }
+  }
+
+  bool SaveReader::checkAllocator() {
+    for (const SavedArchetype& archetype : archetypes_) {
+      for (size_t row = 0; row < archetype.rowCount; ++row) {
+        uint32_t index = 0;
+        uint32_t generation = 0;
+        std::memcpy(&index, archetype.entities.data() + row * EntityBytes, sizeof index);
+        std::memcpy(&generation, archetype.entities.data() + row * EntityBytes + sizeof index, sizeof generation);
+
+        if (index >= generations_.size() || generations_[index] != generation || generation == RetiredGeneration) {
+          refuse("the save places the entity " + std::to_string(index) + ":" + std::to_string(generation) + " that its allocator does not hold alive");
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  // The first archetype is the empty one, no signature repeats, and every slot is alive in one row, free once, or retired.
+  void SaveReader::checkArchetypes() {
+    if (archetypes_.empty() || !archetypes_.front().signature.empty()) {
+      refuse("the first archetype of the save is not the empty one");
+      return;
+    }
+
+    std::set<std::vector<core::StableId>> signatures;
+    std::vector<uint8_t> placed(generations_.size(), 0);
+
+    for (const SavedArchetype& archetype : archetypes_) {
+      std::vector<core::StableId> sorted = archetype.signature;
+      std::sort(sorted.begin(), sorted.end());
+
+      if (std::adjacent_find(sorted.begin(), sorted.end()) != sorted.end() || !signatures.insert(sorted).second) {
+        refuse("two archetypes of the save, or two components of one, have the same signature");
+        return;
+      }
+
+      for (size_t row = 0; row < archetype.rowCount; ++row) {
+        uint32_t index = 0;
+        std::memcpy(&index, archetype.entities.data() + row * EntityBytes, sizeof index);
+
+        if (placed[index] != 0) {
+          refuse("the save places the entity slot " + std::to_string(index) + " in two rows");
+          return;
+        }
+
+        placed[index] = 1;
+      }
+    }
+
+    for (const uint32_t slot : freeList_) {
+      if (slot >= placed.size() || placed[slot] != 0 || generations_[slot] == RetiredGeneration) {
+        refuse("the free slot " + std::to_string(slot) + " of the save is not free");
+        return;
+      }
+
+      placed[slot] = 2;
+    }
+
+    for (size_t slot = 0; slot < placed.size(); ++slot) {
+      if (placed[slot] == 0 && generations_[slot] != RetiredGeneration) {
+        refuse("the slot " + std::to_string(slot) + " of the save is neither alive, free nor retired");
+        return;
+      }
+    }
+  }
+}

@@ -675,6 +675,99 @@ namespace {
     engine.declareReflection({});
   }
 
+  // The smallest table a save can be written with: the engine's own Clock.
+  constexpr oly::core::FieldDescriptor clockFields[] = {
+    {"steps", oly::core::FieldType::U64, 0, 0, oly::core::NoStableId},
+    {"accumulator", oly::core::FieldType::F64, 8, 0, oly::core::NoStableId},
+    {"paused", oly::core::FieldType::U8, 16, 0, oly::core::NoStableId},
+  };
+
+  constexpr oly::core::TypeDescriptor clockTable[] = {
+    {"app::Clock", oly::core::stableIdOf("app::Clock"), oly::core::DescriptorKind::Struct, 24, 8, true, clockFields, {}},
+  };
+
+  void saveFromSystem(Res<EngineHandle> handle) {
+    handle->engine->save();
+  }
+
+  void saveInsideSystem() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareReflection(clockTable);
+    world.insertResource(EngineHandle{&engine});
+    engine.addSystem<&saveFromSystem>(Update{}, "saver");
+
+    engine.frame(0.0);
+    engine.frame(1.0 / 60);
+  }
+
+  void saveWithoutReflection() {
+    oly::ecs::World world;
+    Engine engine(world);
+
+    engine.save();
+  }
+
+  void saveWithPendingTask() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareReflection(clockTable);
+    engine.schedule().after(1.0, nothingTask);
+
+    engine.save();
+  }
+
+  void saveWithPendingStateRequest() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareReflection(clockTable);
+    engine.declareMachine(machines::game);
+    engine.requestState(machines::menu);
+
+    engine.save();
+  }
+
+  void saveComponentWithoutStableId() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareReflection(clockTable);
+    world.spawn(Unannounced{1});
+
+    engine.save();
+  }
+
+  void restoreAfterFirstFrame() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareReflection(clockTable);
+    engine.frame(0.0);
+
+    engine.restore({});
+  }
+
+  void restoreOnUsedWorld() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareReflection(clockTable);
+    world.spawn(Unannounced{1});
+
+    engine.restore({});
+  }
+
+  void restoreTwice() {
+    oly::ecs::World source;
+    Engine sourceEngine(source);
+    sourceEngine.declareReflection(clockTable);
+    const std::vector<std::byte> bytes = sourceEngine.save();
+
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareReflection(clockTable);
+    engine.restore(bytes);
+
+    engine.restore(bytes);
+  }
+
   void installPluginAfterFirstFrame() {
     oly::ecs::World world;
     Engine engine(world);
@@ -756,6 +849,14 @@ int main(int argumentCount, char** arguments) {
     {"declare_reflection_twice", declareReflectionTwice, {"declareReflection", "already declared"}},
     {"declare_reflection_after_first_frame", declareReflectionAfterFirstFrame, {"declareReflection", "after the first frame call"}},
     {"plugin_not_installed", pluginNotInstalled, {"plugin", "MissingPlugin", "not installed"}},
+    {"save_inside_system", saveInsideSystem, {"save", "inside a frame"}},
+    {"save_without_reflection", saveWithoutReflection, {"save", "no reflection table"}},
+    {"save_with_pending_task", saveWithPendingTask, {"save", "1 scheduled tasks pending"}},
+    {"save_with_pending_state_request", saveWithPendingStateRequest, {"save", "machines::game", "state request pending"}},
+    {"save_component_without_stable_id", saveComponentWithoutStableId, {"save", "Unannounced", "no stable id"}},
+    {"restore_after_first_frame", restoreAfterFirstFrame, {"restore", "after the first frame call"}},
+    {"restore_on_used_world", restoreOnUsedWorld, {"restore", "already held an entity"}},
+    {"restore_twice", restoreTwice, {"restore", "already restored"}},
   };
 
   if (argumentCount != 2) {
