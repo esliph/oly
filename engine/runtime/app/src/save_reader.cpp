@@ -211,7 +211,7 @@ namespace oly::app::detail {
 
     const uint32_t machineCount = reader.u32();
 
-    if (reader.failed() || !reader.fits(machineCount, 2 * sizeof(uint64_t))) {
+    if (reader.failed() || !reader.fits(machineCount, 2 * sizeof(uint64_t) + 2 * sizeof(uint32_t))) {
       refuse("the save is truncated: it ends inside the engine part");
       return;
     }
@@ -219,8 +219,11 @@ namespace oly::app::detail {
     for (uint32_t index = 0; index < machineCount; ++index) {
       SavedMachine machine{};
       machine.machine = reader.u64();
+      machine.stateOffset = reader.position();
       machine.state = reader.u64();
-      machines_.push_back(machine);
+      machine.machineName = reader.string();
+      machine.stateName = reader.string();
+      machines_.push_back(std::move(machine));
     }
 
     if (reader.failed()) {

@@ -1,0 +1,6 @@
+enum Mood { angry, calm, bored }
+struct Pair { large: u32, small: u8 }
+component Crate { pair: Pair, mood: Mood, label: u16, owner: entity, buddy: entity }
+tag Sealed
+resource Seed { value: u64 }
+machine game { menu, playing }

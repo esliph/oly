@@ -36,6 +36,20 @@ A resource you insert in configuration and the save does not hold keeps its valu
 
 ## 3. A refused save
 
-A save that this build cannot read is a refusal in the report, not a crash, and nothing changes: the magic is wrong, the format version is not the one this build reads, the data ends early, or the save contradicts itself. Show the player the `refusal` text and start a new game.
+A save that this build cannot read is a refusal in the report, not a crash, and nothing changes: the magic is wrong, the format version is not the one this build reads, the data ends early, the save contradicts itself, a field changed its type, a saved enum value has no name in this build, or a saved state no longer exists. Show the player the `refusal` text and start a new game.
 
-A save from a build with a different schema needs the tolerant load, which the first version of `restore` does not do yet: it refuses with "the save comes from another build".
+## 4. A save from another build
+
+When every type in the save is the same in this build (same fields, types, offsets and enum value names), `restore` copies the saved columns as they are. When a type is not, it converts that type by name, and the report says what it did:
+
+| In the save | In this build | What `restore` does | Report |
+|---|---|---|---|
+| a type (or a machine) this build does not know | none | drops it; an entity keeps its other components | `droppedTypes`, `droppedMachines` |
+| a field | none | drops the field | `droppedFields`, as `<type>.<field>` |
+| none | a field | zero, or the null entity for an `entity` field | `zeroedFields`, as `<type>.<field>` |
+| an enum value | a value of the same name, at another position | the value of that name | none |
+| none | a root machine | starts in its first state in the first frame, with its `onEnter` hooks | `startedMachines` |
+
+Two saved archetypes that differ only by a dropped type become one archetype, rows in the saved order. Field order and offsets do not matter: fields are matched by name. A field that changed its type (a `u32` that is now an `f32`, or an array that changed length) cannot be converted, and the save is refused.
+
+A machine bound under a state of a machine the save restores, and absent from the save, starts in its first state with no hook, because the restore already placed its parent.

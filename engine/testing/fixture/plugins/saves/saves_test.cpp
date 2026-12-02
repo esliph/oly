@@ -3,9 +3,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <fstream>
 #include <string>
 #include <vector>
 
+#include "oly/app/detail/save_format.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/game.hpp"
 #include "oly/app/save.hpp"
@@ -268,6 +270,7 @@ TEST_CASE("restore reports no change when the build is the same") {
   CHECK(report.zeroedFields.empty());
   CHECK(report.droppedMachines.empty());
   CHECK(report.startedMachines.empty());
+  CHECK(oly::app::detail::lastConvertedColumnCount() == 0);
   checkWorld(restored.world);
 }
 
@@ -298,4 +301,29 @@ TEST_CASE("a broken save is refused and changes nothing") {
     CHECK(restored.world.slotCount() == 0);
     checkWorld(restored.world);
   }
+}
+
+// Not a check: it writes the save that fixture.saves.read loads. Two archetypes differ only by kinematics::Body, and two
+// machines are active, one of them (lights) absent from the reader's build.
+TEST_CASE("write the cross-build save") {
+  Rig rig;
+  const Entity first = rig.world.spawn();
+  const Entity second = rig.world.spawn();
+  rig.world.add(first, game::Crate{7, game::Mood::calm, game::Pair{1, 2}, second});
+  rig.world.add(first, game::Sealed{});
+  rig.world.add(second, game::Crate{8, game::Mood::calm, game::Pair{3, 4}, oly::ecs::NullEntity});
+  rig.world.add(second, game::Sealed{});
+  rig.world.add(second, oly::kinematics::Body{1.5f});
+  rig.world.insertResource(game::Seed{42});
+
+  rig.engine.frame(0.0);
+  rig.engine.requestState(game::playing);
+  rig.engine.requestState(oly::lights::on);
+  rig.engine.frame(Step);
+
+  const std::vector<std::byte> bytes = rig.engine.save();
+  std::ofstream file("saves.bin", std::ios::binary);
+  file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+
+  CHECK(file.good());
 }

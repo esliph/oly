@@ -9,8 +9,9 @@
 //               resource the save holds, app::Clock, and every struct and enum they name.
 //   allocator   u32 slot count, u32 generation per slot (UINT32_MAX marks a retired slot), u32 free count, u32 slot per free
 //               entry in allocation order (the next allocate takes the last).
-//   engine      the bytes of app::Clock (padding zeroed), then u32 machine count and per machine u64 machine stable id and
-//               u64 state stable id, in declaration order; only the machines that are active.
+//   engine      the bytes of app::Clock (padding zeroed), then u32 machine count and per machine u64 machine stable id, u64 state
+//               stable id, string machine name and string state name (for the load report), in declaration order; only the
+//               machines that are active.
 //   resources   u32 count; per resource: u64 stable id, u32 byte count, the bytes (padding zeroed), in insertion order.
 //   archetypes  u32 count, in creation order; per archetype: u32 component count, u64 stable id per component (in the saving
 //               build's ComponentId order, tags included), u32 row count, per row u32 index and u32 generation, then one block
@@ -168,7 +169,13 @@ namespace oly::app::detail {
   struct SavedMachine {
     core::StableId machine;
     core::StableId state;
+    std::string machineName;
+    std::string stateName;
+    size_t stateOffset; // where the state's stable id sits in the save
   };
+
+  // For tests: how many columns the last Engine::restore converted field by field. A save from the same build converts none.
+  uint32_t lastConvertedColumnCount() noexcept;
 
   struct SavedResource {
     core::StableId stableId;

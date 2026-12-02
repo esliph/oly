@@ -1,0 +1,205 @@
+#include <doctest/doctest.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
+
+#include "oly/app/detail/save_format.hpp"
+#include "oly/app/engine.hpp"
+#include "oly/app/game.hpp"
+#include "oly/app/save.hpp"
+#include "oly/bells/schema.generated.hpp"
+#include "oly/ecs/diagnostics.hpp"
+#include "schema.generated.hpp"
+#include "thruster/schema.generated.hpp"
+
+namespace {
+  using oly::app::Engine;
+  using oly::app::LoadReport;
+  using oly::ecs::Entity;
+  using oly::ecs::World;
+
+  struct Rig {
+    World world;
+    Engine engine{world};
+
+    Rig() {
+      oly::app::setUpGame(engine);
+    }
+  };
+
+  // Written by fixture.saves.write, the other build's test, in the working directory.
+  std::vector<std::byte> readSave() {
+    std::ifstream file("saves.bin", std::ios::binary);
+    REQUIRE_MESSAGE(file.good(), "saves.bin is written by fixture.saves.write");
+    const std::vector<char> text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+
+    return std::vector<std::byte>(reinterpret_cast<const std::byte*>(text.data()), reinterpret_cast<const std::byte*>(text.data()) + text.size());
+  }
+
+  bool contains(const std::vector<std::string>& list, const std::string& item) {
+    return std::find(list.begin(), list.end(), item) != list.end();
+  }
+
+  void checkWorld(World& world) {
+    std::string why;
+    CHECK_MESSAGE(oly::ecs::checkInvariants(world, &why), why);
+  }
+
+  void checkRefused(const std::vector<std::byte>& bytes, const std::string& cause) {
+    Rig rig;
+
+    const LoadReport report = rig.engine.restore(bytes);
+
+    CHECK_FALSE(report.loaded());
+    CHECK_MESSAGE(report.refusal.find(cause) != std::string::npos, report.refusal);
+    CHECK(rig.world.slotCount() == 0);
+    checkWorld(rig.world);
+  }
+}
+
+TEST_CASE("a save from a build with one plugin less loads") {
+  const std::vector<std::byte> bytes = readSave();
+  Rig rig;
+
+  const LoadReport report = rig.engine.restore(bytes);
+
+  REQUIRE_MESSAGE(report.loaded(), report.refusal);
+  CHECK(oly::app::detail::lastConvertedColumnCount() > 0);
+
+  const oly::ecs::ComponentId thrusterBody = oly::ecs::componentId<thruster::Body>();
+
+  for (const oly::ecs::ArchetypeStats& archetype : oly::ecs::stats(rig.world).archetypes) {
+    CHECK(std::find(archetype.signature.begin(), archetype.signature.end(), thrusterBody) == archetype.signature.end());
+  }
+
+  CHECK(contains(report.startedMachines, "bells::bell"));
+  rig.engine.frame(0.0);
+  CHECK(rig.engine.state(oly::bells::bell) == oly::bells::silent);
+  CHECK(rig.engine.state(game::game) == game::playing);
+  checkWorld(rig.world);
+}
+
+TEST_CASE("a type the loading build does not know is dropped and reported") {
+  const std::vector<std::byte> bytes = readSave();
+  Rig rig;
+
+  const LoadReport report = rig.engine.restore(bytes);
+
+  REQUIRE_MESSAGE(report.loaded(), report.refusal);
+  CHECK(contains(report.droppedTypes, "kinematics::Body"));
+  CHECK(contains(report.droppedMachines, "lights::light"));
+
+  const Entity first{0, 0};
+  const Entity second{1, 0};
+  REQUIRE(rig.world.isAlive(first));
+  REQUIRE(rig.world.isAlive(second));
+  CHECK(rig.world.has<game::Crate>(second));
+  CHECK(rig.world.has<game::Sealed>(second));
+  checkWorld(rig.world);
+}
+
+TEST_CASE("archetypes that differ only by a dropped type merge in saved order") {
+  const std::vector<std::byte> bytes = readSave();
+  Rig rig;
+
+  REQUIRE(rig.engine.restore(bytes).loaded());
+
+  const oly::ecs::ComponentId crate = oly::ecs::componentId<game::Crate>();
+  const oly::ecs::ComponentId sealed = oly::ecs::componentId<game::Sealed>();
+  uint32_t holding = 0;
+  uint32_t rows = 0;
+
+  for (const oly::ecs::ArchetypeStats& archetype : oly::ecs::stats(rig.world).archetypes) {
+    const bool hasCrate = std::find(archetype.signature.begin(), archetype.signature.end(), crate) != archetype.signature.end();
+    const bool hasSealed = std::find(archetype.signature.begin(), archetype.signature.end(), sealed) != archetype.signature.end();
+
+    if (hasCrate && hasSealed) {
+      ++holding;
+      rows = archetype.count;
+    }
+  }
+
+  CHECK(holding == 1);
+  CHECK(rows == 2);
+
+  std::vector<uint8_t> smalls;
+  rig.world.query<const game::Crate>().each([&smalls](const game::Crate& value) { smalls.push_back(value.pair.small); });
+
+  CHECK(smalls == std::vector<uint8_t>{1, 3});
+  checkWorld(rig.world);
+}
+
+TEST_CASE("a changed type is copied field by field by name") {
+  const std::vector<std::byte> bytes = readSave();
+  Rig rig;
+
+  const LoadReport report = rig.engine.restore(bytes);
+
+  REQUIRE_MESSAGE(report.loaded(), report.refusal);
+  CHECK(contains(report.droppedFields, "game::Crate.weight"));
+  CHECK(contains(report.zeroedFields, "game::Crate.label"));
+  CHECK(contains(report.zeroedFields, "game::Crate.buddy"));
+
+  const Entity first{0, 0};
+  const Entity second{1, 0};
+  const game::Crate& firstCrate = rig.world.get<game::Crate>(first);
+  const game::Crate& secondCrate = rig.world.get<game::Crate>(second);
+
+  CHECK(firstCrate.pair.small == 1);
+  CHECK(firstCrate.pair.large == 2);
+  CHECK(firstCrate.owner == second);
+  CHECK(firstCrate.mood == game::Mood::calm);
+  CHECK(firstCrate.label == 0);
+  CHECK(firstCrate.buddy == oly::ecs::NullEntity);
+  CHECK(secondCrate.pair.small == 3);
+  CHECK(secondCrate.pair.large == 4);
+  CHECK(secondCrate.owner == oly::ecs::NullEntity);
+  CHECK(secondCrate.buddy == oly::ecs::NullEntity);
+  CHECK(rig.world.resource<game::Seed>().value == 42);
+  checkWorld(rig.world);
+}
+
+TEST_CASE("a field whose type changed refuses the load") {
+  std::vector<std::byte> bytes = readSave();
+  const oly::app::detail::SaveReader reader(bytes);
+  const oly::app::detail::SavedType* pair = reader.findType(oly::core::stableIdOf("game::Pair"));
+  REQUIRE(pair != nullptr);
+  const auto large = std::find_if(pair->fields.begin(), pair->fields.end(), [](const oly::app::detail::SavedField& field) { return field.name == "large"; });
+  REQUIRE(large != pair->fields.end());
+
+  bytes[large->typeOffset] = std::byte{static_cast<uint8_t>(oly::core::FieldType::F32)};
+
+  checkRefused(bytes, "changed its type");
+}
+
+TEST_CASE("a saved enum value with no name now refuses the load") {
+  std::vector<std::byte> bytes = readSave();
+  const oly::app::detail::SaveReader reader(bytes);
+  const oly::app::detail::SavedType* mood = reader.findType(oly::core::stableIdOf("game::Mood"));
+  REQUIRE(mood != nullptr);
+  REQUIRE(mood->enumValues.size() == 2);
+  REQUIRE(mood->enumValues[0] == "calm");
+
+  const char renamed[] = {'c', 'o', 'o', 'l'};
+  std::memcpy(bytes.data() + mood->enumValueOffsets[0], renamed, sizeof renamed);
+
+  checkRefused(bytes, "has no name in this build");
+}
+
+TEST_CASE("a saved state that no longer exists refuses the load") {
+  std::vector<std::byte> bytes = readSave();
+  const oly::app::detail::SaveReader reader(bytes);
+  const auto machine = std::find_if(reader.machines().begin(), reader.machines().end(), [](const oly::app::detail::SavedMachine& saved) { return saved.machineName == "game::game"; });
+  REQUIRE(machine != reader.machines().end());
+
+  const uint64_t unknown = 0x0123456789abcdefULL;
+  std::memcpy(bytes.data() + machine->stateOffset, &unknown, sizeof unknown);
+
+  checkRefused(bytes, "no longer exists");
+}

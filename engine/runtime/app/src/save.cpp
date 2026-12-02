@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstring>
 
+#include "conversion.hpp"
 #include "oly/app/detail/save_format.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/machine.hpp"
@@ -10,32 +11,6 @@
 
 namespace oly::app {
   namespace {
-    size_t scalarSize(core::FieldType type) {
-      switch (type) {
-        case core::FieldType::I8:
-        case core::FieldType::U8:
-          return 1;
-        case core::FieldType::I16:
-        case core::FieldType::U16:
-          return 2;
-        case core::FieldType::F32:
-        case core::FieldType::I32:
-        case core::FieldType::U32:
-          return 4;
-        case core::FieldType::F64:
-        case core::FieldType::I64:
-        case core::FieldType::U64:
-          return 8;
-        case core::FieldType::Entity:
-          return sizeof(ecs::Entity);
-        case core::FieldType::Struct:
-        case core::FieldType::Enum:
-          break;
-      }
-
-      return 0;
-    }
-
     // The descriptors a save writes: each type once, in the order first named, with the structs and enums it names after it.
     class TypeCollector {
      private:
@@ -98,7 +73,7 @@ namespace oly::app {
           continue;
         }
 
-        std::memcpy(destination + field.offset, source + field.offset, scalarSize(field.type) * elements);
+        std::memcpy(destination + field.offset, source + field.offset, detail::scalarSize(field.type) * elements);
       }
     }
 
@@ -209,21 +184,23 @@ namespace oly::app {
     std::memcpy(clockBytes + offsetof(Clock, paused), &paused, sizeof paused);
     writer.raw(clockBytes, sizeof clockBytes);
 
-    std::vector<std::pair<core::StableId, core::StableId>> machines;
+    std::vector<State> activeStates;
 
     for (const MachineId machine : declaredMachines_) {
-      const uint32_t current = machineStates_.current[machine];
-
-      if (current != NoStateIndex) {
-        machines.emplace_back(core::stableIdOf(machineName(Machine{machine})), core::stableIdOf(stateName(State{machine, current})));
+      if (machineStates_.current[machine] != NoStateIndex) {
+        activeStates.push_back(State{machine, machineStates_.current[machine]});
       }
     }
 
-    writer.u32(static_cast<uint32_t>(machines.size()));
+    writer.u32(static_cast<uint32_t>(activeStates.size()));
 
-    for (const auto& [machine, state] : machines) {
-      writer.u64(machine);
-      writer.u64(state);
+    for (const State state : activeStates) {
+      const std::string_view machine = machineName(Machine{state.machine});
+      const std::string_view current = stateName(state);
+      writer.u64(core::stableIdOf(machine));
+      writer.u64(core::stableIdOf(current));
+      writer.string(machine);
+      writer.string(current);
     }
 
     writer.u32(static_cast<uint32_t>(savedResources.size()));

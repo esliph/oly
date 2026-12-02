@@ -1,7 +1,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <memory>
+#include <optional>
+#include <unordered_map>
 
+#include "conversion.hpp"
 #include "oly/app/detail/save_format.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/machine.hpp"
@@ -9,43 +13,45 @@
 
 namespace oly::app {
   namespace {
-    constexpr std::string_view NeedsTolerantLoad = "the save comes from another build and needs the tolerant load";
+    uint32_t g_convertedColumns = 0;
 
-    // Equal field for field: kind, size, alignment, field names, types, offsets and lengths, enum value names in order, and the
-    // structs and enums the fields name, by stable id, recursively.
-    bool matches(const detail::SavedType& saved, const core::TypeDescriptor& local, const detail::SaveReader& reader, std::span<const core::TypeDescriptor> table) {
-      if (saved.kind != local.kind || saved.size != local.size || saved.alignment != local.alignment || saved.fields.size() != local.fields.size() || saved.enumValues.size() != local.enumValues.size()) {
-        return false;
+    // What a saved type becomes here: known with a local id, converted when its layout differs, and absent when this build does
+    // not know it.
+    struct TypeStatus {
+      std::optional<ecs::ComponentId> component;
+      std::optional<ecs::ResourceId> resource;
+      std::unique_ptr<detail::TypeConversion> conversion;
+    };
+
+    // The saved archetypes that map to one signature in this build.
+    struct MergedArchetype {
+      std::vector<ecs::ComponentId> signature;
+      std::vector<size_t> sources;
+      uint32_t rowCount = 0;
+    };
+
+    std::string kindName(core::DescriptorKind kind) {
+      switch (kind) {
+        case core::DescriptorKind::Component:
+          return "component";
+        case core::DescriptorKind::Tag:
+          return "tag";
+        case core::DescriptorKind::Event:
+          return "event";
+        case core::DescriptorKind::Struct:
+          return "struct";
+        case core::DescriptorKind::Enum:
+          return "enum";
+        case core::DescriptorKind::Resource:
+          return "resource";
       }
 
-      for (size_t index = 0; index < saved.enumValues.size(); ++index) {
-        if (saved.enumValues[index] != local.enumValues[index]) {
-          return false;
-        }
-      }
-
-      for (size_t index = 0; index < saved.fields.size(); ++index) {
-        const detail::SavedField& savedField = saved.fields[index];
-        const core::FieldDescriptor& localField = local.fields[index];
-
-        if (savedField.name != localField.name || savedField.type != localField.type || savedField.offset != localField.offset || savedField.arrayLength != localField.arrayLength || savedField.typeId != localField.typeId) {
-          return false;
-        }
-
-        if (savedField.typeId == core::NoStableId) {
-          continue;
-        }
-
-        const detail::SavedType* savedNested = reader.findType(savedField.typeId);
-        const core::TypeDescriptor* localNested = core::findTypeDescriptor(table, savedField.typeId);
-
-        if (savedNested == nullptr || localNested == nullptr || !matches(*savedNested, *localNested, reader, table)) {
-          return false;
-        }
-      }
-
-      return true;
+      return "type";
     }
+  }
+
+  uint32_t detail::lastConvertedColumnCount() noexcept {
+    return g_convertedColumns;
   }
 
   LoadReport Engine::restore(std::span<const std::byte> bytes) {
@@ -55,20 +61,12 @@ namespace oly::app {
     OLY_ASSERT(world_.slotCount() == 0, "restore: the World already held an entity");
 
     LoadReport report;
+    g_convertedColumns = 0;
     const detail::SaveReader reader(bytes);
 
     if (!reader.ok()) {
       report.refusal = reader.refusal();
       return report;
-    }
-
-    for (const detail::SavedType& type : reader.types()) {
-      const core::TypeDescriptor* local = core::findTypeDescriptor(reflection_, type.stableId);
-
-      if (local == nullptr || !matches(type, *local, reader, reflection_)) {
-        report.refusal = std::string(NeedsTolerantLoad) + ": " + type.qualifiedName;
-        return report;
-      }
     }
 
     const Clock clock = reader.clock();
@@ -78,81 +76,208 @@ namespace oly::app {
       return report;
     }
 
+    detail::ConversionNotes notes;
+    std::unordered_map<core::StableId, TypeStatus> statuses;
+
+    for (const detail::SavedType& type : reader.types()) {
+      if (type.kind != core::DescriptorKind::Component && type.kind != core::DescriptorKind::Tag && type.kind != core::DescriptorKind::Resource) {
+        continue;
+      }
+
+      const core::TypeDescriptor* local = core::findTypeDescriptor(reflection_, type.stableId);
+
+      if (local == nullptr) {
+        report.droppedTypes.push_back(type.qualifiedName);
+        continue;
+      }
+
+      if (local->kind != type.kind) {
+        report.refusal = "the type " + type.qualifiedName + " is a " + kindName(type.kind) + " in the save and a " + kindName(local->kind) + " in this build";
+        return report;
+      }
+
+      TypeStatus status;
+
+      if (type.kind == core::DescriptorKind::Resource) {
+        status.resource = ecs::findResourceId(type.stableId);
+
+        if (status.resource && (!ecs::resourceInfo(*status.resource).trivial || ecs::resourceInfo(*status.resource).size != local->size)) {
+          report.refusal = "the resource " + type.qualifiedName + " cannot be loaded from bytes in this build";
+          return report;
+        }
+      } else {
+        status.component = ecs::findComponentId(type.stableId);
+
+        if (status.component && !ecs::typeInfo(*status.component).trivial) {
+          report.refusal = "the component " + type.qualifiedName + " is not trivially copyable in this build";
+          return report;
+        }
+      }
+
+      if (!status.component && !status.resource) {
+        report.droppedTypes.push_back(type.qualifiedName);
+        continue;
+      }
+
+      if (!detail::typesMatch(type, *local, reader, reflection_)) {
+        status.conversion = detail::TypeConversion::plan(reader, type, *local, reflection_, type.qualifiedName, notes, report.refusal);
+
+        if (status.conversion == nullptr) {
+          return report;
+        }
+      }
+
+      statuses.emplace(type.stableId, std::move(status));
+    }
+
     std::vector<std::pair<MachineId, uint32_t>> machines;
 
     for (const detail::SavedMachine& saved : reader.machines()) {
       const std::optional<Machine> machine = findMachine(saved.machine);
+
+      if (!machine || machine->id >= machines_.size() || !machines_[machine->id].declared) {
+        report.droppedMachines.push_back(saved.machineName);
+        continue;
+      }
+
       const std::optional<State> state = findState(saved.state);
 
-      if (!machine || !state || state->machine != machine->id || machine->id >= machines_.size() || !machines_[machine->id].declared) {
-        report.refusal = std::string(NeedsTolerantLoad) + ": a machine of the save is not declared here";
+      if (!state || state->machine != machine->id) {
+        report.refusal = "the saved state " + saved.stateName + " of the machine " + saved.machineName + " no longer exists";
         return report;
       }
 
       machines.emplace_back(machine->id, state->index);
     }
 
+    std::vector<std::vector<std::byte>> buffers;
     std::vector<std::pair<ecs::ResourceId, std::span<const std::byte>>> resources;
+    std::string error;
 
     for (const detail::SavedResource& saved : reader.resources()) {
-      const std::optional<ecs::ResourceId> resource = ecs::findResourceId(saved.stableId);
+      const auto found = statuses.find(saved.stableId);
 
-      if (!resource || ecs::resourceInfo(*resource).size != saved.bytes.size() || !ecs::resourceInfo(*resource).trivial) {
-        report.refusal = std::string(NeedsTolerantLoad) + ": " + reader.findType(saved.stableId)->qualifiedName;
+      if (found == statuses.end()) {
+        continue;
+      }
+
+      const TypeStatus& status = found->second;
+
+      if (status.conversion == nullptr) {
+        resources.emplace_back(*status.resource, saved.bytes);
+        continue;
+      }
+
+      buffers.emplace_back(ecs::resourceInfo(*status.resource).size, std::byte{0});
+
+      if (!status.conversion->convert(saved.bytes.data(), 1, buffers.back().data(), error)) {
+        report.refusal = error;
         return report;
       }
 
-      resources.emplace_back(*resource, saved.bytes);
+      resources.emplace_back(*status.resource, buffers.back());
     }
 
-    struct Column {
-      ecs::ComponentId component;
-      const std::byte* data; // null for a tag
-    };
+    std::vector<MergedArchetype> merged;
+
+    for (size_t index = 0; index < reader.archetypes().size(); ++index) {
+      std::vector<ecs::ComponentId> signature;
+
+      for (const core::StableId stableId : reader.archetypes()[index].signature) {
+        const auto found = statuses.find(stableId);
+
+        if (found != statuses.end()) {
+          signature.push_back(*found->second.component);
+        }
+      }
+
+      std::sort(signature.begin(), signature.end());
+      const auto same = std::find_if(merged.begin(), merged.end(), [&signature](const MergedArchetype& candidate) { return candidate.signature == signature; });
+      MergedArchetype& target = same != merged.end() ? *same : merged.emplace_back(MergedArchetype{signature, {}, 0});
+      target.sources.push_back(index);
+      target.rowCount += reader.archetypes()[index].rowCount;
+    }
+
+    static_assert(sizeof(ecs::Entity) == 2 * sizeof(uint32_t), "the save writes an entity as its index and its generation");
 
     ecs::WorldImage image;
     image.generations = reader.generations();
     image.freeList = reader.freeList();
-    std::vector<std::vector<ecs::Entity>> entities(reader.archetypes().size());
-    static_assert(sizeof(ecs::Entity) == 2 * sizeof(uint32_t), "the save writes an entity as its index and its generation");
+    std::vector<std::vector<ecs::Entity>> entities(merged.size());
+
+    // The block of each data component of each saved archetype, by the component's stable id.
+    std::vector<std::unordered_map<core::StableId, const std::byte*>> blocks(reader.archetypes().size());
 
     for (size_t index = 0; index < reader.archetypes().size(); ++index) {
       const detail::SavedArchetype& saved = reader.archetypes()[index];
-      std::vector<Column> columns;
       size_t nextColumn = 0;
 
       for (const core::StableId stableId : saved.signature) {
-        const std::optional<ecs::ComponentId> component = ecs::findComponentId(stableId);
-
-        if (!component || !ecs::typeInfo(*component).trivial) {
-          report.refusal = std::string(NeedsTolerantLoad) + ": " + reader.findType(stableId)->qualifiedName;
-          return report;
-        }
-
-        const bool tag = ecs::typeInfo(*component).tag;
-        columns.push_back(Column{*component, tag ? nullptr : saved.columns[nextColumn++].data()});
-      }
-
-      std::sort(columns.begin(), columns.end(), [](const Column& first, const Column& second) { return first.component < second.component; });
-
-      entities[index].resize(saved.rowCount);
-
-      if (saved.rowCount != 0) {
-        std::memcpy(entities[index].data(), saved.entities.data(), saved.entities.size());
-      }
-
-      ecs::ArchetypeImage archetype;
-      archetype.entities = entities[index];
-
-      for (const Column& column : columns) {
-        archetype.signature.push_back(column.component);
-
-        if (!ecs::typeInfo(column.component).tag) {
-          archetype.columns.push_back(ecs::ColumnImage{column.component, column.data});
+        if (reader.findType(stableId)->kind == core::DescriptorKind::Component) {
+          blocks[index].emplace(stableId, saved.columns[nextColumn++].data());
         }
       }
+    }
 
-      image.archetypes.push_back(std::move(archetype));
+    uint32_t convertedColumns = 0;
+
+    for (size_t index = 0; index < merged.size(); ++index) {
+      const MergedArchetype& archetype = merged[index];
+      entities[index].resize(archetype.rowCount);
+      size_t rowOffset = 0;
+
+      for (const size_t source : archetype.sources) {
+        const detail::SavedArchetype& saved = reader.archetypes()[source];
+
+        if (saved.rowCount != 0) {
+          std::memcpy(entities[index].data() + rowOffset, saved.entities.data(), saved.entities.size());
+        }
+
+        rowOffset += saved.rowCount;
+      }
+
+      ecs::ArchetypeImage output;
+      output.signature = archetype.signature;
+      output.entities = entities[index];
+
+      for (const ecs::ComponentId component : archetype.signature) {
+        const ecs::TypeInfo& info = ecs::typeInfo(component);
+
+        if (info.tag) {
+          continue;
+        }
+
+        const TypeStatus& status = statuses.at(info.stableId);
+
+        if (archetype.sources.size() == 1 && status.conversion == nullptr) {
+          output.columns.push_back(ecs::ColumnImage{component, blocks[archetype.sources.front()].at(info.stableId)});
+          continue;
+        }
+
+        std::vector<std::byte>& buffer = buffers.emplace_back(static_cast<size_t>(archetype.rowCount) * info.size, std::byte{0});
+        size_t destinationRow = 0;
+
+        for (const size_t source : archetype.sources) {
+          const uint32_t rows = reader.archetypes()[source].rowCount;
+          const std::byte* block = blocks[source].at(info.stableId);
+
+          if (status.conversion == nullptr) {
+            if (rows != 0) {
+              std::memcpy(buffer.data() + destinationRow * info.size, block, static_cast<size_t>(rows) * info.size);
+            }
+          } else if (!status.conversion->convert(block, rows, buffer.data() + destinationRow * info.size, error)) {
+            report.refusal = error;
+            return report;
+          }
+
+          destinationRow += rows;
+        }
+
+        convertedColumns += status.conversion != nullptr ? 1 : 0;
+        output.columns.push_back(ecs::ColumnImage{component, buffer.data()});
+      }
+
+      image.archetypes.push_back(std::move(output));
     }
 
     world_.restore(image);
@@ -161,6 +286,7 @@ namespace oly::app {
       world_.restoreResource(resource, resourceBytes);
     }
 
+    g_convertedColumns = convertedColumns;
     steps_ = clock.steps;
     accumulator_ = clock.accumulator;
 
@@ -172,10 +298,52 @@ namespace oly::app {
 
     hasLastTime_ = false;
 
+    // What each machine will be once the first frame has started the roots: the saved ones as saved, the root machines the save
+    // lacks in their first state, and the machines bound under a state that is reached, in their first state. Those under a machine
+    // restore set are set here, with no hook; those under a root that starts later are entered by that start.
+    std::vector<uint32_t> target(machines_.size(), NoStateIndex);
+
     for (const auto& [machine, state] : machines) {
       machineStates_.current[machine] = state;
+      target[machine] = state;
     }
 
+    for (bool changed = true; changed;) {
+      changed = false;
+
+      for (const MachineId id : declaredMachines_) {
+        if (target[id] != NoStateIndex) {
+          continue;
+        }
+
+        const std::vector<State>& bindings = machines_[id].bindings;
+        bool starts = bindings.empty();
+        bool startsNow = false;
+
+        for (const State& binding : bindings) {
+          if (target[binding.machine] == binding.index) {
+            starts = true;
+            startsNow = machineStates_.current[binding.machine] == binding.index;
+            break;
+          }
+        }
+
+        if (!starts) {
+          continue;
+        }
+
+        target[id] = 0;
+        changed = true;
+        report.startedMachines.emplace_back(machineName(Machine{id}));
+
+        if (startsNow) {
+          machineStates_.current[id] = 0;
+        }
+      }
+    }
+
+    report.droppedFields = std::move(notes.droppedFields);
+    report.zeroedFields = std::move(notes.zeroedFields);
     actions_.releaseAll();
     restored_ = true;
 
