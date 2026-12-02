@@ -10,6 +10,7 @@
 #include "oly/ecs/query.hpp"
 #include "oly/input/action_map.hpp"
 #include "oly/input/physical_button.hpp"
+#include "oly/native_host/surface.hpp"
 #include "railgun/schema.generated.hpp"
 #include "schema.generated.hpp"
 
@@ -51,17 +52,17 @@ namespace enxame {
 
     // Every entity with Tag, from its WorldTransform (it already holds the parent chain), at least one pixel wide.
     template <class Tag>
-    void drawTagged(oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<Tag>> entities, const View& view, const oly::camera2d::Camera& camera, Color color, float size) {
+    void drawTagged(oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<Tag>> entities, SDL_Renderer* renderer, const oly::camera2d::Camera& camera, Color color, float size) {
       const float side = std::max(1.0f, size * camera.zoom);
 
-      SDL_SetRenderDrawColor(view.renderer, color.red, color.green, color.blue, 255);
+      SDL_SetRenderDrawColor(renderer, color.red, color.green, color.blue, 255);
 
       entities.each([&](const oly::essentials2d::WorldTransform& transform) {
-        fillSquare(view.renderer, screenX(camera, transform.x), screenY(camera, transform.y), side);
+        fillSquare(renderer, screenX(camera, transform.x), screenY(camera, transform.y), side);
       });
     }
 
-    void drawMap(oly::app::Res<View> view, oly::app::Res<const oly::camera2d::Camera> camera, oly::app::Res<const TileMap> map) {
+    void drawMap(oly::app::Res<const oly::native_host::Surface> surface, oly::app::Res<const oly::camera2d::Camera> camera, oly::app::Res<const TileMap> map) {
       const float halfWidth = LogicalWidth / 2.0f / camera->zoom;
       const float halfHeight = LogicalHeight / 2.0f / camera->zoom;
       const TilePosition first = map->tileAt(camera->x - halfWidth, camera->y - halfHeight);
@@ -72,29 +73,29 @@ namespace enxame {
       const int32_t lastY = std::min(last.y, static_cast<int32_t>(map->height()) - 1);
       const float side = map->tileSize() * camera->zoom;
 
-      SDL_SetRenderDrawColor(view->renderer, 60, 60, 70, 255);
+      SDL_SetRenderDrawColor(surface->renderer(), 60, 60, 70, 255);
 
       for (int32_t y = firstY; y <= lastY; ++y) {
         for (int32_t x = firstX; x <= lastX; ++x) {
           if (map->blocked({x, y})) {
-            fillSquare(view->renderer, screenX(*camera, map->centerX({x, y})), screenY(*camera, map->centerY({x, y})), side);
+            fillSquare(surface->renderer(), screenX(*camera, map->centerX({x, y})), screenY(*camera, map->centerY({x, y})), side);
           }
         }
       }
 
-      SDL_SetRenderDrawColor(view->renderer, 255, 255, 255, 255);
-      fillSquare(view->renderer, screenX(*camera, map->centerX(map->base())), screenY(*camera, map->centerY(map->base())), side);
+      SDL_SetRenderDrawColor(surface->renderer(), 255, 255, 255, 255);
+      fillSquare(surface->renderer(), screenX(*camera, map->centerX(map->base())), screenY(*camera, map->centerY(map->base())), side);
     }
 
-    void drawEntities(oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Enemy>> enemies, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Turret>> turrets, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Projectile>> projectiles, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::BeltItem>> beltItems, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Assembler>> assemblers, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Vehicle>> vehicles, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::VehicleTurret>> vehicleTurrets, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<railgun::Body>> slugs, oly::app::Res<View> view, oly::app::Res<const oly::camera2d::Camera> camera) {
-      drawTagged(enemies, *view, *camera, {220, 60, 60}, EnemySize);
-      drawTagged(turrets, *view, *camera, {80, 140, 255}, TurretSize);
-      drawTagged(projectiles, *view, *camera, {255, 220, 80}, ProjectileSize);
-      drawTagged(beltItems, *view, *camera, {170, 170, 170}, BeltItemSize);
-      drawTagged(assemblers, *view, *camera, {230, 140, 40}, AssemblerSize);
-      drawTagged(vehicles, *view, *camera, {80, 200, 120}, VehicleSize);
-      drawTagged(vehicleTurrets, *view, *camera, {160, 240, 170}, VehicleTurretSize);
-      drawTagged(slugs, *view, *camera, {240, 240, 255}, SlugSize);
+    void drawEntities(oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Enemy>> enemies, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Turret>> turrets, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Projectile>> projectiles, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::BeltItem>> beltItems, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Assembler>> assemblers, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Vehicle>> vehicles, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::VehicleTurret>> vehicleTurrets, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<railgun::Body>> slugs, oly::app::Res<const oly::native_host::Surface> surface, oly::app::Res<const oly::camera2d::Camera> camera) {
+      drawTagged(enemies, surface->renderer(), *camera, {220, 60, 60}, EnemySize);
+      drawTagged(turrets, surface->renderer(), *camera, {80, 140, 255}, TurretSize);
+      drawTagged(projectiles, surface->renderer(), *camera, {255, 220, 80}, ProjectileSize);
+      drawTagged(beltItems, surface->renderer(), *camera, {170, 170, 170}, BeltItemSize);
+      drawTagged(assemblers, surface->renderer(), *camera, {230, 140, 40}, AssemblerSize);
+      drawTagged(vehicles, surface->renderer(), *camera, {80, 200, 120}, VehicleSize);
+      drawTagged(vehicleTurrets, surface->renderer(), *camera, {160, 240, 170}, VehicleTurretSize);
+      drawTagged(slugs, surface->renderer(), *camera, {240, 240, 255}, SlugSize);
     }
   }
 
@@ -118,7 +119,6 @@ namespace enxame {
     SDL_SetRenderLogicalPresentation(window.renderer(), LogicalWidth, LogicalHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     configureScenario(windowScenario, windowSize, engine);
     createWorld(windowScenario, windowSize, engine);
-    engine.world().insertResource(View{window.renderer()});
 
     if (engine.world().tryResource<TileMap>() != nullptr) {
       engine.addSystem<&drawMap>(oly::app::Render{}, "drawMap");
