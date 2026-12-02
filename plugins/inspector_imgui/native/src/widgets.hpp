@@ -6,7 +6,7 @@
 #include "oly/inspector/plugin.hpp"
 
 namespace oly::inspector_imgui::detail {
-  // The text of a 64-bit field while the person types it: Enter commits, so it must outlive the frames in between.
+  // The text of a number while the person types it: Enter commits, so it must outlive the frames in between.
   struct TextEdit {
     std::string path;
     std::string text;

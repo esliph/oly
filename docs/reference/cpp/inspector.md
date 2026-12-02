@@ -109,7 +109,7 @@ The panel is one window, "Inspector", at the top left of the window in window pi
 | Entities | 50 entities of the selected archetype (`<` and `>` page), and an `index:generation` field that takes any entity |
 | the selected entity | its components and tags as a tree of fields |
 
-A field is drawn by its type: a number box for scalars up to 32 bits and for floats, a text box for `u64` and `i64`, a list of the value names for an enum, and read-only text for an `entity`. Enter commits a value. A refused write shows its `WriteError` next to the field.
+A field is drawn by its type: a text box for a number, a list of the value names for an enum, and read-only text for an `entity`. Enter commits a number, and `write` checks it, so `256` in a `u8` shows `DoesNotFit` instead of being cut. A refused write shows its `WriteError` next to the field.
 
 A press or a mouse motion over the panel, or while a list of it is open or a drag that started on it goes on, does not reach the action map, and neither does a key press while a field has the keyboard. A release always reaches it, so an action cannot stay held. The listing and the entity page are rebuilt every 0.5 s of game time while the panel is open, after a write and on `Refresh`; paused, the game time stops, so only a write or `Refresh` rebuilds them. The panel draws in the phase `oly::inspector_imgui::Overlay`, after `Render`, with the renderer's logical presentation turned off and then restored. It writes no `imgui.ini`.
 
