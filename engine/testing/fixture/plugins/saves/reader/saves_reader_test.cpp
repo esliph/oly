@@ -100,6 +100,11 @@ namespace {
 
     CHECK_FALSE(report.loaded());
     CHECK_MESSAGE(report.refusal.find(cause) != std::string::npos, report.refusal);
+    CHECK(report.droppedTypes.empty());
+    CHECK(report.droppedFields.empty());
+    CHECK(report.zeroedFields.empty());
+    CHECK(report.droppedMachines.empty());
+    CHECK(report.startedMachines.empty());
     CHECK(rig.world.slotCount() == 0);
     checkWorld(rig.world);
   }

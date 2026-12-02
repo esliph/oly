@@ -42,6 +42,14 @@ namespace oly::app {
       }
     };
 
+    // A refusal reports nothing else: what was dropped or started up to there did not happen.
+    LoadReport refused(std::string refusal) {
+      LoadReport report;
+      report.refusal = std::move(refusal);
+
+      return report;
+    }
+
     std::string kindName(core::DescriptorKind kind) {
       switch (kind) {
         case core::DescriptorKind::Component:
@@ -77,15 +85,13 @@ namespace oly::app {
     const detail::SaveReader reader(bytes);
 
     if (!reader.ok()) {
-      report.refusal = reader.refusal();
-      return report;
+      return refused(reader.refusal());
     }
 
     const Clock clock = reader.clock();
 
     if (!std::isfinite(clock.accumulator) || clock.accumulator < 0.0 || clock.paused > 1) {
-      report.refusal = "the clock of the save is not valid";
-      return report;
+      return refused("the clock of the save is not valid");
     }
 
     detail::ConversionNotes notes;
@@ -104,8 +110,7 @@ namespace oly::app {
       }
 
       if (local->kind != type.kind) {
-        report.refusal = "the type " + type.qualifiedName + " is a " + kindName(type.kind) + " in the save and a " + kindName(local->kind) + " in this build";
-        return report;
+        return refused("the type " + type.qualifiedName + " is a " + kindName(type.kind) + " in the save and a " + kindName(local->kind) + " in this build");
       }
 
       TypeStatus status;
@@ -114,15 +119,13 @@ namespace oly::app {
         status.resource = ecs::findResourceId(type.stableId);
 
         if (status.resource && (!ecs::resourceInfo(*status.resource).trivial || ecs::resourceInfo(*status.resource).size != local->size)) {
-          report.refusal = "the resource " + type.qualifiedName + " cannot be loaded from bytes in this build";
-          return report;
+          return refused("the resource " + type.qualifiedName + " cannot be loaded from bytes in this build");
         }
       } else {
         status.component = ecs::findComponentId(type.stableId);
 
         if (status.component && !ecs::typeInfo(*status.component).trivial) {
-          report.refusal = "the component " + type.qualifiedName + " is not trivially copyable in this build";
-          return report;
+          return refused("the component " + type.qualifiedName + " is not trivially copyable in this build");
         }
       }
 
@@ -132,10 +135,11 @@ namespace oly::app {
       }
 
       if (!detail::typesMatch(type, *local, reader, reflection_)) {
-        status.conversion = detail::TypeConversion::plan(reader, type, *local, reflection_, type.qualifiedName, notes, report.refusal);
+        std::string refusal;
+        status.conversion = detail::TypeConversion::plan(reader, type, *local, reflection_, type.qualifiedName, notes, refusal);
 
         if (status.conversion == nullptr) {
-          return report;
+          return refused(std::move(refusal));
         }
       }
 
@@ -155,8 +159,7 @@ namespace oly::app {
       const std::optional<State> state = findState(saved.state);
 
       if (!state || state->machine != machine->id) {
-        report.refusal = "the saved state " + saved.stateName + " of the machine " + saved.machineName + " no longer exists";
-        return report;
+        return refused("the saved state " + saved.stateName + " of the machine " + saved.machineName + " no longer exists");
       }
 
       machines.emplace_back(machine->id, state->index);
@@ -183,8 +186,7 @@ namespace oly::app {
       buffers.emplace_back(ecs::resourceInfo(*status.resource).size, std::byte{0});
 
       if (!status.conversion->convert(saved.bytes.data(), 1, buffers.back().data(), error)) {
-        report.refusal = error;
-        return report;
+        return refused(std::move(error));
       }
 
       resources.emplace_back(*status.resource, buffers.back());
@@ -284,8 +286,7 @@ namespace oly::app {
               std::memcpy(buffer.data() + destinationRow * info.size, block, static_cast<size_t>(rows) * info.size);
             }
           } else if (!status.conversion->convert(block, rows, buffer.data() + destinationRow * info.size, error)) {
-            report.refusal = error;
-            return report;
+            return refused(std::move(error));
           }
 
           destinationRow += rows;
