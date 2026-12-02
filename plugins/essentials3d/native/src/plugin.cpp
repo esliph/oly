@@ -49,6 +49,7 @@ namespace oly::essentials3d {
     observers_[3] = world_->onRemove<HasChildren>(onHasChildrenRemoved, &hierarchy);
     engine.addPhase<Propagation>(app::FixedStep{}).after<app::Update>().before<app::UpdateAfter>();
     detail::addPropagation(engine);
+    detail::addRebuild(engine);
   }
 
   bool Plugin::checkHierarchy(ecs::World& world, std::string* why) const {

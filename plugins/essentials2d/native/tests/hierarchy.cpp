@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <array>
+#include <cstring>
 #include <numbers>
 #include <string>
 #include <vector>
@@ -11,6 +12,7 @@
 #include "oly/app/state_context.hpp"
 #include "oly/ecs/command_buffer.hpp"
 #include "oly/ecs/diagnostics.hpp"
+#include "oly/ecs/snapshot.hpp"
 
 using oly::ecs::Entity;
 using oly::essentials2d::HasChildren;
@@ -292,4 +294,92 @@ TEST_CASE("destroying a parent destroys its children in ascending index order") 
   }
 
   CHECK_HIERARCHY(fixture);
+}
+
+namespace {
+  struct Tree {
+    Entity parent;
+    std::array<Entity, 4> children;
+  };
+
+  Tree spawnTree(Fixture& fixture) {
+    Tree tree;
+    tree.parent = fixture.world.spawn(oly::essentials2d::Position{0, 0});
+
+    for (size_t index = 0; index < tree.children.size(); ++index) {
+      tree.children[index] = fixture.world.spawn(oly::essentials2d::Position{static_cast<float>(index + 1), 0});
+    }
+
+    for (const size_t index : {2, 0, 3, 1}) {
+      fixture.world.add(tree.children[index], oly::essentials2d::Parent{tree.parent});
+    }
+
+    return tree;
+  }
+
+  void restoreInto(Fixture& source, Fixture& target) {
+    target.world.restore(source.world.image());
+  }
+
+  bool sameWorldTransform(Fixture& left, Fixture& right, Entity entity) {
+    const oly::essentials2d::WorldTransform& leftValue = left.world.get<oly::essentials2d::WorldTransform>(entity);
+    const oly::essentials2d::WorldTransform& rightValue = right.world.get<oly::essentials2d::WorldTransform>(entity);
+
+    return std::memcmp(&leftValue, &rightValue, sizeof(oly::essentials2d::WorldTransform)) == 0;
+  }
+}
+
+TEST_CASE("a restored hierarchy passes checkHierarchy") {
+  Fixture source;
+  spawnTree(source);
+  source.step();
+  Fixture target;
+
+  restoreInto(source, target);
+  target.step();
+
+  CHECK_HIERARCHY(target);
+}
+
+TEST_CASE("a restored world propagates WorldTransform like the saved one") {
+  Fixture source;
+  const Tree tree = spawnTree(source);
+  source.step();
+  Fixture target;
+  restoreInto(source, target);
+  target.step();
+
+  for (Fixture* fixture : {&source, &target}) {
+    fixture->world.get<oly::essentials2d::Position>(tree.parent).x = 7;
+    fixture->step();
+    fixture->step();
+  }
+
+  for (const Entity child : tree.children) {
+    CHECK(sameWorldTransform(source, target, child));
+  }
+
+  CHECK(target.world.get<oly::essentials2d::WorldTransform>(tree.children[0]).x == doctest::Approx(8));
+  CHECK_HIERARCHY(target);
+}
+
+TEST_CASE("destroying a restored parent frees the same slots as the uninterrupted run") {
+  Fixture source;
+  const Tree tree = spawnTree(source);
+  source.step();
+  Fixture target;
+  restoreInto(source, target);
+  target.step();
+
+  for (Fixture* fixture : {&source, &target}) {
+    fixture->world.destroy(tree.parent);
+    fixture->step();
+  }
+
+  for (size_t spawned = 0; spawned < tree.children.size(); ++spawned) {
+    CHECK(source.world.spawn() == target.world.spawn());
+  }
+
+  CHECK_HIERARCHY(source);
+  CHECK_HIERARCHY(target);
 }

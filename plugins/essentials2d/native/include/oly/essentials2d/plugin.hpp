@@ -32,6 +32,9 @@ namespace oly::essentials2d {
 
     // Registers the propagation system in the Propagation phase.
     void addPropagation(app::Engine& engine);
+
+    // Registers the system that rebuilds the index in the RebuildDerived phase.
+    void addRebuild(app::Engine& engine);
   }
 
   // Position, Rotation and Scale are local; WorldTransform is derived from them and from the Parent chain, and the

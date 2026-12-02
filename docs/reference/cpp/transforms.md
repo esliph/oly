@@ -54,7 +54,7 @@ The local scale. A missing `Scale` is 1.
 component Parent { entity: entity }
 ```
 
-The entity this one nests under. The same in 2D and 3D. Add it with `add(entity, Parent{other})` and remove it with `remove<Parent>(entity)`. A `Parent` that points to a dead entity, to the entity itself or to one of its descendants stops with `OLY_ASSERT`. Change it with `add`, not by writing `Parent::entity` through `get` or a query. Destroying a parent destroys its children in ascending entity index, whatever the order they were added in, so the slots they free come back in the same order on every run. A parent carries the tag `HasChildren` (`oly::essentials2d::HasChildren`, `oly::essentials3d::HasChildren`) while it has a child; a game does not add or remove it.
+The entity this one nests under. The same in 2D and 3D. Add it with `add(entity, Parent{other})` and remove it with `remove<Parent>(entity)`. A `Parent` that points to a dead entity, to the entity itself or to one of its descendants stops with `OLY_ASSERT`. Change it with `add`, not by writing `Parent::entity` through `get` or a query. Destroying a parent destroys its children in ascending entity index, whatever the order they were added in, so the slots they free come back in the same order on every run. A parent carries the tag `HasChildren` (`oly::essentials2d::HasChildren`, `oly::essentials3d::HasChildren`) while it has a child; a game does not add or remove it. After a restore the children index is rebuilt from the `Parent` components in the `RebuildDerived` phase of the first frame, so a restored `World` needs that frame before its first propagation.
 
 ```cpp
 oly::ecs::Entity ship = context.spawn(Position{100.0f, 50.0f});
