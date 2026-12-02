@@ -832,7 +832,7 @@ namespace oly::ecs {
     std::vector<uint32_t> freeList(store_.freeList().begin(), store_.freeList().end());
 
     for (uint32_t slot : freeList) {
-      if (slot >= store_.slotCount() || store_.record(slot).archetype != nullptr) {
+      if (slot >= store_.slotCount() || store_.record(slot).archetype != nullptr || store_.record(slot).generation == UINT32_MAX) {
         return fail(why, "I-10", "slot=" + std::to_string(slot));
       }
     }

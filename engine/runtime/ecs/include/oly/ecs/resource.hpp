@@ -18,6 +18,7 @@ namespace oly::ecs {
     core::StableId stableId; // NoStableId outside the schema
     uint32_t size;
     uint32_t alignment;
+    bool trivial; // trivially copyable and destructible: only these are restored from bytes
   };
 
   // `id` must be less than registeredResourceCount() (not checked). The reference stays valid until the end of the
@@ -39,6 +40,7 @@ namespace oly::ecs {
       info.stableId = core::NoStableId;
       info.size = static_cast<uint32_t>(sizeof(U));
       info.alignment = static_cast<uint32_t>(alignof(U));
+      info.trivial = std::is_trivially_copyable_v<U> && std::is_trivially_destructible_v<U>;
 
       if constexpr (core::HasIdentity<U>) {
         info.name = core::Identity<U>::qualifiedName;

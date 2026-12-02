@@ -62,6 +62,9 @@ namespace oly::ecs::detail {
     }
 
     uint32_t pushUninitialized(Entity entity); // returns the new row, DEAD (the caller constructs it); may reallocate the columns
+    // Appends the rows of a block, one copy per column: trivially copyable columns only (the caller checks). `columns` has one
+    // pointer per column, null when `entities` is empty.
+    void appendBlock(std::span<const Entity> entities, std::span<const std::byte* const> columns);
     void destroyRow(uint32_t row) noexcept; // live row → dead
     std::optional<Entity> fillHole(uint32_t row) noexcept; // fills the dead row with the last one; returns the displaced entity, if any
 

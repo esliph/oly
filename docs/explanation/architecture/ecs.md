@@ -73,6 +73,13 @@ Validity rules:
 - `detail::ResourceStore` keeps one slot per `ResourceId` and the insertion order, which its destructor walks backwards. I-14 checks that each occupied slot has a destroy function and appears in the order exactly once.
 - A second `insertResource` of a type is a contract violation. Without asserts the store refuses the second object: the first one stays at its address, and `insertResource` destroys the new value and returns the first, so nothing leaks or is destroyed twice.
 
+## Image and restore
+
+- `World::image()` builds a `WorldImage` (`oly/ecs/snapshot.hpp`): the generations (copied: `EntityRecord` keeps them beside the row), the free list and, per archetype in creation order, the signature, the entities and one pointer per data column. It describes tables only; sparse storage and archetype removal (phase 4) add to it and write a new format version.
+- `World::restore(image)` needs a `World` that never held an entity. It creates the archetypes through `findOrCreate`, so the component index, the observed flags and the cached queries are updated like for any archetype, appends each archetype's rows with one `memcpy` per column (`Table::appendBlock`), and writes the records last. It runs no observer, and `checkInvariants` holds afterwards.
+- Every input of `restore` is checked before the first write (OLY_ASSERT): the first archetype is the empty one, no two archetypes share a signature, every component is trivially copyable, every entity matches its generation, and every slot is alive, free or retired. `image()` refuses a reserved entity: commands are flushed between frames.
+- Phase 3's change detection treats `restore` as a change of every restored column.
+
 ## Correctness
 
 - Invariants I-1 to I-14, the fuzz against a model and `LifeCounter` are in [Build, tests and tools](build-and-tests.md#tests).

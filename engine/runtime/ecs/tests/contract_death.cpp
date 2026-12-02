@@ -1,5 +1,7 @@
 // Death cases: each contract violation must fire OLY_ASSERT, so this only exists with asserts enabled.
 // Usage: contract_death <case>. Exits with 0 only if the assert fires with all the required substrings.
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -13,6 +15,7 @@
 #include "oly/core/identity.hpp"
 #include "oly/ecs/component.hpp"
 #include "oly/ecs/query_by_id.hpp"
+#include "oly/ecs/resource.hpp"
 #include "oly/ecs/world.hpp"
 
 namespace identity_death {
@@ -54,6 +57,26 @@ namespace oly::core {
     static constexpr std::string_view qualifiedName = "test::Purse";
   };
 }
+
+namespace snapshot_death {
+  struct Wallet {
+    uint64_t coins;
+  };
+
+  struct HeavyBox {
+    std::vector<int> values;
+  };
+}
+
+template <>
+struct oly::core::Identity<snapshot_death::Wallet> {
+  static constexpr std::string_view qualifiedName = "death::Wallet";
+};
+
+template <>
+struct oly::core::Identity<snapshot_death::HeavyBox> {
+  static constexpr std::string_view qualifiedName = "death::HeavyBox";
+};
 
 namespace {
   const std::vector<const char*>* g_required = nullptr;
@@ -243,6 +266,64 @@ namespace {
     int value;
   };
 
+  void restoreOnUsedWorld() {
+    oly::ecs::World source;
+    oly::ecs::World target;
+    target.spawn(A{1});
+
+    target.restore(source.image());
+  }
+
+  void restoreNonTrivialComponent() {
+    oly::ecs::World source;
+    oly::ecs::World target;
+    source.spawn(LifeCounter{1});
+
+    target.restore(source.image());
+  }
+
+  void restoreDuplicateSignature() {
+    oly::ecs::World target;
+    const oly::ecs::ComponentId component = oly::ecs::componentId<A>();
+    oly::ecs::WorldImage image;
+    image.archetypes.push_back({});
+    image.archetypes.push_back({{component}, {}, {{component, nullptr}}});
+    image.archetypes.push_back({{component}, {}, {{component, nullptr}}});
+
+    target.restore(image);
+  }
+
+  void restoreFirstArchetypeNotEmpty() {
+    oly::ecs::World target;
+    const oly::ecs::ComponentId component = oly::ecs::componentId<A>();
+    oly::ecs::WorldImage image;
+    image.archetypes.push_back({{component}, {}, {{component, nullptr}}});
+
+    target.restore(image);
+  }
+
+  void restoreResourceWrongSize() {
+    oly::ecs::World world;
+    const uint32_t tooSmall = 4;
+
+    world.restoreResource(oly::ecs::resourceId<snapshot_death::Wallet>(), std::as_bytes(std::span(&tooSmall, 1)));
+  }
+
+  void restoreResourceNonTrivial() {
+    oly::ecs::World world;
+    const std::byte bytes[sizeof(snapshot_death::HeavyBox)] = {};
+
+    world.restoreResource(oly::ecs::resourceId<snapshot_death::HeavyBox>(), bytes);
+  }
+
+  void imageWithReservedEntity() {
+    oly::ecs::World world;
+    oly::ecs::CommandBuffer commands = world.commands();
+    commands.spawn();
+
+    world.image();
+  }
+
   void insertResourceTwice() {
     oly::ecs::World world;
     world.insertResource(Score{1});
@@ -318,6 +399,13 @@ int main(int argumentCount, char** arguments) {
     {"observe_by_id_unknown_component", observeByIdUnknownComponent, {"observeById", "unknown"}},
     {"imply_after_archetype", implyAfterArchetype, {"imply", "Mark"}},
     {"remove_implied_component", removeImpliedComponent, {"remove e=", "Derived", "implied by"}},
+    {"restore_on_used_world", restoreOnUsedWorld, {"restore", "held an entity"}},
+    {"restore_non_trivial_component", restoreNonTrivialComponent, {"restore", "LifeCounter", "trivially copyable"}},
+    {"restore_resource_wrong_size", restoreResourceWrongSize, {"restoreResource", "death::Wallet", "bytes"}},
+    {"restore_resource_non_trivial", restoreResourceNonTrivial, {"restoreResource", "death::HeavyBox", "trivially copyable"}},
+    {"restore_duplicate_signature", restoreDuplicateSignature, {"restore", "same signature"}},
+    {"restore_first_archetype_not_empty", restoreFirstArchetypeNotEmpty, {"restore", "first archetype"}},
+    {"image_with_reserved_entity", imageWithReservedEntity, {"image", "reserved"}},
     {"insert_resource_twice", insertResourceTwice, {"insertResource", "Score", "already inserted"}},
     {"resource_not_inserted", resourceNotInserted, {"resource", "Score", "not inserted"}},
     {"stable_id_collision", stableIdCollision, {"registerType", "test::Body", "identity_death::FirstBody", "identity_death::SecondBody"}},

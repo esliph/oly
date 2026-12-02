@@ -29,6 +29,7 @@
 #include "oly/ecs/query.hpp"
 #include "oly/ecs/query_by_id.hpp"
 #include "oly/ecs/resource.hpp"
+#include "oly/ecs/snapshot.hpp"
 
 namespace oly::ecs {
   namespace detail {
@@ -109,6 +110,19 @@ namespace oly::ecs {
     bool isIterating() const noexcept {
       return iterating_ > 0;
     }
+    // Entity slots ever created, live, free and retired ones included.
+    uint32_t slotCount() const noexcept {
+      return store_.slotCount();
+    }
+
+    // The tables, the allocator and the archetypes in creation order, pointing into this World until its next structural
+    // change. A reserved entity (a CommandBuffer holds it) is a contract error (OLY_ASSERT): flush first.
+    WorldImage image() const;
+    // Rebuilds the World from an image. The World must never have held an entity and have only the empty archetype. Every
+    // component the image names must be trivially copyable (OLY_ASSERT). Runs no observer; a query taken before sees the rows.
+    void restore(const WorldImage& image);
+    // Overwrites an inserted resource or inserts one: only a resource with a stable id, with the bytes of its size.
+    void restoreResource(ResourceId id, std::span<const std::byte> bytes);
 
     template <class T>
     void add(Entity entity, T&& value); // or assigns, if it already has T

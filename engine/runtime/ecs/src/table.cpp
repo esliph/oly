@@ -134,6 +134,28 @@ namespace oly::ecs::detail {
     return count_++;
   }
 
+  void Table::appendBlock(std::span<const Entity> entities, std::span<const std::byte* const> columns) {
+    OLY_ASSERT(columns.size() == columns_.size(), "Table::appendBlock: %zu columns given for %zu", columns.size(), columns_.size());
+
+    if (entities.empty()) {
+      return;
+    }
+
+    const uint32_t added = static_cast<uint32_t>(entities.size());
+    const uint32_t needed = count_ + added;
+
+    if (needed > capacity_) {
+      reserve(std::max<uint32_t>(kInitialRowCapacity, needed));
+    }
+
+    for (size_t index = 0; index < columns_.size(); ++index) {
+      std::memcpy(columns_[index].at(count_), columns[index], size_t(added) * columns_[index].info->size);
+    }
+
+    entities_.insert(entities_.end(), entities.begin(), entities.end());
+    count_ = needed;
+  }
+
   void Table::destroyRow(uint32_t row) noexcept {
     for (Column& column : columns_) {
       destroyValue(*column.info, column.at(row));

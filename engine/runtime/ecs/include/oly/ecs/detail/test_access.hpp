@@ -13,6 +13,10 @@ namespace oly::ecs::detail {
     static void flushSequential(World& world, CommandBuffer& commandBuffer) {
       world.flushSequential(commandBuffer);
     }
+
+    static EntityStore& store(World& world) {
+      return world.store_;
+    }
   };
 
   struct CommandBufferTestAccess {

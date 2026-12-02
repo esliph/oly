@@ -67,6 +67,17 @@ namespace oly::ecs::detail {
       return records_[index];
     }
 
+    // For World::restore: every slot gets its generation and no archetype; the caller places the live rows.
+    void reset(std::span<const uint32_t> generations, std::span<const uint32_t> freeList) {
+      records_.assign(generations.size(), EntityRecord{nullptr, 0, 0});
+
+      for (size_t index = 0; index < generations.size(); ++index) {
+        records_[index].generation = generations[index];
+      }
+
+      freeList_.assign(freeList.begin(), freeList.end());
+    }
+
     uint32_t slotCount() const noexcept {
       return static_cast<uint32_t>(records_.size());
     }

@@ -269,6 +269,21 @@ bool isIterating() const noexcept;
 
 `true` while a query iterates or an observer runs. While it is `true`, direct structural changes, registering observers and `flush` stop on `OLY_ASSERT`.
 
+## Image and restore
+
+### `World::image`, `World::restore`
+
+```cpp
+WorldImage image() const;
+void restore(const WorldImage& image);
+void restoreResource(ResourceId id, std::span<const std::byte> bytes);
+uint32_t slotCount() const noexcept;
+```
+
+`image` describes the storage of the `World` as tables: the generation of every entity slot, the free list in the order the next `spawn` takes it, and the archetypes in creation order, the empty one first, each with its signature, its entities in row order and one block of bytes per data column. It points into the `World` and is valid until its next structural change. An entity reserved by a `CommandBuffer` that was not flushed stops `image` on `OLY_ASSERT`.
+
+`restore` rebuilds a `World` from an image with one copy per column. The `World` must never have held an entity (`slotCount() == 0`) and have only the empty archetype, and every component the image names must be trivially copyable: schema types are. It keeps the entity handles, the generations, the free list and the row order, runs no observer, and a query taken before `restore` sees the restored rows. `restoreResource` overwrites an inserted resource or inserts one; it takes only a resource with a stable id and the bytes of its size. A broken precondition is an `OLY_ASSERT` naming the operation. `Engine::save` and `Engine::restore` are the way a game reaches them.
+
 ## Entity handles
 
 ### `Entity`
