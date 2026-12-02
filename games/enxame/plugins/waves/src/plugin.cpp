@@ -21,7 +21,7 @@ namespace waves {
 
   void Plugin::install(oly::app::Engine& engine) {
     if (engine.world().tryResource<WaveClock>() == nullptr) {
-      engine.world().insertResource(WaveClock{});
+      engine.world().insertResource(WaveClock{60, 0, 0});
     }
 
     engine.addSystem<&advanceWaves>(oly::app::UpdateBefore{}, "advanceWaves").inSet<Clock>();

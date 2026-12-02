@@ -20,3 +20,4 @@ component VehicleMotion { centerX: f32, centerY: f32, radius: f32, angle: f32, a
 action place: button
 action cursor: pointer
 resource Random { state: u64 }
+resource MapSeed { seed: u64 }

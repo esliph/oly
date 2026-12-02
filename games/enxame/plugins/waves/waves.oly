@@ -1,1 +1,2 @@
 machine waves { intermission, assault }
+resource WaveClock { stepsPerWave: u32, stepInWave: u32, wavesCompleted: u32 }

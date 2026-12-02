@@ -34,10 +34,11 @@ namespace {
 
     void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
       engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
-      engine.world().spawn(game::Player{}, oly::essentials2d::Position{LogicalWidth / 2.0f, LogicalHeight / 2.0f});
       engine.world().insertResource(Renderer{window.renderer()});
       engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
       engine.addSystem<&draw>(oly::app::Render{}, "draw");
+
+      engine.world().spawn(game::Player{}, oly::essentials2d::Position{LogicalWidth / 2.0f, LogicalHeight / 2.0f});
     }
   };
 }

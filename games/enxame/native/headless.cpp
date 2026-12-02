@@ -248,7 +248,8 @@ namespace enxame {
     oly::ecs::World world;
     oly::app::Engine engine(world);
     oly::app::setUpGame(engine);
-    setUpScenario(*options.scenario, *options.size, engine);
+    configureScenario(*options.scenario, *options.size, engine);
+    createWorld(*options.scenario, *options.size, engine);
     engine.setTimingEnabled(options.timing);
     Measurements measurements;
     engine.frame(0.0);

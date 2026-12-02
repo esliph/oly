@@ -36,7 +36,10 @@ namespace enxame {
   // sizes (checked in that order). A missing size is valid: the caller picks the first one.
   bool checkScenario(ScenarioId scenario, std::optional<uint32_t> size);
 
-  // Binds game::place to the left mouse button, inserts the scenario's resources, registers its systems and spawns its world. The Engine
-  // already ran setUpGame.
-  void setUpScenario(ScenarioId scenario, uint32_t size, oly::app::Engine& engine);
+  // Binds game::place to the left mouse button, inserts the scenario's resources from its configuration and registers its systems, with the
+  // rebuild systems of what it derives. The Engine already ran setUpGame. A restored game calls it, then Engine::restore.
+  void configureScenario(ScenarioId scenario, uint32_t size, oly::app::Engine& engine);
+
+  // Draws the true state of a new game: the seeds, the camera and the entities. Call it after configureScenario.
+  void createWorld(ScenarioId scenario, uint32_t size, oly::app::Engine& engine);
 }

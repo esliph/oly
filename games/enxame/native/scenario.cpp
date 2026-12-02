@@ -47,8 +47,7 @@ namespace enxame {
       return text;
     }
 
-    void spawnHorde(oly::ecs::World& world, uint32_t size) {
-      const TileMap& map = world.resource<TileMap>();
+    void spawnHorde(oly::ecs::World& world, const TileMap& map, uint32_t size) {
       uint64_t& randomState = world.resource<game::Random>().state;
 
       for (uint32_t index = 0; index < size; ++index) {
@@ -64,15 +63,18 @@ namespace enxame {
       }
     }
 
-    void insertHordeResources(oly::ecs::World& world, const ScenarioInfo& info, const HordeParameters& horde) {
-      game::Random& random = world.insertResource(game::Random{info.seed});
-      const TileMap& map = world.insertResource(TileMap::generate(horde.mapWidth, horde.mapHeight, horde.tileSize, horde.obstacleRate, random.state));
+    // The map starts open: the rebuild phase draws the real one from game::MapSeed and the turrets, in a new world as in a restored one.
+    void configureHorde(oly::app::Engine& engine, const HordeParameters& horde) {
+      oly::ecs::World& world = engine.world();
+      uint64_t unusedState = 0;
 
-      world.insertResource(FlowField()).build(map);
-      world.resource<oly::camera2d::Camera>() = oly::camera2d::Camera{map.centerX(map.base()), map.centerY(map.base()), 1.0f};
+      world.insertResource(TileMap::generate(horde.mapWidth, horde.mapHeight, horde.tileSize, 0.0f, unusedState));
+      world.insertResource(FlowField());
       world.insertResource(SpatialHash(0.0f, 0.0f, static_cast<float>(horde.mapWidth) * horde.tileSize, static_cast<float>(horde.mapHeight) * horde.tileSize, horde.tileSize));
       world.insertResource(HordeParameters(horde));
       world.insertResource(GatheredEnemies());
+      engine.addSystem<&rebuildMap>(oly::app::RebuildDerived{}, "rebuildMap");
+      engine.addSystem<&rebuildFlowField>(oly::app::RebuildDerived{}, "rebuildFlowField").after<&rebuildMap>();
     }
 
     void addHordeSystems(oly::app::Engine& engine) {
@@ -81,23 +83,38 @@ namespace enxame {
       engine.addSystem<&moveHorde>(oly::app::Update{}, "moveHorde").after<&rebuildSpatialHash>();
     }
 
-    void setUpHorde(const ScenarioInfo& info, const HordeParameters& horde, uint32_t size, oly::app::Engine& engine) {
-      insertHordeResources(engine.world(), info, horde);
+    // The seed draws the map on a copy; what the draw leaves of the generator goes to game::Random, which spawns the horde.
+    void createHorde(const ScenarioInfo& info, uint32_t size, oly::app::Engine& engine) {
+      oly::ecs::World& world = engine.world();
+      const HordeParameters& horde = world.resource<HordeParameters>();
+      uint64_t randomState = info.seed;
+      const TileMap map = TileMap::generate(horde.mapWidth, horde.mapHeight, horde.tileSize, horde.obstacleRate, randomState);
+
+      world.insertResource(game::MapSeed{info.seed});
+      world.insertResource(game::Random{randomState});
+      world.resource<oly::camera2d::Camera>() = oly::camera2d::Camera{map.centerX(map.base()), map.centerY(map.base()), 1.0f};
+      spawnHorde(world, map, size);
+    }
+
+    void configureHordeScenario(oly::app::Engine& engine) {
+      configureHorde(engine, workloads::S1Horde);
       addHordeSystems(engine);
-      spawnHorde(engine.world(), size);
     }
 
     // S3 is S1's horde plus the status toggles of toggleStatus.
-    void setUpStatusHorde(uint32_t size, oly::app::Engine& engine) {
-      insertHordeResources(engine.world(), scenarioInfo(ScenarioId::S3), workloads::S3Horde);
+    void configureStatusHorde(oly::app::Engine& engine) {
+      configureHorde(engine, workloads::S3Horde);
       engine.world().insertResource(StatusToggles{workloads::S3ToggleProbability, 0});
       addHordeSystems(engine);
       engine.addSystem<&toggleStatus>(oly::app::UpdateAfter{}, "toggleStatus");
-      spawnHorde(engine.world(), size);
+    }
+
+    void configureHierarchy(oly::app::Engine& engine) {
+      engine.addSystem<&moveVehicles>(oly::app::Update{}, "moveVehicles");
     }
 
     // Vehicle i drives a circle around the i-th point of a grid; its four turrets are children at local (+-offset, +-offset).
-    void setUpHierarchy(uint32_t size, oly::app::Engine& engine) {
+    void createHierarchy(uint32_t size, oly::app::Engine& engine) {
       oly::ecs::World& world = engine.world();
       const VehicleParameters& vehicles = workloads::S6Vehicles;
 
@@ -115,14 +132,11 @@ namespace enxame {
 
       const uint32_t rows = (size + vehicles.columns - 1) / vehicles.columns;
       world.resource<oly::camera2d::Camera>() = oly::camera2d::Camera{static_cast<float>(vehicles.columns - 1) * vehicles.spacing / 2.0f, static_cast<float>(rows - 1) * vehicles.spacing / 2.0f, 0.2f};
-      engine.addSystem<&moveVehicles>(oly::app::Update{}, "moveVehicles");
     }
 
-    void setUpWaves(uint32_t size, oly::app::Engine& engine) {
+    void configureWaves(uint32_t size, oly::app::Engine& engine) {
       oly::ecs::World& world = engine.world();
 
-      world.insertResource(game::Random{scenarioInfo(ScenarioId::S8).seed});
-      world.resource<oly::camera2d::Camera>() = oly::camera2d::Camera{0.0f, 0.0f, 0.3f};
       world.insertResource(WaveParameters(workloads::S8Waves));
       world.insertResource(WaveSize{size});
       world.resource<waves::WaveClock>().stepsPerWave = workloads::S8Waves.stepsPerWave;
@@ -130,17 +144,30 @@ namespace enxame {
       engine.addSystem<&clearWave>(oly::app::UpdateBefore{}, "clearWave").inStates({waves::assault}).before<waves::Clock>();
     }
 
+    void createWaves(oly::app::Engine& engine) {
+      engine.world().insertResource(game::Random{scenarioInfo(ScenarioId::S8).seed});
+      engine.world().resource<oly::camera2d::Camera>() = oly::camera2d::Camera{0.0f, 0.0f, 0.3f};
+    }
+
+    // The belt of each assembler is true state; assemblerOfBelt is derived from it by rebuildBelts.
+    void configureFactory(oly::app::Engine& engine) {
+      engine.world().insertResource(Belts());
+      engine.world().insertResource(FactoryParameters(workloads::S2Factory));
+      engine.addSystem<&rebuildBelts>(oly::app::RebuildDerived{}, "rebuildBelts");
+      engine.addSystem<&moveBeltItems>(oly::app::Update{}, "moveBeltItems");
+      engine.addSystem<&runAssemblers>(oly::app::Update{}, "runAssemblers").after<&moveBeltItems>();
+    }
+
     // Belt b runs along y = beltSpacing * b from x = 0; its assembler sits one tile after the belt's end.
-    void setUpFactory(uint32_t size, oly::app::Engine& engine) {
+    void createFactory(uint32_t size, oly::app::Engine& engine) {
       oly::ecs::World& world = engine.world();
       const FactoryParameters& factory = workloads::S2Factory;
       const float beltLength = static_cast<float>(factory.beltTiles) * factory.tileSize;
       const uint32_t itemsPerBelt = size / factory.assemblers;
-      Belts belts;
 
       for (uint32_t belt = 0; belt < factory.assemblers; ++belt) {
         const float y = static_cast<float>(belt) * factory.beltSpacing;
-        belts.assemblerOfBelt.push_back(world.spawn(game::Assembler{belt, 0, 0.0f}, oly::essentials2d::Position{beltLength + factory.tileSize, y}));
+        world.spawn(game::Assembler{belt, 0, 0.0f}, oly::essentials2d::Position{beltLength + factory.tileSize, y});
 
         for (uint32_t item = 0; item < itemsPerBelt; ++item) {
           const float offset = beltLength / static_cast<float>(itemsPerBelt) * static_cast<float>(item);
@@ -148,15 +175,11 @@ namespace enxame {
         }
       }
 
-      world.insertResource(std::move(belts));
-      world.insertResource(FactoryParameters(factory));
       world.resource<oly::camera2d::Camera>() = oly::camera2d::Camera{(beltLength + factory.tileSize) / 2.0f, static_cast<float>(factory.assemblers - 1) * factory.beltSpacing / 2.0f, 1.0f};
-      engine.addSystem<&moveBeltItems>(oly::app::Update{}, "moveBeltItems");
-      engine.addSystem<&runAssemblers>(oly::app::Update{}, "runAssemblers").after<&moveBeltItems>();
     }
 
-    void setUpPlayableWorld(uint32_t size, oly::app::Engine& engine) {
-      insertHordeResources(engine.world(), scenarioInfo(ScenarioId::S5), workloads::S5Horde);
+    void configurePlayableWorld(oly::app::Engine& engine) {
+      configureHorde(engine, workloads::S5Horde);
       engine.world().insertResource(CombatParameters(workloads::S5Combat));
       engine.world().insertResource(HitEnemies());
 
@@ -165,7 +188,6 @@ namespace enxame {
       addHordeSystems(engine);
       engine.addSystem<&fireTurrets>(oly::app::UpdateAfter{}, "fireTurrets");
       engine.addSystem<&moveProjectiles>(oly::app::UpdateAfter{}, "moveProjectiles").after<&fireTurrets>().before<railgun::Railgun>();
-      spawnHorde(engine.world(), size);
     }
   }
 
@@ -213,29 +235,52 @@ namespace enxame {
     return true;
   }
 
-  void setUpScenario(ScenarioId scenario, uint32_t size, oly::app::Engine& engine) {
-    OLY_ASSERT(scenarioInfo(scenario).blockedReason.empty(), "setUpScenario: scenario %u is blocked", static_cast<unsigned>(scenario));
+  void configureScenario(ScenarioId scenario, uint32_t size, oly::app::Engine& engine) {
+    OLY_ASSERT(scenarioInfo(scenario).blockedReason.empty(), "configureScenario: scenario %u is blocked", static_cast<unsigned>(scenario));
 
     engine.actions().bind(game::place, oly::input::MouseButton::Left);
 
     switch (scenario) {
       case ScenarioId::S1:
-        setUpHorde(scenarioInfo(scenario), workloads::S1Horde, size, engine);
+        configureHordeScenario(engine);
         break;
       case ScenarioId::S2:
-        setUpFactory(size, engine);
+        configureFactory(engine);
         break;
       case ScenarioId::S3:
-        setUpStatusHorde(size, engine);
+        configureStatusHorde(engine);
         break;
       case ScenarioId::S6:
-        setUpHierarchy(size, engine);
+        configureHierarchy(engine);
         break;
       case ScenarioId::S8:
-        setUpWaves(size, engine);
+        configureWaves(size, engine);
         break;
       default:
-        setUpPlayableWorld(size, engine);
+        configurePlayableWorld(engine);
+        break;
+    }
+  }
+
+  void createWorld(ScenarioId scenario, uint32_t size, oly::app::Engine& engine) {
+    OLY_ASSERT(scenarioInfo(scenario).blockedReason.empty(), "createWorld: scenario %u is blocked", static_cast<unsigned>(scenario));
+
+    switch (scenario) {
+      case ScenarioId::S2:
+        createFactory(size, engine);
+        break;
+      case ScenarioId::S6:
+        createHierarchy(size, engine);
+        break;
+      case ScenarioId::S8:
+        createWaves(engine);
+        break;
+      case ScenarioId::S1:
+      case ScenarioId::S3:
+        createHorde(scenarioInfo(scenario), size, engine);
+        break;
+      default:
+        createHorde(scenarioInfo(ScenarioId::S5), size, engine);
         break;
     }
   }

@@ -116,7 +116,8 @@ namespace enxame {
     actionMap.bind(railgun::fire, Key::Space);
 
     SDL_SetRenderLogicalPresentation(window.renderer(), LogicalWidth, LogicalHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-    setUpScenario(windowScenario, windowSize, engine);
+    configureScenario(windowScenario, windowSize, engine);
+    createWorld(windowScenario, windowSize, engine);
     engine.world().insertResource(View{window.renderer()});
 
     if (engine.world().tryResource<TileMap>() != nullptr) {
