@@ -158,6 +158,7 @@ namespace oly::app::detail {
     core::StableId stableId;
     std::string qualifiedName;
     core::DescriptorKind kind;
+    size_t sizeOffset; // where the size of the type sits in the save
     uint32_t size;
     uint32_t alignment;
     bool hasPadding;
@@ -249,6 +250,7 @@ namespace oly::app::detail {
 
    private:
     void readTypeTable(ByteReader& reader);
+    void checkTypeGeometry();
     void readAllocator(ByteReader& reader);
     void readEngine(ByteReader& reader);
     void readResources(ByteReader& reader);

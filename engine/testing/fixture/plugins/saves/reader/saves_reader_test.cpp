@@ -192,6 +192,70 @@ TEST_CASE("a saved enum value with no name now refuses the load") {
   checkRefused(bytes, "has no name in this build");
 }
 
+TEST_CASE("a struct field the save lacks holds the null entity in every entity inside it") {
+  const std::vector<std::byte> bytes = readSave();
+  Rig rig;
+
+  const LoadReport report = rig.engine.restore(bytes);
+
+  REQUIRE_MESSAGE(report.loaded(), report.refusal);
+  CHECK(contains(report.zeroedFields, "game::Crate.link"));
+
+  const Entity first{0, 0};
+  REQUIRE(rig.world.isAlive(first));
+  CHECK(rig.world.get<game::Crate>(first).link.target == oly::ecs::NullEntity);
+  checkWorld(rig.world);
+}
+
+TEST_CASE("a field placed outside its type refuses the load") {
+  std::vector<std::byte> bytes = readSave();
+  const oly::app::detail::SaveReader reader(bytes);
+  const oly::app::detail::SavedType* crate = reader.findType(oly::core::stableIdOf("game::Crate"));
+  REQUIRE(crate != nullptr);
+  REQUIRE_FALSE(crate->fields.empty());
+
+  const uint32_t outside = 100000;
+  std::memcpy(bytes.data() + crate->fields.front().typeOffset + 1, &outside, sizeof outside);
+
+  checkRefused(bytes, "outside");
+}
+
+TEST_CASE("an enum saved with a size that no integer has refuses the load") {
+  std::vector<std::byte> bytes = readSave();
+  const oly::app::detail::SaveReader reader(bytes);
+  const oly::app::detail::SavedType* mood = reader.findType(oly::core::stableIdOf("game::Mood"));
+  REQUIRE(mood != nullptr);
+
+  const uint32_t size = 1000;
+  std::memcpy(bytes.data() + mood->sizeOffset, &size, sizeof size);
+
+  checkRefused(bytes, "size");
+}
+
+TEST_CASE("a saved resource that names a component refuses the load") {
+  std::vector<std::byte> bytes = readSave();
+  const oly::app::detail::SaveReader reader(bytes);
+  REQUIRE_FALSE(reader.resources().empty());
+
+  const uint64_t crate = oly::core::stableIdOf("game::Crate");
+  const size_t idOffset = static_cast<size_t>(reader.resources().front().bytes.data() - bytes.data()) - sizeof(uint32_t) - sizeof(uint64_t);
+  std::memcpy(bytes.data() + idOffset, &crate, sizeof crate);
+
+  checkRefused(bytes, "is not a resource");
+}
+
+TEST_CASE("a saved resource whose bytes are not the size of its type refuses the load") {
+  std::vector<std::byte> bytes = readSave();
+  const oly::app::detail::SaveReader reader(bytes);
+  const oly::app::detail::SavedType* seed = reader.findType(oly::core::stableIdOf("game::Seed"));
+  REQUIRE(seed != nullptr);
+
+  const uint32_t size = seed->size + 8;
+  std::memcpy(bytes.data() + seed->sizeOffset, &size, sizeof size);
+
+  checkRefused(bytes, "bytes");
+}
+
 TEST_CASE("a saved state that no longer exists refuses the load") {
   std::vector<std::byte> bytes = readSave();
   const oly::app::detail::SaveReader reader(bytes);

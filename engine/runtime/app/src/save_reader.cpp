@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <set>
 
+#include "conversion.hpp"
 #include "oly/app/detail/save_format.hpp"
 
 namespace oly::app::detail {
@@ -46,6 +47,10 @@ namespace oly::app::detail {
     }
 
     readTypeTable(reader);
+
+    if (ok()) {
+      checkTypeGeometry();
+    }
 
     if (ok()) {
       readAllocator(reader);
@@ -103,6 +108,7 @@ namespace oly::app::detail {
       type.stableId = reader.u64();
       type.qualifiedName = reader.string();
       const uint8_t kind = reader.u8();
+      type.sizeOffset = reader.position();
       type.size = reader.u32();
       type.alignment = reader.u32();
       type.hasPadding = reader.u8() != 0;
@@ -167,6 +173,48 @@ namespace oly::app::detail {
       }
 
       types_.push_back(std::move(type));
+    }
+  }
+
+  // The conversion indexes saved bytes by these offsets and sizes, so none may lead outside its type.
+  void SaveReader::checkTypeGeometry() {
+    for (const SavedType& type : types_) {
+      const bool integerSized = type.size == 1 || type.size == 2 || type.size == 4 || type.size == 8;
+
+      if (type.kind == core::DescriptorKind::Enum && !integerSized) {
+        refuse("the enum " + type.qualifiedName + " has the size " + std::to_string(type.size) + ", which no integer has");
+        return;
+      }
+
+      if (type.kind != core::DescriptorKind::Tag && type.kind != core::DescriptorKind::Event && type.size == 0) {
+        refuse("the type " + type.qualifiedName + " has the size 0");
+        return;
+      }
+    }
+
+    for (const SavedType& type : types_) {
+      for (const SavedField& field : type.fields) {
+        uint64_t elementSize = scalarSize(field.type);
+
+        if (field.type == core::FieldType::Struct || field.type == core::FieldType::Enum) {
+          const SavedType* nested = findType(field.typeId);
+          const core::DescriptorKind expected = field.type == core::FieldType::Struct ? core::DescriptorKind::Struct : core::DescriptorKind::Enum;
+
+          if (nested == nullptr || nested->kind != expected) {
+            refuse("the field " + type.qualifiedName + "." + field.name + " names a type that the save does not describe as a " + (field.type == core::FieldType::Struct ? "struct" : "enum"));
+            return;
+          }
+
+          elementSize = nested->size;
+        }
+
+        const uint64_t end = static_cast<uint64_t>(field.offset) + elementSize * std::max<uint64_t>(1, field.arrayLength);
+
+        if (end > type.size) {
+          refuse("the field " + type.qualifiedName + "." + field.name + " ends at byte " + std::to_string(end) + ", outside its type of " + std::to_string(type.size) + " bytes");
+          return;
+        }
+      }
     }
   }
 
@@ -250,8 +298,20 @@ namespace oly::app::detail {
         return;
       }
 
-      if (findType(resource.stableId) == nullptr) {
+      const SavedType* type = findType(resource.stableId);
+
+      if (type == nullptr) {
         refuse("the save holds the resource " + hex(resource.stableId) + " without a type");
+        return;
+      }
+
+      if (type->kind != core::DescriptorKind::Resource) {
+        refuse("the save lists " + type->qualifiedName + " as a resource, but it is not a resource");
+        return;
+      }
+
+      if (size != type->size) {
+        refuse("the save holds " + std::to_string(size) + " bytes for the resource " + type->qualifiedName + ", whose type is " + std::to_string(type->size) + " bytes");
         return;
       }
 

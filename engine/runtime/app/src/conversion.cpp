@@ -118,6 +118,14 @@ namespace oly::app::detail {
           conversion->fields_.push_back(std::move(field));
         }
 
+        if (localField.type == core::FieldType::Struct) {
+          const core::TypeDescriptor* nested = core::findTypeDescriptor(table, localField.typeId);
+
+          for (uint32_t element = 0; nested != nullptr && element < elements; ++element) {
+            conversion->planNullEntities(*nested, localField.offset + element * nested->size, table);
+          }
+        }
+
         continue;
       }
 
@@ -175,6 +183,27 @@ namespace oly::app::detail {
     }
 
     return conversion;
+  }
+
+  void TypeConversion::planNullEntities(const core::TypeDescriptor& type, uint32_t baseOffset, std::span<const core::TypeDescriptor> table) {
+    for (const core::FieldDescriptor& field : type.fields) {
+      const uint32_t elements = field.arrayLength == 0 ? 1 : field.arrayLength;
+
+      if (field.type == core::FieldType::Entity) {
+        Field nullEntity{};
+        nullEntity.action = Field::Action::NullEntity;
+        nullEntity.destinationOffset = baseOffset + field.offset;
+        nullEntity.elements = elements;
+        nullEntity.elementSize = sizeof(ecs::Entity);
+        fields_.push_back(std::move(nullEntity));
+      } else if (field.type == core::FieldType::Struct) {
+        const core::TypeDescriptor* nested = core::findTypeDescriptor(table, field.typeId);
+
+        for (uint32_t element = 0; nested != nullptr && element < elements; ++element) {
+          planNullEntities(*nested, baseOffset + field.offset + element * nested->size, table);
+        }
+      }
+    }
   }
 
   bool TypeConversion::convert(const std::byte* source, size_t rows, std::byte* destination, std::string& error) const {

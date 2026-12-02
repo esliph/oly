@@ -62,6 +62,9 @@ namespace oly::app::detail {
     bool convert(const std::byte* source, size_t rows, std::byte* destination, std::string& error) const;
 
    private:
+    // A NullEntity field for each entity inside `type` (nested structs and arrays included) placed at `baseOffset`.
+    void planNullEntities(const core::TypeDescriptor& type, uint32_t baseOffset, std::span<const core::TypeDescriptor> table);
+
     bool convertValue(const std::byte* source, std::byte* destination, std::string& error) const;
   };
 }
