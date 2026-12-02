@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rejects includes that cross the boundaries between Oly modules, plugins and environments, Emscripten outside the web environment, generated-code imports, the core's independence from environments and plugins, game names in plugins and engine test games outside engine/.
+"""Rejects includes that cross the boundaries between Oly modules, plugins and environments, Emscripten outside the web environment, Dear ImGui outside plugins, generated-code imports, the core's independence from environments and plugins, game names in plugins and engine test games outside engine/.
 
 Usage: python3 -I tools/check_boundaries.py --root <repo> --manifest <json>
 Exits 0 with no violations; exits 1 printing "<file>:<line>: <reason>" per violation.
@@ -33,6 +33,8 @@ EMSCRIPTEN_PATTERN = re.compile(r"__EMSCRIPTEN(?:_[a-z]+)?__|\bEM_[A-Z_]+|\bEMSC
 EMSCRIPTEN_ALLOWED_PREFIX = "engine/environments/web/"
 # OLY_API is the core's only Emscripten-aware line (EMSCRIPTEN_KEEPALIVE on WASM).
 OLY_API_HEADER = "engine/runtime/capi/include/oly/capi/c_api.h"
+
+IMGUI_INCLUDE_PATTERN = re.compile(r"^\s*#\s*include\s*[<\"](?:backends/)?imgui[^\">]*[\">]")
 
 TS_IMPORT_PATTERN = re.compile(r"""(?:\bfrom\s+|\bimport\s*\(?\s*)["'](\.{1,2}/[^"']*|@oly/[^"']*)["']""")
 
@@ -195,6 +197,9 @@ def check_cpp_file(path, relative_path, owners, module_directories):
 
             if emscripten_message is not None:
                 violations.append(f"{relative_path}:{line_number}: {emscripten_message}")
+
+            if relative_path.startswith(ENGINE_PREFIX) and IMGUI_INCLUDE_PATTERN.match(line):
+                violations.append(f"{relative_path}:{line_number}: Dear ImGui is allowed only in plugins")
 
             match = INCLUDE_PATTERN.match(line)
 

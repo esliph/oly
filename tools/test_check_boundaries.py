@@ -312,6 +312,30 @@ class CheckBoundariesTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(output, "")
 
+    def test_imgui_in_engine_fails(self):
+        self.write("engine/environments/native/host/src/x.cpp", "#include <imgui.h>\n")
+
+        code, output = self.run_check([])
+
+        self.assertEqual(code, 1)
+        self.assertIn("engine/environments/native/host/src/x.cpp:1: Dear ImGui is allowed only in plugins", output)
+
+    def test_imgui_backend_in_runtime_fails(self):
+        self.write("engine/runtime/app/src/x.cpp", '#include "backends/imgui_impl_sdl3.h"\n')
+
+        code, output = self.run_check([])
+
+        self.assertEqual(code, 1)
+        self.assertIn("engine/runtime/app/src/x.cpp:1: Dear ImGui is allowed only in plugins", output)
+
+    def test_imgui_in_plugin_passes(self):
+        self.write("plugins/inspector_imgui/native/src/x.cpp", "#include <imgui.h>\n")
+
+        code, output = self.run_check([], plugins=[("inspector_imgui", "plugins/inspector_imgui/native", [])])
+
+        self.assertEqual(code, 0)
+        self.assertEqual(output, "")
+
     def test_engine_test_game_outside_engine_fails(self):
         self.write("games/g/CMakeLists.txt", "oly_add_engine_test_game(g_game ENVIRONMENT web)\n")
         self.write("engine/testing/CMakeLists.txt", "oly_add_engine_test_game(fixture_game ENVIRONMENT web)\n")
