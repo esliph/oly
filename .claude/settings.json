@@ -1,24 +1,4 @@
 {
-  "extraKnownMarketplaces": {
-    "esliph": {
-      "source": {
-        "source": "github",
-        "repo": "esliph/agent-plugins"
-      }
-    },
-    "joshthomas-agent-skills": {
-      "source": {
-        "source": "github",
-        "repo": "joshuadavidthomas/agent-skills"
-      }
-    }
-  },
-  "enabledPlugins": {
-    "engineering@esliph": true,
-    "documentation@esliph": true,
-    "skill-design@esliph": true,
-    "superpowers@anthropic-plugin-directory": true
-  },
   "hooks": {
     "PostToolUse": [
       {
@@ -33,5 +13,26 @@
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "documentation@esliph": true,
+    "engineering@esliph": true,
+    "skill-design@esliph": true,
+    "kanon@esliph": true,
+    "crafting-effective-readmes@joshthomas-agent-skills": true
+  },
+  "extraKnownMarketplaces": {
+    "esliph": {
+      "source": {
+        "source": "github",
+        "repo": "esliph/agent-plugins"
+      }
+    },
+    "joshthomas-agent-skills": {
+      "source": {
+        "source": "github",
+        "repo": "joshuadavidthomas/agent-skills"
+      }
+    }
   }
 }
