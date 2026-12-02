@@ -27,6 +27,7 @@ Fields
 HandlerContext
 HandlerFunction
 HandlerRegistration
+LoadReport
 Machine
 Namespace
 NullEntity

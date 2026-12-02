@@ -214,3 +214,15 @@ In Render, read `context.paused` to draw a "Paused" overlay.
 ## When a system throws
 
 An exception in a TS system goes to your code, or to the browser console with `runInBrowser`, which keeps the loop alive. Until the next `frame` recovers ([what recovery does](../../explanation/concepts/engine-and-systems.md#when-a-system-throws)), registering systems, handlers or hooks throws `ContractError`.
+
+## Save and restore
+
+```ts
+const bytes: Uint8Array = engine.save();
+
+const report: LoadReport = otherEngine.restore(bytes);
+```
+
+`save()` returns a copy of everything the schema reflects: the entities and their components, the `.oly` resources, the clock and the machines ([Save and restore](../../how-to/save-and-restore.md)). It throws `ContractError` inside a frame and after a frame an exception interrupted. An event, a state request or a scheduled task that has not run stops the WASM, as `OLY_ASSERT` does in C++: save between frames.
+
+`restore(bytes)` loads a save into an engine that has not run a frame and whose world has no entity, and returns a `LoadReport`: `refusal` (empty when the save was loaded; a refused save changes nothing), `droppedTypes`, `droppedFields`, `zeroedFields`, `droppedMachines` and `startedMachines`. It throws `ContractError` after the first `frame`. Restore into an engine made from the same module, or from one whose schema differs by name: the report says what changed.

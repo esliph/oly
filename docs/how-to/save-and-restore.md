@@ -2,7 +2,7 @@
 
 [Docs](../README.md#how-to-guides) · Reference: [Errors](../reference/errors.md), [Known limitations](../reference/limits.md)
 
-Use this to write everything the schema reflects to bytes and load it into a new game, in C++. It assumes a game that builds with `oly_add_game`, so `setUpGame` declares the schema.
+Use this to write everything the schema reflects to bytes and load it into a new game, in C++. From the C API and TypeScript the calls are `olyEngineSave` and `olyEngineRestore`, and `engine.save()` and `engine.restore(bytes)` ([C API](../reference/c-api.md#save-and-restore), [Engine in TypeScript](../reference/typescript/engine-and-systems.md#save-and-restore)). It assumes a game that builds with `oly_add_game`, so `setUpGame` declares the schema.
 
 ## 1. Save between frames
 

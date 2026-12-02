@@ -1,5 +1,6 @@
 import { entityGeneration, entityIndex, packEntity, type Entity } from "./entity.js";
 import type { BigScalarType, NumberScalarType } from "./layout.js";
+import type { LoadReport } from "./load_report.js";
 import type { OlyModule } from "./module.js";
 
 // Views over the whole WASM buffer. The buffer changes when memory grows: `refresh` recreates the views.
@@ -298,6 +299,57 @@ export class Bridge {
 
   engineInterpolation(engine: number): number {
     return this.module._olyEngineInterpolation(engine);
+  }
+
+  // A copy of the save: the engine owns the original until the next save.
+  engineSave(engine: number): Uint8Array {
+    const size = this.module._olyEngineSave(engine) >>> 0;
+    this.sync();
+    const pointer = this.module._olyEngineSaveData(engine) >>> 0;
+
+    return this.heap.u8.slice(pointer, pointer + size);
+  }
+
+  engineRestore(engine: number, bytes: Uint8Array): LoadReport {
+    const pointer = this.allocate(Math.max(bytes.length, 1));
+    this.heap.u8.set(bytes, pointer);
+
+    try {
+      this.module._olyEngineRestore(engine, pointer, bytes.length);
+    } finally {
+      this.free(pointer);
+      this.sync();
+    }
+
+    const list = (index: number): string[] => {
+      const count = this.module._olyEngineLoadReportCount(engine, index) >>> 0;
+      const items: string[] = [];
+
+      for (let item = 0; item < count; ++item) {
+        items.push(this.readString(this.module._olyEngineLoadReportItem(engine, index, item) >>> 0));
+      }
+
+      return items;
+    };
+
+    return {
+      refusal: this.readString(this.module._olyEngineLoadRefusal(engine) >>> 0),
+      droppedTypes: list(0),
+      droppedFields: list(1),
+      zeroedFields: list(2),
+      droppedMachines: list(3),
+      startedMachines: list(4),
+    };
+  }
+
+  private readString(pointer: number): string {
+    let end = pointer;
+
+    while (this.heap.u8[end] !== 0) {
+      ++end;
+    }
+
+    return new TextDecoder().decode(this.heap.u8.subarray(pointer, end));
   }
 
   // 0xFFFFFFFF (OLY_INVALID_SYSTEM) if the native name does not exist.

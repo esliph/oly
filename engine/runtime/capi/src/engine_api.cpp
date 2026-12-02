@@ -1,6 +1,9 @@
 #include "oly/capi/engine_api.h"
 
 #include <cstddef>
+#include <span>
+#include <string>
+#include <vector>
 
 #include "handles.hpp"
 #include "oly/app/game.hpp"
@@ -120,6 +123,23 @@ namespace oly::capi {
           return oly::app::scheduleKey<oly::app::Render>();
         default:
           return oly::app::scheduleKey<oly::app::RebuildDerived>();
+      }
+    }
+
+    const std::vector<std::string>& reportList(const OlyEngine* engine, uint32_t list, [[maybe_unused]] const char* operation) {
+      OLY_ASSERT(list <= 4, "%s: list=%u out of range (0..4)", operation, list);
+
+      switch (list) {
+        case 0:
+          return engine->loadReport.droppedTypes;
+        case 1:
+          return engine->loadReport.droppedFields;
+        case 2:
+          return engine->loadReport.zeroedFields;
+        case 3:
+          return engine->loadReport.droppedMachines;
+        default:
+          return engine->loadReport.startedMachines;
       }
     }
 
@@ -346,6 +366,37 @@ void olyEngineReleaseAll(OlyEngine* engine) {
 
 const OlyActionState* olyEngineActionSnapshot(OlyEngine* engine) {
   return reinterpret_cast<const OlyActionState*>(engine->engine.actions().snapshot().data());
+}
+
+uint32_t olyEngineSave(OlyEngine* engine) {
+  engine->savedBytes = engine->engine.save();
+
+  return static_cast<uint32_t>(engine->savedBytes.size());
+}
+
+const uint8_t* olyEngineSaveData(OlyEngine* engine) {
+  return reinterpret_cast<const uint8_t*>(engine->savedBytes.data());
+}
+
+int32_t olyEngineRestore(OlyEngine* engine, const uint8_t* bytes, uint32_t size) {
+  engine->loadReport = engine->engine.restore(std::span<const std::byte>(reinterpret_cast<const std::byte*>(bytes), size));
+
+  return engine->loadReport.loaded() ? 1 : 0;
+}
+
+const char* olyEngineLoadRefusal(OlyEngine* engine) {
+  return engine->loadReport.refusal.c_str();
+}
+
+uint32_t olyEngineLoadReportCount(OlyEngine* engine, uint32_t list) {
+  return static_cast<uint32_t>(oly::capi::reportList(engine, list, "olyEngineLoadReportCount").size());
+}
+
+const char* olyEngineLoadReportItem(OlyEngine* engine, uint32_t list, uint32_t index) {
+  const std::vector<std::string>& items = oly::capi::reportList(engine, list, "olyEngineLoadReportItem");
+  OLY_ASSERT(index < items.size(), "olyEngineLoadReportItem: list=%u index=%u out of range (count %zu)", list, index, items.size());
+
+  return items[index].c_str();
 }
 
 void olySystemSpawn(OlyEngine* engine, OlyEntity* out) {

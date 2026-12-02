@@ -4,6 +4,7 @@ import { setContextActive } from "./context.js";
 import { ContractError } from "./errors.js";
 import { EventBatch, endBatch } from "./event_batch.js";
 import { HandlerContext, type HandlerFunction } from "./handler_context.js";
+import type { LoadReport } from "./load_report.js";
 import { bridgeOf, eventIndexOf, machineIdOf, stateAt, type Runtime } from "./runtime.js";
 import { discardScriptTask, invokeScriptTask, Scheduler } from "./scheduler.js";
 import type { EventType, Fields, Machine, State } from "./schema.js";
@@ -276,6 +277,32 @@ export class Engine {
     this.#assertUsable("fixedDeltaTime");
 
     return this.#bridge.engineFixedDeltaTime(this.#handle);
+  }
+
+  /**
+   * Everything the schema reflects (entities, `.oly` resources, the clock and the machines) as bytes: a copy. Throws
+   * ContractError inside a frame or after an interrupted one. An event, a state request or a scheduled task that has not
+   * run is a contract error of the core (it stops the WASM): take the save between frames.
+   */
+  save(): Uint8Array {
+    this.#assertUsable("save");
+    this.#assertSaveable("save");
+
+    return this.#bridge.engineSave(this.#handle);
+  }
+
+  /**
+   * Loads a save into the World and the Engine of a game that has not run a frame and has no entity. A save this build
+   * cannot read is refused in the report and changes nothing. Throws ContractError after the first frame.
+   */
+  restore(bytes: Uint8Array): LoadReport {
+    this.#assertUsable("restore");
+
+    if (this.#started) {
+      throw new ContractError("restore: called after the first frame; restore before the first frame");
+    }
+
+    return this.#bridge.engineRestore(this.#handle, bytes);
   }
 
   addSystem(phase: Phase, name: string, system: SystemFunction): SystemRegistration {
@@ -567,6 +594,14 @@ export class Engine {
     this.#assertNotInterrupted(operation, `handler=${name}`);
 
     return eventIndexOf(this.#runtime, type);
+  }
+
+  #assertSaveable(operation: string): void {
+    if (this.#inFrame) {
+      throw new ContractError(`${operation}: called inside a frame; save between frames`);
+    }
+
+    this.#assertNotInterrupted(operation, `engine=${this.#handle}`);
   }
 
   #assertNotInterrupted(operation: string, subject: string): void {

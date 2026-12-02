@@ -635,3 +635,41 @@ Destroys the entity when `machine` changes state or stops. The machine must be d
 - [Glossary](glossary.md): the C API function that matches each C++ call and each TypeScript call.
 - [TypeScript client](typescript/README.md): the client that calls the C API in a web game.
 - [Export your own C functions](../how-to/export-your-own-c-functions.md): add functions of your own next to these.
+
+## Save and restore
+
+The contract of `Engine::save` and `Engine::restore` ([Save and restore](../how-to/save-and-restore.md)).
+
+### `olyEngineSave`
+
+```c
+uint32_t olyEngineSave(OlyEngine* engine);
+const uint8_t* olyEngineSaveData(OlyEngine* engine);
+```
+
+`olyEngineSave` writes the save and returns its size in bytes; `olyEngineSaveData` points at those bytes. Both stay valid until the next `olyEngineSave` or `olyEngineDestroy`. Call it between frames: it stops with `OLY_ASSERT` inside a frame, with an event, a state request or a scheduled task pending, and on a `World` that holds a component without a stable id.
+
+### `olyEngineRestore`
+
+```c
+int32_t olyEngineRestore(OlyEngine* engine, const uint8_t* bytes, uint32_t size);
+```
+
+Loads a save into an engine that has not run a frame and has no entity. Returns 1 when it was loaded and 0 when it was refused; a refused save changes nothing. It stops with `OLY_ASSERT` after the first frame, on a `World` that held an entity, and on a second restore.
+
+### `olyEngineLoadRefusal`
+
+```c
+const char* olyEngineLoadRefusal(OlyEngine* engine);
+```
+
+The reason `olyEngineRestore` refused the save, or `""` when it was loaded. Valid until the next `olyEngineRestore` or `olyEngineDestroy`.
+
+### `olyEngineLoadReportCount` and `olyEngineLoadReportItem`
+
+```c
+uint32_t olyEngineLoadReportCount(OlyEngine* engine, uint32_t list);
+const char* olyEngineLoadReportItem(OlyEngine* engine, uint32_t list, uint32_t index);
+```
+
+The lists of the `LoadReport` of the last restore: 0 `droppedTypes`, 1 `droppedFields`, 2 `zeroedFields`, 3 `droppedMachines`, 4 `startedMachines`. Any other `list`, and an `index` at or above the count, stop with `OLY_ASSERT` (`list=<list> out of range (0..4)`). An item is NUL-terminated and valid until the next `olyEngineRestore`.

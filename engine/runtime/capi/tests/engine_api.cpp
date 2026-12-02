@@ -747,3 +747,42 @@ TEST_CASE("olyEngineScopeTaskTo cancels the script task on the switch, leaves an
 
   CHECK(fixture.invariantsHold());
 }
+
+TEST_CASE("olyEngineSave and olyEngineRestore round-trip a world") {
+  EngineFixture source;
+  OlyWorld* sourceWorld = olyEngineWorld(source.engine);
+  OlyEntity entity{};
+  olyEntitySpawn(sourceWorld, &entity);
+  CapiIdentified value{42};
+  olyComponentAdd(sourceWorld, entity.index, entity.generation, oly::ecs::componentId<CapiIdentified>(), &value);
+  source.step();
+
+  const uint32_t size = olyEngineSave(source.engine);
+  const std::vector<uint8_t> bytes(olyEngineSaveData(source.engine), olyEngineSaveData(source.engine) + size);
+  EngineFixture target;
+  const int32_t loaded = olyEngineRestore(target.engine, bytes.data(), size);
+
+  CHECK(size > 0);
+  CHECK(loaded == 1);
+  CHECK(std::string(olyEngineLoadRefusal(target.engine)).empty());
+  CHECK(olyEngineLoadReportCount(target.engine, 0) == 0);
+  CHECK(olyEngineTime(target.engine) == doctest::Approx(olyEngineTime(source.engine)));
+  OlyWorld* targetWorld = olyEngineWorld(target.engine);
+  CHECK(olyEntityIsAlive(targetWorld, entity.index, entity.generation) == 1);
+  const auto* restored = static_cast<const CapiIdentified*>(olyComponentGet(targetWorld, entity.index, entity.generation, oly::ecs::componentId<CapiIdentified>()));
+  REQUIRE(restored != nullptr);
+  CHECK(restored->value == 42);
+  CHECK(source.invariantsHold());
+  CHECK(target.invariantsHold());
+}
+
+TEST_CASE("a refused restore names the cause") {
+  EngineFixture fixture;
+  const uint8_t garbage[8] = {'N', 'O', 'P', 'E', 1, 0, 0, 0};
+
+  const int32_t loaded = olyEngineRestore(fixture.engine, garbage, sizeof(garbage));
+
+  CHECK(loaded == 0);
+  CHECK(std::string(olyEngineLoadRefusal(fixture.engine)).find("magic") != std::string::npos);
+  CHECK(fixture.invariantsHold());
+}

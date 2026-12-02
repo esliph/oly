@@ -275,3 +275,42 @@ test("engine.world.dispose() is ContractError; frame after engine.dispose() is C
 
   assert.throws(() => engine.frame(1), ContractError);
 });
+
+test("engine.save and engine.restore round-trip a world", () => {
+  const source = runtime.createEngine({ fixedHz: 60 });
+  const entity = source.world.spawn([Position], { "game::Position": { x: 3, y: 4 } });
+  source.frame(0);
+  source.frame(1 / 60);
+  const bytes = source.save();
+  const target = runtime.createEngine({ fixedHz: 60 });
+
+  const report = target.restore(bytes);
+
+  assert.equal(report.refusal, "");
+  assert.deepEqual(report.droppedTypes, []);
+  assert.ok(target.world.isAlive(entity));
+  assert.deepEqual(target.world.get(entity, Position), { x: 3, y: 4 });
+  assert.equal(target.time, source.time);
+  assert.equal(target.world.checkInvariants(), null);
+  assert.equal(source.world.checkInvariants(), null);
+  source.dispose();
+  target.dispose();
+});
+
+test("restore returns the refusal of a broken save", () => {
+  const engine = runtime.createEngine({ fixedHz: 60 });
+
+  const report = engine.restore(new Uint8Array([78, 79, 80, 69, 1, 0, 0, 0]));
+
+  assert.match(report.refusal, /magic/);
+  assert.equal(engine.world.checkInvariants(), null);
+  engine.dispose();
+});
+
+test("restore after the first frame throws ContractError", () => {
+  const engine = runtime.createEngine({ fixedHz: 60 });
+  engine.frame(0);
+
+  assert.throws(() => engine.restore(new Uint8Array()), ContractError);
+  engine.dispose();
+});

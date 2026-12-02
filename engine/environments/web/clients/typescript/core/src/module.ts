@@ -69,6 +69,12 @@ export interface OlyModule {
   _olyEngineTime(engine: number): number;
   _olyEngineFixedDeltaTime(engine: number): number;
   _olyEngineInterpolation(engine: number): number;
+  _olyEngineSave(engine: number): number;
+  _olyEngineSaveData(engine: number): number;
+  _olyEngineRestore(engine: number, bytes: number, size: number): number;
+  _olyEngineLoadRefusal(engine: number): number;
+  _olyEngineLoadReportCount(engine: number, list: number): number;
+  _olyEngineLoadReportItem(engine: number, list: number, index: number): number;
   _olyEngineAddNativeSystem(engine: number, phase: number, name: number): number;
   _olyEngineAddScriptSystem(engine: number, phase: number, name: number): number;
   _olyEngineOrderSystems(engine: number, firstSystemId: number, secondSystemId: number): void;

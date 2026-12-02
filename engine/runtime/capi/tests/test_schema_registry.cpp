@@ -22,6 +22,20 @@ static_assert(oly::core::stableIdOf("capitest::Unknown") == CAPI_TEST_UNKNOWN);
 static_assert(oly::core::stableIdOf("capitest::CapiPair") == CAPI_TEST_STRUCT_PAIR);
 static_assert(oly::core::stableIdOf("capitest::CapiMode") == CAPI_TEST_ENUM_MODE);
 
+namespace {
+  // What a save of these tests needs: the engine's own Clock, then the one component with a stable id.
+  constexpr oly::core::FieldDescriptor clockFields[] = {
+    {"steps", oly::core::FieldType::U64, 0, 0, oly::core::NoStableId},
+    {"accumulator", oly::core::FieldType::F64, 8, 0, oly::core::NoStableId},
+    {"paused", oly::core::FieldType::U8, 16, 0, oly::core::NoStableId},
+  };
+
+  constexpr oly::core::TypeDescriptor saveTable[] = {
+    {"app::Clock", oly::core::stableIdOf("app::Clock"), oly::core::DescriptorKind::Struct, 24, 8, true, clockFields, {}},
+    {"capitest::CapiIdentified", CAPI_TEST_COMPONENT_IDENTIFIED, oly::core::DescriptorKind::Component, sizeof(CapiIdentified), alignof(CapiIdentified), false, {}, {}},
+  };
+}
+
 namespace oly::app {
   void setUpGame(Engine& engine) {
     engine.declareEvent<CapiTestEvent>("CapiTestEvent");
@@ -29,6 +43,7 @@ namespace oly::app {
     engine.declareAction(capiMove().id);
     engine.declareAction(capiAim().id);
     engine.declareMachine(capiGame());
+    engine.declareReflection(saveTable);
   }
 }
 

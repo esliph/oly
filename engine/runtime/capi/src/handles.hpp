@@ -1,11 +1,13 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
 
 #include "oly/app/engine.hpp"
+#include "oly/app/save.hpp"
 #include "oly/capi/c_api.h"
 #include "oly/capi/engine_api.h"
 #include "oly/ecs/query_by_id.hpp"
@@ -40,6 +42,8 @@ struct OlyEngine {
   oly::app::Engine engine;
   oly::app::Commands* currentCommands = nullptr;
   oly::app::DirectContext* directContext = nullptr;
+  std::vector<std::byte> savedBytes;
+  oly::app::LoadReport loadReport;
 
   explicit OlyEngine(oly::app::EngineConfig config)
     : engine(world.world, config) {}

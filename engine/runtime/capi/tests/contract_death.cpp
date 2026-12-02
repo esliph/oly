@@ -96,6 +96,12 @@ namespace {
     olyEngineAddScriptSystem(engine, 5, "x");
   }
 
+  void loadReportListOutOfRange() {
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16);
+
+    olyEngineLoadReportCount(engine, 5);
+  }
+
   void engineEmitOutOfRange() {
     OlyEngine* engine = olyEngineCreate(60.0, 5, 16);
     uint32_t value = 0;
@@ -185,6 +191,7 @@ int main(int argumentCount, char** arguments) {
     {"request_state_out_of_range_c", requestStateOutOfRangeC, {"requestState", "out of range"}},
     {"system_spawn_outside_system", systemSpawnOutsideSystem, {"olySystemSpawn", "outside a system"}},
     {"engine_phase_out_of_range", enginePhaseOutOfRange, {"phase"}},
+    {"load_report_list_out_of_range", loadReportListOutOfRange, {"olyEngineLoadReportCount", "list=5"}},
     {"bind_button_wrong_kind", bindButtonWrongKind, {"olyEngineBindButton", "kind"}},
     {"action_undeclared", actionUndeclared, {"olyEngineClearBindings", "is not declared in this Engine"}},
     {"engine_emit_out_of_range", engineEmitOutOfRange, {"olyEngineEmit", "eventType"}},

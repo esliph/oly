@@ -5,6 +5,7 @@ export type { ButtonName } from "./buttons.js";
 export { entityGeneration, entityIndex, formatEntity, NullEntity } from "./entity.js";
 export type { Entity } from "./entity.js";
 export { Engine, Phase } from "./engine.js";
+export type { LoadReport } from "./load_report.js";
 export type { EngineConfig, HandlerRegistration, SystemRegistration } from "./engine.js";
 export { ContractError, SchemaMismatchError } from "./errors.js";
 export type { BigScalarType, ComponentLayout, FieldLayout, NumberScalarType, ScalarType } from "./layout.js";

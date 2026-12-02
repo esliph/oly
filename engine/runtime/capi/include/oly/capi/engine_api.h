@@ -148,6 +148,20 @@ OLY_API void olyEngineReleaseAll(OlyEngine* engine);
 // declared at creation. A client reads slot ActionId.
 OLY_API const OlyActionState* olyEngineActionSnapshot(OlyEngine* engine);
 
+// Save and restore: the contract of oly::app::Engine::save and Engine::restore (oly/app/save.hpp). olyEngineSave writes the save
+// and returns its size; olyEngineSaveData points at it, and both stay valid until the next olyEngineSave or olyEngineDestroy.
+OLY_API uint32_t olyEngineSave(OlyEngine* engine);
+OLY_API const uint8_t* olyEngineSaveData(OlyEngine* engine);
+// Returns 1 when the save was loaded and 0 when it was refused (the engine is then unchanged). The report stays readable until
+// the next olyEngineRestore or olyEngineDestroy. A broken precondition is an OLY_ASSERT, as for Engine::restore.
+OLY_API int32_t olyEngineRestore(OlyEngine* engine, const uint8_t* bytes, uint32_t size);
+// "" when the save was loaded; otherwise why it was refused.
+OLY_API const char* olyEngineLoadRefusal(OlyEngine* engine);
+// list: 0 droppedTypes, 1 droppedFields, 2 zeroedFields, 3 droppedMachines, 4 startedMachines; any other list, or an index at or
+// above the count, is a contract violation (OLY_ASSERT). An item is NUL-terminated and valid until the next olyEngineRestore.
+OLY_API uint32_t olyEngineLoadReportCount(OlyEngine* engine, uint32_t list);
+OLY_API const char* olyEngineLoadReportItem(OlyEngine* engine, uint32_t list, uint32_t index);
+
 // Only valid inside a script system (outside it, OLY_ASSERT). Changes deferred until the end of the phase.
 OLY_API void olySystemSpawn(OlyEngine* engine, OlyEntity* out);
 OLY_API void olySystemDestroy(OlyEngine* engine, uint32_t index, uint32_t generation);
