@@ -165,6 +165,21 @@ namespace oly::app {
       machines.emplace_back(machine->id, state->index);
     }
 
+    std::vector<uint32_t> savedStates(machines_.size(), NoStateIndex);
+
+    for (const auto& [machine, state] : machines) {
+      savedStates[machine] = state;
+    }
+
+    for (const auto& [machine, state] : machines) {
+      const std::vector<State>& bindings = machines_[machine].bindings;
+      const bool parentInBoundState = bindings.empty() || std::any_of(bindings.begin(), bindings.end(), [&savedStates](const State& binding) { return savedStates[binding.machine] == binding.index; });
+
+      if (!parentInBoundState) {
+        return refused("the saved machine " + std::string(machineName(Machine{machine})) + " is bound under a state that its parent machine is not in");
+      }
+    }
+
     std::vector<std::vector<std::byte>> buffers;
     std::vector<std::pair<ecs::ResourceId, std::span<const std::byte>>> resources;
     std::string error;

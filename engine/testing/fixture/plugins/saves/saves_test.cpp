@@ -206,6 +206,67 @@ TEST_CASE("machines come back without hooks") {
   checkWorld(restored.world);
 }
 
+TEST_CASE("a saved sub-machine under a state its parent is not in refuses the load") {
+  Rig original;
+  original.engine.frame(0.0);
+  original.engine.requestState(game::playing);
+  original.engine.requestState(oly::lights::on);
+  original.engine.frame(Step);
+  const std::vector<std::byte> bytes = original.engine.save();
+
+  Rig restored;
+  restored.engine.bindSubMachine(oly::lights::light, game::menu);
+
+  const LoadReport report = restored.engine.restore(bytes);
+
+  CHECK_FALSE(report.loaded());
+  CHECK_MESSAGE(report.refusal.find("bound under") != std::string::npos, report.refusal);
+  CHECK(report.startedMachines.empty());
+  CHECK(restored.world.slotCount() == 0);
+  checkWorld(restored.world);
+}
+
+TEST_CASE("a saved sub-machine whose parent machine the save lacks refuses the load") {
+  Rig original;
+  original.engine.bindSubMachine(game::game, oly::lights::on);
+  original.engine.frame(0.0);
+  REQUIRE(original.engine.state(game::game).index == oly::app::NoStateIndex);
+  const std::vector<std::byte> bytes = original.engine.save();
+
+  Rig restored;
+  restored.engine.bindSubMachine(oly::lights::light, game::playing);
+
+  const LoadReport report = restored.engine.restore(bytes);
+
+  CHECK_FALSE(report.loaded());
+  CHECK_MESSAGE(report.refusal.find("bound under") != std::string::npos, report.refusal);
+  CHECK(report.startedMachines.empty());
+  CHECK(restored.world.slotCount() == 0);
+  checkWorld(restored.world);
+}
+
+TEST_CASE("a saved sub-machine under the state its parent is in loads with no hook") {
+  Rig original;
+  original.engine.frame(0.0);
+  original.engine.requestState(game::playing);
+  original.engine.requestState(oly::lights::on);
+  original.engine.frame(Step);
+  const std::vector<std::byte> bytes = original.engine.save();
+
+  Rig restored;
+  restored.engine.bindSubMachine(oly::lights::light, game::playing);
+  restored.engine.onEnter(oly::lights::on, "countOn", &countEnter);
+  restored.engine.onEnter(oly::lights::off, "countOff", &countEnter);
+  g_enterCount = 0;
+
+  REQUIRE(restored.engine.restore(bytes).loaded());
+  restored.engine.frame(Step);
+
+  CHECK(g_enterCount == 0);
+  CHECK(restored.engine.state(oly::lights::light) == oly::lights::on);
+  checkWorld(restored.world);
+}
+
 TEST_CASE("a .oly resource comes back and a configuration resource stays") {
   Rig original;
   original.world.insertResource(game::Seed{UINT64_MAX});

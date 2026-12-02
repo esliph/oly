@@ -36,7 +36,7 @@ A resource you insert in configuration and the save does not hold keeps its valu
 
 ## 3. A refused save
 
-A save that this build cannot read is a refusal in the report, not a crash, and nothing changes: the magic is wrong, the format version is not the one this build reads, the data ends early, the save contradicts itself, a field changed its type, a saved enum value has no name in this build, or a saved state no longer exists. Show the player the `refusal` text and start a new game.
+A save that this build cannot read is a refusal in the report, not a crash, and nothing changes: the magic is wrong, the format version is not the one this build reads, the data ends early, the save contradicts itself, a field changed its type, a saved enum value has no name in this build, a saved state no longer exists, or a saved machine is bound under a state its parent machine is not in (or its parent is not in the save). Show the player the `refusal` text and start a new game.
 
 ## 4. A save from another build
 
