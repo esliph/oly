@@ -42,6 +42,17 @@ namespace oly::app {
       }
     };
 
+    struct RestorePlan {
+      detail::ConversionNotes notes;
+      std::vector<std::string> droppedTypes;
+      std::unordered_map<core::StableId, TypeStatus> statuses;
+      std::vector<std::vector<std::byte>> buffers; // what the image and the resources point into besides the save
+      std::vector<std::pair<ecs::ResourceId, std::span<const std::byte>>> resources;
+      std::vector<std::vector<ecs::Entity>> entities;
+      ecs::WorldImage image;
+      uint32_t convertedColumns = 0;
+    };
+
     // A refusal reports nothing else: what was dropped or started up to there did not happen.
     LoadReport refused(std::string refusal) {
       LoadReport report;
@@ -68,6 +79,211 @@ namespace oly::app {
 
       return "type";
     }
+
+    // Each step returns the refusal, or an empty string when it went through.
+    std::string planTypes(const detail::SaveReader& reader, std::span<const core::TypeDescriptor> reflection, RestorePlan& plan) {
+      for (const detail::SavedType& type : reader.types()) {
+        if (type.kind != core::DescriptorKind::Component && type.kind != core::DescriptorKind::Tag && type.kind != core::DescriptorKind::Resource) {
+          continue;
+        }
+
+        const core::TypeDescriptor* local = core::findTypeDescriptor(reflection, type.stableId);
+
+        if (local == nullptr) {
+          plan.droppedTypes.push_back(type.qualifiedName);
+          continue;
+        }
+
+        if (local->kind != type.kind) {
+          return "the type " + type.qualifiedName + " is a " + kindName(type.kind) + " in the save and a " + kindName(local->kind) + " in this build";
+        }
+
+        TypeStatus status;
+
+        if (type.kind == core::DescriptorKind::Resource) {
+          status.resource = ecs::findResourceId(type.stableId);
+
+          if (status.resource && (!ecs::resourceInfo(*status.resource).trivial || ecs::resourceInfo(*status.resource).size != local->size)) {
+            return "the resource " + type.qualifiedName + " cannot be loaded from bytes in this build";
+          }
+        } else {
+          status.component = ecs::findComponentId(type.stableId);
+
+          if (status.component && !ecs::typeInfo(*status.component).trivial) {
+            return "the component " + type.qualifiedName + " is not trivially copyable in this build";
+          }
+
+          if (status.component && type.kind == core::DescriptorKind::Component && ecs::typeInfo(*status.component).size != local->size) {
+            return "the component " + type.qualifiedName + " does not have the size of its schema type in this build";
+          }
+        }
+
+        if (!status.component && !status.resource) {
+          plan.droppedTypes.push_back(type.qualifiedName);
+          continue;
+        }
+
+        if (!detail::typesMatch(type, *local, reader, reflection)) {
+          std::string refusal;
+          status.conversion = detail::TypeConversion::plan(reader, type, *local, reflection, type.qualifiedName, plan.notes, refusal);
+
+          if (status.conversion == nullptr) {
+            return refusal;
+          }
+        }
+
+        plan.statuses.emplace(type.stableId, std::move(status));
+      }
+
+      return {};
+    }
+
+    std::string prepareResources(const detail::SaveReader& reader, RestorePlan& plan) {
+      std::string error;
+
+      for (const detail::SavedResource& saved : reader.resources()) {
+        const auto found = plan.statuses.find(saved.stableId);
+
+        if (found == plan.statuses.end()) {
+          continue;
+        }
+
+        const TypeStatus& status = found->second;
+
+        if (status.conversion == nullptr) {
+          plan.resources.emplace_back(*status.resource, saved.bytes);
+          continue;
+        }
+
+        plan.buffers.emplace_back(ecs::resourceInfo(*status.resource).size, std::byte{0});
+
+        if (!status.conversion->convert(saved.bytes.data(), 1, plan.buffers.back().data(), error)) {
+          return error;
+        }
+
+        plan.resources.emplace_back(*status.resource, plan.buffers.back());
+      }
+
+      return {};
+    }
+
+    std::vector<MergedArchetype> mergeArchetypes(const detail::SaveReader& reader, const RestorePlan& plan) {
+      std::vector<MergedArchetype> merged;
+      std::unordered_map<std::vector<ecs::ComponentId>, size_t, SignatureHash> mergedBySignature;
+
+      for (size_t index = 0; index < reader.archetypes().size(); ++index) {
+        std::vector<ecs::ComponentId> signature;
+
+        for (const core::StableId stableId : reader.archetypes()[index].signature) {
+          const auto found = plan.statuses.find(stableId);
+
+          if (found != plan.statuses.end()) {
+            signature.push_back(*found->second.component);
+          }
+        }
+
+        std::sort(signature.begin(), signature.end());
+        const auto [slot, isNew] = mergedBySignature.try_emplace(signature, merged.size());
+
+        if (isNew) {
+          merged.push_back(MergedArchetype{signature, {}, 0});
+        }
+
+        MergedArchetype& target = merged[slot->second];
+        target.sources.push_back(index);
+        target.rowCount += reader.archetypes()[index].rowCount;
+      }
+
+      return merged;
+    }
+
+    // The block of each data component of each saved archetype, by the component's stable id.
+    std::vector<std::unordered_map<core::StableId, const std::byte*>> columnBlocks(const detail::SaveReader& reader) {
+      std::vector<std::unordered_map<core::StableId, const std::byte*>> blocks(reader.archetypes().size());
+
+      for (size_t index = 0; index < reader.archetypes().size(); ++index) {
+        const detail::SavedArchetype& saved = reader.archetypes()[index];
+        size_t nextColumn = 0;
+
+        for (const core::StableId stableId : saved.signature) {
+          if (reader.findType(stableId)->kind == core::DescriptorKind::Component) {
+            blocks[index].emplace(stableId, saved.columns[nextColumn++].data());
+          }
+        }
+      }
+
+      return blocks;
+    }
+
+    std::string buildImage(const detail::SaveReader& reader, const std::vector<MergedArchetype>& merged, RestorePlan& plan) {
+      static_assert(sizeof(ecs::Entity) == 2 * sizeof(uint32_t), "the save writes an entity as its index and its generation");
+
+      plan.image.generations = reader.generations();
+      plan.image.freeList = reader.freeList();
+      plan.entities.resize(merged.size());
+      const std::vector<std::unordered_map<core::StableId, const std::byte*>> blocks = columnBlocks(reader);
+      std::string error;
+
+      for (size_t index = 0; index < merged.size(); ++index) {
+        const MergedArchetype& archetype = merged[index];
+        plan.entities[index].resize(archetype.rowCount);
+        size_t rowOffset = 0;
+
+        for (const size_t source : archetype.sources) {
+          const detail::SavedArchetype& saved = reader.archetypes()[source];
+
+          if (saved.rowCount != 0) {
+            std::memcpy(plan.entities[index].data() + rowOffset, saved.entities.data(), saved.entities.size());
+          }
+
+          rowOffset += saved.rowCount;
+        }
+
+        ecs::ArchetypeImage output;
+        output.signature = archetype.signature;
+        output.entities = plan.entities[index];
+
+        for (const ecs::ComponentId component : archetype.signature) {
+          const ecs::TypeInfo& info = ecs::typeInfo(component);
+
+          if (info.tag) {
+            continue;
+          }
+
+          const TypeStatus& status = plan.statuses.at(info.stableId);
+
+          if (archetype.sources.size() == 1 && status.conversion == nullptr) {
+            output.columns.push_back(ecs::ColumnImage{component, blocks[archetype.sources.front()].at(info.stableId)});
+            continue;
+          }
+
+          std::vector<std::byte>& buffer = plan.buffers.emplace_back(static_cast<size_t>(archetype.rowCount) * info.size, std::byte{0});
+          size_t destinationRow = 0;
+
+          for (const size_t source : archetype.sources) {
+            const uint32_t rows = reader.archetypes()[source].rowCount;
+            const std::byte* block = blocks[source].at(info.stableId);
+
+            if (status.conversion == nullptr) {
+              if (rows != 0) {
+                std::memcpy(buffer.data() + destinationRow * info.size, block, static_cast<size_t>(rows) * info.size);
+              }
+            } else if (!status.conversion->convert(block, rows, buffer.data() + destinationRow * info.size, error)) {
+              return error;
+            }
+
+            destinationRow += rows;
+          }
+
+          plan.convertedColumns += status.conversion != nullptr ? 1 : 0;
+          output.columns.push_back(ecs::ColumnImage{component, buffer.data()});
+        }
+
+        plan.image.archetypes.push_back(std::move(output));
+      }
+
+      return {};
+    }
   }
 
   uint32_t detail::lastConvertedColumnCount() noexcept {
@@ -80,7 +296,6 @@ namespace oly::app {
     OLY_ASSERT(reflectionDeclared_, "restore: no reflection table declared; setUpGame declares it, or call declareReflection");
     OLY_ASSERT(world_.slotCount() == 0, "restore: the World already held an entity");
 
-    LoadReport report;
     g_convertedColumns = 0;
     const detail::SaveReader reader(bytes);
 
@@ -94,76 +309,70 @@ namespace oly::app {
       return refused("the clock of the save is not valid");
     }
 
-    detail::ConversionNotes notes;
-    std::unordered_map<core::StableId, TypeStatus> statuses;
+    RestorePlan plan;
 
-    for (const detail::SavedType& type : reader.types()) {
-      if (type.kind != core::DescriptorKind::Component && type.kind != core::DescriptorKind::Tag && type.kind != core::DescriptorKind::Resource) {
-        continue;
-      }
-
-      const core::TypeDescriptor* local = core::findTypeDescriptor(reflection_, type.stableId);
-
-      if (local == nullptr) {
-        report.droppedTypes.push_back(type.qualifiedName);
-        continue;
-      }
-
-      if (local->kind != type.kind) {
-        return refused("the type " + type.qualifiedName + " is a " + kindName(type.kind) + " in the save and a " + kindName(local->kind) + " in this build");
-      }
-
-      TypeStatus status;
-
-      if (type.kind == core::DescriptorKind::Resource) {
-        status.resource = ecs::findResourceId(type.stableId);
-
-        if (status.resource && (!ecs::resourceInfo(*status.resource).trivial || ecs::resourceInfo(*status.resource).size != local->size)) {
-          return refused("the resource " + type.qualifiedName + " cannot be loaded from bytes in this build");
-        }
-      } else {
-        status.component = ecs::findComponentId(type.stableId);
-
-        if (status.component && !ecs::typeInfo(*status.component).trivial) {
-          return refused("the component " + type.qualifiedName + " is not trivially copyable in this build");
-        }
-
-        if (status.component && type.kind == core::DescriptorKind::Component && ecs::typeInfo(*status.component).size != local->size) {
-          return refused("the component " + type.qualifiedName + " does not have the size of its schema type in this build");
-        }
-      }
-
-      if (!status.component && !status.resource) {
-        report.droppedTypes.push_back(type.qualifiedName);
-        continue;
-      }
-
-      if (!detail::typesMatch(type, *local, reader, reflection_)) {
-        std::string refusal;
-        status.conversion = detail::TypeConversion::plan(reader, type, *local, reflection_, type.qualifiedName, notes, refusal);
-
-        if (status.conversion == nullptr) {
-          return refused(std::move(refusal));
-        }
-      }
-
-      statuses.emplace(type.stableId, std::move(status));
+    if (std::string refusal = planTypes(reader, reflection_, plan); !refusal.empty()) {
+      return refused(std::move(refusal));
     }
 
+    LoadReport report;
     std::vector<std::pair<MachineId, uint32_t>> machines;
 
+    if (std::string refusal = mapSavedMachines(reader, machines, report.droppedMachines); !refusal.empty()) {
+      return refused(std::move(refusal));
+    }
+
+    if (std::string refusal = prepareResources(reader, plan); !refusal.empty()) {
+      return refused(std::move(refusal));
+    }
+
+    const std::vector<MergedArchetype> merged = mergeArchetypes(reader, plan);
+
+    if (std::string refusal = buildImage(reader, merged, plan); !refusal.empty()) {
+      return refused(std::move(refusal));
+    }
+
+    world_.restore(plan.image);
+
+    for (const auto& [resource, resourceBytes] : plan.resources) {
+      world_.restoreResource(resource, resourceBytes);
+    }
+
+    g_convertedColumns = plan.convertedColumns;
+    steps_ = clock.steps;
+    accumulator_ = clock.accumulator;
+
+    if (clock.paused != 0) {
+      pauseRequest_.pause();
+    } else {
+      pauseRequest_.resume();
+    }
+
+    hasLastTime_ = false;
+    applySavedMachines(machines, report.startedMachines);
+
+    report.droppedTypes = std::move(plan.droppedTypes);
+    report.droppedFields = std::move(plan.notes.droppedFields);
+    report.zeroedFields = std::move(plan.notes.zeroedFields);
+    actions_.releaseAll();
+    restored_ = true;
+
+    return report;
+  }
+
+  std::string Engine::mapSavedMachines(const detail::SaveReader& reader, std::vector<std::pair<MachineId, uint32_t>>& machines, std::vector<std::string>& droppedMachines) const {
     for (const detail::SavedMachine& saved : reader.machines()) {
       const std::optional<Machine> machine = findMachine(saved.machine);
 
       if (!machine || machine->id >= machines_.size() || !machines_[machine->id].declared) {
-        report.droppedMachines.push_back(saved.machineName);
+        droppedMachines.push_back(saved.machineName);
         continue;
       }
 
       const std::optional<State> state = findState(saved.state);
 
       if (!state || state->machine != machine->id) {
-        return refused("the saved state " + saved.stateName + " of the machine " + saved.machineName + " no longer exists");
+        return "the saved state " + saved.stateName + " of the machine " + saved.machineName + " no longer exists";
       }
 
       machines.emplace_back(machine->id, state->index);
@@ -180,162 +389,14 @@ namespace oly::app {
       const bool parentInBoundState = bindings.empty() || std::any_of(bindings.begin(), bindings.end(), [&savedStates](const State& binding) { return savedStates[binding.machine] == binding.index; });
 
       if (!parentInBoundState) {
-        return refused("the saved machine " + std::string(machineName(Machine{machine})) + " is bound under a state that its parent machine is not in");
+        return "the saved machine " + std::string(machineName(Machine{machine})) + " is bound under a state that its parent machine is not in";
       }
     }
 
-    std::vector<std::vector<std::byte>> buffers;
-    std::vector<std::pair<ecs::ResourceId, std::span<const std::byte>>> resources;
-    std::string error;
+    return {};
+  }
 
-    for (const detail::SavedResource& saved : reader.resources()) {
-      const auto found = statuses.find(saved.stableId);
-
-      if (found == statuses.end()) {
-        continue;
-      }
-
-      const TypeStatus& status = found->second;
-
-      if (status.conversion == nullptr) {
-        resources.emplace_back(*status.resource, saved.bytes);
-        continue;
-      }
-
-      buffers.emplace_back(ecs::resourceInfo(*status.resource).size, std::byte{0});
-
-      if (!status.conversion->convert(saved.bytes.data(), 1, buffers.back().data(), error)) {
-        return refused(std::move(error));
-      }
-
-      resources.emplace_back(*status.resource, buffers.back());
-    }
-
-    std::vector<MergedArchetype> merged;
-    std::unordered_map<std::vector<ecs::ComponentId>, size_t, SignatureHash> mergedBySignature;
-
-    for (size_t index = 0; index < reader.archetypes().size(); ++index) {
-      std::vector<ecs::ComponentId> signature;
-
-      for (const core::StableId stableId : reader.archetypes()[index].signature) {
-        const auto found = statuses.find(stableId);
-
-        if (found != statuses.end()) {
-          signature.push_back(*found->second.component);
-        }
-      }
-
-      std::sort(signature.begin(), signature.end());
-      const auto [slot, isNew] = mergedBySignature.try_emplace(signature, merged.size());
-
-      if (isNew) {
-        merged.push_back(MergedArchetype{signature, {}, 0});
-      }
-
-      MergedArchetype& target = merged[slot->second];
-      target.sources.push_back(index);
-      target.rowCount += reader.archetypes()[index].rowCount;
-    }
-
-    static_assert(sizeof(ecs::Entity) == 2 * sizeof(uint32_t), "the save writes an entity as its index and its generation");
-
-    ecs::WorldImage image;
-    image.generations = reader.generations();
-    image.freeList = reader.freeList();
-    std::vector<std::vector<ecs::Entity>> entities(merged.size());
-
-    // The block of each data component of each saved archetype, by the component's stable id.
-    std::vector<std::unordered_map<core::StableId, const std::byte*>> blocks(reader.archetypes().size());
-
-    for (size_t index = 0; index < reader.archetypes().size(); ++index) {
-      const detail::SavedArchetype& saved = reader.archetypes()[index];
-      size_t nextColumn = 0;
-
-      for (const core::StableId stableId : saved.signature) {
-        if (reader.findType(stableId)->kind == core::DescriptorKind::Component) {
-          blocks[index].emplace(stableId, saved.columns[nextColumn++].data());
-        }
-      }
-    }
-
-    uint32_t convertedColumns = 0;
-
-    for (size_t index = 0; index < merged.size(); ++index) {
-      const MergedArchetype& archetype = merged[index];
-      entities[index].resize(archetype.rowCount);
-      size_t rowOffset = 0;
-
-      for (const size_t source : archetype.sources) {
-        const detail::SavedArchetype& saved = reader.archetypes()[source];
-
-        if (saved.rowCount != 0) {
-          std::memcpy(entities[index].data() + rowOffset, saved.entities.data(), saved.entities.size());
-        }
-
-        rowOffset += saved.rowCount;
-      }
-
-      ecs::ArchetypeImage output;
-      output.signature = archetype.signature;
-      output.entities = entities[index];
-
-      for (const ecs::ComponentId component : archetype.signature) {
-        const ecs::TypeInfo& info = ecs::typeInfo(component);
-
-        if (info.tag) {
-          continue;
-        }
-
-        const TypeStatus& status = statuses.at(info.stableId);
-
-        if (archetype.sources.size() == 1 && status.conversion == nullptr) {
-          output.columns.push_back(ecs::ColumnImage{component, blocks[archetype.sources.front()].at(info.stableId)});
-          continue;
-        }
-
-        std::vector<std::byte>& buffer = buffers.emplace_back(static_cast<size_t>(archetype.rowCount) * info.size, std::byte{0});
-        size_t destinationRow = 0;
-
-        for (const size_t source : archetype.sources) {
-          const uint32_t rows = reader.archetypes()[source].rowCount;
-          const std::byte* block = blocks[source].at(info.stableId);
-
-          if (status.conversion == nullptr) {
-            if (rows != 0) {
-              std::memcpy(buffer.data() + destinationRow * info.size, block, static_cast<size_t>(rows) * info.size);
-            }
-          } else if (!status.conversion->convert(block, rows, buffer.data() + destinationRow * info.size, error)) {
-            return refused(std::move(error));
-          }
-
-          destinationRow += rows;
-        }
-
-        convertedColumns += status.conversion != nullptr ? 1 : 0;
-        output.columns.push_back(ecs::ColumnImage{component, buffer.data()});
-      }
-
-      image.archetypes.push_back(std::move(output));
-    }
-
-    world_.restore(image);
-
-    for (const auto& [resource, resourceBytes] : resources) {
-      world_.restoreResource(resource, resourceBytes);
-    }
-
-    g_convertedColumns = convertedColumns;
-    steps_ = clock.steps;
-    accumulator_ = clock.accumulator;
-
-    if (clock.paused != 0) {
-      pauseRequest_.pause();
-    } else {
-      pauseRequest_.resume();
-    }
-
-    hasLastTime_ = false;
-
+  void Engine::applySavedMachines(const std::vector<std::pair<MachineId, uint32_t>>& machines, std::vector<std::string>& startedMachines) {
     // What each machine will be once the first frame has started the roots: the saved ones as saved, the root machines the save
     // lacks in their first state, and the machines bound under a state that is reached, in their first state. Those under a machine
     // restore set are set here, with no hook; those under a root that starts later are entered by that start.
@@ -372,19 +433,12 @@ namespace oly::app {
 
         target[id] = 0;
         changed = true;
-        report.startedMachines.emplace_back(machineName(Machine{id}));
+        startedMachines.emplace_back(machineName(Machine{id}));
 
         if (startsNow) {
           machineStates_.current[id] = 0;
         }
       }
     }
-
-    report.droppedFields = std::move(notes.droppedFields);
-    report.zeroedFields = std::move(notes.zeroedFields);
-    actions_.releaseAll();
-    restored_ = true;
-
-    return report;
   }
 }

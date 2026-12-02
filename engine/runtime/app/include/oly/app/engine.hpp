@@ -34,6 +34,10 @@
 #include "oly/input/action_map.hpp"
 
 namespace oly::app {
+  namespace detail {
+    class SaveReader;
+  }
+
   struct EngineConfig {
     double fixedHz = 60.0;
     uint32_t maxStepsPerFrame = 5;
@@ -438,6 +442,9 @@ namespace oly::app {
     void runStateHooks(const std::vector<StateHookEntry>& hooks, State from, State to, bool entering);
     void clearMachineScope(MachineId machine);
     void buildMachineTree(std::vector<std::string>& errors);
+    // The saved machines this build declares with their saved states, or why the save cannot be loaded; the others go to droppedMachines.
+    std::string mapSavedMachines(const detail::SaveReader& reader, std::vector<std::pair<MachineId, uint32_t>>& machines, std::vector<std::string>& droppedMachines) const;
+    void applySavedMachines(const std::vector<std::pair<MachineId, uint32_t>>& machines, std::vector<std::string>& startedMachines);
     void enterMachine(MachineId machine, uint32_t to, uint32_t from);
     void stopMachine(MachineId machine);
     void transitionMachine(MachineId machine, uint32_t to);

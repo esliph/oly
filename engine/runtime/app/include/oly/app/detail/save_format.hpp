@@ -176,9 +176,6 @@ namespace oly::app::detail {
     size_t stateOffset; // where the state's stable id sits in the save
   };
 
-  // For tests: how many columns the last Engine::restore converted field by field. A save from the same build converts none.
-  uint32_t lastConvertedColumnCount() noexcept;
-
   struct SavedResource {
     core::StableId stableId;
     std::span<const std::byte> bytes;
@@ -261,4 +258,7 @@ namespace oly::app::detail {
     bool checkAllocator();
     void checkArchetypes();
   };
+
+  // For tests: how many columns the last Engine::restore converted field by field. A save from the same build converts none.
+  uint32_t lastConvertedColumnCount() noexcept;
 }
