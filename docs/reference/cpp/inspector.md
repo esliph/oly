@@ -89,6 +89,30 @@ The qualified name ends at the first `.` or `[`. An index is a decimal number be
 
 The checks run in this order: dead entity, then the path, then the field. All of them run before the one copy of the field's bytes, so a refused write changes nothing.
 
+## The panel
+
+`inspector_imgui` draws a Dear ImGui panel over the game on the desktop host. Turn it on with `PLUGINS inspector_imgui` on a native game (it brings `inspector`):
+
+```cmake
+oly_add_game(<target> ENVIRONMENT native DIMENSION 2d SCHEMA ... SOURCES ... DEPENDS ecs app input native_host PLUGINS inspector_imgui)
+```
+
+It needs the `Surface` that `runGame` inserts before `setUpGame`. Without one (a headless run, or a test that has no window) `install` returns at once: no phase, no system, no resource and no ImGui context, so the phase order and the hashes of a headless run do not change.
+
+The panel is one window, "Inspector", at the top left of the window in window pixels (420 by 300, movable). From top to bottom:
+
+| Part | What it does |
+|---|---|
+| Pause, Refresh | `Pause` calls `Engine::pause` and `resume`, which take effect from the next fixed step; `Refresh` rebuilds the listing at once |
+| Resources | the inserted `.oly` resources as a tree of fields |
+| Archetypes | every archetype with its row count; selecting one lists its entities |
+| Entities | 50 entities of the selected archetype (`<` and `>` page), and an `index:generation` field that takes any entity |
+| the selected entity | its components and tags as a tree of fields |
+
+A field is drawn by its type: a number box for scalars up to 32 bits and for floats, a text box for `u64` and `i64`, a list of the value names for an enum, and read-only text for an `entity`. Enter commits a value. A refused write shows its `WriteError` next to the field.
+
+A press or a mouse motion over the panel, or while a list of it is open or a drag that started on it goes on, does not reach the action map, and neither does a key press while a field has the keyboard. A release always reaches it, so an action cannot stay held. The listing and the entity page are rebuilt every 0.5 s of game time while the panel is open, after a write and on `Refresh`; paused, the game time stops, so only a write or `Refresh` rebuilds them. The panel draws in the phase `oly::inspector_imgui::Overlay`, after `Render`, with the renderer's logical presentation turned off and then restored. It writes no `imgui.ini`.
+
 ## What it cannot do
 
 - It shows no state machines, events, scheduled tasks or the action map.

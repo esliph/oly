@@ -64,6 +64,7 @@ The same verb stands for the same concept in C++, in the C API and in TS.
 | surface: the World resource that holds the desktop window, its renderer and the event filters | `oly::native_host::Surface` | — | — |
 | event filter: a callback that sees every SDL event before the action map and may withhold a key press, a mouse motion or a mouse press | `Surface::addEventFilter`, `removeEventFilter`, `EventFilter` | — | — |
 | field path: a qualified name followed by `.<field>` and `[<index>]`, which names one value of a reflected component, tag or resource | `oly::inspector::Plugin::write(entity, path, text)`, `writeResource(path, text)` | — | — |
+| inspector panel: the Dear ImGui window that lists a World and edits its fields on the desktop host | `oly::inspector_imgui::Plugin`, the phase `oly::inspector_imgui::Overlay` | — | — |
 | desktop window and loop | `oly::native_host::Window` (`WindowConfig`), `oly::native_host::run(engine, window, options)` | — | — |
 | environment: a place where the core runs, with a host that drives the loop and forwards input | `oly_add_game(... ENVIRONMENT web\|native ...)` | — | `runInBrowser`, `attachBrowserInput` (`@oly/web-host`) |
 | client: a language that calls the core through the C API (C++ is not a client) | — | `oly*` | `@oly/core` |
