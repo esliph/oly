@@ -11,6 +11,7 @@
 #include "oly/app/engine.hpp"
 #include "oly/app/game.hpp"
 #include "oly/app/plugin.hpp"
+#include "oly/native_host/surface.hpp"
 
 using oly::app::Engine;
 using oly::app::Update;
@@ -26,6 +27,7 @@ namespace {
     static inline int setUpCallsAtStart = 0;
     static inline int startCalls = 0;
     static inline int updateSteps = 0;
+    static inline bool surfaceAtSetUp = false;
     static inline std::string titleAtStart;
     static inline bool engineDestroyed = false;
     static inline bool engineDestroyedWhenGameDestroyed = false;
@@ -37,6 +39,7 @@ namespace {
       setUpCallsAtStart = 0;
       startCalls = 0;
       updateSteps = 0;
+      surfaceAtSetUp = false;
       titleAtStart.clear();
       engineDestroyed = false;
       engineDestroyedWhenGameDestroyed = false;
@@ -115,8 +118,10 @@ namespace {
 }
 
 namespace oly::app {
-  void setUpGame(Engine&) {
+  void setUpGame(Engine& engine) {
     ++Probe::setUpCalls;
+    const native_host::Surface* surface = engine.world().tryResource<native_host::Surface>();
+    Probe::surfaceAtSetUp = surface != nullptr && surface->window() != nullptr;
   }
 }
 
@@ -127,6 +132,7 @@ TEST_CASE("runGame with --frames 3 starts the game once after setUpGame and step
   CHECK(Probe::constructed == 1);
   CHECK(Probe::setUpCallsAtStart == 1);
   CHECK(Probe::startCalls == 1);
+  CHECK(Probe::surfaceAtSetUp);
   CHECK(Probe::titleAtStart == "probe");
   CHECK(Probe::updateSteps == 2); // 3 frames, the first only records the time; 1.0 / 60 would give 1 step at 30 Hz
 }

@@ -11,6 +11,7 @@
 
 #include "oly/app/game.hpp"
 #include "oly/ecs/world.hpp"
+#include "oly/native_host/surface.hpp"
 
 namespace oly::native_host {
   namespace {
@@ -56,10 +57,11 @@ namespace oly::native_host {
   }
 
   int runGame(Game& game, RunOptions options) {
+    Window window(game.windowConfig());
     oly::ecs::World world;
+    world.insertResource(Surface(window.window(), window.renderer()));
     oly::app::Engine engine(world, game.engineConfig());
     oly::app::setUpGame(engine);
-    Window window(game.windowConfig());
     game.onStart(engine, window);
 
     return run(engine, window, options);

@@ -2,23 +2,29 @@
 
 #include <SDL3/SDL.h>
 
+#include "oly/ecs/world.hpp"
 #include "oly/native_host/detail/input_translation.hpp"
+#include "oly/native_host/surface.hpp"
 
 namespace oly::native_host {
   namespace {
     constexpr int HiddenWaitMilliseconds = 100;
 
     // False when the window was closed.
-    bool applyPendingEvents(detail::InputTranslation& translation, oly::app::Engine& engine, SDL_Renderer* renderer) {
+    bool applyEvent(detail::InputTranslation& translation, oly::app::Engine& engine, SDL_Renderer* renderer, Surface* surface, SDL_Event& event) {
+      return (surface != nullptr && surface->offer(event)) || translation.apply(engine, renderer, event);
+    }
+
+    bool applyPendingEvents(detail::InputTranslation& translation, oly::app::Engine& engine, SDL_Renderer* renderer, Surface* surface) {
       SDL_Event event;
 
       // A minimized window has no vsync to pace the loop.
-      if (translation.hidden() && SDL_WaitEventTimeout(&event, HiddenWaitMilliseconds) && !translation.apply(engine, renderer, event)) {
+      if (translation.hidden() && SDL_WaitEventTimeout(&event, HiddenWaitMilliseconds) && !applyEvent(translation, engine, renderer, surface, event)) {
         return false;
       }
 
       while (SDL_PollEvent(&event)) {
-        if (!translation.apply(engine, renderer, event)) {
+        if (!applyEvent(translation, engine, renderer, surface, event)) {
           return false;
         }
       }
@@ -33,7 +39,9 @@ namespace oly::native_host {
     uint64_t frames = 0;
 
     while (options.maxFrames == 0 || frames < options.maxFrames) {
-      if (!applyPendingEvents(translation, engine, renderer)) {
+      Surface* surface = engine.world().tryResource<Surface>();
+
+      if (!applyPendingEvents(translation, engine, renderer, surface)) {
         break;
       }
 
