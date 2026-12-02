@@ -78,13 +78,9 @@ namespace oly::app::detail {
   }
 
   const SavedType* SaveReader::findType(core::StableId stableId) const noexcept {
-    for (const SavedType& type : types_) {
-      if (type.stableId == stableId) {
-        return &type;
-      }
-    }
+    const auto found = typeIndex_.find(stableId);
 
-    return nullptr;
+    return found == typeIndex_.end() ? nullptr : &types_[found->second];
   }
 
   void SaveReader::refuse(std::string reason) {
@@ -167,7 +163,7 @@ namespace oly::app::detail {
         return;
       }
 
-      if (findType(type.stableId) != nullptr) {
+      if (!typeIndex_.emplace(type.stableId, types_.size()).second) {
         refuse("the save names the type " + type.qualifiedName + " twice");
         return;
       }

@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -40,6 +41,47 @@ namespace {
     const std::vector<char> text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
 
     return std::vector<std::byte>(reinterpret_cast<const std::byte*>(text.data()), reinterpret_cast<const std::byte*>(text.data()) + text.size());
+  }
+
+  // A save of `tagCount` distinct tags, each alone in its own archetype after the empty one: the shape that makes a linear lookup by
+  // stable id quadratic. When `repeatLast` is set the last tag is written twice.
+  std::vector<std::byte> manyTagsSave(uint32_t tagCount, bool repeatLast) {
+    using oly::app::detail::ByteWriter;
+
+    ByteWriter writer;
+    writer.raw(oly::app::detail::SaveMagic, sizeof oly::app::detail::SaveMagic);
+    writer.u32(oly::app::detail::SaveVersion);
+    writer.u32(tagCount + (repeatLast ? 1 : 0));
+
+    for (uint32_t index = 0; index < tagCount + (repeatLast ? 1 : 0); ++index) {
+      const uint32_t distinct = index < tagCount ? index : tagCount - 1;
+      writer.u64(distinct + 1);
+      writer.string("tag" + std::to_string(distinct));
+      writer.u8(static_cast<uint8_t>(oly::core::DescriptorKind::Tag));
+      writer.u32(0);
+      writer.u32(1);
+      writer.u8(0);
+      writer.u32(0);
+      writer.u32(0);
+    }
+
+    writer.u32(0);
+    writer.u32(0);
+    const std::vector<std::byte> clock(sizeof(oly::app::Clock), std::byte{0});
+    writer.raw(clock.data(), clock.size());
+    writer.u32(0);
+    writer.u32(0);
+    writer.u32(tagCount + 1);
+    writer.u32(0);
+    writer.u32(0);
+
+    for (uint32_t index = 0; index < tagCount; ++index) {
+      writer.u32(1);
+      writer.u64(index + 1);
+      writer.u32(0);
+    }
+
+    return writer.take();
   }
 
   bool contains(const std::vector<std::string>& list, const std::string& item) {
@@ -266,4 +308,27 @@ TEST_CASE("a saved state that no longer exists refuses the load") {
   std::memcpy(bytes.data() + machine->stateOffset, &unknown, sizeof unknown);
 
   checkRefused(bytes, "no longer exists");
+}
+
+TEST_CASE("a save of many tiny types and archetypes is read in linear time") {
+  constexpr uint32_t tagCount = 40000;
+  const std::vector<std::byte> bytes = manyTagsSave(tagCount, false);
+
+  const auto start = std::chrono::steady_clock::now();
+  const oly::app::detail::SaveReader reader(bytes);
+  const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+
+  CHECK_MESSAGE(reader.ok(), reader.refusal());
+  CHECK(reader.types().size() == tagCount);
+  CHECK(reader.archetypes().size() == tagCount + 1);
+  CHECK_MESSAGE(elapsed.count() < 2000, "reading took " << elapsed.count() << " ms");
+}
+
+TEST_CASE("a type named twice among many refuses the load") {
+  const std::vector<std::byte> bytes = manyTagsSave(1000, true);
+
+  const oly::app::detail::SaveReader reader(bytes);
+
+  CHECK_FALSE(reader.ok());
+  CHECK_MESSAGE(reader.refusal().find("names the type tag999 twice") != std::string::npos, reader.refusal());
 }

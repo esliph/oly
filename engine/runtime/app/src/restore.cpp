@@ -30,6 +30,18 @@ namespace oly::app {
       uint32_t rowCount = 0;
     };
 
+    struct SignatureHash {
+      size_t operator()(const std::vector<ecs::ComponentId>& signature) const noexcept {
+        size_t hash = signature.size();
+
+        for (const ecs::ComponentId component : signature) {
+          hash ^= std::hash<ecs::ComponentId>{}(component) + 0x9e3779b97f4a7c15ULL + (hash << 6) + (hash >> 2);
+        }
+
+        return hash;
+      }
+    };
+
     std::string kindName(core::DescriptorKind kind) {
       switch (kind) {
         case core::DescriptorKind::Component:
@@ -179,6 +191,7 @@ namespace oly::app {
     }
 
     std::vector<MergedArchetype> merged;
+    std::unordered_map<std::vector<ecs::ComponentId>, size_t, SignatureHash> mergedBySignature;
 
     for (size_t index = 0; index < reader.archetypes().size(); ++index) {
       std::vector<ecs::ComponentId> signature;
@@ -192,8 +205,13 @@ namespace oly::app {
       }
 
       std::sort(signature.begin(), signature.end());
-      const auto same = std::find_if(merged.begin(), merged.end(), [&signature](const MergedArchetype& candidate) { return candidate.signature == signature; });
-      MergedArchetype& target = same != merged.end() ? *same : merged.emplace_back(MergedArchetype{signature, {}, 0});
+      const auto [slot, isNew] = mergedBySignature.try_emplace(signature, merged.size());
+
+      if (isNew) {
+        merged.push_back(MergedArchetype{signature, {}, 0});
+      }
+
+      MergedArchetype& target = merged[slot->second];
       target.sources.push_back(index);
       target.rowCount += reader.archetypes()[index].rowCount;
     }

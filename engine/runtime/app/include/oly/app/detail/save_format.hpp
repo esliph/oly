@@ -27,6 +27,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "oly/app/schema.generated.hpp"
@@ -197,6 +198,7 @@ namespace oly::app::detail {
    private:
     std::string refusal_;
     std::vector<SavedType> types_;
+    std::unordered_map<core::StableId, size_t> typeIndex_; // position in types_, so that growing the vector keeps it valid
     std::vector<uint32_t> generations_;
     std::vector<uint32_t> freeList_;
     std::array<std::byte, sizeof(Clock)> clock_{};
