@@ -14,6 +14,10 @@ namespace enxame {
     std::optional<ScenarioId> scenario;
     std::optional<uint32_t> size;
     std::optional<uint32_t> steps; // tests only: warmup 0 and this many steps
+    std::optional<uint32_t> saveAt; // save after this frame, then stop
+    std::string save; // where --save-at writes
+    std::string restore; // a save to resume from, instead of a new world
+    std::string resave; // where to write the save again right after --restore, before any frame
     bool timing = true;
     std::string commit;
     std::string out;

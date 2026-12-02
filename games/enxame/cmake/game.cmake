@@ -56,7 +56,9 @@ enxame_expect_exit(missing_out 64 "needs --out" --headless --scenario S1 --size 
 enxame_expect_exit(missing_commit 64 "needs --commit" --headless --scenario S1 --size 1000 --out @OUT@)
 enxame_expect_exit(unknown_scenario 64 "unknown scenario S9" --headless --scenario S9 --size 1 --commit test --out @OUT@)
 enxame_expect_exit(bad_commit 64 "--commit must match" --headless --scenario S1 --size 1000 --commit a/b --out @OUT@)
-enxame_expect_exit(blocked_s4 64 "blocked: needs stable ids" --headless --scenario S4 --size 1 --commit test --out @OUT@)
+enxame_expect_exit(save_needs_save_at 64 "--save needs --save-at" --headless --scenario S1 --size 1000 --save a.bin --commit test --out @OUT@)
+enxame_expect_exit(restore_with_save_at 64 "--restore and --save-at exclude each other" --headless --scenario S1 --size 1000 --restore a.bin --save-at 5 --commit test --out @OUT@)
+enxame_expect_exit(restore_missing_file 1 "cannot read" --headless --scenario S1 --size 1000 --restore missing/save.bin --commit test --out @OUT@)
 enxame_expect_exit(blocked_s7 64 "blocked: needs assets" --headless --scenario S7 --size 1 --commit test --out @OUT@)
 enxame_expect_exit(unwritable_out 1 "cannot write" --headless --scenario S1 --size 1000 --steps 3 --commit test --out missing/folder/x.json)
 enxame_expect_exit(zero_steps 64 "--steps must be at least 1" --headless --scenario S1 --size 1000 --steps 0 --commit test --out @OUT@)
@@ -77,6 +79,7 @@ enxame_check_run(S2 S2 on --headless --scenario S2 --size 50000 --steps 5 --comm
 enxame_check_run(S3 S3 on --headless --scenario S3 --size 10000 --steps 5 --commit test)
 enxame_check_run(S6 S6 on --headless --scenario S6 --size 1000 --steps 5 --commit test)
 enxame_check_run(S8 S8 on --headless --scenario S8 --size 2000 --steps 120 --commit test)
+enxame_check_run(S4 S4 on --headless --scenario S4 --size 1000 --commit test)
 
 # enxame_check_hash(<scenario> <hash> <arguments...>)
 function(enxame_check_hash scenario hash)
@@ -99,3 +102,14 @@ add_test(NAME enxame.phase_order
 add_test(NAME enxame.replay_determinism
   COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S5;--size;2000;--steps;2500;--commit;test"
           -DOUT=${CMAKE_CURRENT_BINARY_DIR}/replay -DHASH=0x184baf3fb2cb3a5c -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/replay_determinism.cmake)
+
+# enxame_check_save(<scenario> <size> <hash> <split frame> <steps>)
+function(enxame_check_save scenario size hash split steps)
+  add_test(NAME enxame.save.${scenario}
+    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>" "-DARGUMENTS=--headless;--scenario;${scenario};--size;${size};--steps;${steps};--commit;test"
+            -DSCENARIO=${scenario} -DHASH=${hash} -DSPLIT=${split} -DDIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/save_${scenario}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_save.cmake)
+endfunction()
+
+enxame_check_save(S1 1000 0xa32813f53bc7a507 60 120)
+enxame_check_save(S2 50000 0xf66e1e60dd9ed320 60 120)

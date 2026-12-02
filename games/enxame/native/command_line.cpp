@@ -9,6 +9,7 @@ namespace enxame {
     constexpr const char* Usage =
       "usage: enxame [--scenario <name>] [--size <n>] [--frames <n>]\n"
       "       enxame --headless --scenario <name> --size <n> --commit <sha> --out <file.json> [--timing on|off] [--steps <n>]\n"
+      "                [--save-at <frame> --save <file>] [--restore <file> [--resave <file>]]\n"
       "       enxame --list\n";
 
     std::nullopt_t refuse(const char* message, std::string_view detail = {}) {
@@ -87,6 +88,18 @@ namespace enxame {
         if (*options.steps == 0) {
           return refuse("--steps must be at least 1");
         }
+      } else if (argument == "--save-at" && hasValue) {
+        options.saveAt = parseNumber(arguments[++index]);
+
+        if (!options.saveAt) {
+          return refuse("--save-at needs a number");
+        }
+      } else if (argument == "--save" && hasValue) {
+        options.save = arguments[++index];
+      } else if (argument == "--restore" && hasValue) {
+        options.restore = arguments[++index];
+      } else if (argument == "--resave" && hasValue) {
+        options.resave = arguments[++index];
       } else if (argument == "--timing" && hasValue) {
         const std::string_view value = arguments[++index];
 
@@ -106,6 +119,22 @@ namespace enxame {
       } else {
         options.passThrough.push_back(arguments[index]);
       }
+    }
+
+    if (!options.restore.empty() && options.saveAt) {
+      return refuse("--restore and --save-at exclude each other");
+    }
+
+    if (!options.save.empty() && !options.saveAt) {
+      return refuse("--save needs --save-at");
+    }
+
+    if (options.saveAt && options.save.empty()) {
+      return refuse("--save-at needs --save");
+    }
+
+    if (!options.resave.empty() && options.restore.empty()) {
+      return refuse("--resave needs --restore");
     }
 
     if (options.headless) {

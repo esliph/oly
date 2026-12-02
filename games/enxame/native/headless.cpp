@@ -1,9 +1,13 @@
 #include "headless.hpp"
 
 #include <chrono>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <memory>
+#include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -14,6 +18,7 @@
 #include "allocation_counter.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/game.hpp"
+#include "oly/app/save.hpp"
 #include "oly/ecs/diagnostics.hpp"
 #include "oly/ecs/world.hpp"
 #include "oly/input/physical_button.hpp"
@@ -21,6 +26,7 @@
 #include "schema.generated.hpp"
 #include "statistics.hpp"
 #include "waves/plugin.hpp"
+#include "workloads/s4_save.hpp"
 #include "workloads/s5_replay.hpp"
 #include "world_hash.hpp"
 
@@ -228,11 +234,165 @@ namespace enxame {
 
       return "{ \"worldHash\": \"" + std::string(hash) + "\" }";
     }
+
+    std::optional<std::vector<std::byte>> readFileBytes(const std::string& path) {
+      File file(std::fopen(path.c_str(), "rb"));
+
+      if (!file) {
+        return std::nullopt;
+      }
+
+      std::vector<std::byte> bytes;
+      std::byte chunk[4096];
+
+      for (size_t count = std::fread(chunk, 1, sizeof(chunk), file.get()); count > 0; count = std::fread(chunk, 1, sizeof(chunk), file.get())) {
+        bytes.insert(bytes.end(), chunk, chunk + count);
+      }
+
+      if (std::ferror(file.get()) != 0) {
+        return std::nullopt;
+      }
+
+      return bytes;
+    }
+
+    bool writeFileBytes(const std::string& path, std::span<const std::byte> bytes) {
+      File file(std::fopen(path.c_str(), "wb"));
+
+      if (!file) {
+        return false;
+      }
+
+      const bool writeFailed = std::fwrite(bytes.data(), 1, bytes.size(), file.get()) != bytes.size();
+
+      return !(std::fclose(file.release()) != 0) && !writeFailed;
+    }
+
+    int closeJson(File& file, const LaunchOptions& options) {
+      const bool writeFailed = std::ferror(file.get()) != 0;
+      const bool closeFailed = std::fclose(file.release()) != 0;
+
+      if (writeFailed || closeFailed) {
+        std::fprintf(stderr, "enxame: cannot write %s\n", options.out.c_str());
+
+        return 1;
+      }
+
+      std::printf("wrote %s\n", options.out.c_str());
+
+      return 0;
+    }
+
+    struct Instance {
+      oly::ecs::World world;
+      oly::app::Engine engine{world};
+
+      Instance() {
+        oly::app::setUpGame(engine);
+      }
+    };
+
+    struct SaveSample {
+      uint64_t saveNanoseconds = 0;
+      uint64_t restoreNanoseconds = 0;
+      uint64_t bytes = 0;
+      bool restoredLikeSaved = false;
+    };
+
+    // The scenario's world, run to the end of its own warmup; its frames are measured when `measurements` is given.
+    void runToEndOfWarmup(ScenarioId scenario, uint32_t size, Instance& instance, bool timing, Measurements* measurements) {
+      configureScenario(scenario, size, instance.engine);
+      createWorld(scenario, size, instance.engine);
+      instance.engine.setTimingEnabled(timing);
+      instance.engine.frame(0.0);
+
+      for (uint32_t frame = 1; frame <= scenarioInfo(scenario).run.warmup; ++frame) {
+        const auto start = std::chrono::steady_clock::now();
+        instance.engine.frame(static_cast<double>(frame) / 60.0);
+        const uint64_t elapsed = nanosecondsSince(start);
+
+        if (measurements != nullptr) {
+          measurements->stepNanoseconds.push_back(elapsed);
+
+          if (timing) {
+            record(instance.engine, *measurements);
+          }
+        }
+      }
+    }
+
+    // Saves `source`, then restores the save into a fresh World and Engine configured like it.
+    SaveSample sampleSave(ScenarioId scenario, uint32_t size, Instance& source) {
+      SaveSample sample;
+      auto start = std::chrono::steady_clock::now();
+      const std::vector<std::byte> bytes = source.engine.save();
+      sample.saveNanoseconds = nanosecondsSince(start);
+      sample.bytes = bytes.size();
+
+      Instance target;
+      configureScenario(scenario, size, target.engine);
+      start = std::chrono::steady_clock::now();
+      const oly::app::LoadReport report = target.engine.restore(bytes);
+      sample.restoreNanoseconds = nanosecondsSince(start);
+      sample.restoredLikeSaved = report.loaded() && worldHash(target.world) == worldHash(source.world);
+
+      return sample;
+    }
+
+    std::string sampleJson(const SaveSample& sample) {
+      char text[160];
+      std::snprintf(text, sizeof(text), "{ \"saveNanoseconds\": %llu, \"restoreNanoseconds\": %llu, \"bytes\": %llu }", static_cast<unsigned long long>(sample.saveNanoseconds), static_cast<unsigned long long>(sample.restoreNanoseconds), static_cast<unsigned long long>(sample.bytes));
+
+      return text;
+    }
+
+    // S4: the horde of S1 at the given size and the factory of S2, each saved and restored once.
+    int runSaveMeasurement(const LaunchOptions& options, File& file) {
+      const ScenarioInfo& info = scenarioInfo(ScenarioId::S4);
+      Measurements measurements;
+      Instance horde;
+      runToEndOfWarmup(ScenarioId::S1, *options.size, horde, options.timing, &measurements);
+      const SaveSample hordeSample = sampleSave(ScenarioId::S1, *options.size, horde);
+      Instance factory;
+      runToEndOfWarmup(ScenarioId::S2, workloads::S4FactorySize, factory, options.timing, nullptr);
+      const SaveSample factorySample = sampleSave(ScenarioId::S2, workloads::S4FactorySize, factory);
+
+      if (!hordeSample.restoredLikeSaved || !factorySample.restoredLikeSaved) {
+        std::fprintf(stderr, "enxame: a restored world does not hash like the saved one\n");
+
+        return 1;
+      }
+
+      writeJson(file.get(), options, info, info.run, horde.engine, measurements, "{ \"horde\": " + sampleJson(hordeSample) + ", \"factory\": " + sampleJson(factorySample) + " }");
+
+      return closeJson(file, options);
+    }
   }
 
   int runHeadless(const LaunchOptions& options) {
     if (!checkScenario(*options.scenario, options.size)) {
       return 64;
+    }
+
+    const ScenarioInfo& info = scenarioInfo(*options.scenario);
+    const RunLength run = options.steps ? RunLength{0, *options.steps} : info.run;
+
+    if (options.saveAt && (*options.saveAt == 0 || *options.saveAt > run.warmup + run.steps)) {
+      std::fprintf(stderr, "enxame: --save-at must be between 1 and %u, the last frame\n", run.warmup + run.steps);
+
+      return 64;
+    }
+
+    std::optional<std::vector<std::byte>> saved;
+
+    if (!options.restore.empty()) {
+      saved = readFileBytes(options.restore);
+
+      if (!saved) {
+        std::fprintf(stderr, "enxame: cannot read %s\n", options.restore.c_str());
+
+        return 1;
+      }
     }
 
     File file(std::fopen(options.out.c_str(), "w"));
@@ -243,20 +403,44 @@ namespace enxame {
       return 1;
     }
 
-    const ScenarioInfo& info = scenarioInfo(*options.scenario);
-    const RunLength run = options.steps ? RunLength{0, *options.steps} : info.run;
-    oly::ecs::World world;
-    oly::app::Engine engine(world);
-    oly::app::setUpGame(engine);
+    if (*options.scenario == ScenarioId::S4) {
+      return runSaveMeasurement(options, file);
+    }
+
+    Instance instance;
+    oly::ecs::World& world = instance.world;
+    oly::app::Engine& engine = instance.engine;
     configureScenario(*options.scenario, *options.size, engine);
-    createWorld(*options.scenario, *options.size, engine);
+    uint32_t restoredFrame = 0;
+
+    if (saved) {
+      const oly::app::LoadReport report = engine.restore(*saved);
+
+      if (!report.loaded()) {
+        std::fprintf(stderr, "enxame: cannot restore %s: %s\n", options.restore.c_str(), report.refusal.c_str());
+
+        return 1;
+      }
+
+      restoredFrame = static_cast<uint32_t>(std::llround(engine.time() * 60.0));
+
+      if (!options.resave.empty() && !writeFileBytes(options.resave, engine.save())) {
+        std::fprintf(stderr, "enxame: cannot write %s\n", options.resave.c_str());
+
+        return 1;
+      }
+    } else {
+      createWorld(*options.scenario, *options.size, engine);
+    }
+
     engine.setTimingEnabled(options.timing);
     Measurements measurements;
-    engine.frame(0.0);
+    // A restored engine has no previous time, so this call only takes the time of the frame it resumes from.
+    engine.frame(static_cast<double>(restoredFrame) / 60.0);
 
     uint32_t nextClick = 0;
 
-    for (uint32_t frame = 1; frame <= run.warmup + run.steps; ++frame) {
+    for (uint32_t frame = restoredFrame + 1; frame <= run.warmup + run.steps; ++frame) {
       const bool clicking = *options.scenario == ScenarioId::S5 && nextClick < workloads::S5ClickCount && workloads::s5ClickAt(nextClick).step + 1 == frame;
 
       if (clicking) {
@@ -291,20 +475,20 @@ namespace enxame {
       if (*options.scenario == ScenarioId::S8 && world.resource<::waves::WaveClock>().wavesCompleted > measurements.waves.size()) {
         measurements.waves.push_back(waveRecordOf(world, world.resource<::waves::WaveClock>().wavesCompleted));
       }
+
+      if (options.saveAt && frame == *options.saveAt) {
+        if (!writeFileBytes(options.save, engine.save())) {
+          std::fprintf(stderr, "enxame: cannot write %s\n", options.save.c_str());
+
+          return 1;
+        }
+
+        break;
+      }
     }
 
     writeJson(file.get(), options, info, run, engine, measurements, measuresOf(*options.scenario, world, engine, measurements));
-    const bool writeFailed = std::ferror(file.get()) != 0;
-    const bool closeFailed = std::fclose(file.release()) != 0;
 
-    if (writeFailed || closeFailed) {
-      std::fprintf(stderr, "enxame: cannot write %s\n", options.out.c_str());
-
-      return 1;
-    }
-
-    std::printf("wrote %s\n", options.out.c_str());
-
-    return 0;
+    return closeJson(file, options);
   }
 }

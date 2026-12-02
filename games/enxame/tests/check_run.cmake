@@ -1,5 +1,5 @@
 # Runs COMMAND (a ; list), requires exit 0 and checks the JSON in OUT: scenario is SCENARIO, step.p50 exists and, when
-# TIMING is on, systems has at least one entry; and the measures of S2, S3, S6 and S8 exist (S8: two waves).
+# TIMING is on, systems has at least one entry; and the measures of S2, S3, S4, S6 and S8 exist (S8: two waves).
 execute_process(
   COMMAND ${COMMAND}
   RESULT_VARIABLE exitCode
@@ -37,6 +37,15 @@ endif()
 
 if(SCENARIO STREQUAL S6)
   string(JSON visitedEntities GET "${json}" measures visitedEntities)
+endif()
+
+if(SCENARIO STREQUAL S4)
+  string(JSON hordeBytes GET "${json}" measures horde bytes)
+  string(JSON factoryRestore GET "${json}" measures factory restoreNanoseconds)
+
+  if(hordeBytes LESS 1)
+    message(FATAL_ERROR "S4 saved no bytes for the horde")
+  endif()
 endif()
 
 if(SCENARIO STREQUAL S8)

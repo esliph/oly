@@ -15,6 +15,7 @@
 #include "workloads/s1_horde.hpp"
 #include "workloads/s2_factory.hpp"
 #include "workloads/s3_status.hpp"
+#include "workloads/s4_save.hpp"
 #include "workloads/s5_replay.hpp"
 #include "workloads/s6_hierarchy.hpp"
 #include "workloads/s8_waves.hpp"
@@ -27,7 +28,7 @@ namespace enxame {
       {"S1", workloads::S1Sizes, workloads::S1Seed, workloads::S1Run, ""},
       {"S2", workloads::S2Sizes, workloads::S2Seed, workloads::S2Run, ""},
       {"S3", workloads::S3Sizes, workloads::S3Seed, workloads::S3Run, ""},
-      {"S4", {}, 0, {0, 0}, "needs stable ids"},
+      {"S4", workloads::S4Sizes, workloads::S4Seed, workloads::S4Run, ""},
       {"S5", workloads::S5Sizes, workloads::S5Seed, workloads::S5Run, ""},
       {"S6", workloads::S6Sizes, workloads::S6Seed, workloads::S6Run, ""},
       {"S7", {}, 0, {0, 0}, "needs assets"},
@@ -236,7 +237,7 @@ namespace enxame {
   }
 
   void configureScenario(ScenarioId scenario, uint32_t size, oly::app::Engine& engine) {
-    OLY_ASSERT(scenarioInfo(scenario).blockedReason.empty(), "configureScenario: scenario %u is blocked", static_cast<unsigned>(scenario));
+    OLY_ASSERT(scenarioInfo(scenario).blockedReason.empty() && scenario != ScenarioId::S4, "configureScenario: scenario %u is blocked or is the measurement of S1 and S2", static_cast<unsigned>(scenario));
 
     engine.actions().bind(game::place, oly::input::MouseButton::Left);
 
@@ -263,7 +264,7 @@ namespace enxame {
   }
 
   void createWorld(ScenarioId scenario, uint32_t size, oly::app::Engine& engine) {
-    OLY_ASSERT(scenarioInfo(scenario).blockedReason.empty(), "createWorld: scenario %u is blocked", static_cast<unsigned>(scenario));
+    OLY_ASSERT(scenarioInfo(scenario).blockedReason.empty() && scenario != ScenarioId::S4, "createWorld: scenario %u is blocked or is the measurement of S1 and S2", static_cast<unsigned>(scenario));
 
     switch (scenario) {
       case ScenarioId::S2:
