@@ -1,0 +1,1909 @@
+{
+  "scenario": "S1",
+  "size": 1000,
+  "a": {
+    "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+    "label": "A",
+    "runs": [
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 168991,
+          "p99": 441970,
+          "max": 687553
+        },
+        "systems": [
+          {
+            "name": "updateFlowField",
+            "phase": "UpdateBefore",
+            "ran": 600,
+            "median": 20
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "Update",
+            "ran": 600,
+            "median": 114698
+          },
+          {
+            "name": "moveHorde",
+            "phase": "Update",
+            "ran": 600,
+            "median": 49675
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 1022
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 40
+          },
+          {
+            "phase": "Update",
+            "median": 50
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 40
+          },
+          {
+            "phase": "Render",
+            "median": 40
+          }
+        ],
+        "measures": {}
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 152611,
+          "p99": 292256,
+          "max": 359794
+        },
+        "systems": [
+          {
+            "name": "updateFlowField",
+            "phase": "UpdateBefore",
+            "ran": 600,
+            "median": 20
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "Update",
+            "ran": 600,
+            "median": 104779
+          },
+          {
+            "name": "moveHorde",
+            "phase": "Update",
+            "ran": 600,
+            "median": 46298
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 941
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "Update",
+            "median": 40
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "Render",
+            "median": 30
+          }
+        ],
+        "measures": {}
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 171757,
+          "p99": 355977,
+          "max": 506624
+        },
+        "systems": [
+          {
+            "name": "updateFlowField",
+            "phase": "UpdateBefore",
+            "ran": 600,
+            "median": 20
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "Update",
+            "ran": 600,
+            "median": 116863
+          },
+          {
+            "name": "moveHorde",
+            "phase": "Update",
+            "ran": 600,
+            "median": 49364
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 1002
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 40
+          },
+          {
+            "phase": "Update",
+            "median": 51
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 40
+          },
+          {
+            "phase": "Render",
+            "median": 40
+          }
+        ],
+        "measures": {}
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 155516,
+          "p99": 413947,
+          "max": 727083
+        },
+        "systems": [
+          {
+            "name": "updateFlowField",
+            "phase": "UpdateBefore",
+            "ran": 600,
+            "median": 20
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "Update",
+            "ran": 600,
+            "median": 106232
+          },
+          {
+            "name": "moveHorde",
+            "phase": "Update",
+            "ran": 600,
+            "median": 46889
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 942
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "Update",
+            "median": 40
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "Render",
+            "median": 40
+          }
+        ],
+        "measures": {}
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 162929,
+          "p99": 471000,
+          "max": 1456570
+        },
+        "systems": [
+          {
+            "name": "updateFlowField",
+            "phase": "UpdateBefore",
+            "ran": 600,
+            "median": 20
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "Update",
+            "ran": 600,
+            "median": 109990
+          },
+          {
+            "name": "moveHorde",
+            "phase": "Update",
+            "ran": 600,
+            "median": 48362
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 991
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 40
+          },
+          {
+            "phase": "Update",
+            "median": 50
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 40
+          },
+          {
+            "phase": "Render",
+            "median": 40
+          }
+        ],
+        "measures": {}
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 165064,
+          "p99": 411883,
+          "max": 475865
+        },
+        "systems": [
+          {
+            "name": "updateFlowField",
+            "phase": "UpdateBefore",
+            "ran": 600,
+            "median": 20
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "Update",
+            "ran": 600,
+            "median": 111542
+          },
+          {
+            "name": "moveHorde",
+            "phase": "Update",
+            "ran": 600,
+            "median": 48192
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 972
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 40
+          },
+          {
+            "phase": "Update",
+            "median": 50
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 40
+          },
+          {
+            "phase": "Render",
+            "median": 40
+          }
+        ],
+        "measures": {}
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 151658,
+          "p99": 283940,
+          "max": 654485
+        },
+        "systems": [
+          {
+            "name": "updateFlowField",
+            "phase": "UpdateBefore",
+            "ran": 600,
+            "median": 20
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "Update",
+            "ran": 600,
+            "median": 104038
+          },
+          {
+            "name": "moveHorde",
+            "phase": "Update",
+            "ran": 600,
+            "median": 45767
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 902
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "Update",
+            "median": 40
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "Render",
+            "median": 30
+          }
+        ],
+        "measures": {}
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 151047,
+          "p99": 293188,
+          "max": 454450
+        },
+        "systems": [
+          {
+            "name": "updateFlowField",
+            "phase": "UpdateBefore",
+            "ran": 600,
+            "median": 20
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "Update",
+            "ran": 600,
+            "median": 103697
+          },
+          {
+            "name": "moveHorde",
+            "phase": "Update",
+            "ran": 600,
+            "median": 45557
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 912
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "Update",
+            "median": 40
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "Render",
+            "median": 30
+          }
+        ],
+        "measures": {}
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 150727,
+          "p99": 267979,
+          "max": 309239
+        },
+        "systems": [
+          {
+            "name": "updateFlowField",
+            "phase": "UpdateBefore",
+            "ran": 600,
+            "median": 20
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "Update",
+            "ran": 600,
+            "median": 103797
+          },
+          {
+            "name": "moveHorde",
+            "phase": "Update",
+            "ran": 600,
+            "median": 45296
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 932
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "Update",
+            "median": 40
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "Render",
+            "median": 40
+          }
+        ],
+        "measures": {}
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 149895,
+          "p99": 268771,
+          "max": 368501
+        },
+        "systems": [
+          {
+            "name": "updateFlowField",
+            "phase": "UpdateBefore",
+            "ran": 600,
+            "median": 20
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "Update",
+            "ran": 600,
+            "median": 103637
+          },
+          {
+            "name": "moveHorde",
+            "phase": "Update",
+            "ran": 600,
+            "median": 44285
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 912
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 31
+          },
+          {
+            "phase": "Update",
+            "median": 40
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 31
+          },
+          {
+            "phase": "Render",
+            "median": 31
+          }
+        ],
+        "measures": {}
+      }
+    ],
+    "median": {
+      "p50": 154063.5,
+      "p99": 324582.5,
+      "max": 491244.5,
+      "systems": {
+        "updateFlowField": 20.0,
+        "rebuildSpatialHash": 105505.5,
+        "moveHorde": 46593.5,
+        "propagateTransforms": 941.5
+      },
+      "measures": {}
+    }
+  },
+  "b": {
+    "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+    "label": "B",
+    "runs": [
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 155506,
+          "p99": 256227,
+          "max": 337481
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 541
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 1173442
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 27661436
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 41
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 105722
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 47941
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 561
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 50
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 1633
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 50
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 30
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "worldHash": "0xabc02e601d27dbca"
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 154244,
+          "p99": 240768,
+          "max": 375910
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 300
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 844697
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 27997355
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 41
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 104749
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 47691
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 552
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 50
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 3166
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 40
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 30
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "worldHash": "0xabc02e601d27dbca"
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 153151,
+          "p99": 295041,
+          "max": 314964
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 240
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 903488
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 30520628
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 50
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 103867
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 47280
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 561
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 50
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 1863
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 40
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 30
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "worldHash": "0xabc02e601d27dbca"
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 296754,
+          "p99": 1344582,
+          "max": 4858791
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 481
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 930139
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 37842303
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 51
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 61
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 110
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 206312
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 83429
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 80
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 1052
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 70
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 100
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 1693
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 50
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 271
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 50
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 50
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 50
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 50
+          }
+        ],
+        "measures": {
+          "worldHash": "0xabc02e601d27dbca"
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 279422,
+          "p99": 1037222,
+          "max": 8934005
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 461
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 940228
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 32459390
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 50
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 80
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 195181
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 80212
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 70
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 912
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 60
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 90
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 1373
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 50
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 200
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 50
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 50
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 50
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 50
+          }
+        ],
+        "measures": {
+          "worldHash": "0xabc02e601d27dbca"
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 153372,
+          "p99": 295091,
+          "max": 391023
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 230
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 845649
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 28790102
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 50
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 104189
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 46859
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 551
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 50
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 1994
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 40
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 30
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "worldHash": "0xabc02e601d27dbca"
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 151739,
+          "p99": 266196,
+          "max": 319323
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 231
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 835910
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 27267256
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 103447
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 46479
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 561
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 40
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 1333
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 50
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 30
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "worldHash": "0xabc02e601d27dbca"
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 152380,
+          "p99": 230188,
+          "max": 326201
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 551
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 872610
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 28506788
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 50
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 103908
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 46509
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 551
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 50
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 1633
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 40
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 40
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 40
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 40
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 31
+          }
+        ],
+        "measures": {
+          "worldHash": "0xabc02e601d27dbca"
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 151188,
+          "p99": 236795,
+          "max": 330103
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 241
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 854585
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 27917303
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 41
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 103457
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 45867
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 541
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 50
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 1412
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 50
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 30
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "worldHash": "0xabc02e601d27dbca"
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S1",
+        "size": 1000,
+        "seed": 1,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 150987,
+          "p99": 277167,
+          "max": 717935
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 280
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 1071736
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 27748796
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 103276
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 45466
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 561
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 50
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 1943
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 50
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 30
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "worldHash": "0xabc02e601d27dbca"
+        }
+      }
+    ],
+    "median": {
+      "p50": 153261.5,
+      "p99": 271681.5,
+      "max": 356695.5,
+      "systems": {
+        "rebuildHierarchy": 290.0,
+        "rebuildMap": 888049.0,
+        "rebuildFlowField": 28252071.5,
+        "advanceWaves": 40.0,
+        "updateFlowField": 30.0,
+        "moveCamera": 45.5,
+        "rebuildSpatialHash": 104048.5,
+        "moveHorde": 47069.5,
+        "physics2d.integrate": 30.0,
+        "propagateTransforms": 561.0,
+        "expireSlugs": 30.0,
+        "fireRailgun": 50.0
+      },
+      "measures": {}
+    }
+  },
+  "ratio": {
+    "p50": 0.9947943542759966,
+    "p99": 0.8370183235386998
+  },
+  "pairs": {
+    "p50": {
+      "values": [
+        0.9202028510394045,
+        1.0107004082274542,
+        0.8916725373638338,
+        1.9081895110470948,
+        1.7149924200111706,
+        0.9291668686085397,
+        1.0005340964538634,
+        1.0088250676941615,
+        1.003058509756049,
+        1.0072850995696987
+      ],
+      "min": 0.8916725373638338,
+      "max": 1.9081895110470948,
+      "iqr": 0.06322289752426036
+    },
+    "p99": {
+      "values": [
+        0.5797384437857773,
+        0.8238256870688712,
+        0.8288204013180627,
+        3.2481984408632023,
+        2.2021698513800425,
+        0.7164437473748613,
+        0.93750792420934,
+        0.7851208098557921,
+        0.8836326727094287,
+        1.031238489271536
+      ],
+      "min": 0.5797384437857773,
+      "max": 3.2481984408632023,
+      "iqr": 0.21300881884692524
+    }
+  },
+  "worldHashEqual": false
+}

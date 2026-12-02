@@ -1,0 +1,1599 @@
+{
+  "scenario": "S6",
+  "size": 1000,
+  "a": {
+    "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+    "label": "A",
+    "runs": [
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 124416,
+          "p99": 225128,
+          "max": 347330
+        },
+        "systems": [
+          {
+            "name": "moveVehicles",
+            "phase": "Update",
+            "ran": 600,
+            "median": 9187
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 114798
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "Update",
+            "median": 40
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 22.96
+        }
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 123705,
+          "p99": 184511,
+          "max": 230488
+        },
+        "systems": [
+          {
+            "name": "moveVehicles",
+            "phase": "Update",
+            "ran": 600,
+            "median": 9177
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 114127
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "Update",
+            "median": 40
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 22.825
+        }
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 124056,
+          "p99": 207074,
+          "max": 285984
+        },
+        "systems": [
+          {
+            "name": "moveVehicles",
+            "phase": "Update",
+            "ran": 600,
+            "median": 9167
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 114347
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "Update",
+            "median": 40
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 22.869
+        }
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 123835,
+          "p99": 202786,
+          "max": 312800
+        },
+        "systems": [
+          {
+            "name": "moveVehicles",
+            "phase": "Update",
+            "ran": 600,
+            "median": 9158
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 114268
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "Update",
+            "median": 40
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 22.854
+        }
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 123876,
+          "p99": 194310,
+          "max": 291054
+        },
+        "systems": [
+          {
+            "name": "moveVehicles",
+            "phase": "Update",
+            "ran": 600,
+            "median": 9197
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 114317
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "Update",
+            "median": 40
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 22.863
+        }
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 130258,
+          "p99": 287306,
+          "max": 455291
+        },
+        "systems": [
+          {
+            "name": "moveVehicles",
+            "phase": "Update",
+            "ran": 600,
+            "median": 9288
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 119668
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 40
+          },
+          {
+            "phase": "Update",
+            "median": 41
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 40
+          },
+          {
+            "phase": "Render",
+            "median": 40
+          }
+        ],
+        "measures": {
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 23.934
+        }
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 124587,
+          "p99": 211868,
+          "max": 270595
+        },
+        "systems": [
+          {
+            "name": "moveVehicles",
+            "phase": "Update",
+            "ran": 600,
+            "median": 9158
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 114909
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "Update",
+            "median": 40
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 22.982
+        }
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 123445,
+          "p99": 183780,
+          "max": 237557
+        },
+        "systems": [
+          {
+            "name": "moveVehicles",
+            "phase": "Update",
+            "ran": 600,
+            "median": 9277
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 113766
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "Update",
+            "median": 40
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 22.753
+        }
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 127382,
+          "p99": 247966,
+          "max": 362193
+        },
+        "systems": [
+          {
+            "name": "moveVehicles",
+            "phase": "Update",
+            "ran": 600,
+            "median": 9157
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 117835
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "Update",
+            "median": 40
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 31
+          },
+          {
+            "phase": "Render",
+            "median": 31
+          }
+        ],
+        "measures": {
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 23.567
+        }
+      },
+      {
+        "commit": "5eec212189986ef8bd22deeb2a2fb60334cd72a4",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 124046,
+          "p99": 220128,
+          "max": 480769
+        },
+        "systems": [
+          {
+            "name": "moveVehicles",
+            "phase": "Update",
+            "ran": 600,
+            "median": 9177
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "Update",
+            "ran": 600,
+            "median": 114427
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "Update",
+            "median": 50
+          },
+          {
+            "phase": "UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 22.885
+        }
+      }
+    ],
+    "median": {
+      "p50": 124051.0,
+      "p99": 209471.0,
+      "max": 301927.0,
+      "systems": {
+        "moveVehicles": 9177.0,
+        "propagateTransforms": 114387.0
+      },
+      "measures": {
+        "visitedEntities": 5000.0,
+        "propagateTransformsNanosecondsPerEntity": 22.877000000000002
+      }
+    }
+  },
+  "b": {
+    "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+    "label": "B",
+    "runs": [
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 129767,
+          "p99": 195361,
+          "max": 454665
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 174863
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "moveVehicles",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 9087
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 119738
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 31
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 591
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 30
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 30
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 40
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "worldHash": "0x0fddd0baa8e20fbb",
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 23.948
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 130147,
+          "p99": 200882,
+          "max": 270956
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 151098
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "moveVehicles",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 9108
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 120228
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 40
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 701
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 30
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 30
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 40
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "worldHash": "0x0fddd0baa8e20fbb",
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 24.046
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 128895,
+          "p99": 229095,
+          "max": 244845
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 138093
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 41
+          },
+          {
+            "name": "moveVehicles",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 9117
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 118826
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 40
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 541
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 40
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 40
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 31
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 40
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 40
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 31
+          }
+        ],
+        "measures": {
+          "worldHash": "0x0fddd0baa8e20fbb",
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 23.765
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 130267,
+          "p99": 165104,
+          "max": 266953
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 178018
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "moveVehicles",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 9138
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 120288
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 521
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 30
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 30
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 40
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "worldHash": "0x0fddd0baa8e20fbb",
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 24.058
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 128354,
+          "p99": 183529,
+          "max": 365140
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 170023
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "moveVehicles",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 9097
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 118476
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 351
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 30
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 30
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 40
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "worldHash": "0x0fddd0baa8e20fbb",
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 23.695
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 132682,
+          "p99": 204940,
+          "max": 231240
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 163501
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "moveVehicles",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 9068
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 122763
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 31
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 521
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 30
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 30
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 40
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "worldHash": "0x0fddd0baa8e20fbb",
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 24.553
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 131349,
+          "p99": 227934,
+          "max": 241053
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 158962
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "moveVehicles",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 9117
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 121241
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 521
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 40
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 30
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 40
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "worldHash": "0x0fddd0baa8e20fbb",
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 24.248
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 132562,
+          "p99": 234696,
+          "max": 360241
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 140467
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "moveVehicles",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 9117
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 122523
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 391
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 31
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 30
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 40
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "worldHash": "0x0fddd0baa8e20fbb",
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 24.505
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 132803,
+          "p99": 199369,
+          "max": 268661
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 137983
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 20
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "moveVehicles",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 9108
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 122844
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 932
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 30
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 30
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 40
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "worldHash": "0x0fddd0baa8e20fbb",
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 24.569
+        }
+      },
+      {
+        "commit": "209a0008619a96d2feec06c18c56ea82f01ff8f7",
+        "scenario": "S6",
+        "size": 1000,
+        "seed": 6,
+        "warmup": 60,
+        "steps": 600,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 130187,
+          "p99": 236452,
+          "max": 297205
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 600,
+            "median": 178289
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 40
+          },
+          {
+            "name": "moveVehicles",
+            "phase": "oly::app::Update",
+            "ran": 600,
+            "median": 9088
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 600,
+            "median": 120138
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 600,
+            "median": 30
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 1142
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 31
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 30
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 40
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 30
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 30
+          }
+        ],
+        "measures": {
+          "worldHash": "0x0fddd0baa8e20fbb",
+          "visitedEntities": 5000,
+          "propagateTransformsNanosecondsPerEntity": 24.028
+        }
+      }
+    ],
+    "median": {
+      "p50": 130227.0,
+      "p99": 202911.0,
+      "max": 269808.5,
+      "systems": {
+        "rebuildHierarchy": 161231.5,
+        "advanceWaves": 30.0,
+        "moveCamera": 40.0,
+        "moveVehicles": 9108.0,
+        "physics2d.integrate": 30.0,
+        "propagateTransforms": 120258.0,
+        "expireSlugs": 30.0,
+        "fireRailgun": 30.0
+      },
+      "measures": {
+        "visitedEntities": 5000.0,
+        "propagateTransformsNanosecondsPerEntity": 24.052
+      }
+    }
+  },
+  "ratio": {
+    "p50": 1.0497859751231349,
+    "p99": 0.9686830157873882
+  },
+  "pairs": {
+    "p50": {
+      "values": [
+        1.0430089377572016,
+        1.0520755022028212,
+        1.0390065776745985,
+        1.0519400815601405,
+        1.0361490522780845,
+        1.0186092216984752,
+        1.0542753256760335,
+        1.0738547531289238,
+        1.0425570331758018,
+        1.0495058284829821
+      ],
+      "min": 1.0186092216984752,
+      "max": 1.0738547531289238,
+      "iqr": 0.012147455492251602
+    },
+    "p99": {
+      "values": [
+        0.8677774421662343,
+        1.088726417395169,
+        1.1063436259501434,
+        0.8141784935843698,
+        0.9445164942617467,
+        0.7133161159182196,
+        1.0758302339192327,
+        1.2770486451191643,
+        0.8040174862682787,
+        1.0741568541939235
+      ],
+      "min": 0.7133161159182196,
+      "max": 1.2770486451191643,
+      "iqr": 0.25792414079634907
+    }
+  },
+  "worldHashEqual": false
+}

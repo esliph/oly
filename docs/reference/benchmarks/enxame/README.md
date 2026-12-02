@@ -109,9 +109,47 @@ Ratios are B over A. Step times are the median over repetitions.
 - **World hash**: S5 is equal on both sides. The other summaries are marked `DIFFERENT` because phase 0 wrote a hash only for S5; their phase 0 values are the `enxame.hash.*` tests of `games/enxame/tests`, which pass at `63dbe81`.
 - Four of the eight p50 ratios are inside the A/A spread. S8 is the one that matters: 2.3 µs per step is small enough that a few fixed costs (the camera, the wave clock, one more flush for `Physics`) are a visible share of it. S5 gets faster although it does more, and its pairs range from 0.737 to 1.038, so that point is noise, not a gain.
 
+## Phase 2c
+
+### S4 baseline
+
+The cost of `Engine::save` and `Engine::restore`. Phase 0 cannot run S4, so this is a baseline with no ratio.
+
+- Command: `sh games/enxame/compare/compare.sh --single 209a000 S4`, release build, 10 repetitions after a warm-up run. Each run builds S1's world at `<size>` and S2's at 50 000, runs each to the end of its warmup, saves it and restores it into a fresh `World` and `Engine` in the same process.
+- The raw summaries are the `209a000-S4-<size>.json` files in this folder. Each value below is the median over repetitions.
+
+| size | horde save (µs) | horde restore (µs) | horde bytes | factory save (µs) | factory restore (µs) | factory bytes |
+|---|---|---|---|---|---|---|
+| 1000 | 32.6 | 63.1 | 41079 | 4148.6 | 1756.8 | 2431112 |
+| 10000 | 719.5 | 337.6 | 401079 | 4225.4 | 1288.7 | 2431112 |
+| 100000 | 6543.2 | 4210.5 | 4001079 | 3791.6 | 528.2 | 2431112 |
+
+- The factory world is S2's at 50 000 in every row, so its bytes do not change with the size. Its time columns still differ between rows (its restore falls from 1.8 ms to 0.5 ms), so they are not a function of the size; the cause was not investigated.
+
+### Cost of phase 2c on the other scenarios
+
+Not a gate: the ratios are recorded, with no target. A is phase 0 (`5eec212`) and B is `209a000`, the end of the code of phase 2c.
+
+- Command: `sh games/enxame/compare/compare.sh 5eec212 209a000`, same method as phase 2a. S4 is listed by B only and is not compared.
+- What B runs that A does not, besides what phase 2a added: the systems of `RebuildDerived` (`rebuildHierarchy`, and in the scenarios that use them `rebuildMap`, `rebuildFlowField` and `rebuildBelts`), once, in the first frame.
+- The raw summaries are the `5eec212-209a000-<scenario>-<size>.json` files in this folder.
+
+| scenario | size | A p50 (µs) | B p50 (µs) | ratio p50 | pairs p50 | ratio p99 |
+|---|---|---|---|---|---|---|
+| S1 | 1000 | 154.1 | 153.3 | 0.995 | 0.892 to 1.908 | 0.837 |
+| S1 | 10000 | 836.9 | 861.5 | 1.029 | 0.887 to 1.372 | 1.035 |
+| S1 | 100000 | 15150.9 | 15264.9 | 1.008 | 0.931 to 1.145 | 1.051 |
+| S2 | 50000 | 51.9 | 51.6 | 0.996 | 0.989 to 1.009 | 1.017 |
+| S3 | 10000 | 967.2 | 994.9 | 1.029 | 0.909 to 1.127 | 1.210 |
+| S5 | 2000 | 26.6 | 25.6 | 0.963 | 0.700 to 1.312 | 1.006 |
+| S6 | 1000 | 124.1 | 130.2 | 1.050 | 1.019 to 1.074 | 0.969 |
+| S8 | 2000 | 2.53 | 2.85 | 1.127 | 1.048 to 1.185 | 0.982 |
+
+- **World hash**: S5 is equal on both sides; the others are marked `DIFFERENT` because phase 0 wrote a hash only for S5. Their phase 0 values are the `enxame.hash.*` tests, which pass at `209a000`.
+- The A/A noise was not measured again for this run. Against the phase 2a ratios above, the p50 ratios move by at most 4.2 points (S1 at 100000, from 0.966 to 1.008) and S8 moves from 1.168 to 1.127; with no A/A spread for this run, none of these moves is called a change.
+
 ## Blocked scenarios
 
-- **S4**: blocked, the engine has no stable ids. The baseline is taken in phase 2.
 - **S7**: blocked, the engine has no assets. The baseline is taken in phase 5.
 
 ## Limits
