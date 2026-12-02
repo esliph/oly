@@ -127,6 +127,10 @@ namespace oly::app {
         if (status.component && !ecs::typeInfo(*status.component).trivial) {
           return refused("the component " + type.qualifiedName + " is not trivially copyable in this build");
         }
+
+        if (status.component && type.kind == core::DescriptorKind::Component && ecs::typeInfo(*status.component).size != local->size) {
+          return refused("the component " + type.qualifiedName + " does not have the size of its schema type in this build");
+        }
       }
 
       if (!status.component && !status.resource) {
