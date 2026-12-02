@@ -1,0 +1,217 @@
+#include "oly/inspector/plugin.hpp"
+
+#include <algorithm>
+#include <cstring>
+
+#include "oly/app/engine.hpp"
+#include "oly/ecs/component.hpp"
+#include "oly/ecs/resource.hpp"
+#include "oly/ecs/snapshot.hpp"
+#include "oly/ecs/world.hpp"
+#include "path.hpp"
+#include "text.hpp"
+
+namespace oly::inspector {
+  namespace {
+    constexpr size_t LargestScalarBytes = 8;
+
+    const core::TypeDescriptor* findByName(std::span<const core::TypeDescriptor> table, std::string_view qualifiedName, bool resource) {
+      for (const core::TypeDescriptor& descriptor : table) {
+        const bool isResource = descriptor.kind == core::DescriptorKind::Resource;
+        const bool isComponent = descriptor.kind == core::DescriptorKind::Component || descriptor.kind == core::DescriptorKind::Tag;
+
+        if (descriptor.qualifiedName == qualifiedName && (resource ? isResource : isComponent)) {
+          return &descriptor;
+        }
+      }
+
+      return nullptr;
+    }
+
+    void appendFields(std::span<const core::TypeDescriptor> table, std::vector<FieldRow>& rows, const std::string& path, uint32_t depth, const core::TypeDescriptor& owner, const std::byte* base);
+
+    void appendElement(std::span<const core::TypeDescriptor> table, std::vector<FieldRow>& rows, const std::string& path, uint32_t depth, const core::FieldDescriptor& field, const core::TypeDescriptor* valueType, const std::byte* at) {
+      if (field.type == core::FieldType::Struct) {
+        rows.push_back({path, depth, RowKind::Struct, field.type, valueType, {}, false});
+        appendFields(table, rows, path, depth + 1, *valueType, at);
+
+        return;
+      }
+
+      rows.push_back({path, depth, RowKind::Value, field.type, valueType, formatValue(at, field.type, valueType), field.type != core::FieldType::Entity});
+    }
+
+    void appendFields(std::span<const core::TypeDescriptor> table, std::vector<FieldRow>& rows, const std::string& path, uint32_t depth, const core::TypeDescriptor& owner, const std::byte* base) {
+      for (const core::FieldDescriptor& field : owner.fields) {
+        const std::string fieldPath = path + "." + std::string(field.name);
+        const core::TypeDescriptor* valueType = field.typeId == core::NoStableId ? nullptr : core::findTypeDescriptor(table, field.typeId);
+        const std::byte* at = base + field.offset;
+
+        if (field.arrayLength == 0) {
+          appendElement(table, rows, fieldPath, depth, field, valueType, at);
+
+          continue;
+        }
+
+        rows.push_back({fieldPath, depth, RowKind::Array, field.type, valueType, {}, false});
+        const uint32_t stride = elementSize(field.type, valueType);
+
+        for (uint32_t index = 0; index < field.arrayLength; ++index) {
+          appendElement(table, rows, fieldPath + "[" + std::to_string(index) + "]", depth + 1, field, valueType, at + index * stride);
+        }
+      }
+    }
+
+    void appendType(std::span<const core::TypeDescriptor> table, std::vector<FieldRow>& rows, const core::TypeDescriptor& descriptor, const std::byte* base) {
+      const std::string path(descriptor.qualifiedName);
+      rows.push_back({path, 0, RowKind::Type, core::FieldType::Struct, &descriptor, {}, false});
+      appendFields(table, rows, path, 1, descriptor, base);
+    }
+
+    WriteError writeField(std::span<const core::TypeDescriptor> table, const core::TypeDescriptor& descriptor, std::byte* object, std::string_view fieldPath, std::string_view text) {
+      const std::optional<ResolvedField> field = resolve(table, descriptor, fieldPath);
+
+      if (!field) {
+        return WriteError::UnknownPath;
+      }
+
+      std::byte value[LargestScalarBytes];
+      const WriteError error = parseValue(text, field->type, field->valueType, std::span<std::byte>(value, elementSize(field->type, field->valueType)));
+
+      if (error != WriteError::None) {
+        return error;
+      }
+
+      std::memcpy(object + field->offset, value, elementSize(field->type, field->valueType));
+
+      return WriteError::None;
+    }
+
+    // The qualified name ends at the first '.' or '['.
+    std::pair<std::string_view, std::string_view> splitPath(std::string_view path) {
+      const size_t end = path.find_first_of(".[");
+
+      if (end == std::string_view::npos) {
+        return {path, {}};
+      }
+
+      return {path.substr(0, end), path.substr(end)};
+    }
+  }
+
+  void Plugin::install(app::Engine& engine) {
+    engine_ = &engine;
+  }
+
+  Listing Plugin::list() const {
+    const ecs::WorldImage image = engine_->world().image();
+    Listing listing;
+    listing.archetypes.reserve(image.archetypes.size());
+
+    for (const ecs::ArchetypeImage& archetype : image.archetypes) {
+      ArchetypeSummary summary{{}, static_cast<uint32_t>(archetype.entities.size())};
+
+      for (const ecs::ComponentId component : archetype.signature) {
+        summary.components.push_back(ecs::typeInfo(component).name);
+      }
+
+      listing.archetypes.push_back(std::move(summary));
+    }
+
+    for (const ecs::ResourceId resource : engine_->world().insertedResources()) {
+      const core::StableId stableId = ecs::resourceInfo(resource).stableId;
+      const core::TypeDescriptor* descriptor = stableId == core::NoStableId ? nullptr : core::findTypeDescriptor(engine_->reflection(), stableId);
+
+      if (descriptor != nullptr && descriptor->kind == core::DescriptorKind::Resource) {
+        listing.resources.push_back(descriptor);
+      }
+    }
+
+    return listing;
+  }
+
+  std::vector<ecs::Entity> Plugin::page(uint32_t archetype, uint32_t first, uint32_t count) const {
+    const ecs::WorldImage image = engine_->world().image();
+
+    if (archetype >= image.archetypes.size() || first >= image.archetypes[archetype].entities.size()) {
+      return {};
+    }
+
+    const std::span<const ecs::Entity> entities = image.archetypes[archetype].entities.subspan(first);
+
+    return std::vector<ecs::Entity>(entities.begin(), entities.begin() + std::min<size_t>(count, entities.size()));
+  }
+
+  std::vector<FieldRow> Plugin::componentRows(ecs::Entity entity) const {
+    ecs::World& world = engine_->world();
+    std::vector<FieldRow> rows;
+
+    if (!world.isAlive(entity)) {
+      return rows;
+    }
+
+    for (ecs::ComponentId component = 0; component < ecs::registeredTypeCount(); ++component) {
+      const core::StableId stableId = ecs::typeInfo(component).stableId;
+
+      if (stableId == core::NoStableId || !world.hasById(entity, component)) {
+        continue;
+      }
+
+      const core::TypeDescriptor* descriptor = core::findTypeDescriptor(engine_->reflection(), stableId);
+
+      if (descriptor != nullptr) {
+        appendType(engine_->reflection(), rows, *descriptor, static_cast<const std::byte*>(world.tryGetById(entity, component)));
+      }
+    }
+
+    return rows;
+  }
+
+  std::vector<FieldRow> Plugin::resourceRows() const {
+    ecs::World& world = engine_->world();
+    std::vector<FieldRow> rows;
+
+    for (const ecs::ResourceId resource : world.insertedResources()) {
+      const core::StableId stableId = ecs::resourceInfo(resource).stableId;
+      const core::TypeDescriptor* descriptor = stableId == core::NoStableId ? nullptr : core::findTypeDescriptor(engine_->reflection(), stableId);
+
+      if (descriptor != nullptr && descriptor->kind == core::DescriptorKind::Resource) {
+        appendType(engine_->reflection(), rows, *descriptor, static_cast<const std::byte*>(world.tryResourceById(resource)));
+      }
+    }
+
+    return rows;
+  }
+
+  WriteError Plugin::write(ecs::Entity entity, std::string_view path, std::string_view text) {
+    ecs::World& world = engine_->world();
+
+    if (!world.isAlive(entity)) {
+      return WriteError::DeadEntity;
+    }
+
+    const auto [typeName, fieldPath] = splitPath(path);
+    const core::TypeDescriptor* descriptor = findByName(engine_->reflection(), typeName, false);
+    const std::optional<ecs::ComponentId> component = descriptor == nullptr ? std::nullopt : ecs::findComponentId(descriptor->stableId);
+    void* object = component ? world.tryGetById(entity, *component) : nullptr;
+
+    if (object == nullptr) {
+      return WriteError::UnknownPath;
+    }
+
+    return writeField(engine_->reflection(), *descriptor, static_cast<std::byte*>(object), fieldPath, text);
+  }
+
+  WriteError Plugin::writeResource(std::string_view path, std::string_view text) {
+    const auto [typeName, fieldPath] = splitPath(path);
+    const core::TypeDescriptor* descriptor = findByName(engine_->reflection(), typeName, true);
+    const std::optional<ecs::ResourceId> resource = descriptor == nullptr ? std::nullopt : ecs::findResourceId(descriptor->stableId);
+    void* object = resource ? engine_->world().tryResourceById(*resource) : nullptr;
+
+    if (object == nullptr) {
+      return WriteError::UnknownPath;
+    }
+
+    return writeField(engine_->reflection(), *descriptor, static_cast<std::byte*>(object), fieldPath, text);
+  }
+}

@@ -1,0 +1,396 @@
+#include <doctest/doctest.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "oly/app/engine.hpp"
+#include "oly/core/identity.hpp"
+#include "oly/core/reflection.hpp"
+#include "oly/ecs/diagnostics.hpp"
+#include "oly/ecs/entity.hpp"
+#include "oly/inspector/plugin.hpp"
+
+#define CHECK_INVARIANTS(world)                                   \
+  do {                                                            \
+    std::string why_;                                             \
+    CHECK_MESSAGE(oly::ecs::checkInvariants(world, &why_), why_); \
+  } while (0)
+
+// The types and the reflection table that oly-schema would generate from this schema, written by hand because a plugin test
+// cannot be a game:
+//   enum Mood { calm, angry, bored }
+//   struct Slot { item: u16, count: u8 }
+//   component Inventory { slots: [Slot; 4], mood: Mood, serial: u64, owner: entity, weight: f32, depth: i8 }
+//   component Marker { value: i32 }
+//   tag Sealed
+//   resource Ledger { total: u64, last: Slot }
+namespace tests {
+  enum class Mood : uint8_t { calm,
+                              angry,
+                              bored };
+
+  struct Slot {
+    uint16_t item;
+    uint8_t count;
+  };
+
+  struct Inventory {
+    Slot slots[4];
+    Mood mood;
+    uint64_t serial;
+    oly::ecs::Entity owner;
+    float weight;
+    int8_t depth;
+  };
+
+  struct Marker {
+    int32_t value;
+  };
+
+  struct Sealed {};
+
+  struct Ledger {
+    uint64_t total;
+    Slot last;
+  };
+}
+
+namespace oly::core {
+  template <>
+  struct Identity<tests::Inventory> {
+    static constexpr std::string_view qualifiedName = "tests::Inventory";
+  };
+
+  template <>
+  struct Identity<tests::Marker> {
+    static constexpr std::string_view qualifiedName = "tests::Marker";
+  };
+
+  template <>
+  struct Identity<tests::Sealed> {
+    static constexpr std::string_view qualifiedName = "tests::Sealed";
+  };
+
+  template <>
+  struct Identity<tests::Ledger> {
+    static constexpr std::string_view qualifiedName = "tests::Ledger";
+  };
+}
+
+namespace {
+  using oly::core::DescriptorKind;
+  using oly::core::FieldDescriptor;
+  using oly::core::NoStableId;
+  using oly::core::stableIdOf;
+  using oly::core::TypeDescriptor;
+
+  constexpr std::string_view moodValues[] = {"calm", "angry", "bored"};
+
+  constexpr FieldDescriptor slotFields[] = {
+    {"item", oly::core::FieldType::U16, offsetof(tests::Slot, item), 0, NoStableId},
+    {"count", oly::core::FieldType::U8, offsetof(tests::Slot, count), 0, NoStableId},
+  };
+
+  constexpr FieldDescriptor inventoryFields[] = {
+    {"slots", oly::core::FieldType::Struct, offsetof(tests::Inventory, slots), 4, stableIdOf("tests::Slot")},
+    {"mood", oly::core::FieldType::Enum, offsetof(tests::Inventory, mood), 0, stableIdOf("tests::Mood")},
+    {"serial", oly::core::FieldType::U64, offsetof(tests::Inventory, serial), 0, NoStableId},
+    {"owner", oly::core::FieldType::Entity, offsetof(tests::Inventory, owner), 0, NoStableId},
+    {"weight", oly::core::FieldType::F32, offsetof(tests::Inventory, weight), 0, NoStableId},
+    {"depth", oly::core::FieldType::I8, offsetof(tests::Inventory, depth), 0, NoStableId},
+  };
+
+  constexpr FieldDescriptor markerFields[] = {
+    {"value", oly::core::FieldType::I32, offsetof(tests::Marker, value), 0, NoStableId},
+  };
+
+  constexpr FieldDescriptor ledgerFields[] = {
+    {"total", oly::core::FieldType::U64, offsetof(tests::Ledger, total), 0, NoStableId},
+    {"last", oly::core::FieldType::Struct, offsetof(tests::Ledger, last), 0, stableIdOf("tests::Slot")},
+  };
+
+  constexpr TypeDescriptor reflectionTable[] = {
+    {"tests::Mood", stableIdOf("tests::Mood"), DescriptorKind::Enum, sizeof(tests::Mood), alignof(tests::Mood), false, {}, moodValues},
+    {"tests::Slot", stableIdOf("tests::Slot"), DescriptorKind::Struct, sizeof(tests::Slot), alignof(tests::Slot), true, slotFields, {}},
+    {"tests::Inventory", stableIdOf("tests::Inventory"), DescriptorKind::Component, sizeof(tests::Inventory), alignof(tests::Inventory), true, inventoryFields, {}},
+    {"tests::Marker", stableIdOf("tests::Marker"), DescriptorKind::Component, sizeof(tests::Marker), alignof(tests::Marker), false, markerFields, {}},
+    {"tests::Sealed", stableIdOf("tests::Sealed"), DescriptorKind::Tag, 0, 1, false, {}, {}},
+    {"tests::Ledger", stableIdOf("tests::Ledger"), DescriptorKind::Resource, sizeof(tests::Ledger), alignof(tests::Ledger), true, ledgerFields, {}},
+  };
+
+  using oly::app::Engine;
+  using oly::core::FieldType;
+  using oly::ecs::Entity;
+  using oly::ecs::World;
+  using oly::inspector::FieldRow;
+  using oly::inspector::Listing;
+  using oly::inspector::RowKind;
+  using oly::inspector::WriteError;
+
+  struct Plain {
+    int x;
+  };
+
+  struct Settings {
+    int a;
+  };
+
+  struct Rig {
+    World world;
+    Engine engine{world};
+
+    Rig() {
+      engine.declareReflection(reflectionTable);
+      engine.installPlugin<oly::inspector::Plugin>();
+    }
+
+    oly::inspector::Plugin& inspector() {
+      return engine.plugin<oly::inspector::Plugin>();
+    }
+  };
+
+  const FieldRow* rowAt(const std::vector<FieldRow>& rows, std::string_view path) {
+    const auto found = std::ranges::find_if(rows, [path](const FieldRow& row) { return row.path == path; });
+
+    return found == rows.end() ? nullptr : &*found;
+  }
+
+  std::string entityText(Entity entity) {
+    return std::to_string(entity.index) + ":" + std::to_string(entity.generation);
+  }
+
+  const oly::inspector::ArchetypeSummary* archetypeOf(const Listing& listing, std::vector<std::string_view> components) {
+    std::ranges::sort(components);
+
+    for (const oly::inspector::ArchetypeSummary& archetype : listing.archetypes) {
+      std::vector<std::string_view> names = archetype.components;
+      std::ranges::sort(names);
+
+      if (names == components) {
+        return &archetype;
+      }
+    }
+
+    return nullptr;
+  }
+
+  std::vector<std::byte> bytesOf(const tests::Inventory& inventory) {
+    std::vector<std::byte> bytes(sizeof(tests::Inventory));
+    std::memcpy(bytes.data(), &inventory, sizeof(tests::Inventory));
+
+    return bytes;
+  }
+}
+
+TEST_CASE("a write changes a nested struct field, an array element, an enum and a u64 through the reflection table") {
+  Rig rig;
+  const Entity entity = rig.world.spawn(tests::Inventory{}, tests::Marker{7});
+  CHECK_INVARIANTS(rig.world);
+  oly::inspector::Plugin& inspector = rig.engine.plugin<oly::inspector::Plugin>();
+
+  const WriteError count = inspector.write(entity, "tests::Inventory.slots[3].count", "9");
+  const WriteError item = inspector.write(entity, "tests::Inventory.slots[0].item", "65535");
+  const WriteError mood = inspector.write(entity, "tests::Inventory.mood", "bored");
+  const WriteError serial = inspector.write(entity, "tests::Inventory.serial", "18446744073709551615");
+
+  CHECK(count == WriteError::None);
+  CHECK(item == WriteError::None);
+  CHECK(mood == WriteError::None);
+  CHECK(serial == WriteError::None);
+  const tests::Inventory& inventory = rig.world.get<tests::Inventory>(entity);
+  CHECK(inventory.slots[3].count == 9);
+  CHECK(inventory.slots[0].item == 65535);
+  CHECK(inventory.mood == tests::Mood::bored);
+  CHECK(inventory.serial == UINT64_MAX);
+  CHECK(rig.world.get<tests::Marker>(entity).value == 7);
+}
+
+TEST_CASE("list names every archetype with its row count in creation order") {
+  Rig rig;
+  std::vector<Entity> inventories;
+
+  for (int index = 0; index < 3; ++index) {
+    inventories.push_back(rig.world.spawn(tests::Inventory{}));
+  }
+
+  for (int index = 0; index < 2; ++index) {
+    rig.world.add(rig.world.spawn(tests::Inventory{}), tests::Sealed{});
+  }
+
+  rig.world.spawn(tests::Marker{1});
+  rig.world.destroy(inventories[0]);
+  CHECK_INVARIANTS(rig.world);
+
+  const Listing listing = rig.inspector().list();
+
+  const auto* plain = archetypeOf(listing, {"tests::Inventory"});
+  const auto* sealed = archetypeOf(listing, {"tests::Inventory", "tests::Sealed"});
+  const auto* marker = archetypeOf(listing, {"tests::Marker"});
+  REQUIRE(plain != nullptr);
+  REQUIRE(sealed != nullptr);
+  REQUIRE(marker != nullptr);
+  CHECK(plain->rowCount == 2);
+  CHECK(sealed->rowCount == 2);
+  CHECK(marker->rowCount == 1);
+  uint32_t rows = 0;
+
+  for (const oly::inspector::ArchetypeSummary& archetype : listing.archetypes) {
+    rows += archetype.rowCount;
+  }
+
+  CHECK(rows == 5);
+  CHECK(listing.archetypes[0].components.empty());
+  CHECK(listing.archetypes[0].rowCount == 0);
+}
+
+TEST_CASE("list names only the inserted reflected resources") {
+  Rig rig;
+  rig.world.insertResource(Settings{1});
+
+  CHECK(rig.inspector().list().resources.empty());
+
+  rig.world.insertResource(tests::Ledger{});
+
+  const Listing listing = rig.inspector().list();
+  REQUIRE(listing.resources.size() == 1);
+  CHECK(listing.resources[0]->qualifiedName == "tests::Ledger");
+}
+
+TEST_CASE("page returns the entities of an archetype in row order, clipped") {
+  Rig rig;
+  std::vector<Entity> spawned;
+
+  for (int index = 0; index < 3; ++index) {
+    spawned.push_back(rig.world.spawn(tests::Marker{index}));
+  }
+
+  CHECK_INVARIANTS(rig.world);
+  const Listing listing = rig.inspector().list();
+  const auto* archetype = archetypeOf(listing, {"tests::Marker"});
+  REQUIRE(archetype != nullptr);
+  const uint32_t archetypeIndex = static_cast<uint32_t>(archetype - listing.archetypes.data());
+
+  const std::vector<Entity> tail = rig.inspector().page(archetypeIndex, 1, 10);
+
+  REQUIRE(tail.size() == 2);
+  CHECK(tail[0] == spawned[1]);
+  CHECK(tail[1] == spawned[2]);
+  CHECK(rig.inspector().page(archetypeIndex, 3, 10).empty());
+  CHECK(rig.inspector().page(9999, 0, 10).empty());
+}
+
+TEST_CASE("componentRows flattens a component into rows") {
+  Rig rig;
+  const Entity other = rig.world.spawn(tests::Marker{1});
+  tests::Inventory inventory{};
+  inventory.slots[2].count = 7;
+  inventory.mood = tests::Mood::angry;
+  inventory.owner = other;
+  inventory.weight = 1.5f;
+  const Entity entity = rig.world.spawn(inventory);
+  rig.world.add(entity, tests::Sealed{});
+  rig.world.add(entity, Plain{3});
+  CHECK_INVARIANTS(rig.world);
+
+  const std::vector<FieldRow> rows = rig.inspector().componentRows(entity);
+
+  const FieldRow* type = rowAt(rows, "tests::Inventory");
+  const FieldRow* slots = rowAt(rows, "tests::Inventory.slots");
+  const FieldRow* slot = rowAt(rows, "tests::Inventory.slots[2]");
+  const FieldRow* count = rowAt(rows, "tests::Inventory.slots[2].count");
+  const FieldRow* mood = rowAt(rows, "tests::Inventory.mood");
+  const FieldRow* owner = rowAt(rows, "tests::Inventory.owner");
+  const FieldRow* weight = rowAt(rows, "tests::Inventory.weight");
+  const FieldRow* sealed = rowAt(rows, "tests::Sealed");
+  REQUIRE(type != nullptr);
+  REQUIRE(slots != nullptr);
+  REQUIRE(slot != nullptr);
+  REQUIRE(count != nullptr);
+  REQUIRE(mood != nullptr);
+  REQUIRE(owner != nullptr);
+  REQUIRE(weight != nullptr);
+  REQUIRE(sealed != nullptr);
+  CHECK((type->depth == 0 && type->kind == RowKind::Type));
+  CHECK((slots->depth == 1 && slots->kind == RowKind::Array));
+  CHECK((slot->depth == 2 && slot->kind == RowKind::Struct));
+  CHECK((count->depth == 3 && count->kind == RowKind::Value && count->text == "7" && count->writable));
+  CHECK((mood->depth == 1 && mood->kind == RowKind::Value && mood->text == "angry"));
+  REQUIRE(mood->valueType != nullptr);
+  CHECK(mood->valueType->qualifiedName == "tests::Mood");
+  CHECK(owner->text == entityText(other));
+  CHECK_FALSE(owner->writable);
+  CHECK(weight->text == "1.5");
+  CHECK((sealed->depth == 0 && sealed->kind == RowKind::Type));
+  const size_t sealedIndex = static_cast<size_t>(sealed - rows.data());
+  CHECK((sealedIndex + 1 == rows.size() || rows[sealedIndex + 1].depth == 0));
+
+  for (const FieldRow& row : rows) {
+    CHECK_FALSE(row.path.starts_with("Plain"));
+  }
+
+  rig.world.destroy(entity);
+  CHECK(rig.inspector().componentRows(entity).empty());
+}
+
+TEST_CASE("writeResource changes a field of an inserted resource") {
+  Rig rig;
+
+  CHECK(rig.inspector().writeResource("tests::Ledger.total", "1") == WriteError::UnknownPath);
+
+  rig.world.insertResource(tests::Ledger{});
+
+  CHECK(rig.inspector().writeResource("tests::Ledger.last.count", "200") == WriteError::None);
+  CHECK(rig.world.resource<tests::Ledger>().last.count == 200);
+  CHECK(!rig.inspector().resourceRows().empty());
+}
+
+TEST_CASE("a refused write names its reason and changes nothing") {
+  struct Case {
+    const char* path;
+    const char* text;
+    WriteError expected;
+  };
+  const Case cases[] = {
+    {"tests::Nothing.x", "1", WriteError::UnknownPath},
+    {"tests::Inventory.nothing", "1", WriteError::UnknownPath},
+    {"tests::Inventory.slots[4].count", "1", WriteError::UnknownPath},
+    {"tests::Inventory.slots[2]", "1", WriteError::UnknownPath},
+    {"tests::Marker.value", "1", WriteError::UnknownPath},
+    {"tests::Sealed", "1", WriteError::UnknownPath},
+    {"Plain.x", "1", WriteError::UnknownPath},
+    {"tests::Inventory.slots[0].count", "256", WriteError::DoesNotFit},
+    {"tests::Inventory.slots[0].item", "-1", WriteError::DoesNotFit},
+    {"tests::Inventory.slots[0].count", "5 ", WriteError::DoesNotFit},
+    {"tests::Inventory.depth", "1.5", WriteError::DoesNotFit},
+    {"tests::Inventory.depth", "-129", WriteError::DoesNotFit},
+    {"tests::Inventory.weight", "nan", WriteError::DoesNotFit},
+    {"tests::Inventory.mood", "sleepy", WriteError::UnknownEnumValue},
+    {"tests::Inventory.owner", "0:0", WriteError::EntityFieldIsReadOnly},
+  };
+  Rig rig;
+  tests::Inventory inventory{};
+  inventory.slots[0].count = 4;
+  inventory.mood = tests::Mood::angry;
+  const Entity entity = rig.world.spawn(inventory);
+  rig.world.add(entity, Plain{1});
+  CHECK_INVARIANTS(rig.world);
+
+  for (const Case& refused : cases) {
+    CAPTURE(refused.path);
+    CAPTURE(refused.text);
+    const std::vector<std::byte> before = bytesOf(rig.world.get<tests::Inventory>(entity));
+
+    const WriteError result = rig.inspector().write(entity, refused.path, refused.text);
+
+    CHECK(result == refused.expected);
+    CHECK(bytesOf(rig.world.get<tests::Inventory>(entity)) == before);
+  }
+
+  rig.world.destroy(entity);
+  CHECK(rig.inspector().write(entity, "tests::Inventory.serial", "1") == WriteError::DeadEntity);
+}

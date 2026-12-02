@@ -108,6 +108,7 @@ Pages are not numbered. Each path lists every page of its environment in the ord
 | [Schedule in C++](reference/cpp/schedule.md) | Which calls run a task after a delay or every interval, cancel it, and carry a payload into it? |
 | [States in C++](reference/cpp/states.md) | Which calls declare states, request a change, restrict systems to states and run hooks on entry and exit? |
 | [Plugins in C++](reference/cpp/plugins.md) | Which calls write a plugin, install it and reach an installed plugin? |
+| [Inspector in C++](reference/cpp/inspector.md) | Which calls list a world and read or write a reflected field by path, and what does each refusal mean? |
 | [Transforms in C++](reference/cpp/transforms.md) | Which CMake argument turns the transform components on, and which fields does each component have? |
 | [World and entities in C++](reference/cpp/world-and-entities.md) | Which calls create, read, change and destroy entities, record commands and observe changes? |
 | [The game template](reference/game-template.md) | Which files does `oly new` write for a web game and for a desktop game, and where does each one go? |
