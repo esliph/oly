@@ -43,8 +43,13 @@ namespace oly::inspector {
 
     void appendFields(std::span<const core::TypeDescriptor> table, std::vector<FieldRow>& rows, const std::string& path, uint32_t depth, const core::TypeDescriptor& owner, const std::byte* base) {
       for (const core::FieldDescriptor& field : owner.fields) {
-        const std::string fieldPath = path + "." + std::string(field.name);
         const core::TypeDescriptor* valueType = field.typeId == core::NoStableId ? nullptr : core::findTypeDescriptor(table, field.typeId);
+
+        if (!isInspectable(field.type, valueType)) {
+          continue;
+        }
+
+        const std::string fieldPath = path + "." + std::string(field.name);
         const std::byte* at = base + field.offset;
 
         if (field.arrayLength == 0) {

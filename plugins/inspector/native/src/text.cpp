@@ -101,6 +101,20 @@ namespace oly::inspector {
     }
   }
 
+  bool isInspectable(core::FieldType type, const core::TypeDescriptor* valueType) {
+    if (type != core::FieldType::Struct && type != core::FieldType::Enum) {
+      return true;
+    }
+
+    if (valueType == nullptr) {
+      return false;
+    }
+
+    const uint32_t size = valueType->size;
+
+    return type == core::FieldType::Struct || size == 1 || size == 2 || size == 4 || size == 8;
+  }
+
   uint32_t elementSize(core::FieldType type, const core::TypeDescriptor* valueType) {
     switch (type) {
       case core::FieldType::I8:

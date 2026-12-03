@@ -10,6 +10,10 @@
 #include "oly/inspector/plugin.hpp"
 
 namespace oly::inspector {
+  // False for a struct or enum field whose type the table lacks and for an enum whose size is not 1, 2, 4 or 8 bytes. Only a
+  // hand-written table passed to Engine::declareReflection holds them; the inspector shows no row for them and writes none.
+  bool isInspectable(core::FieldType type, const core::TypeDescriptor* valueType);
+
   uint32_t elementSize(core::FieldType type, const core::TypeDescriptor* valueType);
 
   std::string formatValue(const std::byte* field, core::FieldType type, const core::TypeDescriptor* valueType);

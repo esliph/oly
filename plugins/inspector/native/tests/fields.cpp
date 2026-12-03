@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -58,6 +59,14 @@ namespace tests {
     uint64_t total;
     Slot last;
   };
+
+  struct Damaged {
+    uint8_t lost;
+    uint8_t ghost[2];
+    uint8_t ghosts[4];
+    uint64_t wide[2];
+    int32_t kept;
+  };
 }
 
 namespace oly::core {
@@ -79,6 +88,11 @@ namespace oly::core {
   template <>
   struct Identity<tests::Ledger> {
     static constexpr std::string_view qualifiedName = "tests::Ledger";
+  };
+
+  template <>
+  struct Identity<tests::Damaged> {
+    static constexpr std::string_view qualifiedName = "tests::Damaged";
   };
 }
 
@@ -123,6 +137,23 @@ namespace {
     {"tests::Ledger", stableIdOf("tests::Ledger"), DescriptorKind::Resource, sizeof(tests::Ledger), alignof(tests::Ledger), true, ledgerFields, {}},
   };
 
+  // A table oly-schema never generates, which only a hand-written declareReflection can pass: tests::Lost and tests::Ghost
+  // are missing from it, and tests::Huge is an enum wider than 8 bytes.
+  constexpr std::string_view hugeValues[] = {"small", "large"};
+
+  constexpr FieldDescriptor damagedFields[] = {
+    {"lost", oly::core::FieldType::Enum, offsetof(tests::Damaged, lost), 0, stableIdOf("tests::Lost")},
+    {"ghost", oly::core::FieldType::Struct, offsetof(tests::Damaged, ghost), 0, stableIdOf("tests::Ghost")},
+    {"ghosts", oly::core::FieldType::Struct, offsetof(tests::Damaged, ghosts), 2, stableIdOf("tests::Ghost")},
+    {"wide", oly::core::FieldType::Enum, offsetof(tests::Damaged, wide), 0, stableIdOf("tests::Huge")},
+    {"kept", oly::core::FieldType::I32, offsetof(tests::Damaged, kept), 0, NoStableId},
+  };
+
+  constexpr TypeDescriptor damagedTable[] = {
+    {"tests::Huge", stableIdOf("tests::Huge"), DescriptorKind::Enum, sizeof(uint64_t[2]), alignof(uint64_t), false, {}, hugeValues},
+    {"tests::Damaged", stableIdOf("tests::Damaged"), DescriptorKind::Component, sizeof(tests::Damaged), alignof(tests::Damaged), true, damagedFields, {}},
+  };
+
   using oly::app::Engine;
   using oly::core::FieldType;
   using oly::ecs::Entity;
@@ -144,8 +175,8 @@ namespace {
     World world;
     Engine engine{world};
 
-    Rig() {
-      engine.declareReflection(reflectionTable);
+    explicit Rig(std::span<const TypeDescriptor> table = reflectionTable) {
+      engine.declareReflection(table);
       engine.installPlugin<oly::inspector::Plugin>();
     }
 
@@ -179,9 +210,10 @@ namespace {
     return nullptr;
   }
 
-  std::vector<std::byte> bytesOf(const tests::Inventory& inventory) {
-    std::vector<std::byte> bytes(sizeof(tests::Inventory));
-    std::memcpy(bytes.data(), &inventory, sizeof(tests::Inventory));
+  template <class Component>
+  std::vector<std::byte> bytesOf(const Component& component) {
+    std::vector<std::byte> bytes(sizeof(Component));
+    std::memcpy(bytes.data(), &component, sizeof(Component));
 
     return bytes;
   }
@@ -351,14 +383,17 @@ TEST_CASE("writeResource changes a field of an inserted resource") {
 
 TEST_CASE("a refused write names its reason and changes nothing") {
   struct Case {
-    const char* path;
-    const char* text;
+    std::string path;
+    std::string text;
     WriteError expected;
   };
   const Case cases[] = {
     {"tests::Nothing.x", "1", WriteError::UnknownPath},
     {"tests::Inventory.nothing", "1", WriteError::UnknownPath},
     {"tests::Inventory.slots[4].count", "1", WriteError::UnknownPath},
+    {"tests::Inventory.slots[4294967296].count", "1", WriteError::UnknownPath},
+    {"tests::Inventory.slots[].count", "1", WriteError::UnknownPath},
+    {"tests::Inventory.slots[-0].count", "1", WriteError::UnknownPath},
     {"tests::Inventory.slots[2]", "1", WriteError::UnknownPath},
     {"tests::Marker.value", "1", WriteError::UnknownPath},
     {"tests::Sealed", "1", WriteError::UnknownPath},
@@ -366,9 +401,13 @@ TEST_CASE("a refused write names its reason and changes nothing") {
     {"tests::Inventory.slots[0].count", "256", WriteError::DoesNotFit},
     {"tests::Inventory.slots[0].item", "-1", WriteError::DoesNotFit},
     {"tests::Inventory.slots[0].count", "5 ", WriteError::DoesNotFit},
+    {"tests::Inventory.slots[0].count", "", WriteError::DoesNotFit},
+    {"tests::Inventory.serial", "18446744073709551616", WriteError::DoesNotFit},
     {"tests::Inventory.depth", "1.5", WriteError::DoesNotFit},
     {"tests::Inventory.depth", "-129", WriteError::DoesNotFit},
     {"tests::Inventory.weight", "nan", WriteError::DoesNotFit},
+    {"tests::Inventory.weight", "inf", WriteError::DoesNotFit},
+    {"tests::Inventory.weight", "1e39", WriteError::DoesNotFit},
     {"tests::Inventory.mood", "sleepy", WriteError::UnknownEnumValue},
     {"tests::Inventory.owner", "0:0", WriteError::EntityFieldIsReadOnly},
   };
@@ -393,4 +432,38 @@ TEST_CASE("a refused write names its reason and changes nothing") {
 
   rig.world.destroy(entity);
   CHECK(rig.inspector().write(entity, "tests::Inventory.serial", "1") == WriteError::DeadEntity);
+}
+
+TEST_CASE("a field whose type is missing from the table or is an enum wider than 8 bytes has no row") {
+  Rig rig(damagedTable);
+  const Entity entity = rig.world.spawn(tests::Damaged{1, {2, 3}, {4, 5, 6, 7}, {1, 0}, 42});
+  CHECK_INVARIANTS(rig.world);
+
+  const std::vector<FieldRow> rows = rig.inspector().componentRows(entity);
+
+  REQUIRE(rows.size() == 2);
+  CHECK((rows[0].path == "tests::Damaged" && rows[0].kind == RowKind::Type));
+  CHECK((rows[1].path == "tests::Damaged.kept" && rows[1].text == "42"));
+}
+
+TEST_CASE("a write to a field whose type is missing from the table or is an enum wider than 8 bytes is an unknown path") {
+  const std::string paths[] = {
+    "tests::Damaged.lost",
+    "tests::Damaged.ghost",
+    "tests::Damaged.ghosts[1]",
+    "tests::Damaged.wide",
+  };
+  Rig rig(damagedTable);
+  const Entity entity = rig.world.spawn(tests::Damaged{1, {2, 3}, {4, 5, 6, 7}, {1, 0}, 42});
+  CHECK_INVARIANTS(rig.world);
+
+  for (const std::string& path : paths) {
+    CAPTURE(path);
+    const std::vector<std::byte> before = bytesOf(rig.world.get<tests::Damaged>(entity));
+
+    const WriteError result = rig.inspector().write(entity, path, "large");
+
+    CHECK(result == WriteError::UnknownPath);
+    CHECK(bytesOf(rig.world.get<tests::Damaged>(entity)) == before);
+  }
 }

@@ -51,7 +51,7 @@ namespace oly::inspector {
         offset += field->offset;
         indexed = false;
 
-        if ((field->type == core::FieldType::Struct || field->type == core::FieldType::Enum) && valueType == nullptr) {
+        if (!isInspectable(field->type, valueType)) {
           return std::nullopt;
         }
       } else if (fieldPath.front() == '[') {
