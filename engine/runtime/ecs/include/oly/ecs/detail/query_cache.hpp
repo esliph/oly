@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -12,10 +13,10 @@
 namespace oly::ecs::detail {
   class QueryCacheBase {
    protected:
-    uint32_t* iterating_;
+    std::atomic<uint32_t>* iterating_;
 
    public:
-    explicit QueryCacheBase(uint32_t* iterating)
+    explicit QueryCacheBase(std::atomic<uint32_t>* iterating)
       : iterating_(iterating) {}
     virtual ~QueryCacheBase() = default;
 
@@ -40,14 +41,14 @@ namespace oly::ecs::detail {
   }
 
   struct IterationGuard {
-    uint32_t* counter_;
+    std::atomic<uint32_t>* counter_;
 
-    explicit IterationGuard(uint32_t* counter) noexcept
+    explicit IterationGuard(std::atomic<uint32_t>* counter) noexcept
       : counter_(counter) {
-      ++*counter_;
+      counter_->fetch_add(1, std::memory_order_relaxed);
     }
     ~IterationGuard() {
-      --*counter_;
+      counter_->fetch_sub(1, std::memory_order_relaxed);
     }
     IterationGuard(const IterationGuard&) = delete;
     IterationGuard& operator=(const IterationGuard&) = delete;

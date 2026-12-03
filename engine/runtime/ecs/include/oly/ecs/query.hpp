@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -27,6 +28,13 @@ namespace oly::ecs {
   template <class... Us>
   struct Without {};
 
+  // `table` indexes the query's matched tables; `firstRow` and `rowCount` are rows of that table.
+  struct RowBlock {
+    uint32_t table;
+    uint32_t firstRow;
+    uint32_t rowCount;
+  };
+
   // Owned by the World and valid while it exists. During each/eachBlock the World is marked
   // as iterating: a direct structural change is a contract error (OLY_ASSERT) and must go through a
   // CommandBuffer. Spans and references handed to the callback are only valid inside it.
@@ -49,7 +57,7 @@ namespace oly::ecs {
     static constexpr std::array<bool, sizeof...(Ts)> writes{!std::is_const_v<Ts>...};
 
     // `with` = ids of Ts ∪ With<...>, sorted and without repetition; `without` likewise.
-    Query(uint32_t* iterating, std::vector<ComponentId> with, std::vector<ComponentId> without)
+    Query(std::atomic<uint32_t>* iterating, std::vector<ComponentId> with, std::vector<ComponentId> without)
       : QueryCacheBase(iterating),
         with_(std::move(with)),
         without_(std::move(without)),
@@ -71,7 +79,7 @@ namespace oly::ecs {
           continue;
         }
 
-        callBlock(callback, table, matched, std::index_sequence_for<Ts...>{});
+        callBlock(callback, table, matched, 0, table.count(), std::index_sequence_for<Ts...>{});
       }
     }
 
@@ -88,8 +96,46 @@ namespace oly::ecs {
           continue;
         }
 
-        callRows(callback, table, matched, rowCount, std::index_sequence_for<Ts...>{});
+        callRows(callback, table, matched, 0, rowCount, std::index_sequence_for<Ts...>{});
       }
+    }
+
+    // Empties `blocks`, then appends blocks of at most `blockRows` rows: tables in matched order, rows in order.
+    void collectBlocks(uint32_t blockRows, std::vector<RowBlock>& blocks) const {
+      OLY_ASSERT(blockRows > 0, "collectBlocks: blockRows=0");
+      blocks.clear();
+
+      for (uint32_t index = 0; index < matched_.size(); ++index) {
+        const uint32_t rowCount = matched_[index].archetype->table.count();
+
+        for (uint32_t firstRow = 0; firstRow < rowCount; firstRow += blockRows) {
+          blocks.push_back(RowBlock{index, firstRow, std::min(blockRows, rowCount - firstRow)});
+        }
+      }
+    }
+
+    // The caller holds iterationGuard(). callback(Ts&...) or callback(Entity, Ts&...).
+    template <class F>
+    void eachIn(const RowBlock& block, F&& callback) {
+      const detail::MatchedTable<Ts...>& matched = checkedBlock("eachIn", block);
+
+      callRows(callback, matched.archetype->table, matched, block.firstRow, block.rowCount, std::index_sequence_for<Ts...>{});
+    }
+
+    // The caller holds iterationGuard(). callback(std::span<Ts>...).
+    template <class F>
+    void eachBlockIn(const RowBlock& block, F&& callback) {
+      const detail::MatchedTable<Ts...>& matched = checkedBlock("eachBlockIn", block);
+
+      callBlock(callback, matched.archetype->table, matched, block.firstRow, block.rowCount, std::index_sequence_for<Ts...>{});
+    }
+
+    std::span<const Entity> entitiesOf(const RowBlock& block) const {
+      return matched_[block.table].archetype->table.entities().subspan(block.firstRow, block.rowCount);
+    }
+
+    [[nodiscard]] detail::IterationGuard iterationGuard() {
+      return detail::IterationGuard(iterating_);
     }
 
     // The query's only row, as (Entity, Ts&...). No iteration: it calls no user code, so
@@ -134,6 +180,15 @@ namespace oly::ecs {
       return summary;
     }
 
+    // Once per block, outside the row loop.
+    const detail::MatchedTable<Ts...>& checkedBlock([[maybe_unused]] const char* operation, [[maybe_unused]] const RowBlock& block) const {
+      OLY_ASSERT(iterating_->load(std::memory_order_relaxed) > 0, "%s: %.*s without an iterationGuard()", operation, static_cast<int>(core::typeName<Query<Ts...>>().size()), core::typeName<Query<Ts...>>().data());
+      OLY_ASSERT(block.table < matched_.size() && block.firstRow + block.rowCount <= matched_[block.table].archetype->table.count(),
+                 "%s: %.*s block table=%u rows=%u+%u is stale or out of range", operation, static_cast<int>(core::typeName<Query<Ts...>>().size()), core::typeName<Query<Ts...>>().data(), block.table, block.firstRow, block.rowCount);
+
+      return matched_[block.table];
+    }
+
     template <size_t... Is>
     static std::tuple<Entity, Ts&...> firstRow(const detail::MatchedTable<Ts...>& matched, std::index_sequence<Is...>) {
       detail::Table& table = matched.archetype->table;
@@ -176,14 +231,14 @@ namespace oly::ecs {
     }
 
     template <class F, size_t... Is>
-    static void callBlock(F& callback, detail::Table& table, const detail::MatchedTable<Ts...>& matched, std::index_sequence<Is...>) {
-      callback(std::span<Ts>(reinterpret_cast<Ts*>(table.column(matched.columns[Is]).data), table.count())...);
+    static void callBlock(F& callback, detail::Table& table, const detail::MatchedTable<Ts...>& matched, uint32_t firstRow, uint32_t rowCount, std::index_sequence<Is...>) {
+      callback(std::span<Ts>(reinterpret_cast<Ts*>(table.column(matched.columns[Is]).data) + firstRow, rowCount)...);
     }
 
     template <class F, size_t... Is>
-    static void callRows(F& callback, detail::Table& table, const detail::MatchedTable<Ts...>& matched, uint32_t rowCount, std::index_sequence<Is...>) {
-      std::tuple<Ts*...> columns{reinterpret_cast<Ts*>(table.column(matched.columns[Is]).data)...};
-      const Entity* entities = table.entities().data();
+    static void callRows(F& callback, detail::Table& table, const detail::MatchedTable<Ts...>& matched, uint32_t firstRow, uint32_t rowCount, std::index_sequence<Is...>) {
+      std::tuple<Ts*...> columns{(reinterpret_cast<Ts*>(table.column(matched.columns[Is]).data) + firstRow)...};
+      const Entity* entities = table.entities().data() + firstRow;
 
       if constexpr (std::is_invocable_v<F&, Entity, Ts&...>) {
         for (uint32_t row = 0; row < rowCount; ++row) {

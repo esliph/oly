@@ -68,7 +68,7 @@ namespace oly::ecs {
   }
 
   WorldImage World::image() const {
-    OLY_ASSERT(iterating_ == 0, "image: called during iteration=%u", iterating_);
+    OLY_ASSERT(iterationDepth() == 0, "image: called during iteration=%u", iterationDepth());
 
     WorldImage result;
     result.generations.resize(store_.slotCount());
@@ -110,7 +110,7 @@ namespace oly::ecs {
   }
 
   void World::restore(const WorldImage& image) {
-    OLY_ASSERT(iterating_ == 0, "restore: called during iteration=%u", iterating_);
+    OLY_ASSERT(iterationDepth() == 0, "restore: called during iteration=%u", iterationDepth());
     OLY_ASSERT(store_.slotCount() == 0, "restore: the World already held an entity (slotCount=%u)", store_.slotCount());
     OLY_ASSERT(archetypes_.size() == 1, "restore: the World already has %zu archetypes, only the empty one is allowed", archetypes_.size());
     validateImage(image);

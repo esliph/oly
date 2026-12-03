@@ -528,3 +528,111 @@ TEST_CASE("addById coalesces the same as add<T> on flush") {
   CHECK_INVARIANTS(byIdWorld);
   CHECK_INVARIANTS(typedWorld);
 }
+
+TEST_CASE("append keeps the recording order") {
+  oly::ecs::World world;
+  auto first = world.spawn(A{0});
+  auto second = world.spawn(A{0});
+  auto third = world.spawn(A{0}, B{1, 2});
+  auto bufferX = world.commands();
+  auto bufferY = world.commands();
+  bufferX.add(first, A{1});
+  bufferX.destroy(second);
+  bufferY.add(first, A{2});
+  bufferY.remove<B>(third);
+
+  bufferX.append(bufferY);
+  world.flush(bufferX);
+
+  CHECK(world.get<A>(first).value == 2);
+  CHECK_FALSE(world.isAlive(second));
+  CHECK_FALSE(world.has<B>(third));
+  CHECK(bufferY.empty());
+  CHECK_INVARIANTS(world);
+}
+
+TEST_CASE("append relocates non-trivial payloads without leaking or double destroying") {
+  LifeCounter::alive = 0;
+  {
+    oly::ecs::World world;
+    auto first = world.spawn();
+    auto second = world.spawn();
+    auto bufferX = world.commands();
+    auto bufferY = world.commands();
+    bufferX.add(first, LifeCounter{1});
+    bufferY.add(second, LifeCounter{2});
+    bufferY.add(first, FuzzState{std::string(64, 'z')});
+
+    bufferX.append(bufferY);
+    world.flush(bufferX);
+
+    CHECK(world.get<LifeCounter>(second).value == 2);
+    CHECK(world.get<FuzzState>(first).text == std::string(64, 'z'));
+    CHECK_INVARIANTS(world);
+  }
+  CHECK(LifeCounter::alive == 0);
+}
+
+TEST_CASE("append moves the spawns: flushed through the target they are alive, never flushed they are released") {
+  oly::ecs::World world;
+  oly::ecs::Entity flushed;
+  oly::ecs::Entity released;
+
+  {
+    auto bufferX = world.commands();
+    auto bufferY = world.commands();
+    flushed = bufferY.spawn();
+    bufferY.add(flushed, A{7});
+    bufferX.append(bufferY);
+    world.flush(bufferX);
+  }
+
+  CHECK(world.isAlive(flushed));
+  CHECK(world.get<A>(flushed).value == 7);
+  CHECK_INVARIANTS(world);
+
+  {
+    auto bufferX = world.commands();
+    auto bufferY = world.commands();
+    released = bufferY.spawn();
+    bufferX.append(bufferY);
+  }
+
+  CHECK_FALSE(world.isAlive(released));
+  CHECK(world.spawn().index == released.index);
+  CHECK_INVARIANTS(world);
+}
+
+TEST_CASE("append past the first block keeps every payload and tags") {
+  LifeCounter::alive = 0;
+  {
+    oly::ecs::World world;
+    std::vector<oly::ecs::Entity> entities;
+    for (int index = 0; index < 100; ++index) {
+      entities.push_back(world.spawn());
+    }
+    auto target = world.commands();
+    auto source = world.commands();
+    target.add(entities[0], LifeCounter{1});
+    target.add(entities[1], FuzzState{std::string(64, 'q')});
+
+    for (int index = 2; index < 100; ++index) {
+      source.add(entities[index], LifeCounter{uint64_t(index)});
+      source.add(entities[index], A{uint64_t(index)});
+      source.add(entities[index], Tag{});
+    }
+    source.remove<Tag>(entities[99]);
+
+    target.append(source);
+    world.flush(target);
+
+    CHECK(world.get<LifeCounter>(entities[0]).value == 1);
+    CHECK(world.get<FuzzState>(entities[1]).text == std::string(64, 'q'));
+    CHECK(world.get<LifeCounter>(entities[57]).value == 57);
+    CHECK(world.get<A>(entities[98]).value == 98);
+    CHECK(world.has<Tag>(entities[98]));
+    CHECK_FALSE(world.has<Tag>(entities[99]));
+    CHECK_INVARIANTS(world);
+  }
+  CHECK(LifeCounter::alive == 0);
+}

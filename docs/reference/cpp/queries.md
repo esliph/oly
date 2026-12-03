@@ -94,6 +94,20 @@ bodies.eachBlock([](std::span<Position> positions, std::span<const Velocity> vel
 });
 ```
 
+### Row blocks (engine level)
+
+```cpp
+struct RowBlock { uint32_t table; uint32_t firstRow; uint32_t rowCount; };
+
+void collectBlocks(uint32_t blockRows, std::vector<RowBlock>& blocks) const;
+template <class F> void eachIn(const RowBlock& block, F&& callback);
+template <class F> void eachBlockIn(const RowBlock& block, F&& callback);
+std::span<const Entity> entitiesOf(const RowBlock& block) const;
+[[nodiscard]] detail::IterationGuard iterationGuard();
+```
+
+`collectBlocks` empties `blocks`, then cuts each non-empty table into blocks of at most `blockRows` rows, tables in the order the query matched them and rows in order. `eachIn` and `eachBlockIn` run `each` and `eachBlock` on one block; the caller holds the `iterationGuard()` for as long as it uses them. These are the pieces the engine builds a parallel query from: a game calls `eachParallel`, not these.
+
 ## Exactly one: `single` and `trySingle`
 
 Many games have one player, one camera or one boss. `single` reads it without a loop.

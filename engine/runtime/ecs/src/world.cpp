@@ -373,12 +373,12 @@ namespace oly::ecs {
   }
 
   Entity World::spawn() {
-    OLY_ASSERT(iterating_ == 0, "spawn during iteration=%u", iterating_);
+    OLY_ASSERT(iterationDepth() == 0, "spawn during iteration=%u", iterationDepth());
     return place(root());
   }
 
   void World::destroy(Entity entity) {
-    OLY_ASSERT(isAlive(entity) && iterating_ == 0, "destroy e=%u:%u during iteration=%u", entity.index, entity.generation, iterating_);
+    OLY_ASSERT(isAlive(entity) && iterationDepth() == 0, "destroy e=%u:%u during iteration=%u", entity.index, entity.generation, iterationDepth());
 
     if (destroyNotifying(entity)) {
       applyDeferred();
@@ -432,7 +432,7 @@ namespace oly::ecs {
 
   void World::addById(Entity entity, ComponentId componentId, void* value) {
     const TypeInfo& info = typeInfo(componentId);
-    OLY_ASSERT(isAlive(entity) && iterating_ == 0, "add e=%u:%u type=%.*s", entity.index, entity.generation, int(info.name.size()),
+    OLY_ASSERT(isAlive(entity) && iterationDepth() == 0, "add e=%u:%u type=%.*s", entity.index, entity.generation, int(info.name.size()),
                info.name.data());
 
     detail::EntityRecord& record = store_.record(entity.index);
@@ -522,7 +522,7 @@ namespace oly::ecs {
   }
 
   void World::removeById(Entity entity, ComponentId componentId) {
-    OLY_ASSERT(isAlive(entity) && iterating_ == 0, "remove e=%u:%u type=%.*s", entity.index, entity.generation,
+    OLY_ASSERT(isAlive(entity) && iterationDepth() == 0, "remove e=%u:%u type=%.*s", entity.index, entity.generation,
                int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data());
 
     detail::EntityRecord& record = store_.record(entity.index);
@@ -611,8 +611,8 @@ namespace oly::ecs {
 
   ObserverId World::observeById(ObserverKind kind, ComponentId componentId, ObserverFunction function, void* userData) {
     OLY_ASSERT(componentId < registeredTypeCount(), "observeById: unknown component id=%u", componentId);
-    OLY_ASSERT(iterating_ == 0, "observeById type=%.*s during iteration=%u", int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data(),
-               iterating_);
+    OLY_ASSERT(iterationDepth() == 0, "observeById type=%.*s during iteration=%u", int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data(),
+               iterationDepth());
 
     const ObserverId observer = observers_.add(kind, componentId, function, userData);
     refreshObservedFlags();
@@ -620,7 +620,7 @@ namespace oly::ecs {
   }
 
   void World::removeObserver(ObserverId observer) {
-    OLY_ASSERT(iterating_ == 0, "removeObserver id=%u during iteration=%u", observer, iterating_);
+    OLY_ASSERT(iterationDepth() == 0, "removeObserver id=%u during iteration=%u", observer, iterationDepth());
 
     observers_.remove(observer);
     refreshObservedFlags();
@@ -690,8 +690,8 @@ namespace oly::ecs {
   }
 
   bool World::checkInvariants(std::string* why) const {
-    if (iterating_ != 0) {
-      return fail(why, "I-11", "iterating=" + std::to_string(iterating_));
+    if (iterationDepth() != 0) {
+      return fail(why, "I-11", "iterating=" + std::to_string(iterationDepth()));
     }
 
     return checkArchetypes(why) && checkRecords(why) && checkFreeList(why) && checkComponentIndex(why) && checkQueries(why)
@@ -1002,7 +1002,7 @@ namespace oly::ecs {
   }
 
   void World::flushSequential(CommandBuffer& commandBuffer) {
-    OLY_ASSERT(iterating_ == 0, "flush during iteration=%u", iterating_);
+    OLY_ASSERT(iterationDepth() == 0, "flush during iteration=%u", iterationDepth());
     OLY_ASSERT(commandBuffer.store() == &store_, "flush of a buffer created by another World");
 
     commandBuffer.forEach([&](const detail::CommandView& command) {
@@ -1050,7 +1050,7 @@ namespace oly::ecs {
   }
 
   void World::flush(CommandBuffer& commandBuffer) {
-    OLY_ASSERT(iterating_ == 0, "flush during iteration=%u", iterating_);
+    OLY_ASSERT(iterationDepth() == 0, "flush during iteration=%u", iterationDepth());
     OLY_ASSERT(commandBuffer.store() == &store_, "flush of a buffer created by another World");
 
     flushWithoutDeferred(commandBuffer);

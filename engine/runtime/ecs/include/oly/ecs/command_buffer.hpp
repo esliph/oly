@@ -67,6 +67,10 @@ namespace oly::ecs {
     void addById(Entity entity, ComponentId componentId, void* value);
     void removeById(Entity entity, ComponentId componentId);
 
+    // Moves every command of `source` after this buffer's, in recording order, and its reserved spawns with them;
+    // `source` is left empty. Both buffers must belong to the same World.
+    void append(CommandBuffer& source);
+
     size_t commandCount() const noexcept {
       return count_;
     }

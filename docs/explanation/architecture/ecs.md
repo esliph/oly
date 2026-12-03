@@ -46,7 +46,7 @@ The templates in `world.hpp` are thin and delegate to non-template functions by 
 
 ## Iteration and structural changes
 
-- `each` and `eachBlock` increment `iterating_` (through an `IterationGuard`). A direct structural change with `iterating_ > 0` is a contract violation.
+- `each` and `eachBlock` increment `iterating_` (through an `IterationGuard`). A direct structural change with `iterating_ > 0` is a contract violation. The counter is atomic (relaxed): the queries of a parallel phase run on several threads, and the frame thread reads it only after the pool's join.
 - Changes during iteration go through the `CommandBuffer`.
 - `QueryById::iterate()` returns a move-only RAII `QueryIteration`, with block descriptors from a pool per nesting level. There is no per-iteration allocation after warm-up.
 

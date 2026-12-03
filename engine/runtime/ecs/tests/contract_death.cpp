@@ -366,6 +366,38 @@ namespace {
     world.query<A>().trySingle();
   }
 
+  void appendOtherWorld() {
+    oly::ecs::World first;
+    oly::ecs::World second;
+    auto target = first.commands();
+    auto source = second.commands();
+
+    target.append(source);
+  }
+
+  void eachInWithoutGuard() {
+    oly::ecs::World world;
+    world.spawn(A{1});
+    auto& query = world.query<A>();
+    std::vector<oly::ecs::RowBlock> blocks;
+    query.collectBlocks(4, blocks);
+
+    query.eachIn(blocks[0], [](A&) {});
+  }
+
+  void eachInStaleBlock() {
+    oly::ecs::World world;
+    auto first = world.spawn(A{1});
+    world.spawn(A{2});
+    auto& query = world.query<A>();
+    std::vector<oly::ecs::RowBlock> blocks;
+    query.collectBlocks(4, blocks);
+    world.destroy(first);
+    auto guard = query.iterationGuard();
+
+    query.eachIn(blocks[0], [](A&) {});
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -376,6 +408,9 @@ namespace {
 int main(int argumentCount, char** arguments) {
   static const std::vector<Case> cases = {
     {"add_during_each", addDuringEach, {"add", "e="}},
+    {"each_in_without_guard", eachInWithoutGuard, {"eachIn", "iterationGuard"}},
+    {"each_in_stale_block", eachInStaleBlock, {"eachIn", "block"}},
+    {"append_other_world", appendOtherWorld, {"append", "different Worlds"}},
     {"get_dead_entity", getDeadEntity, {"get", "e=", "Position"}},
     {"flush_during_each", flushDuringEach, {"flush"}},
     {"command_after_destroy", commandAfterDestroy, {"after destroy"}},

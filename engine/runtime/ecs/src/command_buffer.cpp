@@ -237,6 +237,37 @@ namespace oly::ecs {
     pushRecord(detail::CommandOperation::Remove, entity, componentId, 0, 1, true);
   }
 
+  void CommandBuffer::append(CommandBuffer& source) {
+    OLY_ASSERT(store_ == source.store_ && this != &source, "append: the buffers belong to different Worlds");
+
+    for (size_t offset = 0; offset < source.size_;) {
+      detail::CommandView command;
+      const size_t next = source.readAt(offset, command);
+      const bool isAdd = command.operation == detail::CommandOperation::Add;
+      const TypeInfo* info = isAdd ? &typeInfo(command.componentId) : nullptr;
+      const uint32_t alignment = static_cast<uint8_t>(source.data_[offset + 1]);
+      const uint32_t size = command.payload ? info->size : 0;
+      const bool trivial = !isAdd || info->trivial;
+      void* payload = pushRecord(command.operation, command.entity, command.componentId, size, alignment, trivial);
+
+      if (command.payload) {
+        if (info->trivial) {
+          std::memcpy(payload, command.payload, info->size);
+        } else {
+          detail::relocateValue(*info, payload, command.payload);
+        }
+      }
+
+      offset = next;
+    }
+
+    spawned_.insert(spawned_.end(), source.spawned_.begin(), source.spawned_.end());
+
+    // The non-trivial payloads were relocated: clear() must not destroy them again.
+    source.hasNonTrivialPayload_ = false;
+    source.clear();
+  }
+
   void CommandBuffer::clear() noexcept {
     if (hasNonTrivialPayload_) {
       for (size_t offset = 0; offset < size_;) {

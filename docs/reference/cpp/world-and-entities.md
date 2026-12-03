@@ -111,6 +111,14 @@ Entity spawn();
 
 Reserves an index immediately and returns the handle. The entity becomes alive on `World::flush`.
 
+### `CommandBuffer::append`
+
+```cpp
+void append(CommandBuffer& source);
+```
+
+Moves every command of `source` after this buffer's, in recording order, together with the entities `source` reserved, and leaves `source` empty. Both buffers must come from the same `World` (`OLY_ASSERT`: `append: the buffers belong to different Worlds`).
+
 ## Read and write values
 
 ### `get`

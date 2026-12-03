@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <set>
 #include <span>
+#include <vector>
 
 #include "components.hpp"
 #include "oly/ecs/world.hpp"
@@ -185,5 +186,138 @@ TEST_CASE("trySingle: empty with no rows and the row with one") {
   REQUIRE(row.has_value());
   CHECK(std::get<0>(*row) == entity);
   CHECK(std::get<1>(*row).value == 1);
+  CHECK_INVARIANTS(world);
+}
+
+namespace {
+  void spawnTwoTables(oly::ecs::World& world) {
+    for (uint64_t index = 0; index < 5; ++index) {
+      world.spawn(A{index});
+      CHECK_INVARIANTS(world);
+    }
+
+    for (uint64_t index = 0; index < 3; ++index) {
+      world.spawn(A{100 + index}, B{index, 2 * index});
+      CHECK_INVARIANTS(world);
+    }
+  }
+}
+
+TEST_CASE("collectBlocks cuts each table into blocks of at most blockRows rows, in table then row order") {
+  oly::ecs::World world;
+  spawnTwoTables(world);
+  auto& query = world.query<A>();
+  std::vector<oly::ecs::RowBlock> blocks;
+
+  query.collectBlocks(2, blocks);
+
+  CHECK(blocks.size() == 5);
+  CHECK(blocks[0].firstRow == 0);
+  CHECK(blocks[2].rowCount == 1);
+  CHECK(blocks[3].table != blocks[2].table);
+  CHECK(blocks[4].rowCount == 1);
+}
+
+TEST_CASE("eachIn over every block visits the rows once, in the order each gives, and entitiesOf matches") {
+  oly::ecs::World world;
+  spawnTwoTables(world);
+  auto& query = world.query<A>();
+  std::vector<std::pair<oly::ecs::Entity, uint64_t>> expected;
+  query.each([&](oly::ecs::Entity entity, A& a) { expected.emplace_back(entity, a.value); });
+  std::vector<oly::ecs::RowBlock> blocks;
+  query.collectBlocks(2, blocks);
+  std::vector<std::pair<oly::ecs::Entity, uint64_t>> visited;
+  std::vector<oly::ecs::Entity> fromSpans;
+
+  {
+    auto guard = query.iterationGuard();
+    for (const oly::ecs::RowBlock& block : blocks) {
+      query.eachIn(block, [&](oly::ecs::Entity entity, A& a) { visited.emplace_back(entity, a.value); });
+
+      for (oly::ecs::Entity entity : query.entitiesOf(block)) {
+        fromSpans.push_back(entity);
+      }
+    }
+  }
+
+  CHECK(visited == expected);
+  CHECK(visited.size() == 8);
+  REQUIRE(fromSpans.size() == expected.size());
+  for (size_t index = 0; index < expected.size(); ++index) {
+    CHECK(fromSpans[index] == expected[index].first);
+  }
+  CHECK_INVARIANTS(world);
+}
+
+TEST_CASE("eachIn without the entity hands only the components") {
+  oly::ecs::World world;
+  spawnTwoTables(world);
+  auto& query = world.query<A>();
+  std::vector<oly::ecs::RowBlock> blocks;
+  query.collectBlocks(100, blocks);
+  uint64_t sum = 0;
+
+  {
+    auto guard = query.iterationGuard();
+    for (const oly::ecs::RowBlock& block : blocks) {
+      query.eachIn(block, [&](A& a) { sum += a.value; });
+    }
+  }
+
+  CHECK(sum == 0 + 1 + 2 + 3 + 4 + 100 + 101 + 102);
+}
+
+TEST_CASE("eachBlockIn hands spans of rowCount elements starting at firstRow") {
+  oly::ecs::World world;
+  spawnTwoTables(world);
+  auto& query = world.query<A>();
+  std::vector<oly::ecs::RowBlock> blocks;
+  query.collectBlocks(2, blocks);
+  std::vector<uint64_t> firstValues;
+  std::vector<size_t> sizes;
+
+  {
+    auto guard = query.iterationGuard();
+    for (const oly::ecs::RowBlock& block : blocks) {
+      query.eachBlockIn(block, [&](std::span<A> as) {
+        sizes.push_back(as.size());
+        firstValues.push_back(as[0].value);
+      });
+    }
+  }
+
+  CHECK(sizes == std::vector<size_t>{2, 2, 1, 2, 1});
+  CHECK(firstValues == std::vector<uint64_t>{0, 2, 4, 100, 102});
+}
+
+TEST_CASE("collectBlocks skips an empty table and empties the vector first") {
+  oly::ecs::World world;
+  world.spawn(A{1});
+  auto emptied = world.spawn(A{2}, B{1, 2});
+  world.destroy(emptied);
+  CHECK_INVARIANTS(world);
+  auto& query = world.query<A>();
+  std::vector<oly::ecs::RowBlock> blocks(7);
+
+  query.collectBlocks(4, blocks);
+
+  CHECK(query.matchedCount() == 2);
+  REQUIRE(blocks.size() == 1);
+  CHECK(blocks[0].rowCount == 1);
+}
+
+TEST_CASE("iterationGuard marks the World as iterating for its lifetime") {
+  oly::ecs::World world;
+  world.spawn(A{1});
+  auto& query = world.query<A>();
+
+  CHECK_FALSE(world.isIterating());
+  {
+    auto guard = query.iterationGuard();
+    CHECK(world.isIterating());
+    auto second = query.iterationGuard();
+    CHECK(world.isIterating());
+  }
+  CHECK_FALSE(world.isIterating());
   CHECK_INVARIANTS(world);
 }

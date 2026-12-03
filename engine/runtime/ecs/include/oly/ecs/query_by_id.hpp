@@ -104,7 +104,7 @@ namespace oly::ecs {
 
    public:
     // `with` = read ∪ write ∪ with, sorted and without repetition; `components` = read followed by write.
-    QueryById(uint32_t* iterating, std::vector<ComponentId> components, std::vector<ComponentId> with, std::vector<ComponentId> without)
+    QueryById(std::atomic<uint32_t>* iterating, std::vector<ComponentId> components, std::vector<ComponentId> with, std::vector<ComponentId> without)
       : QueryCacheBase(iterating),
         with_(std::move(with)),
         without_(std::move(without)),
@@ -128,7 +128,7 @@ namespace oly::ecs {
     }
 
     QueryIteration iterate() {
-      ++*iterating_;
+      iterating_->fetch_add(1, std::memory_order_relaxed);
       const uint32_t level = depth_++;
 
       if (level >= descriptorPool_.size()) {
@@ -198,7 +198,7 @@ namespace oly::ecs {
 
     void endIteration([[maybe_unused]] uint32_t level) noexcept {
       OLY_ASSERT(depth_ > 0 && level == depth_ - 1, "iterate: iteration ended out of order (level=%u, depth=%u)", level, depth_);
-      --*iterating_;
+      iterating_->fetch_sub(1, std::memory_order_relaxed);
       --depth_;
     }
   };

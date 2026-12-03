@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -74,7 +75,7 @@ namespace oly::ecs {
     std::unordered_map<detail::Signature, detail::Archetype*, detail::SignatureHash> bySignature_;
     std::vector<core::SmallMap<detail::ArchetypeId, uint16_t>> componentIndex_; // [componentId]: archetype → column (NoColumn for tags)
 
-    uint32_t iterating_ = 0;
+    std::atomic<uint32_t> iterating_ = 0;
     mutable uint64_t signatureLookups_ = 0;
 
     std::map<QueryKey, std::unique_ptr<detail::QueryCacheBase>> queryCache_;
@@ -108,7 +109,7 @@ namespace oly::ecs {
       return store_.isAlive(entity);
     }
     bool isIterating() const noexcept {
-      return iterating_ > 0;
+      return iterationDepth() > 0;
     }
     // Entity slots ever created, live, free and retired ones included.
     uint32_t slotCount() const noexcept {
@@ -218,6 +219,12 @@ namespace oly::ecs {
     }
 
    private:
+    // Relaxed: a structural change and checkInvariants run on the frame thread after the pool's join, which orders every
+    // decrement of the queries that ran on other threads before them.
+    uint32_t iterationDepth() const noexcept {
+      return iterating_.load(std::memory_order_relaxed);
+    }
+
     // Oracle without coalescing: applies each command in recording order and clears the buffer.
     void flushSequential(CommandBuffer& commandBuffer);
     void flushWithoutDeferred(CommandBuffer& commandBuffer);
@@ -288,7 +295,7 @@ namespace oly::ecs {
   template <class... Ts>
   Entity World::spawn(Ts&&... components) {
     static_assert(detail::distinctTypes<std::remove_cvref_t<Ts>...>, "spawn<Ts...>: repeated types");
-    OLY_ASSERT(iterating_ == 0, "spawn during iteration=%u", iterating_);
+    OLY_ASSERT(iterationDepth() == 0, "spawn during iteration=%u", iterationDepth());
 
     detail::Signature signature{componentId<Ts>()...};
     std::sort(signature.begin(), signature.end());
@@ -324,7 +331,7 @@ namespace oly::ecs {
   void World::add(Entity entity, T&& value) {
     using U = std::remove_cvref_t<T>;
     const ComponentId componentId = oly::ecs::componentId<U>();
-    OLY_ASSERT(isAlive(entity) && iterating_ == 0, "add e=%u:%u type=%.*s", entity.index, entity.generation,
+    OLY_ASSERT(isAlive(entity) && iterationDepth() == 0, "add e=%u:%u type=%.*s", entity.index, entity.generation,
                int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data());
 
     if constexpr (std::is_empty_v<U>) {
@@ -349,8 +356,8 @@ namespace oly::ecs {
   template <class T>
   ObserverId World::onAdd(ObserverFunction function, void* userData) {
     const ComponentId componentId = oly::ecs::componentId<T>();
-    OLY_ASSERT(iterating_ == 0, "onAdd type=%.*s during iteration=%u", int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data(),
-               iterating_);
+    OLY_ASSERT(iterationDepth() == 0, "onAdd type=%.*s during iteration=%u", int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data(),
+               iterationDepth());
 
     return observeById(ObserverKind::OnAdd, componentId, function, userData);
   }
@@ -358,8 +365,8 @@ namespace oly::ecs {
   template <class T>
   ObserverId World::onRemove(ObserverFunction function, void* userData) {
     const ComponentId componentId = oly::ecs::componentId<T>();
-    OLY_ASSERT(iterating_ == 0, "onRemove type=%.*s during iteration=%u", int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data(),
-               iterating_);
+    OLY_ASSERT(iterationDepth() == 0, "onRemove type=%.*s during iteration=%u", int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data(),
+               iterationDepth());
 
     return observeById(ObserverKind::OnRemove, componentId, function, userData);
   }
@@ -370,7 +377,7 @@ namespace oly::ecs {
     static_assert(std::is_nothrow_default_constructible_v<std::remove_cvref_t<Implied>>, "imply<T, Implied>: Implied must be nothrow default constructible");
     using U = std::remove_cvref_t<Implied>;
     const ComponentId implying = componentId<T>(), implied = componentId<U>();
-    OLY_ASSERT(iterating_ == 0, "imply type=%.*s during iteration=%u", int(typeInfo(implying).name.size()), typeInfo(implying).name.data(), iterating_);
+    OLY_ASSERT(iterationDepth() == 0, "imply type=%.*s during iteration=%u", int(typeInfo(implying).name.size()), typeInfo(implying).name.data(), iterationDepth());
     OLY_ASSERT(implying >= componentIndex_.size() || componentIndex_[implying].size() == 0, "imply type=%.*s after an archetype contains it",
                int(typeInfo(implying).name.size()), typeInfo(implying).name.data());
 
