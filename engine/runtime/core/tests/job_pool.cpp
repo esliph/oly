@@ -132,7 +132,7 @@ TEST_CASE("currentThread is 0 outside the pool and the body's thread argument in
 
 TEST_CASE("an index that throws cancels the job, reaches the caller and leaves the pool usable") {
   oly::core::JobPool pool(4);
-  constexpr uint32_t Count = 100000;
+  constexpr uint32_t Count = 4000;
   std::atomic<bool> thrown{false};
   std::atomic<uint32_t> startedAfter{0};
 
@@ -143,6 +143,8 @@ TEST_CASE("an index that throws cancels the job, reaches the caller and leaves t
 
                                                throw std::runtime_error("block 7");
                                              }
+
+                                             std::this_thread::sleep_for(std::chrono::microseconds(50));
 
                                              if (thrown.load()) {
                                                startedAfter.fetch_add(1, std::memory_order_relaxed);

@@ -7,11 +7,7 @@
 
 namespace oly::core {
   namespace {
-#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
-    constexpr bool HasThreads = false;
-#else
-    constexpr bool HasThreads = true;
-#endif
+    constexpr bool HasThreads = OLY_HAS_THREADS != 0;
 
     thread_local const JobPool* workerPool = nullptr;
     thread_local uint32_t workerIndex = 0;
