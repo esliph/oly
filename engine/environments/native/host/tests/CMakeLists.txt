@@ -9,3 +9,5 @@ set_tests_properties(native_host.game PROPERTIES ENVIRONMENT SDL_VIDEO_DRIVER=du
 
 oly_add_test(MODULE native_host NAME surface SOURCES surface.cpp)
 set_tests_properties(native_host.surface PROPERTIES ENVIRONMENT SDL_VIDEO_DRIVER=dummy)
+
+oly_add_contract_death(MODULE native_host SOURCE contract_death.cpp CASES add_filter_inside_filter remove_filter_inside_filter remove_unknown_filter)

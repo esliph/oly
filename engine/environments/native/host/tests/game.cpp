@@ -32,6 +32,8 @@ namespace {
     static inline bool engineDestroyed = false;
     static inline bool engineDestroyedWhenGameDestroyed = false;
     static inline bool gameDestroyed = false;
+    static inline bool windowAliveAtPluginDestruction = false;
+    static inline bool rendererAliveAtPluginDestruction = false;
 
     static void reset() {
       constructed = 0;
@@ -44,6 +46,8 @@ namespace {
       engineDestroyed = false;
       engineDestroyedWhenGameDestroyed = false;
       gameDestroyed = false;
+      windowAliveAtPluginDestruction = false;
+      rendererAliveAtPluginDestruction = false;
     }
   };
 
@@ -54,6 +58,21 @@ namespace {
     }
 
     void install(Engine&) override {}
+  };
+
+  class SurfaceProbePlugin : public oly::app::Plugin {
+    Engine* engine_ = nullptr;
+
+   public:
+    ~SurfaceProbePlugin() override {
+      const oly::native_host::Surface& surface = engine_->world().resource<oly::native_host::Surface>();
+      Probe::windowAliveAtPluginDestruction = SDL_GetWindowID(surface.window()) != 0;
+      Probe::rendererAliveAtPluginDestruction = SDL_GetRendererName(surface.renderer()) != nullptr;
+    }
+
+    void install(Engine& engine) override {
+      engine_ = &engine;
+    }
   };
 
   void countStep() {
@@ -78,6 +97,16 @@ namespace {
       Probe::titleAtStart = SDL_GetWindowTitle(window.window());
       engine.installPlugin<ProbePlugin>();
       engine.addSystem<&countStep>(Update{}, "countStep");
+    }
+  };
+
+  class SurfaceProbeGame : public Game {
+   public:
+    SurfaceProbeGame()
+      : Game({"surface probe", 64, 64}) {}
+
+    void onStart(Engine& engine, Window&) override {
+      engine.installPlugin<SurfaceProbePlugin>();
     }
   };
 
@@ -143,6 +172,15 @@ TEST_CASE("runGame destroys the game after the Engine") {
   runWith<ProbeGame>({"probe", "--frames", "1"});
 
   CHECK(Probe::engineDestroyedWhenGameDestroyed);
+}
+
+TEST_CASE("runGame keeps the Window and its renderer alive while a plugin's destructor runs") {
+  Probe::reset();
+
+  runWith<SurfaceProbeGame>({"probe", "--frames", "1"});
+
+  CHECK(Probe::windowAliveAtPluginDestruction);
+  CHECK(Probe::rendererAliveAtPluginDestruction);
 }
 
 TEST_CASE("a wrong command line returns 64 and constructs nothing") {
