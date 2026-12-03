@@ -149,6 +149,27 @@ Not a gate: the ratios are recorded, with no target. A is phase 0 (`5eec212`) an
 - **World hash**: S5 is equal on both sides; the others are marked `DIFFERENT` because phase 0 wrote a hash only for S5. Their phase 0 values are the `enxame.hash.*` tests, which pass at `209a000`.
 - The A/A noise was not measured again for this run. Against the phase 2a ratios above, the p50 ratios move by at most 4.2 points (S1 at 100000, from 0.966 to 1.008) and S8 moves from 1.168 to 1.127; with no A/A spread for this run, none of these moves is called a change.
 
+## Phase 3 (partial)
+
+- Command: `ENXAME_THREADS=8 sh games/enxame/compare/compare.sh 5eec212 0453afc`, A is phase 0 (`5eec212`) and B is the commit that fixed `ParallelBlockRows` (`0453afc`), 10 repetitions each, alternating. The builds ran under 4 CPUs and the runs under 8 (`.superpowers/cpu-measure.yaml`); B runs with `--threads 8`, A has no such option. The summaries are the `5eec212-0453afc-threads8-<scenario>-<size>.json` files.
+- Block size: S1 at 100 000 enemies on 8 threads, median `step.p50` over 5 runs: 256 rows 4.12 ms, 1024 rows 4.06 ms, 4096 rows 4.31 ms; `ParallelBlockRows` is 1024.
+- **Row 2: S1 at 100 000, p50 ratio 0.287 (pairs 0.272 to 0.309) ≤ 0.35.** A p50 14 445 543 ns, B p50 4 142 706 ns, ratio p99 0.329. The gate is on p50, not p99 (spec §3); p99 and the absolute p50 are recorded, not gated.
+
+| scenario | size | ratio p50 | pairs p50 | ratio p99 |
+|---|---|---|---|---|
+| S1 | 1000 | 2.244 | 2.110 to 2.520 | 1.712 |
+| S1 | 10000 | 0.816 | 0.776 to 0.826 | 0.718 |
+| S1 | 100000 | 0.287 | 0.272 to 0.309 | 0.329 |
+| S2 | 50000 | 1.006 | 1.003 to 1.012 | 1.077 |
+| S3 | 10000 | 0.882 | 0.834 to 0.983 | 0.760 |
+| S5 | 2000 | 4.957 | 4.444 to 5.106 | 1.018 |
+| S6 | 1000 | 1.974 | 1.960 to 2.005 | 1.798 |
+| S8 | 2000 | 1.121 | 1.069 to 1.190 | 1.114 |
+
+- The small runs (S1 at 1000, S5, S6) are slower on 8 threads than on one: the pool's wake-up and join cost more than the step's work.
+- **World hash**: S5 is equal on both sides; the others are marked `DIFFERENT` because phase 0 wrote a hash only for S5. Their phase 0 values are the `enxame.hash.*` tests, which pass at 1, 8 and 16 threads.
+- **Not recorded**: the same comparison on one thread and the S1 curve at 1, 2, 4 and 8 threads were not run; the plan's Task 8 steps 5 and 6 stay open.
+
 ## Blocked scenarios
 
 - **S7**: blocked, the engine has no assets. The baseline is taken in phase 5.

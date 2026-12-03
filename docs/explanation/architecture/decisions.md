@@ -55,5 +55,7 @@
 | Windows hosts: MSYS2 UCRT64 and Ninja, from Git Bash; no MSVC, no macOS, no PowerShell or `cmd` | one host toolchain to test; CMake's default generator on Windows (Visual Studio) drives neither MinGW nor Emscripten | the guide names the packages, and a reader on another shell is told to use Git Bash |
 | Game builds are `Debug` | `OLY_ASSERT` stops a contract violation in a game, as in the engine's debug presets | Debug stays the default; `--release` exists for measuring, not for shipping (shipping builds are phase 7 of the roadmap) |
 | The template and the game tasks live in the engine (`templates/game/`, `tools/oly/`), and the template game is minimal | the template is tested by the consumer test at every release and cannot drift from the engine | the repository holds no example game: the engine's test games check the engine at `HEAD`, and only the consumer test, at release, builds a whole game |
+| A pool without work stealing: one atomic counter per parallel query and a ready queue per phase | the measured work is one large uniform loop, which a counter splits with no queue per worker | many small uneven tasks would contend on the counter; revisit when per-job timing shows idle workers behind a contended counter, or when phase 6 brings render tasks |
+| A system that spawns runs alone, at its dispatch position | entity ids are equal on any thread count, with no new constraint | such a system never overlaps another |
 
 The details of each decision are in the module files ([Explanation](../../README.md#explanation)) and in the specs.
