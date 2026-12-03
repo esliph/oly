@@ -8,6 +8,7 @@
 #include "log.hpp"
 #include "machines.hpp"
 #include "oly/app/engine.hpp"
+#include "oly/app/parallel.hpp"
 
 using oly::app::Engine;
 using oly::app::FlushTiming;
@@ -176,4 +177,114 @@ TEST_CASE("turning timing off empties the record") {
   CHECK(fixture.engine.systemTimings().empty());
   CHECK(fixture.engine.flushTimings().empty());
   CHECK_INVARIANTS(fixture.world);
+}
+
+namespace {
+  void sumBlocks(oly::app::Query<const A> query) {
+    query.eachBlockParallel([](oly::app::BlockContext<oly::app::NoOutput>&, std::span<const A> values) {
+      volatile uint64_t sink = 0;
+
+      for (const A& value : values) {
+        sink = sink + value.value;
+      }
+    });
+  }
+
+  struct ThreadedFixture {
+    oly::ecs::World world;
+    Engine engine;
+    double now = 0.0;
+
+    ThreadedFixture()
+      : engine(world, threads()) {
+      for (uint64_t index = 0; index < oly::app::ParallelBlockRows * 8; ++index) {
+        world.spawn(A{index});
+      }
+    }
+
+    static oly::app::EngineConfig threads() {
+      oly::app::EngineConfig config;
+      config.threadCount = 4;
+
+      return config;
+    }
+
+    void step() {
+      now += 1.0 / 60;
+      engine.frame(now);
+    }
+
+    const SystemTiming& timingOf(oly::app::SystemId system) const {
+      for (const SystemTiming& timing : engine.systemTimings()) {
+        if (timing.system == system) {
+          return timing;
+        }
+      }
+
+      FAIL("no timing for the system");
+
+      return engine.systemTimings().front();
+    }
+  };
+}
+
+TEST_CASE("timing on: a system with a parallel query records its span, its thread and one record per thread that took blocks") {
+  ThreadedFixture fixture;
+  const auto parallel = fixture.engine.addSystem<&sumBlocks>(Update{}, "parallel").id();
+  fixture.engine.setTimingEnabled(true);
+  fixture.engine.frame(0.0);
+
+  fixture.step();
+
+  const SystemTiming& timing = fixture.timingOf(parallel);
+  const std::span<const oly::app::BlockTiming> blocks = fixture.engine.blockTimings(parallel);
+  uint32_t total = 0;
+  std::vector<uint32_t> threads;
+
+  CHECK(timing.ran);
+  CHECK(timing.blocks == 8);
+  CHECK(timing.startNanoseconds <= timing.endNanoseconds);
+  CHECK(timing.nanoseconds == timing.endNanoseconds - timing.startNanoseconds);
+  CHECK(timing.thread < 4);
+  REQUIRE_FALSE(blocks.empty());
+
+  for (const oly::app::BlockTiming& block : blocks) {
+    CHECK(block.thread < 4);
+    CHECK(block.startNanoseconds <= block.endNanoseconds);
+    CHECK(block.blocks > 0);
+
+    for (const uint32_t other : threads) {
+      CHECK(other != block.thread);
+    }
+
+    threads.push_back(block.thread);
+    total += block.blocks;
+  }
+
+  CHECK(total == 8);
+  CHECK_INVARIANTS(fixture.world);
+}
+
+TEST_CASE("timing on: a system with no parallel query has no blocks and no block records") {
+  ThreadedFixture fixture;
+  const auto plain = fixture.engine.addSystem<&recordName>(Update{}, "plain").id();
+  fixture.world.insertResource(Log());
+  fixture.engine.setTimingEnabled(true);
+  fixture.engine.frame(0.0);
+
+  fixture.step();
+
+  CHECK(fixture.timingOf(plain).ran);
+  CHECK(fixture.timingOf(plain).blocks == 0);
+  CHECK(fixture.engine.blockTimings(plain).empty());
+}
+
+TEST_CASE("timing off: there are no block records") {
+  ThreadedFixture fixture;
+  const auto parallel = fixture.engine.addSystem<&sumBlocks>(Update{}, "parallel").id();
+  fixture.engine.frame(0.0);
+
+  fixture.step();
+
+  CHECK(fixture.engine.blockTimings(parallel).empty());
 }

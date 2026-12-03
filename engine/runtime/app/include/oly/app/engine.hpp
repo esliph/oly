@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -175,6 +176,8 @@ namespace oly::app {
     std::vector<uint32_t> flushSlot_; // [PhaseId]
     std::vector<FlushTiming> flushTimings_;
     bool timingEnabled_ = false;
+    std::chrono::steady_clock::time_point timingOrigin_; // the setTimingEnabled(true) call
+    std::vector<std::vector<BlockTiming>> systemBlockTimings_; // [SystemId], while timing is on
 
     bool pausedThisStep_ = false;
     bool inFrame_ = false;
@@ -424,6 +427,9 @@ namespace oly::app {
     std::span<const FlushTiming> flushTimings() const noexcept {
       return flushTimings_;
     }
+    // The records of the system's last run, one per thread that took blocks of its parallel queries; empty while timing is off, for
+    // a system with no parallel query, and for one that did not run. Same validity as systemTimings.
+    std::span<const BlockTiming> blockTimings(SystemId system) const;
 
    private:
     EventTypeId declareEventType(EventKey key, std::string_view name, uint32_t size);
@@ -442,7 +448,8 @@ namespace oly::app {
     template <bool Timed>
     static void runSlotOf(void* run, uint32_t slot, uint32_t thread);
     void buildSegments(const detail::SchedulePlan& plan);
-    void runSystem(SystemEntry& entry, const StepInfo& step, bool frameSchedule);
+    // blockTimings is null while timing is off.
+    void runSystem(SystemEntry& entry, const StepInfo& step, bool frameSchedule, std::vector<BlockTiming>* blockTimings);
     void appendPhaseOutput(uint32_t phase);
     void rebuildTimingSlots();
 

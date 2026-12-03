@@ -16,6 +16,10 @@ namespace oly::app {
       return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count());
     }
 
+    uint64_t nanosecondsBetween(std::chrono::steady_clock::time_point origin, std::chrono::steady_clock::time_point point) {
+      return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(point - origin).count());
+    }
+
     constexpr uint32_t MissingIndex = 0xFFFFFFFFu;
   }
 
@@ -565,13 +569,13 @@ namespace oly::app {
     }
   }
 
-  void Engine::runSystem(SystemEntry& entry, const StepInfo& step, bool frameSchedule) {
-    detail::RunContext context{world_, systemCommands_[entry.id], systemEvents_[entry.id], queues_, step, entry.info, frameSchedule ? nullptr : &pool_, systemScratch_[entry.id], nullptr};
+  void Engine::runSystem(SystemEntry& entry, const StepInfo& step, bool frameSchedule, std::vector<BlockTiming>* blockTimings) {
+    detail::RunContext context{world_, systemCommands_[entry.id], systemEvents_[entry.id], queues_, step, entry.info, frameSchedule ? nullptr : &pool_, systemScratch_[entry.id], blockTimings, timingOrigin_};
     entry.descriptor->run(entry.slots, context);
   }
 
   template <bool Timed>
-  void Engine::runSlot(PhaseRun& run, uint32_t slot, uint32_t) {
+  void Engine::runSlot(PhaseRun& run, uint32_t slot, uint32_t thread) {
     SystemEntry& entry = systems_[dispatch_[run.phase][slot]];
     SystemTiming* timing = nullptr;
 
@@ -579,6 +583,11 @@ namespace oly::app {
       timing = &systemTimings_[firstTimingSlot_[run.phase] + slot];
       timing->ran = false;
       timing->nanoseconds = 0;
+      timing->thread = 0;
+      timing->startNanoseconds = 0;
+      timing->endNanoseconds = 0;
+      timing->blocks = 0;
+      systemBlockTimings_[entry.id].clear();
     }
 
     if (run.pausable && entry.whilePaused != pausedThisStep_) {
@@ -590,12 +599,22 @@ namespace oly::app {
     }
 
     if constexpr (Timed) {
+      std::vector<BlockTiming>& blockTimings = systemBlockTimings_[entry.id];
       const auto start = std::chrono::steady_clock::now();
-      runSystem(entry, run.step, run.frameSchedule);
+      runSystem(entry, run.step, run.frameSchedule, &blockTimings);
+      const auto end = std::chrono::steady_clock::now();
+
       timing->ran = true;
-      timing->nanoseconds = elapsedNanoseconds(start);
+      timing->thread = thread;
+      timing->startNanoseconds = nanosecondsBetween(timingOrigin_, start);
+      timing->endNanoseconds = nanosecondsBetween(timingOrigin_, end);
+      timing->nanoseconds = timing->endNanoseconds - timing->startNanoseconds;
+
+      for (const BlockTiming& record : blockTimings) {
+        timing->blocks += record.blocks;
+      }
     } else {
-      runSystem(entry, run.step, run.frameSchedule);
+      runSystem(entry, run.step, run.frameSchedule, nullptr);
     }
   }
 
@@ -666,11 +685,17 @@ namespace oly::app {
     timingEnabled_ = enabled;
 
     if (enabled) {
+      timingOrigin_ = std::chrono::steady_clock::now();
       rebuildTimingSlots();
     } else {
       systemTimings_.clear();
       flushTimings_.clear();
+      systemBlockTimings_.clear();
     }
+  }
+
+  std::span<const BlockTiming> Engine::blockTimings(SystemId system) const {
+    return system < systemBlockTimings_.size() ? std::span<const BlockTiming>(systemBlockTimings_[system]) : std::span<const BlockTiming>();
   }
 
   void Engine::rebuildTimingSlots() {
@@ -678,6 +703,7 @@ namespace oly::app {
     flushTimings_.clear();
     firstTimingSlot_.assign(phases_.size(), 0);
     flushSlot_.assign(phases_.size(), 0);
+    systemBlockTimings_.assign(systems_.size(), std::vector<BlockTiming>());
 
     if (!registrationClosed_) {
       return;
@@ -688,7 +714,7 @@ namespace oly::app {
         firstTimingSlot_[phase] = static_cast<uint32_t>(systemTimings_.size());
 
         for (const SystemId id : dispatch_[phase]) {
-          systemTimings_.push_back(SystemTiming{id, systems_[id].name, phase, phases_[phase].name, false, 0});
+          systemTimings_.push_back(SystemTiming{id, systems_[id].name, phase, phases_[phase].name, false, 0, 0, 0, 0, 0});
         }
 
         flushSlot_[phase] = static_cast<uint32_t>(flushTimings_.size());

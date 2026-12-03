@@ -415,6 +415,14 @@ for (const oly::app::SystemTiming& timing : engine.systemTimings()) {
 }
 ```
 
+### `Engine::blockTimings`
+
+```cpp
+std::span<const BlockTiming> blockTimings(SystemId system) const;
+```
+
+The records of the system's last run, one per thread that took blocks of its [parallel queries](queries.md#iterate-in-parallel). A record spans the thread's first block's start to its last block's end, summed over the system's parallel queries in that run, with the number of blocks it took. It is empty while timing is off, for a system with no parallel query and for one that did not run. The span stays valid until the next `setTimingEnabled` call. Systems side by side each write their own records.
+
 ### `Engine::systemTimings`
 
 ```cpp
@@ -437,6 +445,18 @@ struct SystemTiming {
   std::string_view phaseName;
   bool ran;
   uint64_t nanoseconds;
+  uint32_t thread;
+  uint64_t startNanoseconds;
+  uint64_t endNanoseconds;
+  uint32_t blocks;
+};
+
+// One per thread that took blocks of the system's parallel queries in its last run.
+struct BlockTiming {
+  uint32_t thread;
+  uint64_t startNanoseconds;
+  uint64_t endNanoseconds;
+  uint32_t blocks;
 };
 
 struct FlushTiming {
@@ -446,4 +466,4 @@ struct FlushTiming {
 };
 ```
 
-`ran` is false when the pause or the system's states skipped it. Both types are in `oly/app/timing.hpp`, which `oly/app/engine.hpp` includes.
+`ran` is false when the pause or the system's states skipped it. `startNanoseconds` and `endNanoseconds` count nanoseconds of the clock from the `setTimingEnabled(true)` call, and `nanoseconds` is their difference. `thread` is the pool thread that ran the system (0 is the thread that called `frame`), and `blocks` the blocks of its parallel queries in this run (0 for a system with none). All types are in `oly/app/timing.hpp`, which `oly/app/engine.hpp` includes.

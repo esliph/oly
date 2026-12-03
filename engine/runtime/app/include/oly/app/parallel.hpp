@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -12,6 +13,7 @@
 #include "oly/app/detail/event_queues.hpp"
 #include "oly/app/detail/parallel_scratch.hpp"
 #include "oly/app/event.hpp"
+#include "oly/app/timing.hpp"
 #include "oly/core/assert.hpp"
 #include "oly/core/job_pool.hpp"
 #include "oly/core/type_name.hpp"
@@ -159,10 +161,40 @@ namespace oly::app {
       }
     };
 
+    inline uint64_t nanosecondsSince(std::chrono::steady_clock::time_point origin, std::chrono::steady_clock::time_point point) {
+      return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(point - origin).count());
+    }
+
+    // A thread's record spans its first block's start to its last block's end, summed over the system's parallel queries.
+    inline void mergeBusy(const std::vector<BlockTiming>& busy, std::vector<BlockTiming>& blockTimings) {
+      for (const BlockTiming& thread : busy) {
+        if (thread.blocks == 0) {
+          continue;
+        }
+
+        BlockTiming* existing = nullptr;
+
+        for (BlockTiming& record : blockTimings) {
+          if (record.thread == thread.thread) {
+            existing = &record;
+          }
+        }
+
+        if (existing == nullptr) {
+          blockTimings.push_back(thread);
+        } else {
+          existing->startNanoseconds = std::min(existing->startNanoseconds, thread.startNanoseconds);
+          existing->endNanoseconds = std::max(existing->endNanoseconds, thread.endNanoseconds);
+          existing->blocks += thread.blocks;
+        }
+      }
+    }
+
     // Runs body(block, rows) for every block of the query: through the pool when it has threads and there is more than one
     // block, otherwise inline in block order. After the join, the blocks' commands and events join the system's, in block order.
+    // With blockTimings set, each thread also records the span of the blocks it took, merged into blockTimings after the join.
     template <class Output, class EcsQuery, class Body>
-    BlockOutputs<Output> runBlocks(EcsQuery& query, ecs::World& world, core::JobPool* pool, const EventQueues& queues, ecs::CommandBuffer& commands, EventStaging& events, ParallelScratch& scratch, Body&& body) {
+    BlockOutputs<Output> runBlocks(EcsQuery& query, ecs::World& world, core::JobPool* pool, const EventQueues& queues, ecs::CommandBuffer& commands, EventStaging& events, ParallelScratch& scratch, std::vector<BlockTiming>* blockTimings, std::chrono::steady_clock::time_point timingOrigin, Body&& body) {
       static_assert(std::is_trivially_copyable_v<Output>, "eachParallel: the Output must be trivially copyable");
 
       const auto guard = query.iterationGuard();
@@ -186,23 +218,52 @@ namespace oly::app {
         scratch.outputs[block].clear();
       }
 
-      const auto runBlock = [&](uint32_t block) {
+      const uint32_t threadCount = pool != nullptr ? pool->threadCount() : 1;
+
+      if (blockTimings != nullptr) {
+        scratch.busy.assign(threadCount, BlockTiming{0, 0, 0, 0});
+
+        for (uint32_t thread = 0; thread < threadCount; ++thread) {
+          scratch.busy[thread].thread = thread;
+        }
+      }
+
+      const auto runBlock = [&](uint32_t block, uint32_t thread) {
         BlockContext<Output> context(query.entitiesOf(scratch.blocks[block]), block, scratch.commands[block], scratch.events[block], queues, scratch.outputs[block]);
 
+        if (blockTimings == nullptr) {
+          body(context, scratch.blocks[block]);
+
+          return;
+        }
+
+        const auto start = std::chrono::steady_clock::now();
+
         body(context, scratch.blocks[block]);
+
+        BlockTiming& busy = scratch.busy[thread];
+        const uint64_t startNanoseconds = nanosecondsSince(timingOrigin, start);
+
+        busy.startNanoseconds = busy.blocks == 0 ? startNanoseconds : busy.startNanoseconds;
+        busy.endNanoseconds = nanosecondsSince(timingOrigin, std::chrono::steady_clock::now());
+        ++busy.blocks;
       };
 
-      if (pool != nullptr && pool->threadCount() > 1 && blockCount > 1) {
-        core::parallelFor(*pool, blockCount, [&](uint32_t block, uint32_t) { runBlock(block); });
+      if (pool != nullptr && threadCount > 1 && blockCount > 1) {
+        core::parallelFor(*pool, blockCount, runBlock);
       } else {
         for (uint32_t block = 0; block < blockCount; ++block) {
-          runBlock(block);
+          runBlock(block, 0);
         }
       }
 
       for (uint32_t block = 0; block < blockCount; ++block) {
         commands.append(scratch.commands[block]);
         events.append(scratch.events[block]);
+      }
+
+      if (blockTimings != nullptr) {
+        mergeBusy(scratch.busy, *blockTimings);
       }
 
       return BlockOutputs<Output>(scratch.outputs.data(), blockCount);

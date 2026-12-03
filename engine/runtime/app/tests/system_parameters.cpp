@@ -115,7 +115,7 @@ namespace {
 
     template <auto Function>
     void run() {
-      oly::app::detail::RunContext context{world, commands, staging, queues, step, system, nullptr, scratch, nullptr};
+      oly::app::detail::RunContext context{world, commands, staging, queues, step, system, nullptr, scratch, nullptr, {}};
       oly::app::systemDescriptor<Function>().run(slots, context);
       queues.append(staging);
     }

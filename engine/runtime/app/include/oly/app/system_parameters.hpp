@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -19,14 +20,13 @@
 #include "oly/app/scheduler.hpp"
 #include "oly/app/state.hpp"
 #include "oly/app/system.hpp"
+#include "oly/app/timing.hpp"
 #include "oly/core/assert.hpp"
 #include "oly/core/job_pool.hpp"
 #include "oly/core/type_name.hpp"
 #include "oly/ecs/world.hpp"
 
 namespace oly::app {
-  struct BlockTiming;
-
   namespace detail {
     // The current state index of every machine, by MachineId, which the Engine updates in stage 5.
     struct MachineStates {
@@ -302,6 +302,7 @@ namespace oly::app {
 
     // What a system run sees. commands and events are the system's own, which the Engine appends to the phase's in dispatch
     // order; pool is null in the frame schedule, which stays on the calling thread; blockTimings is null while timing is off.
+    // timingOrigin is where the nanoseconds of a BlockTiming start.
     struct RunContext {
       ecs::World& world;
       ecs::CommandBuffer& commands;
@@ -312,11 +313,12 @@ namespace oly::app {
       core::JobPool* pool;
       ParallelScratch& scratch;
       std::vector<BlockTiming>* blockTimings;
+      std::chrono::steady_clock::time_point timingOrigin;
     };
 
     template <class Output, class F, class EcsQuery, class... Components>
     BlockOutputs<Output> eachParallelOf(EcsQuery& query, RunContext& context, F& callback, TypeList<Components...>) {
-      return runBlocks<Output>(query, context.world, context.pool, context.queues, context.commands, context.events, context.scratch, [&](BlockContext<Output>& block, const ecs::RowBlock& rows) {
+      return runBlocks<Output>(query, context.world, context.pool, context.queues, context.commands, context.events, context.scratch, context.blockTimings, context.timingOrigin, [&](BlockContext<Output>& block, const ecs::RowBlock& rows) {
         RowAdapter<Output, F, Components...> adapter{callback, block};
 
         query.eachIn(rows, adapter);
@@ -325,7 +327,7 @@ namespace oly::app {
 
     template <class Output, class F, class EcsQuery>
     BlockOutputs<Output> eachBlockParallelOf(EcsQuery& query, RunContext& context, F& callback) {
-      return runBlocks<Output>(query, context.world, context.pool, context.queues, context.commands, context.events, context.scratch, [&](BlockContext<Output>& block, const ecs::RowBlock& rows) {
+      return runBlocks<Output>(query, context.world, context.pool, context.queues, context.commands, context.events, context.scratch, context.blockTimings, context.timingOrigin, [&](BlockContext<Output>& block, const ecs::RowBlock& rows) {
         query.eachBlockIn(rows, [&](auto... spans) { callback(block, spans...); });
       });
     }

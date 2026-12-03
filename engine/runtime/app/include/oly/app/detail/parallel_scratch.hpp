@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "oly/app/detail/event_queues.hpp"
+#include "oly/app/timing.hpp"
 #include "oly/ecs/command_buffer.hpp"
 #include "oly/ecs/query.hpp"
 
@@ -15,5 +16,6 @@ namespace oly::app::detail {
     std::vector<ecs::CommandBuffer> commands; // [block]
     std::vector<EventStaging> events; // [block]
     std::vector<std::vector<std::byte>> outputs; // [block]
+    std::vector<BlockTiming> busy; // [thread], while timing is on: what each thread did in the query being run
   };
 }
