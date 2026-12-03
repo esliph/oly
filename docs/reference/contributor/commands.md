@@ -25,6 +25,7 @@ The `./spur` tasks of the engine repository, run from Git Bash at the repository
 | `test` | by preset | builds and runs the tests of `$PRESET` (default `debug-asan`) |
 | `native-games-test` | `dev` | the tests of a `native-games*` preset (default `native-games`): the native host and the desktop games |
 | `windows-test` | `windows` | cross-compiles and runs the tests of a `windows*` preset (default `windows`) under Wine |
+| `tsan-test` | `dev` | the tests of the `debug-tsan` preset under ThreadSanitizer; with no argument it runs `-R '^(core\|ecs\|app)\.'`, otherwise the arguments go to ctest |
 | `dev` | `dev` | a command, or a shell, in the `dev` container |
 | `wasm` | `wasm` | a command, or a shell, in the `wasm` container |
 | `windows` | `windows` | a command, or a shell, in the `windows` container |
@@ -60,6 +61,7 @@ A preset runs in the `wasm` service when its name starts with `wasm` or `native-
 | Preset | What for |
 |---|---|
 | `debug-asan` (default) | tests with ASan + UBSan and asserts enabled |
+| `debug-tsan` | tests with ThreadSanitizer and asserts enabled; `./spur tsan-test` |
 | `release` | tests and benchmarks with `OLY_ENABLE_ASSERTS=0` |
 | `relwithdebinfo` | benchmarks for `perf` |
 | `schema-tool` | `oly-schema` built for the machine in the `wasm` image (Release, no tests, target `oly-schema` only); `./spur schema-tool` |
@@ -80,6 +82,7 @@ The presets set these CMake options. The options a game sets (`OLY_BUILD_NATIVE_
 |---|---|---|
 | `OLY_WERROR` | `ON` when the engine is the top-level project, otherwise `OFF` | warnings become errors |
 | `OLY_SANITIZE` | `OFF` | builds with ASan and UBSan, dependencies included. Ignored when the engine is not the top-level project |
+| `OLY_SANITIZE_THREAD` | `OFF` | builds with TSan, dependencies included. Ignored when the engine is not the top-level project; with `OLY_SANITIZE` it stops the configure, because the two sanitizers exclude each other |
 | `OLY_BUILD_BENCH` | `OFF` | builds the benchmarks |
 | `OLY_VEC_REPORT` | `OFF` | adds the compiler's vectorization report to the benchmarks |
 | `OLY_BUILD_GAMES` | `OFF` | builds the engine's test games; run `./spur ts` first. On a native build it also needs `OLY_BUILD_NATIVE_HOST` |
@@ -99,6 +102,15 @@ PRESET=release ./spur build       # builds tests + benchmarks in Release, assert
 ```
 
 The fuzz tests (`fuzz_vs_model`, parts of `command_buffer`) read the seed and the number of operations from `OLY_FUZZ_SEED` and `OLY_FUZZ_OPS` (`engine/runtime/ecs/tests/support/model.hpp`). The seed used is printed to stderr, to reproduce a failure.
+
+## ThreadSanitizer
+
+```sh
+./spur tsan-test                  # core, ecs and app under TSan
+./spur tsan-test -R '^core\.job_pool'
+```
+
+TSan aborts at start (`FATAL: ThreadSanitizer: unexpected memory mapping`) when the kernel randomizes mappings with `vm.mmap_rnd_bits=32`, which Docker Desktop's VM does, and `setarch -R` is the fix. Docker's default seccomp profile refuses the call it makes, so `tsan-test` layers `docker-compose.tsan.yaml` (`seccomp=unconfined` on `dev`) over `COMPOSE_FILE` and runs the build and ctest under `setarch -R`. Only this task loosens the sandbox.
 
 ## Native host and Windows
 

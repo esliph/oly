@@ -15,6 +15,13 @@
       }
     },
     {
+      "name": "debug-tsan", "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug", "OLY_SANITIZE_THREAD": "ON",
+        "OLY_BUILD_TESTS": "ON", "OLY_BUILD_BENCH": "OFF"
+      }
+    },
+    {
       "name": "release", "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release", "OLY_SANITIZE": "OFF",
@@ -137,6 +144,7 @@
   ],
   "buildPresets": [
     { "name": "debug-asan", "configurePreset": "debug-asan" },
+    { "name": "debug-tsan", "configurePreset": "debug-tsan" },
     { "name": "release", "configurePreset": "release" },
     { "name": "relwithdebinfo", "configurePreset": "relwithdebinfo" },
     { "name": "schema-tool", "configurePreset": "schema-tool", "targets": ["oly-schema"] },
@@ -158,6 +166,7 @@
   ],
   "testPresets": [
     { "name": "debug-asan", "configurePreset": "debug-asan", "output": { "outputOnFailure": true } },
+    { "name": "debug-tsan", "configurePreset": "debug-tsan", "output": { "outputOnFailure": true } },
     { "name": "release", "configurePreset": "release", "output": { "outputOnFailure": true } },
     { "name": "native-clang", "configurePreset": "native-clang", "output": { "outputOnFailure": true } },
     { "name": "native-clang-32", "configurePreset": "native-clang-32", "output": { "outputOnFailure": true } },

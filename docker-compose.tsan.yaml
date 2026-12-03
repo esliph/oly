@@ -1,0 +1,6 @@
+# Layered over docker-compose.yaml by ./spur tsan-test. ThreadSanitizer aborts when the kernel randomizes mappings with
+# vm.mmap_rnd_bits=32 (Docker Desktop's VM), and the fix, setarch -R, is a personality call the default seccomp profile refuses.
+services:
+  dev:
+    security_opt:
+      - seccomp=unconfined

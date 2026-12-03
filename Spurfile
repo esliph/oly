@@ -210,6 +210,23 @@ windows-test: ## the tests of a windows* preset, under Wine
 
   PRESET=$preset spur test "$@"
 
+## Run ctest on the debug-tsan preset (ThreadSanitizer): the core, ecs and app suites unless ctest arguments are given.
+##
+##   ./spur tsan-test -R '^core\.'
+tsan-test: ## the tests of the debug-tsan preset, under ThreadSanitizer
+  [ "$#" -gt 0 ] || set -- -R '^(core|ecs|app)\.'
+
+  # Only this task loosens the sandbox: the override adds the seccomp change to whatever COMPOSE_FILE already names.
+  if [ -z "${OLY_TOOLCHAIN:-}" ]; then
+    export COMPOSE_PATH_SEPARATOR="${COMPOSE_PATH_SEPARATOR:-:}"
+    export COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.yaml}${COMPOSE_PATH_SEPARATOR}docker-compose.tsan.yaml"
+  fi
+
+  _in dev -- "$@"
+
+  # The schema tool the build runs is itself instrumented, so setarch wraps the build as well as ctest.
+  PRESET=debug-tsan exec setarch "$(uname -m)" -R ./spur test "$@"
+
 ##@ Formatting
 
 ## Format with the dev image's clang-format, the one the CI checks against: the given files, or every tracked .cpp and

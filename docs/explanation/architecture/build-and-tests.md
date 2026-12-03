@@ -32,6 +32,8 @@ There is no C++ toolchain on the host. Everything runs in Docker Compose, in the
 
 The presets are in [Commands](../../reference/contributor/commands.md#presets). Each rung of the cost study ladder changes a single factor (compiler, pointer width, WASM target, SIMD).
 
+`debug-tsan` builds the engine with ThreadSanitizer (`OLY_SANITIZE_THREAD`) for the suites that run threads. It cannot share a build with `debug-asan`, because the two runtimes exclude each other, so it is its own preset and `./spur tsan-test` its own task.
+
 `OLY_BUILD_NATIVE_HOST` (default `OFF`) builds `native_host` and fetches SDL3, so the other native presets never download it; it fails at configure on Emscripten, and `OLY_BUILD_GAMES` on a native build requires it. `OLY_ENVIRONMENT` is a variable, not an option: `web` under Emscripten, `native` otherwise.
 
 SDL3 is a static library with only the video, events and render subsystems. The Windows toolchain links with `-static`, so the `.exe` needs no `libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll` or `SDL3.dll`; `objdump -p` lists only Windows system DLLs.

@@ -7,6 +7,7 @@
 
 #include "oly/core/assert.hpp"
 #include "oly/core/id_registry.hpp"
+#include "oly/core/job_pool.hpp"
 
 namespace {
   const std::vector<const char*>* g_required = nullptr;
@@ -35,6 +36,12 @@ namespace {
     registry.resolve(0x1234, "b::B");
   }
 
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+  void jobPoolNeedsThreads() {
+    oly::core::JobPool pool(2);
+  }
+#endif
+
   struct Case {
     const char* name;
     void (*run)();
@@ -45,6 +52,9 @@ namespace {
 int main(int argumentCount, char** arguments) {
   static const std::vector<Case> cases = {
     {"registry_collision", registryCollision, {"resolve", "a::A", "b::B"}},
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+    {"job_pool_needs_threads", jobPoolNeedsThreads, {"JobPool", "needs threads"}},
+#endif
   };
 
   if (argumentCount != 2) {
