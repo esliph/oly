@@ -9,6 +9,7 @@ What the Enxame scenarios measured at the end of phase 0, and how much of it is 
 - Commit measured (C0): `5eec212`, the commit that completed `games/enxame/compare/`.
 - Command: `sh games/enxame/compare/compare.sh 5eec212 5eec212`, an A/A run: the same commit built twice in two worktrees (`oly build --release`), then 10 repetitions of each run, A then B, one process at a time.
 - Frozen sizes and steps of each scenario; no step override.
+- `--threads <n>` sets the `Engine`'s `threadCount` of a headless run (default 1; 0 is the machine's cores). With timing on, each system of the JSON also has `blocks` (the median of the blocks it cut per step) and `busy` (per thread, the median nanoseconds it spent on the blocks of the steps where it took any), so a parallel step shows how the work spread.
 - Machine: Docker container (gcc:14) on WSL2/Windows 11, 12 CPUs at ~3.6 GHz, L1d 32 KiB, L2 512 KiB, L3 16 MiB.
 - The raw summaries are the `5eec212-aa-<scenario>-<size>.json` files in this folder; each holds every repetition's run.
 

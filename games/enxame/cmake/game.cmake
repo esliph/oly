@@ -63,6 +63,7 @@ enxame_expect_exit(blocked_s7 64 "blocked: needs assets" --headless --scenario S
 enxame_expect_exit(unwritable_out 1 "cannot write" --headless --scenario S1 --size 1000 --steps 3 --commit test --out missing/folder/x.json)
 enxame_expect_exit(zero_steps 64 "--steps must be at least 1" --headless --scenario S1 --size 1000 --steps 0 --commit test --out @OUT@)
 enxame_expect_exit(full_disk 1 "cannot write /dev/full" --headless --scenario S1 --size 1000 --steps 3 --commit test --out /dev/full)
+enxame_expect_exit(bad_threads 64 "--threads must be" --headless --scenario S1 --size 1000 --threads x --commit test --out @OUT@)
 
 # enxame_check_run(<name> <scenario> <timing on|off> <arguments...>)
 function(enxame_check_run name scenario timing)
@@ -81,19 +82,37 @@ enxame_check_run(S6 S6 on --headless --scenario S6 --size 1000 --steps 5 --commi
 enxame_check_run(S8 S8 on --headless --scenario S8 --size 2000 --steps 120 --commit test)
 enxame_check_run(S4 S4 on --headless --scenario S4 --size 1000 --commit test)
 
-# enxame_check_hash(<scenario> <hash> <arguments...>)
-function(enxame_check_hash scenario hash)
-  set(out ${CMAKE_CURRENT_BINARY_DIR}/hash_${scenario}.json)
-  add_test(NAME enxame.hash.${scenario}
+# enxame_check_hash(<name> <scenario> <hash> <arguments...>), the test enxame.hash.<name>
+function(enxame_check_hash name scenario hash)
+  set(out ${CMAKE_CURRENT_BINARY_DIR}/hash_${name}.json)
+  add_test(NAME enxame.hash.${name}
     COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -DSCENARIO=${scenario} -DHASH=${hash}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hash.cmake)
 endfunction()
 
-enxame_check_hash(S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --commit test)
-enxame_check_hash(S2 0xf66e1e60dd9ed320 --headless --scenario S2 --size 50000 --steps 120 --commit test)
-enxame_check_hash(S3 0xfad7c3a7f5579772 --headless --scenario S3 --size 10000 --steps 120 --commit test)
-enxame_check_hash(S6 0x33f8f95eae13d5e5 --headless --scenario S6 --size 1000 --steps 120 --commit test)
-enxame_check_hash(S8 0xcbf29ce484222325 --headless --scenario S8 --size 2000 --steps 120 --commit test)
+enxame_check_hash(S1 S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 1 --commit test)
+enxame_check_hash(S2 S2 0xf66e1e60dd9ed320 --headless --scenario S2 --size 50000 --steps 120 --threads 1 --commit test)
+enxame_check_hash(S3 S3 0xfad7c3a7f5579772 --headless --scenario S3 --size 10000 --steps 120 --threads 1 --commit test)
+enxame_check_hash(S6 S6 0x33f8f95eae13d5e5 --headless --scenario S6 --size 1000 --steps 120 --threads 1 --commit test)
+enxame_check_hash(S1_threads8 S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 8 --commit test)
+enxame_check_hash(S1_threads16 S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 16 --commit test)
+enxame_check_hash(S2_threads8 S2 0xf66e1e60dd9ed320 --headless --scenario S2 --size 50000 --steps 120 --threads 8 --commit test)
+enxame_check_hash(S2_threads16 S2 0xf66e1e60dd9ed320 --headless --scenario S2 --size 50000 --steps 120 --threads 16 --commit test)
+enxame_check_hash(S3_threads8 S3 0xfad7c3a7f5579772 --headless --scenario S3 --size 10000 --steps 120 --threads 8 --commit test)
+enxame_check_hash(S3_threads16 S3 0xfad7c3a7f5579772 --headless --scenario S3 --size 10000 --steps 120 --threads 16 --commit test)
+enxame_check_hash(S6_threads8 S6 0x33f8f95eae13d5e5 --headless --scenario S6 --size 1000 --steps 120 --threads 8 --commit test)
+enxame_check_hash(S6_threads16 S6 0x33f8f95eae13d5e5 --headless --scenario S6 --size 1000 --steps 120 --threads 16 --commit test)
+enxame_check_hash(S8 S8 0xcbf29ce484222325 --headless --scenario S8 --size 2000 --steps 120 --threads 1 --commit test)
+
+# enxame_check_waves(<name> <arguments...>): the waves of S8 at the size and steps below are those the phase 2 code recorded.
+function(enxame_check_waves name)
+  set(out ${CMAKE_CURRENT_BINARY_DIR}/waves_${name}.json)
+  add_test(NAME enxame.waves.${name}
+    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -DARCHETYPES=257 -DLIVE_ENTITIES=0 -DCOLUMN_BYTES=589824 -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_waves.cmake)
+endfunction()
+
+enxame_check_waves(S8_threads1 --headless --scenario S8 --size 2000 --steps 120 --threads 1 --commit test)
+enxame_check_waves(S8_threads8 --headless --scenario S8 --size 2000 --steps 120 --threads 8 --commit test)
 
 add_test(NAME enxame.phase_order
   COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S5;--size;2000;--steps;3;--commit;test;--out;${CMAKE_CURRENT_BINARY_DIR}/phase_order.json"

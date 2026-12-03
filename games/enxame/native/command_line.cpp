@@ -8,7 +8,7 @@ namespace enxame {
   namespace {
     constexpr const char* Usage =
       "usage: enxame [--scenario <name>] [--size <n>] [--frames <n>]\n"
-      "       enxame --headless --scenario <name> --size <n> --commit <sha> --out <file.json> [--timing on|off] [--steps <n>]\n"
+      "       enxame --headless --scenario <name> --size <n> --commit <sha> --out <file.json> [--timing on|off] [--steps <n>] [--threads <n>]\n"
       "                [--save-at <frame> --save <file>] [--restore <file> [--resave <file>]]\n"
       "       enxame --list\n";
 
@@ -88,6 +88,14 @@ namespace enxame {
         if (*options.steps == 0) {
           return refuse("--steps must be at least 1");
         }
+      } else if (argument == "--threads" && hasValue) {
+        const std::optional<uint32_t> threads = parseNumber(arguments[++index]);
+
+        if (!threads) {
+          return refuse("--threads must be a number");
+        }
+
+        options.threads = *threads;
       } else if (argument == "--save-at" && hasValue) {
         options.saveAt = parseNumber(arguments[++index]);
 

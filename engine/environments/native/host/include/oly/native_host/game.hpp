@@ -16,7 +16,8 @@ namespace oly::native_host {
     oly::app::EngineConfig engine_;
 
    public:
-    explicit Game(WindowConfig window, oly::app::EngineConfig engine = {});
+    // The default engine uses every core of the machine (threadCount 0); a game that wants one thread passes its own config.
+    explicit Game(WindowConfig window, oly::app::EngineConfig engine = {.threadCount = 0});
     virtual ~Game() = default;
     Game(const Game&) = delete;
     Game& operator=(const Game&) = delete;

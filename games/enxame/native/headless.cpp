@@ -1,5 +1,6 @@
 #include "headless.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -63,16 +64,27 @@ namespace enxame {
       std::vector<uint64_t> transitionsPerStep; // S3: status toggles of the last step of each frame
       std::vector<WaveRecord> waves; // S8: one per completed wave
       std::vector<std::vector<uint64_t>> systemNanoseconds; // [system slot]: only the steps where it ran
+      std::vector<std::vector<uint64_t>> systemBlocks; // [system slot]: blocks of its parallel queries, only the steps where it ran
+      std::vector<std::vector<std::vector<uint64_t>>> systemBusy; // [system slot][thread]: busy nanoseconds, only the steps where the thread took blocks
       std::vector<std::vector<uint64_t>> flushNanoseconds; // [phase]
     };
 
     void record(const oly::app::Engine& engine, Measurements& measurements) {
       const auto systems = engine.systemTimings();
       measurements.systemNanoseconds.resize(systems.size());
+      measurements.systemBlocks.resize(systems.size());
+      measurements.systemBusy.resize(systems.size());
 
       for (size_t slot = 0; slot < systems.size(); ++slot) {
         if (systems[slot].ran) {
           measurements.systemNanoseconds[slot].push_back(systems[slot].nanoseconds);
+          measurements.systemBlocks[slot].push_back(systems[slot].blocks);
+
+          for (const oly::app::BlockTiming& block : engine.blockTimings(systems[slot].system)) {
+            std::vector<std::vector<uint64_t>>& busy = measurements.systemBusy[slot];
+            busy.resize(std::max<size_t>(busy.size(), block.thread + 1));
+            busy[block.thread].push_back(block.endNanoseconds - block.startNanoseconds);
+          }
         }
       }
 
@@ -94,7 +106,14 @@ namespace enxame {
 
       for (size_t slot = 0; slot < systems.size(); ++slot) {
         const std::vector<uint64_t>& values = measurements.systemNanoseconds[slot];
-        std::fprintf(file, "%s\n    { \"name\": \"%.*s\", \"phase\": \"%.*s\", \"ran\": %zu, \"median\": %llu }", slot == 0 ? "" : ",", static_cast<int>(systems[slot].name.size()), systems[slot].name.data(), static_cast<int>(systems[slot].phaseName.size()), systems[slot].phaseName.data(), values.size(), static_cast<unsigned long long>(medianOf(values)));
+        std::fprintf(file, "%s\n    { \"name\": \"%.*s\", \"phase\": \"%.*s\", \"ran\": %zu, \"median\": %llu, \"blocks\": %llu, \"busy\": [", slot == 0 ? "" : ",", static_cast<int>(systems[slot].name.size()), systems[slot].name.data(), static_cast<int>(systems[slot].phaseName.size()), systems[slot].phaseName.data(), values.size(), static_cast<unsigned long long>(medianOf(values)), static_cast<unsigned long long>(medianOf(measurements.systemBlocks[slot])));
+
+        for (uint32_t thread = 0; thread < engine.threadCount(); ++thread) {
+          const bool took = thread < measurements.systemBusy[slot].size();
+          std::fprintf(file, "%s%llu", thread == 0 ? "" : ", ", static_cast<unsigned long long>(took ? medianOf(measurements.systemBusy[slot][thread]) : 0));
+        }
+
+        std::fprintf(file, "] }");
       }
 
       std::fprintf(file, "%s],\n  \"flushes\": [", systems.empty() ? "" : "\n  ");
@@ -283,11 +302,19 @@ namespace enxame {
       return 0;
     }
 
+    oly::app::EngineConfig engineConfigOf(uint32_t threads) {
+      oly::app::EngineConfig config;
+      config.threadCount = threads;
+
+      return config;
+    }
+
     struct Instance {
       oly::ecs::World world;
-      oly::app::Engine engine{world};
+      oly::app::Engine engine;
 
-      Instance() {
+      explicit Instance(uint32_t threads)
+        : engine(world, engineConfigOf(threads)) {
         oly::app::setUpGame(engine);
       }
     };
@@ -322,14 +349,14 @@ namespace enxame {
     }
 
     // Saves `source`, then restores the save into a fresh World and Engine configured like it.
-    SaveSample sampleSave(ScenarioId scenario, uint32_t size, Instance& source) {
+    SaveSample sampleSave(ScenarioId scenario, uint32_t size, Instance& source, uint32_t threads) {
       SaveSample sample;
       auto start = std::chrono::steady_clock::now();
       const std::vector<std::byte> bytes = source.engine.save();
       sample.saveNanoseconds = nanosecondsSince(start);
       sample.bytes = bytes.size();
 
-      Instance target;
+      Instance target(threads);
       configureScenario(scenario, size, target.engine);
       start = std::chrono::steady_clock::now();
       const oly::app::LoadReport report = target.engine.restore(bytes);
@@ -350,12 +377,12 @@ namespace enxame {
     int runSaveMeasurement(const LaunchOptions& options, File& file) {
       const ScenarioInfo& info = scenarioInfo(ScenarioId::S4);
       Measurements measurements;
-      Instance horde;
+      Instance horde(options.threads);
       runToEndOfWarmup(ScenarioId::S1, *options.size, horde, options.timing, &measurements);
-      const SaveSample hordeSample = sampleSave(ScenarioId::S1, *options.size, horde);
-      Instance factory;
+      const SaveSample hordeSample = sampleSave(ScenarioId::S1, *options.size, horde, options.threads);
+      Instance factory(options.threads);
       runToEndOfWarmup(ScenarioId::S2, workloads::S4FactorySize, factory, options.timing, nullptr);
-      const SaveSample factorySample = sampleSave(ScenarioId::S2, workloads::S4FactorySize, factory);
+      const SaveSample factorySample = sampleSave(ScenarioId::S2, workloads::S4FactorySize, factory, options.threads);
 
       if (!hordeSample.restoredLikeSaved || !factorySample.restoredLikeSaved) {
         std::fprintf(stderr, "enxame: a restored world does not hash like the saved one\n");
@@ -407,7 +434,7 @@ namespace enxame {
       return runSaveMeasurement(options, file);
     }
 
-    Instance instance;
+    Instance instance(options.threads);
     oly::ecs::World& world = instance.world;
     oly::app::Engine& engine = instance.engine;
     configureScenario(*options.scenario, *options.size, engine);

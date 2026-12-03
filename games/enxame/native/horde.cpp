@@ -4,6 +4,12 @@
 
 namespace enxame {
   namespace {
+    // An enemy that reached the base; the draws for its new tile happen after the loop, in block order, so they are the
+    // draws a serial loop makes on any thread count.
+    struct Respawn {
+      oly::essentials2d::Position* position;
+    };
+
     // A random free tile on the border of the map. Bounded: a map that blocks its whole border still gets an answer.
     TilePosition randomBorderTile(const TileMap& map, uint64_t& randomState) {
       const uint32_t perimeter = 2 * (map.width() + map.height()) - 4;
@@ -57,14 +63,12 @@ namespace enxame {
     const float baseX = map->centerX(baseTile);
     const float baseY = map->centerY(baseTile);
 
-    enemies.each([&](oly::essentials2d::Position& position) {
+    oly::app::BlockOutputs<Respawn> respawns = enemies.eachParallel<Respawn>([&](oly::app::BlockContext<Respawn>& block, oly::essentials2d::Position& position) {
       const float toBaseX = baseX - position.x;
       const float toBaseY = baseY - position.y;
 
       if (toBaseX * toBaseX + toBaseY * toBaseY < horde->tileSize * horde->tileSize) {
-        const TilePosition tile = randomBorderTile(*map, random->state);
-        position.x = map->centerX(tile);
-        position.y = map->centerY(tile);
+        block.output(Respawn{&position});
 
         return;
       }
@@ -99,6 +103,13 @@ namespace enxame {
 
       position.x += velocityX * deltaTime;
       position.y += velocityY * deltaTime;
+    });
+
+    // Nothing in the loop reads a respawned position: the spatial hash was built before it.
+    respawns.each([&](const Respawn& respawn) {
+      const TilePosition tile = randomBorderTile(*map, random->state);
+      respawn.position->x = map->centerX(tile);
+      respawn.position->y = map->centerY(tile);
     });
   }
 }

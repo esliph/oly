@@ -47,6 +47,8 @@ int runGame(Game& game, RunOptions options = {});
 3. With `--frames`, sets `maxFrames = n` and `frameSeconds = 1 / fixedHz` of the game's `EngineConfig`, so one frame is one simulation step. The first frame only records the time, so `n` frames run `n - 1` steps.
 4. Calls `runGame(game, options)` and returns what it returns.
 
+`Game`'s default `EngineConfig` has `threadCount = 0`: the `Engine` runs on every core of the machine ([Threads](cpp/engine-and-systems.md#threads)). A game that wants one thread passes its own `EngineConfig` to `Game`.
+
 | Exit code | When | stderr |
 |---|---|---|
 | `0` | `run` returned | nothing |
