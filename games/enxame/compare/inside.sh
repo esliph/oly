@@ -1,20 +1,26 @@
 #!/bin/sh
 # Runs in the dev container, where the checkout is mounted at /app. compare.sh starts it; it never runs on the host.
 #
+#   inside.sh build <dir>...
 #   inside.sh compare <dir-a> <dir-b> <commit-a> <commit-b> <results>
 #   inside.sh overhead <dir> <commit> <results>
 #   inside.sh single <dir> <commit> <scenario> <results>
 #
 # <dir-*> are checkouts of the two commits and <results> a folder, all relative to /app. The environment holds
-# ENXAME_REPETITIONS (default 10) and ENXAME_STEPS (empty: the frozen run length).
+# ENXAME_REPETITIONS (default 10), ENXAME_STEPS (empty: the frozen run length) and ENXAME_THREADS (empty: no --threads).
 set -eu
 
 repetitions="${ENXAME_REPETITIONS:-10}"
 warmUpFolder="${TMPDIR:-/tmp}"
 stepArguments=""
+threadArguments=""
 
 if [ -n "${ENXAME_STEPS:-}" ]; then
   stepArguments="--steps $ENXAME_STEPS"
+fi
+
+if [ -n "${ENXAME_THREADS:-}" ]; then
+  threadArguments="--threads $ENXAME_THREADS"
 fi
 
 fail() {
@@ -41,6 +47,12 @@ run() {
   shift 6
   # stepArguments is deliberately unquoted: it holds an option and its number.
   "$binary" --headless --scenario "$scenario" --size "$size" $stepArguments --commit "$commit" --out "$folder/$scenario-$size-$repetition.json" "$@" > /dev/null
+}
+
+# Commit B's run: phase 0's binary has no --threads, so only B takes it. threadArguments is unquoted for the same reason as stepArguments.
+runB() {
+  # shellcheck disable=SC2086
+  run "$@" $threadArguments
 }
 
 # The first process of a session runs cold, and the repetitions alternate A then B, so it would always be A's. One
@@ -79,13 +91,13 @@ compare() {
 
   echo "$runs" | while read -r scenario size; do
     run "$binaryA" "$commitA" "$scenario" "$size" warmup "$warmUpFolder"
-    run "$binaryB" "$commitB" "$scenario" "$size" warmup "$warmUpFolder"
+    runB "$binaryB" "$commitB" "$scenario" "$size" warmup "$warmUpFolder"
     discardWarmUp "$scenario" "$size"
     repetition=1
 
     while [ "$repetition" -le "$repetitions" ]; do
       run "$binaryA" "$commitA" "$scenario" "$size" "$repetition" "$results/a"
-      run "$binaryB" "$commitB" "$scenario" "$size" "$repetition" "$results/b"
+      runB "$binaryB" "$commitB" "$scenario" "$size" "$repetition" "$results/b"
       repetition=$((repetition + 1))
     done
   done
@@ -126,12 +138,12 @@ single() {
   mkdir -p "$results/a"
 
   echo "$runs" | while read -r scenario size; do
-    run "$binary" "$commit" "$scenario" "$size" warmup "$warmUpFolder"
+    runB "$binary" "$commit" "$scenario" "$size" warmup "$warmUpFolder"
     discardWarmUp "$scenario" "$size"
     repetition=1
 
     while [ "$repetition" -le "$repetitions" ]; do
-      run "$binary" "$commit" "$scenario" "$size" "$repetition" "$results/a"
+      runB "$binary" "$commit" "$scenario" "$size" "$repetition" "$results/a"
       repetition=$((repetition + 1))
     done
   done
@@ -143,6 +155,13 @@ mode="${1:-}"
 [ "$#" -gt 0 ] && shift
 
 case "$mode" in
+  build)
+    [ "$#" -ge 1 ] || fail "usage: inside.sh build <dir>..."
+
+    for dir in "$@"; do
+      build "$dir"
+    done
+    ;;
   compare)
     [ "$#" -eq 5 ] || fail "usage: inside.sh compare <dir-a> <dir-b> <commit-a> <commit-b> <results>"
     compare "$@"
@@ -156,6 +175,6 @@ case "$mode" in
     single "$@"
     ;;
   *)
-    fail "usage: inside.sh compare|overhead|single ..."
+    fail "usage: inside.sh build|compare|overhead|single ..."
     ;;
 esac

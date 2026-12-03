@@ -7,7 +7,9 @@
 #   sh games/enxame/compare/compare.sh --single <commit> <scenario>
 #
 # Results go to games/enxame/build/compare-results/<stamp>-<a7>-<b7>/ (<stamp>-<c7>-single/ with --single). ENXAME_REPETITIONS (default 10) and ENXAME_STEPS
-# exist for a short check of this script: the baseline uses 10 repetitions and the frozen run length.
+# exist for a short check of this script: the baseline uses 10 repetitions and the frozen run length. ENXAME_THREADS adds --threads <n> to
+# commit B (compare) or to the runs (single); commit A never gets it. ENXAME_BUILD_COMPOSE_FILE and ENXAME_RUN_COMPOSE_FILE give the build and
+# the runs their own CPU quota.
 set -eu
 
 fail() {
@@ -83,11 +85,35 @@ git worktree add --detach "$work/a" "$commitA" > /dev/null
 
 if [ "$mode" = compare ]; then
   git worktree add --detach "$work/b" "$commitB" > /dev/null
-  ./spur dev env ENXAME_REPETITIONS="${ENXAME_REPETITIONS:-10}" ENXAME_STEPS="${ENXAME_STEPS:-}" sh games/enxame/compare/inside.sh compare "$work/a" "$work/b" "$commitA" "$commitB" "$results"
+fi
+
+# The build and the runs may sit under different CPU quotas (the build under the usual cap, the runs on the cores a
+# measurement needs). Each variable, when set, is the COMPOSE_FILE of its call only; the caller exports COMPOSE_PATH_SEPARATOR.
+insideBuild() {
+  if [ -n "${ENXAME_BUILD_COMPOSE_FILE:-}" ]; then
+    COMPOSE_FILE="$ENXAME_BUILD_COMPOSE_FILE" ./spur dev sh games/enxame/compare/inside.sh build "$@"
+  else
+    ./spur dev sh games/enxame/compare/inside.sh build "$@"
+  fi
+}
+
+insideRun() {
+  if [ -n "${ENXAME_RUN_COMPOSE_FILE:-}" ]; then
+    COMPOSE_FILE="$ENXAME_RUN_COMPOSE_FILE" ./spur dev env ENXAME_REPETITIONS="${ENXAME_REPETITIONS:-10}" ENXAME_STEPS="${ENXAME_STEPS:-}" ENXAME_THREADS="${ENXAME_THREADS:-}" sh games/enxame/compare/inside.sh "$@"
+  else
+    ./spur dev env ENXAME_REPETITIONS="${ENXAME_REPETITIONS:-10}" ENXAME_STEPS="${ENXAME_STEPS:-}" ENXAME_THREADS="${ENXAME_THREADS:-}" sh games/enxame/compare/inside.sh "$@"
+  fi
+}
+
+if [ "$mode" = compare ]; then
+  insideBuild "$work/a" "$work/b"
+  insideRun compare "$work/a" "$work/b" "$commitA" "$commitB" "$results"
 elif [ "$mode" = single ]; then
-  ./spur dev env ENXAME_REPETITIONS="${ENXAME_REPETITIONS:-10}" ENXAME_STEPS="${ENXAME_STEPS:-}" sh games/enxame/compare/inside.sh single "$work/a" "$commitA" "$2" "$results"
+  insideBuild "$work/a"
+  insideRun single "$work/a" "$commitA" "$2" "$results"
 else
-  ./spur dev env ENXAME_REPETITIONS="${ENXAME_REPETITIONS:-10}" ENXAME_STEPS="${ENXAME_STEPS:-}" sh games/enxame/compare/inside.sh overhead "$work/a" "$commitA" "$results"
+  insideBuild "$work/a"
+  insideRun overhead "$work/a" "$commitA" "$results"
 fi
 
 echo "results: $results"
