@@ -179,6 +179,8 @@ TEST_CASE("turning timing off empties the record") {
   CHECK_INVARIANTS(fixture.world);
 }
 
+// The web build has no threads: its pool takes only a threadCount of 1, so these cases run on native only.
+#if !defined(__EMSCRIPTEN__)
 namespace {
   void sumBlocks(oly::app::Query<const A> query) {
     query.eachBlockParallel([](oly::app::BlockContext<oly::app::NoOutput>&, std::span<const A> values) {
@@ -288,3 +290,5 @@ TEST_CASE("timing off: there are no block records") {
 
   CHECK(fixture.engine.blockTimings(parallel).empty());
 }
+
+#endif

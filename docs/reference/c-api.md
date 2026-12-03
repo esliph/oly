@@ -221,10 +221,10 @@ Ends the innermost open iteration. Any other order is a contract violation.
 ### `olyEngineCreate`
 
 ```c
-OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds);
+OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds, uint32_t threadCount);
 ```
 
-Creates an engine with its own world. `fixedHz`, `maxStepsPerFrame` and `maxEventRounds` must be positive. The call declares the schema with `oly::app::declareSchema`, so the index of an event in the schema is its event type, the id of an action is what `olyResolveAction` returns and the index of a state is its index in its machine, which `olyResolveState` returns. It then installs the game's plugins. The caller owns the engine and ends it with `olyEngineDestroy`.
+Creates an engine with its own world. `fixedHz`, `maxStepsPerFrame` and `maxEventRounds` must be positive. `threadCount` is the number of threads that run the systems of a phase side by side (`EngineConfig::threadCount`): 1 runs everything on the calling thread, and 0 is the machine's cores on `native`. A `web` build without threads accepts only 0 and 1, and 0 means 1 there. The result never depends on it. The call declares the schema with `oly::app::declareSchema`, so the index of an event in the schema is its event type, the id of an action is what `olyResolveAction` returns and the index of a state is its index in its machine, which `olyResolveState` returns. It then installs the game's plugins. The caller owns the engine and ends it with `olyEngineDestroy`.
 
 ### `olyEngineDestroy`
 

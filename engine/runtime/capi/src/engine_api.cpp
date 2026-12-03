@@ -159,8 +159,8 @@ namespace oly::capi {
 }
 
 extern "C" {
-OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds) {
-  OlyEngine* engine = new OlyEngine(oly::app::EngineConfig{fixedHz, maxStepsPerFrame, maxEventRounds});
+OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds, uint32_t threadCount) {
+  OlyEngine* engine = new OlyEngine(oly::app::EngineConfig{fixedHz, maxStepsPerFrame, maxEventRounds, threadCount});
   engine->world.world.insertResource(oly::capi::ScriptHost{engine});
 
   oly::app::setUpGame(engine->engine);

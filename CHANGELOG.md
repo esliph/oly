@@ -5,6 +5,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 ## Unreleased
 
 ### Breaking
+- `olyEngineCreate(fixedHz, maxStepsPerFrame, maxEventRounds)` takes a fourth argument, `uint32_t threadCount`: pass 1 for the behavior of before (0 is the machine's cores on `native`; a `web` build without threads treats 0 as 1). The TypeScript client passes 1 and `Module._olyEngineCreate` declares the fourth parameter ([C API](docs/reference/c-api.md#olyenginecreate)).
 - `detail::HasChildren` of `essentials2d` and `essentials3d` is `oly::essentials2d::HasChildren` and `oly::essentials3d::HasChildren`, a tag of the plugin's `.oly`; and destroying a parent destroys its children in ascending entity index, not in the order they were added, so the slots they free come back in another order ([Transforms](docs/reference/cpp/transforms.md)).
 - A TypeScript write of an enum field (a `World` value or a view `set`) that is not an integer in `[0, valueNames.length)` raises `ContractError`; before, it was stored, or wrapped in the storage width ([Schema in TypeScript](docs/reference/typescript/schema.md)).
 

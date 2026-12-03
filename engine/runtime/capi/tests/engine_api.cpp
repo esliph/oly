@@ -70,11 +70,12 @@ namespace {
   }
 
   struct EngineFixture {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16);
+    OlyEngine* engine;
     double now = 0.0;
     bool primed = false;
 
-    EngineFixture() {
+    explicit EngineFixture(uint32_t threadCount = 1)
+      : engine(olyEngineCreate(60.0, 5, 16, threadCount)) {
       g_order.clear();
       g_invocations.clear();
       g_kinds.clear();
@@ -786,3 +787,37 @@ TEST_CASE("a refused restore names the cause") {
   CHECK(std::string(olyEngineLoadRefusal(fixture.engine)).find("magic") != std::string::npos);
   CHECK(fixture.invariantsHold());
 }
+
+// The web build has no threads: its pool takes only a threadCount of 1.
+#if !defined(__EMSCRIPTEN__)
+TEST_CASE("an engine created with 4 threads runs 10 frames like one created with 1") {
+  std::vector<std::string> orders;
+  std::vector<size_t> invocationCounts;
+
+  for (const uint32_t threadCount : {1u, 4u}) {
+    EngineFixture fixture(threadCount);
+    const uint32_t first = olyEngineAddScriptSystem(fixture.engine, 1, "s1");
+    const uint32_t native = olyEngineAddNativeSystem(fixture.engine, 1, "capiTestNative");
+    olyEngineOrderSystems(fixture.engine, first, native);
+
+    for (int frame = 0; frame < 10; ++frame) {
+      fixture.next();
+    }
+
+    std::string order;
+
+    for (const std::string& entry : g_order) {
+      order += entry;
+    }
+
+    orders.push_back(order);
+    invocationCounts.push_back(g_invocations.size());
+    CHECK(fixture.invariantsHold());
+  }
+
+  CHECK(!orders[0].empty());
+  CHECK(orders[0] == orders[1]);
+  CHECK(invocationCounts[0] == invocationCounts[1]);
+}
+
+#endif

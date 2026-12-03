@@ -51,7 +51,7 @@ export interface OlyModule {
   _olyQueryEnd(world: number, iteration: number): void;
   _olyWorldCheckInvariants(world: number, message: number, capacity: number): number;
 
-  _olyEngineCreate(fixedHz: number, maxStepsPerFrame: number, maxEventRounds: number): number;
+  _olyEngineCreate(fixedHz: number, maxStepsPerFrame: number, maxEventRounds: number, threadCount: number): number;
   _olyEngineDestroy(engine: number): void;
   _olyEngineWorld(engine: number): number;
   _olyWebHostInstallScriptInvoker(engine: number): void;

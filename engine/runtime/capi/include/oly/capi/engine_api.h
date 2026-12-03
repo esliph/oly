@@ -53,7 +53,7 @@ typedef void (*OlyScriptInvoker)(void* userData, OlyEngine* engine, uint32_t kin
 // fixedHz, maxStepsPerFrame and maxEventRounds must be positive (OLY_ASSERT). Declares the schema with
 // oly::app::declareSchema: the event's index in the schema is its event type, its action ids come from olyResolveAction and
 // its machines from olyResolveMachine.
-OLY_API OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds);
+OLY_API OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds, uint32_t threadCount);
 OLY_API void olyEngineDestroy(OlyEngine* engine);
 // Owned by the engine: valid until olyEngineDestroy and never passed to olyWorldDestroy.
 OLY_API OlyWorld* olyEngineWorld(OlyEngine* engine);
