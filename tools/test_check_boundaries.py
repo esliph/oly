@@ -336,6 +336,72 @@ class CheckBoundariesTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(output, "")
 
+    def test_imgui_stdlib_in_engine_fails(self):
+        self.write("engine/runtime/app/src/x.cpp", "#include <misc/cpp/imgui_stdlib.h>\n")
+
+        code, output = self.run_check([])
+
+        self.assertEqual(code, 1)
+        self.assertIn("engine/runtime/app/src/x.cpp:1: Dear ImGui is allowed only in plugins", output)
+
+    def test_imconfig_in_engine_fails(self):
+        self.write("engine/runtime/app/src/x.cpp", "#include <imconfig.h>\n")
+
+        code, output = self.run_check([])
+
+        self.assertEqual(code, 1)
+        self.assertIn("engine/runtime/app/src/x.cpp:1: Dear ImGui is allowed only in plugins", output)
+
+    def test_relative_imgui_in_engine_fails(self):
+        self.write("engine/runtime/app/src/x.cpp", '#include "../imgui.h"\n#include "../../backends/imgui_impl_sdl3.h"\n')
+
+        code, output = self.run_check([])
+
+        self.assertEqual(code, 1)
+        self.assertIn("engine/runtime/app/src/x.cpp:1: Dear ImGui is allowed only in plugins", output)
+        self.assertIn("engine/runtime/app/src/x.cpp:2: Dear ImGui is allowed only in plugins", output)
+
+    def test_oly_header_named_like_imgui_in_engine_passes(self):
+        self.write("engine/runtime/app/src/x.cpp", '#include "oly/ui/imgui_like.hpp"\n')
+
+        code, output = self.run_check([])
+
+        self.assertEqual(code, 0)
+        self.assertEqual(output, "")
+
+    def test_imgui_link_in_engine_cmake_fails(self):
+        self.write("engine/environments/native/host/CMakeLists.txt", "target_link_libraries(oly_native_host PRIVATE oly_imgui)\n")
+        self.write("engine/cmake/host.cmake", "# links the host\ntarget_link_libraries(oly_host\n  PUBLIC\n    imgui::imgui)\n")
+
+        code, output = self.run_check([])
+
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            output,
+            "engine/cmake/host.cmake:4: Dear ImGui is allowed only in plugins\n"
+            "engine/environments/native/host/CMakeLists.txt:1: Dear ImGui is allowed only in plugins\n",
+        )
+
+    def test_imgui_mentioned_outside_a_link_in_engine_cmake_passes(self):
+        self.write("engine/environments/native/host/CMakeLists.txt", "# no oly_imgui here\ntarget_link_libraries(oly_native_host PRIVATE oly_not_imgui)\nset(DOCS imgui)\n")
+
+        code, output = self.run_check([])
+
+        self.assertEqual(code, 0)
+        self.assertEqual(output, "")
+
+    def test_imgui_includes_and_link_in_plugin_pass(self):
+        self.write(
+            "plugins/inspector_imgui/native/src/x.cpp",
+            '#include <misc/cpp/imgui_stdlib.h>\n#include <imconfig.h>\n#include "../imgui.h"\n#include "../../backends/imgui_impl_sdl3.h"\n',
+        )
+        self.write("plugins/inspector_imgui/native/CMakeLists.txt", "target_link_libraries(oly_inspector_imgui PRIVATE oly_imgui imgui::imgui)\n")
+
+        code, output = self.run_check([], plugins=[("inspector_imgui", "plugins/inspector_imgui/native", [])])
+
+        self.assertEqual(code, 0)
+        self.assertEqual(output, "")
+
     def test_engine_test_game_outside_engine_fails(self):
         self.write("games/g/CMakeLists.txt", "oly_add_engine_test_game(g_game ENVIRONMENT web)\n")
         self.write("engine/testing/CMakeLists.txt", "oly_add_engine_test_game(fixture_game ENVIRONMENT web)\n")

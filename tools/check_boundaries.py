@@ -34,7 +34,12 @@ EMSCRIPTEN_ALLOWED_PREFIX = "engine/environments/web/"
 # OLY_API is the core's only Emscripten-aware line (EMSCRIPTEN_KEEPALIVE on WASM).
 OLY_API_HEADER = "engine/runtime/capi/include/oly/capi/c_api.h"
 
-IMGUI_INCLUDE_PATTERN = re.compile(r"^\s*#\s*include\s*[<\"](?:backends/)?imgui[^\">]*[\">]")
+# Any directory prefix, since a vendored copy is reachable as "../imgui.h"; an Oly header is never Dear ImGui, whatever its name.
+IMGUI_INCLUDE_PATTERN = re.compile(r"^\s*#\s*include\s*[<\"](?!oly/)(?:[^\">]*/)?(?:imgui[^/\">]*|imconfig\.h)[\">]")
+CMAKE_EXTENSION = ".cmake"
+LINK_COMMAND_PATTERN = re.compile(r"\btarget_link_libraries\s*\(([^)]*)", re.IGNORECASE)
+IMGUI_TARGET_PATTERN = re.compile(r"(?<![A-Za-z0-9_])(?:oly_)?imgui")
+CMAKE_COMMENT_PATTERN = re.compile(r"#[^\n]*")
 
 TS_IMPORT_PATTERN = re.compile(r"""(?:\bfrom\s+|\bimport\s*\(?\s*)["'](\.{1,2}/[^"']*|@oly/[^"']*)["']""")
 
@@ -160,6 +165,23 @@ def check_engine_plugin(path, relative_path):
         for line_number, line in enumerate(handle, start=1):
             if ENGINE_PLUGIN_PATTERN.search(line):
                 violations.append(f"{relative_path}:{line_number}: oly_add_engine_plugin is only for plugins/ and engine/")
+
+    return violations
+
+
+def check_engine_imgui_link(path, relative_path):
+    violations = []
+
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        text = CMAKE_COMMENT_PATTERN.sub("", handle.read())
+
+    # The arguments of one target_link_libraries often span several lines; each line naming Dear ImGui is reported.
+    for command in LINK_COMMAND_PATTERN.finditer(text):
+        first_line_number = text.count("\n", 0, command.start(1)) + 1
+
+        for offset, line in enumerate(command.group(1).split("\n")):
+            if IMGUI_TARGET_PATTERN.search(line):
+                violations.append(f"{relative_path}:{first_line_number + offset}: Dear ImGui is allowed only in plugins")
 
     return violations
 
@@ -296,6 +318,8 @@ def check(root, manifest):
 
             if not relative_path.startswith(PLUGINS_PREFIX):
                 violations.extend(check_engine_plugin(path, relative_path))
+        elif relative_path.startswith(ENGINE_PREFIX) and (os.path.basename(path) == "CMakeLists.txt" or path.endswith(CMAKE_EXTENSION)):
+            violations.extend(check_engine_imgui_link(path, relative_path))
 
         if game_names is not None and relative_path.startswith(PLUGINS_PREFIX):
             violations.extend(check_game_names(path, relative_path, game_names))
