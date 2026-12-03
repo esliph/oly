@@ -7,12 +7,11 @@
 
 namespace oly::inspector_imgui {
   namespace {
-    struct FrontendHandle {
-      detail::Frontend* frontend;
-    };
-
     void drawOverlay(ecs::World& world, const app::StepInfo& step) {
-      world.resource<FrontendHandle>().frontend->draw(step);
+      detail::Frontend* frontend = world.resource<detail::FrontendHandle>().frontend;
+      if (frontend != nullptr) {
+        frontend->draw(step);
+      }
     }
   }
 
@@ -28,7 +27,13 @@ namespace oly::inspector_imgui {
     }
 
     frontend_ = std::make_unique<detail::Frontend>(engine, *surface, engine.plugin<inspector::Plugin>());
-    engine.world().insertResource(FrontendHandle{frontend_.get()});
+    detail::FrontendHandle* handle = engine.world().tryResource<detail::FrontendHandle>();
+    if (handle != nullptr) {
+      handle->frontend = frontend_.get();
+    } else {
+      engine.world().insertResource(detail::FrontendHandle{frontend_.get()});
+    }
+
     engine.addPhase<Overlay>(app::Frame{}).after<app::Render>();
     engine.addSystem<&drawOverlay>(Overlay{}, "inspector_imgui.drawOverlay");
   }

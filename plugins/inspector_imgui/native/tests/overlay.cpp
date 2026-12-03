@@ -1,10 +1,15 @@
 #include <SDL3/SDL.h>
 #include <doctest/doctest.h>
+#include <imgui.h>
+#include <imgui_internal.h>
 
 #include <cstddef>
 #include <cstring>
 #include <filesystem>
 #include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
 
 #include "oly/app/engine.hpp"
 #include "oly/app/system_parameters.hpp"
@@ -20,6 +25,11 @@
 #include "oly/native_host/window.hpp"
 
 using oly::app::Engine;
+using oly::core::DescriptorKind;
+using oly::core::FieldDescriptor;
+using oly::core::FieldType;
+using oly::core::NoStableId;
+using oly::core::stableIdOf;
 using oly::input::ButtonAction;
 using oly::input::MouseButton;
 using oly::native_host::run;
@@ -44,6 +54,10 @@ namespace tests {
     Mood mood;
     oly::ecs::Entity owner;
   };
+
+  struct Marker {
+    int value;
+  };
 }
 
 namespace oly::core {
@@ -66,6 +80,29 @@ namespace {
   constexpr float InsidePanelY = 20.0f;
   constexpr float BesidePanelX = 550.0f;
   constexpr float BesidePanelY = 350.0f;
+  // Two pixels right of the 420-pixel panel: ImGui grabs its resize border there.
+  constexpr float ResizeBorderX = 422.0f;
+  constexpr float ResizeBorderY = 150.0f;
+
+  constexpr std::string_view MoodValues[] = {"calm", "angry"};
+  constexpr FieldDescriptor GaugeFields[] = {
+    {"f32", FieldType::F32, offsetof(tests::Gauges, f32), 0, NoStableId},
+    {"f64", FieldType::F64, offsetof(tests::Gauges, f64), 0, NoStableId},
+    {"i8", FieldType::I8, offsetof(tests::Gauges, i8), 0, NoStableId},
+    {"u8", FieldType::U8, offsetof(tests::Gauges, u8), 0, NoStableId},
+    {"i16", FieldType::I16, offsetof(tests::Gauges, i16), 0, NoStableId},
+    {"u16", FieldType::U16, offsetof(tests::Gauges, u16), 0, NoStableId},
+    {"i32", FieldType::I32, offsetof(tests::Gauges, i32), 0, NoStableId},
+    {"u32", FieldType::U32, offsetof(tests::Gauges, u32), 0, NoStableId},
+    {"i64", FieldType::I64, offsetof(tests::Gauges, i64), 0, NoStableId},
+    {"u64", FieldType::U64, offsetof(tests::Gauges, u64), 0, NoStableId},
+    {"mood", FieldType::Enum, offsetof(tests::Gauges, mood), 0, stableIdOf("tests::Mood")},
+    {"owner", FieldType::Entity, offsetof(tests::Gauges, owner), 0, NoStableId},
+  };
+  constexpr oly::core::TypeDescriptor GaugeTable[] = {
+    {"tests::Mood", stableIdOf("tests::Mood"), DescriptorKind::Enum, sizeof(tests::Mood), alignof(tests::Mood), false, {}, MoodValues},
+    {"tests::Gauges", stableIdOf("tests::Gauges"), DescriptorKind::Resource, sizeof(tests::Gauges), alignof(tests::Gauges), true, GaugeFields, {}},
+  };
 
   struct Pixels {
     SDL_Color insidePanel{};
@@ -96,6 +133,38 @@ namespace {
     pixels->insidePanel = read(20, 20);
     pixels->belowPanel = read(20, 350);
     SDL_SetRenderLogicalPresentation(renderer, width, height, mode);
+  }
+
+  // The text the panel drew in the last frame, read through ImGui's log, which also draws the items a scroll hides.
+  struct PanelText {
+    std::string lastFrame;
+  };
+
+  void startPanelLog(ImGuiContext*, ImGuiContextHook*) {
+    ImGui::LogToBuffer(0);
+  }
+
+  void keepPanelLog(ImGuiContext* context, ImGuiContextHook* hook) {
+    static_cast<PanelText*>(hook->UserData)->lastFrame = context->LogBuffer.c_str();
+    ImGui::LogFinish();
+  }
+
+  ImGuiID panelWindowId() {
+    return ImGui::FindWindowByName("Inspector")->ID;
+  }
+
+  ImGuiID scopedId(ImGuiID scope, const std::string& label) {
+    return ImGui::GetIDWithSeed(label.c_str(), nullptr, scope);
+  }
+
+  ImGuiID scopedId(ImGuiID scope, int index) {
+    return ImGui::GetIDWithSeed(index, scope);
+  }
+
+  // Presses the widget in the next frame, as Enter on it would; a text field takes the keyboard.
+  void activate(ImGuiID id) {
+    ImGui::ActivateItemByID(id);
+    ImGui::GetCurrentContext()->NavNextActivateFlags = ImGuiActivateFlags_PreferInput;
   }
 
   struct Session {
@@ -135,6 +204,52 @@ namespace {
       }
 
       return event;
+    }
+
+    SDL_Event keyEvent(SDL_EventType type, SDL_Keycode key, SDL_Scancode scancode) {
+      SDL_Event event{};
+      event.type = type;
+      event.key.windowID = SDL_GetWindowID(window.window());
+      event.key.key = key;
+      event.key.scancode = scancode;
+      event.key.down = type == SDL_EVENT_KEY_DOWN;
+
+      return event;
+    }
+
+    SDL_Event windowEvent(SDL_EventType type) {
+      SDL_Event event{};
+      event.type = type;
+      event.window.windowID = SDL_GetWindowID(window.window());
+
+      return event;
+    }
+
+    void type(const char* text) {
+      SDL_Event event{};
+      event.type = SDL_EVENT_TEXT_INPUT;
+      event.text.windowID = SDL_GetWindowID(window.window());
+      event.text.text = text;
+      surface.offer(event);
+    }
+
+    void pressEnter() {
+      surface.offer(keyEvent(SDL_EVENT_KEY_DOWN, SDLK_RETURN, SDL_SCANCODE_RETURN));
+      frames(1);
+      surface.offer(keyEvent(SDL_EVENT_KEY_UP, SDLK_RETURN, SDL_SCANCODE_RETURN));
+    }
+
+    void recordText(PanelText& text) {
+      ImGuiContextHook start;
+      start.Type = ImGuiContextHookType_NewFramePost;
+      start.Callback = &startPanelLog;
+      ImGui::AddContextHook(ImGui::GetCurrentContext(), &start);
+
+      ImGuiContextHook keep;
+      keep.Type = ImGuiContextHookType_EndFramePre;
+      keep.Callback = &keepPanelLog;
+      keep.UserData = &text;
+      ImGui::AddContextHook(ImGui::GetCurrentContext(), &keep);
     }
 
     void push(SDL_EventType type, float x, float y) {
@@ -225,9 +340,11 @@ TEST_CASE("the game's logical presentation survives the overlay") {
 }
 
 TEST_CASE("no imgui.ini is written") {
-  Session session;
+  std::filesystem::remove("imgui.ini");
+  std::optional<Session> session(std::in_place);
+  session->frames(3);
 
-  session.frames(3);
+  session.reset();
 
   CHECK_FALSE(std::filesystem::exists("imgui.ini"));
 }
@@ -263,37 +380,143 @@ TEST_CASE("destroying the Engine removes the filter") {
   CHECK_FALSE(session.surface.offer(event));
 }
 
-TEST_CASE("a resource with a field of every type is drawn without a write") {
-  using oly::core::DescriptorKind;
-  using oly::core::FieldDescriptor;
-  using oly::core::FieldType;
-  using oly::core::NoStableId;
-  using oly::core::stableIdOf;
-  static constexpr std::string_view moodValues[] = {"calm", "angry"};
-  static constexpr FieldDescriptor gaugeFields[] = {
-    {"f32", FieldType::F32, offsetof(tests::Gauges, f32), 0, NoStableId},
-    {"f64", FieldType::F64, offsetof(tests::Gauges, f64), 0, NoStableId},
-    {"i8", FieldType::I8, offsetof(tests::Gauges, i8), 0, NoStableId},
-    {"u8", FieldType::U8, offsetof(tests::Gauges, u8), 0, NoStableId},
-    {"i16", FieldType::I16, offsetof(tests::Gauges, i16), 0, NoStableId},
-    {"u16", FieldType::U16, offsetof(tests::Gauges, u16), 0, NoStableId},
-    {"i32", FieldType::I32, offsetof(tests::Gauges, i32), 0, NoStableId},
-    {"u32", FieldType::U32, offsetof(tests::Gauges, u32), 0, NoStableId},
-    {"i64", FieldType::I64, offsetof(tests::Gauges, i64), 0, NoStableId},
-    {"u64", FieldType::U64, offsetof(tests::Gauges, u64), 0, NoStableId},
-    {"mood", FieldType::Enum, offsetof(tests::Gauges, mood), 0, stableIdOf("tests::Mood")},
-    {"owner", FieldType::Entity, offsetof(tests::Gauges, owner), 0, NoStableId},
-  };
-  static constexpr oly::core::TypeDescriptor table[] = {
-    {"tests::Mood", stableIdOf("tests::Mood"), DescriptorKind::Enum, sizeof(tests::Mood), alignof(tests::Mood), false, {}, moodValues},
-    {"tests::Gauges", stableIdOf("tests::Gauges"), DescriptorKind::Resource, sizeof(tests::Gauges), alignof(tests::Gauges), true, gaugeFields, {}},
-  };
+TEST_CASE("a second Engine on the same World draws the panel and takes its clicks") {
   Session session;
-  session.engine().declareReflection(table);
+  session.frames(3);
+  session.holder.reset();
+
+  session.holder.emplace(session.world);
+  session.engine().installPlugin<oly::inspector::Plugin>();
+  session.engine().installPlugin<oly::inspector_imgui::Plugin>();
+  session.frames(3);
+
+  SDL_Event event = session.mouseEvent(SDL_EVENT_MOUSE_MOTION, InsidePanelX, InsidePanelY);
+  CHECK(session.surface.offer(event));
+}
+
+TEST_CASE("the panel leaves the SDL mouse hints and the cursor as the game set them") {
+  REQUIRE(SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "0"));
+  REQUIRE(SDL_SetHint(SDL_HINT_MOUSE_AUTO_CAPTURE, "1"));
+
+  Session session;
+  REQUIRE(SDL_HideCursor());
+  session.frames(3);
+
+  CHECK(std::string_view(SDL_GetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH)) == "0");
+  CHECK(std::string_view(SDL_GetHint(SDL_HINT_MOUSE_AUTO_CAPTURE)) == "1");
+  CHECK_FALSE(SDL_CursorVisible());
+}
+
+TEST_CASE("a resource with a field of every type is drawn without a write") {
+  Session session;
+  session.engine().declareReflection(GaugeTable);
   const tests::Gauges before{1.5f, 2.5, -3, 4, -5, 6, -7, 8, -9, 10, tests::Mood::angry, {1, 2}};
   tests::Gauges& gauges = session.world.insertResource(tests::Gauges(before));
 
   session.frames(4);
 
   CHECK(std::memcmp(&gauges, &before, sizeof(before)) == 0);
+}
+
+TEST_CASE("losing the focus during a press on the panel lets the next motion reach the game") {
+  Session session;
+  session.frames(3);
+  REQUIRE(session.surface.offer(session.mouseEvent(SDL_EVENT_MOUSE_BUTTON_DOWN, InsidePanelX, InsidePanelY)));
+
+  session.surface.offer(session.windowEvent(SDL_EVENT_WINDOW_FOCUS_LOST));
+
+  CHECK_FALSE(session.surface.offer(session.mouseEvent(SDL_EVENT_MOUSE_MOTION, BesidePanelX, BesidePanelY)));
+}
+
+TEST_CASE("a press on the resize border just outside the panel does not reach the action map") {
+  Session session;
+  session.frames(3);
+
+  session.click(ResizeBorderX, ResizeBorderY);
+  session.frames(2);
+
+  CHECK_FALSE(session.held());
+}
+
+TEST_CASE("an entity typed in the field that is not alive is reported next to it") {
+  Session session;
+  PanelText text;
+  session.recordText(text);
+  session.frames(3);
+
+  activate(scopedId(panelWindowId(), "entity"));
+  session.frames(1);
+  session.type("7:3");
+  session.frames(1);
+  session.pressEnter();
+  session.frames(1);
+
+  CHECK(text.lastFrame.find("not alive") != std::string::npos);
+}
+
+TEST_CASE("a page past the rows left after entities die starts again at the first row") {
+  Session session;
+  PanelText text;
+  session.recordText(text);
+  std::vector<oly::ecs::Entity> markers;
+
+  for (int index = 0; index < 120; ++index) {
+    markers.push_back(session.world.spawn(tests::Marker{index}));
+  }
+
+  session.frames(3);
+  const oly::inspector::Listing listing = session.engine().plugin<oly::inspector::Plugin>().list();
+
+  int markerArchetype = 0;
+  while (listing.archetypes[static_cast<size_t>(markerArchetype)].rowCount != 120) {
+    ++markerArchetype;
+  }
+
+  const std::string markerLabel = std::string(listing.archetypes[static_cast<size_t>(markerArchetype)].components.front()) + "  (120)";
+  const ImGuiID window = panelWindowId();
+  activate(scopedId(scopedId(scopedId(window, "Archetypes"), markerArchetype), markerLabel));
+  session.frames(2);
+  activate(scopedId(window, ">"));
+  session.frames(2);
+  activate(scopedId(window, ">"));
+  session.frames(2);
+
+  for (size_t index = 0; index < 80; ++index) {
+    session.world.destroy(markers[index]);
+  }
+
+  activate(scopedId(window, "Refresh"));
+  session.frames(2);
+
+  CHECK(text.lastFrame.find("rows 0..40 of 40") != std::string::npos);
+}
+
+TEST_CASE("a key press reaches the game unless a field of the panel has the keyboard") {
+  Session session;
+  session.frames(3);
+  const SDL_Event press = session.keyEvent(SDL_EVENT_KEY_DOWN, SDLK_W, SDL_SCANCODE_W);
+  const bool takenWithoutField = session.surface.offer(press);
+  session.surface.offer(session.keyEvent(SDL_EVENT_KEY_UP, SDLK_W, SDL_SCANCODE_W));
+  activate(scopedId(panelWindowId(), "entity"));
+  session.frames(2);
+
+  const bool takenByField = session.surface.offer(press);
+
+  CHECK_FALSE(takenWithoutField);
+  CHECK(takenByField);
+}
+
+TEST_CASE("a press beside the panel does not reach the action map while a popup of the panel is open") {
+  Session session;
+  session.engine().declareReflection(GaugeTable);
+  session.world.insertResource(tests::Gauges{});
+  session.frames(3);
+  const ImGuiID gauges = scopedId(scopedId(panelWindowId(), "Resources"), "tests::Gauges");
+  activate(scopedId(scopedId(gauges, "tests::Gauges.mood"), "mood"));
+  session.frames(2);
+
+  session.click(BesidePanelX, BesidePanelY);
+  session.frames(2);
+
+  CHECK_FALSE(session.held());
 }

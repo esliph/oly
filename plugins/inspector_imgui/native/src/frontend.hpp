@@ -52,16 +52,6 @@ namespace oly::inspector_imgui::detail {
     TextEdit edit_;
     Failure failure_{{}, inspector::WriteError::None};
 
-    bool insidePanel(float x, float y) const;
-    bool archetypeSelected() const;
-    void rebuild();
-    void drawPanel(const app::StepInfo& step);
-    void drawControls();
-    void drawArchetypes();
-    void drawEntities();
-    void drawRows(const std::vector<inspector::FieldRow>& rows, bool resource);
-    void select(ecs::Entity entity);
-
    public:
     Frontend(app::Engine& engine, native_host::Surface& surface, inspector::Plugin& inspector);
     ~Frontend();
@@ -72,5 +62,22 @@ namespace oly::inspector_imgui::detail {
     // keyboard. A release is offered here too, but Surface never withholds one.
     bool consume(const SDL_Event& event);
     void draw(const app::StepInfo& step);
+
+   private:
+    bool insidePanel(float x, float y) const;
+    bool archetypeSelected() const;
+    void rebuild();
+    void drawPanel(const app::StepInfo& step);
+    void drawControls();
+    void drawArchetypes();
+    void drawEntities();
+    void drawRows(const std::vector<inspector::FieldRow>& rows, bool resource);
+    void select(ecs::Entity entity);
+  };
+
+  // Lives in the World, which outlives an Engine, so a later Engine on the same World reuses it and a dying Frontend
+  // clears it.
+  struct FrontendHandle {
+    Frontend* frontend;
   };
 }

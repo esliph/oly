@@ -166,14 +166,15 @@ The spec leaves these to the builder (§7) or does not cover them. Each is fixed
 - **The panel.** One ImGui window, "Inspector", opening at window pixel (0, 0) with size 420 × 300 (`ImGuiCond_Once`).
   From top to bottom: a "Pause" checkbox (`Engine::pause`/`resume`) and a "Refresh" button; a "Resources" tree; an
   "Archetypes" list with row counts; a page of 50 entities of the selected archetype and an `index:generation` field;
-  and the selected entity as a tree of its components' rows. The widget comes from the row: `InputScalar` for scalars
-  up to 32 bits and for floats, `InputText` committed on Enter for `u64` and `i64`, a combo over `valueType->enumValues`
-  for an enum, `TreeNode` for `Type`, `Struct` and `Array`, and read-only text for `entity`. A refused write shows its
+  and the selected entity as a tree of its components' rows. The widget comes from the row: `InputText` committed on Enter
+  for every number (as built: `InputScalar` asserts on `EnterReturnsTrue` and clamps, which hides the refused write),
+  a combo over `valueType->enumValues` for an enum, `TreeNode` for `Type`, `Struct` and `Array`, and read-only text for `entity`. A refused write shows its
   `WriteError` next to the field. Drawing happens with the renderer's logical presentation disabled, and the system
   restores the saved width, height and mode afterwards.
 - **What the filter consumes.** `ImGui_ImplSDL3_ProcessEvent` sees every event. A mouse motion or button press is
   consumed when its window position lies inside the panel rectangle of the last drawn frame (the title bar alone when
-  collapsed) or `io.WantCaptureMouse` holds. A key press is consumed when `io.WantCaptureKeyboard` holds. The rectangle
+  collapsed), or a popup is open, or a drag that began on the panel goes on (as built: `io.WantCaptureMouse` stays true
+  one frame after a click and would swallow the next click beside the panel). A key press is consumed when `io.WantCaptureKeyboard` holds. The rectangle
   makes the decision independent of ImGui's one-frame lag on hover.
 - **Refresh.** The listing and the entity page are rebuilt when `step.time` has advanced 0.5 s since the last rebuild,
   after a write, or on "Refresh", and only while the panel is not collapsed. `step.time` stops while paused, and so does

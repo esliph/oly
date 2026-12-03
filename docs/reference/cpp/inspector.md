@@ -3,6 +3,7 @@
 [Reference](../../README.md#reference) · Related: [Plugins in C++](plugins.md), [Schema in C++](schema.md)
 
 The `inspector` plugin lists the archetypes, the entities and the `.oly` resources of a `World`, and reads and writes any reflected field by path, with no code per component. It needs no window.
+
 ## Turn it on
 
 ```cmake
@@ -30,7 +31,7 @@ WriteError write(ecs::Entity entity, std::string_view path, std::string_view tex
 WriteError writeResource(std::string_view path, std::string_view text);
 ```
 
-`list` and `page` each take one `World::image()`, so their cost grows with the number of entities.
+`list` and `page` each take one `World::image()`, so their cost grows with the number of entities. Call them between steps: [`World::image`](world-and-entities.md#worldimage-worldrestore) stops on `OLY_ASSERT` while a query iterates or while a `CommandBuffer` holds an entity it reserved and did not flush.
 
 | Call | Returns |
 |---|---|
@@ -111,11 +112,11 @@ The panel is one window, "Inspector", at the top left of the window in window pi
 
 A field is drawn by its type: a text box for a number, a list of the value names for an enum, and read-only text for an `entity`. Enter commits a number, and `write` checks it, so `256` in a `u8` shows `DoesNotFit` instead of being cut. A refused write shows its `WriteError` next to the field.
 
-A press or a mouse motion over the panel, or while a list of it is open or a drag that started on it goes on, does not reach the action map, and neither does a key press while a field has the keyboard. A release always reaches it, so an action cannot stay held. The listing and the entity page are rebuilt every 0.5 s of game time while the panel is open, after a write and on `Refresh`; paused, the game time stops, so only a write or `Refresh` rebuilds them. The panel draws in the phase `oly::inspector_imgui::Overlay`, after `Render`, with the renderer's logical presentation turned off and then restored. It writes no `imgui.ini`.
+A press or a mouse motion over the panel, or while a list of it is open or a drag that started on it goes on, does not reach the action map, and neither does a key press while a field has the keyboard. A release always reaches it, so an action cannot stay held. The listing and the entity page are rebuilt every 0.5 s of game time while the panel is open, after a write and on `Refresh`; paused, the game time stops, so only a write or `Refresh` rebuilds them. The panel draws in the phase `oly::inspector_imgui::Overlay`, after `Render`, with the renderer's logical presentation turned off and then restored. It writes no `imgui.ini`. It leaves the SDL hints `SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH` and `SDL_HINT_MOUSE_AUTO_CAPTURE` and the cursor as the game set them, so a click that only focuses the window and a hidden cursor behave as they do without the panel. A second `Engine` on the same `World` takes the panel over.
 
 ## What it cannot do
 
 - It shows no state machines, events, scheduled tasks or the action map.
 - It never writes an `entity` field, because a wrong value would point at another entity.
-- It reaches only reflected types, and only on the native host.
+- It reaches only reflected types, and only on the native host. A field whose struct or enum is missing from the reflection table, or an enum wider than 8 bytes, has no row and its path is `UnknownPath`.
 - A write is a write like any other for the change detection of a later phase; the inspector marks nothing.

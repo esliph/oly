@@ -50,7 +50,7 @@ There are two kinds. An *engine plugin* (`oly_add_engine_plugin`) lives in `plug
 Plugins install before the game registers its systems, so registration order cannot order them, and the order of two systems never depends on which plugin installed first. A plugin that must see the game's changes of `Update` declares a phase after it, instead of asking for a place at the end of `Update`.
 
 - `addPhase<P>(FixedStep{})` declares a phase and `.after<Update>()` / `.before<UpdateAfter>()` place it; `phase<P>()` adds constraints to a phase another plugin declares, even before it declares it. The phase applies its `CommandBuffer` once, after its last system.
-- `essentials2d` and `essentials3d` declare `Propagation` (after `Update`, before `UpdateAfter`), and `physics2d` declares `Physics` (after `Update`, before `essentials2d::Propagation`).
+- `essentials2d` and `essentials3d` declare `Propagation` (after `Update`, before `UpdateAfter`), and `physics2d` declares `Physics` (after `Update`, before `essentials2d::Propagation`). `inspector_imgui` declares `Overlay` in the frame, after `Render`, and only when the `World` holds a `native_host::Surface`.
 - Inside a phase, the order comes from `before` / `after` constraints and then from the system name. Two systems that touch one component or resource, one of them writing, and have no constraint between them are refused when registration closes.
 - The C API and the TS client order scripts with `olyEngineOrderSystems`; a script system is exclusive.
 
@@ -122,6 +122,14 @@ There is no target. What the perf review found and left as is: each child pays s
 ## camera2d
 
 `plugins/camera2d/` declares the actions `camera2d::pan` (axis2d), `zoomIn` and `zoomOut` (buttons) and the resource `Camera { x, y, zoom }` of `camera2d.oly`, which `install` inserts at zoom 1 when the `World` has none, so two `Engine`s on one `World` share one. Its system `moveCamera` runs in `app::Update`: `pan` moves the camera by 400 / `zoom` units per second, and `zoomIn` and `zoomOut` change `zoom` by a factor of 1.5 per second, clamped to [0.05, 8]. A game binds the three actions and sets `Camera` directly.
+
+## inspector
+
+`plugins/inspector/` has no `.oly`, no phase and no system: `install` keeps the `Engine` and registers nothing, so a headless run with it is unchanged. Its `Plugin` lists the archetypes, entities and `.oly` resources of a `World` and reads and writes any reflected field by path through `Engine::reflection()` ([Inspector in C++](../../reference/cpp/inspector.md)). It is native only, because the Emscripten libc++ has no `std::from_chars` for floats.
+
+## inspector_imgui
+
+`plugins/inspector_imgui/` draws the panel of `inspector` with Dear ImGui over the `SDL_Renderer` of the native host. With no `native_host::Surface` in the `World` (a headless run) `install` returns at once, so no phase, system or resource changes the order that `enxame.phase_order` freezes. With one, it adds an event filter to the `Surface`, declares the `Overlay` phase after `Render` and registers `inspector_imgui.drawOverlay`. Dear ImGui is a dependency of this plugin alone: the boundaries lint refuses its headers under `engine/` ([The panel](../../reference/cpp/inspector.md#the-panel)).
 
 ## Test plugins
 

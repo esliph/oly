@@ -5,8 +5,11 @@
 #include <backends/imgui_impl_sdlrenderer3.h>
 #include <imgui.h>
 
+#include <algorithm>
 #include <charconv>
 #include <cstdio>
+#include <optional>
+#include <string>
 
 namespace oly::inspector_imgui::detail {
   namespace {
@@ -16,6 +19,20 @@ namespace oly::inspector_imgui::detail {
     constexpr float PanelHeight = 300.0f;
     constexpr float EntityListHeight = 90.0f;
     constexpr ImVec4 ErrorColor{1.0f, 0.4f, 0.4f, 1.0f};
+
+    std::optional<std::string> readHint(const char* name) {
+      const char* value = SDL_GetHint(name);
+
+      return value == nullptr ? std::nullopt : std::optional<std::string>(value);
+    }
+
+    void restoreHint(const char* name, const std::optional<std::string>& value) {
+      if (value.has_value()) {
+        SDL_SetHint(name, value->c_str());
+      } else {
+        SDL_ResetHint(name);
+      }
+    }
 
     bool filterEvent(void* userData, const SDL_Event& event) {
       return static_cast<Frontend*>(userData)->consume(event);
@@ -68,6 +85,11 @@ namespace oly::inspector_imgui::detail {
       return joined.empty() ? "(empty)" : joined;
     }
 
+    // Where a page starts when it holds the last rows, so a page never starts past the rows left.
+    uint32_t lastPageFirst(uint32_t rowCount) {
+      return rowCount == 0 ? 0 : (rowCount - 1) / PageSize * PageSize;
+    }
+
     std::string labelOf(const inspector::FieldRow& row) {
       if (row.kind == inspector::RowKind::Type) {
         return row.path;
@@ -83,13 +105,27 @@ namespace oly::inspector_imgui::detail {
       inspector_(inspector),
       context_(ImGui::CreateContext()) {
     ImGui::SetCurrentContext(context_);
-    ImGui::GetIO().IniFilename = nullptr;
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
+
+    // The SDL3 backend overwrites these two process-wide hints, which would change how the game sees a focus click and a
+    // drag that leaves the window.
+    const std::optional<std::string> clickthrough = readHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH);
+    const std::optional<std::string> autoCapture = readHint(SDL_HINT_MOUSE_AUTO_CAPTURE);
     ImGui_ImplSDL3_InitForSDLRenderer(surface_.window(), surface_.renderer());
+    restoreHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, clickthrough);
+    restoreHint(SDL_HINT_MOUSE_AUTO_CAPTURE, autoCapture);
     ImGui_ImplSDLRenderer3_Init(surface_.renderer());
     filter_ = surface_.addEventFilter(&filterEvent, this);
   }
 
   Frontend::~Frontend() {
+    FrontendHandle* handle = engine_.world().tryResource<FrontendHandle>();
+    if (handle != nullptr && handle->frontend == this) {
+      handle->frontend = nullptr;
+    }
+
     surface_.removeEventFilter(filter_);
     ImGui::SetCurrentContext(context_);
     ImGui_ImplSDLRenderer3_Shutdown();
@@ -122,6 +158,11 @@ namespace oly::inspector_imgui::detail {
         dragging_ = false;
 
         return false;
+      // The release of a press that leaves the window with the focus never comes back here.
+      case SDL_EVENT_WINDOW_FOCUS_LOST:
+        dragging_ = false;
+
+        return false;
       case SDL_EVENT_KEY_DOWN:
         return ImGui::GetIO().WantCaptureKeyboard;
       default:
@@ -151,7 +192,14 @@ namespace oly::inspector_imgui::detail {
   void Frontend::rebuild() {
     listing_ = inspector_.list();
     resourceRows_ = inspector_.resourceRows();
-    page_ = archetypeSelected() ? inspector_.page(static_cast<uint32_t>(selectedArchetype_), pageFirst_, PageSize) : std::vector<ecs::Entity>{};
+
+    page_.clear();
+    if (archetypeSelected()) {
+      const uint32_t archetype = static_cast<uint32_t>(selectedArchetype_);
+      pageFirst_ = std::min(pageFirst_, lastPageFirst(listing_.archetypes[archetype].rowCount));
+      page_ = inspector_.page(archetype, pageFirst_, PageSize);
+    }
+
     componentRows_ = inspector_.componentRows(selected_);
     stale_ = false;
   }
@@ -170,7 +218,10 @@ namespace oly::inspector_imgui::detail {
     collapsed_ = !ImGui::Begin("Inspector");
     const ImVec2 position = ImGui::GetWindowPos();
     const ImVec2 size = ImGui::GetWindowSize();
-    panel_ = {position.x, position.y, position.x + size.x, position.y + size.y};
+    // ImGui takes a press this far outside the window as a grab of its resize border.
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float border = std::max({style.TouchExtraPadding.x, style.TouchExtraPadding.y, style.WindowBorderHoverPadding});
+    panel_ = {position.x - border, position.y - border, position.x + size.x + border, position.y + size.y + border};
 
     if (!collapsed_) {
       if (stale_ || step.time - lastRebuild_ >= RebuildSeconds) {
@@ -266,6 +317,11 @@ namespace oly::inspector_imgui::detail {
     if (ImGui::InputText("entity", entityField_, sizeof(entityField_), ImGuiInputTextFlags_EnterReturnsTrue) && parseEntity(entityField_, typed)) {
       select(typed);
     }
+
+    if (selected_ != ecs::NullEntity && !engine_.world().isAlive(selected_)) {
+      ImGui::SameLine();
+      ImGui::TextColored(ErrorColor, "not alive");
+    }
   }
 
   void Frontend::drawRows(const std::vector<inspector::FieldRow>& rows, bool resource) {
@@ -288,28 +344,31 @@ namespace oly::inspector_imgui::detail {
 
       skipBelow = UINT32_MAX;
       const std::string label = labelOf(row);
-      ImGui::PushID(row.path.c_str());
 
       if (row.kind != inspector::RowKind::Value) {
         const ImGuiTreeNodeFlags flags = row.kind == inspector::RowKind::Type ? ImGuiTreeNodeFlags_DefaultOpen : ImGuiTreeNodeFlags_None;
 
-        if (ImGui::TreeNodeEx(label.c_str(), flags)) {
+        if (ImGui::TreeNodeEx(row.path.c_str(), flags, "%s", label.c_str())) {
           open.push_back(row.depth);
         } else {
           skipBelow = row.depth;
         }
-      } else if (const std::optional<std::string> text = valueWidget(row, label.c_str(), edit_)) {
-        const inspector::WriteError error = resource ? inspector_.writeResource(row.path, *text) : inspector_.write(selected_, row.path, *text);
-        failure_ = {row.path, error};
-        stale_ = true;
+      } else {
+        ImGui::PushID(row.path.c_str());
+        const std::optional<std::string> text = valueWidget(row, label.c_str(), edit_);
+        ImGui::PopID();
+
+        if (text.has_value()) {
+          const inspector::WriteError error = resource ? inspector_.writeResource(row.path, *text) : inspector_.write(selected_, row.path, *text);
+          failure_ = {row.path, error};
+          stale_ = true;
+        }
       }
 
       if (failure_.error != inspector::WriteError::None && failure_.path == row.path) {
         ImGui::SameLine();
         ImGui::TextColored(ErrorColor, "%s", describe(failure_.error));
       }
-
-      ImGui::PopID();
     }
 
     for (size_t index = 0; index < open.size(); ++index) {
