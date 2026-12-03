@@ -108,6 +108,72 @@ std::span<const Entity> entitiesOf(const RowBlock& block) const;
 
 `collectBlocks` empties `blocks`, then cuts each non-empty table into blocks of at most `blockRows` rows, tables in the order the query matched them and rows in order. `eachIn` and `eachBlockIn` run `each` and `eachBlock` on one block; the caller holds the `iterationGuard()` for as long as it uses them. These are the pieces the engine builds a parallel query from: a game calls `eachParallel`, not these.
 
+## Iterate in parallel
+
+Headers: `oly/app/parallel.hpp` for `BlockContext`, `BlockOutputs`, `BlockCommands`, `NoOutput` and `ParallelBlockRows`; the two methods are on the `Query` a system declares, and on no other query.
+
+A parallel loop cuts the rows of the query into **blocks** of at most `ParallelBlockRows` rows (tables in matched order, rows in order) and runs the blocks on the `Engine`'s threads ([Threads](engine-and-systems.md#threads)). The blocks are the same on one thread and on many, and what a block records is joined in block order after the loop, so the result does not depend on `EngineConfig::threadCount`. In a `Render` system, and with `threadCount` 1, the blocks run in order on the calling thread.
+
+### `Query::eachParallel`
+
+```cpp
+template <class Output = NoOutput, class F>
+BlockOutputs<Output> eachParallel(F&& callback);
+```
+
+Calls `callback(BlockContext<Output>&, Ts&...)` or `callback(BlockContext<Output>&, Entity, Ts&...)` once per row. Returns what the blocks passed to `block.output`.
+
+```cpp
+struct Respawn {
+  Position* position;
+};
+
+void wrapAround(oly::app::Query<Position> positions, oly::app::Res<Draws> draws) {
+  oly::app::BlockOutputs<Respawn> respawns = positions.eachParallel<Respawn>([](oly::app::BlockContext<Respawn>& block, Position& position) {
+    if (position.x > 100.0f) {
+      block.output(Respawn{&position});
+
+      return;
+    }
+
+    position.x += 1.0f;
+  });
+
+  respawns.each([&](const Respawn& respawn) {
+    respawn.position->x = static_cast<float>(draws->next++);   // one thread, in block order
+  });
+}
+```
+
+### `Query::eachBlockParallel`
+
+```cpp
+template <class Output = NoOutput, class F>
+BlockOutputs<Output> eachBlockParallel(F&& callback);
+```
+
+Calls `callback(BlockContext<Output>&, std::span<Ts>...)` once per block, with a span per component.
+
+### `BlockContext`
+
+| Member | What it does |
+|---|---|
+| `entities()` | the entities of the block's rows, in row order |
+| `index()` | the block's position in block order, from 0 |
+| `commands()` | a `BlockCommands`: `add`, `remove`, `destroy`, `addById`, `removeById` on entities that exist. There is no `spawn`: reserving an index writes the entity store the other blocks read |
+| `emit(event)` | an event of a type declared in the `Engine` (`OLY_ASSERT` otherwise) |
+| `output(value)` | records a value for `BlockOutputs` (only when `Output` is not `NoOutput`; `Output` must be trivially copyable) |
+
+The commands and events of the blocks are appended to the system's own, in block order, after the commands and events the system recorded before the loop and before those it records after it: the flush sees the order a serial loop would give.
+
+### `BlockOutputs`
+
+`count()` is the number of values; `each(callback)` calls `callback(const Output&)` for every value, the blocks in block order and each block in the order of its `output` calls. It stays valid until the system's next `eachParallel` or `eachBlockParallel`.
+
+### The callback's contract
+
+A callback runs on several threads at once, and the engine cannot see what it touches: a write outside the block is a data race. It writes only the rows of its block, through the references or spans it receives, or through a `Lookup<T>` on an entity of its block; it reads what its system declared. Everything else goes through `block`. An exception from a callback stops the other blocks, reaches the caller of `frame` and leaves the `World` consistent. Every component and event type a callback names is registered before the first `frame` call ([Limits](../limits.md#the-callback-of-a-parallel-query)).
+
 ## Exactly one: `single` and `trySingle`
 
 Many games have one player, one camera or one boss. `single` reads it without a loop.

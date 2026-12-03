@@ -285,6 +285,24 @@ namespace {
     engine.emit(Ping{});
   }
 
+  struct BlockCell {
+    float x = 0;
+  };
+
+  void emitsFromBlock(oly::app::Query<BlockCell> cells) {
+    cells.eachParallel([](oly::app::BlockContext<oly::app::NoOutput>& block, BlockCell&) { block.emit(Ping{}); });
+  }
+
+  void blockEmitUndeclared() {
+    oly::ecs::World world;
+    Engine engine(world);
+
+    world.spawn(BlockCell{});
+    engine.addSystem<&emitsFromBlock>(Update{}, "emitter");
+    engine.frame(0.0);
+    engine.frame(1.0 / 60.0);
+  }
+
   void onUndeclaredEvent() {
     oly::ecs::World world;
     Engine engine(world);
@@ -813,6 +831,7 @@ int main(int argumentCount, char** arguments) {
     {"undeclared_event", undeclaredEvent, {"frame: system \"announcer\" emits event"}},
     {"frame_time_backwards", frameTimeBackwards, {"frame", "time"}},
     {"emit_undeclared_event", emitUndeclaredEvent, {"emit", "not declared"}},
+    {"block_emit_undeclared", blockEmitUndeclared, {"emit", "Ping", "not declared"}},
     {"on_undeclared_event", onUndeclaredEvent, {"on", "not declared"}},
     {"declare_event_twice", declareEventTwice, {"declareEvent", "already declared"}},
     {"on_during_frame", onDuringFrame, {"on", "during frame"}},

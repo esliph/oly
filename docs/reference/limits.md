@@ -30,3 +30,10 @@
 - **`FetchContent` at a real tag is first exercised by games, after publishing.** The tag is created last, so the consumer test fetches the engine from the commit being released (`OLY_ENGINE_SOURCE_DIR`) instead.
 - **`oly` has no help text of its own.** Bare `oly` inside a game lists the tasks through `spur`; the commands are described in [The `oly` command](cli.md).
 - **No visual inspector on `web`.** The inspector is C++ only; a web game reads its world through the TypeScript `World` and `Engine.save`.
+
+## The callback of a parallel query
+
+The callback of `Query::eachParallel` and `eachBlockParallel` ([Iterate in parallel](cpp/queries.md#iterate-in-parallel)) runs on several threads, and the engine has no way to check it:
+
+- **A write outside the block is a data race.** The engine declares and orders the access of whole systems; inside one system, the blocks are yours. Write only the rows of the block through the references and spans the callback receives, or through a `Lookup<T>` on an entity of the block. A write to a resource, a captured variable or a row of another block corrupts the result without a message.
+- **A type the callback names is registered before the first `frame`.** `componentId<T>()` and the event key register on first use into a process-wide table, which two threads cannot fill together. A schema registers its own types; a type outside a schema is named once, for example `oly::ecs::componentId<T>()` in a plugin's `install`, before the loop can run.

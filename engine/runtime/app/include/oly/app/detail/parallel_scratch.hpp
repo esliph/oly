@@ -1,6 +1,19 @@
 #pragma once
 
+#include <cstddef>
+#include <vector>
+
+#include "oly/app/detail/event_queues.hpp"
+#include "oly/ecs/command_buffer.hpp"
+#include "oly/ecs/query.hpp"
+
 namespace oly::app::detail {
   // What one system keeps between its parallel queries so a warm step allocates nothing. The Engine owns one per SystemId.
-  struct ParallelScratch {};
+  // Each block records into its own commands, events and outputs, which the driver appends in block order after the join.
+  struct ParallelScratch {
+    std::vector<ecs::RowBlock> blocks;
+    std::vector<ecs::CommandBuffer> commands; // [block]
+    std::vector<EventStaging> events; // [block]
+    std::vector<std::vector<std::byte>> outputs; // [block]
+  };
 }

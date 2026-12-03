@@ -21,6 +21,8 @@ namespace oly::app::detail {
 
    public:
     void push(EventTypeId type, const void* event, uint32_t size);
+    // Moves the bytes of `source` after this staging's, type by type, and empties it, keeping its capacity.
+    void append(EventStaging& source);
     // Keeps the capacity.
     void clear();
   };

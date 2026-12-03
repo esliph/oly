@@ -298,7 +298,8 @@ namespace oly::app {
     }
 
     systemEvents_.assign(systems_.size(), detail::EventStaging());
-    systemScratch_.assign(systems_.size(), detail::ParallelScratch());
+    systemScratch_.clear();
+    systemScratch_.resize(systems_.size());
     buildSegments(plan);
 
     if (timingEnabled_) {
@@ -369,6 +370,10 @@ namespace oly::app {
 
     for (detail::EventStaging& staging : systemEvents_) {
       staging.clear();
+    }
+
+    for (detail::ParallelScratch& scratch : systemScratch_) {
+      scratch = detail::ParallelScratch();
     }
 
     queues_.clear();

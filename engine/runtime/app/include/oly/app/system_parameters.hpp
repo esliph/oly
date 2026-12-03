@@ -14,6 +14,7 @@
 #include "oly/app/detail/parallel_scratch.hpp"
 #include "oly/app/event.hpp"
 #include "oly/app/machine.hpp"
+#include "oly/app/parallel.hpp"
 #include "oly/app/phase.hpp"
 #include "oly/app/scheduler.hpp"
 #include "oly/app/state.hpp"
@@ -80,6 +81,8 @@ namespace oly::app {
     struct SplitQuery<TypeList<Components...>, TypeList<Filters...>, T, Rest...>
       : std::conditional_t<IsFilter<T>::value, SplitQuery<TypeList<Components...>, TypeList<Filters..., T>, Rest...>, SplitQuery<TypeList<Components..., T>, TypeList<Filters...>, Rest...>> {};
 
+    struct RunContext;
+
     template <class T>
     inline constexpr bool IsTag = std::is_empty_v<std::remove_cv_t<T>>;
   }
@@ -91,10 +94,12 @@ namespace oly::app {
     using Split = detail::SplitQuery<detail::TypeList<>, detail::TypeList<>, Ts...>;
 
     typename Split::EcsQuery* query_;
+    detail::RunContext* context_;
 
    public:
-    explicit Query(typename Split::EcsQuery& query) noexcept
-      : query_(&query) {}
+    explicit Query(typename Split::EcsQuery& query, detail::RunContext* context = nullptr) noexcept
+      : query_(&query),
+        context_(context) {}
 
     size_t matchedCount() const noexcept {
       return query_->matchedCount();
@@ -113,6 +118,14 @@ namespace oly::app {
     auto trySingle() {
       return query_->trySingle();
     }
+
+    // callback(BlockContext<Output>&, Ts&...) or callback(BlockContext<Output>&, ecs::Entity, Ts&...), once per row, with the
+    // blocks of ParallelBlockRows rows spread over the pool. Only valid on a Query parameter of a system.
+    template <class Output = NoOutput, class F>
+    BlockOutputs<Output> eachParallel(F&& callback);
+    // callback(BlockContext<Output>&, std::span<Ts>...), once per block.
+    template <class Output = NoOutput, class F>
+    BlockOutputs<Output> eachBlockParallel(F&& callback);
   };
 
   // Lookup<const Tag> gives has only; a tag cannot be written.
@@ -301,6 +314,40 @@ namespace oly::app {
       std::vector<BlockTiming>* blockTimings;
     };
 
+    template <class Output, class F, class EcsQuery, class... Components>
+    BlockOutputs<Output> eachParallelOf(EcsQuery& query, RunContext& context, F& callback, TypeList<Components...>) {
+      return runBlocks<Output>(query, context.world, context.pool, context.queues, context.commands, context.events, context.scratch, [&](BlockContext<Output>& block, const ecs::RowBlock& rows) {
+        RowAdapter<Output, F, Components...> adapter{callback, block};
+
+        query.eachIn(rows, adapter);
+      });
+    }
+
+    template <class Output, class F, class EcsQuery>
+    BlockOutputs<Output> eachBlockParallelOf(EcsQuery& query, RunContext& context, F& callback) {
+      return runBlocks<Output>(query, context.world, context.pool, context.queues, context.commands, context.events, context.scratch, [&](BlockContext<Output>& block, const ecs::RowBlock& rows) {
+        query.eachBlockIn(rows, [&](auto... spans) { callback(block, spans...); });
+      });
+    }
+  }
+
+  template <class... Ts>
+  template <class Output, class F>
+  BlockOutputs<Output> Query<Ts...>::eachParallel(F&& callback) {
+    OLY_ASSERT(context_ != nullptr, "eachParallel: the Query does not come from a system parameter");
+
+    return detail::eachParallelOf<Output, std::remove_reference_t<F>>(*query_, *context_, callback, typename Split::ComponentList{});
+  }
+
+  template <class... Ts>
+  template <class Output, class F>
+  BlockOutputs<Output> Query<Ts...>::eachBlockParallel(F&& callback) {
+    OLY_ASSERT(context_ != nullptr, "eachBlockParallel: the Query does not come from a system parameter");
+
+    return detail::eachBlockParallelOf<Output, std::remove_reference_t<F>>(*query_, *context_, callback);
+  }
+
+  namespace detail {
     template <class>
     inline constexpr bool AlwaysFalse = false;
 
@@ -339,8 +386,8 @@ namespace oly::app {
       static void* resolve(ResolveContext& context) {
         return queryOf(context.world, typename Split::ComponentList{}, typename Split::FilterList{});
       }
-      static Query<Ts...> fetch(void* slot, RunContext&) {
-        return Query<Ts...>(*static_cast<typename Split::EcsQuery*>(slot));
+      static Query<Ts...> fetch(void* slot, RunContext& context) {
+        return Query<Ts...>(*static_cast<typename Split::EcsQuery*>(slot), &context);
       }
     };
 

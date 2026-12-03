@@ -16,6 +16,19 @@ namespace oly::app::detail {
     std::memcpy(bytes.data() + offset, event, size);
   }
 
+  void EventStaging::append(EventStaging& source) {
+    if (bytes_.size() < source.bytes_.size()) {
+      bytes_.resize(source.bytes_.size());
+    }
+
+    for (EventTypeId type = 0; type < source.bytes_.size(); ++type) {
+      std::vector<std::byte>& bytes = source.bytes_[type];
+
+      bytes_[type].insert(bytes_[type].end(), bytes.begin(), bytes.end());
+      bytes.clear();
+    }
+  }
+
   void EventStaging::clear() {
     for (std::vector<std::byte>& bytes : bytes_) {
       bytes.clear();
