@@ -8,6 +8,7 @@
 #include "oly/app/task_context.hpp"
 #include "oly/core/assert.hpp"
 #include "oly/ecs/resource.hpp"
+#include "phase_job.hpp"
 
 namespace oly::app {
   namespace {
@@ -22,6 +23,7 @@ namespace oly::app {
     : world_(world),
       config_(config),
       fixedDeltaTime_(1.0 / config.fixedHz),
+      pool_(config.threadCount),
       commands_(world.commands()) {
     OLY_ASSERT(config.fixedHz > 0.0, "Engine: fixedHz=%f must be positive", config.fixedHz);
     OLY_ASSERT(config.maxStepsPerFrame > 0, "Engine: maxStepsPerFrame must be positive");
@@ -260,6 +262,7 @@ namespace oly::app {
       detail::GraphSystem system{entry.name, entry.phaseKey, entry.descriptor->key, entry.sets, {}};
 
       entry.descriptor->declare(system.access);
+      entry.runsAlone = system.access.allocates || system.access.exclusive;
 
       input.systems.push_back(std::move(system));
     }
@@ -286,6 +289,17 @@ namespace oly::app {
     framePhases_ = plan.framePhases;
     rebuildPhases_ = plan.rebuildPhases;
     dispatch_ = plan.systemsByPhase;
+
+    systemCommands_.clear();
+    systemCommands_.reserve(systems_.size());
+
+    for (uint32_t system = 0; system < systems_.size(); ++system) {
+      systemCommands_.push_back(world_.commands());
+    }
+
+    systemEvents_.assign(systems_.size(), detail::EventStaging());
+    systemScratch_.assign(systems_.size(), detail::ParallelScratch());
+    buildSegments(plan);
 
     if (timingEnabled_) {
       rebuildTimingSlots();
@@ -348,6 +362,15 @@ namespace oly::app {
   // An exception from a system (e.g. JS unwinding the WASM without destructors) leaves inFrame_ set.
   void Engine::recoverFromInterruptedFrame() {
     commands_ = world_.commands();
+
+    for (ecs::CommandBuffer& commands : systemCommands_) {
+      commands = world_.commands();
+    }
+
+    for (detail::EventStaging& staging : systemEvents_) {
+      staging.clear();
+    }
+
     queues_.clear();
     std::fill(requestedStates_.begin(), requestedStates_.end(), NoStateIndex);
     scheduler_.queue_.recoverFromInterruptedRun();
@@ -492,44 +515,118 @@ namespace oly::app {
     queue.endRun();
   }
 
-  void Engine::runSystem(SystemEntry& entry, const StepInfo& step) {
-    detail::RunContext context{world_, commands_, queues_, step, entry.info};
+  // What the systems of one phase run share, passed to the pool as one pointer.
+  struct Engine::PhaseRun {
+    Engine& engine;
+    uint32_t phase;
+    StepInfo step;
+    bool pausable;
+    bool frameSchedule;
+  };
+
+  void Engine::buildSegments(const detail::SchedulePlan& plan) {
+    runs_ = std::make_unique<detail::PhaseRuns>();
+    runs_->segments.resize(phases_.size());
+
+    for (uint32_t phase = 0; phase < phases_.size(); ++phase) {
+      const std::vector<SystemId>& order = plan.systemsByPhase[phase];
+      uint32_t first = 0;
+
+      while (first < order.size()) {
+        const bool alone = systems_[order[first]].runsAlone;
+        uint32_t end = first + 1;
+
+        while (!alone && end < order.size() && !systems_[order[end]].runsAlone) {
+          ++end;
+        }
+
+        detail::SegmentGraph graph;
+        graph.firstSlot = first;
+        graph.predecessorCount.assign(end - first, 0);
+        graph.successors.resize(end - first);
+
+        for (uint32_t slot = first; slot < end; ++slot) {
+          for (const uint32_t predecessor : plan.predecessorSlots[phase][slot]) {
+            if (predecessor >= first) {
+              ++graph.predecessorCount[slot - first];
+              graph.successors[predecessor - first].push_back(slot - first);
+            }
+          }
+        }
+
+        runs_->segments[phase].emplace_back(first, end - first, alone, std::move(graph));
+        first = end;
+      }
+    }
+  }
+
+  void Engine::runSystem(SystemEntry& entry, const StepInfo& step, bool frameSchedule) {
+    detail::RunContext context{world_, systemCommands_[entry.id], systemEvents_[entry.id], queues_, step, entry.info, frameSchedule ? nullptr : &pool_, systemScratch_[entry.id], nullptr};
     entry.descriptor->run(entry.slots, context);
   }
 
   template <bool Timed>
-  void Engine::runSystems(uint32_t phase) {
-    const bool pausable = phases_[phase].schedule == ScheduleKind::FixedStep;
-    const StepInfo step{time(), static_cast<float>(fixedDeltaTime_), static_cast<float>(interpolation_), pauseRequest_.requested(), &machineStates_};
-    uint32_t slot = Timed ? firstTimingSlot_[phase] : 0;
+  void Engine::runSlot(PhaseRun& run, uint32_t slot, uint32_t) {
+    SystemEntry& entry = systems_[dispatch_[run.phase][slot]];
+    SystemTiming* timing = nullptr;
 
+    if constexpr (Timed) {
+      timing = &systemTimings_[firstTimingSlot_[run.phase] + slot];
+      timing->ran = false;
+      timing->nanoseconds = 0;
+    }
+
+    if (run.pausable && entry.whilePaused != pausedThisStep_) {
+      return;
+    }
+
+    if (!runsIn(entry.conditions)) {
+      return;
+    }
+
+    if constexpr (Timed) {
+      const auto start = std::chrono::steady_clock::now();
+      runSystem(entry, run.step, run.frameSchedule);
+      timing->ran = true;
+      timing->nanoseconds = elapsedNanoseconds(start);
+    } else {
+      runSystem(entry, run.step, run.frameSchedule);
+    }
+  }
+
+  template <bool Timed>
+  void Engine::runSlotOf(void* run, uint32_t slot, uint32_t thread) {
+    PhaseRun& phaseRun = *static_cast<PhaseRun*>(run);
+
+    phaseRun.engine.runSlot<Timed>(phaseRun, slot, thread);
+  }
+
+  // Dispatch order, so the commands, the spawned entities and the events land as one thread would have recorded them.
+  void Engine::appendPhaseOutput(uint32_t phase) {
     for (const SystemId id : dispatch_[phase]) {
-      SystemEntry& entry = systems_[id];
-      SystemTiming* timing = nullptr;
+      commands_.append(systemCommands_[id]);
+      queues_.append(systemEvents_[id]);
+    }
+  }
 
-      if constexpr (Timed) {
-        timing = &systemTimings_[slot++];
-        timing->ran = false;
-        timing->nanoseconds = 0;
-      }
+  template <bool Timed>
+  void Engine::runSystems(uint32_t phase) {
+    const ScheduleKind schedule = phases_[phase].schedule;
+    PhaseRun run{*this, phase, StepInfo{time(), static_cast<float>(fixedDeltaTime_), static_cast<float>(interpolation_), pauseRequest_.requested(), &machineStates_}, schedule == ScheduleKind::FixedStep, schedule == ScheduleKind::Frame};
+    const bool sideBySide = !run.frameSchedule && pool_.threadCount() > 1;
 
-      if (pausable && entry.whilePaused != pausedThisStep_) {
-        continue;
-      }
-
-      if (!runsIn(entry.conditions)) {
-        continue;
-      }
-
-      if constexpr (Timed) {
-        const auto start = std::chrono::steady_clock::now();
-        runSystem(entry, step);
-        timing->ran = true;
-        timing->nanoseconds = elapsedNanoseconds(start);
+    for (detail::PhaseSegment& segment : runs_->segments[phase]) {
+      if (sideBySide && !segment.alone && segment.count > 1) {
+        segment.job.begin(&runSlotOf<Timed>, &run);
+        pool_.run(segment.job);
       } else {
-        runSystem(entry, step);
+        for (uint32_t slot = segment.firstSlot; slot < segment.firstSlot + segment.count; ++slot) {
+          runSlot<Timed>(run, slot, 0);
+        }
       }
     }
+
+    appendPhaseOutput(phase);
 
     if constexpr (Timed) {
       const auto start = std::chrono::steady_clock::now();

@@ -15,12 +15,15 @@ struct EngineConfig {
   double fixedHz = 60.0;
   uint32_t maxStepsPerFrame = 5;
   uint32_t maxEventRounds = 16;
+  uint32_t threadCount = 1;
 };
 
 explicit Engine(ecs::World& world, EngineConfig config = {});
+
+uint32_t threadCount() const noexcept;
 ```
 
-`fixedHz` is the number of gameplay steps per second, `maxStepsPerFrame` the catch-up limit per frame and `maxEventRounds` the event round limit per step. All three must be positive: the constructor stops with `OLY_ASSERT` (`Engine: fixedHz=<value> must be positive`, `Engine: maxStepsPerFrame must be positive` or `Engine: maxEventRounds must be positive`). An `Engine` is not copyable. Two `Engine`s over the same `World` share the scope tag: a state change in one destroys the scoped entities of the other.
+`fixedHz` is the number of gameplay steps per second, `maxStepsPerFrame` the catch-up limit per frame and `maxEventRounds` the event round limit per step. All three must be positive: the constructor stops with `OLY_ASSERT` (`Engine: fixedHz=<value> must be positive`, `Engine: maxStepsPerFrame must be positive` or `Engine: maxEventRounds must be positive`). An `Engine` is not copyable. Two `Engine`s over the same `World` share the scope tag: a state change in one destroys the scoped entities of the other. `threadCount` is the number of threads that run the systems of a phase, 1 by default ([Threads](#threads)).
 
 ```cpp
 oly::ecs::World world;
@@ -28,6 +31,7 @@ oly::app::Engine engine(world, oly::app::EngineConfig{
   .fixedHz = 60.0,
   .maxStepsPerFrame = 5,
   .maxEventRounds = 16,
+  .threadCount = 1,
 });
 
 oly::app::setUpGame(engine);
@@ -224,9 +228,17 @@ The order depends on names and constraints only, never on registration order or 
 
 ### Access conflicts
 
-Two systems of one phase **conflict** when no path of constraints orders them, they touch the same component or resource, and at least one writes it: write–write and read–write. Two reads never conflict. An exclusive system (`ecs::World&`) conflicts with every system of its phase it is not ordered with. Filters (`With`, `Without`) never make two accesses disjoint, and a restriction (`inStates`, `whilePaused`) does not exempt a pair. Systems of different phases never conflict, because a phase ends before the next starts. Every conflict of the phase is listed in the error of the first `frame` ([Errors](../errors.md#c)); fix one by ordering the pair, moving one system to another phase, or reading instead of writing.
+Two systems of one phase **conflict** when no path of constraints orders them, they touch the same component or resource, and at least one writes it: write–write and read–write. Two reads never conflict. An exclusive system (`ecs::World&`) conflicts with every system of its phase it is not ordered with. Filters (`With`, `Without`) never make two accesses disjoint, and a restriction (`inStates`, `whilePaused`) does not exempt a pair. Systems of different phases never conflict, because a phase ends before the next starts. Every conflict of the phase is listed in the error of the first `frame` ([Errors](../errors.md#c)); fix one by ordering the pair, moving one system to another phase, or reading instead of writing. A conflict-free pair may run side by side ([Threads](#threads)).
 
 A constraint across two phases must agree with the order of the phases; it adds no order inside a phase.
+
+### Threads
+
+`EngineConfig::threadCount` is the number of threads that run the systems of a phase, the calling thread included: 1 runs everything on the calling thread (the default), 0 is the number of cores the machine reports, and `Engine::threadCount()` returns the count the `Engine` uses, never 0. The `Engine` starts `threadCount() - 1` worker threads when it is created and joins them in its destructor; they sleep while no frame runs. A web build has one thread, and a `threadCount` above 1 stops it with `OLY_ASSERT`.
+
+In the fixed-step and rebuild phases, two systems that no constraint orders run side by side, on any thread, as soon as every system with a constraint before them has finished. The `Render` phase and the event handlers run on the calling thread. A system **runs alone** when it declares `Commands`, `Tasks` or `ecs::World&`: every system before it in the phase's dispatch order has finished when it starts, and no system after it starts before it finishes. That is what allocates entity ids and task handles in dispatch order, whatever the thread count.
+
+The result does not depend on the thread count. Each system records its commands and events into its own buffers, and at the end of the phase the `Engine` appends them to the phase's in dispatch order and flushes once, so the entity ids, the order of the events a handler receives and the order of the components in a table are the ones of one thread. A system must still write nothing it did not declare: a `Res<T>` that two side-by-side systems touch with one writing is a conflict the first `frame` reports, but a pointer the system keeps in a resource or a global is a data race the `Engine` cannot see. An exception from a system on any thread starts no system after it, reaches the caller of `frame`, and the next `frame` recovers as it does with one thread ([Exception recovery](../../explanation/architecture/app.md#exception-recovery)).
 
 ### Engine controls as parameters
 

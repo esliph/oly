@@ -68,6 +68,12 @@ A system receives no context: it declares `Query`, `Lookup`, `Res`, `Commands`, 
 
 Systems do not make direct structural changes, because they may be inside an iteration: they record them through `Commands`. Handlers, tasks and hooks run outside iteration, so they change the `World` directly.
 
+### Dispatch of a phase
+
+The Engine cuts the dispatch order of a phase into *segments* when registration closes: each system that declares `Commands`, `Tasks` or `ecs::World&` is a segment of its own and *runs alone*, and the systems between two of them are one segment. A segment of several systems runs as one fork–join job on the `core::JobPool` the `Engine` owns (`EngineConfig::threadCount`, 1 by default: no thread, no job). The job is a ready queue fed by the phase's constraint graph (`SchedulePlan::predecessorSlots`): a system is ready when every system with a constraint edge to it in the segment has finished, and a thread takes the ready system with the smallest dispatch index. With one thread that rule reproduces the dispatch order, because the dispatch order is a topological order of the same graph.
+
+Each system has its own `CommandBuffer` and its own staging of events (`detail::EventStaging`). After the last segment, the `Engine` appends every buffer and staging to the phase's, in dispatch order, and flushes once. Because only a system that runs alone allocates entity ids and task handles, they come out in dispatch order too, and no result depends on the thread count. The `Render` phase never leaves the calling thread. The pool's workers sleep between phases.
+
 ## Pause and hidden tab
 
 - `pause()`/`resume()` take effect from the next fixed step.

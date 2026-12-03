@@ -4,6 +4,24 @@
 #include <cstring>
 
 namespace oly::app::detail {
+  void EventStaging::push(EventTypeId type, const void* event, uint32_t size) {
+    if (bytes_.size() <= type) {
+      bytes_.resize(type + 1);
+    }
+
+    std::vector<std::byte>& bytes = bytes_[type];
+    const std::size_t offset = bytes.size();
+
+    bytes.resize(offset + size);
+    std::memcpy(bytes.data() + offset, event, size);
+  }
+
+  void EventStaging::clear() {
+    for (std::vector<std::byte>& bytes : bytes_) {
+      bytes.clear();
+    }
+  }
+
   EventTypeId EventQueues::declare(EventKey key, std::string_view name, uint32_t size) {
     const EventTypeId type = static_cast<EventTypeId>(queues_.size());
 
@@ -35,6 +53,20 @@ namespace oly::app::detail {
 
     queue.pending.resize(offset + queue.size);
     std::memcpy(queue.pending.data() + offset, event, queue.size);
+  }
+
+  void EventQueues::append(EventStaging& staging) {
+    for (EventTypeId type = 0; type < staging.bytes_.size(); ++type) {
+      std::vector<std::byte>& bytes = staging.bytes_[type];
+
+      if (bytes.empty()) {
+        continue;
+      }
+
+      std::vector<std::byte>& pending = queues_[type].pending;
+      pending.insert(pending.end(), bytes.begin(), bytes.end());
+      bytes.clear();
+    }
   }
 
   bool EventQueues::beginRound() {

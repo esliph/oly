@@ -14,6 +14,7 @@ oly_add_test(MODULE app NAME plugins SOURCES plugins.cpp SUPPORT engine/runtime/
 oly_add_test(MODULE app NAME timing SOURCES timing.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME system_parameters SOURCES system_parameters.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME system_order SOURCES system_order.cpp SUPPORT engine/runtime/ecs/tests/support)
+oly_add_test(MODULE app NAME parallel_schedule SOURCES parallel_schedule.cpp SUPPORT engine/runtime/ecs/tests/support)
 
 # A negative case holds one system the adapter must refuse. The build exits non-zero by design, so the test passes only
 # when the expected compiler error is printed. Every case builds the same binary tree, and two builds of one tree at once

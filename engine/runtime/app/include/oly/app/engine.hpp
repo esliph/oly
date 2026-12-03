@@ -28,6 +28,7 @@
 #include "oly/app/system_parameters.hpp"
 #include "oly/app/timing.hpp"
 #include "oly/core/assert.hpp"
+#include "oly/core/job_pool.hpp"
 #include "oly/core/reflection.hpp"
 #include "oly/core/type_name.hpp"
 #include "oly/ecs/world.hpp"
@@ -36,12 +37,16 @@
 namespace oly::app {
   namespace detail {
     class SaveReader;
+    struct PhaseRuns;
   }
 
   struct EngineConfig {
     double fixedHz = 60.0;
     uint32_t maxStepsPerFrame = 5;
     uint32_t maxEventRounds = 16;
+    // Threads that run the systems of a phase side by side, the calling one included; 0 is the machine's cores. 1 runs everything on the
+    // calling thread. The result never depends on it.
+    uint32_t threadCount = 1;
   };
 
   class Engine {
@@ -79,7 +84,10 @@ namespace oly::app {
       std::vector<ScheduleKey> sets;
       bool whilePaused;
       std::vector<StateCondition> conditions;
+      bool runsAlone = false; // filled when registration closes: the system declares `allocates` or `exclusive`
     };
+
+    struct PhaseRun;
 
     struct HandlerEntry {
       HandlerFunction function;
@@ -92,6 +100,7 @@ namespace oly::app {
     ecs::World& world_;
     EngineConfig config_;
     double fixedDeltaTime_;
+    core::JobPool pool_;
 
     std::vector<PhaseEntry> phases_; // [PhaseId], declaration order, the built-in phases first
     std::vector<std::pair<ScheduleKey, ScheduleKey>> phaseConstraints_; // (first, second)
@@ -104,6 +113,11 @@ namespace oly::app {
     std::vector<uint32_t> rebuildPhases_;
     std::vector<std::vector<SystemId>> dispatch_; // [PhaseId], dispatch order
     ecs::CommandBuffer commands_;
+    // Each system records into its own buffer and staging; the phase appends them to commands_ and queues_ in dispatch order.
+    std::vector<ecs::CommandBuffer> systemCommands_; // [SystemId], built when registration closes
+    std::vector<detail::EventStaging> systemEvents_; // [SystemId]
+    std::vector<detail::ParallelScratch> systemScratch_; // [SystemId]
+    std::unique_ptr<detail::PhaseRuns> runs_; // the segments of each phase, built when registration closes
 
     detail::EventQueues queues_;
     std::vector<std::vector<HandlerEntry>> handlers_; // [EventTypeId]
@@ -178,6 +192,11 @@ namespace oly::app {
 
     ecs::World& world() noexcept {
       return world_;
+    }
+
+    // The resolved EngineConfig::threadCount: never 0.
+    uint32_t threadCount() const noexcept {
+      return pool_.threadCount();
     }
 
     // Only before the first frame call, and once (OLY_ASSERT); the generated declareSchema calls it. The Engine keeps the
@@ -418,7 +437,13 @@ namespace oly::app {
     void runRebuild();
     template <bool Timed>
     void runSystems(uint32_t phase);
-    void runSystem(SystemEntry& entry, const StepInfo& step);
+    template <bool Timed>
+    void runSlot(PhaseRun& run, uint32_t slot, uint32_t thread);
+    template <bool Timed>
+    static void runSlotOf(void* run, uint32_t slot, uint32_t thread);
+    void buildSegments(const detail::SchedulePlan& plan);
+    void runSystem(SystemEntry& entry, const StepInfo& step, bool frameSchedule);
+    void appendPhaseOutput(uint32_t phase);
     void rebuildTimingSlots();
 
     void requireOpenRegistration(const char* operation, std::string_view name) const;

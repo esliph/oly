@@ -337,6 +337,7 @@ namespace oly::app::detail {
   SchedulePlan buildSchedule(const ScheduleInput& input) {
     SchedulePlan plan;
     plan.systemsByPhase.resize(input.phases.size());
+    plan.predecessorSlots.resize(input.phases.size());
     Errors errors(plan.errors);
     const Index index = indexOf(input);
 
@@ -476,8 +477,25 @@ namespace oly::app::detail {
         sorted.order.insert(sorted.order.end(), sorted.cyclic.begin(), sorted.cyclic.end());
       }
 
+      std::vector<uint32_t> slotOfNode(phaseMembers.size());
+
       for (const uint32_t node : sorted.order) {
+        slotOfNode[node] = static_cast<uint32_t>(plan.systemsByPhase[phase].size());
         plan.systemsByPhase[phase].push_back(phaseMembers[node]);
+      }
+
+      plan.predecessorSlots[phase].resize(phaseMembers.size());
+
+      for (uint32_t node = 0; node < phaseMembers.size(); ++node) {
+        for (const uint32_t successor : graphs[phase][node]) {
+          if (slotOfNode[node] < slotOfNode[successor]) {
+            plan.predecessorSlots[phase][slotOfNode[successor]].push_back(slotOfNode[node]);
+          }
+        }
+      }
+
+      for (std::vector<uint32_t>& predecessors : plan.predecessorSlots[phase]) {
+        std::sort(predecessors.begin(), predecessors.end());
       }
 
       reportConflicts(input, input.phases[phase], plan.systemsByPhase[phase], graphs[phase], localOf[phase], errors);

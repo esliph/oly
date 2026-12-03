@@ -98,6 +98,8 @@ namespace {
     oly::ecs::World world;
     oly::app::Engine engine{world};
     oly::app::detail::EventQueues queues;
+    oly::app::detail::EventStaging staging;
+    oly::app::detail::ParallelScratch scratch;
     oly::app::detail::EngineControls controls{};
     std::vector<std::string> errors;
     oly::ecs::CommandBuffer commands = world.commands();
@@ -113,8 +115,9 @@ namespace {
 
     template <auto Function>
     void run() {
-      oly::app::detail::RunContext context{world, commands, queues, step, system};
+      oly::app::detail::RunContext context{world, commands, staging, queues, step, system, nullptr, scratch, nullptr};
       oly::app::systemDescriptor<Function>().run(slots, context);
+      queues.append(staging);
     }
   };
 }

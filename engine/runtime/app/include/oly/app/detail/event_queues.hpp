@@ -9,6 +9,22 @@
 #include "oly/app/event.hpp"
 
 namespace oly::app::detail {
+  class EventQueues;
+
+  // What one system emits in a phase, as raw bytes per type, so systems side by side never share a queue. The Engine
+  // appends the stagings to the queues in dispatch order.
+  class EventStaging {
+   private:
+    friend class EventQueues;
+
+    std::vector<std::vector<std::byte>> bytes_; // [EventTypeId]
+
+   public:
+    void push(EventTypeId type, const void* event, uint32_t size);
+    // Keeps the capacity.
+    void clear();
+  };
+
   // Per type, two queues of raw bytes in the struct's layout: `pending` receives the emissions and `dispatching` is the batch
   // of the current round. Emitting during the round writes to `pending`, so the batch never changes or moves.
   class EventQueues {
@@ -30,6 +46,8 @@ namespace oly::app::detail {
     std::string_view name(EventTypeId type) const;
 
     void push(EventTypeId type, const void* event);
+    // Appends each type's bytes to that type's `pending`, in type order, and empties the staging, keeping its capacity.
+    void append(EventStaging& staging);
 
     // Swaps `pending` and `dispatching` of the types with pending events; false if nothing is pending.
     bool beginRound();

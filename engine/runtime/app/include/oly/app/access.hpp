@@ -64,6 +64,8 @@ namespace oly::app {
     std::vector<ecs::ComponentId> componentReads, componentWrites;
     std::vector<ecs::ResourceId> resourceReads, resourceWrites;
     bool exclusive = false;
+    // Set by a parameter that allocates entity ids or task handles: the system runs alone in its phase. Conflicts ignore it.
+    bool allocates = false;
 
     void readComponent(ecs::ComponentId id) {
       if (!detail::containsSorted(componentWrites, id)) {

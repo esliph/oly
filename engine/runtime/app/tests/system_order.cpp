@@ -298,6 +298,41 @@ TEST_CASE("a constraint beats the name order") {
   CHECK(namesIn<Update>(plan, input) == std::vector<std::string>{"charlie", "alpha"});
 }
 
+TEST_CASE("predecessorSlots lists the constraint edges by dispatch slot") {
+  ScheduleInput input = builtInPhases();
+  input.systems = {systemIn<Update>("a"), systemIn<Update>("b"), systemIn<Update>("c")};
+  input.constraints = {before(nameTarget("a"), nameTarget("b")), before(nameTarget("a"), nameTarget("c"))};
+
+  const SchedulePlan plan = buildSchedule(input);
+  size_t update = 0;
+
+  for (size_t index = 0; index < input.phases.size(); ++index) {
+    if (input.phases[index].key == oly::app::scheduleKey<Update>()) {
+      update = index;
+    }
+  }
+
+  CHECK(plan.errors.empty());
+  CHECK(namesIn<Update>(plan, input) == std::vector<std::string>{"a", "b", "c"});
+  CHECK(plan.predecessorSlots[update] == std::vector<std::vector<uint32_t>>{{}, {0}, {0}});
+}
+
+TEST_CASE("predecessorSlots leaves out the back edges of a cycle") {
+  ScheduleInput input = builtInPhases();
+  input.systems = {systemIn<Update>("a"), systemIn<Update>("b")};
+  input.constraints = {before(nameTarget("a"), nameTarget("b")), before(nameTarget("b"), nameTarget("a"))};
+
+  const SchedulePlan plan = buildSchedule(input);
+
+  for (const std::vector<std::vector<uint32_t>>& phase : plan.predecessorSlots) {
+    for (uint32_t slot = 0; slot < phase.size(); ++slot) {
+      for (const uint32_t predecessor : phase[slot]) {
+        CHECK(predecessor < slot);
+      }
+    }
+  }
+}
+
 TEST_CASE("a cycle of systems is an error naming the cycle") {
   ScheduleInput input = builtInPhases();
   input.systems = {systemIn<Update>("a"), systemIn<Update>("b")};

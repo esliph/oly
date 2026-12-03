@@ -11,6 +11,7 @@
 #include "oly/app/access.hpp"
 #include "oly/app/controls.hpp"
 #include "oly/app/detail/event_queues.hpp"
+#include "oly/app/detail/parallel_scratch.hpp"
 #include "oly/app/event.hpp"
 #include "oly/app/machine.hpp"
 #include "oly/app/phase.hpp"
@@ -18,10 +19,13 @@
 #include "oly/app/state.hpp"
 #include "oly/app/system.hpp"
 #include "oly/core/assert.hpp"
+#include "oly/core/job_pool.hpp"
 #include "oly/core/type_name.hpp"
 #include "oly/ecs/world.hpp"
 
 namespace oly::app {
+  struct BlockTiming;
+
   namespace detail {
     // The current state index of every machine, by MachineId, which the Engine updates in stage 5.
     struct MachineStates {
@@ -204,7 +208,8 @@ namespace oly::app {
     void removeById(ecs::Entity entity, ecs::ComponentId componentId) {
       commands_->removeById(entity, componentId);
     }
-    // The entity store changes only at the phase's flush, so reading liveness declares nothing.
+    // Reading liveness declares nothing: a system with Commands runs alone, so no spawn grows the entity store while
+    // another system reads it, and the store changes otherwise only at the phase's flush.
     bool isAlive(ecs::Entity entity) const noexcept {
       return world_->isAlive(entity);
     }
@@ -216,16 +221,16 @@ namespace oly::app {
     static_assert(std::is_trivially_copyable_v<E>, "Events<E>: the event must be trivially copyable");
 
    private:
-    detail::EventQueues* queues_;
+    detail::EventStaging* staging_;
     EventTypeId type_;
 
    public:
-    Events(detail::EventQueues& queues, EventTypeId type) noexcept
-      : queues_(&queues),
+    Events(detail::EventStaging& staging, EventTypeId type) noexcept
+      : staging_(&staging),
         type_(type) {}
 
     void emit(const E& event) {
-      queues_->push(type_, &event);
+      staging_->push(type_, &event, static_cast<uint32_t>(sizeof(E)));
     }
   };
 
@@ -282,12 +287,18 @@ namespace oly::app {
       std::vector<std::string>& errors;
     };
 
+    // What a system run sees. commands and events are the system's own, which the Engine appends to the phase's in dispatch
+    // order; pool is null in the frame schedule, which stays on the calling thread; blockTimings is null while timing is off.
     struct RunContext {
       ecs::World& world;
       ecs::CommandBuffer& commands;
-      EventQueues& queues;
+      EventStaging& events;
+      const EventQueues& queues;
       const StepInfo& step;
       const SystemInfo& system;
+      core::JobPool* pool;
+      ParallelScratch& scratch;
+      std::vector<BlockTiming>* blockTimings;
     };
 
     template <class>
@@ -393,7 +404,9 @@ namespace oly::app {
 
     template <>
     struct SystemParameter<Commands> {
-      static void declare(Access&) {}
+      static void declare(Access& access) {
+        access.allocates = true;
+      }
       static void* resolve(ResolveContext&) {
         return nullptr;
       }
@@ -415,13 +428,15 @@ namespace oly::app {
         return reinterpret_cast<void*>(static_cast<uintptr_t>(type));
       }
       static Events<E> fetch(void* slot, RunContext& context) {
-        return Events<E>(context.queues, static_cast<EventTypeId>(reinterpret_cast<uintptr_t>(slot)));
+        return Events<E>(context.events, static_cast<EventTypeId>(reinterpret_cast<uintptr_t>(slot)));
       }
     };
 
     template <>
     struct SystemParameter<Tasks> {
-      static void declare(Access&) {}
+      static void declare(Access& access) {
+        access.allocates = true;
+      }
       static void* resolve(ResolveContext& context) {
         return &context.scheduler;
       }
