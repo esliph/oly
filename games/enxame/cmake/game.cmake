@@ -10,7 +10,7 @@ oly_warnings(enxame_core)
 add_subdirectory(plugins/waves)
 add_subdirectory(plugins/railgun)
 
-# S5's frozen run: 2 000 enemies over 10 000 steps. The web build checks the same value (row 3).
+# S5's frozen run: 2 000 enemies over 10 000 steps. The web build checks the same value (Row 3 of docs/reference/benchmarks/enxame/README.md).
 set(enxameS5Hash 0x21c16d888746fd84)
 
 if(enxameEnvironment STREQUAL "web")
@@ -34,7 +34,7 @@ if(enxameEnvironment STREQUAL "web")
   set(out ${CMAKE_CURRENT_BINARY_DIR}/hash_web_S5.json)
 
   add_test(NAME enxame.web.hash.S5
-    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=${webRun};--headless;--scenario;S5;--size;2000;--threads;1;--commit;test;--out;${out}" -DOUT=${out} -DSCENARIO=S5 -DHASH=${enxameS5Hash}
+    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=${webRun};--headless;--scenario;S5;--size;2000;--steps;10000;--threads;1;--commit;test;--out;${out}" -DOUT=${out} -DSCENARIO=S5 -DHASH=${enxameS5Hash}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hash.cmake)
 
   add_test(NAME enxame.web.usage.missing_out
@@ -99,6 +99,9 @@ else()
   enxame_expect_exit(full_disk 1 "cannot write /dev/full" --headless --scenario S1 --size 1000 --steps 3 --commit test --out /dev/full)
   enxame_expect_exit(bad_threads 64 "--threads must be" --headless --scenario S1 --size 1000 --threads x --commit test --out @OUT@)
   enxame_expect_exit(hash_trace_needs_a_file 64 "--hash-trace needs a file" --headless --scenario S5 --size 2000 --commit test --out @OUT@ --hash-trace)
+  enxame_expect_exit(unwritable_trace 1 "cannot write missing/folder/trace.txt" --headless --scenario S1 --size 1000 --steps 3 --commit test --out @OUT@ --hash-trace missing/folder/trace.txt)
+  enxame_expect_exit(full_disk_trace 1 "cannot write /dev/full" --headless --scenario S1 --size 1000 --steps 3 --commit test --out /dev/null --hash-trace /dev/full)
+  enxame_expect_exit(hash_trace_refused_for_s4 64 "--hash-trace is not supported for S4" --headless --scenario S4 --size 1000 --commit test --out @OUT@ --hash-trace s4_trace.txt)
 
   # enxame_check_run(<name> <scenario> <timing on|off> <arguments...>)
   function(enxame_check_run name scenario timing)
@@ -138,8 +141,8 @@ else()
   enxame_check_hash(S6_threads8 S6 0x33f8f95eae13d5e5 --headless --scenario S6 --size 1000 --steps 120 --threads 8 --commit test)
   enxame_check_hash(S6_threads16 S6 0x33f8f95eae13d5e5 --headless --scenario S6 --size 1000 --steps 120 --threads 16 --commit test)
   enxame_check_hash(S8 S8 0xcbf29ce484222325 --headless --scenario S8 --size 2000 --steps 120 --threads 1 --commit test)
-  enxame_check_hash(S5 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --threads 1 --commit test)
-  enxame_check_hash(S5_threads8 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --threads 8 --commit test)
+  enxame_check_hash(S5 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --steps 10000 --threads 1 --commit test)
+  enxame_check_hash(S5_threads8 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --steps 10000 --threads 8 --commit test)
 
   # enxame_check_waves(<name> <arguments...>): the waves of S8 at the size and steps below are those the phase 2 code recorded.
   function(enxame_check_waves name)
@@ -161,7 +164,9 @@ else()
             -DTRACE=${CMAKE_CURRENT_BINARY_DIR}/trace_threads8.txt -DOUT=${CMAKE_CURRENT_BINARY_DIR}/trace_threads8.json -DSTEPS=300
             -DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/trace_threads1.txt
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hash_trace.cmake)
-  set_tests_properties(enxame.hash_trace_threads8 PROPERTIES DEPENDS enxame.hash_trace)
+  # The 1-thread run writes the reference the 8-thread run compares with, also when only the latter is selected.
+  set_tests_properties(enxame.hash_trace PROPERTIES FIXTURES_SETUP enxameTraceReference)
+  set_tests_properties(enxame.hash_trace_threads8 PROPERTIES FIXTURES_REQUIRED enxameTraceReference)
 
   add_test(NAME enxame.phase_order
     COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S5;--size;2000;--steps;3;--commit;test;--out;${CMAKE_CURRENT_BINARY_DIR}/phase_order.json"

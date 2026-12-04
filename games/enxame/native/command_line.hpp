@@ -22,7 +22,7 @@ namespace enxame {
     bool timing = true;
     std::string commit;
     std::string out;
-    std::optional<std::string> hashTrace; // where headless writes "<step> <worldHash>" after every step
+    std::optional<std::string> hashTrace; // where headless writes "<frame> <worldHash>" after every frame, warmup included (S4 refuses it)
     std::vector<char*> passThrough; // argv[0] and the arguments Enxame does not know, for runGame
   };
 

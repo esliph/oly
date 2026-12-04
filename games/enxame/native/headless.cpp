@@ -422,12 +422,10 @@ namespace enxame {
       }
     }
 
-    File file(std::fopen(options.out.c_str(), "w"));
+    if (options.hashTrace && *options.scenario == ScenarioId::S4) {
+      std::fprintf(stderr, "enxame: --hash-trace is not supported for S4\n");
 
-    if (!file) {
-      std::fprintf(stderr, "enxame: cannot write %s\n", options.out.c_str());
-
-      return 1;
+      return 64;
     }
 
     File hashTrace;
@@ -440,6 +438,14 @@ namespace enxame {
 
         return 1;
       }
+    }
+
+    File file(std::fopen(options.out.c_str(), "w"));
+
+    if (!file) {
+      std::fprintf(stderr, "enxame: cannot write %s\n", options.out.c_str());
+
+      return 1;
     }
 
     if (*options.scenario == ScenarioId::S4) {
@@ -516,6 +522,7 @@ namespace enxame {
       }
 
       if (hashTrace) {
+        // The number is the frame, which is the step only when there is no warmup and no --restore.
         std::fprintf(hashTrace.get(), "%u 0x%016llx\n", frame, static_cast<unsigned long long>(worldHash(world)));
       }
 
@@ -531,6 +538,17 @@ namespace enxame {
     }
 
     writeJson(file.get(), options, info, run, engine, measurements, measuresOf(*options.scenario, world, engine, measurements));
+
+    if (hashTrace) {
+      const bool traceWriteFailed = std::ferror(hashTrace.get()) != 0;
+      const bool traceCloseFailed = std::fclose(hashTrace.release()) != 0;
+
+      if (traceWriteFailed || traceCloseFailed) {
+        std::fprintf(stderr, "enxame: cannot write %s\n", options.hashTrace->c_str());
+
+        return 1;
+      }
+    }
 
     return closeJson(file, options);
   }
