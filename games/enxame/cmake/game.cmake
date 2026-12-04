@@ -1,5 +1,6 @@
+oly_environment(enxameEnvironment)
+
 file(GLOB coreSources CONFIGURE_DEPENDS core/*.cpp)
-file(GLOB gameSources CONFIGURE_DEPENDS native/*.cpp desktop/*.cpp)
 
 add_library(enxame_core STATIC ${coreSources})
 target_include_directories(enxame_core PUBLIC core)
@@ -9,144 +10,175 @@ oly_warnings(enxame_core)
 add_subdirectory(plugins/waves)
 add_subdirectory(plugins/railgun)
 
-oly_add_game(enxame
-  ENVIRONMENT native
-  DIMENSION 2d
-  SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/enxame.oly
-  SOURCES ${gameSources}
-  DEPENDS ecs app input native_host
-  PLUGINS physics2d camera2d waves railgun inspector_imgui)
-target_include_directories(enxame PRIVATE native native/workloads desktop)
-target_link_libraries(enxame PRIVATE enxame_core)
-
-add_executable(enxame_unit tests/unit.cpp)
-target_link_libraries(enxame_unit PRIVATE enxame_core)
-oly_warnings(enxame_unit)
-
-add_test(NAME enxame.unit COMMAND enxame_unit)
-
-add_executable(enxame_railgun tests/railgun.cpp)
-target_link_libraries(enxame_railgun PRIVATE railgun)
-oly_warnings(enxame_railgun)
-
-add_test(NAME enxame.railgun COMMAND enxame_railgun)
-
-add_test(NAME enxame.headless COMMAND enxame --frames 120)
-set_tests_properties(enxame.headless PROPERTIES ENVIRONMENT SDL_VIDEO_DRIVER=dummy)
-
-# enxame_expect_exit(<name> <exit code> <stderr text> <arguments...>)
-# The argument @OUT@ becomes a per-test file path that must not exist after the run.
-function(enxame_expect_exit name exitCode text)
-  set(out ${CMAKE_CURRENT_BINARY_DIR}/usage_${name}.json)
-  set(commandArguments ${ARGN})
-  list(TRANSFORM commandArguments REPLACE "^@OUT@$" "${out}")
-  set(checkOut "")
-
-  if(NOT "${commandArguments}" STREQUAL "${ARGN}")
-    set(checkOut "-DOUT=${out}")
-  endif()
-
-  add_test(NAME enxame.usage.${name}
-    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${commandArguments}" -DEXIT_CODE=${exitCode} "-DTEXT=${text}" ${checkOut}
-            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/expect_exit.cmake)
-endfunction()
-
-enxame_expect_exit(size_not_frozen 64 "is not one of S1's" --headless --scenario S1 --size 7 --commit test --out @OUT@)
-enxame_expect_exit(missing_out 64 "needs --out" --headless --scenario S1 --size 1000 --commit test)
-enxame_expect_exit(missing_commit 64 "needs --commit" --headless --scenario S1 --size 1000 --out @OUT@)
-enxame_expect_exit(unknown_scenario 64 "unknown scenario S9" --headless --scenario S9 --size 1 --commit test --out @OUT@)
-enxame_expect_exit(bad_commit 64 "--commit must match" --headless --scenario S1 --size 1000 --commit a/b --out @OUT@)
-enxame_expect_exit(save_needs_save_at 64 "--save needs --save-at" --headless --scenario S1 --size 1000 --save a.bin --commit test --out @OUT@)
-enxame_expect_exit(restore_with_save_at 64 "--restore and --save-at exclude each other" --headless --scenario S1 --size 1000 --restore a.bin --save-at 5 --commit test --out @OUT@)
-enxame_expect_exit(restore_missing_file 1 "cannot read" --headless --scenario S1 --size 1000 --restore missing/save.bin --commit test --out @OUT@)
-enxame_expect_exit(blocked_s7 64 "blocked: needs assets" --headless --scenario S7 --size 1 --commit test --out @OUT@)
-enxame_expect_exit(unwritable_out 1 "cannot write" --headless --scenario S1 --size 1000 --steps 3 --commit test --out missing/folder/x.json)
-enxame_expect_exit(zero_steps 64 "--steps must be at least 1" --headless --scenario S1 --size 1000 --steps 0 --commit test --out @OUT@)
-enxame_expect_exit(full_disk 1 "cannot write /dev/full" --headless --scenario S1 --size 1000 --steps 3 --commit test --out /dev/full)
-enxame_expect_exit(bad_threads 64 "--threads must be" --headless --scenario S1 --size 1000 --threads x --commit test --out @OUT@)
-enxame_expect_exit(hash_trace_needs_a_file 64 "--hash-trace needs a file" --headless --scenario S5 --size 2000 --commit test --out @OUT@ --hash-trace)
-
-# enxame_check_run(<name> <scenario> <timing on|off> <arguments...>)
-function(enxame_check_run name scenario timing)
-  set(out ${CMAKE_CURRENT_BINARY_DIR}/run_${name}.json)
-  add_test(NAME enxame.run.${name}
-    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -DSCENARIO=${scenario} -DTIMING=${timing}
-            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_run.cmake)
-endfunction()
-
-enxame_check_run(S1 S1 on --headless --scenario S1 --size 1000 --steps 5 --commit test)
-enxame_check_run(S1_untimed S1 off --headless --scenario S1 --size 1000 --steps 5 --commit test --timing off)
-enxame_check_run(S5 S5 on --headless --scenario S5 --size 2000 --steps 5 --commit test)
-enxame_check_run(S2 S2 on --headless --scenario S2 --size 50000 --steps 5 --commit test)
-enxame_check_run(S3 S3 on --headless --scenario S3 --size 10000 --steps 5 --commit test)
-enxame_check_run(S6 S6 on --headless --scenario S6 --size 1000 --steps 5 --commit test)
-enxame_check_run(S8 S8 on --headless --scenario S8 --size 2000 --steps 120 --commit test)
-enxame_check_run(S4 S4 on --headless --scenario S4 --size 1000 --commit test)
-
 # S5's frozen run: 2 000 enemies over 10 000 steps. The web build checks the same value (row 3).
 set(enxameS5Hash 0x21c16d888746fd84)
 
-# enxame_check_hash(<name> <scenario> <hash> <arguments...>), the test enxame.hash.<name>
-function(enxame_check_hash name scenario hash)
-  set(out ${CMAKE_CURRENT_BINARY_DIR}/hash_${name}.json)
-  add_test(NAME enxame.hash.${name}
-    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -DSCENARIO=${scenario} -DHASH=${hash}
+if(enxameEnvironment STREQUAL "web")
+  file(GLOB simulationSources CONFIGURE_DEPENDS native/*.cpp web/*.cpp)
+
+  oly_add_game(enxame_s5
+    ENVIRONMENT web
+    DIMENSION 2d
+    SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/enxame.oly
+    SOURCES ${simulationSources}
+    DEPENDS ecs app input capi
+    PLUGINS physics2d camera2d waves railgun)
+  target_include_directories(enxame_s5 PRIVATE native native/workloads)
+  target_link_libraries(enxame_s5 PRIVATE enxame_core)
+  # The run reads its arguments and writes its JSON on the real file system, and its exit code reaches Node.
+  # oly_add_game exports only _malloc and _free, so without _main the module never calls main.
+  target_link_options(enxame_s5 PRIVATE -sNODERAWFS=1 -sEXIT_RUNTIME=1 -sEXPORTED_FUNCTIONS=_main,_malloc,_free)
+
+  set(webModule ${CMAKE_BINARY_DIR}/games/enxame_s5.mjs)
+  set(webRun ${OLY_NODE};${CMAKE_CURRENT_SOURCE_DIR}/web/run.mjs;${webModule})
+  set(out ${CMAKE_CURRENT_BINARY_DIR}/hash_web_S5.json)
+
+  add_test(NAME enxame.web.hash.S5
+    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=${webRun};--headless;--scenario;S5;--size;2000;--threads;1;--commit;test;--out;${out}" -DOUT=${out} -DSCENARIO=S5 -DHASH=${enxameS5Hash}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hash.cmake)
-endfunction()
 
-enxame_check_hash(S1 S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 1 --commit test)
-enxame_check_hash(S2 S2 0xf66e1e60dd9ed320 --headless --scenario S2 --size 50000 --steps 120 --threads 1 --commit test)
-enxame_check_hash(S3 S3 0xfad7c3a7f5579772 --headless --scenario S3 --size 10000 --steps 120 --threads 1 --commit test)
-enxame_check_hash(S6 S6 0x33f8f95eae13d5e5 --headless --scenario S6 --size 1000 --steps 120 --threads 1 --commit test)
-enxame_check_hash(S1_threads8 S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 8 --commit test)
-enxame_check_hash(S1_threads16 S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 16 --commit test)
-enxame_check_hash(S2_threads8 S2 0xf66e1e60dd9ed320 --headless --scenario S2 --size 50000 --steps 120 --threads 8 --commit test)
-enxame_check_hash(S2_threads16 S2 0xf66e1e60dd9ed320 --headless --scenario S2 --size 50000 --steps 120 --threads 16 --commit test)
-enxame_check_hash(S3_threads8 S3 0xfad7c3a7f5579772 --headless --scenario S3 --size 10000 --steps 120 --threads 8 --commit test)
-enxame_check_hash(S3_threads16 S3 0xfad7c3a7f5579772 --headless --scenario S3 --size 10000 --steps 120 --threads 16 --commit test)
-enxame_check_hash(S6_threads8 S6 0x33f8f95eae13d5e5 --headless --scenario S6 --size 1000 --steps 120 --threads 8 --commit test)
-enxame_check_hash(S6_threads16 S6 0x33f8f95eae13d5e5 --headless --scenario S6 --size 1000 --steps 120 --threads 16 --commit test)
-enxame_check_hash(S8 S8 0xcbf29ce484222325 --headless --scenario S8 --size 2000 --steps 120 --threads 1 --commit test)
-enxame_check_hash(S5 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --threads 1 --commit test)
-enxame_check_hash(S5_threads8 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --threads 8 --commit test)
+  add_test(NAME enxame.web.usage.missing_out
+    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=${webRun};--headless;--scenario;S5;--size;2000;--commit;test" -DEXIT_CODE=64 "-DTEXT=needs --out"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/expect_exit.cmake)
+else()
+  file(GLOB gameSources CONFIGURE_DEPENDS native/*.cpp desktop/*.cpp)
 
-# enxame_check_waves(<name> <arguments...>): the waves of S8 at the size and steps below are those the phase 2 code recorded.
-function(enxame_check_waves name)
-  set(out ${CMAKE_CURRENT_BINARY_DIR}/waves_${name}.json)
-  add_test(NAME enxame.waves.${name}
-    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -DARCHETYPES=257 -DLIVE_ENTITIES=0 -DCOLUMN_BYTES=589824 -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_waves.cmake)
-endfunction()
+  oly_add_game(enxame
+    ENVIRONMENT native
+    DIMENSION 2d
+    SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/enxame.oly
+    SOURCES ${gameSources}
+    DEPENDS ecs app input native_host
+    PLUGINS physics2d camera2d waves railgun inspector_imgui)
+  target_include_directories(enxame PRIVATE native native/workloads desktop)
+  target_link_libraries(enxame PRIVATE enxame_core)
 
-enxame_check_waves(S8_threads1 --headless --scenario S8 --size 2000 --steps 120 --threads 1 --commit test)
-enxame_check_waves(S8_threads8 --headless --scenario S8 --size 2000 --steps 120 --threads 8 --commit test)
+  add_executable(enxame_unit tests/unit.cpp)
+  target_link_libraries(enxame_unit PRIVATE enxame_core)
+  oly_warnings(enxame_unit)
 
-add_test(NAME enxame.hash_trace
-  COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S5;--size;2000;--steps;300;--threads;1;--commit;test"
-          -DTRACE=${CMAKE_CURRENT_BINARY_DIR}/trace_threads1.txt -DOUT=${CMAKE_CURRENT_BINARY_DIR}/trace_threads1.json -DSTEPS=300
-          -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hash_trace.cmake)
+  add_test(NAME enxame.unit COMMAND enxame_unit)
 
-add_test(NAME enxame.hash_trace_threads8
-  COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S5;--size;2000;--steps;300;--threads;8;--commit;test"
-          -DTRACE=${CMAKE_CURRENT_BINARY_DIR}/trace_threads8.txt -DOUT=${CMAKE_CURRENT_BINARY_DIR}/trace_threads8.json -DSTEPS=300
-          -DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/trace_threads1.txt
-          -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hash_trace.cmake)
-set_tests_properties(enxame.hash_trace_threads8 PROPERTIES DEPENDS enxame.hash_trace)
+  add_executable(enxame_railgun tests/railgun.cpp)
+  target_link_libraries(enxame_railgun PRIVATE railgun)
+  oly_warnings(enxame_railgun)
 
-add_test(NAME enxame.phase_order
-  COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S5;--size;2000;--steps;3;--commit;test;--out;${CMAKE_CURRENT_BINARY_DIR}/phase_order.json"
-          -DOUT=${CMAKE_CURRENT_BINARY_DIR}/phase_order.json -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_phase_order.cmake)
+  add_test(NAME enxame.railgun COMMAND enxame_railgun)
 
-add_test(NAME enxame.replay_determinism
-  COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S5;--size;2000;--steps;2500;--commit;test"
-          -DOUT=${CMAKE_CURRENT_BINARY_DIR}/replay -DHASH=0x184baf3fb2cb3a5c -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/replay_determinism.cmake)
+  add_test(NAME enxame.headless COMMAND enxame --frames 120)
+  set_tests_properties(enxame.headless PROPERTIES ENVIRONMENT SDL_VIDEO_DRIVER=dummy)
 
-# enxame_check_save(<scenario> <size> <hash> <split frame> <steps>)
-function(enxame_check_save scenario size hash split steps)
-  add_test(NAME enxame.save.${scenario}
-    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>" "-DARGUMENTS=--headless;--scenario;${scenario};--size;${size};--steps;${steps};--commit;test"
-            -DSCENARIO=${scenario} -DHASH=${hash} -DSPLIT=${split} -DDIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/save_${scenario}
-            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_save.cmake)
-endfunction()
+  # enxame_expect_exit(<name> <exit code> <stderr text> <arguments...>)
+  # The argument @OUT@ becomes a per-test file path that must not exist after the run.
+  function(enxame_expect_exit name exitCode text)
+    set(out ${CMAKE_CURRENT_BINARY_DIR}/usage_${name}.json)
+    set(commandArguments ${ARGN})
+    list(TRANSFORM commandArguments REPLACE "^@OUT@$" "${out}")
+    set(checkOut "")
 
-enxame_check_save(S1 1000 0xa32813f53bc7a507 60 120)
-enxame_check_save(S2 50000 0xf66e1e60dd9ed320 60 120)
+    if(NOT "${commandArguments}" STREQUAL "${ARGN}")
+      set(checkOut "-DOUT=${out}")
+    endif()
+
+    add_test(NAME enxame.usage.${name}
+      COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${commandArguments}" -DEXIT_CODE=${exitCode} "-DTEXT=${text}" ${checkOut}
+              -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/expect_exit.cmake)
+  endfunction()
+
+  enxame_expect_exit(size_not_frozen 64 "is not one of S1's" --headless --scenario S1 --size 7 --commit test --out @OUT@)
+  enxame_expect_exit(missing_out 64 "needs --out" --headless --scenario S1 --size 1000 --commit test)
+  enxame_expect_exit(missing_commit 64 "needs --commit" --headless --scenario S1 --size 1000 --out @OUT@)
+  enxame_expect_exit(unknown_scenario 64 "unknown scenario S9" --headless --scenario S9 --size 1 --commit test --out @OUT@)
+  enxame_expect_exit(bad_commit 64 "--commit must match" --headless --scenario S1 --size 1000 --commit a/b --out @OUT@)
+  enxame_expect_exit(save_needs_save_at 64 "--save needs --save-at" --headless --scenario S1 --size 1000 --save a.bin --commit test --out @OUT@)
+  enxame_expect_exit(restore_with_save_at 64 "--restore and --save-at exclude each other" --headless --scenario S1 --size 1000 --restore a.bin --save-at 5 --commit test --out @OUT@)
+  enxame_expect_exit(restore_missing_file 1 "cannot read" --headless --scenario S1 --size 1000 --restore missing/save.bin --commit test --out @OUT@)
+  enxame_expect_exit(blocked_s7 64 "blocked: needs assets" --headless --scenario S7 --size 1 --commit test --out @OUT@)
+  enxame_expect_exit(unwritable_out 1 "cannot write" --headless --scenario S1 --size 1000 --steps 3 --commit test --out missing/folder/x.json)
+  enxame_expect_exit(zero_steps 64 "--steps must be at least 1" --headless --scenario S1 --size 1000 --steps 0 --commit test --out @OUT@)
+  enxame_expect_exit(full_disk 1 "cannot write /dev/full" --headless --scenario S1 --size 1000 --steps 3 --commit test --out /dev/full)
+  enxame_expect_exit(bad_threads 64 "--threads must be" --headless --scenario S1 --size 1000 --threads x --commit test --out @OUT@)
+  enxame_expect_exit(hash_trace_needs_a_file 64 "--hash-trace needs a file" --headless --scenario S5 --size 2000 --commit test --out @OUT@ --hash-trace)
+
+  # enxame_check_run(<name> <scenario> <timing on|off> <arguments...>)
+  function(enxame_check_run name scenario timing)
+    set(out ${CMAKE_CURRENT_BINARY_DIR}/run_${name}.json)
+    add_test(NAME enxame.run.${name}
+      COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -DSCENARIO=${scenario} -DTIMING=${timing}
+              -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_run.cmake)
+  endfunction()
+
+  enxame_check_run(S1 S1 on --headless --scenario S1 --size 1000 --steps 5 --commit test)
+  enxame_check_run(S1_untimed S1 off --headless --scenario S1 --size 1000 --steps 5 --commit test --timing off)
+  enxame_check_run(S5 S5 on --headless --scenario S5 --size 2000 --steps 5 --commit test)
+  enxame_check_run(S2 S2 on --headless --scenario S2 --size 50000 --steps 5 --commit test)
+  enxame_check_run(S3 S3 on --headless --scenario S3 --size 10000 --steps 5 --commit test)
+  enxame_check_run(S6 S6 on --headless --scenario S6 --size 1000 --steps 5 --commit test)
+  enxame_check_run(S8 S8 on --headless --scenario S8 --size 2000 --steps 120 --commit test)
+  enxame_check_run(S4 S4 on --headless --scenario S4 --size 1000 --commit test)
+
+  # enxame_check_hash(<name> <scenario> <hash> <arguments...>), the test enxame.hash.<name>
+  function(enxame_check_hash name scenario hash)
+    set(out ${CMAKE_CURRENT_BINARY_DIR}/hash_${name}.json)
+    add_test(NAME enxame.hash.${name}
+      COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -DSCENARIO=${scenario} -DHASH=${hash}
+              -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hash.cmake)
+  endfunction()
+
+  enxame_check_hash(S1 S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 1 --commit test)
+  enxame_check_hash(S2 S2 0xf66e1e60dd9ed320 --headless --scenario S2 --size 50000 --steps 120 --threads 1 --commit test)
+  enxame_check_hash(S3 S3 0xfad7c3a7f5579772 --headless --scenario S3 --size 10000 --steps 120 --threads 1 --commit test)
+  enxame_check_hash(S6 S6 0x33f8f95eae13d5e5 --headless --scenario S6 --size 1000 --steps 120 --threads 1 --commit test)
+  enxame_check_hash(S1_threads8 S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 8 --commit test)
+  enxame_check_hash(S1_threads16 S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 16 --commit test)
+  enxame_check_hash(S2_threads8 S2 0xf66e1e60dd9ed320 --headless --scenario S2 --size 50000 --steps 120 --threads 8 --commit test)
+  enxame_check_hash(S2_threads16 S2 0xf66e1e60dd9ed320 --headless --scenario S2 --size 50000 --steps 120 --threads 16 --commit test)
+  enxame_check_hash(S3_threads8 S3 0xfad7c3a7f5579772 --headless --scenario S3 --size 10000 --steps 120 --threads 8 --commit test)
+  enxame_check_hash(S3_threads16 S3 0xfad7c3a7f5579772 --headless --scenario S3 --size 10000 --steps 120 --threads 16 --commit test)
+  enxame_check_hash(S6_threads8 S6 0x33f8f95eae13d5e5 --headless --scenario S6 --size 1000 --steps 120 --threads 8 --commit test)
+  enxame_check_hash(S6_threads16 S6 0x33f8f95eae13d5e5 --headless --scenario S6 --size 1000 --steps 120 --threads 16 --commit test)
+  enxame_check_hash(S8 S8 0xcbf29ce484222325 --headless --scenario S8 --size 2000 --steps 120 --threads 1 --commit test)
+  enxame_check_hash(S5 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --threads 1 --commit test)
+  enxame_check_hash(S5_threads8 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --threads 8 --commit test)
+
+  # enxame_check_waves(<name> <arguments...>): the waves of S8 at the size and steps below are those the phase 2 code recorded.
+  function(enxame_check_waves name)
+    set(out ${CMAKE_CURRENT_BINARY_DIR}/waves_${name}.json)
+    add_test(NAME enxame.waves.${name}
+      COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -DARCHETYPES=257 -DLIVE_ENTITIES=0 -DCOLUMN_BYTES=589824 -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_waves.cmake)
+  endfunction()
+
+  enxame_check_waves(S8_threads1 --headless --scenario S8 --size 2000 --steps 120 --threads 1 --commit test)
+  enxame_check_waves(S8_threads8 --headless --scenario S8 --size 2000 --steps 120 --threads 8 --commit test)
+
+  add_test(NAME enxame.hash_trace
+    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S5;--size;2000;--steps;300;--threads;1;--commit;test"
+            -DTRACE=${CMAKE_CURRENT_BINARY_DIR}/trace_threads1.txt -DOUT=${CMAKE_CURRENT_BINARY_DIR}/trace_threads1.json -DSTEPS=300
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hash_trace.cmake)
+
+  add_test(NAME enxame.hash_trace_threads8
+    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S5;--size;2000;--steps;300;--threads;8;--commit;test"
+            -DTRACE=${CMAKE_CURRENT_BINARY_DIR}/trace_threads8.txt -DOUT=${CMAKE_CURRENT_BINARY_DIR}/trace_threads8.json -DSTEPS=300
+            -DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/trace_threads1.txt
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hash_trace.cmake)
+  set_tests_properties(enxame.hash_trace_threads8 PROPERTIES DEPENDS enxame.hash_trace)
+
+  add_test(NAME enxame.phase_order
+    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S5;--size;2000;--steps;3;--commit;test;--out;${CMAKE_CURRENT_BINARY_DIR}/phase_order.json"
+            -DOUT=${CMAKE_CURRENT_BINARY_DIR}/phase_order.json -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_phase_order.cmake)
+
+  add_test(NAME enxame.replay_determinism
+    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S5;--size;2000;--steps;2500;--commit;test"
+            -DOUT=${CMAKE_CURRENT_BINARY_DIR}/replay -DHASH=0x184baf3fb2cb3a5c -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/replay_determinism.cmake)
+
+  # enxame_check_save(<scenario> <size> <hash> <split frame> <steps>)
+  function(enxame_check_save scenario size hash split steps)
+    add_test(NAME enxame.save.${scenario}
+      COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>" "-DARGUMENTS=--headless;--scenario;${scenario};--size;${size};--steps;${steps};--commit;test"
+              -DSCENARIO=${scenario} -DHASH=${hash} -DSPLIT=${split} -DDIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/save_${scenario}
+              -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_save.cmake)
+  endfunction()
+
+  enxame_check_save(S1 1000 0xa32813f53bc7a507 60 120)
+  enxame_check_save(S2 50000 0xf66e1e60dd9ed320 60 120)
+endif()
