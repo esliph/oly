@@ -1,7 +1,6 @@
 # Changelog
 
 Each version of the engine has one section. While Oly is `0.x`, a minor version can break compatibility: read `### Breaking` and `### Migration` before you upgrade ([Upgrade the engine](docs/how-to/upgrade-the-engine.md)).
-- Every target built with `oly_warnings` (engine, plugins, games) compiles with `-ffp-contract=off`: a build with FMA instructions no longer fuses `a * b + c`, so its floating-point results can change by the last bit ([Publishing](docs/explanation/architecture/publishing.md)).
 
 ## Unreleased
 
@@ -34,6 +33,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - State machines: replace `state menu` ... in a `.oly` with `machine game { menu, playing, gameOver }` ([Namespaces and qualified names](engine/schema/format/README.md#namespaces-and-qualified-names)). In C++, the generated `game::menu` is a `State` (`{machine, index}`) and `game::game` its `Machine`: `engine.requestState(game::playing)` and `step.state(game::game) == game::playing` replace the `StateId` comparisons, `StateRequest` becomes `StateRequest<game::Game>`, and `.inStates({...})` keeps its form. A plugin's `.oly` may declare machines. A sub-machine is `engine.bindSubMachine(child, parentState)`; TypeScript has `engine.bindSubMachine(machine, parentState)`, `engine.state(machine)` and `context.state(machine)`, which return `null` while the machine is not active ([States in TypeScript](docs/reference/typescript/states.md)). A game that keeps one flat set of states moves them into one machine.
 - Scope: what a context created while a state was active used to be destroyed on the state change. Now say it: after `spawn`, call `scopeTo(entity, machine)` with the machine that should clean it (`context.scopeTo(entity, game::game)`, `commands.scopeTo(entity, game::game)`, `context.schedule().scopeTo(task, game::game)`, in TypeScript `context.scopeTo(entity, game)` and `schedule.scopeTo(task, game)`), and delete each `persist`: an entity or a task is unscoped unless the game scopes it ([States in C++](docs/reference/cpp/states.md#scope-to-a-machine)).
 - `oly::native_host::runGame(Game&, ...)` opens the `Window` before it builds the `World`, and inserts an `oly::native_host::Surface` (window, renderer and event filters) in the `World` before `setUpGame`, so a plugin finds it at install. A `Window` that cannot open now throws before the `World` exists, and `onStart` can read the renderer from `Res<const Surface>` instead of inserting its own ([Native host](docs/reference/native-host.md#the-surface)).
+- Every target built with `oly_warnings` (engine, plugins, games) compiles with `-ffp-contract=off`: a build with FMA instructions no longer fuses `a * b + c`, so its floating-point results can change by the last bit ([Publishing](docs/explanation/architecture/publishing.md)).
 
 ### Migration
 
