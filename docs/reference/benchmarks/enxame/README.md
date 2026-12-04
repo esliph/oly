@@ -169,6 +169,8 @@ Not a gate: the ratios are recorded, with no target. A is phase 0 (`5eec212`) an
 - The small runs (S1 at 1000, S5, S6) are slower on 8 threads than on one: the pool's wake-up and join cost more than the step's work.
 - **World hash**: S5 is equal on both sides; the others are marked `DIFFERENT` because phase 0 wrote a hash only for S5. Their phase 0 values are the `enxame.hash.*` tests, which pass at 1, 8 and 16 threads.
 - **Not recorded**: the same comparison on one thread and the S1 curve at 1, 2, 4 and 8 threads were not run; the plan's Task 8 steps 5 and 6 stay open.
+- **Row 3: S5's `World` hash after 10 000 steps is `0x21c16d888746fd84` on `native` on 1 and 8 threads (`enxame.hash.S5`, `enxame.hash.S5_threads8`) and on `web` in Node on one thread (`enxame.web.hash.S5`, run by `sh games/enxame/web/s5.sh`).**
+- The web hash was equal to the native one at the first run in which `main` executed, so there was no divergence to fix. Two build problems came first and were fixed in `117e10b`: `capi` was missing from `DEPENDS`, and `oly_add_game` exports `_malloc,_free` without `_main`, so the target overrides `-sEXPORTED_FUNCTIONS=_main,_malloc,_free`.
 
 ## Blocked scenarios
 
