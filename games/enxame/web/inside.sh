@@ -1,7 +1,8 @@
 #!/bin/sh
 # Runs in the wasm container, where the checkout is mounted at /app. s5.sh starts it; it never runs on the host.
-# Builds enxame_s5 for web, checks the flags of its build and runs the web tests. When the S5 hash differs, it writes
-# the web trace of S5 and compares it with the native trace in ENXAME_NATIVE_TRACE (a path relative to /app), if set.
+# Builds enxame_s5 for web with asserts on (Release would turn them off), checks the flags of its build and runs the
+# web tests. When the S5 hash differs, it writes the web trace of S5 and compares it with the native trace in
+# ENXAME_NATIVE_TRACE (a path relative to /app), if set.
 set -eu
 
 cd /app
@@ -19,6 +20,7 @@ rm -rf "$directory"
 cmake -S games/enxame -B "$directory" \
   -DCMAKE_TOOLCHAIN_FILE=/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake \
   -DCMAKE_BUILD_TYPE=Release \
+  -DOLY_ENABLE_ASSERTS=1 \
   -DFETCHCONTENT_SOURCE_DIR_OLY=/app \
   -DOLY_SCHEMA_TOOL=/app/build/schema-tool/bin/oly-schema
 cmake --build "$directory" --target enxame_s5 -j "$(nproc)" --verbose > "$directory/build.log" 2>&1 || {
@@ -28,6 +30,7 @@ cmake --build "$directory" --target enxame_s5 -j "$(nproc)" --verbose > "$direct
 
 # Without them the web hash may differ from native for a reason this run does not show.
 grep -- '-ffp-contract=off' "$directory/build.log" | grep -q 'games/enxame/native/horde\.cpp' || fail "horde.cpp compiles without -ffp-contract=off"
+grep -- '-DOLY_ENABLE_ASSERTS=1' "$directory/build.log" | grep -q 'games/enxame/native/horde\.cpp' || fail "horde.cpp compiles without -DOLY_ENABLE_ASSERTS=1"
 grep -- '-sNODERAWFS=1' "$directory/build.log" | grep -q 'enxame_s5\.mjs' || fail "enxame_s5 links without -sNODERAWFS=1"
 
 if ctest --test-dir "$directory" -R '^enxame\.web\.' --output-on-failure; then
