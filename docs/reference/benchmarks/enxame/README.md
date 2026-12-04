@@ -1,8 +1,8 @@
-# Enxame phase 0 baseline
+# Enxame baselines and comparisons
 
 [Reference](../../../README.md#reference) · Related: [Benchmark results](../README.md)
 
-What the Enxame scenarios measured at the end of phase 0, and how much of it is noise. Later phases compare against these numbers; the noise table says how close to 1 a ratio has to be before it means anything.
+What the scenarios of the validation game `games/enxame/` measured at the end of phase 0, the noise of that measurement, and the comparisons of later phases against it. The noise table gives how far from 1 a ratio lies inside the noise.
 
 ## Method
 
@@ -51,7 +51,7 @@ Per-pair ratios `B_i / A_i` of the A/A run: both sides are the same commit, so a
 | S6 | 1000 | 0.979 | 1.013 | 0.006 | 0.813 | 1.096 | 0.104 |
 | S8 | 2000 | 0.955 | 1.082 | 0.082 | 0.985 | 1.042 | 0.015 |
 
-Rule: a later gate closer to 1 than the spread of its scenario cannot be trusted. The p99 columns are the wide ones (S1 at 10000 reaches 5.2 in one pair); gate on p50 and read p99 as context.
+A ratio closer to 1 than the spread of its scenario is inside the noise. The p99 columns are the wide ones (S1 at 10000 reaches 5.2 in one pair); the gates are on p50, and p99 is context.
 
 ## Timing overhead
 
@@ -61,7 +61,7 @@ Rule: a later gate closer to 1 than the spread of its scenario cannot be trusted
 |---|---|---|---|---|
 | 753.6 | 751.1 | 0.997 | 0.981 to 1.017 (IQR 0.013) | 1.013 |
 
-The ratio sits inside the noise of the same scenario (IQR 0.028 in the A/A run): the "~1 µs per step" hypothesis is not contradicted, and the overhead is not measurable at this size. The raw summary is `5eec212-overhead-S1-10000.json`.
+The ratio is inside the noise of the same scenario (IQR 0.028 in the A/A run): the overhead of timing is not measurable at this size. The raw summary is `5eec212-overhead-S1-10000.json`.
 
 ## Phase 1
 
@@ -108,7 +108,7 @@ Ratios are B over A. Step times are the median over repetitions.
 | S8 | 2000 | 2.32 | 2.72 | 1.168 | 1.090 to 1.194 | 1.017 | outside, 8.6 points slower than the A/A maximum |
 
 - **World hash**: S5 is equal on both sides. The other summaries are marked `DIFFERENT` because phase 0 wrote a hash only for S5; their phase 0 values are the `enxame.hash.*` tests of `games/enxame/tests`, which pass at `63dbe81`.
-- Four of the eight p50 ratios are inside the A/A spread. S8 is the one that matters: 2.3 µs per step is small enough that a few fixed costs (the camera, the wave clock, one more flush for `Physics`) are a visible share of it. S5 gets faster although it does more, and its pairs range from 0.737 to 1.038, so that point is noise, not a gain.
+- Four of the eight p50 ratios are inside the A/A spread. S8 runs 2.3 µs per step, of which the fixed costs B adds (the camera, the wave clock, one more flush for `Physics`) are a visible share. S5's pairs range from 0.737 to 1.038: its ratio below 1 is inside its own spread.
 
 ## Phase 2c
 
@@ -166,7 +166,7 @@ Not a gate: the ratios are recorded, with no target. A is phase 0 (`5eec212`) an
 | S6 | 1000 | 1.974 | 1.960 to 2.005 | 1.798 |
 | S8 | 2000 | 1.121 | 1.069 to 1.190 | 1.114 |
 
-- The small runs (S1 at 1000, S5, S6) are slower on 8 threads than on one: the pool's wake-up and join cost more than the step's work.
+- The small runs (S1 at 1000, S5, S6) are slower on 8 threads than A on one.
 - **World hash**: S5 is equal on both sides; the others are marked `DIFFERENT` because phase 0 wrote a hash only for S5. Their phase 0 values are the `enxame.hash.*` tests, which pass at 1, 8 and 16 threads.
 - **Not recorded**: the same comparison on one thread and the S1 curve at 1, 2, 4 and 8 threads were not run; the plan's Task 8 steps 5 and 6 stay open.
 

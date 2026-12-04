@@ -1,0 +1,16 @@
+# Plugins
+
+[Reference](../../README.md#reference)
+
+The plugins in `plugins/`, one page each. A game turns a plugin on in its build; the generated `setUpGame` installs it, after the plugins it depends on ([CMake](../cmake.md)). How plugins fit in the engine: [Plugins](../../explanation/plugins.md). Turn one on: [Use a plugin](../../how-to/use-a-plugin.md).
+
+| Plugin | What it adds | Turn it on | Environments |
+|---|---|---|---|
+| [essentials2d](essentials2d.md) | `Position`, `Rotation`, `Scale`, `Parent`, `WorldTransform`, `HasChildren` in 2D; the phase `Propagation` | `DIMENSION 2d` | `native`, `web` |
+| [essentials3d](essentials3d.md) | the same components in 3D; the phase `Propagation` | `DIMENSION 3d` | `native`, `web` |
+| [physics2d](physics2d.md) | `Body`, a velocity that moves `Position` every fixed step; the phase `Physics` | `PLUGINS physics2d` (brings `essentials2d`) | `native`, `web` |
+| [camera2d](camera2d.md) | the resource `Camera` and the actions `pan`, `zoomIn`, `zoomOut` that move it | `PLUGINS camera2d` | `native`, `web` |
+| [inspector](inspector.md) | calls that list a `World` and read and write its reflected fields by path | `PLUGINS inspector` | `native` |
+| [inspector_imgui](inspector-imgui.md) | the inspector panel over the game window; the phase `Overlay` | `PLUGINS inspector_imgui` (brings `inspector`) | `native`, with the native host |
+
+A plugin's types live in its namespace: `oly::<plugin>::<Name>` in C++, `<plugin>::<Name>` as a qualified name, and `<plugin>.generated.ts` in TypeScript. A plugin's systems are C++, on every environment: a web game gets them from `createEngine` ([Engine, loop and systems in TypeScript](../typescript/engine-and-systems.md#runtimecreateengine)).

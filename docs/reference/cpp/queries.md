@@ -1,8 +1,8 @@
 # Queries in C++
 
-[Reference](../../README.md#reference) · Concept: [Queries](../../explanation/concepts/queries.md) · TypeScript: [Queries in TypeScript](../typescript/queries.md)
+[Reference](../../README.md#reference) · Contract: [Changes and validity](../contract/changes.md) · TypeScript: [Queries in TypeScript](../typescript/queries.md)
 
-Headers: `oly/ecs/query.hpp` for `Query`, `With` and `Without`, `oly/ecs/world.hpp` for `World::query`, and `oly/app/system_parameters.hpp` for the `Query` a system declares and `oly/app/context.hpp` for the context methods. What you may do while a query iterates: [Rules while iterating](../../explanation/concepts/queries.md#rules-while-iterating). Ready patterns: [Gameplay recipes](../../how-to/gameplay-recipes.md#count-entities).
+Headers: `oly/ecs/query.hpp` for `ecs::Query`, `With` and `Without`, `oly/ecs/world.hpp` for `World::query`, `oly/app/system_parameters.hpp` for the `Query` a system declares, and `oly/app/parallel.hpp` for the parallel loops. What a callback may change while a query iterates: [Rules while a query iterates](../contract/changes.md#rules-while-a-query-iterates). The rules of a parallel query: [Parallel systems](../contract/parallel.md).
 
 ## The query spec
 
@@ -13,15 +13,15 @@ template <class... Ts, class... Filters>
 Query<Ts...>& query(Filters... filters);
 ```
 
-`EngineContext::query` has the same signature and forwards to the `World`, so `context.query` works in a handler, task or state hook. A system declares `oly::app::Query<Ts..., Filters...>` as a parameter instead, and the engine resolves it once ([System parameters](engine-and-systems.md#system-parameters)). The component types are template parameters: `const T` is read-only and `T` is read and write. A tag in the list is a compile error (`tag in Query<Ts...> is not allowed; use With<Tag>/Without<Tag> (R-QY-2)`), and so is a reference or `volatile` type (`Query<Ts...> accepts only T or const T`).
+Returns the query of the components `Ts` and the filters, created on the first call and the same object on every later call with the same `Ts` and filters. The `World` keeps its list of matched tables up to date as archetypes appear, so a repeated call is cheap. The `Query` is valid while its `World` exists. `const T` reads a component and `T` reads and writes it. A tag in `Ts` does not compile (`tag in Query<Ts...> is not allowed; use With<Tag>/Without<Tag> (R-QY-2)`), and neither does a reference or a `volatile` type (`Query<Ts...> accepts only T or const T`).
 
-Queries are **cached**. Asking for the same `Ts` and filters returns the same `Query` object, and the engine keeps its list of matching tables up to date as new archetypes appear. Calling `context.query` in a handler every step is cheap. The `Query` is valid while its `World` exists.
+`EngineContext::query` has the same signature and forwards to the `World`, for a handler, a task or a hook. A system declares an [`oly::app::Query`](engine-and-systems.md#query) parameter instead, with the filters in the same list:
 
 ```cpp
-void integrate(oly::app::Query<Position, const Velocity, oly::ecs::With<Enemy>, oly::ecs::Without<Frozen>> bodies, const oly::app::StepInfo& step) {
+void integrate(oly::app::Query<oly::essentials2d::Position, const game::Velocity, oly::ecs::With<game::Enemy>, oly::ecs::Without<game::Frozen>> bodies, const oly::app::StepInfo& step) {
   const float deltaTime = step.fixedDeltaTime;
 
-  bodies.each([deltaTime](Position& position, const Velocity& velocity) {
+  bodies.each([deltaTime](oly::essentials2d::Position& position, const game::Velocity& velocity) {
     position.x += velocity.x * deltaTime;
     position.y += velocity.y * deltaTime;
   });
@@ -36,7 +36,7 @@ OLY_SYSTEM(integrate);
 engine.addSystem<&integrate>(oly::app::Update{}, "integrate");
 ```
 
-**On the web**, the client registers it by name: [TypeScript](../typescript/engine-and-systems.md#c-systems-handlers-and-hooks).
+**On the web**, the client registers it by name: [TypeScript](../typescript/engine-and-systems.md).
 
 ### `With` and `Without`
 
@@ -47,18 +47,18 @@ template <class... Us>
 struct Without {};
 ```
 
-They filter without giving you data, so they accept tags. `With<Enemy>{}` visits every entity that has `Enemy` and `Without<Frozen>{}` skips the frozen ones, whatever data you read. Both are optional.
+Filters: `With<Us...>` keeps the entities that have every `U`, and `Without<Us...>` the entities that have none. They give no data, so they accept tags.
 
-| Parameter | Gives you | Accepts tags? |
+| In the query | Gives | Accepts tags |
 |---|---|---|
-| `const T` in the template list | a read-only reference | no |
-| `T` in the template list | a read-write reference | no |
-| `With<T...>{}` | only filtering | yes |
-| `Without<T...>{}` | only filtering | yes |
+| `const T` | a read-only reference | no |
+| `T` | a read-write reference | no |
+| `With<Us...>` | filtering only | yes |
+| `Without<Us...>` | filtering only | yes |
 
 ## Iterate
 
-Entities with the same components live together in a **table** (one per archetype).
+The entities with the same components live in one table, one per archetype. While a loop runs, the `World` counts as iterating.
 
 ### `Query::each`
 
@@ -67,14 +67,14 @@ template <class F>
 void each(F&& callback);
 ```
 
-Calls `callback(Ts&...)` or `callback(Entity, Ts&...)` once per entity. Add `oly::ecs::Entity` as the first parameter when you need the handle. While it runs, the `World` counts as iterating.
+Calls `callback(Ts&...)` or `callback(Entity, Ts&...)` once per entity: add `oly::ecs::Entity` first to get the handle. The references point into the tables and are valid only inside the call.
 
 ```cpp
-healths.each([&](oly::ecs::Entity entity, const Health& health) {
+healths.each([&](oly::ecs::Entity entity, const game::Health& health) {
   if (health.value <= 0) {
     commands.destroy(entity);
   }
-});   // healths: Query<const Health>, commands: Commands
+});
 ```
 
 ### `Query::eachBlock`
@@ -84,35 +84,54 @@ template <class F>
 void eachBlock(F&& callback);
 ```
 
-Calls `callback(std::span<Ts>...)` once per table that has rows, with a span per component (`std::span<const T>` for `const T`). Use it for whole-column loops the compiler can vectorize. `each` and `eachBlock` read and write the stored columns directly: there is no copy.
+Calls `callback(std::span<Ts>...)` once per matched table with rows, one span per component, `std::span<const T>` for `const T`. The spans are the stored columns, with no copy, for whole-column loops the compiler can vectorize.
 
 ```cpp
-bodies.eachBlock([](std::span<Position> positions, std::span<const Velocity> velocities) {
+bodies.eachBlock([](std::span<oly::essentials2d::Position> positions, std::span<const game::Velocity> velocities) {
   for (size_t row = 0; row < positions.size(); ++row) {
     positions[row].x += velocities[row].x;
   }
 });
 ```
 
-### Row blocks (engine level)
+### `RowBlock` and `Query::collectBlocks`
 
 ```cpp
-struct RowBlock { uint32_t table; uint32_t firstRow; uint32_t rowCount; };
+struct RowBlock {
+  uint32_t table;
+  uint32_t firstRow;
+  uint32_t rowCount;
+};
 
 void collectBlocks(uint32_t blockRows, std::vector<RowBlock>& blocks) const;
-template <class F> void eachIn(const RowBlock& block, F&& callback);
-template <class F> void eachBlockIn(const RowBlock& block, F&& callback);
+template <class F>
+void eachIn(const RowBlock& block, F&& callback);
+template <class F>
+void eachBlockIn(const RowBlock& block, F&& callback);
 std::span<const Entity> entitiesOf(const RowBlock& block) const;
 [[nodiscard]] detail::IterationGuard iterationGuard();
 ```
 
-`collectBlocks` empties `blocks`, then cuts each non-empty table into blocks of at most `blockRows` rows, tables in the order the query matched them and rows in order. `eachIn` and `eachBlockIn` run `each` and `eachBlock` on one block; the caller holds the `iterationGuard()` for as long as it uses them. These are the pieces the engine builds a parallel query from: a game calls `eachParallel`, not these.
+The pieces a parallel loop is built from; a game calls [`eachParallel`](#queryeachparallel). `collectBlocks` empties `blocks`, then cuts each matched table into blocks of at most `blockRows` rows, tables in matched order and rows in order; `table` is the position of the table among the matched ones. `eachIn` and `eachBlockIn` run `each` and `eachBlock` on one block, and `entitiesOf` gives its entities. The caller holds `iterationGuard()` while it calls `eachIn` and `eachBlockIn`. Stops with `OLY_ASSERT` on `blockRows` 0 (`collectBlocks: blockRows=0`), without a guard (`eachIn: <Query type> without an iterationGuard()`) and on a block that no longer fits its table (`eachIn: <Query type> block table=<t> rows=<first>+<count> is stale or out of range`), with `eachBlockIn` in place of `eachIn` for that call.
 
 ## Iterate in parallel
 
-Headers: `oly/app/parallel.hpp` for `BlockContext`, `BlockOutputs`, `BlockCommands`, `NoOutput` and `ParallelBlockRows`; the two methods are on the `Query` a system declares, and on no other query.
+The two loops exist on the `Query` parameter of a system, and on no other query. They cut the rows into blocks of at most `ParallelBlockRows` rows and run the blocks on the `Engine`'s threads; the result is the same on any thread count ([Parallel queries](../contract/parallel.md#parallel-queries)). The callback runs on several threads at once and must follow [The callback of a parallel query](../contract/parallel.md#the-callback-of-a-parallel-query).
 
-A parallel loop cuts the rows of the query into **blocks** of at most `ParallelBlockRows` rows (tables in matched order, rows in order) and runs the blocks on the `Engine`'s threads ([Threads](engine-and-systems.md#threads)). The blocks are the same on one thread and on many, and what a block records is joined in block order after the loop, so the result does not depend on `EngineConfig::threadCount`. In a `Render` system, and with `threadCount` 1, the blocks run in order on the calling thread.
+```cpp
+void removeDead(oly::app::Query<const game::Health, oly::ecs::With<game::Enemy>> enemies, oly::app::Res<game::Score> score) {
+  const oly::app::BlockOutputs<oly::ecs::Entity> dead = enemies.eachParallel<oly::ecs::Entity>([](oly::app::BlockContext<oly::ecs::Entity>& block, oly::ecs::Entity entity, const game::Health& health) {
+    if (health.value <= 0) {
+      block.commands().destroy(entity);
+      block.output(entity);
+    }
+  });
+
+  score->kills += static_cast<int32_t>(dead.count());
+}
+
+OLY_SYSTEM(removeDead);
+```
 
 ### `Query::eachParallel`
 
@@ -121,29 +140,7 @@ template <class Output = NoOutput, class F>
 BlockOutputs<Output> eachParallel(F&& callback);
 ```
 
-Calls `callback(BlockContext<Output>&, Ts&...)` or `callback(BlockContext<Output>&, Entity, Ts&...)` once per row. Returns what the blocks passed to `block.output`.
-
-```cpp
-struct Respawn {
-  Position* position;
-};
-
-void wrapAround(oly::app::Query<Position> positions, oly::app::Res<Draws> draws) {
-  oly::app::BlockOutputs<Respawn> respawns = positions.eachParallel<Respawn>([](oly::app::BlockContext<Respawn>& block, Position& position) {
-    if (position.x > 100.0f) {
-      block.output(Respawn{&position});
-
-      return;
-    }
-
-    position.x += 1.0f;
-  });
-
-  respawns.each([&](const Respawn& respawn) {
-    respawn.position->x = static_cast<float>(draws->next++);   // one thread, in block order
-  });
-}
-```
+Calls `callback(BlockContext<Output>&, Ts&...)` or `callback(BlockContext<Output>&, Entity, Ts&...)` once per row, and returns what the blocks passed to `output`. `Output` must be trivially copyable (`eachParallel: the Output must be trivially copyable`). Stops with `OLY_ASSERT` on a query that is not a system parameter (`eachParallel: the Query does not come from a system parameter`) and inside a block of the same system (`eachParallel: nested inside a parallel loop of the same system; a block cannot start a parallel loop`).
 
 ### `Query::eachBlockParallel`
 
@@ -152,36 +149,68 @@ template <class Output = NoOutput, class F>
 BlockOutputs<Output> eachBlockParallel(F&& callback);
 ```
 
-Calls `callback(BlockContext<Output>&, std::span<Ts>...)` once per block, with a span per component.
+Calls `callback(BlockContext<Output>&, std::span<Ts>...)` once per block, one span per component. Same errors as `eachParallel`, named `eachBlockParallel` for the system parameter check.
+
+### `ParallelBlockRows` and `NoOutput`
+
+```cpp
+inline constexpr uint32_t ParallelBlockRows = 1024;
+struct NoOutput {};
+```
+
+`ParallelBlockRows` is the most rows of a block. `NoOutput`, the default `Output`, means the blocks output nothing: `BlockContext<NoOutput>` has no `output`.
 
 ### `BlockContext`
 
-| Member | What it does |
-|---|---|
-| `entities()` | the entities of the block's rows, in row order |
-| `index()` | the block's position in block order, from 0 |
-| `commands()` | a `BlockCommands`: `add`, `remove`, `destroy`, `addById`, `removeById` on entities that exist. There is no `spawn`: reserving an index writes the entity store the other blocks read |
-| `emit(event)` | an event of a type declared in the `Engine` (`OLY_ASSERT` otherwise) |
-| `output(value)` | records a value for `BlockOutputs` (only when `Output` is not `NoOutput`; `Output` must be trivially copyable) |
+```cpp
+template <class Output>
+class BlockContext {
+ public:
+  std::span<const ecs::Entity> entities() const noexcept;
+  uint32_t index() const noexcept;
+  BlockCommands commands() noexcept;
+  template <class E>
+  void emit(const E& event);
+  void output(const Output& value) requires(!std::is_same_v<Output, NoOutput>);
+};
+```
 
-The commands and events of the blocks are appended to the system's own, in block order, after the commands and events the system recorded before the loop and before those it records after it: the flush sees the order a serial loop would give.
+What one block sees, valid only during the callback. `entities()` are the entities of the block's rows, in row order. `index()` is the block's position in block order, from 0. `commands()` records deferred changes and `emit` events, both joined to the system's own in block order ([Parallel queries](../contract/parallel.md#parallel-queries)). `E` must be trivially copyable (`BlockContext::emit: the event must be trivially copyable`) and declared (`OLY_ASSERT`: `emit: event "<E>" not declared`). `output` records a value for the `BlockOutputs`.
+
+### `BlockCommands`
+
+```cpp
+template <class T>
+void add(ecs::Entity entity, T&& value);
+template <class T>
+void remove(ecs::Entity entity);
+void destroy(ecs::Entity entity);
+void addById(ecs::Entity entity, ecs::ComponentId componentId, void* value);
+void removeById(ecs::Entity entity, ecs::ComponentId componentId);
+```
+
+The deferred changes of a block, on entities that exist, as [`CommandBuffer`](world-and-entities.md#commandbuffer). It has no `spawn`.
 
 ### `BlockOutputs`
 
-`count()` is the number of values; `each(callback)` calls `callback(const Output&)` for every value, the blocks in block order and each block in the order of its `output` calls. It stays valid until the system's next `eachParallel` or `eachBlockParallel`.
+```cpp
+template <class Output>
+class BlockOutputs {
+ public:
+  uint32_t count() const noexcept;
+  template <class F>
+  void each(F&& callback) const;
+};
+```
 
-### The callback's contract
-
-A callback runs on several threads at once, and the engine cannot see what it touches: a write outside the block is a data race. It writes only the rows of its block, through the references or spans it receives, or through a `Lookup<T>` on an entity of its block; it reads what its system declared. Everything else goes through `block`. An exception from a callback stops the other blocks, reaches the caller of `frame` and leaves the `World` consistent. Every component and event type a callback names is registered before the first `frame` call ([Limits](../limits.md#the-callback-of-a-parallel-query)).
+`count()` is the number of values. `each` calls `callback(const Output&)` for every value: the blocks in block order, each block's values in the order of its `output` calls. It runs on the thread of the system, after the loop. Valid until the system's next `eachParallel` or `eachBlockParallel`.
 
 ## Exactly one: `single` and `trySingle`
 
-Many games have one player, one camera or one boss. `single` reads it without a loop.
-
-| Method | 0 rows | 1 row | 2+ rows |
+| Call | 0 rows | 1 row | 2 or more rows |
 |---|---|---|---|
-| `single()` | contract violation | the row | contract violation |
-| `trySingle()` | `std::nullopt` | the row | contract violation |
+| `single()` | contract error | the row | contract error |
+| `trySingle()` | `std::nullopt` | the row | contract error |
 
 ### `Query::single`
 
@@ -189,19 +218,10 @@ Many games have one player, one camera or one boss. `single` reads it without a 
 std::tuple<Entity, Ts&...> single();
 ```
 
-Returns the only row as a tuple of the `Entity` and **references**, valid until the next structural change. Stops with `OLY_ASSERT` (`single: <Query type> with <n> rows; expected 1`) unless the query has exactly one row. Copy the value when you only need it for reading.
+The only row, as its `Entity` and references, valid until the next structural change ([What stays valid](../contract/changes.md#what-stays-valid)). Stops with `OLY_ASSERT` (`single: <Query type> with <n> rows; expected 1`) unless the query has exactly one row.
 
 ```cpp
-void steerPlayer(oly::app::Query<Velocity, oly::ecs::With<Player>> players, oly::app::Res<const oly::input::ActionMap> actionMap) {
-  auto [player, velocity] = players.single();
-  const oly::input::Vector2 direction = actionMap->axis2d(game::move);
-
-  velocity = Velocity{direction.x * 220.0f, direction.y * 220.0f};
-}
-```
-
-```cpp
-const Position target = std::get<1>(players.single());   // players: Query<const Position, With<Player>>
+const oly::essentials2d::Position target = std::get<1>(players.single());
 ```
 
 ### `Query::trySingle`
@@ -210,16 +230,18 @@ const Position target = std::get<1>(players.single());   // players: Query<const
 std::optional<std::tuple<Entity, Ts&...>> trySingle();
 ```
 
-Like `single`, but returns `std::nullopt` when the query has no row. Stops with `OLY_ASSERT` (`trySingle: <Query type> with <n> rows; expected 0 or 1`) when it has more than one. Use it where the entity may not exist yet, for example in a HUD drawn while in the menu.
+As `single`, with `std::nullopt` when the query has no row, for an entity that may not exist yet. Stops with `OLY_ASSERT` (`trySingle: <Query type> with <n> rows; expected 0 or 1`) when it has more than one.
 
 ```cpp
-void drawHealth(oly::app::Query<const Health, oly::ecs::With<Player>> players) {
-  auto player = players.trySingle();
+void showHealth(oly::app::Query<const game::Health, oly::ecs::With<game::Player>> players, oly::app::Res<game::Hud> hud) {
+  const auto player = players.trySingle();
 
   if (!player) {
     return;
   }
 
-  const int32_t value = std::get<1>(*player).value;
+  hud->health = std::get<1>(*player).value;
 }
+
+OLY_SYSTEM(showHealth);
 ```

@@ -1,5 +1,9 @@
 # Publishing
 
+[Docs](../../README.md#explanation) · [Oly architecture](README.md)
+
+Code in `tools/oly/`, `tools/release/`, `templates/game/`, `cmake/OlyToolchain.cmake` and `.github/workflows/release.yml`. Specs: `docs/superpowers/specs/2026-11-17-publishing-design.md` and `2026-11-23-repo-local-launcher-design.md`.
+
 How a game outside this repository gets the engine: a versioned release, the `oly` launcher that fetches it, local mode for engine work, and the file that fixes the toolchain. The commands are in [The `oly` command](../../reference/cli.md) and in [Commands](../../reference/contributor/commands.md); the steps of a release are in [Cut a release](../../how-to/contributor/cut-a-release.md). This page says why they are shaped this way. Releases serve indie 2D games made outside this repository.
 
 ```
@@ -56,7 +60,7 @@ One archive per platform. Its root is the contract between the launcher and a ve
 ```
 spur                 the runner, pinned per engine version
 oly                  the launcher of this version, which oly new and oly upgrade copy
-Spurfile             the game tasks: new, build, test, run, clean, doctor, sync
+Spurfile             the game tasks: new, build, test, run, clean, sync, doctor
 toolchain.env        the toolchain versions of this release
 bin/oly-schema       prebuilt for the platform (.exe on Windows)
 template/            common/, web/, native/: what oly new copies
@@ -91,7 +95,7 @@ The launcher keeps only three commands that cannot live in a version. `new` need
 
 ## Local mode
 
-`OLY_ENGINE_DIR=<checkout>` replaces every part of a version with the checkout, so a change in the engine shows in a game without a release. What each part is in a pinned version and in local mode is in [Local mode](../../reference/cli.md#local-mode); this section says only why it works that way. The C++ engine comes from the checkout through `-DFETCHCONTENT_SOURCE_DIR_OLY=<checkout>`.
+`OLY_ENGINE_DIR=<checkout>` replaces every part of a version with the checkout, so a change in the engine shows in a game without a release. What each part is in a pinned version and in local mode is in [The `oly` command](../../reference/cli.md); this section says only why it works that way. The C++ engine comes from the checkout through `-DFETCHCONTENT_SOURCE_DIR_OLY=<checkout>`.
 
 `FETCHCONTENT_SOURCE_DIR_OLY` is passed on every configure, empty when there is no checkout: a value left in the CMake cache by an earlier local run would otherwise keep building the checkout. `node_modules/.oly-install` records the platform and the mode of the last install (`linux-x64 pinned`, `windows-x64 local`). When either changes, `node_modules` is removed and installed again: esbuild ships a binary per platform, and a checkout's packages must not outlive local mode.
 
@@ -109,7 +113,7 @@ One file at the engine root holds the toolchain versions: `EMSDK_VERSION`, `GCC_
 
 **Emscripten** must equal `EMSDK_VERSION`: the engine is tested with that one version, and Emscripten changes link flags and run-time behaviour between versions. `-DOLY_ALLOW_UNTESTED_TOOLCHAIN=ON` turns the error into a warning. **GCC, MinGW GCC, CMake and Ninja** have a minimum, since the game's own compiler builds the engine. The minimums are the versions the images test with, not bisected: an older toolchain is untested, not known to fail. `Dockerfile.windows` fails its build if Debian's MinGW is below the minimum.
 
-The `wasm` image builds `oly-schema` with emsdk's Clang (`CC=clang`), because Ubuntu's default GCC there is below `GCC_MINIMUM`.
+The `wasm` image builds `oly-schema` with emsdk's Clang (`CC=clang`), because the image's default GCC is below `GCC_MINIMUM`.
 
 ## When Docker is used
 

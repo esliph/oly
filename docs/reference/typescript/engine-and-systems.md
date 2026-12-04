@@ -1,50 +1,88 @@
 # Engine, loop and systems in TypeScript
 
-[TypeScript client](README.md) · Concept: [Engine, loop and systems](../../explanation/concepts/engine-and-systems.md) · C++: [Engine, loop and systems in C++](../cpp/engine-and-systems.md)
+[TypeScript client](README.md) · Contract: [The loop](../contract/loop.md) · C++: [Engine, loop and systems in C++](../cpp/engine-and-systems.md)
 
-The loop, the phases and the rules of structural changes are in the [concept page](../../explanation/concepts/engine-and-systems.md). This page shows the TS calls. To call `frame` yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md).
+The order of a frame, the phases, time, pause and what happens when a system throws are in the [contract](../contract/loop.md). Which systems may run together is in [Declared access and parallel systems](../contract/parallel.md). To call `frame` yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md).
 
 ## Create the engine
 
-`runtime.createEngine(config)` creates an `Engine` with its own world. `config` is an optional `EngineConfig`, and every field is optional:
-
-| Field | Default | Meaning |
-|---|---|---|
-| `fixedHz` | `60` | gameplay steps per second; a positive number |
-| `maxStepsPerFrame` | `5` | catch-up limit per frame; a positive integer |
-| `maxEventRounds` | `16` | event round limit per step; a positive integer |
-
-A field that breaks its rule throws `ContractError` (`createEngine fixedHz=<value>: must be a positive number`, and the same for the other two with `a positive integer`). The engine takes the events, actions and states that the WASM module declares.
+### `Runtime.createEngine`
 
 ```ts
-const runtime = await loadRuntime(factory, [game]);
-const engine = runtime.createEngine({
-  fixedHz: 60,            // gameplay steps per second (default 60)
-  maxStepsPerFrame: 5,    // catch-up limit per frame (default 5)
-  maxEventRounds: 16,     // event round limit per step (default 16)
-});
-
-// ... register systems, handlers, hooks
-
-engine.dispose();          // also disposes engine.world
+createEngine(config?: EngineConfig): Engine;
 ```
+
+Creates an `Engine` and its own `World`, and installs the plugins the game turns on ([Plugins](../plugins/README.md)). The engine takes the events, actions and machines that the WASM module declares. It runs its systems on one thread. A field of `config` that breaks its rule throws `ContractError`: `createEngine fixedHz=<value>: must be a positive number`, `createEngine maxStepsPerFrame=<value>: must be a positive integer`, `createEngine maxEventRounds=<value>: must be a positive integer`.
+
+### `EngineConfig`
+
+```ts
+interface EngineConfig {
+  fixedHz?: number;
+  maxStepsPerFrame?: number;
+  maxEventRounds?: number;
+}
+```
+
+| Field | Default | Rule | Meaning |
+|---|---|---|---|
+| `fixedHz` | `60` | a finite number above 0 | fixed steps per second |
+| `maxStepsPerFrame` | `5` | an integer, 1 or more | the most fixed steps one `frame` runs |
+| `maxEventRounds` | `16` | an integer, 1 or more | the most event rounds in one step |
+
+### `Engine.dispose`
+
+```ts
+dispose(): void;
+```
+
+Frees the engine and its `World`. A second call does nothing. It throws `ContractError` during a frame (`dispose: Engine in frame; dispose after the frame`). Any call on the engine, its `actions` or its `schedule` after `dispose` throws `ContractError` (`<operation>: Engine already disposed`).
 
 ## The loop
 
-In the browser, `runInBrowser(engine)` calls `engine.frame` with `requestAnimationFrame` and calls `engine.setHidden` when the tab is hidden ([the loop](../../explanation/concepts/engine-and-systems.md#the-loop)).
+### `Engine.frame`
 
 ```ts
-import { runInBrowser } from "@oly/web-host";
-
-const loop = runInBrowser(engine);
-// loop.stop() to end it
+frame(nowSeconds: number): void;
 ```
+
+Advances the fixed-step clock to `nowSeconds` and runs the phases ([The loop](../contract/loop.md)). During the call, structural changes on `engine.world` throw `ContractError`; the contexts make them. An exception from a TypeScript system, handler, task or hook propagates out of `frame` ([When a system throws](#when-a-system-throws)).
+
+| `ContractError` | When |
+|---|---|
+| `frame: called from inside a system or handler (frame is not reentrant)` | called during a frame |
+| `frame: time=<value> is not a finite number` | `nowSeconds` is `NaN` or infinite |
+| `frame: time=<value> less than the previous frame's (<previous>)` | the time goes back |
+
+The first `frame` builds the schedule. A cycle of constraints or two conflicting systems with no order stop the WASM module, with one line per problem: `frame: systems "<first>" and "<second>" of phase "<phase>" have no order and "<system>" is exclusive`.
+
+### `Engine.setHidden`
+
+```ts
+setHidden(hidden: boolean): void;
+```
+
+Tells the engine whether the page is hidden ([The loop](../contract/loop.md)). [`runInBrowser`](web-host.md#runinbrowser) calls it on every change of the page's visibility.
 
 ## Register systems
 
-```ts
-import { Phase } from "@oly/core";
+### `Engine.addSystem`
 
+```ts
+addSystem(phase: Phase, name: string, system: SystemFunction): SystemRegistration;
+```
+
+Registers a TypeScript system in `phase` and returns its registration. `name` names the system in error messages and in the schedule; it is unique among the engine's systems. The TypeScript systems of one phase run in the order of their registration.
+
+| Error | When |
+|---|---|
+| `ContractError` `addSystem system=<name>: registration during frame` | called during a frame |
+| `ContractError` `addSystem system=<name>: registration after the first frame` | called after the first `frame` |
+| `ContractError` `addSystem system=<name>: the last frame was interrupted by an exception; call frame before registering` | the last frame threw |
+| `ContractError` `addSystem system=<name>: invalid phase=<phase>` | `phase` is not a value of `Phase` |
+| the WASM module stops: `addSystem: system "<name>" already registered` | another system has the same name |
+
+```ts
 engine.addSystem(Phase.Update, "spin", (context) => {
   context.query({ write: [Rotation] }).eachBlock((block) => {
     const rotation = block.write(Rotation);
@@ -54,175 +92,235 @@ engine.addSystem(Phase.Update, "spin", (context) => {
     }
   });
 });
-
-engine.addNativeSystem(Phase.Update, "integrate");   // a C++ OLY_SYSTEM(integrate)
 ```
 
-The name appears in error messages; use a clear one. The system has the type `SystemFunction`, `(context: SystemContext) => void`.
+### `SystemFunction`
 
-Registration returns a `SystemRegistration`: its `id` is the system id, and it has four options. They can be chained:
+```ts
+type SystemFunction = (context: SystemContext) => void;
+```
+
+### `SystemRegistration`
+
+```ts
+interface SystemRegistration {
+  readonly id: number;
+  whilePaused(): SystemRegistration;
+  inState(...states: State[]): SystemRegistration;
+  before(other: SystemRegistration): SystemRegistration;
+  after(other: SystemRegistration): SystemRegistration;
+}
+```
+
+What `addSystem` and `addNativeSystem` return. `id` is the id of the system in the engine. Each option returns the same registration, so they chain:
 
 ```ts
 engine.addSystem(Phase.UpdateBefore, "resumeOnPress", resumeOnPress).whilePaused().inState(playing);
 ```
 
-| Option | Effect |
-|---|---|
-| `.whilePaused()` | the system runs **only** while the game is paused (not in Render) |
-| `.inState(...states)` | the system runs only in those states ([States](states.md)) |
-| `.before(other)` | the system runs before `other`, a registration of the same `Engine`; same phase, or phases in that order |
-| `.after(other)` | the system runs after `other`, with the same rules |
-
-`before` and `after` throw `ContractError` for a registration of another `Engine` and after the first frame. A TS system is exclusive: it conflicts with every other system of its phase. The script systems of one phase run in declaration order, because `addSystem` orders each one after the previous script system of its phase. A C++ system from `addNativeSystem` declares the access of its parameters, so it needs `before` or `after` against each script system of its phase.
-
-## C++ systems, handlers and hooks
-
-A web game can register the functions it defines in C++ with `OLY_SYSTEM`, `OLY_HANDLER` and `OLY_STATE_HOOK` ([the macros](../cpp/engine-and-systems.md#c-systems-handlers-and-hooks)). TS looks the name up once, at registration.
-
-| Macro | Register from TS with |
-|---|---|
-| `OLY_SYSTEM(name)` | `engine.addNativeSystem(phase, "name")` |
-| `OLY_HANDLER(name, Event)` | `engine.addNativeHandler(Event, "name")` |
-| `OLY_STATE_HOOK(name)` | `engine.addNativeOnEnter(state, "name")` / `addNativeOnExit` |
-
-A wrong name throws `ContractError` right there, not in the middle of the game.
+### `SystemRegistration.whilePaused`
 
 ```ts
-engine.addNativeSystem(Phase.Update, "integrate").inState(playing);
+whilePaused(): SystemRegistration;
 ```
+
+Makes the system run only while the game is paused ([The loop](../contract/loop.md)). It throws `ContractError` for a system of `Phase.Render` (`whilePaused system=<name>: not valid for a system in the render phase`) and of `Phase.RebuildDerived` (`whilePaused system=<name>: not valid for a system in the rebuild phase`).
+
+### `SystemRegistration.inState`
+
+```ts
+inState(...states: State[]): SystemRegistration;
+```
+
+Makes the system run only in the given states, in every phase ([States](../contract/states.md)). A call replaces the restriction of the previous one; an empty list removes it. It throws `ContractError` during a frame (`inState system=<name>: state restriction during frame`), after an interrupted frame, and for a state of another runtime.
+
+## Phases and constraints
 
 ### `Phase`
 
 ```ts
 const Phase = { UpdateBefore: 0, Update: 1, UpdateAfter: 2, Render: 3, RebuildDerived: 4 } as const;
+type Phase = (typeof Phase)[keyof typeof Phase];
 ```
 
-`addSystem` takes one of `Phase.UpdateBefore`, `Phase.Update`, `Phase.UpdateAfter`, `Phase.Render` and `Phase.RebuildDerived`. The first three run in each fixed step, in this order, `Render` runs once per frame, and `RebuildDerived` runs once, on the first frame, before anything else (`whilePaused` is a `ContractError` there) ([Phases](../../explanation/concepts/engine-and-systems.md#phases)).
+The built-in phases ([The loop](../contract/loop.md)). A phase that a plugin declares has no value here: TypeScript registers systems only in the built-in phases.
 
-C++ and TS systems mix in one phase once each pair that conflicts is ordered with `before` or `after`; a phase a plugin declares is not reachable from TS.
+### `SystemRegistration.before` and `SystemRegistration.after`
 
-## The system context
+```ts
+before(other: SystemRegistration): SystemRegistration;
+after(other: SystemRegistration): SystemRegistration;
+```
 
-A system receives a `SystemContext`. It is valid only during that call.
+Makes this system run before, or after, `other`: in the same phase, or in phases in that order. Both systems are registrations of the same engine.
 
-| Member | What it does |
+| `ContractError` | When |
 |---|---|
-| `time` | game time at the start of this step, in seconds (stops while paused) |
-| `fixedDeltaTime` | seconds per step (`1 / fixedHz`) |
-| `interpolation` | in Render: how far (0..1) the real time is between the last step and the next |
-| `paused`, `pause()`, `resume()` | game pause |
-| `query(spec)`, `get`, `set`, `has`, `isAlive` | read and write component values |
-| `spawn`, `destroy`, `add`, `remove`, `scopeTo` | **deferred** structural changes |
-| `emit(Event, values)` | send an event ([Events](events.md)) |
-| `actions` | input ([Input](input.md)) |
-| `schedule` | timers ([Schedule](schedule.md)) |
-| `state`, `requestState(state)` | game state ([States](states.md)) |
-| `phase`, `name` | where the system is registered |
+| `<before\|after> system=<name>: the other registration belongs to another Engine` | `other` comes from another engine |
+| `<before\|after> system=<name>: a system cannot be ordered against itself` | `other` is the same registration |
+| `<before\|after> system=<name>: registration after the first frame` | called during or after the first `frame` |
+
+A TypeScript system is exclusive: it conflicts with every other system of its phase. A C++ system in the same phase as a TypeScript system needs `before` or `after` against it, or the first `frame` stops ([Declared access and parallel systems](../contract/parallel.md)). A system that a plugin registers has no `SystemRegistration` in TypeScript.
+
+```ts
+const integrate = engine.addNativeSystem(Phase.Update, "integrate");
+
+engine.addSystem(Phase.Update, "steer", steer).before(integrate);
+```
+
+## C++ systems, handlers and hooks
+
+A web game registers the C++ functions it declares with `OLY_SYSTEM`, `OLY_HANDLER` and `OLY_STATE_HOOK` ([the macros](../cpp/engine-and-systems.md)) by name. The name is looked up once, at registration.
+
+| C++ | Register from TypeScript with |
+|---|---|
+| `OLY_SYSTEM(name)` | `engine.addNativeSystem(phase, "name")` |
+| `OLY_HANDLER(name, Event)` | [`engine.addNativeHandler(Event, "name")`](events.md#engineaddnativehandler) |
+| `OLY_STATE_HOOK(name)` | [`engine.addNativeOnEnter(state, "name")`, `engine.addNativeOnExit(state, "name")`](states.md#engineaddnativeonenter-and-engineaddnativeonexit) |
+
+### `Engine.addNativeSystem`
+
+```ts
+addNativeSystem(phase: Phase, name: string): SystemRegistration;
+```
+
+Registers the C++ system declared with `OLY_SYSTEM(name)` in `phase`. It throws `ContractError` when no C++ system has that name (`addNativeSystem name=<name>: no native system with that name (declare it with OLY_SYSTEM)`), and with the messages of `addSystem` for the other errors.
+
+```ts
+engine.addNativeSystem(Phase.Update, "movePlayer").inState(playing);
+```
 
 ## The contexts
 
-Four contexts reach a game's code. Three change the world at once, and the system context defers the changes to the end of the phase.
+A system receives a `SystemContext`; a handler, a task and a state hook receive a context whose structural changes are direct. A context is valid only during the call it was passed to: any use after the call throws `ContractError` (`<operation> <system|handler|task|hook>=<name>: <class> used outside the <system|handler|task|hook> call`).
 
-| | System | Handler | Task | State hook |
+| | `SystemContext` | `HandlerContext` | `TaskContext` | `StateContext` |
 |---|---|---|---|---|
-| structural changes | deferred to the end of the phase | direct | direct | direct |
-| members only this context has | `phase`, `name`, `interpolation` | `eventType`, `name` (and the batch argument) | `handle`, `lastRun` | `fromState`, `toState` |
+| `spawn`, `destroy`, `add`, `remove`, `scopeTo` | deferred to the end of the phase | direct | direct | direct |
+| members of its own | `phase`, `name`, `interpolation` | `eventType`, `name` | `handle`, `lastRun` | `fromState`, `toState` |
 
-Every context has `time`, `fixedDeltaTime`, `paused`, `pause()`, `resume()`, `state`, `requestState()`, `actions`, `schedule`, `query`, `get`, `set`, `has`, `isAlive`, `emit`, `spawn`, `destroy`, `add`, `remove` and `scopeTo`. Each context is valid only during the call it was passed to.
+Every context has:
 
-## Structural changes in systems
+| Member | Page |
+|---|---|
+| `time`, `fixedDeltaTime`, `paused`, `pause()`, `resume()` | [Time and interpolation](#time-and-interpolation), [Pause](#pause) |
+| `query`, `get`, `set`, `has`, `isAlive`, `spawn`, `destroy`, `add`, `remove` | [World and entities](world-and-entities.md), [Queries](queries.md) |
+| `emit` | [Events](events.md) |
+| `actions` | [Input](input.md) |
+| `schedule` | [Schedule](schedule.md) |
+| `state`, `requestState`, `scopeTo` | [States](states.md) |
+
+### `SystemContext`
 
 ```ts
-engine.addSystem(Phase.Update, "explodeDead", (context) => {
-  context.query({ read: [Health, Position], with: [Enemy] }).eachBlock((block) => {
-    const health = block.read(Health);
-    const position = block.read(Position);
-
-    for (let row = 0; row < block.count; ++row) {
-      if (health.value.get(row) > 0) {
-        continue;
-      }
-
-      context.destroy(block.entity(row));
-      context.spawn([Explosion, Position], { "game::Position": { x: position.x.get(row), y: position.y.get(row) } });
-    }
-  });
-});
+class SystemContext {
+  readonly phase: Phase;
+  readonly name: string;
+  get interpolation(): number;
+  // and the members every context has
+}
 ```
 
-`context.set` is **not** structural: it writes the value immediately.
+`phase` and `name` are those of the registration.
 
 ## Time and interpolation
 
+### `time` and `fixedDeltaTime`
+
 ```ts
-// first system of UpdateBefore: remember where everything was
-engine.addSystem(Phase.UpdateBefore, "rememberPosition", (context) => {
-  context.query({ read: [Position], write: [PreviousPosition] }).eachBlock((block) => {
-    const position = block.read(Position);
-    const previous = block.write(PreviousPosition);
-
-    for (let row = 0; row < block.count; ++row) {
-      previous.x.set(row, position.x.get(row));
-      previous.y.set(row, position.y.get(row));
-    }
-  });
-});
-
-engine.addSystem(Phase.Render, "draw", (context) => {
-  const alpha = context.interpolation;
-
-  context.query({ read: [Position, PreviousPosition] }).eachBlock((block) => {
-    const position = block.read(Position);
-    const previous = block.read(PreviousPosition);
-
-    for (let row = 0; row < block.count; ++row) {
-      const x = previous.x.get(row) + (position.x.get(row) - previous.x.get(row)) * alpha;
-      const y = previous.y.get(row) + (position.y.get(row) - previous.y.get(row)) * alpha;
-      drawer.circle(x, y, 8);
-    }
-  });
-});
+get time(): number;
+get fixedDeltaTime(): number;
 ```
+
+On `Engine` and on every context. `time` is the game time in seconds ([The loop](../contract/loop.md)). `fixedDeltaTime` is the length of one fixed step in seconds, `1 / fixedHz`.
+
+### `SystemContext.interpolation`
+
+```ts
+get interpolation(): number;
+```
+
+In `Phase.Render`, how far, from 0 to 1, the real time is between the last fixed step and the next ([The loop](../contract/loop.md)).
 
 ## Pause
 
-```ts
-engine.pause();
-engine.resume();
-engine.paused;        // true or false
-```
+### `pause`, `resume` and `paused`
 
 ```ts
-function pauseOnPress(context: SystemContext): void {
+pause(): void;
+resume(): void;
+get paused(): boolean;
+```
+
+On `Engine` and on every context. `pause` and `resume` pause and resume the game; `paused` reads the state ([The loop](../contract/loop.md)). A system that resumes the game is registered with [`whilePaused`](#systemregistrationwhilepaused).
+
+```ts
+engine.addSystem(Phase.UpdateBefore, "pauseOnPress", (context) => {
   if (context.actions.button(pause).pressed) {
     context.pause();
   }
-}
+});
 
-function resumeOnPress(context: SystemContext): void {
+engine.addSystem(Phase.UpdateBefore, "resumeOnPress", (context) => {
   if (context.actions.button(pause).pressed) {
     context.resume();
   }
-}
-
-engine.addSystem(Phase.UpdateBefore, "pauseOnPress", pauseOnPress);
-engine.addSystem(Phase.UpdateBefore, "resumeOnPress", resumeOnPress).whilePaused();
+}).whilePaused();
 ```
-
-In Render, read `context.paused` to draw a "Paused" overlay.
 
 ## When a system throws
 
-An exception in a TS system goes to your code, or to the browser console with `runInBrowser`, which keeps the loop alive. Until the next `frame` recovers ([what recovery does](../../explanation/concepts/engine-and-systems.md#when-a-system-throws)), registering systems, handlers or hooks throws `ContractError`.
+An exception from a TypeScript system, handler, task or hook propagates out of `frame`. [`runInBrowser`](web-host.md#runinbrowser) lets it reach the browser console and keeps the loop running. The next `frame` recovers ([The loop](../contract/loop.md)). Until it does, `addSystem`, `addNativeSystem`, `on`, `addNativeHandler`, `onEnter`, `onExit`, `addNativeOnEnter`, `addNativeOnExit`, `inState` and `save` throw `ContractError` (`<operation> <subject>: the last frame was interrupted by an exception; call frame before registering`).
 
 ## Save and restore
 
-```ts
-const bytes: Uint8Array = engine.save();
+What a save holds and when it may be taken are in [Save and restore](../contract/save-and-restore.md).
 
-const report: LoadReport = otherEngine.restore(bytes);
+### `Engine.save`
+
+```ts
+save(): Uint8Array;
 ```
 
-`save()` returns a copy of everything the schema reflects: the entities and their components, the `.oly` resources, the clock and the machines ([Save and restore](../../how-to/save-and-restore.md)). It throws `ContractError` inside a frame and after a frame an exception interrupted. An event, a state request or a scheduled task that has not run stops the WASM, as `OLY_ASSERT` does in C++: save between frames.
+Returns a copy of the snapshot of the game. It throws `ContractError` during a frame (`save: called inside a frame; save between frames`) and after an interrupted frame. A pending event, state request or scheduled task stops the WASM module ([Save and restore](../contract/save-and-restore.md)).
 
-`restore(bytes)` loads a save into an engine that has not run a frame and whose world has no entity, and returns a `LoadReport`: `refusal` (empty when the save was loaded; a refused save changes nothing), `droppedTypes`, `droppedFields`, `zeroedFields`, `droppedMachines` and `startedMachines`. It throws `ContractError` after the first `frame`. Restore into an engine made from the same module, or from one whose schema differs by name: the report says what changed.
+### `Engine.restore`
+
+```ts
+restore(bytes: Uint8Array): LoadReport;
+```
+
+Loads a snapshot into an engine that has not run a frame and whose `World` has no entity, and returns what it did. A snapshot this build cannot read is refused in the report and changes nothing. It throws `ContractError` after the first `frame` (`restore: called after the first frame; restore before the first frame`). A `World` that holds an entity, or a second restore, stops the WASM module.
+
+```ts
+const bytes = engine.save();
+
+const restored = runtime.createEngine();
+const report = restored.restore(bytes);
+
+if (report.refusal !== "") {
+  console.error(report.refusal);
+}
+```
+
+### `LoadReport`
+
+```ts
+interface LoadReport {
+  readonly refusal: string;
+  readonly droppedTypes: readonly string[];
+  readonly droppedFields: readonly string[];
+  readonly zeroedFields: readonly string[];
+  readonly droppedMachines: readonly string[];
+  readonly startedMachines: readonly string[];
+}
+```
+
+| Field | Holds |
+|---|---|
+| `refusal` | empty when the snapshot was loaded; otherwise why it was refused |
+| `droppedTypes` | the qualified names in the snapshot that this build does not declare |
+| `droppedFields` | `<type>.<field>`: saved, absent now |
+| `zeroedFields` | `<type>.<field>`: absent from the snapshot, zero (or `NullEntity`) now |
+| `droppedMachines` | the saved machines that this build does not declare |
+| `startedMachines` | the machines the snapshot lacks: they start in their first state |

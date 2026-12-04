@@ -1,88 +1,82 @@
 # Write a plugin
 
-[Docs](../README.md#how-to-guides) · Concept: [Plugins](../explanation/concepts/plugins.md)
+[Docs](../README.md#how-to-guides)
 
-Use this to make engine-level functionality that several games reuse: components, events and the systems that act on them. It assumes you know how a game turns a plugin on ([Use a plugin](use-a-plugin.md)) and how systems and observers work ([Engine, loop and systems](../explanation/concepts/engine-and-systems.md)).
+Move components, events and the systems that act on them into a plugin, so that one game keeps them apart from its own code or several games share them. It assumes a game made by `oly new` ([The game template](../reference/game-template.md)) and that you know how a game turns a plugin on ([Use a plugin](use-a-plugin.md)). The example is a `lifetime` plugin that destroys an entity when its time runs out.
 
 ## 1. Make the folder
 
-A plugin is a folder with its own CMake target:
+In the game's repository:
 
 ```
-lifetime/
+plugins/lifetime/
   CMakeLists.txt
-  lifetime.oly                     components, tags and events (optional)
-  include/lifetime/plugin.hpp  class lifetime::Plugin
-  src/plugin.cpp                   install and the systems
+  lifetime.oly
+  include/lifetime/plugin.hpp
+  src/plugin.cpp
 ```
 
 ## 2. Declare it in CMake
 
-`CMakeLists.txt` declares the plugin, the modules it uses and the plugins it needs:
+`plugins/lifetime/CMakeLists.txt`:
 
 ```cmake
 oly_add_plugin(NAME lifetime SCHEMA lifetime.oly DEPENDS ecs app)
 ```
 
-| Argument | Meaning |
-|---|---|
-| `NAME` | the plugin name: target `<name>`, namespace `<name>`, headers in `include/<name>/` |
-| `SCHEMA` | the plugin's `.oly`; the build generates `<name>/schema.generated.hpp` from it |
-| `DEPENDS` | the modules the plugin includes |
-| `PLUGINS` | the plugins this one needs; they install before it |
-
-The sources are every `src/*.cpp`. A plugin that only declares types, with no `src/` and no `plugin.hpp`, has no install: the game gets its types and nothing runs. A plugin of the engine itself uses `oly_add_engine_plugin`, which names the target `oly_<name>` and the namespace `oly::<name>` ([CMake](../reference/cmake.md#oly_add_plugin-and-oly_add_engine_plugin)).
+`NAME` is the target, the namespace (`lifetime::`) and the folder under `include/`. `DEPENDS` lists the modules the plugin includes, and `PLUGINS` the plugins it needs, which install before it. Every `src/*.cpp` is a source. With no `src/` and no `plugin.hpp`, the plugin only shares its types and installs nothing.
 
 ## 3. Declare its types
 
-A plugin `.oly` declares components, tags, events, structs, enums, resources and actions, and a field may name a struct or an enum of a plugin in `PLUGINS` by its qualified name (`tally: counting::Tally`); naming any other plugin stops the build. A state in it stops the build, because its id is fixed in each game's header and would depend on the game's other plugins. An action of the plugin is a handle in the plugin's namespace (`oly::<name>::poke` for an engine plugin, `<name>::poke` for a public one), declared in every `Engine` that installs the plugin:
+`plugins/lifetime/lifetime.oly`:
 
 ```
 component Lifetime { seconds: f32 }
+resource ExpiredCount { value: u32 }
 ```
+
+The build generates `lifetime/schema.generated.hpp`, with the types in namespace `lifetime`. A field may name a struct or an enum of a plugin in `PLUGINS` by its qualified name (`tally: counting::Tally`).
 
 ## 4. Write the class
 
-The class derives from `oly::app::Plugin`, has a default constructor and implements `install`:
+`plugins/lifetime/include/lifetime/plugin.hpp`:
 
 ```cpp
 #pragma once
 
-#include <cstdint>
-
 #include "oly/app/plugin.hpp"
 
 namespace lifetime {
-  struct ExpiredCount {
-    uint32_t value = 0;
-  };
-
+  // The phase of the plugin, in the fixed step, after the game's work of the step.
   struct Expiry {};
 
-  class Plugin : public app::Plugin {
+  class Plugin final : public oly::app::Plugin {
    public:
-    void install(app::Engine& engine) override;
+    void install(oly::app::Engine& engine) override;
   };
 }
 ```
 
-`install` registers the plugin's systems, handlers, hooks and observers. The plugin's state is a resource in the `World`, and a system declares it as a parameter ([Resources](../reference/cpp/world-and-entities.md#resources)):
+The class has a default constructor. Inside `namespace lifetime`, name the engine's types in full (`oly::app::`, `oly::ecs::`).
+
+## 5. Install the systems
+
+`plugins/lifetime/src/plugin.cpp`:
 
 ```cpp
 #include "lifetime/plugin.hpp"
 
-#include "oly/app/engine.hpp"
-#include "oly/app/system_descriptor.hpp"
-#include "oly/app/system_parameters.hpp"
 #include "lifetime/schema.generated.hpp"
+#include "oly/app/engine.hpp"
+#include "oly/app/system_parameters.hpp"
 
 namespace lifetime {
   namespace {
-    void expire(app::Query<Lifetime> lifetimes, app::Res<ExpiredCount> expiredCount, app::Commands commands, const app::StepInfo& step) {
-      lifetimes.each([&](ecs::Entity entity, Lifetime& lifetime) {
+    void expire(oly::app::Query<Lifetime> lifetimes, oly::app::Res<ExpiredCount> expiredCount, oly::app::Commands commands, const oly::app::StepInfo& step) {
+      lifetimes.each([&](oly::ecs::Entity entity, Lifetime& lifetime) {
         lifetime.seconds -= step.fixedDeltaTime;
 
-        if (lifetime.seconds <= 0) {
+        if (lifetime.seconds <= 0.0f) {
           commands.destroy(entity);
           ++expiredCount->value;
         }
@@ -90,31 +84,63 @@ namespace lifetime {
     }
   }
 
-  void Plugin::install(app::Engine& engine) {
-    engine.world().insertResource(ExpiredCount{});
-    engine.addPhase<Expiry>(app::FixedStep{}).after<app::Update>().before<app::UpdateAfter>();
-    engine.addSystem<&expire>(Expiry{}, "expire");
+  void Plugin::install(oly::app::Engine& engine) {
+    if (engine.world().tryResource<ExpiredCount>() == nullptr) {
+      engine.world().insertResource(ExpiredCount{0});
+    }
+
+    engine.addPhase<Expiry>(oly::app::FixedStep{}).after<oly::app::UpdateAfter>();
+    engine.addSystem<&expire>(Expiry{}, "lifetime.expire");
   }
 }
 ```
 
-The system runs in a phase of its own. A script system of a web game is exclusive and TS cannot order it against a system it did not register, so a plugin system placed in `Update` or `UpdateAfter` would conflict with every script system of that phase ([Known limitations](../reference/limits.md)).
+- Insert the plugin's resources only when the `World` has none, so a value the game inserted first stays.
+- Give the systems a phase of their own. A TypeScript system is exclusive and cannot be ordered against a system it did not register, so a plugin system in `Update` or `UpdateAfter` conflicts with every TypeScript system there.
+- Order the phase against every phase of its schedule, those of the engine's plugins included: two phases with no order between them stop the first frame. `after<oly::app::UpdateAfter>()` is ordered against all of them.
+- Prefix the system names with the plugin's name: a name is unique in the `Engine`.
 
-Inside `install`, `engine.plugin<Q>()` reaches a plugin that installed earlier, for example one listed in `PLUGINS` ([Plugins in C++](../reference/cpp/plugins.md#engineplugin)).
+`engine.plugin<Q>()` reaches, inside `install`, a plugin listed in `PLUGINS`. A plugin that registers observers keeps their ids and removes them in its destructor with `World::removeObserver`, because the `World` outlives the plugin.
 
-A plugin that registers observers removes them in its destructor, and a plugin system that must see the game's work of the step declares its own phase with `addPhase`, ordered after `Update`, instead of asking for a place at the end of one. Both rules are in [Plugins](../explanation/concepts/plugins.md).
+## 6. Turn it on in the game
 
-## 5. Follow the rules for plugin code
+In `cmake/game.cmake`, add the folder before `oly_add_game` and list the plugin in `PLUGINS`:
 
-- Include only the public headers of the modules in `DEPENDS` and the plugins in `PLUGINS`; never another module's `detail/`.
-- Never name a game: a plugin serves every game.
-- Use no path relative to the repository root: the plugin is its own target, and its `.oly` reaches `oly-schema` as an argument.
+```cmake
+add_subdirectory(plugins/lifetime)
 
-The `oly.lint.boundaries` test checks these rules, and that nothing in `engine/` includes a plugin.
+oly_add_game(<target>
+  ENVIRONMENT native
+  DIMENSION 2d
+  SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/<game>.oly
+  SOURCES ${gameSources}
+  DEPENDS ecs app input native_host
+  PLUGINS lifetime)
+```
+
+Build with `./oly build`. The game's code names the types as `lifetime::Lifetime`, and the generated `setUpGame` installs the plugin:
+
+```cpp
+commands.spawn(oly::essentials2d::Position{0.0f, 0.0f}, lifetime::Lifetime{2.0f});
+```
+
+## 7. Share it between games
+
+Give each game the same plugin folder, for example a repository of its own added as a git submodule at `plugins/lifetime`, and repeat step 6 in each game. Move a game's `.oly` entries into the plugin's `.oly` and its systems into `install`; the game's code changes only in the namespace of the types.
+
+A web game lists the plugin the same way, imports `../schema/lifetime.generated.js` and passes `lifetime` in `namespaces` ([Use a plugin](use-a-plugin.md#in-typescript)). It uses the plugin's types through the generated schema and writes no install code: the plugin's systems run in the WASM.
+
+## 8. Follow the rules for plugin code
+
+- Include only the public headers of the modules in `DEPENDS` and of the plugins in `PLUGINS`, never a `detail/` folder.
+- Never name a game: the plugin serves every game that lists it.
+- Use no path relative to the repository root: the plugin is its own target.
 
 ## See also
 
-- [Plugins](../explanation/concepts/plugins.md): lifetime, ownership and order.
-- [Plugins in C++](../reference/cpp/plugins.md): `Plugin`, `installPlugin` and `plugin`.
-- [Use a plugin](use-a-plugin.md): turn it on in a game.
-- [Schema](../explanation/concepts/schema.md#types-that-come-from-plugins): how the build merges the plugin's types.
+- [Plugins in C++](../reference/cpp/plugins.md): `oly::app::Plugin`, `installPlugin` and `plugin`.
+- [CMake](../reference/cmake.md): `oly_add_plugin` and its arguments.
+- [Loop](../reference/contract/loop.md): phases and their order.
+- [Known limitations](../reference/limits.md): what a plugin cannot give the C API and TypeScript.
+- [Plugins](../explanation/plugins.md): ownership, and why order never depends on install order.
+- [Use a plugin](use-a-plugin.md).

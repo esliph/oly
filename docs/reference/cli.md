@@ -1,119 +1,154 @@
 # The `oly` command
 
-[Reference](../README.md#reference) · Concept: [Environments and hosts](../explanation/concepts/environments-and-hosts.md)
+[Reference](../README.md#reference) · Why: [Environments and hosts](../explanation/environments-and-hosts.md)
 
-`oly` creates a game in its own repository, builds it, tests it and runs it. A game does not live in the engine repository: it pins one engine version, and `oly` downloads the tools of that version when it needs them. The messages of `oly` are in [Errors](errors.md#oly).
+`oly` creates a game in its own repository, builds it, tests it and runs it. A game pins one engine version in `oly.env`, and `oly` downloads the tools of that version on first use. The messages of `oly` are in [Errors](errors.md#oly).
 
-## Install
+## Host requirements
 
-Install these before the first command. Versions are in [`toolchain.env`](../../toolchain.env).
+The versions are in [`toolchain.env`](../../toolchain.env).
 
 | | Linux | Windows |
 |---|---|---|
-| Shell | any POSIX shell | **Git Bash**. `oly` is a shell script: run it from Git Bash, not from PowerShell or `cmd` |
-| Needed by `oly` itself | `curl`, `tar` | `curl`, `tar` (Git Bash has them) |
-| Native game | `cmake`, `git`, `make`, GCC `GCC_MINIMUM` or newer, and the X11 and Wayland development headers that SDL3 needs to open a window (the `Dockerfile` of the engine lists them). Wine, to run the tests of a `--platform windows` build | **MSYS2 UCRT64**: `mingw-w64-ucrt-x86_64-gcc`, `mingw-w64-ucrt-x86_64-cmake`, `mingw-w64-ucrt-x86_64-ninja`. Put its `bin` folder on the `PATH` of Git Bash |
-| Web game | `cmake`, `git`, `make`, GCC, Node.js with npm, emsdk `EMSDK_VERSION` (source `emsdk_env.sh`) | the three MSYS2 packages above, Node.js with npm, emsdk `EMSDK_VERSION` (source `emsdk_env.sh`) |
-| Docker | optional: see [`--docker`](#docker) | optional |
+| Shell | a POSIX shell | Git Bash. `oly` is a POSIX shell script; PowerShell and `cmd` do not run it |
+| `oly` itself | `curl`, `tar` | `curl`, `tar` (Git Bash has both) |
+| Desktop game | `cmake`, `git`, `make`, GCC `GCC_MINIMUM` or newer, the X11 and Wayland development headers that SDL3 needs (listed in the engine's `Dockerfile`); Wine for the tests of a `--platform windows` build | MSYS2 UCRT64 with `mingw-w64-ucrt-x86_64-gcc`, `mingw-w64-ucrt-x86_64-cmake` and `mingw-w64-ucrt-x86_64-ninja`, its `bin` folder on the `PATH` of Git Bash |
+| Web game | `cmake`, `git`, `make`, GCC, Node.js with npm, emsdk `EMSDK_VERSION` with `emsdk_env.sh` sourced | the three MSYS2 packages above, Node.js with npm, emsdk `EMSDK_VERSION` with `emsdk_env.sh` sourced |
+| `--docker` | Docker with the compose plugin; a web game also needs Node.js with npm on the host | the same |
 
-`oly doctor` checks `cmake`, `ninja` (Windows only) and, for a native game, `g++` or, for a web game, `emcc`, `node` and `npm`. It does not check `curl`, `tar`, `git`, `make`, the X11 and Wayland headers, Wine or Docker (`--docker` checks `docker compose`).
+`oly` runs on Linux and on Windows in Git Bash only: another system stops with `unsupported host`. MSVC and macOS are not supported ([Limits](limits.md)).
 
-Not supported: MSVC, macOS and shells other than Git Bash on Windows.
+## The launcher
 
-## Create a game
-
-There is nothing to install first. This line downloads the launcher of the latest release and runs its `new` command:
+The launcher is the script `oly`. `oly new` copies it into the game as `./oly`, mode 755. The launcher of the latest release is served at `https://github.com/esliph/oly/releases/latest/download/oly`, and piping it into `sh` runs `new` with nothing installed:
 
 ```sh
-curl -fsSL https://github.com/esliph/oly/releases/latest/download/oly | sh -s -- new my-game --environment web
+curl -fsSL https://github.com/esliph/oly/releases/latest/download/oly | sh -s -- new <game> --environment native
 ```
 
-The game then holds the launcher as `./oly`: commit it, and every clone works with no step before it. No step changes the `PATH` or a shell profile. A failed `curl` creates nothing, and the pipe still exits 0: check that `my-game/oly` exists.
+A failed download creates nothing, and the pipe still exits 0. No command changes the `PATH` or a shell profile.
 
-A repository committed from Windows does not keep the executable bit of `./oly`. Run it as `sh ./oly`, or set the bit once and commit it: `git update-index --chmod=+x oly`.
+Git on Windows records `./oly` without the executable bit. `sh ./oly` runs it without the bit; `git update-index --chmod=+x oly` records the bit.
+
+Inside a game, the launcher finds the game by walking up from the current folder to the nearest `oly.env`. It reads `OLY_VERSION` there, downloads `oly-tools-<version>-<platform>.tar.gz` into `$OLY_HOME/versions/<version>/` when that folder has no tools yet, and runs the task of that version. Outside a game, only `new`, `upgrade`, `doctor` and `--version` run; every other command stops with `not inside an Oly game`.
+
+`oly` with no command lists the commands. An unknown command stops with `unknown task: <command>` and exit code 67. Every other wrong use exits with 64, and a failure with 1.
 
 ## Commands
 
-Inside a game, `oly` finds the game by walking up from the current folder to `oly.env`. The tutorials use these commands in order: [Your first web game](../tutorials/first-web-game.md) and [Your first desktop game](../tutorials/first-desktop-game.md).
-
 | Command | What it does |
 |---|---|
-| `oly new <game> --environment web\|native [--version V]` | creates `<game>/` from the template of the engine release |
+| `oly new <game> --environment web\|native [--version <version>]` | creates `<game>/` in the current folder from the template of the engine release |
 | `oly doctor [--environment web\|native] [--docker\|--host]` | checks the host tools against `toolchain.env`; exits 1 when a line is not `ok` |
-| `oly build` | builds the game |
-| `oly test` | builds the game and runs its tests |
-| `oly run [arguments]` | builds the game and runs it. Web: serves `build/web/` on port 8000. Desktop: runs the executable and passes it the arguments |
+| `oly build [options]` | builds the game |
+| `oly test [options]` | builds the game, then runs `ctest --output-on-failure --no-tests=error` in its build folder |
+| `oly run [options] [arguments]` | builds the game and runs it |
 | `oly clean` | removes `build/` |
-| `oly sync` | installs the npm packages of a web game, as `package.json` and the mode ([local mode](#local-mode)) ask. `oly build` runs it for you |
+| `oly sync` | installs the npm packages of a web game, as `package.json` and the mode ask ([Local mode](#local-mode)); `oly build` runs it |
 | `oly platform` | prints the host platform: `linux-x64` or `windows-x64` |
-| `oly upgrade <version>` | moves the game to another engine release and replaces `./oly` with that release's launcher: [Upgrade the engine](../how-to/upgrade-the-engine.md) |
-| `oly --version` | prints the launcher version and, inside a game, the engine version it pins |
+| `oly upgrade <version>` | moves the game to another engine release ([`oly upgrade`](#oly-upgrade)) |
+| `oly --version` | prints `oly <launcher version>` and, inside a game, `engine <version> (oly.env)` or, in local mode, `engine <checkout> (local)` |
 
 ### `oly new`
 
-`<game>` is the name of the folder and of the game: lowercase letters, digits and `-`, starting with a letter. `oly new` makes the folder in the current directory and, for a web game, installs the npm packages. `test`, `all`, `clean`, `help`, `install`, `package`, `oly` and `oly-*` are CMake or engine target names, so a game cannot use them. The files it writes: [The game template](game-template.md).
+`<game>` names the folder and the game. It matches `[a-z][a-z0-9-]*` and is not `test`, `all`, `clean`, `help`, `install`, `package`, `oly` or `oly-*`. The folder must not exist.
 
 | Option | Meaning |
 |---|---|
-| `--environment web\|native` | where the game runs (required): [web](../tutorials/first-web-game.md) or [desktop](../tutorials/first-desktop-game.md) |
-| `--version <version>` | the engine release to start from. Default: the latest release |
+| `--environment web\|native` | where the game runs. Required |
+| `--version <version>` | the engine release to start from. Default: the latest release; in [local mode](#local-mode), the version in `project(Oly VERSION ...)` of the checkout |
+
+`oly new` writes the files of [The game template](game-template.md), copies the launcher as `./oly`, runs `npm install` in a web game, and prints `created <game> (<environment>, oly <version>)`.
 
 ### `oly doctor`
 
-Outside a game, `oly doctor` checks the tools of both environments. Each line starts with one of `ok`, `old` (older than `toolchain.env` needs), `untested` (newer than the version the engine is tested with), `missing` or `wrong` (for example `g++` that does not target MinGW on Windows: put the `bin` folder of MSYS2 UCRT64 first on the `PATH` of Git Bash), then the tool and what to install. A line that is not `ok` makes it exit with 1. The configure step of the engine checks the same versions: [Errors](errors.md#at-build-time).
+Each line starts with one status, then the tool and what to install:
+
+| Status | Meaning |
+|---|---|
+| `ok` | the tool is there, at a version `toolchain.env` accepts |
+| `old` | older than the minimum, or, for `emcc`, older than `EMSDK_VERSION` |
+| `untested` | `emcc` newer than `EMSDK_VERSION` |
+| `missing` | not on the `PATH` |
+| `wrong` | on Windows, a `g++` that does not target MinGW |
+
+| Check | When | Needs |
+|---|---|---|
+| `cmake` | always | `CMAKE_MINIMUM` or newer |
+| `ninja` | on Windows | `NINJA_MINIMUM` or newer |
+| `g++` | desktop game | `GCC_MINIMUM` or newer; on Windows a MinGW `g++`, `MINGW_GCC_MINIMUM` or newer |
+| `emcc`, `node`, `npm` | web game | `emcc` at exactly `EMSDK_VERSION` |
+| `docker compose` | with `--docker` | present; the other checks do not run |
+
+Inside a game, `oly doctor` checks the game's environment, and `OLY_RUNNER=docker` in `oly.env` makes it check only `docker compose`. Outside a game it checks both environments, with the tools of the latest release or, in local mode, of the checkout. `--environment`, `--docker` and `--host` override these. `oly doctor` does not check `curl`, `tar`, `git`, `make`, the X11 and Wayland headers or Wine.
 
 ### `oly build`, `oly test` and `oly run`
 
-They build in `Debug` unless `--release`, so contract errors stop the game ([Errors](errors.md#at-run-time)), and run at most 6 compile jobs at a time. Put the options right after the command name.
+The options come right after the command name; the first argument that is not an option ends them.
 
 | Option | Meaning |
 |---|---|
-| `--docker` | run the task in the Docker image of the pinned version: [`--docker`](#docker) |
-| `--host` | run the task with the tools of the host, even when `oly.env` says `OLY_RUNNER=docker` |
-| `--platform windows` | build the `.exe` of a desktop game with MinGW. On Linux this cross-compiles with `mingw-w64` and runs the Windows tools and tests under Wine; on Windows it is the normal build |
-| `--release` | build with `CMAKE_BUILD_TYPE=Release` in `build/cmake-release[-windows][-docker]`, for measuring: `OLY_ASSERT` is off. Desktop games only |
+| `--docker` | runs the task in the Docker image of the pinned version ([Docker](#docker)) |
+| `--host` | runs the task with the host tools, even when `oly.env` says `OLY_RUNNER=docker` |
+| `--platform windows` | desktop game only: builds the `.exe` with MinGW. On Linux it cross-compiles with `mingw-w64` and runs the tests under Wine |
+| `--release` | desktop game only: builds with `CMAKE_BUILD_TYPE=Release`, where `OLY_ASSERT` checks nothing |
 
-`--platform windows` is for desktop games only.
+A build without `--release` is `Debug`, and `OLY_ASSERT` checks the contract ([Errors](errors.md#at-run-time)). Every build runs at most 6 compile jobs.
+
+Before a host build, `oly` runs the checks of `oly doctor` for the game's environment and stops when one is not `ok`. A `--platform windows` build on Linux checks `cmake` and `x86_64-w64-mingw32-g++-posix` instead.
+
+The build folder depends on the options:
+
+| Folder | Build |
+|---|---|
+| `build/cmake` | the default |
+| `build/cmake-release` | `--release` |
+| `build/cmake-windows` | `--platform windows` on Linux |
+| `<folder>-docker` | the same build in a container, for example `build/cmake-release-docker` |
+
+The game executable is `<folder>/games/<target>` (`.exe` on Windows). A web build also writes `build/web/`: `index.html`, the bundled `main.js`, `<target>.mjs` and `<target>.wasm`.
+
+`oly test` ignores the arguments after the options. `oly run` on a desktop game runs the executable with the arguments after the options; on a web game it serves `build/web/` on port 8000 and ignores them.
+
+A web build always builds `Debug`. It stops when `EMSDK` is not set, and when `package.json` names `@oly` tarballs of another version than `oly.env`.
+
+### `oly upgrade`
+
+`oly upgrade <version>` moves the game to the release `<version>`:
+
+1. Downloads the tools of `<version>`. A version that does not exist leaves the game unchanged.
+2. Prints `already on <version>` and stops when `oly.env` pins `<version>`, `./oly` is that version's launcher, and `package.json` (when there is one) names that version's tarballs.
+3. Replaces `./oly` with the launcher of `<version>` and writes `OLY_VERSION=<version>` into `oly.env`.
+4. Desktop game: prints `oly.env now pins <version>`. Web game: rewrites the two `@oly` tarball URLs of `package.json` and runs `oly sync` of the new version.
+
+The steps of a move: [Upgrade the engine](../how-to/upgrade-the-engine.md).
 
 ## Docker
 
-By default `oly` uses the tools of your machine. With `--docker`, it runs the same task in the image `ghcr.io/esliph/oly-<dev|wasm|windows>:<version>`, with the game folder mounted at `/game`. The image brings the compiler, CMake, emsdk and Node.js, so the host needs Docker with the compose plugin. A web game still runs `npm install` on the host in `oly new` and `oly upgrade`, so it needs Node.js with npm there too.
+With `--docker`, or `OLY_RUNNER=docker` in `oly.env`, `oly build`, `oly test` and `oly run` run the same task, with `--host`, in the image `ghcr.io/esliph/oly-<image>:<version>` of the pinned version, with the game mounted at `/game`.
 
-```sh
-./oly test --docker
-```
-
-To make Docker the default of a game, set `OLY_RUNNER=docker` in `oly.env`. `--host` overrides it. `oly new`, `oly doctor` and `oly upgrade` never start a container.
-
-| Task | In the container |
+| Game | Image |
 |---|---|
-| web game | the `wasm` image; `oly run --docker` publishes port 8000 |
-| desktop game | the `dev` image |
-| desktop game with `--platform windows` | the `windows` image; the tests run under Wine |
+| web game | `oly-wasm`; `oly run` publishes port 8000 |
+| desktop game | `oly-dev` |
+| desktop game with `--platform windows` | `oly-windows`; the tests run under Wine |
 
-A desktop window cannot open in a container: `oly run --docker` on a desktop game stops with that message. Run it with `oly run --host`.
-
-`oly doctor --docker` checks only that `docker compose` works.
+`oly run --docker` on a desktop game stops with `a desktop window cannot open in the container`. `oly new`, `oly upgrade`, `oly sync`, `oly clean`, `oly platform` and `oly doctor` never start a container; `oly new` and `oly upgrade` of a web game run npm on the host.
 
 ## Local mode
 
-To change the engine and a game together, point `OLY_ENGINE_DIR` at a checkout of the engine ([Build with an engine checkout](../how-to/build-with-an-engine-checkout.md)):
+When `OLY_ENGINE_DIR` names a checkout of the engine, `oly` runs in local mode. A relative path is relative to the folder where `oly` runs. `oly.env` and `package.json` do not change.
 
-```sh
-OLY_ENGINE_DIR=../oly ./oly test
-```
-
-This is **local mode**. The tools, the template, the C++ source, `oly-schema` and the npm packages come from the checkout, and `oly.env` and `package.json` stay as they are. A relative path is relative to the folder where you run `oly`.
-
-| Part | Pinned version (default) | Local mode |
+| Part | Pinned version | Local mode |
 |---|---|---|
-| Tools and template | `~/.oly/versions/<version>/` | `tools/oly/` and `templates/game/` of the checkout |
+| tools and template | `$OLY_HOME/versions/<version>/` | `tools/oly/` and `templates/game/` of the checkout |
 | C++ engine | fetched at the tag `v<version>` | the checkout |
-| `oly-schema` | web games: prebuilt in the release. Desktop games: built with the game from the fetched engine source | web games: built from the checkout. Desktop games: built with the game from the checkout |
-| npm packages | the tarballs of the release | built from the checkout and installed over the tarballs |
+| `oly-schema` of a web game | prebuilt, in the tools of the version | built from the checkout into `build/oly-schema/` |
+| `oly-schema` of a desktop game | built with the game from the fetched source | built with the game from the checkout |
+| npm packages | the tarballs of the release | the tarballs, with `@oly/core` and `@oly/web-host` compiled from the checkout over them |
 | Docker image | `ghcr.io/esliph/oly-*:<version>` | the same image, with the checkout mounted at `/oly` |
 
-Unset `OLY_ENGINE_DIR` and run `oly build` to go back to the pinned version. A change to an engine Dockerfile reaches a game only with the next release.
+`node_modules/.oly-install` records the platform and the mode of the last `oly sync`. When either changes, the next `oly sync` removes `node_modules` and installs again. The tasks: [Build with an engine checkout](../how-to/build-with-an-engine-checkout.md).
 
 ## Environment variables
 
@@ -122,12 +157,12 @@ Unset `OLY_ENGINE_DIR` and run `oly build` to go back to the pinned version. A c
 | `OLY_ENGINE_DIR` | an engine checkout: [local mode](#local-mode) |
 | `OLY_HOME` | where `oly` keeps the downloaded versions. Default: `~/.oly` |
 | `OLY_RELEASE_URL` | where `oly` downloads releases from. Default: `https://github.com/esliph/oly/releases` |
-| `EMSDK` | set by emsdk's `emsdk_env.sh`; a web game needs it on the host |
+| `EMSDK` | set by emsdk's `emsdk_env.sh`; a web build on the host needs it |
 
 The keys of `oly.env` are in [The game template](game-template.md#olyenv).
 
 ## See also
 
-- [Upgrade the engine](../how-to/upgrade-the-engine.md), [Set up the CI of a game](../how-to/set-up-game-ci.md) and [Build with an engine checkout](../how-to/build-with-an-engine-checkout.md).
+- [The game template](game-template.md): the files of a new game.
 - [Errors](errors.md#oly): the messages of `oly`.
-- [The game template](game-template.md): every file of a new game.
+- [Upgrade the engine](../how-to/upgrade-the-engine.md), [Set up the CI of a game](../how-to/set-up-game-ci.md) and [Build with an engine checkout](../how-to/build-with-an-engine-checkout.md).

@@ -1,55 +1,139 @@
 # Save and restore
 
-[Docs](../README.md#how-to-guides) · Reference: [Errors](../reference/errors.md), [Known limitations](../reference/limits.md)
+[Docs](../README.md#how-to-guides)
 
-Use this to write everything the schema reflects to bytes and load it into a new game, in C++. From the C API and TypeScript the calls are `olyEngineSave` and `olyEngineRestore`, and `engine.save()` and `engine.restore(bytes)` ([C API](../reference/c-api.md#save-and-restore), [Engine in TypeScript](../reference/typescript/engine-and-systems.md#save-and-restore)). It assumes a game that builds with `oly_add_game`, so `setUpGame` declares the schema.
+Write the game to bytes when the player leaves, and load them into a new game the next time it starts. It assumes a desktop game made by `oly new <game> --environment native` ([The game template](../reference/game-template.md)), whose state is in schema types: components, tags and `.oly` resources. What a save holds and when each call may run is in [Save and restore](../reference/contract/save-and-restore.md).
 
-## 1. Save between frames
+## 1. Keep what must survive in the schema
 
-```cpp
-std::vector<std::byte> bytes = engine.save();
-```
+A save holds only what the schema declares ([What a save holds](../reference/contract/save-and-restore.md#what-a-save-holds)).
 
-`save` writes the entities and their components, the resources your `.oly` declares, the clock (`engine.time()` and the pause) and the machines that are active, each with its state. It does not write anything the schema does not declare: a C++ resource a plugin inserts in `install`, an observer, a system or a scheduled task.
+- Keep timers in components or `.oly` resources, not in scheduled tasks: `save` stops on `OLY_ASSERT` while a task is pending (`engine.schedule().pendingCount()` counts them).
+- Emit no event from a `Render` system: it stays pending until the next step, and `save` stops on a pending event or state request too.
 
-It stops on `OLY_ASSERT` when it is called inside a frame, with an event, a state request or a scheduled task pending, before `declareReflection`, or when the `World` holds a component that is not a schema type. Call it between two `frame` calls, and keep a task that must survive a save in a component or a resource.
+## 2. Save between frames
 
-## 2. Restore into a fresh engine
-
-Make a new `World` and `Engine`, call `setUpGame`, do the rest of your configuration (resources from a file, systems, bindings), and then restore, before the first `frame`:
+`engine.save()` runs between two `frame` calls. In a desktop game the host owns the loop, and a `Surface` event filter runs between frames. In `desktop/main.cpp`, save when the window closes:
 
 ```cpp
-oly::ecs::World world;
-oly::app::Engine engine(world);
-oly::app::setUpGame(engine);
+#include <cstddef>
+#include <fstream>
+#include <vector>
 
-const oly::app::LoadReport report = engine.restore(bytes);
+#include "oly/native_host/surface.hpp"
 
-if (!report.loaded()) {
-  // report.refusal says why; the World and the Engine are as they were
+namespace {
+  constexpr const char* SavePath = "save.bin";
+
+  bool saveOnClose(void* userData, const SDL_Event& event) {
+    if (event.type != SDL_EVENT_QUIT && event.type != SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+      return false;
+    }
+
+    const oly::app::Engine& engine = *static_cast<const oly::app::Engine*>(userData);
+    const std::vector<std::byte> bytes = engine.save();
+
+    std::ofstream file(SavePath, std::ios::binary | std::ios::trunc);
+    file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    return false;
+  }
+
+  std::vector<std::byte> readSave() {
+    std::ifstream file(SavePath, std::ios::binary | std::ios::ate);
+
+    if (!file) {
+      return {};
+    }
+
+    std::vector<std::byte> bytes(static_cast<size_t>(file.tellg()));
+    file.seekg(0);
+    file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    return bytes;
+  }
 }
 ```
 
-`restore` runs once, on a `World` that never held an entity. The entities come back with the same handles, the same generations and the same free slots, so the next `spawn` gives what it would have given. The machines come back in their saved states with no `onEnter` hook; the machines the save does not hold start in their first state. The first `frame` only takes its time, as the first frame of a new game does, and runs the rebuild phase (`app::RebuildDerived`) first, so state you derive from the saved state is built by the same systems after a restore and after a new game.
+Where you own the loop ([Drive the loop yourself](drive-the-loop-yourself.md)), call `engine.save()` between two `frame` calls instead.
 
-A resource you insert in configuration and the save does not hold keeps its value. A `.oly` resource the save holds replaces the one you inserted.
+## 3. Restore before the first frame, or start a new game
 
-## 3. A refused save
+`restore` runs once, before the first `frame`, on a `World` that never held an entity. In `onStart`, register everything first, then restore, and spawn the new game's entities only when there is nothing to restore:
 
-A save that this build cannot read is a refusal in the report, not a crash, and nothing changes: the magic is wrong, the format version is not the one this build reads, the data ends early, the save contradicts itself, a field changed its type, a saved enum value has no name in this build, a saved state no longer exists, or a saved machine is bound under a state its parent machine is not in (or its parent is not in the save). Show the player the `refusal` text and start a new game.
+```cpp
+void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
+  engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
+  engine.world().insertResource(Renderer{window.renderer()});
+  engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
+  engine.addSystem<&draw>(oly::app::Render{}, "draw");
+  engine.world().resource<oly::native_host::Surface>().addEventFilter(saveOnClose, &engine);
 
-## 4. A save from another build
+  const std::vector<std::byte> bytes = readSave();
 
-When every type in the save is the same in this build (same fields, types, offsets and enum value names), `restore` copies the saved columns as they are. When a type is not, it converts that type by name, and the report says what it did:
+  if (!bytes.empty() && engine.restore(bytes).loaded()) {
+    return;
+  }
 
-| In the save | In this build | What `restore` does | Report |
-|---|---|---|---|
-| a type (or a machine) this build does not know | none | drops it; an entity keeps its other components | `droppedTypes`, `droppedMachines` |
-| a field | none | drops the field | `droppedFields`, as `<type>.<field>` |
-| none | a field | zero, or the null entity for an `entity` field | `zeroedFields`, as `<type>.<field>` |
-| an enum value | a value of the same name, at another position | the value of that name | none |
-| none | a root machine | starts in its first state in the first frame, with its `onEnter` hooks | `startedMachines` |
+  engine.world().spawn(game::Player{}, oly::essentials2d::Position{LogicalWidth / 2.0f, LogicalHeight / 2.0f});
+}
+```
 
-Two saved archetypes that differ only by a dropped type become one archetype, rows in the saved order. Field order and offsets do not matter: fields are matched by name. A field that changed its type (a `u32` that is now an `f32`, or an array that changed length) cannot be converted, and the save is refused.
+A refused save changes nothing, so the game starts new on the same `Engine`. To tell the player why, keep the `oly::app::LoadReport` that `restore` returns and show its `refusal`.
 
-A machine bound under a state of a machine the save restores, and absent from the save, starts in its first state with no hook, because the restore already placed its parent.
+The restored machines are in their saved states, with no `onEnter` hook. A resource you insert in `onStart` that the save does not hold keeps your value.
+
+## 4. Rebuild what you derive
+
+State you derive from the saved state, such as an index in a C++ resource, is not in the save. Build it in a system of the `RebuildDerived` phase, which runs once on the first frame, after a restore and in a new game alike:
+
+```cpp
+engine.addSystem<&rebuildEnemyIndex>(oly::app::RebuildDerived{}, "rebuildEnemyIndex");
+```
+
+## 5. Read a save from another build
+
+A save from an older or newer build loads when its types can be matched by name. Check the lists of the report after `restore` to see what changed: `droppedTypes`, `droppedFields`, `zeroedFields`, `droppedMachines` and `startedMachines`. A field that changed its type refuses the whole save.
+
+## In TypeScript
+
+A web game saves from a DOM event handler, which runs between frames, and keeps the bytes in `localStorage` as text. In `web/src/game.ts`, move the `spawn` of `startGameplay` into a function of its own, here `spawnPlayer`, keep the template's drawer in a `drawer` constant, and in `onStart`:
+
+```ts
+const SaveKey = "save";
+
+function encode(bytes: Uint8Array): string {
+  let text = "";
+
+  for (const byte of bytes) {
+    text += String.fromCharCode(byte);
+  }
+
+  return btoa(text);
+}
+
+function decode(text: string): Uint8Array {
+  return Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
+}
+```
+
+```ts
+startGameplay(engine, drawer);
+
+const saved = localStorage.getItem(SaveKey);
+
+if (saved === null || engine.restore(decode(saved)).refusal !== "") {
+  spawnPlayer(engine);
+}
+
+window.addEventListener("pagehide", () => localStorage.setItem(SaveKey, encode(engine.save())));
+```
+
+`restore` returns a `LoadReport` with the same fields; an empty `refusal` means it loaded.
+
+## See also
+
+- [Save and restore](../reference/contract/save-and-restore.md): what a save holds, when each call may run, and what a save from another build becomes.
+- [Engine and systems in C++](../reference/cpp/engine-and-systems.md): `save`, `restore` and `LoadReport`.
+- [Engine and systems in TypeScript](../reference/typescript/engine-and-systems.md) and [C API](../reference/c-api.md): the same calls.
+- [Native host](../reference/native-host.md): `Surface` and event filters.
+- [Errors](../reference/errors.md): the refusal texts.
+- [Save and reflection](../explanation/save-and-reflection.md): why a save holds what the schema reflects.

@@ -1,0 +1,92 @@
+# Save and restore
+
+[Reference](../../README.md#reference) · Why: [Save and reflection](../../explanation/save-and-reflection.md)
+
+What a save holds, when `save` and `restore` may be called, and what a restore does with a save from this build or from another one. The calls: [Engine and systems in C++](../cpp/engine-and-systems.md#save-and-restore), [Engine and systems in TypeScript](../typescript/engine-and-systems.md). To use them: [Save and restore](../../how-to/save-and-restore.md).
+
+## What a save holds
+
+A save is bytes in a self-describing format, version 1. It holds:
+
+| Part | Content |
+|---|---|
+| types | the descriptor of every type the save names, from the reflection table, with the structs and enums its fields name |
+| entities | the generation of every entity slot and the free slots in the order the next `spawn` takes them |
+| archetypes | every archetype in creation order, with its entities in row order and one block of values per data component |
+| resources | every resource in the `World` that the schema declares (a `resource` of a `.oly`) |
+| clock | the steps run, the accumulator and the pause request (`app::Clock`) |
+| machines | each active machine with its state, by qualified name |
+
+- The components are those of the schema, tags and the scope tags of machines included: an entity keeps its scope.
+- Padding bytes are written as zero: the same `World` gives the same bytes.
+
+## What a save does not hold
+
+- Scheduled tasks, pending events and pending state requests: `save` refuses to run while one is pending.
+- A resource with no qualified name, such as a C++ resource a plugin inserts in `install`: it is left out with no error.
+- Systems, handlers, state hooks, observers, plugins, implications and bindings: the game registers them again before it restores.
+- The input state, the time of the last `frame` call and the interpolation.
+
+## When save may be called
+
+`save` is a contract error unless all of these hold:
+
+- it runs outside `frame`, so never from a system, a handler, a task or a hook;
+- a reflection table is declared (`setUpGame` declares it);
+- no event, no state request and no scheduled task is pending;
+- every component in the `World` is a schema type in the reflection table;
+- no entity is reserved by a `CommandBuffer` that was not flushed.
+
+An event emitted by a frame phase or outside `frame` stays pending until the next step dispatches it ([Events](events.md#when-events-are-dispatched)).
+
+## When restore may be called
+
+`restore` is a contract error unless all of these hold:
+
+- the `Engine` has not run its first `frame` call, and has not restored before;
+- a reflection table is declared;
+- the `World` never held an entity.
+
+The game configures the `Engine` first (`setUpGame`, resources, systems, bindings), then restores, then calls `frame`.
+
+## What restore does
+
+- Every entity comes back with its handle, its generation and its row order; the free slots come back in their order, so the next `spawn` gives the handle it would have given.
+- A `.oly` resource the save holds replaces the one the game inserted, or is inserted. A resource the save does not hold keeps its value.
+- The clock comes back: `time`, the accumulator and the pause request.
+- Each machine the save holds is set to its saved state with no hook.
+- A machine the save lacks starts in its first state: a root machine, and a machine bound under a state a root machine starts in, in the first `frame` call with its `onEnter` hooks; a machine bound under a state a restored machine is in, at once, with no hook. The report lists it in `startedMachines`.
+- No observer runs. A query taken before the restore sees the restored rows.
+- Every held button is released.
+- The first `frame` call then runs as for a new game ([The loop](loop.md#the-first-frame)): the rebuild phases run, the root machines the save lacks start, and the time is recorded with no step.
+
+## A save from another build
+
+When every type of the save is the same in this build (fields, types, offsets and enum value names), the columns are copied as they are. Otherwise the type is converted field by field, matched by name:
+
+| In the save | In this build | What restore does | In the report |
+|---|---|---|---|
+| a component, tag or resource | absent | drops it; each entity keeps its other components | `droppedTypes` |
+| a machine | absent | drops it | `droppedMachines` |
+| a field | absent | drops the field | `droppedFields`, `<type>.<field>` |
+| absent | a field | zero, or `NullEntity` for an `entity` field | `zeroedFields`, `<type>.<field>` |
+| an enum value | a value of the same name at another position | the value of that name | nothing |
+| a state | the same qualified name at another index | the state of that name | nothing |
+| absent | a machine | starts it ([What restore does](#what-restore-does)) | `startedMachines` |
+
+- Field order and offsets do not matter.
+- Two saved archetypes that differ only by a dropped type become one, rows in saved order.
+
+## A refused save
+
+A save this build cannot read is a refusal: the report holds the reason, and the `World` and the `Engine` are unchanged. `restore` refuses a save when:
+
+- it is not a save, its format version is not 1, it ends early, or it contradicts itself;
+- a type is a component in one build and a resource in the other, or any other change of kind;
+- a field changed its type, its array length or the struct or enum it names;
+- a saved enum value has no name in this build;
+- a saved state no longer exists in its machine;
+- a saved machine is bound under a state that its parent machine is not in, in the save;
+- a type the save holds cannot be loaded from bytes in this build (not trivially copyable, or another size than its schema type).
+
+The reasons, as text: [Errors](../errors.md).

@@ -1,110 +1,157 @@
 # Queries in TypeScript
 
-[TypeScript client](README.md) · Concept: [Queries](../../explanation/concepts/queries.md) · C++: [Queries in C++](../cpp/queries.md)
+[TypeScript client](README.md) · Contract: [Changes and validity](../contract/changes.md) · C++: [Queries in C++](../cpp/queries.md)
 
-What a query visits and the rules while iterating are in the [concept page](../../explanation/concepts/queries.md). This page shows the TS calls. Ready patterns: [Recipes in TypeScript](../../how-to/typescript/gameplay-recipes.md#count-entities).
+What a query visits and the rules while it iterates are in the [contract](../contract/changes.md). This page adds the rules that exist only in TypeScript: the views and the `raw()` arrays read the WASM memory, and the memory can move.
+
+The examples use `Position` from `essentials2d` and these entries of `game.oly`:
+
+```
+struct Stack { item: u16, count: u16 }
+
+component Velocity { x: f32, y: f32 }
+component Health { value: i32 }
+component Inventory { slots: [Stack; 8] }
+tag Player
+tag Enemy
+```
 
 ## The query spec
 
+### `QuerySpec`
+
 ```ts
-world.query({
-  read: [Velocity],          // components you read
-  write: [Position],         // components you read and write
-  with: [Enemy],             // must have (data not needed: tags or components)
-  without: [Frozen],         // must not have
-});
+interface QuerySpec {
+  read?: readonly ComponentType[];
+  write?: readonly ComponentType[];
+  with?: readonly SchemaType[];
+  without?: readonly SchemaType[];
+}
 ```
 
-| Key | Gives you | Accepts tags? |
+| Key | The query visits entities that | The block gives |
 |---|---|---|
-| `read` | read-only views | no |
-| `write` | read-write views | no |
-| `with` | only filtering | yes |
-| `without` | only filtering | yes |
+| `read` | have the component | a read view |
+| `write` | have the component | a read and write view |
+| `with` | have the component or tag | nothing |
+| `without` | do not have the component or tag | nothing |
 
-All keys are optional. `world.query({ with: [Enemy] })` visits every enemy without reading any data.
+Every key is optional: `{ with: [Enemy] }` visits every enemy and reads no data.
+
+### `World.query`
+
+```ts
+query(spec: QuerySpec): Query;
+```
+
+On `World` and on every context. Returns the query of `spec`. The same `read` and `write` lists, in the same order, with the same filters, return the same `Query` object. It throws `ContractError` for a tag in `read` or `write` (`query type=<name>: a tag cannot go in read or write; use with/without`) and for a type repeated across `read` and `write` (`query type=<name>: type repeated in read/write`).
 
 ## Iterate
 
-`eachBlock` calls your function once per table, with all its rows.
+### `Query.eachBlock`
 
 ```ts
-world.query({ read: [Velocity], write: [Position] }).eachBlock((block) => {
+eachBlock(callback: (block: Block) => void): void;
+```
+
+Calls `callback` once per table that matches, with all its rows. During the callback, `spawn`, `destroy`, `add` and `remove` on the `World` throw `ContractError` (`<operation> e=<entity> type=<name>: structural change during eachBlock`); the deferred calls of a `SystemContext` are allowed.
+
+```ts
+context.query({ read: [Velocity], write: [Position] }).eachBlock((block) => {
   const velocity = block.read(Velocity);
   const position = block.write(Position);
 
   for (let row = 0; row < block.count; ++row) {
-    position.x.set(row, position.x.get(row) + velocity.x.get(row));
-    position.y.set(row, position.y.get(row) + velocity.y.get(row));
+    position.x.set(row, position.x.get(row) + velocity.x.get(row) * context.fixedDeltaTime);
+    position.y.set(row, position.y.get(row) + velocity.y.get(row) * context.fixedDeltaTime);
   }
 });
 ```
 
-| Block member | What it is |
+### `Block`
+
+```ts
+class Block {
+  readonly count: number;
+  entity(row: number): Entity;
+  read<F extends Fields>(type: ComponentType<string, F>): ReadView<F>;
+  write<F extends Fields>(type: ComponentType<string, F>): WriteView<F>;
+}
+```
+
+One table of the query: `count` rows. `entity(row)` is the entity of a row. `read` returns a view of a component of `read` or `write`; `write` returns a view of a component of `write`. Each view has one member per field of the component.
+
+| Call | `ContractError` |
 |---|---|
-| `block.count` | number of rows in this table |
-| `block.entity(row)` | the entity of that row |
-| `block.read(Type)` | view with `field.get(row)` |
-| `block.write(Type)` | view with `field.get(row)` and `field.set(row, value)`; only for types in `write` |
+| `read` or `write` of a type outside the query | `<read\|write> type=<name>: type is not in the query` |
+| `write` of a type in `read` | `write type=<name>: type is not in the query's write (only in read or outside it)` |
+| any method after the callback returned | `<operation>: block used outside the eachBlock callback` |
 
-The views read and write the WASM memory directly. There is **no copy** and no boundary crossing per entity.
+The views are not checked after the callback: a view used outside it reads whatever the memory holds.
 
-## Rules while iterating
-
-The block and its views are valid only inside the callback ([the contract](../../explanation/concepts/queries.md#rules-while-iterating)). A direct structural change on the world (`world.spawn/destroy/add/remove`) throws `ContractError`. Outside the loop, collect the entities first and change them after it:
+### `ReadField` and `WriteField`
 
 ```ts
-const dead: Entity[] = [];
+interface ReadField {
+  get(row: number): number;
+  raw(): RawField;
+}
 
-world.query({ read: [Health] }).eachBlock((block) => {
-  const health = block.read(Health);
-
-  for (let row = 0; row < block.count; ++row) {
-    if (health.value.get(row) <= 0) {
-      dead.push(block.entity(row));
-    }
-  }
-});
-
-for (const entity of dead) {
-  world.destroy(entity);
+interface WriteField extends ReadField {
+  set(row: number, value: number): void;
 }
 ```
 
-## Exactly one: `single` and `trySingle`
+The view of a field that reads as a `number`: a scalar other than `i64` and `u64`, an `entity`, or an enum. `get` and `set` read and write the WASM memory directly, with no copy; they follow the growth of the memory. The `set` of an enum field throws `ContractError` for a value that is not an index of the enum (`set field=<field> type=<enum>: <value> is not an index in [0, <count>)`).
+
+A struct field is a nested view of its fields, and an array field is an [`ArrayView`](#arrayview).
+
+### `BigReadField` and `BigWriteField`
 
 ```ts
-const player = world.query({ read: [Position, Health], with: [Player] }).single();
-
-player.entity;                  // the Entity
-player.get(Position);           // a copy: { x, y }
-player.get(Health).value;
-```
-
-`single()` and `trySingle()` return a `SingleRow`: `.entity` is the `Entity` and `.get(Type)` is a copy of one component of the row.
-
-| Method | 0 rows | 1 row | 2+ rows |
-|---|---|---|---|
-| `single()` | `ContractError` | the row | `ContractError` |
-| `trySingle()` | `null` | the row | `ContractError` |
-
-The row is a **copy** taken at the moment of the call. To change it, write through the world or the context: `context.set(player.entity, Health, { value: 0 })`.
-
-Use `trySingle` where the entity may not exist yet, for example in a HUD drawn while in the menu:
-
-```ts
-const player = context.query({ read: [Health], with: [Player] }).trySingle();
-
-if (player === null) {
-  return;
+interface BigReadField {
+  get(row: number): bigint;
+  raw(): RawBigField;
 }
 
-drawer.text(16, 16, `Health ${player.get(Health).value}`);
+interface BigWriteField extends BigReadField {
+  set(row: number, value: bigint): void;
+}
 ```
 
-## Raw arrays
+The view of an `i64` or `u64` field. Each `get` allocates a `bigint`.
 
-`field.raw()` returns the typed array under a field, plus the base index and stride. Use it in tight loops to avoid one method call per element. When it pays off is in [Keep the hot path fast](../../how-to/keep-the-hot-path-fast.md#use-raw-in-hot-loops).
+### `ArrayView`
+
+```ts
+interface ArrayView<V> {
+  readonly length: number;
+  at(index: number): V;
+}
+```
+
+The view of an array field: `length` element views, each a field view or a struct view. `at` throws `ContractError` for an index outside the array (`at field=<field> index=<index>: out of range, the array holds <length> elements`).
+
+```ts
+const slots = block.read(Inventory).slots;
+
+for (let index = 0; index < slots.length; ++index) {
+  total += slots.at(index).count.get(row);
+}
+```
+
+### `raw()`
+
+```ts
+raw(): RawField;    // { array, base, stride }
+raw(): RawBigField; // on BigReadField and BigWriteField
+```
+
+Returns the typed array under the field: the element of `row` is `array[base + row * stride]`. A loop over `raw()` makes no method call per element ([Keep the hot path fast](../../how-to/keep-the-hot-path-fast.md)).
+
+- The array is the WASM memory. A call that allocates in the WASM can grow the memory and replace it: any spawn, add, emit, or engine call. After such a call, the array is stale; call `raw()` again.
+- For an `entity` field the array is a `Uint32Array`: `array[base + row * stride]` is the index and the next element is the generation.
+- For an `i64` or `u64` field the array is a `BigInt64Array` or a `BigUint64Array`.
 
 ```ts
 world.query({ read: [Velocity], write: [Position] }).eachBlock((block) => {
@@ -117,4 +164,53 @@ world.query({ read: [Velocity], write: [Position] }).eachBlock((block) => {
 });
 ```
 
-A raw array is valid only until the next call that can allocate in the WASM (any spawn, add or engine call can grow the memory). Take it inside the block and use it right away. For a `u64` or `i64` field, the array is a `BigUint64Array` or a `BigInt64Array` (`RawBigField`), and each element is a `bigint`. For `entity` fields, the array is `u32`: `base` points to the index and `base + 1` to the generation.
+### `RawBigField`
+
+```ts
+interface RawBigField {
+  readonly array: BigInt64Array | BigUint64Array;
+  readonly base: number;
+  readonly stride: number;
+}
+```
+
+What `raw()` returns for an `i64` or `u64` field.
+
+## Exactly one: `single` and `trySingle`
+
+### `Query.single`
+
+```ts
+single(): SingleRow;
+```
+
+Returns the only row across every table of the query. It throws `ContractError` when the query has no row or more than one (`single: query with <count> rows; expected 1`).
+
+### `Query.trySingle`
+
+```ts
+trySingle(): SingleRow | null;
+```
+
+Returns the only row, or `null` when the query has none. It throws `ContractError` for more than one row (`trySingle: query with <count> rows; expected 0 or 1`).
+
+### `SingleRow`
+
+```ts
+class SingleRow {
+  readonly entity: Entity;
+  get<F extends Fields>(type: ComponentType<string, F>): ValueOf<F>;
+}
+```
+
+The row that `single` or `trySingle` returned: its entity, and a copy of each component of `read` and `write` taken at the call. Changing the copy does not change the world: write with `set(row.entity, …)`. `get` of a type outside `read` and `write` throws `ContractError` (`get type=<name>: type is not in the query`).
+
+```ts
+const player = context.query({ read: [Health], with: [Player] }).trySingle();
+
+if (player === null) {
+  return;
+}
+
+context.set(player.entity, Health, { value: player.get(Health).value - 1 });
+```

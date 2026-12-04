@@ -1,61 +1,74 @@
 # World and entities in C++
 
-[Reference](../../README.md#reference) · Concept: [World and entities](../../explanation/concepts/world-and-entities.md) · TypeScript: [World and entities in TypeScript](../typescript/world-and-entities.md)
+[Reference](../../README.md#reference) · Contract: [Changes and validity](../contract/changes.md) · TypeScript: [World and entities in TypeScript](../typescript/world-and-entities.md)
 
-Headers: `oly/ecs/world.hpp`, `oly/ecs/entity.hpp`, `oly/ecs/command_buffer.hpp`, `oly/ecs/observer.hpp`, `oly/ecs/diagnostics.hpp`, `oly/app/context.hpp` for the contexts of handlers, tasks and hooks, and `oly/app/system_parameters.hpp` for the `Commands` of a system. Which calls are direct and which are deferred: [Direct and deferred changes](../../explanation/concepts/world-and-entities.md#direct-and-deferred-changes).
+Headers: `oly/ecs/world.hpp`, `oly/ecs/entity.hpp`, `oly/ecs/command_buffer.hpp`, `oly/ecs/observer.hpp`, `oly/ecs/resource.hpp`, `oly/ecs/component.hpp`, `oly/ecs/snapshot.hpp`, `oly/ecs/diagnostics.hpp` and `oly/capi/world.hpp`. Which calls are direct and which are deferred, what stays valid and when observers run: [Changes and validity](../contract/changes.md). The calls of a system's `Commands` and of a context: [Engine and systems in C++](engine-and-systems.md#commands).
 
 ## Where the World comes from
 
 ### `World`
 
 ```cpp
-oly::ecs::World world;
+World();
+~World();
+World(const World&) = delete;
+World& operator=(const World&) = delete;
 ```
 
-A `World` is not copyable. Declare it before the `Engine` that uses it, so it outlives the `Engine`. In the game's `main`, a test or a tool, you create it. Inside a system, handler, task or hook you use the context methods instead. Who owns it: [Where the World comes from](../../explanation/concepts/world-and-entities.md#where-the-world-comes-from).
-
-A tool or a benchmark can use the ECS alone, with no `Engine`:
+The entities, their components and the resources. A game's `main`, a test or a tool creates it, before the `Engine` that uses it, so it outlives the `Engine`; a system, a handler, a task or a hook uses its parameters or its context instead. The ECS works alone, with no `Engine`:
 
 ```cpp
 #include "oly/ecs/world.hpp"
 
-struct Position { float x, y; };
-struct Velocity { float x, y; };
-struct Frozen {};  // tag: component with no data
+struct Position {
+  float x;
+  float y;
+};
+
+struct Velocity {
+  float x;
+  float y;
+};
+
+struct Frozen {};
 
 oly::ecs::World world;
-oly::ecs::Entity player = world.spawn(Position{0, 0}, Velocity{1, 2});
 
-// Iterates only entities with Position and Velocity and without the Frozen tag.
-world.query<Position, const Velocity>(oly::ecs::Without<Frozen>{})
-    .each([](Position& position, const Velocity& velocity) {
-      position.x += velocity.x;
-      position.y += velocity.y;
-    });
+world.spawn(Position{0.0f, 0.0f}, Velocity{1.0f, 2.0f});
 
-// Structural changes during iteration go through the CommandBuffer.
+world.query<Position, const Velocity>(oly::ecs::Without<Frozen>{}).each([](Position& position, const Velocity& velocity) {
+  position.x += velocity.x;
+  position.y += velocity.y;
+});
+
 oly::ecs::CommandBuffer commands = world.commands();
+
 world.query<const Position>().each([&](oly::ecs::Entity entity, const Position& position) {
-  if (position.x > 100) {
+  if (position.x > 100.0f) {
     commands.destroy(entity);
   }
 });
+
 world.flush(commands);
 ```
 
 ### `Engine::world`
 
 ```cpp
-explicit Engine(ecs::World& world, EngineConfig config = {});
 ecs::World& world() noexcept;
 ```
 
-The `Engine` keeps a reference to the `World` you pass, and `world()` returns it.
+The `World` the `Engine` was created with ([`Engine`](engine-and-systems.md#engine)).
+
+### `oly::capi::worldOf`
 
 ```cpp
-oly::ecs::World world;
-oly::app::Engine engine(world);
+#include "oly/capi/world.hpp"
+
+oly::ecs::World& worldOf(OlyWorld* world) noexcept;
 ```
+
+The `World` behind a C API handle, for C++ code a client calls ([Export your own C functions](../../how-to/web/export-your-own-c-functions.md)).
 
 ## Create entities
 
@@ -67,117 +80,56 @@ template <class... Ts>
 Entity spawn(Ts&&... components);
 ```
 
-`spawn()` creates an entity with no components. `spawn(components...)` creates it directly in its final archetype, with no intermediate moves. Lvalues are copied. A component you do not list is not on the entity; one you list with `{}` starts with every field at `0`. Tags go in the list as empty structs. Stops with `OLY_ASSERT` (`spawn during iteration=<n>`) while a query iterates, and a repeated type is a compile error.
+`spawn()` creates an entity with no component. `spawn(components...)` creates it in its final archetype, with no intermediate move; lvalues are copied, a tag is an empty struct, and a component written `{}` has every field zero. A repeated type does not compile. Stops with `OLY_ASSERT` while the `World` iterates (`spawn during iteration=<n>`). `DirectContext::spawn` calls it; `Commands::spawn` and `CommandBuffer::spawn` defer it.
 
 ```cpp
-oly::ecs::Entity player = engine.world().spawn(Player{}, Position{100.0f, 50.0f}, Velocity{0.0f, 0.0f}, Health{3});
+const oly::ecs::Entity player = engine.world().spawn(game::Player{}, oly::essentials2d::Position{100.0f, 50.0f}, game::Health{3});
 ```
-
-### `DirectContext::spawn`
-
-```cpp
-ecs::Entity spawn();
-template <class... Ts>
-ecs::Entity spawn(Ts&&... components);
-```
-
-The `spawn` of `HandlerContext`, `TaskContext` and `StateContext`. It calls `World::spawn`; the entity is born unscoped, until `scopeTo` ties it to a machine.
-
-### `Commands::spawn`
-
-```cpp
-ecs::Entity spawn();
-template <class... Ts>
-ecs::Entity spawn(Ts&&... components);
-```
-
-Records the `spawn` and one `add` per component in the phase's `CommandBuffer`. The handle is valid at once; the entity is alive when the phase ends. The entity is born unscoped, until `scopeTo` ties it to a machine.
-
-```cpp
-void spawnWave(oly::app::Commands commands) {
-  oly::ecs::Entity rock = commands.spawn(Position{});
-  oly::ecs::Entity marker = commands.spawn();
-  oly::ecs::Entity enemy = commands.spawn(Enemy{}, Position{100.0f, 50.0f}, Health{3});
-}
-
-OLY_SYSTEM(spawnWave);
-```
-
-### `CommandBuffer::spawn`
-
-```cpp
-Entity spawn();
-```
-
-Reserves an index immediately and returns the handle. The entity becomes alive on `World::flush`.
-
-### `CommandBuffer::append`
-
-```cpp
-void append(CommandBuffer& source);
-```
-
-Moves every command of `source` after this buffer's, in recording order, together with the entities `source` reserved, and leaves `source` empty. Both buffers must come from the same `World` (`OLY_ASSERT`: `append: the buffers belong to different Worlds`).
 
 ## Read and write values
 
-### `get`
+### `World::get`
 
 ```cpp
 template <class T>
-T& World::get(Entity entity);
-template <class T>
-T& EngineContext::get(ecs::Entity entity);
+T& get(Entity entity);
 ```
 
-Returns a reference to the stored component. Write through it. It is a contract violation if the entity is dead or lacks `T`: `OLY_ASSERT` with the message `get e=<index>:<generation> type=<T>`. `T` cannot be a tag. The reference is invalid after any structural change ([What stays valid](../../explanation/concepts/world-and-entities.md#what-stays-valid)).
+A reference to the stored component, to read and write. A tag does not compile (`get<Tag> is not allowed`). A dead entity or one without `T` stops with `OLY_ASSERT` (`get e=<index>:<generation> type=<T>`). The reference is valid until the next structural change ([What stays valid](../contract/changes.md#what-stays-valid)). `EngineContext::get` and `Lookup<T>::get` do the same.
 
-```cpp
-void hurtPlayer(oly::app::Query<Health, oly::ecs::With<Player>> players) {
-  auto [player, health] = players.single();
-  health.value -= 1;
-}
-
-OLY_SYSTEM(hurtPlayer);
-```
-
-### `tryGet`
+### `World::tryGet`
 
 ```cpp
 template <class T>
-T* World::tryGet(Entity entity) noexcept;
-template <class T>
-T* EngineContext::tryGet(ecs::Entity entity) noexcept;
+T* tryGet(Entity entity) noexcept;
 ```
 
-Returns a pointer, or `nullptr` if the entity is dead or lacks `T`. `T` cannot be a tag.
+As `get`, with `nullptr` for a dead entity or one without `T`. A tag does not compile (`tryGet<Tag> is not allowed`).
 
 ```cpp
-if (Shield* shield = shields.tryGet(player)) {   // shields: Lookup<Shield>; context.tryGet<Shield> in a handler
+if (game::Shield* shield = context.tryGet<game::Shield>(player)) {
   shield->charge = 0.0f;
 }
 ```
 
-### `has`
+### `World::has`
 
 ```cpp
 template <class T>
-bool World::has(Entity entity) const noexcept;
-template <class T>
-bool EngineContext::has(ecs::Entity entity) const noexcept;
+bool has(Entity entity) const noexcept;
 ```
 
-Checks without reading. It works on tags and returns `false` for a dead entity.
+Whether the entity has `T`, tags included; `false` for a dead entity.
 
-### `getById`, `tryGetById`, `hasById`
+### `World::getById`, `World::tryGetById` and `World::hasById`
 
 ```cpp
-void* World::getById(Entity entity, ComponentId componentId);
-void* World::tryGetById(Entity entity, ComponentId componentId) noexcept;
-bool World::hasById(Entity entity, ComponentId componentId) const noexcept;
+void* getById(Entity entity, ComponentId componentId);
+void* tryGetById(Entity entity, ComponentId componentId) noexcept;
+bool hasById(Entity entity, ComponentId componentId) const noexcept;
 ```
 
-The same three operations by `ComponentId`, for code that does not know the type at compile time. `getById` stops with `OLY_ASSERT` (`getById e=<index>:<generation> type=<name>`) if the entity is dead or the component is absent; a tag is also an error.
+The same three calls by `ComponentId`, for code that does not know the type at compile time. `getById` on a dead entity, an absent component or a tag stops with `OLY_ASSERT` (`getById e=<index>:<generation> type=<name>`).
 
 ## Add and remove components
 
@@ -188,7 +140,7 @@ template <class T>
 void add(Entity entity, T&& value);
 ```
 
-Adds `T` with `value`, or assigns it if the entity already has `T`. The entity moves to another archetype. Stops with `OLY_ASSERT` (`add e=<index>:<generation> type=<T>`) if the entity is dead or a query iterates. A tag takes an empty struct.
+Adds `T` with `value`, or assigns `value` when the entity has `T`. A dead entity or an add while the `World` iterates stops with `OLY_ASSERT` (`add e=<index>:<generation> type=<T>`).
 
 ### `World::remove`
 
@@ -197,53 +149,16 @@ template <class T>
 void remove(Entity entity);
 ```
 
-Removes `T`; no effect if the entity does not have it. Stops with `OLY_ASSERT` (`remove e=<index>:<generation> type=<T>`) if the entity is dead or a query iterates. Removing an implied component while its implier stays stops with `remove e=<index>:<generation> type=<T> implied by <Implier>`.
+Removes `T`, or does nothing when the entity lacks it. A dead entity or a remove while the `World` iterates stops with `OLY_ASSERT` (`remove e=<index>:<generation> type=<T>`), and so does removing an implied component while its implier stays (`remove e=<index>:<generation> type=<T> implied by <Implier>`).
 
-### `DirectContext::add`, `DirectContext::remove`
-
-```cpp
-template <class T>
-void add(ecs::Entity entity, T&& value);
-template <class T>
-void remove(ecs::Entity entity);
-```
-
-Direct, like the `World` calls they forward to.
-
-### `Commands::add`, `Commands::remove`
+### `World::addById` and `World::removeById`
 
 ```cpp
-template <class T>
-void add(ecs::Entity entity, T&& value);
-template <class T>
-void remove(ecs::Entity entity);
+void addById(Entity entity, ComponentId componentId, void* value);
+void removeById(Entity entity, ComponentId componentId);
 ```
 
-Deferred to the end of the phase.
-
-```cpp
-void freezeEnemy(oly::app::Query<const Health, oly::ecs::With<Enemy>> enemies, oly::app::Commands commands) {
-  oly::ecs::Entity enemy = std::get<0>(enemies.single());
-
-  commands.add(enemy, Frozen{});
-  commands.add(enemy, Slow{0.5f});
-  commands.add(enemy, Slow{0.25f});
-  commands.remove<Frozen>(enemy);
-}
-
-OLY_SYSTEM(freezeEnemy);
-```
-
-`Slow{0.25f}` replaces the value of the previous `Slow`, because the entity already has it.
-
-### `addById`, `removeById`
-
-```cpp
-void World::addById(Entity entity, ComponentId componentId, void* value);
-void World::removeById(Entity entity, ComponentId componentId);
-```
-
-The same operations by `ComponentId`. `addById` moves from `value` (the caller still owns the moved-from object) and ignores it for a tag. `DirectContext`, `Commands` and `CommandBuffer` have the same two methods.
+The same calls by `ComponentId`. `addById` moves from `value`, which the caller still owns, and ignores it for a tag. `DirectContext`, `Commands`, `CommandBuffer` and `BlockCommands` have the same two calls.
 
 ## Destroy and check
 
@@ -253,21 +168,15 @@ The same operations by `ComponentId`. `addById` moves from `value` (the caller s
 void destroy(Entity entity);
 ```
 
-Destroys the entity. Stops with `OLY_ASSERT` (`destroy e=<index>:<generation> during iteration=<n>`) if the entity is dead or a query iterates. `DirectContext::destroy` forwards to it; `Commands::destroy` defers it to the end of the phase, and `CommandBuffer::destroy` to the flush.
-
-```cpp
-commands.destroy(enemy);   // commands: Commands in a system; context.destroy in a handler
-```
+Destroys the entity. A dead entity or a destroy while the `World` iterates stops with `OLY_ASSERT` (`destroy e=<index>:<generation> during iteration=<n>`).
 
 ### `World::isAlive`
 
 ```cpp
 bool isAlive(Entity entity) const noexcept;
-bool EngineContext::isAlive(ecs::Entity entity) const noexcept;
-bool Commands::isAlive(ecs::Entity entity) const noexcept;
 ```
 
-`true` while the entity is alive. A handle from an entity that died is `false`, even if its index was reused. After `destroy` through `Commands` the answer stays `true` until the end of the phase.
+`true` while the entity is alive; `false` for a handle whose entity died, even when its index was reused ([Entity handles](../contract/changes.md#entity-handles)).
 
 ### `World::isIterating`
 
@@ -275,22 +184,7 @@ bool Commands::isAlive(ecs::Entity entity) const noexcept;
 bool isIterating() const noexcept;
 ```
 
-`true` while a query iterates or an observer runs. While it is `true`, direct structural changes, registering observers and `flush` stop on `OLY_ASSERT`.
-
-## Image and restore
-
-### `World::image`, `World::restore`
-
-```cpp
-WorldImage image() const;
-void restore(const WorldImage& image);
-void restoreResource(ResourceId id, std::span<const std::byte> bytes);
-uint32_t slotCount() const noexcept;
-```
-
-`image` describes the storage of the `World` as tables: the generation of every entity slot, the free list in the order the next `spawn` takes it, and the archetypes in creation order, the empty one first, each with its signature, its entities in row order and one block of bytes per data column. It points into the `World` and is valid until its next structural change. An entity reserved by a `CommandBuffer` that was not flushed stops `image` on `OLY_ASSERT`.
-
-`restore` rebuilds a `World` from an image with one copy per column. The `World` must never have held an entity (`slotCount() == 0`) and have only the empty archetype, and every component the image names must be trivially copyable: schema types are. It keeps the entity handles, the generations, the free list and the row order, runs no observer, and a query taken before `restore` sees the restored rows. `restoreResource` overwrites an inserted resource or inserts one; it takes only a resource with a stable id and the bytes of its size. A broken precondition is an `OLY_ASSERT` naming the operation. `Engine::save` and `Engine::restore` are the way a game reaches them.
+`true` while a query iterates or an observer runs ([Rules while a query iterates](../contract/changes.md#rules-while-a-query-iterates)).
 
 ## Entity handles
 
@@ -305,16 +199,11 @@ struct Entity {
 };
 ```
 
-`entity.index` is the slot of the entity. `entity.generation` grows each time the slot is reused, so an old handle differs from the new one. Compare handles with `==`; `oly::ecs::EntityHash` hashes them for `std::unordered_map`. Store a handle in a component with an `entity` field in the schema and check it each time you use it:
-
-```
-# game.oly
-component Follower { leader: entity, distance: f32 }
-```
+`index` is the entity's slot, and `generation` grows each time the slot is reused, so an old handle differs from the new one. A component stores a handle in an `entity` field of the schema; check it with `isAlive` before each use.
 
 ```cpp
-void followLeader(oly::app::Query<const Follower> followers, oly::app::Commands commands) {
-  followers.each([&](oly::ecs::Entity entity, const Follower& follower) {
+void followLeader(oly::app::Query<const game::Follower> followers, oly::app::Commands commands) {
+  followers.each([&](oly::ecs::Entity entity, const game::Follower& follower) {
     if (!commands.isAlive(follower.leader)) {
       commands.destroy(entity);
     }
@@ -330,9 +219,21 @@ OLY_SYSTEM(followLeader);
 inline constexpr Entity NullEntity{UINT32_MAX, 0};
 ```
 
-"No entity". It is never alive.
+No entity: it is never alive.
+
+### `EntityHash`
+
+```cpp
+struct EntityHash {
+  size_t operator()(Entity entity) const noexcept;
+};
+```
+
+The hash of a handle, for `std::unordered_map` and `std::unordered_set`.
 
 ## CommandBuffer
+
+A `CommandBuffer` records structural changes and applies them at the flush ([How deferred changes combine](../contract/changes.md#how-deferred-changes-combine)). A system uses its `Commands` parameter, which records into the phase's buffer; code that owns the `World` makes its own.
 
 ### `World::commands`
 
@@ -340,7 +241,7 @@ inline constexpr Entity NullEntity{UINT32_MAX, 0};
 CommandBuffer commands();
 ```
 
-Creates a `CommandBuffer` for this `World`. The buffer can only be flushed into this `World` and must not outlive it.
+A buffer for this `World`. It must not outlive the `World`.
 
 ### `World::flush`
 
@@ -348,21 +249,24 @@ Creates a `CommandBuffer` for this `World`. The buffer can only be flushed into 
 void flush(CommandBuffer& commandBuffer);
 ```
 
-Applies the commands with one transition per entity and leaves the buffer empty. Commands for stale handles are ignored. Stops with `OLY_ASSERT` with `flush during iteration=<n>` while a query iterates and with `flush of a buffer created by another World` for a buffer of another `World`. How the commands combine: [How deferred changes combine](../../explanation/concepts/world-and-entities.md#how-deferred-changes-combine).
+Applies the commands, one transition per entity, and leaves the buffer empty. A command on a stale handle is ignored. Stops with `OLY_ASSERT` while the `World` iterates (`flush during iteration=<n>`) and for a buffer of another `World` (`flush of a buffer created by another World`).
+
+### `CommandBuffer::spawn`
 
 ```cpp
-oly::ecs::CommandBuffer commands = world.commands();
-
-world.query<const Health>().each([&](oly::ecs::Entity entity, const Health& health) {
-  if (health.value <= 0) {
-    commands.destroy(entity);
-  }
-});
-
-world.flush(commands);
+Entity spawn();
 ```
 
-### `CommandBuffer::add`, `CommandBuffer::remove`, `CommandBuffer::destroy`
+Reserves an index at once and returns the handle; the entity is alive from the flush. Components follow as `add` commands.
+
+```cpp
+const oly::ecs::Entity bullet = commands.spawn();
+
+commands.add(bullet, oly::essentials2d::Position{10.0f, 10.0f});
+commands.add(bullet, game::Bullet{});
+```
+
+### `CommandBuffer::add`, `CommandBuffer::remove` and `CommandBuffer::destroy`
 
 ```cpp
 template <class T>
@@ -370,24 +274,28 @@ void add(Entity entity, T&& value);
 template <class T>
 void remove(Entity entity);
 void destroy(Entity entity);
+void addById(Entity entity, ComponentId componentId, void* value);
+void removeById(Entity entity, ComponentId componentId);
 ```
 
 Record a command; nothing changes until the flush.
 
+### `CommandBuffer::append`
+
 ```cpp
-oly::ecs::Entity bullet = commands.spawn();
-commands.add(bullet, Position{10.0f, 10.0f});
-commands.add(bullet, Bullet{});
+void append(CommandBuffer& source);
 ```
 
-### `CommandBuffer::empty`, `CommandBuffer::commandCount`
+Moves every command of `source` after this buffer's, in recording order, with the entities `source` reserved, and leaves `source` empty. Both must come from the same `World`, and be two buffers (`OLY_ASSERT`: `append: the buffers belong to different Worlds`).
+
+### `CommandBuffer::empty` and `CommandBuffer::commandCount`
 
 ```cpp
 bool empty() const noexcept;
 size_t commandCount() const noexcept;
 ```
 
-`commandCount()` is the number of recorded commands, and `empty()` is `commandCount() == 0`. A flushed buffer is empty.
+`commandCount()` is the number of recorded commands, and `empty()` is `commandCount() == 0`.
 
 ### `CommandBuffer::clear`
 
@@ -395,31 +303,13 @@ size_t commandCount() const noexcept;
 void clear() noexcept;
 ```
 
-Drops every recorded command, destroys their payloads and forgets the spawned handles. Use it to discard a buffer without flushing it.
+Drops every recorded command and its value, and releases the reserved handles, without a flush.
 
 ## React to changes: observers
 
-When each observer runs and what it may do: [When observers run](../../explanation/concepts/world-and-entities.md#when-observers-run).
+When observers run, and what they may change: [When observers run](../contract/changes.md#when-observers-run).
 
-### `ObserverFunction`
-
-```cpp
-using ObserverFunction = void (*)(ObserverContext& context);
-```
-
-A plain function pointer, so it captures nothing. Pass data through `userData`.
-
-```cpp
-void destroyFollower(oly::ecs::ObserverContext& context) {
-  const Leader& leader = context.world().get<Leader>(context.entity());
-
-  if (context.world().isAlive(leader.follower)) {
-    context.commands().destroy(leader.follower);
-  }
-}
-```
-
-### `World::onAdd`, `World::onRemove`
+### `World::onAdd` and `World::onRemove`
 
 ```cpp
 template <class T>
@@ -428,10 +318,18 @@ template <class T>
 ObserverId onRemove(ObserverFunction function, void* userData = nullptr);
 ```
 
-Register `function` to run when an entity gains (`onAdd`) or loses (`onRemove`) `T`. Observers of one component and kind run in registration order. Stops with `OLY_ASSERT` (`onAdd type=<T> during iteration=<n>`, `onRemove type=<T> during iteration=<n>`) when called during an iteration or inside an observer.
+Registers `function` to run when an entity gains (`onAdd`) or loses (`onRemove`) `T`. A registration while the `World` iterates or inside an observer stops with `OLY_ASSERT` (`observeById type=<T> during iteration=<n>`).
 
 ```cpp
-engine.world().onRemove<Leader>(destroyFollower);
+void destroyFollower(oly::ecs::ObserverContext& context) {
+  const game::Leader& leader = context.world().get<game::Leader>(context.entity());
+
+  if (context.world().isAlive(leader.follower)) {
+    context.commands().destroy(leader.follower);
+  }
+}
+
+engine.world().onRemove<game::Leader>(destroyFollower);
 ```
 
 ### `World::observeById`
@@ -440,7 +338,7 @@ engine.world().onRemove<Leader>(destroyFollower);
 ObserverId observeById(ObserverKind kind, ComponentId componentId, ObserverFunction function, void* userData = nullptr);
 ```
 
-The registration by `ComponentId`. Stops with `observeById type=<name> during iteration=<n>` in the same cases as `onAdd`.
+The registration by `ComponentId`. An unknown id stops with `OLY_ASSERT` (`observeById: unknown component id=<id>`), with the errors of `onAdd`.
 
 ### `World::removeObserver`
 
@@ -448,16 +346,17 @@ The registration by `ComponentId`. Stops with `observeById type=<name> during it
 void removeObserver(ObserverId observer);
 ```
 
-Stops the observer. Stops with `OLY_ASSERT` (`removeObserver id=<n> during iteration=<n>`) during an iteration or inside an observer, and with `removeObserver id=<n>: unknown or already removed` for an id that was removed or never returned by this `World`.
+Removes the observer. Stops with `OLY_ASSERT` while the `World` iterates or inside an observer (`removeObserver id=<id> during iteration=<n>`), and for an id this `World` did not return or already removed (`removeObserver id=<id>: unknown or already removed`).
 
-### `ObserverId`, `ObserverKind`
+### `ObserverId`, `ObserverKind` and `ObserverFunction`
 
 ```cpp
 using ObserverId = uint32_t;
 enum class ObserverKind : uint8_t { OnAdd, OnRemove };
+using ObserverFunction = void (*)(ObserverContext& context);
 ```
 
-An `ObserverId` is valid until `removeObserver`; ids are never reused. `ObserverKind::OnAdd` runs after the component is in place, and `ObserverKind::OnRemove` runs before it leaves.
+An `ObserverId` is valid until `removeObserver`, and never reused. An `ObserverFunction` is a plain function pointer: data reaches it through `userData`.
 
 ### `ObserverContext`
 
@@ -469,7 +368,7 @@ void* userData() const noexcept;
 CommandBuffer& commands() const noexcept;
 ```
 
-Valid only during the observer call. `userData()` is the second argument of `onAdd`, `onRemove` or `observeById`. `commands()` is the only way to change structure from an observer; the `World` applies it before the call that triggered the observer returns.
+Valid only during the observer call. `userData()` is the pointer given at registration. `commands()` is the only way an observer changes structure.
 
 ## Implied components
 
@@ -480,25 +379,33 @@ template <class T, class Implied>
 void imply();
 ```
 
-Adding `T` also adds `Implied`, value-initialized, in the same change. Removing `T` removes `Implied` once no component left implies it. `T` and `Implied` must differ, and `Implied` must be default constructible without throwing (compile errors). Stops with `OLY_ASSERT` (`imply type=<T> during iteration=<n>`) during an iteration, and with `imply type=<T> after an archetype contains it` when an entity already has `T`. The rules: [Implied components](../../explanation/concepts/world-and-entities.md#implied-components).
+Adding `T` also adds `Implied`, value-initialized ([Implied components](../contract/changes.md#implied-components)). `T` and `Implied` must differ (`imply<T, T>: a component cannot imply itself`), and `Implied` must be nothrow default constructible (`imply<T, Implied>: Implied must be nothrow default constructible`), or it does not compile. Stops with `OLY_ASSERT` while the `World` iterates (`imply type=<T> during iteration=<n>`) and once an entity has `T` (`imply type=<T> after an archetype contains it`).
 
 ```cpp
-world.imply<Position, WorldTransform>();
+world.imply<oly::essentials2d::Position, oly::essentials2d::WorldTransform>();
 ```
-
-The `essentials2d` and `essentials3d` plugins do this for you.
 
 ## Resources
 
 A resource is one object per type owned by the `World`, for state that belongs to no entity. It is not a component: it has no archetype and no observer, and it is never in a query.
 
-### `World::insertResource`, `World::resource`, `World::tryResource`
+### `World::insertResource`
 
 ```cpp
-#include "oly/ecs/resource.hpp"
-
 template <class T>
 std::remove_cvref_t<T>& insertResource(T&& value);
+```
+
+Moves or copies `value` into the `World` and returns it. Its address does not change until the `World` is destroyed, which destroys the resources in reverse insertion order. A type inserted twice stops with `OLY_ASSERT` (`insertResource type=<T> already inserted`).
+
+```cpp
+world.insertResource(game::Score{});
+world.resource<game::Score>().kills += 1;
+```
+
+### `World::resource` and `World::tryResource`
+
+```cpp
 template <class T>
 T& resource();
 template <class T>
@@ -506,48 +413,109 @@ T* tryResource() noexcept;
 void* tryResourceById(ResourceId id) noexcept;
 ```
 
-`insertResource` moves or copies `value` into the `World` and returns it. The address never changes until the `World` is destroyed, which destroys the resources in reverse insertion order. Inserting a type twice stops with `OLY_ASSERT` (`insertResource type=<T> already inserted`); with asserts off, the second call keeps the first resource, destroys the new value and returns the first. `resource` stops with `resource type=<T> not inserted` when the type is missing; `tryResource` returns `nullptr` instead. `tryResourceById` answers for an id that was never inserted, or is beyond the registry, with `nullptr`.
+The inserted resource. `resource` stops with `OLY_ASSERT` when it is not inserted (`resource type=<T> not inserted`); `tryResource` and `tryResourceById` return `nullptr`.
 
-`resourceId<T>()` is dense, assigned on the first call for each type, and ignores `const`, `volatile` and references. It depends on the order of those calls, so it is not for persisting. `resourceName(id)` is the name of `resourceInfo(id)` and `registeredResourceCount()` the number of ids assigned.
-
-### `resourceInfo`, `findResourceId`, `World::insertedResources`
+### `World::insertedResources`
 
 ```cpp
+std::span<const ResourceId> insertedResources() const noexcept;
+```
+
+The resources the `World` holds, in insertion order. The span is valid until the next `insertResource`.
+
+### `resourceId` and `ResourceInfo`
+
+```cpp
+using ResourceId = uint32_t;
+
 struct ResourceInfo {
   std::string_view name;
   core::StableId stableId;
   uint32_t size;
   uint32_t alignment;
+  bool trivial;
 };
 
+template <class T>
+ResourceId resourceId();
 const ResourceInfo& resourceInfo(ResourceId id);
+std::string_view resourceName(ResourceId id);
+uint32_t registeredResourceCount() noexcept;
 std::optional<ResourceId> findResourceId(core::StableId stableId) noexcept;
-
-std::span<const ResourceId> World::insertedResources() const noexcept;
 ```
 
-A resource declared in an `.oly` has its qualified name as `name` and that name's stable id; any other has the C++ type name and `core::NoStableId`. `resourceInfo` does not check that `id` is below `registeredResourceCount()`. `findResourceId` returns the id of a resource registered with that stable id, and a schema resource registers on its first `resourceId<T>()`. Two types with one stable id stop with `OLY_ASSERT` (`registerResource: stable id of "<name>" is shared by <T> and <U>`). `insertedResources` lists the `ResourceId`s the `World` holds, in insertion order, and the span is valid until the next `insertResource`.
-
-```cpp
-world.insertResource(Score{0});
-world.resource<Score>().value += 10;
-```
+`resourceId<T>()` is given on the first call for each type, ignoring `const`, `volatile` and references; it depends on the order of those calls ([Ids](../contract/schema.md#ids)). A resource of a `.oly` has its qualified name as `name` and that name's stable id; another has its C++ type name and `NoStableId`. `trivial` is `true` for a trivially copyable and destructible type, the only kind a save restores. `resourceInfo` does not check that `id` is below `registeredResourceCount()`. `findResourceId` gives the id registered with a stable id. Two types with one stable id stop with `OLY_ASSERT` (`registerResource: stable id of "<name>" is shared by <T> and <U>`).
 
 ## Component identity
 
-### `componentId`, `findComponentId`
+### `componentId` and `findComponentId`
 
 ```cpp
+using ComponentId = uint32_t;
+
 template <class T>
 ComponentId componentId();
 std::optional<ComponentId> findComponentId(core::StableId stableId) noexcept;
 ```
 
-`componentId<T>()` is dense, assigned on the first call for each type, and ignores `const`, `volatile` and references. It depends on the order of those calls, so it is not for persisting. A type the schema generates specializes `core::Identity<T>`: its `TypeInfo::name` is then the qualified name (`<namespace>::<Name>`) and `TypeInfo::stableId` the 64-bit FNV-1a of that name; any other type has `core::NoStableId` and its C++ name. `findComponentId` returns the `ComponentId` of a registered type with that stable id, or `std::nullopt`. Two types that declare the same qualified name stop with `OLY_ASSERT` (`registerType: stable id of "<name>" is shared by <C++ type> and <C++ type>`).
+`componentId<T>()` is given on the first call for each type, ignoring `const`, `volatile` and references; it depends on the order of those calls ([Ids](../contract/schema.md#ids)). A component needs a `noexcept` move constructor (`component requires a noexcept move constructor (R-TI-3)`) and an alignment of at most 64 (`component requires alignof <= 64 (R-TI-3)`), or it does not compile. A type with an [`Identity`](schema.md#identity) is named by its qualified name and has its stable id; another has its C++ name and `NoStableId`. `findComponentId` gives the id registered with a stable id. Two types with one qualified name stop with `OLY_ASSERT` (`registerType: stable id of "<name>" is shared by <T> and <U>`).
+
+## Image and restore
+
+`Engine::save` and `Engine::restore` use these ([Save and restore](engine-and-systems.md#save-and-restore)); a game calls those.
+
+### `World::image`
+
+```cpp
+WorldImage image() const;
+uint32_t slotCount() const noexcept;
+```
+
+The storage of the `World` as tables, pointing into the `World` until its next structural change. Stops with `OLY_ASSERT` while the `World` iterates (`image: called during iteration=<n>`) and when a `CommandBuffer` holds a reserved entity (`image: e=<index>:<generation> is reserved, flush the command buffer first`). `slotCount()` is the number of entity slots ever created: live, free and retired.
+
+### `WorldImage`, `ArchetypeImage` and `ColumnImage`
+
+```cpp
+struct ColumnImage {
+  ComponentId component;
+  const std::byte* data;
+};
+
+struct ArchetypeImage {
+  std::vector<ComponentId> signature;
+  std::span<const Entity> entities;
+  std::vector<ColumnImage> columns;
+};
+
+struct WorldImage {
+  std::vector<uint32_t> generations;
+  std::span<const uint32_t> freeList;
+  std::vector<ArchetypeImage> archetypes;
+};
+```
+
+| Member | Holds |
+|---|---|
+| `generations` | the generation of each slot, by index; `UINT32_MAX` for a retired slot |
+| `freeList` | the free slots; the next `spawn` takes the back |
+| `archetypes` | the archetypes in creation order, the empty one first |
+| `signature` | the sorted components of the archetype, tags included |
+| `entities` | the archetype's entities, in row order |
+| `columns` | one per data component, in `ComponentId` order |
+| `data` | the column's values in row order, `rowCount × size` bytes; may be null with no rows |
+
+### `World::restore`
+
+```cpp
+void restore(const WorldImage& image);
+void restoreResource(ResourceId id, std::span<const std::byte> bytes);
+```
+
+`restore` rebuilds the `World` from an image, keeping the handles, the generations, the free list and the row order. It runs no observer, and a query taken before sees the restored rows. The `World` must never have held an entity and have only the empty archetype, and every component of the image must be trivially copyable; an image that breaks a rule stops with an `OLY_ASSERT` that starts with `restore: `. `restoreResource` overwrites an inserted resource or inserts one, from the bytes of its size; the resource must have a stable id and be trivially copyable (`restoreResource: resource=<name> has no stable id`, `restoreResource: resource=<name> is not trivially copyable`).
 
 ## Debugging the world
 
-How to use these calls in tests: [Debug the world](../../how-to/debug-the-world.md).
+How to use these calls: [Debug the world](../../how-to/debug-the-world.md).
 
 ### `checkInvariants`
 
@@ -557,12 +525,30 @@ How to use these calls in tests: [Debug the world](../../how-to/debug-the-world.
 bool checkInvariants(const World& world, std::string* why = nullptr);
 ```
 
-Checks the structural invariants of the `World` (I-1 and I-3 to I-14) and returns `false` on the first one that fails. With `why`, it writes the invariant and the object to it, for example `I-3 e=4:1`.
+Checks the structural invariants I-1 and I-3 to I-14 of the [ECS specification](../../superpowers/specs/2026-10-16-ecs-archetype-spec.md) and returns `false` on the first that fails. With `why`, it writes the invariant and the object, for example `I-3 e=4:1`. It is compiled in every build.
 
 ### `stats`
 
 ```cpp
+struct ArchetypeStats {
+  uint32_t id;
+  std::vector<ComponentId> signature;
+  uint32_t count, capacity, edgeCount;
+  size_t columnBytes;
+  size_t idleBytes;
+  size_t signatureBytes;
+  size_t edgeBytes;
+};
+
+struct WorldStats {
+  uint32_t archetypeCount;
+  uint32_t liveEntities;
+  std::vector<ArchetypeStats> archetypes;
+  std::array<uint32_t, 33> histogram;
+  uint64_t signatureLookups;
+};
+
 WorldStats stats(const World& world);
 ```
 
-Returns `archetypeCount`, `liveEntities`, one `ArchetypeStats` per archetype (`count`, `capacity`, `columnBytes`, `idleBytes` and more), a `histogram` of archetype sizes and `signatureLookups`.
+The shape of the `World`. `archetypes` is by id. `columnBytes` is the memory of the archetype's columns and entities at its capacity, and `idleBytes` the part of it beyond `count`. `histogram[0]` counts the empty archetypes, and `histogram[i]` those with a count in `[2^(i-1), 2^i)`. `signatureLookups` counts the archetype lookups by signature.

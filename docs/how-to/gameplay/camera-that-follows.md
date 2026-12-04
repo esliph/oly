@@ -1,0 +1,74 @@
+# Make the camera follow the player
+
+[Docs](../../README.md#how-to-guides)
+
+Center the view on the player every step, after everything that moves the player. It assumes a game made from the template ([The game template](../../reference/game-template.md)) with `PLUGINS camera2d` in `cmake/game.cmake`, which adds the `Camera` resource ([camera2d](../../reference/plugins/camera2d.md)): the system goes in a file of `native/`, declared in `native/systems.hpp`, and the registration and the drawing go in `desktop/main.cpp`.
+
+## Schema
+
+Nothing to add: `Camera { x, y, zoom }` comes from `camera2d`.
+
+## Code
+
+The system runs in `UpdateAfter`, which comes after `Update` and after the phases of `physics2d` and `essentials2d`, so it reads the player's position of this step.
+
+```cpp
+#include <tuple>
+
+#include "oly/app/system.hpp"
+#include "oly/app/system_descriptor.hpp"
+#include "systems.hpp"
+
+void followPlayer(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Res<oly::camera2d::Camera> camera) {
+  auto player = players.trySingle();
+
+  if (!player) {
+    return;
+  }
+
+  const oly::essentials2d::Position& target = std::get<1>(*player);
+  camera->x = target.x;
+  camera->y = target.y;
+}
+
+OLY_SYSTEM(followPlayer);
+```
+
+The engine does not draw, so the camera reaches the screen through the drawing code. In `desktop/main.cpp`, the template's `draw` with the camera applied:
+
+```cpp
+void draw(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Res<const Renderer> target, oly::app::Res<const oly::camera2d::Camera> camera) {
+  SDL_Renderer* renderer = target->renderer;
+  const float zoom = camera->zoom;
+  const float originX = LogicalWidth / 2.0f - camera->x * zoom;
+  const float originY = LogicalHeight / 2.0f - camera->y * zoom;
+
+  SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+  players.each([&](const oly::essentials2d::Position& position) {
+    const float size = PlayerSize * zoom;
+    const SDL_FRect box{originX + position.x * zoom - size / 2, originY + position.y * zoom - size / 2, size, size};
+    SDL_RenderFillRect(renderer, &box);
+  });
+}
+```
+
+**Where you own the `Engine`** (native):
+
+```cpp
+engine.addSystem<&followPlayer>(oly::app::UpdateAfter{}, "followPlayer");
+```
+
+`camera2d` also pans the camera from its `pan` action in `Update`; `followPlayer` writes over it, so leave `pan` unbound.
+
+To follow inside `Update`, order the camera after each system that moves the player: `.after<&movePlayer>()`, or `.after<Movement>()` for the systems of a set `Movement`.
+
+## In TypeScript
+
+A TypeScript system runs after another one of its phase with the registration it returns: `engine.addSystem(Phase.Update, "followPlayer", follow).after(movement)`, where `movement` is what `addNativeSystem(Phase.Update, "movePlayer")` returned.
+
+## See also
+
+- [camera2d](../../reference/plugins/camera2d.md): `Camera` and its system.
+- [Loop](../../reference/contract/loop.md): the order of the phases.
+- [Engine and systems in C++](../../reference/cpp/engine-and-systems.md): constraints and sets.
+- [Plugins](../../explanation/plugins.md).

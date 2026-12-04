@@ -1,12 +1,16 @@
 # `input`: actions
 
-`oly::input::ActionMap` (`engine/runtime/input/`) knows neither the ECS nor the `Engine`. That way the edge rules are testable without a loop or a `World`.
+[Docs](../../README.md#explanation) · [Oly architecture](README.md)
 
-- **Actions**: button, 2D axis and pointer, with a dense per-process `ActionId` and typed handles (`ButtonAction`, `Axis2dAction`, `PointerAction`): reading an axis as a button does not compile.
-- **Physical buttons**: `PhysicalButton` is a USB HID usage, `(page << 16) | usage`. Keyboard = page `0x07`, mouse = page `0x09`. The identity is the physical position of the key (the W3C `KeyboardEvent.code`), so WASD stays in the same place on any layout. The values are the same as SDL scancodes.
-- **Host input**: `buttonDown`, `buttonUp`, `pointerMove` and `releaseAll`, at any time. Edges go into a queue. Auto-repeat and a `keyup` that arrives after a `releaseAll` are ignored.
-- **Capture**: once per fixed step, also while paused. Edges become `pressed`/`released` for a single step. A tap shorter than a step shows up as `pressed` and `released` together, so it is not lost. The axis normalizes the diagonal and has `y` pointing down, like the canvas.
-- **Bindings**: can be changed at any time, including from inside a system. The change takes effect on the next capture.
-- **Snapshot**: `ActionState { float x; float y; uint32_t flags; }`, 12 B per `ActionId`, from 0 to the highest declared (an undeclared slot is zero). The address is stable in the `OlyEngine`, so TS reads the actions through heap views, without crossing the boundary ([capi.md](capi.md)).
+Code in `engine/runtime/input/`. Spec: `docs/superpowers/specs/2026-11-09-game-engine-design.md`, §4.5. What a game relies on is in [Input](../../reference/contract/input.md); why the engine reads actions instead of keys is in [Input](../input.md).
 
-The host is not a platform interface: the core never asks the host anything, it only receives the events the host pushes. In the browser, `attachBrowserInput` does the pushing ([TypeScript packages](ts-packages.md#olyweb-host)).
+`oly::input::ActionMap` knows neither the ECS nor the `Engine`, and `input` depends only on `core`. The edge rules are therefore testable with no loop and no `World`, and the boundary lint keeps `input` from depending on the ECS.
+
+- **Actions**: button, 2D axis and pointer, with a dense per-process `ActionId` and typed handles (`ButtonAction`, `Axis2dAction`, `PointerAction`): reading an axis as a button does not compile. A schema action's handle resolves its qualified name when the program starts, so a plugin's generated header does not depend on a game's install order; the `Engine` declares the actions of its schema in `declareSchema`.
+- **Physical buttons**: `PhysicalButton` is a USB HID usage, `(page << 16) | usage`. Keyboard is page `0x07`, mouse is page `0x09`. The identity is the physical position of the key (the W3C `KeyboardEvent.code`), and the values are the same as SDL scancodes, so the native host needs no translation table.
+- **Host input**: `buttonDown`, `buttonUp`, `pointerMove` and `releaseAll`, at any time. Edges go into a queue with no limit: only human events fill it, and every capture empties it. Auto-repeat and a `keyup` that arrives after a `releaseAll` are ignored.
+- **Capture**: once per fixed step, also while paused, in `Engine::captureActions`. Edges become `pressed` and `released` for a single step; a tap shorter than a step shows up as both. The axis normalizes the diagonal and has `y` pointing down, like the canvas.
+- **Bindings**: can change at any time; the change takes effect on the next capture. In a system, rebinding is a write of the `ActionMap` resource and reading is a read, so both take part in the conflict check.
+- **Snapshot**: `ActionState { float x; float y; uint32_t flags; }`, 12 B per `ActionId`, from 0 to the highest declared (an undeclared slot is zero). Its address is stable in the `OlyEngine`, so the TS client reads the actions through heap views, without crossing the boundary ([capi.md](capi.md)).
+
+The host is not a platform interface: the core never asks the host anything, it only receives the events the host pushes. On the desktop, `oly::native_host` translates SDL events; with a `Surface` in the `World`, event filters see each SDL event before the action map. In the browser, `attachBrowserInput` does the pushing ([TypeScript packages](ts-packages.md#olyweb-host)).

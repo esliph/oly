@@ -2,159 +2,329 @@
 
 [Reference](../README.md#reference) · Fix without an error: [Fix common problems](../how-to/fix-common-problems.md)
 
-Oly checks how you use it and fails at the wrong call, with a message that names the operation, the entity (`<index>:<generation>`) and the type. Look up the text you see:
+Every message a game reaches through ordinary misuse of the public API, the build and the `oly` command, copied from the code that prints it. `<name>` stands for text the code fills in; search for the words around it. An entity is written `<index>:<generation>`.
 
-- [C++](#c): the messages of the build and the `OLY_ASSERT` messages of the C++ code.
-- [TypeScript](#typescript): the `ContractError` and `SchemaMismatchError` messages of the TypeScript client.
+- [C++](#c): the configure, schema and compile messages, then the `OLY_ASSERT` messages and the exceptions of the C++ code.
+- [TypeScript](#typescript): the `ContractError`, `SchemaMismatchError` and `Error` messages of `@oly/core`, `@oly/web-host` and the web template.
 - [oly](#oly): the messages of the `oly` command.
 
-Every row names its origin and gives the text in each language that has it. `none` means that language has no check or message for it. In a message, `<name>` stands for text the engine fills in; search for the words around it.
-
-This page lists the messages a game reaches through ordinary misuse of the public API, not every `OLY_ASSERT` of the engine.
+A C++ row gives the TypeScript form of the same mistake in the column **In TypeScript**, and a TypeScript row gives the C++ form in **In C++**. `none` means that language has no check or message for it.
 
 ## C++
 
 ### At build time
 
-The CMake and `oly-schema` messages are the same for every environment: a web game's `oly build` shows them too.
+The CMake and `oly-schema` messages are the same in every environment: a web game's `oly build` shows them too. They have no TypeScript form.
 
-| Message contains | Origin | In TypeScript | Cause | Fix |
+#### CMake
+
+CMake stops the configure with `CMake Error at <file>:<line> (message):` followed by the message.
+
+| Message | Origin | Cause | Fix |
+|---|---|---|---|
+| `<target>: oly_add_game needs DIMENSION 2d\|3d` | `oly_add_game` | the call has no `DIMENSION` | add `DIMENSION 2d` or `DIMENSION 3d` |
+| `<value>: DIMENSION is 2d or 3d` | `oly_add_game` | `DIMENSION` has another value | write `2d` or `3d` |
+| `<target>: oly_add_game needs ENVIRONMENT web\|native` | `oly_add_game` | the call has no `ENVIRONMENT` | add `ENVIRONMENT web` or `ENVIRONMENT native` |
+| `<target>: <plugin> comes from DIMENSION; do not list it in PLUGINS` | `oly_add_game` | `essentials2d` or `essentials3d` is in `PLUGINS` | remove it from `PLUGINS` |
+| `<target> is a <environment> game, but this build is <environment>` | `oly_add_game` | the game's `ENVIRONMENT` is not the environment of the configure | build the game with `oly build`, or guard the call with `if(OLY_ENVIRONMENT STREQUAL "<environment>")` |
+| `unknown plugin <plugin>` | `oly_add_game` | a name in `PLUGINS` has no `oly_add_plugin` before the game, or names a plugin this build leaves out (`inspector` in a web build, `inspector_imgui` without the native host) | fix the name, or turn the plugin on only in a build that has it |
+| `plugin <name>: unknown plugin <dependency>` | `oly_add_plugin` | a name in the plugin's `PLUGINS` has no `oly_add_plugin` before it | add the dependency's folder to the build before the plugin |
+| `plugin cycle: <a> -> <b> -> <a>` | `oly_add_game` | the plugins named depend on each other in a loop | remove one dependency of the loop |
+| `plugin name <name> is reserved: game, app and oly` | `oly_add_plugin` | the plugin is named `game`, `app` or `oly` | rename the plugin |
+| `plugin name <name> must match [a-z][a-z0-9_]*` | `oly_add_plugin` | the name has a capital, a `-` or a leading digit | rename the plugin |
+| `plugin <name>: no src/*.cpp; an engine plugin defines oly::<name>::Plugin` | `oly_add_engine_plugin` | the engine plugin's folder has no `src/*.cpp` | add the source that defines `oly::<name>::Plugin` |
+| `oly-schema not found at <path>: pass -DOLY_SCHEMA_TOOL=<path to oly-schema>` | `oly_add_game`, `oly_add_plugin` | a web build that fetches the engine has no `oly-schema` at that path | build with `oly build`, or pass `-DOLY_SCHEMA_TOOL=<path to oly-schema>` |
+| `oly-schema not found at <path>: run './spur schema-tool' (or './spur ts') before configuring a web build` | `oly_add_game`, `oly_add_plugin` | a web configure of the engine checkout without `oly-schema` | run `./spur schema-tool` |
+| `OLY_BUILD_NATIVE_HOST is for native builds, not for Emscripten` | engine options | `OLY_BUILD_NATIVE_HOST=ON` in an Emscripten configure | turn `OLY_BUILD_NATIVE_HOST` off for web builds |
+| `OLY_BUILD_GAMES on a native build requires OLY_BUILD_NATIVE_HOST` | engine options | games on a native build without the native host | turn `OLY_BUILD_NATIVE_HOST` on |
+| `OLY_SANITIZE and OLY_SANITIZE_THREAD exclude each other` | engine options | both sanitizer options are on | turn one off |
+| `CMake <found> is older than the minimum <minimum> (toolchain.env)` | toolchain check | the CMake that configures is older than `toolchain.env` allows | install CMake `<minimum>` or newer |
+| `GCC <found> is older than the minimum <minimum> (toolchain.env)`, `MinGW GCC <found> is older than the minimum <minimum> (toolchain.env)` | toolchain check | the compiler is older than `toolchain.env` allows | install GCC (or MinGW GCC) `<minimum>` or newer |
+| `Ninja <found> is older than the minimum <minimum> (toolchain.env)` | toolchain check | the Ninja generator is older than `toolchain.env` allows | install Ninja `<minimum>` or newer |
+| `Emscripten <found> is not the tested version <tested> (toolchain.env): install emsdk <tested>, or configure with -DOLY_ALLOW_UNTESTED_TOOLCHAIN=ON` | toolchain check | the Emscripten is not the one `toolchain.env` names | install emsdk `<tested>` |
+| `untested Emscripten <found> is not the tested version <tested> (toolchain.env)` (a `CMake Warning`) | toolchain check | the same, configured with `-DOLY_ALLOW_UNTESTED_TOOLCHAIN=ON`; the build goes on | install emsdk `<tested>` to remove the warning |
+| `<file> has no <key> (toolchain.env)` | toolchain check | the engine's `toolchain.env` lost a line | restore `toolchain.env` from the engine release |
+| `oly.env has no OLY_VERSION` | the game's `CMakeLists.txt` | the game's `oly.env` has no `OLY_VERSION=` line | write `OLY_VERSION=<version>`, or run `./oly upgrade <version>` |
+
+#### oly-schema
+
+`oly-schema` reports the first error only, as `<file>.oly:<line>:<column>: <message>`, and writes no file. The rules are in [The `.oly` schema language](../../engine/schema/format/README.md#naming-rules-and-limits).
+
+| Message | Cause | Fix |
+|---|---|---|
+| `cannot read <file>` | the `SCHEMA` path names no readable file | fix the path |
+| `unexpected character '<character>'` | a character the language does not have | delete it |
+| `expected a declaration, found <token>`, `<expected>, found <token>`, `expected "," or "}" after field <name>, found <token>` (also `after state`, `after value`) | the line does not follow the grammar | fix the syntax at that column |
+| `unknown declaration "<keyword>"; use component, tag, event, action, machine, struct, enum or resource` | a misspelt keyword | use one of the keywords listed |
+| `action <name>: unknown kind "<kind>"; use button, axis2d or pointer` | an action of another kind | use `button`, `axis2d` or `pointer` |
+| `invalid type name "<name>": use PascalCase ([A-Z][A-Za-z0-9]*)` | a component, tag, event, struct, enum or resource name that is not `PascalCase` | rename it in `PascalCase` |
+| `invalid field "<name>" in <Type>: use camelCase ([a-z][A-Za-z0-9]*) and avoid C++ reserved words` (also `invalid enum value`, and `invalid <kind> "<name>": ...` for an action, a machine or a state) | the name is not `camelCase`, or is a C++ keyword | rename it in `camelCase` |
+| `"Plugin" is reserved: a namespace holds its plugin's class` | a type named `Plugin` | rename the type |
+| `component <Name> has no fields: use tag <Name>` | a component with no field | declare it as a `tag` |
+| `<kind> <Name> has no fields: <a kind> needs at least one field` | an event, a struct or a resource with no field | add a field |
+| `enum <Name> has no value: an enum needs at least one`, `machine <name> has no state: a machine needs at least one` | an empty enum or machine | add a value or a state |
+| `machine <name> has <n> states; the maximum is 32` | more than 32 states in one machine | split the machine |
+| `repeated name "<name>"` | one file declares the name twice, in any kinds, or a machine whose type name (its name with the first letter in upper case) is taken | rename one declaration |
+| `repeated field "<field>" in <Type>`, `repeated value "<value>" in enum <Enum>` | a field or an enum value declared twice | rename one |
+| `enum value "<value>" in <Enum> repeats a name of the file` | an enum value is also the name of a declaration | rename the value |
+| `unknown type "<name>" for field <field> in <Type>; use a scalar (f32, f64, i8, u8, i16, u16, i32, u32, i64, u64, entity), or a struct or enum declared above` | the field's type is not declared | fix the type name |
+| `<name> is declared after field <field> in <Type>: declare it first` | the field names a struct or an enum declared below it | move the struct or enum above its use ([Declared before use](../../engine/schema/format/README.md#declared-before-use)) |
+| `<kind> <Name> cannot contain itself` | a struct holds a field of its own type | remove the field |
+| `<name> is a <kind>; a field takes a scalar, a struct or an enum` | the field's type is a component, tag, event, resource, action or machine | use a struct instead |
+| `field <field> in <Type>: an array element is a scalar, a struct or an enum, not an array` | an array of arrays | wrap the inner array in a struct |
+| `array length "<text>" of field <field> in <Type>: use an integer from 1 to 65535` | an array length outside the range | use a length from 1 to 65535 |
+| `<kind> <Name> is larger than 2147483647 bytes` | the type's size is too large | shrink its arrays |
+| `field <field> in <Type> names namespace <namespace>, which this file cannot see` | the field names a plugin the file does not depend on ([Namespaces and qualified names](../../engine/schema/format/README.md#namespaces-and-qualified-names)) | add that plugin to `PLUGINS` |
+| `<namespace> has no struct or enum <name>` | the namespace does not declare the type | fix the name |
+| `"<first>" and "<second>" share the stable id 0x<id>`, `"<name>" has the stable id 0, which means no id` | two qualified names hash to one 64-bit id, or one hashes to 0 | rename one declaration |
+
+#### Compile errors
+
+These come from a `static_assert` in a public header: the compiler shows the text inside its error. They have no TypeScript form unless the column says otherwise.
+
+| Message | Origin | In TypeScript | Cause | Fix |
 |---|---|---|---|---|
-| `<target>: oly_add_game needs DIMENSION 2d\|3d`, `<value>: DIMENSION is 2d or 3d` | CMake, `oly_add_game` | same | the game's CMake has no `DIMENSION` or an unknown one | add `DIMENSION 2d` or `DIMENSION 3d` |
-| `<target>: <plugin> comes from DIMENSION; do not list it in PLUGINS` | CMake, `oly_add_game` | same | `essentials2d` or `essentials3d` is in `PLUGINS` | remove it: `DIMENSION` turns it on |
-| `<target> is a <environment> game, but this build is <environment>` | CMake, `oly_add_game` | same | the game's `ENVIRONMENT` is not the environment of the build | build with a preset of the game's environment, or guard the `oly_add_game` call with `if(OLY_ENVIRONMENT STREQUAL "...")` |
-| `unknown plugin <name>` | CMake, `oly_add_game` | same | a name in `PLUGINS` with no `oly_add_plugin` | check the name; add the plugin's folder to the build before the games |
-| `plugin cycle: a -> b -> a` | CMake, `oly_add_game` | same | two plugins list each other in `PLUGINS` | remove one of the dependencies |
-| `oly-schema not found at <path>: pass -DOLY_SCHEMA_TOOL=<path to oly-schema>` | CMake, `oly_add_game` | same | a web game that fetches the engine as a subproject has no `oly-schema` for the machine (WASM cannot run the one it builds) | pass the path of an `oly-schema` built for the machine: `-DOLY_SCHEMA_TOOL=<path to oly-schema>` |
-| `Emscripten <found> is not the tested version <tested> (toolchain.env)` | CMake, toolchain check | same | the configure found an Emscripten other than the one the engine is tested with | install emsdk `<tested>`, or configure with `-DOLY_ALLOW_UNTESTED_TOOLCHAIN=ON` to turn the error into a warning |
-| `GCC <found> is older than the minimum <minimum> (toolchain.env)`, `MinGW GCC <found> is older than ...` | CMake, toolchain check | same | the host or MinGW compiler is older than the minimum in `toolchain.env` | install GCC (or MinGW GCC) `<minimum>` or newer |
-| `CMake <found> is older than the minimum <minimum> (toolchain.env)` | CMake, toolchain check | same | the CMake that configures is older than the minimum | install CMake `<minimum>` or newer |
-| `Ninja <found> is older than the minimum <minimum> (toolchain.env)` | CMake, toolchain check | same | the Ninja generator is older than the minimum | install Ninja `<minimum>` or newer |
-| `<game>.oly:<line>:<column>: ...` | `oly-schema` | same | a schema rule is broken | fix that line; the rules are in [Naming rules and limits](../../engine/schema/format/README.md#naming-rules-and-limits) |
-| `invalid type name "<name>": use PascalCase ([A-Z][A-Za-z0-9]*)`, `invalid field ...` | `oly-schema` | same | schema naming rules | `PascalCase` types, `camelCase` fields, no C++ keywords |
-| `<type> is declared after field <field> in <owner>: declare it first`, `struct <name> cannot contain itself`, `<name> is a <kind>; a field takes a scalar, a struct or an enum` | `oly-schema` | same | a field names a struct or an enum declared below it, itself, or a type that is not one | declare the struct or enum above its use ([Declared before use](../../engine/schema/format/README.md#declared-before-use)) |
-| `field <field> in <owner> names namespace <ns>, which this file cannot see`, `<ns> has no struct or enum <name>` | `oly-schema` | same | a field names a namespace the file does not depend on, or a type the namespace lacks | add the plugin to `PLUGINS` of the plugin, or fix the name |
-| `repeated name "<name>"` | `oly-schema` | same | the game's `.oly` declares a name twice, or a component that `essentials` already brings (`Position`) | delete it from the `.oly` ([Transforms](../explanation/concepts/transforms.md)) |
-| `repeated name "<name>"; first declared at <file>.oly:<line>:<column>` | `oly-schema`, merge | same | the game and a plugin it turns on (or two plugins) declare the same name | rename the game's type; names are flat across the merged schema ([Types that come from plugins](../explanation/concepts/schema.md#types-that-come-from-plugins)) |
-| `tag in Query<Ts...> is not allowed; use With<Tag>/Without<Tag> (R-QY-2)` | `ecs`, compile error | `query type=<Type>: a tag cannot go in read or write; use with/without` | a tag type in the query's component list | move it to `With<Tag>` (TypeScript: `with`) |
+| `tag in Query<Ts...> is not allowed; use With<Tag>/Without<Tag> (R-QY-2)` | `ecs` `Query` | `query type=<Type>: a tag cannot go in read or write; use with/without` | a tag in the query's component list | move it to `With<Tag>` |
+| `Query<Ts...> accepts only T or const T` | `ecs` `Query` | none | a reference or `volatile` type in the query | write `T` or `const T` |
+| `get<Tag> is not allowed`, `tryGet<Tag> is not allowed` | `ecs` `World` | none | `get` or `tryGet` of a tag | use `has` |
+| `spawn<Ts...>: repeated types` | `ecs` `World` | `spawn type=<Type>: type repeated in types` | one type twice in `spawn` | list each type once |
+| `imply<T, T>: a component cannot imply itself`, `imply<T, Implied>: Implied must be nothrow default constructible` | `ecs` `World` | none | `imply` of a type by itself, or of a type without a `noexcept` default constructor | imply another type |
+| `component requires a noexcept move constructor (R-TI-3)`, `component requires alignof <= 64 (R-TI-3)` | `ecs` | none | a hand-written component type | declare the component in the `.oly` |
+| `Lookup<Tag> is not allowed; use Lookup<const Tag>, which gives has only` | `app` | none | a `Lookup` of a tag without `const` | write `Lookup<const Tag>` |
+| `addSystem: this parameter type is not a system parameter (Query, Lookup, Res, Commands, Events, Tasks, const StepInfo&, const SystemInfo&, ecs::World&)` | `app` | none | a system parameter of another type | use one of the types listed |
+| `addSystem: a system takes at most 16 parameters` | `app` | none | a system with more than 16 parameters | split the system |
+| `Events<E>: the event must be trivially copyable`, `BlockContext::emit: the event must be trivially copyable`, `declareEvent: the event must be trivially copyable`, `declareEvent: event alignment larger than the queue's` | `app` | none | an event type that is not a schema event | declare the event in the `.oly` |
+| `eachParallel: the Output must be trivially copyable` | `app` | none | the `Output` of `eachParallel` or `eachBlockParallel` is not trivially copyable | use a plain struct as `Output` |
+| `TaskPayload: the payload must be trivially copyable`, `TaskPayload: payload larger than 32 bytes`, `TaskPayload: payload alignment larger than 8` | `app` | none | a task payload outside the limits | pass a smaller plain struct, or an entity |
+| `installPlugin: the plugin must derive from oly::app::Plugin`, `installPlugin: the plugin must be default constructible` | `app` | none | `installPlugin<P>` with a type that is not a plugin | derive `P` from `oly::app::Plugin` |
+| `addPhase: the schedule is FixedStep, Frame or Rebuild` | `app` | none | `addPhase` with another schedule tag | pass `FixedStep{}`, `Frame{}` or `Rebuild{}` |
+| `runGame: the game must derive from oly::native_host::Game`, `runGame: the game must be default constructible` | native host | none | `runGame<G>` with a `G` that is not a game | derive `G` from `oly::native_host::Game` with a default constructor |
 
 ### At run time
 
-In debug builds, a contract violation stops on `OLY_ASSERT`. `oly build`, `oly test` and `oly run` build in `Debug`, so a game made by `oly new` has the asserts on. In release builds (`release`, `native-games-release`, `wasm-games-release`, and `oly build --release`) the contract is **not checked** and a violation is undefined behaviour. The `debug-asan`, `native-games` and `wasm-games` presets keep the asserts.
+In a build with asserts on, a contract violation stops the process on `OLY_ASSERT`, which writes `OLY_ASSERT failed: <condition> | <message> (<file>:<line>)` to stderr and aborts. `oly build`, `oly test` and `oly run` build in `Debug`, with asserts on. `oly build --release` builds in `Release`: the contract is not checked and a violation is undefined behaviour. The engine's presets are in [Commands](contributor/commands.md).
 
-| Message contains | Origin | In TypeScript | Cause | Fix |
+The table gives the `<message>` part.
+
+#### `ecs`
+
+| Message | Origin | In TypeScript | Cause | Fix |
 |---|---|---|---|---|
-| `get e=<index>:<generation> type=<Type>`, `getById e=...` | `ecs` | `<operation> e=<index>:<generation> type=<Type>: dead entity` or `...: entity does not have the component` | `get` on a dead entity or on one without the component | check `isAlive` and `has`, use `tryGet`, or add the component at spawn |
-| `add e=<index>:<generation> type=<Type>`, `remove e=... type=...`, `destroy e=... during iteration=<n>`, `spawn during iteration=<n>` | `ecs` | `<operation> e=... type=...: dead entity` or `...: structural change during eachBlock` | a change to a dead entity, or a direct change inside a query loop or an observer | collect the entities and change them after the loop; in an observer record the change with `ObserverContext::commands()` |
-| `remove e=<index>:<generation> type=<Type> implied by <Type>` | `ecs` | none | removing an implied component while its implier stays | remove the implying component instead |
-| `onAdd type=<Type> during iteration=<n>`, `onRemove type=...`, `observeById type=... during iteration=<n>`, `removeObserver id=<id> during iteration=<n>` | `ecs` | none: no observers in TypeScript | an observer registered or removed inside a query loop or another observer | register observers at start-up |
-| `removeObserver id=<id>: unknown or already removed` | `ecs` | none | the `ObserverId` was removed before, or never returned by this `World` | keep each id once; remove it once |
-| `observeById: unknown component id=<id>` | `ecs` | none | the `ComponentId` was never registered in this process | get it from `componentId<T>()` or from the schema registry |
-| `imply type=<Type> during iteration=<n>` | `ecs` | none | `imply<T, Implied>` called inside a query loop or an observer | register implications at start-up |
-| `imply type=<Type> after an archetype contains it` | `ecs` | none | `imply<T, Implied>` called after an entity already had `T` | register implications at start-up, before spawning |
-| `add e=<index>:<generation> type=Parent: parent e=<index>:<generation> is dead`, `...: an entity cannot be its own parent`, `...: parent e=... is a descendant of the entity` | `essentials2d`, `essentials3d` plugins | the same text: the plugin runs in C++ in a web game too | a `Parent` that points to a dead entity, to the entity itself or to one of its descendants ([Transforms](../explanation/concepts/transforms.md#parent-and-children)) | parent only live entities, and never in a loop |
-| `install type=oly::essentials2d::Plugin: the World already had it installed; essentials installs once per World` (`essentials3d` likewise) | `essentials2d`, `essentials3d` plugins | none | `essentials` installed on a `World` that already had it, by this or an earlier `Engine` ([Transforms](../explanation/concepts/transforms.md#a-world-that-outlives-the-engine)) | install it once; create a new `World` for a new `Engine` |
-| `single: <Query type> with <n> rows; expected 1`, `trySingle: <Query type> with <n> rows; expected 0 or 1` | `ecs` | `single: query with <n> rows; expected 1`, `trySingle: query with <n> rows; expected 0 or 1` | `single` found 0 or several entities, `trySingle` found several | use `trySingle` where 0 is valid; check you did not spawn two players |
-| `addSystem: system "<name>" registered during frame`, `on: handler "<name>" registered during frame`, `declareEvent: event "<name>" declared during frame`, `declareMachine: machine "<name>" declared during frame`, `<onEnter or onExit>: hook "<name>" registered during frame` | `app` | `<operation> system=<name>: registration during frame` (`handler=<name>` and `hook=<name>` for the others) | the call ran inside a system, handler or hook | register everything at start-up |
-| `save: called inside a frame`, `save: no reflection table declared...`, `save: events pending: <types>`, `save: <n> scheduled tasks pending; tasks are not saved`, `save: machine "<machine>" has a state request pending`, `save: type=<Type> has no stable id: only schema types are saved`, `save: type=<Type> is not in the reflection table` | `app` | none | `Engine::save` called inside a system, before `declareReflection`, with something pending, or with a component or resource that is not a schema type | save between two `frame` calls, after `setUpGame`; keep the state in a schema component or resource |
-| `restore: called after the first frame call`, `restore: the Engine was already restored`, `restore: the World already held an entity`, `restore: no reflection table declared...` | `app` | none | `Engine::restore` called after `frame`, twice, on a `World` that spawned an entity, or before `declareReflection` | restore into a fresh `World` and `Engine`, once, before the first `frame` |
-| `frame: cycle of system constraints in phase "<phase>": <a> -> <b> -> <a>` | `app` | none | constraints of the systems of one phase make a loop (a system ordered against its own name or `SystemId` counts; a set or a function never orders a system against itself) | remove one `before`/`after` of the loop named |
-| `frame: cycle of phase constraints: <A> -> <B> -> <A>` | `app` | none | constraints between phases make a loop | remove one `before`/`after` of the loop named |
-| `frame: phases "<A>" and "<B>" of the fixed step have no order between them` (`of the frame`) | `app` | none | two phases of one schedule have no path of constraints between them, so their order would depend on nothing | add `after<...>()` / `before<...>()` to one of them |
-| `frame: phases "<A>" and "<B>" are in different schedules` | `app` | none | a constraint joins a `FixedStep` phase to a `Frame` phase | order phases only inside one schedule |
-| `frame: phase constraint names "<Q>", which is not declared`, `frame: system "<name>" is in phase "<P>", which is not declared` | `app` | none | a constraint or a system names a phase no `addPhase` declared | declare the phase with `addPhase`, or install the plugin that does |
-| `frame: systems "<a>" and "<b>" of phase "<P>" have no order and both access component "<Type>" (<a> writes, <b> reads)` (`resource "<Type>"` for a resource; `reads`/`writes` per side) | `app` | none | two systems of one phase touch the same component or resource, at least one writes, and no constraint orders them | add `before`/`after` between them, move one to another phase, or read instead of write |
-| `frame: systems "<a>" and "<b>" of phase "<P>" have no order and "<a>" is exclusive` | `app` | none | an exclusive system (`ecs::World&`) shares its phase with a system it has no constraint with | order them, or move one to another phase |
-| `frame: constraint names set "<S>", which has no member`, `frame: constraint names system "<name>", which is not registered`, `frame: constraint names a function that is never registered` | `app` | none | a `before`/`after` names a set no system joined, a system name nobody registered, or a function with no registration | fix the name, or register the system or function the constraint names |
-| `frame: system "<a>" (phase "<X>") must run before "<b>" (phase "<Y>"), but phase "<Y>" runs before "<X>"` | `app` | none | a constraint between systems of two phases says the opposite of the order of the phases | delete the constraint, or move one system to the phase that agrees |
-| `frame: "<Type>" is both a phase and a set` | `app` | none | one type was used as a phase and as a set | use two types |
-| `frame: system "<name>" needs resource "<Type>", which is not inserted`, `frame: system "<name>" emits event "<Type>", which is not declared` | `app` | none | a parameter (`Res`, `Events`) names a resource nobody inserted or an event not in the schema | `insertResource` before the first `frame`; declare the event in the `.oly` |
-| `addSystem: system "<name>" already registered` | `app` | none | two systems of one `Engine` have the same name | give each a unique name |
-| `addSystem: "<name>" registered after the first frame` (`addPhase`, `set`, `phase`, `orderSystems`) | `app` | none | registration was called after the first `frame` closed it | register everything at start-up, before the first `frame` |
-| `addPhase: phase "<name>" already declared`, `phaseId: phase "<name>" not declared` | `app` | none | a phase declared twice, or `phaseId` asked for one never declared | declare it once with `addPhase` |
-| `setWhilePaused: frame system "<name>" cannot be whilePaused` | `app` | none | `whilePaused` on a system of a `Frame` phase such as `Render` | keep the system out of `whilePaused` |
-| `frame: system "<name>" of phase "<P>" of the frame cannot be whilePaused` | `app` | none | `whilePaused` on a system of a `Frame` phase that `addPhase` declared after the call | keep the system out of `whilePaused` |
-| `on: handler "<name>" for event "<Type>" not declared`, `emit: event "<Type>" not declared` | `app` | none | the event is not in the schema, or `declareSchema` did not run | declare the event in the `.oly` and call `setUpGame` first |
-| `dispatchEvents: limit of <n> event rounds exceeded; pending: <events>` | `app` | none | handlers emit events in a chain longer than `maxEventRounds` | break the cycle, or raise `maxEventRounds` ([Events](../explanation/concepts/events.md)) |
-| `installPlugin: plugin "<Type>" installed after the first frame call` | `app` | none: plugins are C++ only | `installPlugin` after `frame` ran once | turn the plugin on with `PLUGINS` in CMake; `setUpGame` installs it before the first `frame` |
-| `installPlugin: plugin "<Type>" already installed` | `app` | none | the plugin was installed by hand and by `setUpGame`, or twice | install it once; with `PLUGINS`, never by hand |
-| `plugin: plugin "<Type>" not installed` | `app` | none | `engine.plugin<P>()` for a plugin the game does not turn on, or before `setUpGame` | add it to `PLUGINS`; call `setUpGame` first |
-| `declareReflection: the reflection table is already declared`, `declareReflection: declared after the first frame call` | `app` | none | `declareReflection` called by hand on an `Engine` that `setUpGame` set up, or after `frame` ran once | do not call it: `setUpGame` declares the table, once, first |
-| `declareSchema: the Engine already declares events, actions or machines` | `app`, generated by `oly-schema` | none | `setUpGame` called after a manual `declareEvent`, `declareMachine` or action declaration, or called twice | call `setUpGame` once, first, and declare nothing by hand |
-| `frame: time <now> less than the previous <previous>` | `app` | `frame: time=<now> less than the previous frame's (<previous>)` | the time passed to `frame` went backwards | use a monotonic clock |
-| `Engine: fixedHz=<value> must be positive`, `Engine: maxStepsPerFrame must be positive`, `Engine: maxEventRounds must be positive` | `app` | `createEngine fixedHz=<value>: must be a positive number`, `createEngine maxStepsPerFrame=<value>: must be a positive integer`, `createEngine maxEventRounds=<value>: must be a positive integer` | the `EngineConfig` has a zero or negative field | pass positive values |
-| `<operation>: action '<name>' has kind <kind>, expected <kind>` | `input` | `<operation> action=<name>: action of kind <kind>, expected <kind>` | `axis2d(shoot)` on a button action | read with the method of the action's kind |
-| `"<first>" and "<second>" share the stable id 0x<id>` (from `oly-schema`) | `oly-schema` | none | two qualified names of the merged schema hash to one 64-bit id | rename one of the two declarations |
-| `bind: invalid usage 0 (action '<name>')`, `buttonDown: invalid usage 0`, `buttonUp: invalid usage 0` | `input` | `<operation> button=<name>: button outside the W3C table` | a button with usage `0` | use the `oly::input::Key` and `MouseButton` values (TypeScript: `KeyboardEvent.code` names; check with `isButtonName`) |
-| `SDL_InitSubSystem(video): ...` or `SDL window: ...` (`std::runtime_error` from `Window`) | native host | none | no display or video driver on the machine | run on a desktop session, or set `SDL_VIDEO_DRIVER=dummy` for a headless run |
-| `<operation>: machine "<name>" is not declared in this Engine` | `Engine` | `machine=<qualified name>: machine does not belong to this runtime` (the runtime check of the imported namespaces) | a request, a read or a restriction on a machine that no `.oly` of the game or of an installed plugin declares, or that this `Engine` did not declare | declare the machine in a `.oly` the game builds |
-| `<operation>: machine "<name>" is not active` | `Engine`, `Commands`, `Scheduler` | `scopeTo machine=<qualified name>: machine is not active` (`ContractError`) | `scopeTo` to a machine that is in no state: a sub-machine while its parent is outside the bound state | scope to the root machine, or scope while the parent is in the bound state |
-| `frame: machine "<name>" is bound under two parents, "<first>" and "<second>"`, `frame: machines bound in a cycle: <names>` | `Engine` | none | `bindSubMachine` gave one machine two parents, or bound machines into a cycle | bind each machine under one state, and keep the tree acyclic |
-| `<operation>: machine id 0 is unresolved (a handle read before its initialization)` (also `action id 0 is unresolved (...)`) | `Engine`, `ActionMap` | none | a generated handle read by a namespace-scope initializer of another file, before the handle was resolved | read the handle from `install`, `onStart` or a system, not from a static initializer |
-| `usage: <program> [--frames <n>]` (exit code 64) | native host | none | `runGame<G>` got an unknown argument, or a `--frames` value that is not a whole number above 0 | pass `--frames <n>` with `n` above 0, or no argument |
+| `get e=<index>:<generation> type=<Type>`, `getById e=<index>:<generation> type=<Type>` | `World::get`, `Lookup::get` | `<operation> e=<index>:<generation> type=<Type>: dead entity`, `...: entity does not have the component` | `get` on a dead entity or on one without the component | check `isAlive` and `has`, or use `tryGet` |
+| `add e=<index>:<generation> type=<Type>`, `remove e=<index>:<generation> type=<Type>`, `destroy e=<index>:<generation> during iteration=<n>`, `spawn during iteration=<n>` | `World` | `<operation> e=... type=...: dead entity`, `...: structural change during eachBlock` | a change to a dead entity, or a direct structural change inside a query loop or an observer | record the change with `Commands` (in an observer, `ObserverContext::commands()`) |
+| `command after destroy e=<index>:<generation>` | `CommandBuffer` | none | a change recorded for an entity after its `destroy`, in the same flush | record nothing for an entity after destroying it |
+| `remove e=<index>:<generation> type=<Type> implied by <Type>` | `World` | none | removing an implied component while its implier stays | remove the implying component |
+| `onAdd type=<Type> during iteration=<n>`, `onRemove type=<Type> during iteration=<n>`, `observeById type=<Type> during iteration=<n>`, `removeObserver id=<id> during iteration=<n>` | `World` | none | an observer registered or removed inside a query loop or another observer | register observers at start-up |
+| `removeObserver id=<id>: unknown or already removed` | `World` | none | the `ObserverId` was removed before, or does not come from this `World` | remove each id once |
+| `observeById: unknown component id=<id>` | `World` | none | a `ComponentId` that was never registered | take the id from `componentId<T>()` |
+| `imply type=<Type> during iteration=<n>`, `imply type=<Type> after an archetype contains it` | `World` | none | `imply` inside a query loop or an observer, or after an entity already has `T` | call `imply` at start-up, before spawning |
+| `insertResource type=<Type> already inserted` | `World` | none | a second `insertResource` of one type | insert each resource once; change the existing one with `resource<T>()` |
+| `resource type=<Type> not inserted` | `World::resource` | none | the resource was never inserted | insert it first, or use `tryResource` |
+| `single: <Query type> with <n> rows; expected 1`, `trySingle: <Query type> with <n> rows; expected 0 or 1` | `Query` | `single: query with <n> rows; expected 1`, `trySingle: query with <n> rows; expected 0 or 1` | `single` found 0 or several rows, `trySingle` found several | use `trySingle` where 0 is valid |
+
+#### `app`: registration and the schedule
+
+The schedule is built at the first `frame` call. Each problem it finds is one line that starts with `frame: `, and all of them are in one message.
+
+| Message | Origin | In TypeScript | Cause | Fix |
+|---|---|---|---|---|
+| `addSystem: system "<name>" registered during frame`, `on: handler "<name>" registered during frame`, `declareEvent: event "<name>" declared during frame`, `declareMachine: machine "<name>" declared during frame`, `onEnter: hook "<name>" registered during frame` (also `onExit`) | `Engine` | `<operation> system=<name>: registration during frame` (`handler=<name>`, `hook=<name>`) | the call ran inside a system, handler, hook or task | register at start-up |
+| `setSystemStates: state restriction during frame`, `setHandlerStates: state restriction during frame` | `Engine` | `inState <subject>: state restriction during frame` | `inState` inside a frame | restrict at start-up |
+| `<operation>: "<name>" registered after the first frame` (`addSystem`, `addPhase`, `phase`, `set`, `inSet`, `orderSystems`), `declareMachine: machine "<name>" declared after the first frame`, `bindSubMachine: binding after the first frame` | `Engine` | `<operation> system=<name>: registration after the first frame`, `bindSubMachine machine=<name>: binding after the first frame` | the call ran after the first `frame` | register before the first `frame` |
+| `addSystem: system "<name>" already registered` | `Engine` | none | two systems of one `Engine` share a name | give each system its own name |
+| `declareEvent: event "<name>" already declared`, `declareMachine: machine "<name>" already declared`, `declare: action "<name>" already declared in this Engine` | `Engine`, `ActionMap` | none | a schema declaration made by hand after `setUpGame` | declare nothing by hand |
+| `declareSchema: the Engine already declares events, actions or machines` | `setUpGame` (generated) | none | `setUpGame` called twice, or after a declaration by hand | call `setUpGame` once, first |
+| `declareReflection: the reflection table is already declared`, `declareReflection: declared after the first frame call` | `Engine` | none | `declareReflection` called by hand on an `Engine` that `setUpGame` set up, or after `frame` | do not call `declareReflection` |
+| `installPlugin: plugin "<Type>" installed after the first frame call` | `Engine` | none | `installPlugin` after `frame` | turn the plugin on with `PLUGINS` |
+| `installPlugin: plugin "<Type>" already installed` | `Engine` | none | the plugin installed by hand and by `setUpGame`, or twice | install it once |
+| `plugin: plugin "<Type>" not installed` | `Engine::plugin` | none | the game does not turn the plugin on, or `setUpGame` has not run | add the plugin to `PLUGINS` and call `setUpGame` first |
+| `addPhase: phase "<name>" already declared`, `phaseId: phase "<name>" not declared` | `Engine` | none | a phase declared twice, or asked for before `addPhase` | declare each phase once with `addPhase` |
+| `<operation>: type "<Type>" is used as both a phase and a set` (`set`, `inSet`, `addSystem`), `frame: "<Type>" is both a phase and a set` | `Engine` | none | one type used as a phase and as a system set | use two types |
+| `setWhilePaused: frame system "<name>" cannot be whilePaused` (also `rebuild system`) | `Engine` | `whilePaused system=<name>: not valid for a system in the render phase` (also `the rebuild phase`) | `whilePaused` on a system of a `Frame` or `Rebuild` phase | keep the system out of `whilePaused` |
+| `frame: system "<name>" of phase "<P>" of the frame cannot be whilePaused` (also `of the rebuild`) | `Engine` | none | the same, when `addPhase` declared the phase after the `whilePaused` call | keep the system out of `whilePaused` |
+| `frame: cycle of system constraints in phase "<P>": <a> -> <b> -> <a>` | `Engine` | none | the constraints of a phase's systems form a loop | remove one `before`/`after` of the loop |
+| `frame: cycle of phase constraints: <A> -> <B> -> <A>` | `Engine` | none | the constraints between phases form a loop | remove one `before`/`after` of the loop |
+| `frame: phases "<A>" and "<B>" of the fixed step have no order between them` (also `of the frame`, `of the rebuild`) | `Engine` | none | two phases of one schedule have no path of constraints between them | add `before` or `after` to one of them |
+| `frame: phases "<A>" and "<B>" are in different schedules` | `Engine` | none | a constraint joins phases of two schedules | order phases only inside one schedule |
+| `frame: phase constraint names "<Q>", which is not declared`, `frame: system "<name>" is in phase "<P>", which is not declared` | `Engine` | none | a constraint or a system names a phase no `addPhase` declared | declare the phase, or turn on the plugin that declares it |
+| `frame: constraint names set "<S>", which has no member`, `frame: constraint names system "<name>", which is not registered`, `frame: constraint names a function that is never registered` | `Engine` | none | a `before`/`after` names nothing registered | fix the name, or register what it names |
+| `frame: system "<a>" (phase "<X>") must run before "<b>" (phase "<Y>"), but phase "<Y>" runs before "<X>"` | `Engine` | none | a constraint between systems of two phases contradicts the order of the phases | delete the constraint, or move one system |
+| `frame: systems "<a>" and "<b>" of phase "<P>" have no order and both access component "<Type>" (<a> writes, <b> reads)` (also `resource "<Type>"`, and `reads`/`writes` per side) | `Engine` | none | two systems of one phase access the same component or resource, at least one writes, and no constraint orders them | add `before`/`after` between them, or move one to another phase |
+| `frame: systems "<a>" and "<b>" of phase "<P>" have no order and "<a>" is exclusive` | `Engine` | none | a system that takes `ecs::World&` shares its phase with a system it has no constraint with | add `before`/`after` between them, or move one to another phase |
+| `frame: system "<name>" needs resource "<Type>", which is not inserted` | `Engine` | none | a `Res<T>` parameter names a resource nobody inserted | insert the resource before the first `frame` |
+| `frame: system "<name>" emits event "<Type>", which is not declared` | `Engine` | none | an `Events<T>` parameter names an event that is not in the schema | declare the event in the `.oly` |
+| `frame: machine "<name>" is bound under two parents, "<first>" and "<second>"`, `frame: machines bound in a cycle: <names>` | `Engine` | none | `bindSubMachine` gave a machine two parents, or bound machines in a loop | bind each machine under one parent |
+| `Engine: fixedHz=<value> must be positive`, `Engine: maxStepsPerFrame must be positive`, `Engine: maxEventRounds must be positive` | `Engine` | `createEngine fixedHz=<value>: must be a positive number`, `createEngine maxStepsPerFrame=<value>: must be a positive integer`, `createEngine maxEventRounds=<value>: must be a positive integer` | an `EngineConfig` field is zero or negative | pass positive values |
+| `JobPool: threadCount=<n> needs threads, which this web build lacks` | `core` | none: the TypeScript client creates its `Engine` with one thread | `threadCount` above 1 in a WASM build | pass `threadCount` 0 or 1 on the web |
+| `setTimingEnabled: called during frame` | `Engine` | none | the call ran inside a system, handler, hook or task | switch timing between frames |
+
+#### `app`: frames, events, states and tasks
+
+| Message | Origin | In TypeScript | Cause | Fix |
+|---|---|---|---|---|
+| `frame: time <now> less than the previous <previous>` | `Engine::frame` | `frame: time=<now> less than the previous frame's (<previous>)` | the time passed to `frame` went backwards | pass a monotonic clock |
+| `on: handler "<name>" for event "<Type>" not declared`, `emit: event "<Type>" not declared` | `Engine`, contexts, `BlockContext` | none | the event is not in the schema, or `setUpGame` has not run | declare the event in the `.oly` and call `setUpGame` first |
+| `events: type "<Type>" is not the event type of handler "<name>"` | `HandlerContext::events` | none | `events<T>()` with another type than the handler's event | read the handler's own event type |
+| `dispatchEvents: limit of <n> event rounds exceeded; pending: <events>` | `Engine` | none | handlers emit events in a chain longer than `maxEventRounds` ([Events](contract/events.md)) | break the chain, or raise `maxEventRounds` |
+| `<operation>: machine "<name>" is not declared in this Engine` | `Engine`, contexts, `Scheduler` | `machine=<qualified name>: machine does not belong to this runtime` | a machine that no `.oly` of the game or of a plugin it turns on declares | declare the machine in a `.oly` the game builds |
+| `<operation>: machine id 0 is unresolved (a handle read before its initialization)` (also `action id 0`) | `Engine`, `ActionMap` | none | a generated handle read by a namespace-scope initializer of another file | read the handle in `install`, `onStart` or a system |
+| `scopeTo: machine "<name>" is not active`, `scopeTo e=<index>:<generation> machine="<name>": the machine is not active` | `DirectContext`, `Scheduler`, `Commands` | `scopeTo machine=<qualified name>: machine is not active` | `scopeTo` a machine that is in no state, such as a sub-machine whose parent is outside the bound state | scope to a machine that is active |
+| `request: state "<state>" is of machine "<machine>", not of the machine "<expected>" of this StateRequest` | `StateRequest<M>` | none | a state of another machine passed to `request` | request a state of `M` |
+| `schedule: delay=<value> negative or not finite`, `schedule: interval=<value> negative or not finite`, `every: interval=<value> must be positive and finite` | `Scheduler` | `after: delay=<value> negative or not finite`, `every: interval=<value> must be positive and finite` | a negative, infinite or `NaN` time, or an `every` interval of 0 | pass a finite time; a positive interval |
+| `payload: type "<Type>" differs from the scheduled "<Type>"` | `TaskContext::payload` | none | `payload<P>()` with another type than the one scheduled | read the payload with its scheduled type |
+
+#### `app`: parallel queries
+
+The access conflicts between systems are in [registration and the schedule](#app-registration-and-the-schedule). The rules of a parallel loop: [Parallel systems](contract/parallel.md).
+
+| Message | Origin | In TypeScript | Cause | Fix |
+|---|---|---|---|---|
+| `eachParallel: nested inside a parallel loop of the same system; a block cannot start a parallel loop` | `Query::eachParallel`, `Query::eachBlockParallel` | none | a parallel loop started from inside a block of another parallel loop of the same system | run the inner loop after the outer one returns |
+| `eachParallel: the Query does not come from a system parameter`, `eachBlockParallel: the Query does not come from a system parameter` | `Query` | none | a parallel loop on a query that is not a system parameter | take the query as a system parameter |
+
+#### `app`: save and restore
+
+| Message | Origin | In TypeScript | Cause | Fix |
+|---|---|---|---|---|
+| `save: called inside a frame` | `Engine::save` | `save: called inside a frame; save between frames` | `save` inside a system, handler, hook or task | save between two `frame` calls |
+| `save: no reflection table declared; setUpGame declares it, or call declareReflection`, `restore: no reflection table declared; setUpGame declares it, or call declareReflection` | `Engine` | none | `save` or `restore` before `setUpGame` | call `setUpGame` first |
+| `save: events pending: <types>`, `save: <n> scheduled tasks pending; tasks are not saved`, `save: machine "<machine>" has a state request pending` | `Engine::save` | none (the same assert stops the WASM) | an event, a task or a state request has not run | save when nothing is pending |
+| `save: type=<Type> has no stable id: only schema types are saved`, `save: type=<Type> is not in the reflection table` | `Engine::save` | none | a component or resource that is not a schema type | declare it in the `.oly` |
+| `restore: called after the first frame call` | `Engine::restore` | `restore: called after the first frame; restore before the first frame` | `restore` after `frame` | restore into a new `World` and `Engine` before the first `frame` |
+| `restore: the Engine was already restored`, `restore: the World already held an entity` | `Engine::restore` | none | a second `restore`, or a `World` that spawned an entity | restore once, into a `World` that never held an entity |
+
+A save the build cannot read is not an assert. `restore` returns it in `LoadReport::refusal` (TypeScript: `LoadReport.refusal`, the same text) and changes nothing ([Save and restore](contract/save-and-restore.md)).
+
+| Refusal | Cause | Fix |
+|---|---|---|
+| `not a save: the magic is wrong` | the bytes are not a save | pass the bytes `save` returned |
+| `the save is format version <n> and this build reads version <n>` | the save comes from an engine with another save format | load it with an engine of that format |
+| `the save is truncated: it ends inside <part>` (`the header`, `the type table`, `the allocator`, `the engine part`, `the resources`, `the archetypes`), `the save has <n> bytes after its last section` | the bytes were cut or appended to | store and read the save whole |
+| `the clock of the save is not valid` | the bytes of the clock are damaged | load another save |
+| `the type <Type> is a <kind> in the save and a <kind> in this build` | a component became a tag, a resource or the reverse | keep the kind, or start without the save |
+| `the field <Type>.<field> changed its type, which a load does not convert` | a field kept its name and changed its scalar type, array length or struct | give the field a new name |
+| `the field <Type>.<field> names a type that this build or the save does not describe` | a struct or enum field whose type is gone | keep the type in the `.oly` |
+| `the component <Type> is not trivially copyable in this build`, `the component <Type> does not have the size of its schema type in this build`, `the resource <Type> cannot be loaded from bytes in this build` | the C++ type registered under the schema name is not the generated one | use the generated type |
+| `the saved state <state> of the machine <machine> no longer exists` | a state was renamed or removed from the `.oly` | keep the state, or start without the save |
+| `the saved machine <machine> is bound under a state that its parent machine is not in` | the sub-machine bindings changed since the save | restore the binding, or start without the save |
+| any other text | the save is damaged | load another save |
+
+#### `input`
+
+| Message | Origin | In TypeScript | Cause | Fix |
+|---|---|---|---|---|
+| `<operation>: action "<name>" has kind <n>, expected <n>` (0 button, 1 axis2d, 2 pointer) | `ActionMap` | `<operation> action=<name>: action of kind <kind>, expected <kind>` | an action read or bound with the method of another kind | use the method of the action's kind |
+| `<operation>: action "<name>" is not declared in this Engine` | `ActionMap` | `action=<qualified name>: action does not belong to this runtime` | an action that no `.oly` of the game or of a plugin it turns on declares | declare the action in a `.oly` the game builds |
+| `bind: invalid usage 0 (action '<name>')`, `buttonDown: invalid usage 0`, `buttonUp: invalid usage 0` | `ActionMap` | `<operation> button=<name>: button outside the W3C table` | a button with usage `0` | use the `oly::input::Key` and `MouseButton` values |
+| `pointerMove: non-finite value (x=<x>, y=<y>)` | `ActionMap` | `pointerMove x=<x> y=<y>: non-finite value` | `NaN` or an infinite pointer position | pass finite coordinates |
+
+#### Plugins
+
+| Message | Origin | In TypeScript | Cause | Fix |
+|---|---|---|---|---|
+| `add e=<index>:<generation> type=<Type>: parent e=<index>:<generation> is dead`, `add e=<index>:<generation> type=<Type>: an entity cannot be its own parent`, `add e=<index>:<generation> type=<Type>: parent e=<index>:<generation> is a descendant of the entity` | `essentials2d`, `essentials3d` | the same text: the plugin runs in the WASM | a `Parent` that names a dead entity, the entity itself or one of its descendants ([Transforms](../explanation/transforms.md)) | parent to a live entity outside the entity's subtree |
+| `install type=<Type>: the World already had it installed; essentials installs once per World` | `essentials2d`, `essentials3d` | none | `essentials` installed on a `World` that already had it, by this or an earlier `Engine` | create a new `World` for each `Engine` |
+
+#### Native host
+
+| Message | Origin | In TypeScript | Cause | Fix |
+|---|---|---|---|---|
+| `usage: <program> [--frames <n>]` (exit code 64) | `runGame<G>` | none | an unknown argument, or a `--frames` value that is not a whole number above 0 | pass `--frames <n>` with `n` above 0, or no argument |
+| `<title>: <message>` (exit code 1) | `runGame<G>` | none | a `std::exception` left the game's constructor, `onStart` or a frame; `<title>` is the window title | fix what `<message>` names |
+| `<title>: SDL_InitSubSystem(video): <SDL error>`, `<title>: SDL window: <SDL error>` (exit code 1) | `Window` | none | the machine has no display or video driver | run on a desktop session, or set `SDL_VIDEO_DRIVER=dummy` for a headless run |
+| `Surface::addEventFilter called from inside a filter, type=Surface`, `Surface::removeEventFilter id=<id> called from inside a filter, type=Surface` | `Surface` | none | an event filter added or removed from inside a filter | add and remove filters outside the filters |
+| `Surface::removeEventFilter id=<id> is not registered, type=Surface` | `Surface` | none | the id was removed before, or does not come from this `Surface` | remove each filter once |
 
 ## TypeScript
 
-`ContractError` means you called the API in a way it does not allow: the message says the operation and why. `SchemaMismatchError` means the WASM lacks a declaration the TypeScript imports, or declares it with another layout or kind. The TypeScript client validates everything that goes through it, in release builds too ([TypeScript client](typescript/README.md)). The CMake and `oly-schema` messages are in [At build time](#at-build-time).
+`ContractError` means the API was called in a way it does not allow; `SchemaMismatchError` means the WASM lacks a declaration the TypeScript imports, or declares it with another layout or kind. The client checks in release builds too ([TypeScript client](typescript/README.md)). The CMake and `oly-schema` messages are in [At build time](#at-build-time).
 
-| Message contains | Origin | In C++ | Cause | Fix |
+| Message | Origin | In C++ | Cause | Fix |
 |---|---|---|---|---|
-| `SchemaMismatchError`: `the WASM module differs from the TS namespaces: <problem>; ...; recompile the WASM or regenerate the TS`, where each problem is `type=<qualified name>: the module declares no such type` (also `event=`, `action=`, `machine=` and `state=`), `type=<qualified name>: size <n> and alignment <n> in WASM, size <n> and alignment <n> in TS` or `type=<qualified name>: hasPadding <true or false> in WASM, hasPadding <true or false> in TS` (both also `event=`) or `action=<qualified name>: kind <kind> in WASM, kind <kind> in TS` | `loadRuntime` | none | the WASM was built from a different schema than the generated TypeScript | run `oly build`, then reload the page |
-| `<operation> e=<index>:<generation> type=<Type>: dead entity` | `World`, contexts | `get e=<index>:<generation> type=<Type>`, `add e=... type=...` | the entity was destroyed (maybe by another handler, or its state ended) | check `isAlive` before using a stored handle |
-| `<operation> e=<index>:<generation> type=<Type>: entity does not have the component` | `World`, contexts | `get e=<index>:<generation> type=<Type>` | `get` or `set` on a component the entity lacks | check with `has`, or add the component at spawn |
-| `<operation> e=... type=...: unknown field "<name>"` | `World`, contexts | none: a C++ field name is checked at compile time | a field the component does not declare | use the names of the schema |
+| `SchemaMismatchError`: `the WASM module differs from the TS namespaces: <problem>; ...; recompile the WASM or regenerate the TS`, where a problem is `<kind>=<qualified name>: the module declares no such <kind>` (`type`, `event`, `action`, `machine`, `state`, `struct`, `enum`, `resource`) or a difference: `size <n> and alignment <n> in WASM, size <n> and alignment <n> in TS`, `hasPadding <value> in WASM, hasPadding <value> in TS`, `kind <kind> in WASM, kind <kind> in TS`, `<n> fields in WASM, <n> in TS`, `field <n>: <field> in WASM, <field> in TS`, `<n> states in WASM, <n> in TS` | `loadRuntime` | none | the WASM was built from another schema than the generated TypeScript | run `oly build`, then reload the page |
+| `the WASM module does not export olyWebHostInstallScriptInvoker: link the game with oly::web_host` | `loadRuntime` | none | the module was not linked by `oly_add_game` with `ENVIRONMENT web` | build the game with `oly build` |
+| `<url>: the module does not export an Emscripten factory as default` (`Error`) | `runGame` | none | the `module` option names a file that is not the game's `.mjs` | pass the URL of the game's `.mjs` |
+| `<operation> e=<index>:<generation> type=<Type>: dead entity` | `World`, contexts | `get e=<index>:<generation> type=<Type>`, `add e=... type=...` | the entity was destroyed | check `isAlive` before using a stored handle |
+| `<operation> e=<index>:<generation> type=<Type>: entity does not have the component` | `World`, contexts | `get e=<index>:<generation> type=<Type>` | `get` or `set` of a component the entity lacks | check with `has` |
+| `scopeTo entity=<index>:<generation>: dead entity` | contexts | none | `scopeTo` of a destroyed entity | scope the entity while it is alive |
+| `<operation> e=... type=...: unknown field "<name>"`, `...: unknown field "<name>" in <Struct>` | `World`, contexts | none: a C++ field name is checked at compile time | a field the component or struct does not declare | use the names of the schema |
+| `<operation> e=... type=...: field "<name>" holds an index of <Enum> in [0, <n>) and the value is <value>`, `...: field "<name>" holds <n> elements and the value has <n>` | `World`, contexts | none | an enum value out of range, or an array of another length | pass a value index of the enum, or an array of the field's length |
+| `set field=<name> type=<Enum>: <value> is not an index in [0, <n>)`, `at field=<name> index=<index>: out of range, the array holds <n> elements` | `Query` block fields | none | a write outside the enum, or an array index out of range | pass an index inside the range |
+| `spawn type=<Type>: type repeated in types`, `spawn type=<name>: value for a component that is not in types` | `World`, contexts | `spawn<Ts...>: repeated types` (compile error) | a type twice in `spawn`, or a value for a type not listed | list each type once, with its values |
 | `<operation> e=... type=...: direct structural change during frame; use context.spawn/destroy/add/remove` | `World` | none | `engine.world.spawn/destroy/add/remove` inside a system | use the `context` methods |
-| `<operation> e=... type=...: structural change during eachBlock` | `World` | `add e=... type=...`, `destroy e=... during iteration=<n>` | a direct change inside a query loop (handler, task, hook or outside the loop) | collect entities in an array and change them after the loop |
-| `<operation> type=<Type>: block used outside the eachBlock callback` | `Query` block | none: C++ passes spans | you kept a `Block` and used it later | read what you need inside the callback |
-| `read type=<Type>: EventBatch used outside the handler call` | `EventBatch` | none | you kept a batch view | copy the values inside the handler |
-| `<operation> system=<name>: SystemContext used outside the system call` (`handler=`/`HandlerContext`, `task=`/`TaskContext`, `hook=`/`StateContext` for the others) | contexts | none | a closure kept the context and ran later | use the context passed to the new call (a task gets its own `TaskContext`) |
-| `<operation>: query with <n> rows; expected 1` (`single`), `expected 0 or 1` (`trySingle`) | `Query` | `single: <Query type> with <n> rows; expected 1` | `single` found 0 or several entities | use `trySingle()` where 0 is valid; check you did not spawn two players |
-| `query type=<Type>: a tag cannot go in read or write; use with/without` | `World.query` | compile error `tag in Query<Ts...> is not allowed; ...` | `read: [Enemy]` with a tag | move it to `with` |
-| `write type=<Type>: type is not in the query's write (only in read or outside it)` | `Query` block | none | `block.write(T)` for a type in `read` | put the type in `write` |
-| `<operation> system=<name>: registration during frame` (`handler=<name>`, `hook=<name>`) | `Engine` | `addSystem: system "<name>" registered during frame` | `addSystem`, `on` or `onEnter` called from inside a system or handler | register everything at start-up |
-| `setTimingEnabled: called during frame` | `Engine` | none | the call ran inside a system, handler or hook | switch timing between frames |
-| `<operation> <subject>: the last frame was interrupted by an exception; call frame before registering` | `Engine` | none | a system threw; the engine has not recovered yet | call `frame` once, then register |
-| `frame: called from inside a system or handler (frame is not reentrant)` | `Engine` | none | `engine.frame` called from inside a system | never call `frame` from game code |
+| `<operation> e=... type=...: structural change during eachBlock` | `World` | `add e=... type=...`, `destroy e=... during iteration=<n>` | a direct structural change inside a query loop | collect the entities and change them after the loop |
+| `<operation> type=<Type>: block used outside the eachBlock callback` | `Query` block | none | a `Block` kept and used after its callback | read what you need inside the callback |
+| `write type=<Type>: type is not in the query's write (only in read or outside it)`, `<operation> type=<Type>: type is not in the query` | `Query` block | none | `block.write(T)` for a type in `read`, or a type the query does not name | put the type in `write` (or `read`) |
+| `query type=<Type>: a tag cannot go in read or write; use with/without`, `query type=<Type>: type repeated in read/write` | `World.query` | `tag in Query<Ts...> is not allowed; ...` (compile error) | a tag in `read` or `write`, or one type twice | move the tag to `with`; list each type once |
+| `single: query with <n> rows; expected 1`, `trySingle: query with <n> rows; expected 0 or 1` | `Query` | `single: <Query type> with <n> rows; expected 1` | `single` found 0 or several rows, `trySingle` found several | use `trySingle()` where 0 is valid |
+| `read type=<Type>: EventBatch used outside the handler call` | `EventBatch` | none | a batch kept after its handler | copy the values inside the handler |
+| `<operation> system=<name>: SystemContext used outside the system call` (also `handler=`/`HandlerContext`, `task=`/`TaskContext`, `hook=`/`StateContext`) | contexts | none | a closure kept the context and used it later | use the context passed to the current call |
+| `<operation> machine=<qualified name>: machine is not active` | contexts, `Scheduler` | `scopeTo: machine "<name>" is not active` | `scopeTo` a machine that is in no state | scope to a machine that is active |
+| `<operation> system=<name>: registration during frame` (also `handler=<name>`, `hook=<name>`) | `Engine` | `addSystem: system "<name>" registered during frame` | `addSystem`, `on`, `onEnter` or `onExit` inside a frame | register at start-up |
+| `<operation> system=<name>: registration after the first frame` | `Engine` | `<operation>: "<name>" registered after the first frame` | `addSystem`, `before` or `after` after the first `frame` | register before the first `frame` |
+| `<operation> system=<name>: a system cannot be ordered against itself`, `<operation> system=<name>: the other registration belongs to another Engine` | `SystemRegistration` | `frame: cycle of system constraints in phase "<P>": ...` | `before`/`after` with the same registration, or with one of another `Engine` | order against another system of the same `Engine` |
+| `<operation> system=<name>: invalid phase=<phase>` | `Engine` | none | a phase that is not a `Phase` value | pass a `Phase` value |
+| `whilePaused system=<name>: not valid for a system in the render phase` (also `the rebuild phase`) | `SystemRegistration` | `setWhilePaused: frame system "<name>" cannot be whilePaused` | `whilePaused` on a `Render` or `RebuildDerived` system | keep the system out of `whilePaused` |
+| `inState <subject>: state restriction during frame` | registrations | `setSystemStates: state restriction during frame` | `inState` inside a frame | restrict at start-up |
+| `<operation> <subject>: the last frame was interrupted by an exception; call frame before registering` | `Engine` | none | a system threw and the engine has not run a frame since | call `frame` once, then register |
+| `frame: called from inside a system or handler (frame is not reentrant)` | `Engine` | none | `engine.frame` inside a frame | call `frame` from the loop only |
 | `frame: time=<now> is not a finite number` | `Engine` | none | `NaN` or `Infinity` passed to `frame` | pass a finite time |
-| `frame: time=<now> less than the previous frame's (<previous>)` | `Engine` | `frame: time <now> less than the previous <previous>` | the time passed to `frame` went backwards | use a monotonic clock (`performance.now()`, rAF timestamps) |
-| `addNativeSystem name=<name>: no native system with that name (declare it with OLY_SYSTEM)` (also `addNativeHandler ... OLY_HANDLER`, `... OLY_STATE_HOOK`) | `Engine` | none: the C API returns `OLY_INVALID_SYSTEM`, `OLY_INVALID_HANDLER` or `OLY_INVALID_STATE_HOOK` | typo, or the `.cpp` is not in `native/`, or the WASM is old | check the name and rebuild |
-| `addNativeHandler name=<name> event=<Type>: the native handler is for another event type` | `Engine` | none | `addNativeHandler(EventA, "x")` for an `OLY_HANDLER(x, EventB)` | pass the matching event |
-| `<operation> action=<name>: action of kind <kind>, expected <kind>` | `ActionMap` | `<operation>: action '<name>' has kind <kind>, expected <kind>` | `axis2d(shoot)` on a button action | read with the method of the action's kind |
-| `<operation> button=<name>: button outside the W3C table` | `ActionMap` | `bind: invalid usage 0 (action '<name>')` | a key name that does not exist (`"W"` instead of `"KeyW"`) | use `KeyboardEvent.code` names; check with `isButtonName` |
-| `type=<qualified name>: type does not belong to this runtime` (also `event=<qualified name>: event does not belong to this runtime`, `action=<qualified name>: action does not belong to this runtime`, `machine=<qualified name>: machine does not belong to this runtime`) | `Runtime` | none | an entry from a namespace that was not passed to `loadRuntime` | pass the namespace of the entry to `loadRuntime` |
-| `createEngine fixedHz=<value>: must be a positive number` (and `maxStepsPerFrame`, `maxEventRounds`: a positive integer) | `Runtime` | `Engine: fixedHz=<value> must be positive` | the config has a zero or negative field | pass positive values |
-| `<operation>: Engine already disposed`, `<operation>: World already disposed` | `Engine`, `World` | none | use after `dispose()` | keep the engine alive while the game runs |
-| `dispose: World belongs to the Engine; use engine.dispose()` | `World` | none | `engine.world.dispose()` | dispose the engine instead |
-| `canvas with id "<id>" not found on the page` (`Error`, also written into the page as `Error starting the game: ...`) | `runGame` | none | the `canvas` option is an id that finds no element, or an element that is not a `<canvas>` | give the `<canvas>` that id in the HTML, or pass the element |
-| `stop: game in frame; stop after the frame` | `BrowserGame` | none | `stop()` called from a system, handler, hook or task | set a flag and call `stop()` after the frame, from an event handler of the page |
-| `the browser did not provide a 2D context for the canvas` (`Error`) | the template's `MyGame.onStart` | none | `canvas.getContext("2d")` returned `null`: the canvas already has another kind of context, or the browser has no Canvas 2D | create one context per canvas; use a browser with Canvas 2D |
+| `frame: time=<now> less than the previous frame's (<previous>)` | `Engine` | `frame: time <now> less than the previous <previous>` | the time passed to `frame` went backwards | pass a monotonic clock (`performance.now()`, rAF timestamps) |
+| `save: called inside a frame; save between frames` | `Engine.save` | `save: called inside a frame` | `save` inside a system, handler, hook or task | save between frames |
+| `restore: called after the first frame; restore before the first frame` | `Engine.restore` | `restore: called after the first frame call` | `restore` after `frame` | restore before the first `frame` |
+| `addNativeSystem name=<name>: no native system with that name (declare it with OLY_SYSTEM)` (also `addNativeHandler ... (declare it with OLY_HANDLER)` and `<operation> name=<name>: no native state hook with that name (declare it with OLY_STATE_HOOK)`) | `Engine` | none: the C API returns `OLY_INVALID_SYSTEM`, `OLY_INVALID_HANDLER` or `OLY_INVALID_STATE_HOOK` | a misspelt name, a `.cpp` outside the game's sources, or an old WASM | fix the name and rebuild |
+| `addNativeHandler name=<name> event=<Type>: the native handler is for another event type` | `Engine` | none | `addNativeHandler` with another event than the `OLY_HANDLER` declares | pass the handler's event |
+| `type=<qualified name>: type does not belong to this runtime` (also `event=`, `action=`, `machine=` with `event`, `action`, `machine`) | `Runtime` | none | an entry of a namespace not passed to `loadRuntime` | pass its namespace to `loadRuntime` |
+| `createEngine fixedHz=<value>: must be a positive number`, `createEngine maxStepsPerFrame=<value>: must be a positive integer`, `createEngine maxEventRounds=<value>: must be a positive integer` | `Runtime` | `Engine: fixedHz=<value> must be positive` | a config field that is zero, negative or not a number | pass positive values |
+| `after: delay=<value> negative or not finite`, `every: interval=<value> must be positive and finite` | `Scheduler` | `schedule: delay=<value> negative or not finite` | a negative or non-finite time, or an `every` interval of 0 | pass a finite time; a positive interval |
+| `<operation>: the callback must be a function`, `<operation>: handle from another Engine or invalid` | `Scheduler` | none | a task callback that is not a function, or a `TaskHandle` of another `Engine` | pass a function; use the handle of this `Engine` |
+| `<operation> action=<name>: action of kind <kind>, expected <kind>` | `ActionMap` | `<operation>: action "<name>" has kind <n>, expected <n>` | an action read or bound with the method of another kind | use the method of the action's kind |
+| `<operation> button=<name>: button outside the W3C table` | `ActionMap` | `bind: invalid usage 0 (action '<name>')` | a key name that does not exist (`"W"` for `"KeyW"`) | use `KeyboardEvent.code` names; check with `isButtonName` |
+| `pointerMove x=<x> y=<y>: non-finite value` | `ActionMap` | `pointerMove: non-finite value (x=<x>, y=<y>)` | `NaN` or an infinite pointer position | pass finite coordinates |
+| `<operation>: Engine already disposed`, `<operation>: World already disposed` | `Engine`, `World` | none | a call after `dispose()` | keep the engine alive while the game runs |
+| `dispose: World belongs to the Engine; use engine.dispose()` | `World` | none | `engine.world.dispose()` | call `engine.dispose()` |
+| `dispose: Engine in frame; dispose after the frame`, `dispose: World in iteration (eachBlock); dispose after the loop` | `Engine`, `World` | none | `dispose` inside a frame or a query loop | dispose after the frame |
+| `canvas with id "<id>" not found on the page` (`Error`) | `runGame` | none | the `canvas` option finds no element, or an element that is not a `<canvas>` | give the `<canvas>` that id, or pass the element |
+| `Error starting the game: <message>` (page text) | `runGame` | none | a step of `runGame` threw `<message>`, which `runGame` also rejects with | fix what `<message>` names |
+| `stop: game in frame; stop after the frame` | `BrowserGame` | none | `stop()` inside a system, handler, hook or task | call `stop()` from a page event handler |
+| `the browser did not provide a 2D context for the canvas` (`Error`) | the template's `MyGame.onStart` | none | `canvas.getContext("2d")` returned `null` | create one kind of context per canvas |
 
 ## oly
 
-The messages of [`oly`](cli.md) start with `oly:` (the launcher) or `oly <command>:` (the tasks of the game). Both exit with 64 for a wrong use and with 1 for a failure. A command `oly` does not know is refused by `spur`, which lists the commands. They have no C++ or TypeScript form.
+The launcher's messages start with `oly: `; a command's start with `oly <command>: `. Both exit with 64 for a wrong use and 1 for a failure. They have no C++ or TypeScript form.
 
-| Message contains | Origin | Cause | Fix |
+| Message | Origin | Cause | Fix |
 |---|---|---|---|
-| `not inside an Oly game: no oly.env in <folder> or above` | launcher | the current folder is not inside a game | `cd` into the game, or make one with `oly new` |
-| `oly.env has no OLY_VERSION`, `OLY_VERSION in ... is not a valid version` | launcher | `oly.env` lost the line, or the version has characters that are not letters, digits, `.` or `-` | write `OLY_VERSION=<version>`, or run `./oly upgrade <version>` |
-| `could not install oly-tools <version> from <url>` | launcher | the download failed: no network, a version that was never released, or a wrong `OLY_RELEASE_URL` | check the network and that the release `v<version>` exists; run again |
-| `could not read the latest version from <url>` | launcher | `oly new` or `oly doctor` outside a game could not reach the latest release | check the network, or pass `oly new --version <version>` |
-| `oly.env pins <version> but package.json has other @oly tarballs: run oly upgrade <version>` | `oly build` | the two files name different engine versions, after a hand edit or an interrupted upgrade | run `oly upgrade <version>` ([Upgrade the engine](../how-to/upgrade-the-engine.md)) |
-| `EMSDK is not set: install emsdk <version> and source emsdk_env.sh` | `oly build` | `emcc` is on the `PATH` but `emsdk_env.sh` was not sourced in this shell (without `emcc`, `oly doctor` reports `missing emcc` first) | install emsdk at that version and run `source <emsdk>/emsdk_env.sh`, or build with `--docker` |
-| `the host tools do not match toolchain.env (see above)` | `oly build` | a line of the check above this one is not `ok` | install what that line says, or build with `--docker` |
-| `unsupported host <name>: oly runs on Linux and on Windows in Git Bash` | launcher | macOS or another system | use Linux, or Git Bash on Windows |
-| `<game> already exists` | `oly new` | `oly new` does not write over a folder | pick another name, or remove the folder |
-| `game name must match [a-z][a-z0-9-]*` | `oly new` | the name has capitals, spaces or `_`, or starts with a digit | rename the game |
-| `is a CMake or engine target name: pick another game name` | `oly new` | `test`, `all`, `clean`, `help`, `install`, `package`, `oly` and `oly-*` are targets | pick another game name |
-| `--platform windows is for native games` | `oly build`, `oly test`, `oly run` | `--platform windows` on a web game | build a web game without it |
-| `--release is for native games` | `oly build`, `oly test`, `oly run` | `--release` on a web game | build a web game without it |
-| `a desktop window cannot open in the container: run <path> on the host` | `oly run` | `oly run --docker` on a desktop game | run it on the host: `oly run --host` |
-| `OLY_ENGINE_DIR is not a directory` | launcher | the checkout path is wrong | fix the path ([local mode](cli.md#local-mode)) |
-| `oly-tools <version> has no launcher to copy into <folder>` | launcher | `oly upgrade` to a release built before the launcher traveled in `oly-tools` | pick a newer version; the game is left as it was |
-| `could not replace <folder>/oly with the launcher of <version>` | launcher | the copy in `~/.oly/versions/<version>/oly` is cut or does not parse, or the folder is read-only | delete `~/.oly/versions/<version>` and run `./oly upgrade <version>` again; `./oly` is left as it was |
+| `unsupported host <name>: oly runs on Linux and on Windows in Git Bash` | launcher, every command | macOS or another system | use Linux, or Git Bash on Windows |
+| `not inside an Oly game: no oly.env in <folder> or above` | launcher, `oly upgrade` | the current folder is not inside a game | `cd` into the game, or make one with `oly new` |
+| `<folder>/oly.env has no OLY_VERSION`, `OLY_VERSION in <folder>/oly.env is not a valid version: <version>` | launcher | `oly.env` lost the line, or the version has a character other than a letter, a digit, `.` or `-` | write `OLY_VERSION=<version>` |
+| `<version> is not a valid version`, `--version needs a value` | `oly new`, `oly upgrade` | the version has a character other than a letter, a digit, `.` or `-`, or is missing | pass a release version |
+| `usage: oly upgrade <version>` | `oly upgrade` | no version | pass the version ([`oly upgrade`](cli.md#oly-upgrade)) |
+| `could not read the latest version from <url>` | `oly new`, `oly doctor` outside a game | the latest release could not be reached | check the network, or pass `oly new --version <version>` |
+| `could not read the version from project(Oly VERSION) in <checkout>/CMakeLists.txt` | launcher, [local mode](cli.md#local-mode) | `OLY_ENGINE_DIR` names a folder that is not an engine checkout | point `OLY_ENGINE_DIR` at the checkout |
+| `OLY_ENGINE_DIR is not a directory: <path>` | launcher, every command | the checkout path is wrong | fix the path |
+| `could not install oly-tools <version> from <url>` | launcher | the download failed: no network, a version that was never released, or a wrong `OLY_RELEASE_URL` | check the network and that release `v<version>` exists |
+| `could not create <folder>`, `could not move oly-tools <version> into <folder>` | launcher | `~/.oly` is not writable | make `~/.oly` (or `OLY_HOME`) writable |
+| `oly-tools <version> has no launcher to copy into <folder>` | `oly upgrade` | the release predates the launcher in `oly-tools` | pick a newer version |
+| `could not replace <folder>/oly with the launcher of <version>` | `oly upgrade` | the cached launcher is cut or does not parse, or the folder is read-only | delete `~/.oly/versions/<version>` and run `./oly upgrade <version>` again |
+| `could not rewrite <file>` | `oly upgrade` | `oly.env` or `package.json` is read-only | make the file writable |
+| `usage: oly new <name> --environment web\|native` | `oly new` | no name, or two | pass one name |
+| `--environment is web or native` | `oly new`, `oly doctor` | `--environment` is missing (`oly new`), has no value or another value | pass `--environment web` or `--environment native` |
+| `unknown option: <option>` | `oly new`, `oly doctor` | an option the command does not take | remove it |
+| `game name must match [a-z][a-z0-9-]*: <name>` | `oly new` | the name has a capital, a space or a `_`, or starts with a digit | rename the game |
+| `<name> is a CMake or engine target name: pick another game name` | `oly new` | `test`, `all`, `clean`, `help`, `install`, `package`, `oly` and `oly-*` are target names | pick another name |
+| `<name> already exists` | `oly new` | the folder exists | pick another name, or remove the folder |
+| `oly.env has no <key>`, `oly.env: OLY_ENVIRONMENT is web or native` | `oly build`, `oly test`, `oly run` | `oly.env` lost a line, or `OLY_ENVIRONMENT` has another value | restore the line from the [template](game-template.md) |
+| `oly.env pins <version> but package.json has other @oly tarballs: run oly upgrade <version>` | `oly build` (web) | the two files name different engine versions | run `oly upgrade <version>` ([Upgrade the engine](../how-to/upgrade-the-engine.md)) |
+| `EMSDK is not set: install emsdk <version> and source emsdk_env.sh` | `oly build` (web, on the host) | `emsdk_env.sh` was not sourced in this shell | run `source <emsdk>/emsdk_env.sh`, or build with `--docker` |
+| `the host tools do not match toolchain.env (see above)` | `oly build`, `oly test`, `oly run` (on the host) | a line of the check above it is not `ok` | install what that line says, or build with `--docker` |
+| `--platform is windows` | `oly build`, `oly test`, `oly run` | `--platform` with another value, or none | pass `--platform windows` |
+| `--platform windows is for native games`, `--release is for native games` | `oly build`, `oly test`, `oly run` | the option on a web game | build a web game without it |
+| `a desktop window cannot open in the container: run <path> on the host` | `oly run` | `oly run --docker` on a native game | run it on the host: `oly run --host` |
 
 ## See also
 
-- [The `oly` command](cli.md): `oly doctor` prints `ok`, `old`, `untested`, `missing` or `wrong` for each tool.
+- [The `oly` command](cli.md#oly-doctor): `oly doctor` prints `ok`, `old`, `untested`, `missing` or `wrong` for each tool.
 - [Fix common problems](../how-to/fix-common-problems.md): problems that give no message.
+- [The `.oly` schema language](../../engine/schema/format/README.md#errors): how `oly-schema` reports an error.
 - [TypeScript client](typescript/README.md): the error classes.

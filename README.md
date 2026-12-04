@@ -9,15 +9,17 @@ Oly is a game engine in C++20 for 2D games, built on an archetype ECS (*Entity C
 With Oly you can:
 
 - keep thousands of entities in an archetype ECS and iterate over them without copies;
+- run systems on a thread pool, ordered by the components and resources each one declares;
 - write gameplay in **C++**, and in **TypeScript** on the web, or mix both in the same phase;
 - run a **fixed-step loop** with pause, hidden-window handling and render interpolation;
 - send **events** between systems, in batches;
 - map the keyboard and mouse to **actions** and rebind them at run time;
 - **schedule** work on the game clock that pauses with the game;
 - organize the game in **states** (menu, playing, game over) that clean up after themselves;
+- **save** a game to bytes and restore it, and inspect the world while it runs;
 - **test the game** with a fake clock and fake input, in Node or in a native test.
 
-Oly does not draw, play audio or do physics: the game does ([Known limitations](docs/reference/limits.md)).
+Oly does not draw or play audio, and its physics does not collide yet: the game does ([Known limitations](docs/reference/limits.md)).
 
 ## Install
 
@@ -28,7 +30,7 @@ Oly does not draw, play audio or do physics: the game does ([Known limitations](
 | `native` game | `cmake`, `git`, `make`, GCC, and the X11 and Wayland development headers that SDL3 needs to open a window | MSYS2 UCRT64 with GCC, CMake and Ninja |
 | `web` game | the same, plus Node.js and emsdk | the same, plus Node.js and emsdk |
 
-`oly doctor` checks `cmake`, `ninja` (Windows only) and, for a `native` game, `g++` or, for a `web` game, `emcc`, `node` and `npm`, and says what is missing. It does not check `curl`, `tar`, `git`, `make` or the X11 and Wayland headers. The versions and the full table are in [The `oly` command](docs/reference/cli.md#install).
+`oly doctor` checks `cmake`, `ninja` (Windows only) and, for a `native` game, `g++` or, for a `web` game, `emcc`, `node` and `npm`, and says what is missing. It does not check `curl`, `tar`, `git`, `make` or the X11 and Wayland headers. The versions and the full table are in [The `oly` command](docs/reference/cli.md#host-requirements).
 
 ## Create a game
 
@@ -40,7 +42,7 @@ cd my-game
 ./oly run
 ```
 
-Nothing is installed first: the game holds its own launcher as `./oly`. The details are in [The `oly` command](docs/reference/cli.md#create-a-game).
+Nothing is installed first: the game holds its own launcher as `./oly`. The details are in [The `oly` command](docs/reference/cli.md#oly-new).
 
 ## Minimal example
 
@@ -76,16 +78,16 @@ void movePlayer(oly::app::Query<oly::essentials2d::Position, oly::ecs::With<game
 OLY_SYSTEM(movePlayer);
 ```
 
-`oly new` writes these files at `<game>/<game>.oly` and `<game>/native/movement.cpp`. The TypeScript system of a web game is in [Read the TypeScript system](docs/tutorials/first-web-game.md#7-read-the-typescript-system).
+`oly new` writes these files at `<game>/<game>.oly` and `<game>/native/movement.cpp`. A web game runs the same C++ system in WebAssembly and draws in TypeScript: [Take the game to the web](docs/tutorials/web.md).
 
 ## Documentation
 
 | Where | What it has |
 |---|---|
-| [Tutorials](docs/README.md#tutorials) | make your first web game and your first desktop game |
-| [How-to guides](docs/README.md#how-to-guides) | steps for one task: test, debug, add a plugin, upgrade |
-| [Reference](docs/README.md#reference) | the `oly` command, the C++ and TypeScript APIs, errors, limits and benchmarks |
-| [Explanation](docs/README.md#explanation) | the rules a game relies on, and why the engine is built this way |
+| [Tutorials](docs/README.md#tutorials) | build a small arena game in C++ on the desktop, part by part, then take it to the web |
+| [How-to guides](docs/README.md#how-to-guides) | steps for one task: a gameplay pattern, a test, a plugin, a save, an upgrade |
+| [Reference](docs/README.md#reference) | the behaviour a game relies on, the C++ and TypeScript APIs, the plugins, the `oly` command, errors, limits and benchmarks |
+| [Explanation](docs/README.md#explanation) | why the engine works the way it does, and what it costs |
 | [Working on the engine](docs/README.md#working-on-the-engine) | toolchain, commands, repository map and release |
 
 ## Contributing

@@ -1,22 +1,22 @@
 # Test a desktop game
 
-[Docs](../README.md#how-to-guides) · Concept: [Environments and hosts](../explanation/concepts/environments-and-hosts.md)
+[Docs](../README.md#how-to-guides)
 
-Use this to check that a desktop game starts, runs and exits, and to check what its gameplay did, with no display. It assumes a game made by `oly new <game> --environment native` ([Your first desktop game](../tutorials/first-desktop-game.md)), where the gameplay is in `native/` and the SDL code is in `desktop/`.
+Check that a desktop game starts, runs and exits with no display, and check what its gameplay did. It assumes a game made by `oly new <game> --environment native` ([The game template](../reference/game-template.md)): the gameplay is in `native/`, the SDL code in `desktop/`, and `<target>` is the game's name with `-` replaced by `_`.
 
-## Run the whole game with no display
+## 1. Run the whole game with no display
 
-`run` takes `RunOptions`. With `frameSeconds` set, a fixed number of frames covers a known amount of game time. Combine it with `SDL_VIDEO_DRIVER=dummy` to run the game, window included:
+The template already registers a test that runs the game for 120 frames with SDL's dummy video driver: `<target>.headless` in `cmake/game.cmake`. With `--frames`, each frame advances the clock by one fixed step, so the run covers a known game time. To run it by hand:
 
-```cpp
-oly::native_host::run(engine, window, {.maxFrames = 600, .frameSeconds = 1.0 / 60});
+```sh
+SDL_VIDEO_DRIVER=dummy ./oly run --frames 120
 ```
 
-The first frame only records the time, so `maxFrames = n` runs `n - 1` simulated frames. This checks that the game starts, runs and exits cleanly. The template already does it: `oly run --frames 120` is what its test `<target>.headless` runs ([The game template](../reference/game-template.md#native)). The fields are in [Native host](../reference/native-host.md#runoptions).
+This checks that the game starts, runs and exits cleanly.
 
-## Check what the gameplay did
+## 2. Check what the gameplay did
 
-To check what the game did, run the gameplay with no window. Keep the gameplay in functions that take an `Engine`, drive `engine.frame` with a time you choose, then read the `World`. This test presses `D` for one second and checks that the player moved right. Put it in `test/main.cpp`:
+Run the gameplay with no window: build an `Engine`, drive `frame` with a time you choose, then read the `World`. This test holds `D` for one second and checks that the player moved right. Put it in `test/main.cpp`:
 
 ```cpp
 #include <cstdio>
@@ -36,23 +36,23 @@ int main() {
 
   engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
   engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
-  oly::ecs::Entity player = world.spawn(Player{}, Position{0.0f, 0.0f});
+  const oly::ecs::Entity player = world.spawn(game::Player{}, oly::essentials2d::Position{0.0f, 0.0f});
 
   engine.actions().buttonDown(oly::input::Key::D);
   engine.frame(0.0);
 
   for (int step = 1; step <= 60; ++step) {
     engine.frame(step / 60.0);
+
+    std::string why;
+
+    if (!oly::ecs::checkInvariants(world, &why)) {
+      std::fprintf(stderr, "step %d: %s\n", step, why.c_str());
+      return 1;
+    }
   }
 
-  std::string why;
-
-  if (!oly::ecs::checkInvariants(world, &why)) {
-    std::fprintf(stderr, "invariants: %s\n", why.c_str());
-    return 1;
-  }
-
-  if (world.get<Position>(player).x <= 0.0f) {
+  if (world.get<oly::essentials2d::Position>(player).x <= 0.0f) {
     std::fprintf(stderr, "the player did not move right\n");
     return 1;
   }
@@ -61,7 +61,11 @@ int main() {
 }
 ```
 
-The test needs the generated schema header but no window. Build it with `oly_add_game` too, without `native_host`, and register it with ctest next to the game in `cmake/game.cmake`:
+The first `frame` only records the time; each later call that advances by `1 / 60` runs one fixed step at the default 60 Hz.
+
+## 3. Register the test
+
+The test needs the generated schema but no window. In `cmake/game.cmake`, after the game, build it with `oly_add_game` too, without `native_host`, and register it with ctest:
 
 ```cmake
 oly_add_game(<target>_test
@@ -75,20 +79,24 @@ target_include_directories(<target>_test PRIVATE native)
 add_test(NAME <target>.gameplay COMMAND <target>_test)
 ```
 
-If the game turns on `PLUGINS`, list the same plugins in this target, so its `setUpGame` installs them too.
+When the game lists `PLUGINS`, list the same ones here, so this `setUpGame` installs them too.
 
-`checkInvariants` after each step catches corruption at the step that caused it ([Debug the world](debug-the-world.md)).
-
-## Run the tests
+## 4. Run the tests
 
 ```sh
-./oly test                                          # builds and runs every test
-ctest --test-dir build/cmake -R '^<target>\.'     # only your game, after oly test
+./oly test
+```
+
+`oly test` builds the game and runs every ctest test. To run only some of them on the build it left:
+
+```sh
+ctest --test-dir build/cmake -R '^<target>\.'
 ```
 
 ## See also
 
-- [Native host](../reference/native-host.md): `RunOptions` and `run`.
-- [Drive the loop yourself](drive-the-loop-yourself.md): call `frame` and press buttons from a test or a tool.
-- [Test a web game](test-a-web-game.md): the same idea in Node, against the WASM.
-- [Set up the toolchain](contributor/set-up-the-toolchain.md#5-add-a-test): how to add a test inside the engine.
+- [Drive the loop yourself](drive-the-loop-yourself.md): `frame` and input from a test.
+- [Debug the world](debug-the-world.md): `checkInvariants` and the shape of the world.
+- [Native host](../reference/native-host.md): `runGame`, `--frames` and `RunOptions`.
+- [Loop](../reference/contract/loop.md): the first frame and the fixed step.
+- [Test a web game](web/test-a-web-game.md).

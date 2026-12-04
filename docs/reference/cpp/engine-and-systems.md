@@ -1,12 +1,10 @@
 # Engine, loop and systems in C++
 
-[Reference](../../README.md#reference) · Concept: [Engine, loop and systems](../../explanation/concepts/engine-and-systems.md) · TypeScript: [Engine, loop and systems in TypeScript](../typescript/engine-and-systems.md)
+[Reference](../../README.md#reference) · Contract: [The loop](../contract/loop.md) · TypeScript: [Engine, loop and systems in TypeScript](../typescript/engine-and-systems.md)
 
-Headers: `oly/app/engine.hpp`, `oly/app/system.hpp`, `oly/app/phase.hpp`, `oly/app/system_parameters.hpp`, `oly/app/handler.hpp`, `oly/app/state_context.hpp`, `oly/app/task_context.hpp` and `oly/app/game.hpp`. Which phase runs when, and how systems are ordered: [Phases](../../explanation/concepts/engine-and-systems.md#phases).
+Headers: `oly/app/engine.hpp` (it includes `phase.hpp`, `order.hpp`, `system.hpp`, `system_descriptor.hpp`, `system_parameters.hpp`, `controls.hpp`, `save.hpp` and `timing.hpp`), `oly/app/context.hpp`, `oly/app/access.hpp`, `oly/app/game.hpp` and `oly/capi/engine.hpp`. The order of a frame, of the phases and of the systems: [The loop](../contract/loop.md). What a system declares and which systems run side by side: [Parallel systems](../contract/parallel.md).
 
 ## Create the engine
-
-**Where you own the `Engine`** (native):
 
 ### `Engine`
 
@@ -19,27 +17,24 @@ struct EngineConfig {
 };
 
 explicit Engine(ecs::World& world, EngineConfig config = {});
+Engine(const Engine&) = delete;
+Engine& operator=(const Engine&) = delete;
+~Engine();
 
+ecs::World& world() noexcept;
 uint32_t threadCount() const noexcept;
 ```
 
-`fixedHz` is the number of gameplay steps per second, `maxStepsPerFrame` the catch-up limit per frame and `maxEventRounds` the event round limit per step. All three must be positive: the constructor stops with `OLY_ASSERT` (`Engine: fixedHz=<value> must be positive`, `Engine: maxStepsPerFrame must be positive` or `Engine: maxEventRounds must be positive`). An `Engine` is not copyable. Two `Engine`s over the same `World` share the scope tag: a state change in one destroys the scoped entities of the other. `threadCount` is the number of threads that run the systems of a phase, 1 by default ([Threads](#threads)).
+`fixedHz` is the number of fixed steps per second, `maxStepsPerFrame` the most steps one `frame` runs, `maxEventRounds` the most event rounds per step, and `threadCount` the threads that run a phase, the calling one included, with 0 for the machine's cores ([Threads](../contract/parallel.md#threads)). The first three must be positive: the constructor stops with `OLY_ASSERT` (`Engine: fixedHz=<value> must be positive`, `Engine: maxStepsPerFrame must be positive`, `Engine: maxEventRounds must be positive`). A `threadCount` above 1 in a web build stops with `JobPool: threadCount=<n> needs threads, which this web build lacks`. The `Engine` keeps a reference to `world`, which `world()` returns: declare the `World` first, so it outlives the `Engine`. `threadCount()` is the count in use, never 0. The destructor discards the pending tasks, then destroys the plugins in reverse install order.
 
 ```cpp
 oly::ecs::World world;
-oly::app::Engine engine(world, oly::app::EngineConfig{
-  .fixedHz = 60.0,
-  .maxStepsPerFrame = 5,
-  .maxEventRounds = 16,
-  .threadCount = 1,
-});
+oly::app::Engine engine(world, oly::app::EngineConfig{.threadCount = 0});
 
 oly::app::setUpGame(engine);
 ```
 
-`setUpGame` comes from the build: it declares the schema, then installs the game's [plugins](../../explanation/concepts/plugins.md) ([Schema in C++](schema.md#olyappsetupgame)). Call it once, first. Register systems, handlers and hooks next, before the first `frame`.
-
-**On the web**, the host creates the engine: [TypeScript](../typescript/engine-and-systems.md#create-the-engine).
+[`setUpGame`](schema.md#olyappsetupgame) declares the schema and installs the plugins. Register systems, handlers and hooks after it and before the first `frame`. On the desktop, `runGame` creates both ([Native host](../native-host.md)); on the web, the host does ([TypeScript](../typescript/engine-and-systems.md)).
 
 ### `Engine::declareReflection` and `Engine::reflection`
 
@@ -48,7 +43,17 @@ void declareReflection(std::span<const core::TypeDescriptor> table);
 std::span<const core::TypeDescriptor> reflection() const noexcept;
 ```
 
-`declareSchema` calls `declareReflection` with the game's [reflection table](schema.md#reflection-table), so a game does not call it. The `Engine` keeps the span, not a copy: a table declared by hand must outlive the `Engine`. It is accepted once, before the first `frame` (`declareReflection: the reflection table is already declared`, `declareReflection: declared after the first frame call`). `reflection()` is empty until then.
+`declareSchema` calls `declareReflection` with the game's [reflection table](schema.md#reflection-table), so a game does not. The `Engine` keeps the span, not a copy: a table declared by hand outlives the `Engine`. It is accepted once, before the first `frame` (`OLY_ASSERT`: `declareReflection: the reflection table is already declared`, `declareReflection: declared after the first frame call`). `reflection()` is empty until then.
+
+### `oly::capi::engineOf`
+
+```cpp
+#include "oly/capi/engine.hpp"
+
+oly::app::Engine& engineOf(OlyEngine* engine) noexcept;
+```
+
+The `Engine` behind a C API handle, for C++ code a client calls ([Export your own C functions](../../how-to/web/export-your-own-c-functions.md)).
 
 ## The loop
 
@@ -58,7 +63,7 @@ std::span<const core::TypeDescriptor> reflection() const noexcept;
 void frame(double nowSeconds);
 ```
 
-Runs up to `maxStepsPerFrame` fixed steps and then the Render phase once. The whole steps that did not fit are discarded, and only the fraction stays accumulated. The first frame only records the time. `nowSeconds` cannot go backwards: `frame` stops with `OLY_ASSERT` (`frame: time <now> less than the previous <previous>`). If the previous frame ended with an exception, this one discards the pending commands, events and state request (including those emitted after the exception) and also only records the time; scheduled tasks stay. How a frame runs: [The loop](../../explanation/concepts/engine-and-systems.md#the-loop). A host calls it for you; to call it yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md).
+Runs one frame: the steps the elapsed time holds, then the frame phases ([The order of a frame](../contract/loop.md#the-order-of-a-frame)). The first call closes registration and reports every problem at once, as one `OLY_ASSERT` with one line per problem, each starting with `frame: ` ([Errors](../errors.md)). A time below the previous one stops with `OLY_ASSERT` (`frame: time <now> less than the previous <previous>`). A host calls it; to call it yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md).
 
 ### `Engine::setHidden`
 
@@ -66,7 +71,7 @@ Runs up to `maxStepsPerFrame` fixed steps and then the Render phase once. The wh
 void setHidden(bool hidden);
 ```
 
-While hidden, `frame` does nothing. When you show the engine again, the next `frame` only records the time. Hiding releases every held button. It does not touch the game pause.
+While hidden, `frame` runs nothing. Hiding releases every held button; showing makes the next `frame` only record the time ([Hidden](../contract/loop.md#hidden)).
 
 ### `Engine::inFrame`
 
@@ -74,57 +79,58 @@ While hidden, `frame` does nothing. When you show the engine again, the next `fr
 bool inFrame() const noexcept;
 ```
 
-`true` while `frame` runs. Registering systems, handlers and hooks is not allowed then.
+`true` while `frame` runs.
 
 ## Register systems
 
 A system is a function whose parameters declare what it reads and writes ([System parameters](#system-parameters)):
 
 ```cpp
-void spin(oly::app::Query<Rotation> rotations, const oly::app::StepInfo& step) {
+void spin(oly::app::Query<oly::essentials2d::Rotation> rotations, const oly::app::StepInfo& step) {
   const float angle = 3.14159f * step.fixedDeltaTime;
 
-  rotations.each([angle](Rotation& rotation) {
+  rotations.each([angle](oly::essentials2d::Rotation& rotation) {
     rotation.angle += angle;
   });
 }
+
+OLY_SYSTEM(spin);
 ```
 
 **Where you own the `Engine`** (native):
 
 ```cpp
-oly::app::SystemId spinId = engine.addSystem<&spin>(oly::app::Update{}, "spin").id();
-
-engine.setSystemStates(spinId, {game::playing});
-engine.addSystem<&resumeOnPress>(oly::app::UpdateBefore{}, "resumeOnPress").whilePaused();
+engine.addSystem<&spin>(oly::app::Update{}, "spin").inStates({game::playing});
 ```
 
-**On the web**, the client registers it by name: [TypeScript](../typescript/engine-and-systems.md#register-systems). Which phase runs when, and how systems are ordered: [Phases](../../explanation/concepts/engine-and-systems.md#phases).
+**On the web**, the client registers it by name: [TypeScript](../typescript/engine-and-systems.md).
 
-### Data for a system or a handler
-
-A system keeps its state in a resource, and takes it as `Res<T>` ([System parameters](#system-parameters)). A handler or a state hook takes a `userData` pointer and reads the batch with `context.events<T>()`:
+### `Engine::addSystem`
 
 ```cpp
-struct Game {
-  uint32_t hits = 0;
-};
-
-void steer(oly::app::Res<Game> game, oly::app::Res<const oly::input::ActionMap> actionMap) {
-  // read actionMap->button(game::shoot), use game->hits
-}
-
-void countHits(oly::app::HandlerContext& context) {
-  static_cast<Game*>(context.userData())->hits += context.eventCount();
-}
-
-world.insertResource(Game{});
-engine.addSystem<&steer>(oly::app::UpdateBefore{}, "steer").inStates({game::playing});
-engine.on<Hit>("countHits", countHits, &world.resource<Game>());
-engine.requestState(game::playing);
+template <auto Function, class P>
+SystemBuilder addSystem(P phase, std::string_view name);
+SystemBuilder addSystem(ScheduleKey phase, std::string_view name, const SystemDescriptor& descriptor);
 ```
 
-`OLY_SYSTEM`, `OLY_HANDLER` and `OLY_STATE_HOOK` are only needed when a client registers by name ([C++ systems, handlers and hooks](#c-systems-handlers-and-hooks)). A desktop game with no client can use plain functions, as above.
+Registers `Function` in the phase `P`, with the access its parameters declare. A captureless lambda passes as `+[](...) {}`. Names are unique in one `Engine` and break ties in the order ([Phases and their order](../contract/loop.md#phases-and-their-order)). Stops with `OLY_ASSERT` on a repeated name (`addSystem: system "<name>" already registered`), inside `frame` (`addSystem: system "<name>" registered during frame`) and after the first `frame` (`addSystem: "<name>" registered after the first frame`). The second form takes a phase key and a descriptor ([`systemDescriptor`](#systemdescriptor)).
+
+### `SystemBuilder`
+
+```cpp
+template <class S> SystemBuilder& inSet();
+template <class S> SystemBuilder& before();
+template <auto Function> SystemBuilder& before();
+SystemBuilder& before(std::string_view systemName);
+template <class S> SystemBuilder& after();
+template <auto Function> SystemBuilder& after();
+SystemBuilder& after(std::string_view systemName);
+SystemBuilder& whilePaused(bool whilePaused = true);
+SystemBuilder& inStates(std::initializer_list<State> states);
+SystemId id() const noexcept;
+```
+
+What `addSystem` returns. `inSet<S>()` puts the system in the set `S`. Each `before` or `after` adds one constraint against a set (`<S>`), every registration of a function (`<&f>`) or one system (`"name"`). `whilePaused` is [`setWhilePaused`](#enginesetwhilepaused), `inStates` is [`setSystemStates`](#enginesetsystemstates), and `id()` is the `SystemId`. A type used both as a set and as a phase stops with `OLY_ASSERT` (`inSet: type "<name>" is used as both a phase and a set`, and the same with `addSystem`).
 
 ### `Engine::setWhilePaused`
 
@@ -132,7 +138,7 @@ engine.requestState(game::playing);
 void setWhilePaused(SystemId system, bool whilePaused);
 ```
 
-In the gameplay phases, a `whilePaused` system runs only in paused steps and the others only in unpaused ones. A system of a `Frame` phase, such as Render, cannot be `whilePaused`: the call stops with `OLY_ASSERT` (`setWhilePaused: frame system "<name>" cannot be whilePaused`) when the phase is already declared, and the first `frame` stops when `addPhase` declares it later (`frame: system "<name>" of phase "<P>" of the frame cannot be whilePaused`).
+A `whilePaused` system of a fixed-step phase runs only in paused steps, and every other one only in unpaused steps ([Which systems run](../contract/loop.md#which-systems-run)). A system of a `Frame` or `Rebuild` phase stops with `OLY_ASSERT` (`setWhilePaused: frame system "<name>" cannot be whilePaused`, `setWhilePaused: rebuild system "<name>" cannot be whilePaused`); when the phase is declared after the call, the first `frame` reports it.
 
 ### `Engine::setSystemStates`
 
@@ -140,42 +146,47 @@ In the gameplay phases, a `whilePaused` system runs only in paused steps and the
 void setSystemStates(SystemId system, std::initializer_list<State> states);
 ```
 
-Restricts the system to the given states ([States](states.md)), in every phase, including Render. An empty list removes the restriction. With no active state, a restricted system does not run. Cannot be called during `frame`.
-
-```cpp
-engine.setSystemStates(spinId, {game::playing});
-```
+Restricts the system to the given states, in every phase ([Systems and handlers restricted to states](../contract/states.md#systems-and-handlers-restricted-to-states)). An empty list removes every restriction. Stops with `OLY_ASSERT` inside `frame` (`setSystemStates: state restriction during frame`), for a `SystemId` that `addSystem` did not return (`setSystemStates: system=<id> out of range (<n> systems)`), for a machine the `Engine` did not declare (`setSystemStates: machine "<name>" is not declared in this Engine`) and for a state its machine does not declare (`setSystemStates: state=<index> out of range for machine "<name>" (<n> states)`).
 
 ### `Engine::setSystemStateMask`
 
 ```cpp
-void setSystemStateMask(SystemId system, StateMask mask);
+void setSystemStateMask(SystemId system, Machine machine, StateMask mask);
 ```
 
-The same restriction, with the states as a `StateMask`: bit `n` is the state with index `n` of one machine, and `0` removes the restriction. Stops with `OLY_ASSERT` (`setSystemStates: mask 0x<mask> with undeclared state (<n> states)`) when the mask sets a bit of a state that is not declared, and with `setSystemStates: state restriction during frame` during `frame`.
+Sets the restriction for one machine as a mask: bit `n` is the state with index `n`. It replaces the restriction for that machine and keeps the others; a mask of 0 removes it. A bit of a state the machine does not declare stops with `OLY_ASSERT` (`setSystemStates: mask 0x<mask> with a state that machine "<name>" does not declare (<n> states)`), with the other messages of `setSystemStates`.
 
 ```cpp
-engine.setSystemStateMask(spinId, (oly::app::StateMask{1} << game::menu.index) | (oly::app::StateMask{1} << game::playing.index));
+const oly::app::StateMask menuOrGameOver = (oly::app::StateMask{1} << game::menu.index) | (oly::app::StateMask{1} << game::gameOver.index);
+
+engine.setSystemStateMask(spinId, game::game, menuOrGameOver);
 ```
 
-## Phases, sets and constraints
+## Phases and constraints
 
-A **phase** is a group of systems that runs together and ends with one flush of the deferred changes. A **schedule** says when a phase runs: `FixedStep` phases run in each fixed step, `Frame` phases run once per frame, after the steps. The built-in phases are tags in `oly/app/phase.hpp`:
+The built-in phases and the schedules are tags in `oly/app/phase.hpp`:
 
 ```cpp
 struct FixedStep {};
 struct Frame {};
 struct Rebuild {};
-struct UpdateBefore {};    // FixedStep, id 0
-struct Update {};          // FixedStep, id 1
-struct UpdateAfter {};     // FixedStep, id 2
-struct Render {};          // Frame, id 3
-struct RebuildDerived {};  // Rebuild, id 4
+struct UpdateBefore {};
+struct Update {};
+struct UpdateAfter {};
+struct Render {};
+struct RebuildDerived {};
+
+using PhaseId = uint32_t;
+enum class ScheduleKind : uint8_t { FixedStep, Frame, Rebuild };
+using ScheduleKey = uint32_t;
 ```
 
-`UpdateBefore` runs before `Update`, and `Update` before `UpdateAfter`. A phase id is its declaration order, built-ins first. The `Rebuild` schedule runs once, in the first `frame` call, after `closeRegistration` and before the root machines start, whether or not the `Engine` is hidden, then flushes like any phase; `engine.addSystem<&rebuildIndex>(oly::app::RebuildDerived{}, "rebuildIndex")` registers a system there. `whilePaused` is a contract error on a rebuild system (`OLY_ASSERT`: `setWhilePaused: rebuild system "<name>" cannot be whilePaused`).
+When each runs and how they are ordered: [Phases and their order](../contract/loop.md#phases-and-their-order). A phase or a set is any type you declare as one; one type is never both.
 
 ```cpp
+struct Physics {};
+struct Spatial {};
+
 engine.addPhase<Physics>(oly::app::FixedStep{}).after<oly::app::Update>().before<oly::app::UpdateAfter>();
 engine.set<Spatial>().before<&collide>();
 engine.addSystem<&collide>(oly::app::UpdateAfter{}, "collide").inSet<Spatial>().after("moveAll");
@@ -184,119 +195,231 @@ engine.addSystem<&collide>(oly::app::UpdateAfter{}, "collide").inSet<Spatial>().
 ### `Engine::addPhase` and `Engine::phase`
 
 ```cpp
-template <class P, class Schedule> PhaseBuilder addPhase(Schedule schedule);  // FixedStep{} or Frame{}
-template <class P> PhaseBuilder phase();
+template <class P, class Schedule>
+PhaseBuilder addPhase(Schedule schedule);
+template <class P>
+PhaseBuilder phase();
 ```
 
-`addPhase` declares the phase `P`; declaring it twice stops with `OLY_ASSERT` (`addPhase: phase "<name>" already declared`). `phase<P>()` adds constraints to a phase declared now or later. `PhaseBuilder::before<Q>()` and `after<Q>()` each add one constraint between two phases. Two phases of one schedule need a path of constraints between them, and a constraint cannot join a `FixedStep` phase to a `Frame` phase.
+`addPhase` declares the phase `P` in the schedule `FixedStep{}`, `Frame{}` or `Rebuild{}`; another type does not compile (`addPhase: the schedule is FixedStep, Frame or Rebuild`). Declaring it twice stops with `OLY_ASSERT` (`addPhase: phase "<name>" already declared`). `phase<P>()` adds constraints to a phase declared now or later, by a plugin for example. Both stop after the first `frame` (`addPhase: "<name>" registered after the first frame`, `phase: ...`).
 
-### `Engine::set`
+### `PhaseBuilder`
 
 ```cpp
-template <class S> SetBuilder set();
+template <class Q> PhaseBuilder& before();
+template <class Q> PhaseBuilder& after();
 ```
 
-A **system set** is a tag `S` that groups systems. `set<S>().before<Q>()` and `after<Q>()` order every member of `S`; the target is a set, a function (`before<&f>()`, every registration of `f`) or a system name (`before("name")`). A set orders its members in each phase they are in. A set or a function never orders a system against itself: `after<&f>()` on a registration of `f` puts it after the other registrations of `f`. A system ordered against its own name or `SystemId` is a cycle.
+Each call adds one constraint between this phase and the phase `Q`.
 
-### `Engine::addSystem`
+### `Engine::set` and `SetBuilder`
 
 ```cpp
-template <auto Function, class P> SystemBuilder addSystem(P phase, std::string_view name);
-SystemBuilder addSystem(ScheduleKey phase, std::string_view name, const SystemDescriptor& descriptor);
+template <class S>
+SetBuilder set();
+
+template <class S> SetBuilder& before();
+template <auto Function> SetBuilder& before();
+SetBuilder& before(std::string_view systemName);
+template <class S> SetBuilder& after();
+template <auto Function> SetBuilder& after();
+SetBuilder& after(std::string_view systemName);
 ```
 
-Registers `Function` in the phase `P` with the access its parameters declare ([System parameters](#system-parameters)). Names are unique in one `Engine`: a repeat stops with `OLY_ASSERT` (`addSystem: system "<name>" already registered`). The `SystemBuilder` returned adds, each call one constraint or setting:
+`set<S>()` returns the builder of the set `S`. Each `before` or `after` orders every member of `S` against a set, every registration of a function, or one system by name.
 
-- `inSet<S>()`: the system joins the set `S`.
-- `before` / `after`, each as `<S>()` (a set), `<&f>()` (every registration of `f`) or `("name")` (one system).
-- `whilePaused(bool = true)`: as [`setWhilePaused`](#enginesetwhilepaused). A system of a `Frame` phase cannot be `whilePaused`.
-- `inStates({...})`: as [`setSystemStates`](#enginesetsystemstates).
-- `id()`: the `SystemId`.
+### `Engine::orderSystems`
 
-`Engine::orderSystems(first, second)` adds one constraint between two `SystemId`s.
+```cpp
+void orderSystems(SystemId first, SystemId second);
+```
 
-### The order rule
+Adds one constraint: `first` runs before `second`. An id out of range stops with `OLY_ASSERT` (`orderSystems: system=<first> or <second> out of range (<n> systems)`).
 
-Registration closes at the top of the first `frame`. Then the engine builds the order of each schedule:
+### `Engine::phaseId` and `Engine::phaseName`
 
-1. Phases follow their constraints.
-2. Inside a phase, systems follow their constraints, and a system with no constraint between two others runs in **name order**.
+```cpp
+template <class P>
+PhaseId phaseId() const;
+std::string_view phaseName(PhaseId phase) const;
+```
 
-The order depends on names and constraints only, never on registration order or plugin install order. A constraint that makes a cycle, two phases with no order between them, and a system that needs a missing resource stop the first `frame` with one `OLY_ASSERT` that lists every problem, one per line, each starting with `frame: ` ([Errors](../errors.md#c)). After the first `frame`, `addSystem`, `addPhase`, `set`, `phase` and `orderSystems` stop with `OLY_ASSERT` (`<operation>: "<name>" registered after the first frame`).
+`phaseId<P>()` is the id of a declared phase (`OLY_ASSERT`: `phaseId: phase "<name>" not declared`); ids follow declaration order, the built-in phases first. `phaseName` is the name of the phase type.
 
-`Engine::phaseId<P>()` returns the `PhaseId` of `P` (`OLY_ASSERT` when not declared) and `Engine::phaseName(PhaseId)` its name.
+### `systemDescriptor`
 
-### Access conflicts
+```cpp
+struct SystemDescriptor {
+  void (*declare)(Access& access);
+  void (*resolve)(detail::ResolveContext& context, detail::SystemSlots& slots);
+  void (*run)(const detail::SystemSlots& slots, detail::RunContext& context);
+  SystemFunctionKey key;
+};
 
-Two systems of one phase **conflict** when no path of constraints orders them, they touch the same component or resource, and at least one writes it: write–write and read–write. Two reads never conflict. An exclusive system (`ecs::World&`) conflicts with every system of its phase it is not ordered with. Filters (`With`, `Without`) never make two accesses disjoint, and a restriction (`inStates`, `whilePaused`) does not exempt a pair. Systems of different phases never conflict, because a phase ends before the next starts. Every conflict of the phase is listed in the error of the first `frame` ([Errors](../errors.md#c)); fix one by ordering the pair, moving one system to another phase, or reading instead of writing. A conflict-free pair may run side by side ([Threads](#threads)).
+template <auto Function>
+const SystemDescriptor& systemDescriptor();
+```
 
-A constraint across two phases must agree with the order of the phases; it adds no order inside a phase.
-
-### Threads
-
-`EngineConfig::threadCount` is the number of threads that run the systems of a phase, the calling thread included: 1 runs everything on the calling thread (the default), 0 is the number of cores the machine reports, and `Engine::threadCount()` returns the count the `Engine` uses, never 0. The `Engine` starts `threadCount() - 1` worker threads when it is created and joins them in its destructor; they sleep while no frame runs. A web build has one thread, and a `threadCount` above 1 stops it with `OLY_ASSERT`.
-
-In the fixed-step and rebuild phases, two systems that no constraint orders run side by side, on any thread, as soon as every system with a constraint before them has finished. The `Render` phase and the event handlers run on the calling thread. A system **runs alone** when it declares `Commands`, `Tasks` or `ecs::World&`: every system before it in the phase's dispatch order has finished when it starts, and no system after it starts before it finishes. That is what allocates entity ids and task handles in dispatch order, whatever the thread count.
-
-The result does not depend on the thread count. Each system records its commands and events into its own buffers, and at the end of the phase the `Engine` appends them to the phase's in dispatch order and flushes once, so the entity ids, the order of the events a handler receives and the order of the components in a table are the ones of one thread. A system must still write nothing it did not declare: a `Res<T>` that two side-by-side systems touch with one writing is a conflict the first `frame` reports, but a pointer the system keeps in a resource or a global is a data race the `Engine` cannot see. An exception from a system on any thread starts no system after it, reaches the caller of `frame`, and the next `frame` recovers as it does with one thread ([Exception recovery](../../explanation/architecture/app.md#exception-recovery)).
-
-### Engine controls as parameters
-
-`StateRequest<M>` requests a state of the machine of type `M` (`request(State)`, as `Engine::requestState`); `Res<PauseRequest>` pauses and resumes (`pause()`, `resume()`, `requested()`); `Res<const ActionMap>` reads the actions of the step. They resolve to the `Engine` that runs the system, so two `Engine`s on one `World` do not share them. `StepInfo` holds the clock, the state and the pause as they were at the start of the phase; `SystemInfo` holds the system's name and id.
+The descriptor of a system function, one instance per function. `OLY_SYSTEM` registers it by name, and the second form of `addSystem` takes it. `declare` fills the declared access.
 
 ## C++ systems, handlers and hooks
 
-Three macros define the functions a game registers. Each one registers its function **by name** when the module loads, so an environment can find it from a string. That is what the C API's `olyEngineAddNative*` functions use, for every client.
+Three macros register a function **by name** when the program starts, so a client finds it from a string (the C API's `olyEngineAddNative*`, [C API](../c-api.md)). A game with no client registers plain functions and needs none of them.
 
 | Macro | Defines | Native registration |
 |---|---|---|
-| `OLY_SYSTEM(name);` | after the definition of the function `name` | `engine.addSystem<&name>(phase, "name")` |
-| `OLY_HANDLER(name, Event)` | `void name(HandlerContext& context, std::span<const Event> events)` | `engine.on<Event>("name", lambda)` ([Events](events.md#engineon)) |
-| `OLY_STATE_HOOK(name)` | `void name(oly::app::StateContext& context)` | `engine.onEnter(state, "name", name)` / `onExit` |
+| `OLY_SYSTEM(name);` | nothing: it goes after the definition of the function `name` | `engine.addSystem<&name>(phase, "name")` |
+| `OLY_HANDLER(name, EventType)` | `void name(HandlerContext& context, std::span<const EventType> events)` | `engine.on<EventType>("name", ...)` ([Events in C++](events.md#oly_handler)) |
+| `OLY_STATE_HOOK(name)` | `void name(oly::app::StateContext& context)` | `engine.onEnter(state, "name", name)`, `onExit` ([States in C++](states.md#oly_state_hook)) |
 
-A system or a state hook is already the plain function that `addSystem`, `onEnter` and `onExit` take. A handler takes its batch as a span, so its native registration is a lambda.
-
-Include the engine headers you use and the generated schema:
-
-```cpp
-#include "oly/app/handler.hpp"        // OLY_HANDLER
-#include "oly/app/state_context.hpp"  // OLY_STATE_HOOK (StateContext)
-#include "oly/app/system.hpp"         // OLY_SYSTEM, after system_descriptor.hpp
-#include "oly/app/task_context.hpp"   // TaskContext, payloads
-#include "oly/ecs/query.hpp"          // With, Without
-#include "schema.generated.hpp"       // your components, events, actions, machines and states
-```
+`OLY_SYSTEM` needs `oly/app/system.hpp` and `oly/app/system_descriptor.hpp`; `OLY_HANDLER` is in `oly/app/handler.hpp` and `OLY_STATE_HOOK` in `oly/app/state.hpp`.
 
 ## System parameters
 
-A system function declares what it needs as parameters. The engine builds the declared access from the parameter types, which is what lets it order systems and refuse conflicts. A system is a function pointer with no `void*`: its state is a resource.
+A system takes up to 16 parameters, each of one of the types below (`addSystem: a system takes at most 16 parameters`). Any other type does not compile (`addSystem: this parameter type is not a system parameter (...)`), and neither does a write through a `const` one. What each declares: [Declared access](../contract/parallel.md#declared-access).
+
+| Parameter | Gives |
+|---|---|
+| `Query<Ts...>` | `each`, `eachBlock`, `single`, `trySingle`, `eachParallel`, `eachBlockParallel` ([Queries in C++](queries.md)) |
+| `Lookup<const T>`, `Lookup<T>` | `get(entity)`, `tryGet(entity)`, `has(entity)` |
+| `Res<const T>`, `Res<T>` | `get()`, `operator*`, `operator->` |
+| `Commands` | deferred `spawn`, `destroy`, `add`, `remove`, `addById`, `removeById`, `scopeTo`; `isAlive` |
+| `Events<E>` | `emit(event)` |
+| `Tasks` | `schedule`, `after`, `every` |
+| `StateRequest<M>` | `request(state)` |
+| `const StepInfo&` | the clock, the pause and the states at the start of the phase |
+| `const SystemInfo&` | the running system's id, name, phase and schedule |
+| `ecs::World&` | the `World`, with direct changes; the system is exclusive |
+
+A `Res<T>` whose resource is not inserted, and an `Events<E>` whose event is not declared, stop the first `frame` with the system's name.
+
+### `Query`
 
 ```cpp
-#include "oly/app/system_descriptor.hpp"
-#include "oly/app/system_parameters.hpp"
-
-void move(oly::app::Query<Position, const Velocity> bodies, oly::app::Res<const Clock> clock) {
-  bodies.each([&](Position& position, const Velocity& velocity) { position.x += velocity.x * clock->delta; });
-}
+template <class... Ts>
+class Query;
 ```
 
-| Parameter | Declares | Gives |
-|---|---|---|
-| `Query<Ts...>` | a read of each `const T`, a write of each `T`; `ecs::With<...>` and `ecs::Without<...>` declare nothing | `each`, `eachBlock`, `single`, `trySingle`, `matchedCount`, as `ecs::Query` |
-| `Lookup<const T>`, `Lookup<T>` | a read, a write of component `T` | `get(Entity)`, `tryGet(Entity)`, `has(Entity)`; for a tag only `Lookup<const Tag>`, with `has` alone |
-| `Res<const T>`, `Res<T>` | a read, a write of resource `T` | `get()`, `operator*`, `operator->` |
-| `Commands` | nothing | `spawn`, `destroy`, `add`, `remove<T>`, `addById`, `removeById`, `scopeTo`, `isAlive`; deferred to the phase's flush |
-| `Events<E>` | nothing | `emit(const E&)` |
-| `Tasks` | nothing | `schedule`, `after`, `every`; no `cancel` |
-| `const StepInfo&` | nothing | `time`, `fixedDeltaTime`, `interpolation`, `state`, `paused` |
-| `const SystemInfo&` | nothing | `id`, `name`, `phase`, `schedule` |
-| `ecs::World&` | the system is exclusive | direct access to the world |
+`Ts` are `T`, `const T`, `ecs::With<...>` and `ecs::Without<...>`, in any order. It forwards to the `ecs::Query` the `World` caches for the components and filters ([Queries in C++](queries.md)), and adds the parallel loops.
 
-A write of a type replaces its read in the declared access. `StepInfo` is the same for every system of one phase run: `paused` is the pause request read when the phase starts. A parameter of any other type does not compile (`addSystem: this parameter type is not a system parameter`), and neither does a write through a `const` parameter. A system takes at most 16 parameters.
+### `Lookup`
 
-An exclusive system takes `ecs::World&` and may change structure directly; no other system runs beside it.
+```cpp
+template <class T>
+class Lookup {
+ public:
+  T& get(ecs::Entity entity) const;
+  T* tryGet(ecs::Entity entity) const noexcept;
+  bool has(ecs::Entity entity) const noexcept;
+};
+```
 
-A `Res<T>` whose resource is not inserted, and an `Events<E>` whose event is not declared, are reported with the system's name when registration closes.
+One component of any entity, as `World::get`, `tryGet` and `has` ([World and entities in C++](world-and-entities.md#read-and-write-values)). A tag takes only `Lookup<const Tag>`, with `has` alone: `Lookup<Tag>` does not compile (`Lookup<Tag> is not allowed; use Lookup<const Tag>, which gives has only`).
+
+### `Res`
+
+```cpp
+template <class T>
+class Res {
+ public:
+  T& get() const noexcept;
+  T& operator*() const noexcept;
+  T* operator->() const noexcept;
+};
+```
+
+A resource of the `World` ([Resources](world-and-entities.md#resources)), or one of the `Engine`'s own controls, which a system reaches the same way: `Res<PauseRequest>`, `Res<const input::ActionMap>` and `Res<Scheduler>`. A control is the one of the `Engine` that runs the system.
+
+### `Commands`
+
+```cpp
+ecs::Entity spawn();
+template <class... Ts>
+ecs::Entity spawn(Ts&&... components);
+void destroy(ecs::Entity entity);
+template <class T>
+void add(ecs::Entity entity, T&& value);
+template <class T>
+void remove(ecs::Entity entity);
+void addById(ecs::Entity entity, ecs::ComponentId componentId, void* value);
+void removeById(ecs::Entity entity, ecs::ComponentId componentId);
+void scopeTo(ecs::Entity entity, Machine machine);
+bool isAlive(ecs::Entity entity) const noexcept;
+```
+
+Records structural changes for the flush that ends the phase ([Direct and deferred changes](../contract/changes.md#direct-and-deferred-changes)). `spawn` returns the handle at once. `scopeTo` adds the machine's scope tag at the flush; the machine must be active when the system runs (`OLY_ASSERT`: `scopeTo e=<index>:<generation> machine="<name>": the machine is not active`). `isAlive` reads the `World`, so it stays `true` after a `destroy` until the flush. A system with `Commands` runs alone ([Systems that run alone](../contract/parallel.md#systems-that-run-alone)).
+
+```cpp
+void removeDead(oly::app::Query<const game::Health, oly::ecs::With<game::Enemy>> enemies, oly::app::Commands commands) {
+  enemies.each([&](oly::ecs::Entity entity, const game::Health& health) {
+    if (health.value <= 0) {
+      commands.destroy(entity);
+    }
+  });
+}
+
+OLY_SYSTEM(removeDead);
+```
+
+### `Events`
+
+```cpp
+template <class E>
+class Events {
+ public:
+  void emit(const E& event);
+};
+```
+
+Emits an event of a declared type; the system's events are dispatched in stage 4 of the step ([When events are dispatched](../contract/events.md#when-events-are-dispatched)). `E` must be trivially copyable (`Events<E>: the event must be trivially copyable`).
+
+### `Tasks`
+
+```cpp
+template <class... Arguments> TaskHandle schedule(Arguments&&... arguments);
+template <class... Arguments> TaskHandle after(Arguments&&... arguments);
+template <class... Arguments> TaskHandle every(Arguments&&... arguments);
+```
+
+The three calls of [`Scheduler`](schedule.md#after-and-every), with the same arguments. `cancel`, `isPending` and `scopeTo` are on `Res<Scheduler>`. A system with `Tasks` runs alone.
+
+### `StateRequest`
+
+```cpp
+template <class M>
+class StateRequest {
+ public:
+  void request(State state);
+};
+```
+
+Requests a state of the machine of type `M`, as `Engine::requestState` ([When a change applies](../contract/states.md#when-a-change-applies)). A state of another machine stops with `OLY_ASSERT` (`request: state "<state>" is of machine "<other>", not of the machine "<machine>" of this StateRequest`).
+
+```cpp
+void startOnConfirm(oly::app::Res<const oly::input::ActionMap> actions, oly::app::StateRequest<game::Game> stateRequest) {
+  if (actions->button(game::confirm).pressed) {
+    stateRequest.request(game::playing);
+  }
+}
+
+OLY_SYSTEM(startOnConfirm);
+```
+
+### `StepInfo`
+
+```cpp
+struct StepInfo {
+  double time;
+  float fixedDeltaTime;
+  float interpolation;
+  bool paused;
+  const detail::MachineStates* machines;
+
+  State state(Machine machine) const noexcept;
+};
+```
+
+The values at the start of the phase, the same for every system of one phase run ([Time and interpolation](../contract/loop.md#time-and-interpolation)). `paused` is the pause request read when the phase starts. `state(machine)` has `index == NoStateIndex` while the machine is not active.
 
 ### `SystemInfo`
 
@@ -309,35 +432,91 @@ struct SystemInfo {
 };
 ```
 
-`const SystemInfo&` gives the `SystemId` that `addSystem` returned for the running system, its name and its phase. Use it with a function that serves several registrations, to know which one is running. It is valid only during the call.
+The running system's `SystemId`, the name it was registered with, its phase and its schedule, for a function registered several times. It is valid only during the call.
 
-### Engine state as resources
+### `Access` and `conflictsBetween`
 
-State that a system keeps goes in a resource, read as `Res<T>` ([Resources](world-and-entities.md#resources)). A system does not take a `void*`.
+```cpp
+struct Access {
+  std::vector<ecs::ComponentId> componentReads, componentWrites;
+  std::vector<ecs::ResourceId> resourceReads, resourceWrites;
+  bool exclusive = false;
+  bool allocates = false;
 
-| Need | Parameter |
-|---|---|
-| query | `oly::app::Query<Position, const Velocity, oly::ecs::With<Enemy>>` |
-| read / write one component | `Lookup<Health>`: `get(entity)` (reference), `tryGet(entity)` (pointer or `nullptr`), `has(entity)` |
-| create, change structure | `Commands`: `spawn`, `add`, `remove<T>`, `destroy`, `scopeTo`, `isAlive` |
-| events | `Events<EnemyDied>`: `emit(EnemyDied{entity, x, y})` ([Events](events.md#eventsemit-and-contextemit)) |
-| input | `Res<const input::ActionMap>`: `button(game::shoot).held` ([Input](input.md)) |
-| time, state, pause | `const StepInfo&`: `fixedDeltaTime`, `time`, `interpolation`, `state`, `paused` |
-| schedule | `Tasks`: `after(seconds, function, payload)` ([Schedule](schedule.md)) |
-| request a state | `StateRequest<game::Game>`: `request(game::gameOver)` ([States](states.md)) |
-| pause, resume | `Res<PauseRequest>`: `pause()`, `resume()`, `requested()` |
-| where it runs | `const SystemInfo&` |
+  void readComponent(ecs::ComponentId id);
+  void writeComponent(ecs::ComponentId id);
+  void readResource(ecs::ResourceId id);
+  void writeResource(ecs::ResourceId id);
+};
+
+enum class ConflictKind : uint8_t { Component, Resource, Exclusive };
+
+struct Conflict {
+  ConflictKind kind;
+  uint32_t id;
+  bool firstWrites;
+  bool secondWrites;
+};
+
+std::vector<Conflict> conflictsBetween(const Access& first, const Access& second);
+```
+
+The declared access of a system, as `SystemDescriptor::declare` fills it: sorted lists with no repetition. `writeComponent` and `writeResource` replace a read of the type with a write, and `readComponent` and `readResource` add nothing to a type already written. `allocates` is set by `Commands` and `Tasks`. `conflictsBetween` returns every type both touch where one writes, components first, in id order, or a single `Exclusive` entry when either is exclusive ([Conflicts](../contract/parallel.md#conflicts)).
 
 ## The contexts
 
-Three contexts reach a game's code besides the system parameters. All of them derive from the same base, so they share the calls in the first row. They change the world at once.
+A handler, a scheduled task and a state hook receive a context instead of parameters. Each is valid only during the call, and its structural changes are direct ([Direct and deferred changes](../contract/changes.md#direct-and-deferred-changes)).
 
-| | `HandlerContext` | `TaskContext` | `StateContext` |
-|---|---|---|---|
-| structural changes | direct | direct | direct |
-| members only this context has | `eventType()`, `handlerId()`, `name()`, `userData()`, `events<T>()`, `eventCount()`, `eventData()` | `handle()`, `lastRun()`, `payload<P>()` | `hookId()`, `name()`, `userData()`, `fromState()`, `toState()`, `entering()` |
+| Context | Base | Own members |
+|---|---|---|
+| `HandlerContext` | `DirectContext` | `eventType()`, `handlerId()`, `name()`, `userData()`, `events<T>()`, `eventCount()`, `eventData()` ([Events in C++](events.md#the-handler-context)) |
+| `TaskContext` | `DirectContext` | `handle()`, `lastRun()`, `payload<P>()` ([Schedule in C++](schedule.md#the-task-context)) |
+| `StateContext` | `DirectContext` | `hookId()`, `name()`, `userData()`, `fromState()`, `toState()`, `entering()` ([States in C++](states.md#statecontext)) |
 
-Every context has `time()`, `fixedDeltaTime()`, `paused()`, `pause()`, `resume()`, `state()`, `requestState()`, `actions()`, `schedule()`, `query`, `get`, `tryGet`, `has`, `isAlive`, `emit`, `spawn`, `destroy`, `add`, `remove` and `scopeTo`. Each context is valid only during the call it was passed to. The members of each: [`HandlerContext`](events.md#handlercontextevents), [`TaskContext`](schedule.md#the-task-context) and [`StateContext`](states.md#statecontexthookid). A system does not receive a context: it declares [parameters](#system-parameters).
+### `EngineContext`
+
+```cpp
+float fixedDeltaTime() const noexcept;
+double time() const noexcept;
+void requestState(State state);
+State state(Machine machine) const;
+void pause() noexcept;
+void resume() noexcept;
+bool paused() const noexcept;
+input::ActionMap& actions() const noexcept;
+template <class... Ts, class... Filters>
+ecs::Query<Ts...>& query(Filters... filters);
+template <class T>
+T& get(ecs::Entity entity);
+template <class T>
+T* tryGet(ecs::Entity entity) noexcept;
+template <class T>
+bool has(ecs::Entity entity) const noexcept;
+bool isAlive(ecs::Entity entity) const noexcept;
+template <class T>
+void emit(const T& event);
+Scheduler& schedule() const noexcept;
+```
+
+The calls every context has. They forward to the `Engine` and the `World`: `query`, `get`, `tryGet`, `has` and `isAlive` as on [the `World`](world-and-entities.md), `requestState` and `state` as on [the `Engine`](states.md#enginerequeststate), and `emit` as [`Engine::emit`](#engineemit), dispatched as [When events are dispatched](../contract/events.md#when-events-are-dispatched) says.
+
+### `DirectContext`
+
+```cpp
+ecs::Entity spawn();
+template <class... Ts>
+ecs::Entity spawn(Ts&&... components);
+void destroy(ecs::Entity entity);
+template <class T>
+void add(ecs::Entity entity, T&& value);
+template <class T>
+void remove(ecs::Entity entity);
+void addById(ecs::Entity entity, ecs::ComponentId componentId, void* value);
+void removeById(ecs::Entity entity, ecs::ComponentId componentId);
+void scopeTo(ecs::Entity entity, Machine machine);
+```
+
+The direct structural changes, as the `World` calls of the same names ([World and entities in C++](world-and-entities.md)). `scopeTo` adds the machine's scope tag at once ([Scope to a machine](states.md#scope-to-a-machine)).
 
 ## Emit from the host
 
@@ -348,10 +527,10 @@ template <class T>
 void emit(const T& event);
 ```
 
-Emits an event from the code that owns the `Engine`, such as the game's `main`, a host or a test. It is valid inside and outside `frame`. Outside, the event is dispatched in the next fixed step. `T` must be declared (`declareSchema` does it for the events of the schema): otherwise the call stops with `OLY_ASSERT` (`emit: event "<T>" not declared`). Inside a system, handler or task, use `context.emit`: it dispatches in the next round of the current step.
+Emits an event from the code that owns the `Engine`, inside or outside `frame` ([When events are dispatched](../contract/events.md#when-events-are-dispatched)). `T` must be declared (`OLY_ASSERT`: `emit: event "<T>" not declared`).
 
 ```cpp
-engine.emit(EnemyDied{oly::ecs::NullEntity, 0.0f, 0.0f});
+engine.emit(game::EnemyDied{oly::ecs::NullEntity, 0.0f, 0.0f});
 ```
 
 ## Time and interpolation
@@ -364,7 +543,7 @@ double fixedDeltaTime() const noexcept;
 double interpolation() const noexcept;
 ```
 
-`time()` is `steps × fixedDeltaTime()`. Inside a system it is the start of the current step, and it does not advance in paused steps. `interpolation()` is how far the real time is between the last step and the next; read it in Render. Every context has `fixedDeltaTime()` (a `float`) and `time()`; a system reads `interpolation` from `StepInfo`. What they mean: [Time and interpolation](../../explanation/concepts/engine-and-systems.md#time-and-interpolation).
+`time()` is the game clock and `fixedDeltaTime()` the length of a step, both in seconds; `interpolation()` is how far the accumulator is into the next step ([Time and interpolation](../contract/loop.md#time-and-interpolation)). A context has `time()` and `fixedDeltaTime()` (a `float`); a system reads `StepInfo`.
 
 ## Pause
 
@@ -376,20 +555,93 @@ void resume() noexcept;
 bool paused() const noexcept;
 ```
 
-A request made in the middle of a step takes effect from the next fixed step. In a system, `context.pause()`, `context.resume()` and `context.paused()` do the same.
+Set and read the pause request ([Pause](../contract/loop.md#pause)). A context has the same three calls.
+
+### `PauseRequest`
 
 ```cpp
-engine.pause();
-engine.resume();
-engine.paused();
+class PauseRequest {
+ public:
+  void pause() noexcept;
+  void resume() noexcept;
+  bool requested() const noexcept;
+};
 ```
 
-Register a system that resumes the game with `setWhilePaused`: [Engine::setWhilePaused](#enginesetwhilepaused). Which parts keep running: [Pause](../../explanation/concepts/engine-and-systems.md#pause).
+The `Engine`'s pause request, which a system reaches as `Res<PauseRequest>`.
 
 ```cpp
-engine.addSystem<&pauseOnPress>(oly::app::UpdateBefore{}, "pauseOnPress");
+void pauseOnPress(oly::app::Res<const oly::input::ActionMap> actions, oly::app::Res<oly::app::PauseRequest> pauseRequest) {
+  if (actions->button(game::pause).pressed) {
+    pauseRequest->pause();
+  }
+}
+
+void resumeOnPress(oly::app::Res<const oly::input::ActionMap> actions, oly::app::Res<oly::app::PauseRequest> pauseRequest) {
+  if (actions->button(game::pause).pressed) {
+    pauseRequest->resume();
+  }
+}
+```
+
+**Where you own the `Engine`** (native):
+
+```cpp
+engine.addSystem<&pauseOnPress>(oly::app::UpdateBefore{}, "pauseOnPress").before<&resumeOnPress>();
 engine.addSystem<&resumeOnPress>(oly::app::UpdateBefore{}, "resumeOnPress").whilePaused();
 ```
+
+The two write `PauseRequest` in one phase, so they need a constraint ([Conflicts](../contract/parallel.md#conflicts)); the `whilePaused` one runs only in paused steps, the other only in unpaused ones.
+
+## When a system throws
+
+An exception from a system, a handler, a task, a state hook or an observer leaves `frame` and reaches its caller, and `inFrame()` stays `true`. The next `frame` call recovers before it runs anything ([A system that throws](../contract/loop.md#a-system-that-throws)).
+
+## Save and restore
+
+What a save holds and when each call is allowed: [Save and restore](../contract/save-and-restore.md). The steps: [Save and restore](../../how-to/save-and-restore.md).
+
+### `Engine::save`
+
+```cpp
+std::vector<std::byte> save() const;
+```
+
+Returns the save of the `World` and the `Engine`. Stops with `OLY_ASSERT` (`save: called inside a frame`, `save: no reflection table declared; setUpGame declares it, or call declareReflection`, `save: events pending: <types>`, `save: <n> scheduled tasks pending; tasks are not saved`, `save: machine "<name>" has a state request pending`, `save: type=<name> has no stable id: only schema types are saved`, `save: type=<name> is not in the reflection table`, `image: e=<index>:<generation> is reserved, flush the command buffer first`).
+
+### `Engine::restore`
+
+```cpp
+LoadReport restore(std::span<const std::byte> bytes);
+```
+
+Loads a save into a fresh `World` and `Engine` and returns what it did. Stops with `OLY_ASSERT` (`restore: called after the first frame call`, `restore: the Engine was already restored`, `restore: no reflection table declared; setUpGame declares it, or call declareReflection`, `restore: the World already held an entity`). A save this build cannot read is a refusal in the report, never an `OLY_ASSERT`, and changes nothing.
+
+```cpp
+oly::ecs::World world;
+oly::app::Engine engine(world);
+
+oly::app::setUpGame(engine);
+
+const oly::app::LoadReport report = engine.restore(bytes);
+```
+
+### `LoadReport`
+
+```cpp
+struct LoadReport {
+  std::string refusal;
+  std::vector<std::string> droppedTypes;
+  std::vector<std::string> droppedFields;
+  std::vector<std::string> zeroedFields;
+  std::vector<std::string> droppedMachines;
+  std::vector<std::string> startedMachines;
+
+  bool loaded() const noexcept;
+};
+```
+
+`loaded()` is `refusal.empty()`. `refusal` says why the save was refused; the lists say what a loaded save dropped, zeroed or started ([A save from another build](../contract/save-and-restore.md#a-save-from-another-build)). A refused report holds only the refusal.
 
 ## Time per system
 
@@ -400,9 +652,7 @@ void setTimingEnabled(bool enabled);
 bool timingEnabled() const noexcept;
 ```
 
-Timing is off by default. While it is on, each fixed step and each `Render` records the time of every system that runs and of the flush that ends each phase. Event handlers and scheduled tasks are not timed. The clock is `std::chrono::steady_clock`: it is coarse on MinGW under Wine and on WASM, so a system that ran may measure 0 ns. Off, a frame pays one branch per phase.
-
-`setTimingEnabled` cannot be called during `frame`: it stops with `OLY_ASSERT` (`setTimingEnabled: called during frame`) ([Errors](../errors.md)).
+Timing is off by default. While it is on, each phase run records the time of every system that runs and of the flush that ends the phase. Handlers, tasks and hooks are not timed. The clock is `std::chrono::steady_clock`, coarse on MinGW under Wine and on WASM, so a system that ran may measure 0 ns. Off, a frame pays one branch per phase. A call inside `frame` stops with `OLY_ASSERT` (`setTimingEnabled: called during frame`).
 
 ```cpp
 engine.setTimingEnabled(true);
@@ -415,27 +665,27 @@ for (const oly::app::SystemTiming& timing : engine.systemTimings()) {
 }
 ```
 
-### `Engine::blockTimings`
-
-```cpp
-std::span<const BlockTiming> blockTimings(SystemId system) const;
-```
-
-The records of the system's last run, one per thread that took blocks of its [parallel queries](queries.md#iterate-in-parallel). A record spans the thread's first block's start to its last block's end, summed over the system's parallel queries in that run, with the number of blocks it took. It is empty while timing is off, for a system with no parallel query and for one that did not run. The span stays valid until the next `setTimingEnabled` call. Systems side by side each write their own records.
-
-### `Engine::systemTimings`
+### `Engine::systemTimings` and `Engine::flushTimings`
 
 ```cpp
 std::span<const SystemTiming> systemTimings() const noexcept;
 std::span<const FlushTiming> flushTimings() const noexcept;
 ```
 
-- Timing off: both spans are empty.
-- Timing on: both spans are empty until registration closes at the first `frame`. After it, `systemTimings()` has one entry per system in dispatch order (fixed-step phases, then frame phases) and `flushTimings()` one entry per phase in the same order, each with `ran = false` and 0 ns until its phase runs.
-- Each phase overwrites the entries of its phase. After a frame, the gameplay entries hold the last fixed step and the `Render` entries the last `Render`. A frame with no fixed step keeps the last step's entries.
-- The spans, and the names in them, stay valid until the next `setTimingEnabled` call. Calling `setTimingEnabled` resets every entry to `ran = false` and 0 ns.
+- Timing off, or before the first `frame`: both spans are empty.
+- After the first `frame`, `systemTimings()` has one entry per system in dispatch order (the rebuild phases, then the fixed-step phases, then the frame phases) and `flushTimings()` one entry per phase in the same order, each with `ran == false` and 0 ns until its phase runs.
+- Each phase run overwrites the entries of its phase: after a frame, the fixed-step entries hold the last step and the frame entries the last frame. A frame with no step keeps the entries of the last step.
+- The spans, and the names in them, stay valid until the next `setTimingEnabled` call, which resets every entry.
 
-### `SystemTiming` and `FlushTiming`
+### `Engine::blockTimings`
+
+```cpp
+std::span<const BlockTiming> blockTimings(SystemId system) const;
+```
+
+The records of the system's last run, one per thread that took blocks of its parallel queries, summed over its parallel queries in that run. Empty while timing is off, for a system with no parallel query and for one that did not run. Same validity as `systemTimings`.
+
+### `SystemTiming`, `BlockTiming` and `FlushTiming`
 
 ```cpp
 struct SystemTiming {
@@ -451,7 +701,6 @@ struct SystemTiming {
   uint32_t blocks;
 };
 
-// One per thread that took blocks of the system's parallel queries in its last run.
 struct BlockTiming {
   uint32_t thread;
   uint64_t startNanoseconds;
@@ -466,4 +715,4 @@ struct FlushTiming {
 };
 ```
 
-`ran` is false when the pause or the system's states skipped it. `startNanoseconds` and `endNanoseconds` count nanoseconds of the clock from the `setTimingEnabled(true)` call, and `nanoseconds` is their difference. `thread` is the pool thread that ran the system (0 is the thread that called `frame`), and `blocks` the blocks of its parallel queries in this run (0 for a system with none). All types are in `oly/app/timing.hpp`, which `oly/app/engine.hpp` includes.
+`ran` is `false` when the pause or the system's states skipped it. `startNanoseconds` and `endNanoseconds` count from the `setTimingEnabled(true)` call, and `nanoseconds` is their difference. `thread` is the thread that ran the system, 0 for the one that calls `frame`. `blocks` is the number of blocks of its parallel queries in that run, 0 for a system with none. A `BlockTiming` spans from the thread's first block's start to its last block's end. The types are in `oly/app/timing.hpp`.

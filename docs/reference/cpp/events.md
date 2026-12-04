@@ -1,12 +1,12 @@
 # Events in C++
 
-[Reference](../../README.md#reference) · Concept: [Events](../../explanation/concepts/events.md) · TypeScript: [Events in TypeScript](../typescript/events.md)
+[Reference](../../README.md#reference) · Contract: [Events](../contract/events.md) · TypeScript: [Events in TypeScript](../typescript/events.md)
 
-Headers: `oly/app/event.hpp`, `oly/app/handler.hpp`, `oly/app/engine.hpp`, `oly/app/context.hpp` and `oly/app/system_parameters.hpp`. When events are dispatched, in what order and what rounds are: the [concept page](../../explanation/concepts/events.md).
+Headers: `oly/app/engine.hpp`, `oly/app/handler.hpp`, `oly/app/context.hpp` and `oly/app/system_parameters.hpp`. When events are dispatched, in what order, and what a handler may find: [Events](../contract/events.md).
 
 ## Declare, emit, handle
 
-An event is a trivially copyable struct. The schema declares it (`event EnemyDied { entity: entity, x: f32, y: f32 }`) and the build generates the struct ([Schema in C++](schema.md)).
+An event is a trivially copyable struct. The schema declares it (`event EnemyDied { entity: entity, x: f32, y: f32 }`) and the build generates `game::EnemyDied` ([Schema in C++](schema.md)).
 
 ### `Engine::declareEvent`
 
@@ -15,24 +15,24 @@ template <class T>
 EventTypeId declareEvent(std::string_view name = oly::core::typeName<T>());
 ```
 
-Declares the event type `T` and returns its `EventTypeId`. The declaration order is the dispatch order of the types. `setUpGame` declares the events of the schema, so a game does not call it. Declaring during `frame` stops with `OLY_ASSERT` (`declareEvent: event "<name>" declared during frame`), and so does declaring the same type twice (`declareEvent: event "<name>" already declared`).
+Declares the event type `T` and returns its `EventTypeId`. The declaration order is the dispatch order of the types ([Handler order](../contract/events.md#handler-order)). `setUpGame` declares the events of the schema, so a game does not call it. `T` must be trivially copyable, with an alignment no larger than `__STDCPP_DEFAULT_NEW_ALIGNMENT__`; otherwise it does not compile. Stops with `OLY_ASSERT` inside `frame` (`declareEvent: event "<name>" declared during frame`) and for a type declared twice (`declareEvent: event "<name>" already declared`).
 
-### `Events::emit` and `context.emit`
+### `Events::emit` and `EngineContext::emit`
 
 ```cpp
+template <class E>
+void Events<E>::emit(const E& event);
 template <class T>
-void Events<T>::emit(const T& event);   // a system parameter
-template <class T>
-void context.emit(const T& event);      // a handler, task or hook
+void EngineContext::emit(const T& event);
 ```
 
-Emits `event` from a system (the `Events<T>` parameter, which declares nothing), handler, task or hook. It is dispatched in the rounds of the current step, as the [dispatch table](../../explanation/concepts/events.md#when-events-are-dispatched) says. An event type that is not declared stops with `OLY_ASSERT` (`emit: event "<T>" not declared`). From the code that owns the `Engine`: [Engine::emit](engine-and-systems.md#engineemit).
+Emits `event` from a system (the [`Events<E>`](engine-and-systems.md#events) parameter), a handler, a task or a hook. From the code that owns the `Engine`: [`Engine::emit`](engine-and-systems.md#engineemit). When it is dispatched: [When events are dispatched](../contract/events.md#when-events-are-dispatched). A type that is not declared stops with `OLY_ASSERT` (`emit: event "<T>" not declared`); in a system, the first `frame` reports it (`system "<name>" emits event "<T>", which is not declared`).
 
 ```cpp
-void killDead(oly::app::Query<const Health, const Position, oly::ecs::With<Enemy>> enemies, oly::app::Events<EnemyDied> enemyDied) {
-  enemies.each([&](oly::ecs::Entity entity, const Health& health, const Position& position) {
+void killDead(oly::app::Query<const game::Health, const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Events<game::EnemyDied> enemyDied) {
+  enemies.each([&](oly::ecs::Entity entity, const game::Health& health, const oly::essentials2d::Position& position) {
     if (health.value <= 0) {
-      enemyDied.emit(EnemyDied{entity, position.x, position.y});
+      enemyDied.emit(game::EnemyDied{entity, position.x, position.y});
     }
   });
 }
@@ -46,11 +46,12 @@ OLY_SYSTEM(killDead);
 OLY_HANDLER(name, EventType)
 ```
 
-Defines `void name(HandlerContext& context, std::span<const EventType> events)` and registers it by name, so every environment can find it ([C++ systems, handlers and hooks](engine-and-systems.md#c-systems-handlers-and-hooks)).
+Defines `void name(oly::app::HandlerContext& context, std::span<const EventType> events)` and registers it by name, so a client finds it ([C++ systems, handlers and hooks](engine-and-systems.md#c-systems-handlers-and-hooks)). The body follows the macro.
 
 ```cpp
-OLY_HANDLER(countKill, EnemyDied) {
-  Score& score = std::get<1>(context.query<Score>().single());
+OLY_HANDLER(countKill, game::EnemyDied) {
+  game::Score& score = std::get<1>(context.query<game::Score>().single());
+
   score.kills += static_cast<int32_t>(events.size());
 }
 ```
@@ -58,36 +59,43 @@ OLY_HANDLER(countKill, EnemyDied) {
 ### `Engine::on`
 
 ```cpp
+using HandlerFunction = void (*)(HandlerContext& context);
+
 template <class T>
 HandlerId on(std::string_view name, HandlerFunction function, void* userData = nullptr);
 ```
 
-Registers `function` as a handler of the event type `T` and returns its `HandlerId`. `HandlerFunction` is a function of the context alone, so the registration of an `OLY_HANDLER` is a captureless lambda that passes the batch in. The handler reads `userData` with `context.userData()`. Handlers of one type run in registration order, once per round, with the whole batch. Register everything at start-up: a call during `frame` stops with `OLY_ASSERT` (`on: handler "<name>" registered during frame`), and a type that is not declared stops with `on: handler "<name>" for event "<T>" not declared`. A chain of rounds longer than `maxEventRounds` stops with `dispatchEvents: limit of <n> event rounds exceeded; pending: <events>`.
+Registers `function` as a handler of the event type `T` and returns its `HandlerId`. A `HandlerFunction` takes the context alone, so the registration of an `OLY_HANDLER` is a captureless lambda that passes the batch in. `userData` comes back from `context.userData()`. Handlers of one type run in registration order, once per round, with the whole batch ([Handler order](../contract/events.md#handler-order)). Stops with `OLY_ASSERT` inside `frame` (`on: handler "<name>" registered during frame`) and for a type that is not declared (`on: handler "<name>" for event "<T>" not declared`). A chain of rounds longer than `maxEventRounds` stops with `dispatchEvents: limit of <n> event rounds exceeded; pending: <events>` ([Rounds](../contract/events.md#rounds)).
 
 **Where you own the `Engine`** (native):
 
 ```cpp
 engine.addSystem<&killDead>(oly::app::Update{}, "killDead");
-engine.on<EnemyDied>("countKill", [](oly::app::HandlerContext& context) { countKill(context, context.events<EnemyDied>()); });
+engine.on<game::EnemyDied>("countKill", [](oly::app::HandlerContext& context) { countKill(context, context.events<game::EnemyDied>()); });
 ```
 
-**On the web**, the client registers it by name: [TypeScript](../typescript/events.md#declare-emit-handle).
+**On the web**, the client registers it by name: [TypeScript](../typescript/events.md).
 
 ## Handlers receive batches
 
-The batch is a `std::span<const EventType>` over the event queue. It is valid only during the handler call.
+A handler receives every event of its type in the round as one `std::span<const EventType>`, in emission order. The span points into the event queue and is valid only during the call. The engine removes no duplicate, and an entity an event names may already be destroyed ([Events](../contract/events.md)).
 
 ```cpp
-OLY_HANDLER(spawnCorpses, EnemyDied) {
-  for (const EnemyDied& died : events) {
-    context.spawn(Corpse{}, Position{died.x, died.y});
+OLY_HANDLER(collectCoin, game::CoinCollected) {
+  game::Score& score = std::get<1>(context.query<game::Score>().single());
+
+  for (const game::CoinCollected& collected : events) {
+    if (context.isAlive(collected.coin)) {
+      context.destroy(collected.coin);
+      score.coins += 1;
+    }
   }
 }
 ```
 
 ## The handler context
 
-A handler receives a `HandlerContext`, a direct context ([Direct and deferred changes](../../explanation/concepts/world-and-entities.md#direct-and-deferred-changes)). It is valid only during the call.
+A handler receives a `HandlerContext`: the calls of [`EngineContext` and `DirectContext`](engine-and-systems.md#the-contexts), and the members below. It is valid only during the call.
 
 ### `HandlerContext::events`
 
@@ -98,7 +106,7 @@ uint32_t eventCount() const noexcept;
 const void* eventData() const noexcept;
 ```
 
-`events<T>()` returns the batch of the handler's type. `T` must be that type: otherwise the call stops with `OLY_ASSERT` (`events: type "<T>" is not the event type of handler "<name>"`). The batch does not change while the handlers of that type run. `eventCount()` is its length and `eventData()` points to its first event, as `const void*`. Use `eventData()` when you do not know `T` at compile time; the layout is the one of the event struct.
+`events<T>()` is the batch of the handler's type; another `T` stops with `OLY_ASSERT` (`events: type "<T>" is not the event type of handler "<name>"`). The batch does not change while the handlers of its type run. `eventCount()` is its length and `eventData()` its first event, for code that does not know `T` at compile time; the layout is the one of the event struct.
 
 ### `HandlerContext::eventType`
 
@@ -109,57 +117,11 @@ std::string_view name() const noexcept;
 void* userData() const noexcept;
 ```
 
-`eventType()` is the `EventTypeId` of the batch and `handlerId()` is the id that `on` returned for the running handler. `name()` is the name it was registered with, and `userData()` is the pointer given to `on`. Use them with a handler that serves several registrations, to know which one is running.
-
-## Handlers change the world directly
-
-The entity named in an event may already be dead ([why](../../explanation/concepts/events.md#handlers-change-the-world-directly)). Check it:
-
-```cpp
-OLY_HANDLER(collectCoin, CoinCollected) {
-  Score& score = std::get<1>(context.query<Score>().single());
-
-  for (const CoinCollected& collected : events) {
-    if (context.isAlive(collected.coin)) {
-      context.destroy(collected.coin);
-      score.coins += 1;
-    }
-  }
-}
-```
-
-## The engine does not remove duplicates
-
-```cpp
-OLY_HANDLER(countKillOnce, EnemyDied) {
-  Score& score = std::get<1>(context.query<Score>().single());
-  std::unordered_set<oly::ecs::Entity, oly::ecs::EntityHash> counted;
-
-  for (const EnemyDied& died : events) {
-    if (counted.insert(died.entity).second) {
-      score.kills += 1;
-    }
-  }
-}
-```
-
-## Order
-
-### Put the destroying handler last
-
-**Where you own the `Engine`** (native):
-
-```cpp
-engine.on<EnemyDied>("dropCoin", [](oly::app::HandlerContext& context) { dropCoin(context, context.events<EnemyDied>()); });   // reads the position
-engine.on<EnemyDied>("countKill", [](oly::app::HandlerContext& context) { countKill(context, context.events<EnemyDied>()); });
-engine.on<EnemyDied>("destroyDead", [](oly::app::HandlerContext& context) { destroyDead(context, context.events<EnemyDied>()); });   // destroys: last
-```
-
-**On the web**, the client registers them by name: [TypeScript](../typescript/events.md#put-the-destroying-handler-last).
+The `EventTypeId` of the batch, the `HandlerId` that `on` returned for the running handler, the name it was registered with and the `userData` given to `on`: for a function registered several times, to know which registration runs.
 
 ## Restrict handlers to states
 
-`on` returns a `HandlerId`. A restricted handler is skipped when the active state is not in its list ([Run only in some states](states.md#run-only-in-some-states)).
+A restricted handler runs only while its states are active ([Systems and handlers restricted to states](../contract/states.md#systems-and-handlers-restricted-to-states)).
 
 ### `Engine::setHandlerStates`
 
@@ -167,28 +129,28 @@ engine.on<EnemyDied>("destroyDead", [](oly::app::HandlerContext& context) { dest
 void setHandlerStates(HandlerId handler, std::initializer_list<State> states);
 ```
 
-Restricts the handler to the given states. An empty list removes the restriction. With no active state, a restricted handler does not run. Cannot be called during `frame`: it stops with `OLY_ASSERT` (`setHandlerStates: state restriction during frame`). A `handler` that `on` did not return stops with `setHandlerStates: handler=<id> out of range (<n> handlers)`, and a state that is not declared with `setHandlerStates: state=<id> out of range (<n> states)`.
+Restricts the handler to the given states; an empty list removes every restriction. Stops with `OLY_ASSERT` inside `frame` (`setHandlerStates: state restriction during frame`), for a `HandlerId` that `on` did not return (`setHandlerStates: handler=<id> out of range (<n> handlers)`), for a machine the `Engine` did not declare (`setHandlerStates: machine "<name>" is not declared in this Engine`) and for a state its machine does not declare (`setHandlerStates: state=<index> out of range for machine "<name>" (<n> states)`).
 
 ```cpp
-OLY_HANDLER(endRound, PlayerDied) {
+OLY_HANDLER(endRound, game::PlayerDied) {
   context.requestState(game::gameOver);
 }
+```
 
-oly::app::HandlerId endRoundId = engine.on<PlayerDied>("endRound", [](oly::app::HandlerContext& context) { endRound(context, context.events<PlayerDied>()); });
+**Where you own the `Engine`** (native):
+
+```cpp
+const oly::app::HandlerId endRoundId = engine.on<game::PlayerDied>("endRound", [](oly::app::HandlerContext& context) { endRound(context, context.events<game::PlayerDied>()); });
 
 engine.setHandlerStates(endRoundId, {game::playing});
 ```
 
-**On the web**, the client uses `.inState(...)`: [TypeScript](../typescript/events.md#restrict-handlers-to-states).
+**On the web**, the client restricts it by name: [TypeScript](../typescript/events.md).
 
 ### `Engine::setHandlerStateMask`
 
 ```cpp
-void setHandlerStateMask(HandlerId handler, StateMask mask);
+void setHandlerStateMask(HandlerId handler, Machine machine, StateMask mask);
 ```
 
-The same restriction, with the states as a `StateMask`: bit `n` is the state with index `n` of one machine, and `0` removes the restriction ([`Engine::setSystemStateMask`](engine-and-systems.md#enginesetsystemstatemask)). Stops with `OLY_ASSERT` (`setHandlerStates: mask 0x<mask> with undeclared state (<n> states)`) when the mask sets a bit of a state that is not declared.
-
-```cpp
-engine.setHandlerStateMask(endRoundId, (oly::app::StateMask{1} << game::menu.index) | (oly::app::StateMask{1} << game::playing.index));
-```
+The restriction for one machine as a mask, as [`Engine::setSystemStateMask`](engine-and-systems.md#enginesetsystemstatemask): it replaces that machine's restriction, and 0 removes it. A bit of a state the machine does not declare stops with `OLY_ASSERT` (`setHandlerStates: mask 0x<mask> with a state that machine "<name>" does not declare (<n> states)`).
