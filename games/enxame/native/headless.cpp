@@ -430,6 +430,18 @@ namespace enxame {
       return 1;
     }
 
+    File hashTrace;
+
+    if (options.hashTrace) {
+      hashTrace.reset(std::fopen(options.hashTrace->c_str(), "w"));
+
+      if (!hashTrace) {
+        std::fprintf(stderr, "enxame: cannot write %s\n", options.hashTrace->c_str());
+
+        return 1;
+      }
+    }
+
     if (*options.scenario == ScenarioId::S4) {
       return runSaveMeasurement(options, file);
     }
@@ -501,6 +513,10 @@ namespace enxame {
 
       if (*options.scenario == ScenarioId::S8 && world.resource<::waves::WaveClock>().wavesCompleted > measurements.waves.size()) {
         measurements.waves.push_back(waveRecordOf(world, world.resource<::waves::WaveClock>().wavesCompleted));
+      }
+
+      if (hashTrace) {
+        std::fprintf(hashTrace.get(), "%u 0x%016llx\n", frame, static_cast<unsigned long long>(worldHash(world)));
       }
 
       if (options.saveAt && frame == *options.saveAt) {

@@ -8,7 +8,7 @@ namespace enxame {
   namespace {
     constexpr const char* Usage =
       "usage: enxame [--scenario <name>] [--size <n>] [--frames <n>]\n"
-      "       enxame --headless --scenario <name> --size <n> --commit <sha> --out <file.json> [--timing on|off] [--steps <n>] [--threads <n>]\n"
+      "       enxame --headless --scenario <name> --size <n> --commit <sha> --out <file.json> [--timing on|off] [--steps <n>] [--threads <n>] [--hash-trace <file>]\n"
       "                [--save-at <frame> --save <file>] [--restore <file> [--resave <file>]]\n"
       "       enxame --list\n";
 
@@ -124,6 +124,12 @@ namespace enxame {
         }
       } else if (argument == "--out" && hasValue) {
         options.out = arguments[++index];
+      } else if (argument == "--hash-trace") {
+        if (!hasValue) {
+          return refuse("--hash-trace needs a file");
+        }
+
+        options.hashTrace = arguments[++index];
       } else {
         options.passThrough.push_back(arguments[index]);
       }
