@@ -17,5 +17,6 @@ namespace oly::app::detail {
     std::vector<EventStaging> events; // [block]
     std::vector<std::vector<std::byte>> outputs; // [block]
     std::vector<BlockTiming> busy; // [thread], while timing is on: what each thread did in the query being run
+    bool running = false; // set by the parallel loop in progress, so a loop nested in a block is refused
   };
 }

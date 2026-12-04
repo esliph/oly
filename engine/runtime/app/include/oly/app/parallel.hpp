@@ -198,6 +198,21 @@ namespace oly::app {
     BlockOutputs<Output> runBlocks(EcsQuery& query, ecs::World& world, core::JobPool* pool, const EventQueues& queues, ecs::CommandBuffer& commands, EventStaging& events, ParallelScratch& scratch, std::vector<BlockTiming>* blockTimings, std::chrono::steady_clock::time_point timingOrigin, Body&& body) {
       static_assert(std::is_trivially_copyable_v<Output>, "eachParallel: the Output must be trivially copyable");
 
+      OLY_ASSERT(!scratch.running, "eachParallel: nested inside a parallel loop of the same system; a block cannot start a parallel loop");
+
+      struct Running {
+        bool& flag;
+
+        explicit Running(bool& value)
+          : flag(value) {
+          flag = true;
+        }
+
+        ~Running() {
+          flag = false;
+        }
+      } running(scratch.running);
+
       const auto guard = query.iterationGuard();
 
       query.collectBlocks(ParallelBlockRows, scratch.blocks);
