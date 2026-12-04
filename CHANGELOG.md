@@ -1,6 +1,7 @@
 # Changelog
 
 Each version of the engine has one section. While Oly is `0.x`, a minor version can break compatibility: read `### Breaking` and `### Migration` before you upgrade ([Upgrade the engine](docs/how-to/upgrade-the-engine.md)).
+- Every target built with `oly_warnings` (engine, plugins, games) compiles with `-ffp-contract=off`: a build with FMA instructions no longer fuses `a * b + c`, so its floating-point results can change by the last bit ([Publishing](docs/explanation/architecture/publishing.md)).
 
 ## Unreleased
 

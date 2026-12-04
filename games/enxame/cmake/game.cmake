@@ -82,6 +82,9 @@ enxame_check_run(S6 S6 on --headless --scenario S6 --size 1000 --steps 5 --commi
 enxame_check_run(S8 S8 on --headless --scenario S8 --size 2000 --steps 120 --commit test)
 enxame_check_run(S4 S4 on --headless --scenario S4 --size 1000 --commit test)
 
+# S5's frozen run: 2 000 enemies over 10 000 steps. The web build checks the same value (row 3).
+set(enxameS5Hash 0x21c16d888746fd84)
+
 # enxame_check_hash(<name> <scenario> <hash> <arguments...>), the test enxame.hash.<name>
 function(enxame_check_hash name scenario hash)
   set(out ${CMAKE_CURRENT_BINARY_DIR}/hash_${name}.json)
@@ -103,6 +106,8 @@ enxame_check_hash(S3_threads16 S3 0xfad7c3a7f5579772 --headless --scenario S3 --
 enxame_check_hash(S6_threads8 S6 0x33f8f95eae13d5e5 --headless --scenario S6 --size 1000 --steps 120 --threads 8 --commit test)
 enxame_check_hash(S6_threads16 S6 0x33f8f95eae13d5e5 --headless --scenario S6 --size 1000 --steps 120 --threads 16 --commit test)
 enxame_check_hash(S8 S8 0xcbf29ce484222325 --headless --scenario S8 --size 2000 --steps 120 --threads 1 --commit test)
+enxame_check_hash(S5 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --threads 1 --commit test)
+enxame_check_hash(S5_threads8 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --threads 8 --commit test)
 
 # enxame_check_waves(<name> <arguments...>): the waves of S8 at the size and steps below are those the phase 2 code recorded.
 function(enxame_check_waves name)

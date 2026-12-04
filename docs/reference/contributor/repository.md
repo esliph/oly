@@ -103,6 +103,6 @@ The functions in `cmake/`. A game calls `oly_add_game` and a plugin calls `oly_a
 | `oly_schema_tool` (`OlyPlugin.cmake`) | picks the `oly-schema` a custom command runs: the in-tree target, or `OLY_SCHEMA_TOOL` |
 | `oly_add_game` | `ENVIRONMENT web`: runs `oly-schema` and links a game's `.mjs`/`.wasm` module, with `oly::web_host`. `ENVIRONMENT native`: runs `oly-schema` and builds an executable. The environment must be the build's `OLY_ENVIRONMENT`. `DIMENSION 2d|3d` (required): turns `essentials2d` or `essentials3d` on, first in the install order; listing either in `PLUGINS` is an error. `PLUGINS`: merges the plugins' `.oly`, links them and generates `game_setup.generated.cpp` (`setUpGame`). `TYPESCRIPT <file.ts>`: also writes the merged schema as TS, through the target `oly_typescript_schemas` |
 | `oly_add_engine_test_game` | the same as `oly_add_game`, for the engine's own test games; the lint rejects it outside `engine/` |
-| `oly_warnings`, `oly_wasm_exceptions`, `oly_wasm_node_env` | warnings and Emscripten settings |
+| `oly_warnings`, `oly_wasm_exceptions`, `oly_wasm_node_env` | warnings, no floating-point contraction and Emscripten settings |
 
 See also: [Modules and boundaries](../../explanation/architecture/modules-and-boundaries.md) and [Boundary rules](boundary-rules.md).

@@ -57,5 +57,6 @@
 | The template and the game tasks live in the engine (`templates/game/`, `tools/oly/`), and the template game is minimal | the template is tested by the consumer test at every release and cannot drift from the engine | the repository holds no example game: the engine's test games check the engine at `HEAD`, and only the consumer test, at release, builds a whole game |
 | A pool without work stealing: one atomic counter per parallel query and a ready queue per phase | the measured work is one large uniform loop, which a counter splits with no queue per worker | many small uneven tasks would contend on the counter; revisit when per-job timing shows idle workers behind a contended counter, or when phase 6 brings render tasks |
 | A system that spawns runs alone, at its dispatch position | entity ids are equal on any thread count, with no new constraint | such a system never overlaps another |
+| Floating-point contraction is off on every target | the same input gives the same bits on GCC, Clang and Emscripten, and on a preset with `-mfma` | a game built with `-mfma` loses the fused multiply-adds it did not write |
 
 The details of each decision are in the module files ([Explanation](../../README.md#explanation)) and in the specs.

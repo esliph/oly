@@ -150,7 +150,7 @@ flowchart TD
 A game fetches the engine with `FetchContent`; `oly_add_game` and the `oly::` targets come with it. When the engine is not the top-level project:
 
 - `OLY_BUILD_TESTS`, `OLY_BUILD_BENCH` and `OLY_BUILD_GAMES` are off, the boundary lint is not registered and `OLY_SANITIZE` adds no global flags;
-- `OLY_WERROR` is off: `oly_warnings` still applies `-Wall -Wextra -Wpedantic` to the game target, and the game turns `-Werror` on if it wants;
+- `OLY_WERROR` is off: `oly_warnings` still applies `-Wall -Wextra -Wpedantic` and `-ffp-contract=off` to the game target, and the game turns `-Werror` on if it wants;
 - `OLY_SCHEMA_TOOL` is an input: for a web game `oly` passes the prebuilt `oly-schema` of the version, or the one it built from the checkout. A desktop game builds `oly-schema` with itself from the engine source;
 - `OLY_ENVIRONMENT` is derived where the game sees it, and a native game needs `OLY_BUILD_NATIVE_HOST`, which the game tasks turn on;
 - nothing a game calls uses a path relative to the engine root.

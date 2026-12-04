@@ -5,4 +5,7 @@ function(oly_warnings target)
   if(OLY_WERROR)
     target_compile_options(${target} PRIVATE -Werror)
   endif()
+
+  # Same floating-point bits on every compiler and environment: no fused multiply-add the source did not write.
+  target_compile_options(${target} PRIVATE -ffp-contract=off)
 endfunction()
