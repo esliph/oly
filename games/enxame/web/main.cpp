@@ -25,6 +25,7 @@ int main(int argumentCount, char** arguments) {
 
   if (!options->headless) {
     std::fprintf(stderr, "the web build runs only --headless\n");
+
     return 64;
   }
 

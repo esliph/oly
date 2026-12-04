@@ -47,14 +47,19 @@ if [ -z "${ENXAME_NATIVE_TRACE:-}" ]; then
   echo "s5: to find the first diverging step, write a native trace with the native binary and rerun with it:" >&2
   echo "s5:   enxame --headless --scenario S5 --size 2000 --threads 1 --commit test --out s5.json --hash-trace <file>" >&2
   echo "s5:   ENXAME_NATIVE_TRACE=<file relative to the repository root> sh games/enxame/web/s5.sh" >&2
-  fail "the web hash of S5 differs from native"
+  fail "enxame.web.hash.S5 failed and there is no native trace to compare with"
 fi
 
-awk -v nativeName="$ENXAME_NATIVE_TRACE" '
+comparison=$(awk '
   NR == FNR { native[FNR] = $0; nativeCount = FNR; next }
   native[FNR] != $0 { print "first diverging line " FNR ": native \"" native[FNR] "\", web \"" $0 "\""; found = 1; exit }
   END {
     if (!found && FNR != nativeCount) { print "the traces agree on their common lines; native has " nativeCount " lines, web " FNR }
     if (!found && FNR == nativeCount) { print "the traces are equal" }
-  }' "$ENXAME_NATIVE_TRACE" "$webTrace" >&2
-fail "the web hash of S5 differs from native"
+  }' "$ENXAME_NATIVE_TRACE" "$webTrace")
+echo "s5: $comparison" >&2
+
+case "$comparison" in
+  "the traces are equal") fail "enxame.web.hash.S5 failed although the traces are equal" ;;
+  *) fail "the web hash of S5 differs from native: $comparison" ;;
+esac
