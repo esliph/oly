@@ -1,6 +1,7 @@
 # Runs COMMAND (a ; list) with --hash-trace TRACE and --out OUT, requires exit 0 and fails unless TRACE has STEPS lines
-# "<step> <hash>", counted from 1, the last hash being measures.worldHash in OUT. With REFERENCE set, TRACE must also
-# equal that file byte for byte.
+# "<step> <hash>", counted from 1, the last hash being measures.worldHash in OUT. It also runs COMMAND without
+# --hash-trace, writing ${OUT}.untraced, and requires the same measures.worldHash, so tracing leaves the run unchanged.
+# With REFERENCE set, TRACE must also equal that file byte for byte.
 execute_process(
   COMMAND ${COMMAND} --hash-trace ${TRACE} --out ${OUT}
   RESULT_VARIABLE exitCode
@@ -35,6 +36,23 @@ string(JSON measured GET "${json}" measures worldHash)
 
 if(NOT lastHash STREQUAL measured)
   message(FATAL_ERROR "the last hash of ${TRACE} is ${lastHash}, but measures.worldHash is ${measured}")
+endif()
+
+execute_process(
+  COMMAND ${COMMAND} --out ${OUT}.untraced
+  RESULT_VARIABLE untracedExitCode
+  ERROR_VARIABLE untracedErrorText
+  OUTPUT_QUIET)
+
+if(NOT untracedExitCode EQUAL 0)
+  message(FATAL_ERROR "untraced run: expected exit code 0, got ${untracedExitCode}; stderr: ${untracedErrorText}")
+endif()
+
+file(READ ${OUT}.untraced untracedJson)
+string(JSON untracedMeasured GET "${untracedJson}" measures worldHash)
+
+if(NOT untracedMeasured STREQUAL measured)
+  message(FATAL_ERROR "the traced run measured worldHash ${measured}, but the untraced run measured ${untracedMeasured}")
 endif()
 
 if(DEFINED REFERENCE)
