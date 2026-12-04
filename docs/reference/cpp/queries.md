@@ -172,7 +172,7 @@ The commands and events of the blocks are appended to the system's own, in block
 
 ### The callback's contract
 
-A callback runs on several threads at once, and the engine cannot see what it touches: a write outside the block is a data race. It writes only the rows of its block, through the references or spans it receives, or through a `Lookup<T>` on an entity of its block; it reads what its system declared. Everything else goes through `block`. An exception from a callback stops the other blocks, reaches the caller of `frame` and leaves the `World` consistent. Every component and event type a callback names is registered before the first `frame` call ([Limits](../limits.md#the-callback-of-a-parallel-query)).
+A callback runs on several threads at once, and the engine cannot see what it touches: a write outside the block is a data race. It writes only the rows of its block, through the references or spans it receives, or through a `Lookup<T>` on an entity of its block; it reads what its system declared. Everything else goes through `block`. It cannot start another `eachParallel` or `eachBlockParallel` of its own system (`OLY_ASSERT`). An exception from a callback stops the other blocks, reaches the caller of `frame` and leaves the `World` consistent. Every component and event type a callback names is registered before the first `frame` call ([Limits](../limits.md#the-callback-of-a-parallel-query)).
 
 ## Exactly one: `single` and `trySingle`
 

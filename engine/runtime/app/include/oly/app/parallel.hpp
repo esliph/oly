@@ -196,9 +196,9 @@ namespace oly::app {
     // With blockTimings set, each thread also records the span of the blocks it took, merged into blockTimings after the join.
     template <class Output, class EcsQuery, class Body>
     BlockOutputs<Output> runBlocks(EcsQuery& query, ecs::World& world, core::JobPool* pool, const EventQueues& queues, ecs::CommandBuffer& commands, EventStaging& events, ParallelScratch& scratch, std::vector<BlockTiming>* blockTimings, std::chrono::steady_clock::time_point timingOrigin, Body&& body) {
-      static_assert(std::is_trivially_copyable_v<Output>, "eachParallel: the Output must be trivially copyable");
+      static_assert(std::is_trivially_copyable_v<Output>, "eachParallel/eachBlockParallel: the Output must be trivially copyable");
 
-      OLY_ASSERT(!scratch.running, "eachParallel: nested inside a parallel loop of the same system; a block cannot start a parallel loop");
+      OLY_ASSERT(!scratch.running, "eachParallel/eachBlockParallel: nested inside a parallel loop of the same system (query %.*s); a block cannot start a parallel loop", static_cast<int>(core::typeName<EcsQuery>().size()), core::typeName<EcsQuery>().data());
 
       struct Running {
         bool& flag;
@@ -269,7 +269,7 @@ namespace oly::app {
         core::parallelFor(*pool, blockCount, runBlock);
       } else {
         for (uint32_t block = 0; block < blockCount; ++block) {
-          runBlock(block, 0);
+          runBlock(block, pool != nullptr ? pool->currentThread() : 0);
         }
       }
 

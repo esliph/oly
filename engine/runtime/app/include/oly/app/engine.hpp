@@ -119,6 +119,7 @@ namespace oly::app {
     std::vector<detail::EventStaging> systemEvents_; // [SystemId]
     std::vector<detail::ParallelScratch> systemScratch_; // [SystemId]
     std::unique_ptr<detail::PhaseRuns> runs_; // the segments of each phase, built when registration closes
+    bool registrationFailed_ = false; // with asserts off a conflicting pair still runs, and only one thread keeps it deterministic
 
     detail::EventQueues queues_;
     std::vector<std::vector<HandlerEntry>> handlers_; // [EventTypeId]

@@ -40,6 +40,10 @@ namespace {
   void jobPoolNeedsThreads() {
     oly::core::JobPool pool(2);
   }
+#else
+  void jobPoolTooManyThreads() {
+    oly::core::JobPool pool(100000);
+  }
 #endif
 
   struct Case {
@@ -54,6 +58,8 @@ int main(int argumentCount, char** arguments) {
     {"registry_collision", registryCollision, {"resolve", "a::A", "b::B"}},
 #if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
     {"job_pool_needs_threads", jobPoolNeedsThreads, {"JobPool", "needs threads"}},
+#else
+    {"job_pool_too_many_threads", jobPoolTooManyThreads, {"JobPool", "exceeds the limit"}},
 #endif
   };
 

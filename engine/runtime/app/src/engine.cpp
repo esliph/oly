@@ -16,10 +16,6 @@ namespace oly::app {
       return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count());
     }
 
-    uint64_t nanosecondsBetween(std::chrono::steady_clock::time_point origin, std::chrono::steady_clock::time_point point) {
-      return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(point - origin).count());
-    }
-
     constexpr uint32_t MissingIndex = 0xFFFFFFFFu;
   }
 
@@ -309,6 +305,8 @@ namespace oly::app {
     if (timingEnabled_) {
       rebuildTimingSlots();
     }
+
+    registrationFailed_ = !errors.empty();
 
     if (!errors.empty()) {
       std::string text;
@@ -606,8 +604,8 @@ namespace oly::app {
 
       timing->ran = true;
       timing->thread = thread;
-      timing->startNanoseconds = nanosecondsBetween(timingOrigin_, start);
-      timing->endNanoseconds = nanosecondsBetween(timingOrigin_, end);
+      timing->startNanoseconds = detail::nanosecondsSince(timingOrigin_, start);
+      timing->endNanoseconds = detail::nanosecondsSince(timingOrigin_, end);
       timing->nanoseconds = timing->endNanoseconds - timing->startNanoseconds;
 
       for (const BlockTiming& record : blockTimings) {
@@ -637,7 +635,7 @@ namespace oly::app {
   void Engine::runSystems(uint32_t phase) {
     const ScheduleKind schedule = phases_[phase].schedule;
     PhaseRun run{*this, phase, StepInfo{time(), static_cast<float>(fixedDeltaTime_), static_cast<float>(interpolation_), pauseRequest_.requested(), &machineStates_}, schedule == ScheduleKind::FixedStep, schedule == ScheduleKind::Frame};
-    const bool sideBySide = !run.frameSchedule && pool_.threadCount() > 1;
+    const bool sideBySide = !run.frameSchedule && !registrationFailed_ && pool_.threadCount() > 1;
 
     for (detail::PhaseSegment& segment : runs_->segments[phase]) {
       if (sideBySide && !segment.alone && segment.count > 1) {

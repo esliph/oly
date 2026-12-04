@@ -112,10 +112,14 @@ namespace oly::app::detail {
 
    private:
     void finish(uint32_t local, bool succeeded) noexcept {
-      if (succeeded) {
+      {
         std::lock_guard<std::mutex> lock(mutex_);
 
-        if (!cancelled_) {
+        if (!succeeded) {
+          cancelled_ = true;
+          ready_.clear();
+          target_.store(started_, std::memory_order_release);
+        } else if (!cancelled_) {
           for (const uint32_t successor : graph_.successors[local]) {
             if (--remaining_[successor] == 0) {
               ready_.push_back(successor);

@@ -283,7 +283,11 @@ namespace oly::ecs {
     hasNonTrivialPayload_ = false;
     grouped_ = true;
     runs_.clear();
-    std::fill(seen_.begin(), seen_.end(), 0);
+
+    if (count_ != 0) {
+      std::fill(seen_.begin(), seen_.end(), 0);
+    }
+
     size_ = 0;
     count_ = 0;
     spawned_.clear();

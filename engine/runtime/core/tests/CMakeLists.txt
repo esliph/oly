@@ -6,6 +6,8 @@ set(coreDeathCases registry_collision)
 
 if(EMSCRIPTEN)
   list(APPEND coreDeathCases job_pool_needs_threads)
+else()
+  list(APPEND coreDeathCases job_pool_too_many_threads)
 endif()
 
 oly_add_contract_death(MODULE core SOURCE contract_death.cpp CASES ${coreDeathCases})

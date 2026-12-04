@@ -12,6 +12,8 @@ namespace oly::core {
     thread_local const JobPool* workerPool = nullptr;
     thread_local uint32_t workerIndex = 0;
 
+    constexpr uint32_t MaxThreads = 1024;
+
     uint32_t resolveThreadCount(uint32_t requested) {
       if (requested == 0) {
         if (!HasThreads) {
@@ -24,8 +26,9 @@ namespace oly::core {
       }
 
       OLY_ASSERT(HasThreads || requested == 1, "JobPool: threadCount=%u needs threads, which this web build lacks", requested);
+      OLY_ASSERT(requested <= MaxThreads, "JobPool: threadCount=%u exceeds the limit of %u", requested, MaxThreads);
 
-      return requested;
+      return HasThreads ? requested : 1;
     }
   }
 

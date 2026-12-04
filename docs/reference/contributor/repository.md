@@ -38,7 +38,7 @@ docs/
   explanation/    what a game relies on (concepts) and how the engine is built (architecture)
   superpowers/    specs and implementation plans per phase
 .github/workflows/  release.yml: the release pipeline (docs/explanation/architecture/publishing.md)
-.claude/          Claude Code skills, agents and formatting hook
+.claude/          Claude Code skills and agents
 ```
 
 ## Targets
