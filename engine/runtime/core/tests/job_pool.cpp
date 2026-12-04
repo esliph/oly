@@ -163,6 +163,22 @@ TEST_CASE("an index that throws cancels the job, reaches the caller and leaves t
   }
 }
 
+TEST_CASE("several indices that throw at once still end the job and leave the pool usable") {
+  oly::core::JobPool pool(4);
+
+  CHECK_THROWS(oly::core::parallelFor(pool, 4000, [&](uint32_t, uint32_t) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+
+    throw std::runtime_error("every block");
+  }));
+
+  std::atomic<uint32_t> calls{0};
+
+  oly::core::parallelFor(pool, 1000, [&](uint32_t, uint32_t) { calls.fetch_add(1, std::memory_order_relaxed); });
+
+  CHECK(calls.load() == 1000);
+}
+
 TEST_CASE("a piece may run a job of its own on the same pool") {
   oly::core::JobPool pool(4);
   std::atomic<uint64_t> sum{0};

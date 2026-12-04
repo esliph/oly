@@ -96,10 +96,13 @@ namespace oly::core {
       }
 
       // A piece that threw still counts as finished: the claimed pieces are exactly the ones done() waits for.
+      // Only the first cancel sees unclaimed pieces; a later one would raise the target back to count_.
       void cancel() noexcept override {
-        uint32_t claimed = std::min(next_.exchange(count_, std::memory_order_relaxed), count_);
+        uint32_t claimed = next_.exchange(count_, std::memory_order_relaxed);
 
-        target_.store(claimed, std::memory_order_release);
+        if (claimed < count_) {
+          target_.store(claimed, std::memory_order_release);
+        }
       }
     };
   }
