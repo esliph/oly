@@ -17,6 +17,17 @@ namespace oly::ecs::detail {
     static EntityStore& store(World& world) {
       return world.store_;
     }
+
+    // Writes the row tick and leaves the column's largest tick alone, to build a state that breaks I-15 on purpose.
+    static void setRowTick(World& world, Entity entity, ComponentId componentId, Tick tick) {
+      uint32_t row = 0;
+      world.locate(entity, componentId, row)->ticks[row] = tick;
+    }
+
+    static void setLargestTick(World& world, Entity entity, ComponentId componentId, Tick tick) {
+      uint32_t row = 0;
+      world.locate(entity, componentId, row)->largestTick = tick;
+    }
   };
 
   struct CommandBufferTestAccess {

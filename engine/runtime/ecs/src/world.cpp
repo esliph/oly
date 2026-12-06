@@ -280,7 +280,7 @@ namespace oly::ecs {
       }
     }
 
-    void writeValues(const FlushMemo& memo, std::span<const detail::NetComponentOperation> operations, uint32_t row) {
+    void writeValues(const FlushMemo& memo, std::span<const detail::NetComponentOperation> operations, uint32_t row, Tick tick) {
       for (size_t i = 0; i < operations.size(); ++i) {
         if (!memo.columns[i]) {
           continue;
@@ -294,6 +294,11 @@ namespace oly::ecs {
         }
 
         constructValue(*column.info, slot, operations[i].payload);
+
+        // A row that entered the table was marked in every column by the push; only an assignment in place needs it.
+        if (memo.existed[i]) {
+          column.markRow(row, tick);
+        }
       }
     }
 
@@ -366,10 +371,19 @@ namespace oly::ecs {
     Entity entity = store_.allocate();
     detail::EntityRecord& record = store_.record(entity.index);
 
-    record.row = archetype.table.pushUninitialized(entity);
+    record.row = archetype.table.pushUninitialized(entity, changeTick_);
     record.archetype = &archetype;
 
     return entity;
+  }
+
+  Tick World::advanceChangeTick(uint32_t count) {
+    OLY_ASSERT(count > 0, "advanceChangeTick count=%u", count);
+
+    const Tick first = changeTick_ + 1;
+    changeTick_ += count;
+
+    return first;
   }
 
   Entity World::spawn() {
@@ -407,7 +421,7 @@ namespace oly::ecs {
   uint32_t World::moveEntity(Entity entity, detail::EntityRecord& record, detail::Archetype& destination, const detail::Edge& edge) {
     detail::Archetype& source = *record.archetype;
     const uint32_t sourceRow = record.row;
-    const uint32_t destinationRow = destination.table.pushUninitialized(entity);
+    const uint32_t destinationRow = destination.table.pushUninitialized(entity, changeTick_);
 
     for (uint16_t columnIndex = 0; columnIndex < source.table.columnCount(); ++columnIndex) {
       detail::Column& sourceColumn = source.table.column(columnIndex);
@@ -448,9 +462,11 @@ namespace oly::ecs {
         return;
       }
 
-      void* slot = source.table.column(detail::columnOf(source, componentId)).at(record.row);
+      detail::Column& column = source.table.column(detail::columnOf(source, componentId));
+      void* slot = column.at(record.row);
       detail::destroyValue(info, slot);
       constructValue(info, slot, value);
+      column.markRow(record.row, changeTick_);
       return;
     }
 
@@ -480,9 +496,12 @@ namespace oly::ecs {
       runObservers(ObserverKind::OnRemove, entity, componentId);
     }
 
-    void* slot = source.table.column(detail::columnOf(source, componentId)).at(store_.record(entity.index).row);
+    detail::Column& column = source.table.column(detail::columnOf(source, componentId));
+    const uint32_t row = store_.record(entity.index).row;
+    void* slot = column.at(row);
     detail::destroyValue(info, slot);
     constructValue(info, slot, value);
+    column.markRow(row, changeTick_);
 
     if (observed & detail::ObservedOnAdd) {
       detail::IterationGuard guard(&iterating_);
@@ -778,7 +797,7 @@ namespace oly::ecs {
         return fail(why, "I-6", archetypeLabel(archetype));
       }
 
-      if (!checkTableShape(archetype, why) || !checkColumnTypes(archetype, why) || !checkRows(archetype, why)) {
+      if (!checkTableShape(archetype, why) || !checkColumnTypes(archetype, why) || !checkRows(archetype, why) || !checkTicks(archetype, why)) {
         return false;
       }
     }
@@ -804,6 +823,26 @@ namespace oly::ecs {
 
       if (record.archetype != &archetype || record.row != row || record.generation != entity.generation) {
         return fail(why, "I-4", entityLabel(entity.index, entity.generation) + " " + archetypeLabel(archetype) + " row=" + std::to_string(row));
+      }
+    }
+
+    return true;
+  }
+
+  bool World::checkTicks(const detail::Archetype& archetype, std::string* why) const {
+    const detail::Table& table = archetype.table;
+
+    for (uint16_t index = 0; index < table.columnCount(); ++index) {
+      const detail::Column& column = table.column(index);
+
+      if (column.largestTick > changeTick_) {
+        return fail(why, "I-15", archetypeLabel(archetype) + " column=" + std::to_string(index) + " largest=" + std::to_string(column.largestTick) + " above change tick=" + std::to_string(changeTick_));
+      }
+
+      for (uint32_t row = 0; row < table.count(); ++row) {
+        if (column.ticks[row] > column.largestTick) {
+          return fail(why, "I-15", archetypeLabel(archetype) + " column=" + std::to_string(index) + " row=" + std::to_string(row) + " tick=" + std::to_string(column.ticks[row]) + " above largest=" + std::to_string(column.largestTick));
+        }
       }
     }
 
@@ -978,7 +1017,7 @@ namespace oly::ecs {
     detail::EntityRecord& record = store_.record(reserved.index);
     detail::Archetype& rootArchetype = root();
 
-    record.row = rootArchetype.table.pushUninitialized(reserved);
+    record.row = rootArchetype.table.pushUninitialized(reserved, changeTick_);
     record.archetype = &rootArchetype;
   }
 
@@ -992,7 +1031,7 @@ namespace oly::ecs {
 
   uint32_t World::transitionTo(Entity entity, detail::EntityRecord& record, detail::Archetype& destination, const detail::Edge* edge) {
     if (!record.archetype) {
-      record.row = destination.table.pushUninitialized(entity);
+      record.row = destination.table.pushUninitialized(entity, changeTick_);
       record.archetype = &destination;
     } else if (edge) {
       moveEntity(entity, record, destination, *edge);
@@ -1094,7 +1133,7 @@ namespace oly::ecs {
 
       // Read after the observers: their commands().spawn() reserves an index and may reallocate the records.
       const uint32_t row = transitionTo(entity, store_.record(entity.index), *memo.destination, memo.edge);
-      writeValues(memo, operations, row);
+      writeValues(memo, operations, row, changeTick_);
 
       for (const auto& [column, initializer] : memo.initialized) {
         initializer(column->at(row));
@@ -1138,7 +1177,7 @@ namespace oly::ecs {
       }
 
       const uint32_t row = transitionTo(entity, record, *memo.destination, memo.edge);
-      writeValues(memo, operations, row);
+      writeValues(memo, operations, row, changeTick_);
     }
 
     commandBuffer.clear();

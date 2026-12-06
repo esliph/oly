@@ -398,6 +398,37 @@ namespace {
     query.eachIn(blocks[0], [](A&) {});
   }
 
+  void changeTickOfDeadEntity() {
+    struct Stamp {
+      float value;
+    };
+
+    oly::ecs::World world;
+    auto entity = world.spawn(Stamp{1.f});
+    world.destroy(entity);
+    (void)world.changeTickOf<Stamp>(entity);
+  }
+
+  void changeTickOfMissingComponent() {
+    struct Stamp {
+      float value;
+    };
+
+    oly::ecs::World world;
+    auto entity = world.spawn(A{1});
+    (void)world.changeTickOf<Stamp>(entity);
+  }
+
+  void getWithFutureTick() {
+    struct Stamp {
+      float value;
+    };
+
+    oly::ecs::World world;
+    auto entity = world.spawn(Stamp{1.f});
+    (void)world.get<Stamp>(entity, world.changeTick() + 1);
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -415,6 +446,9 @@ int main(int argumentCount, char** arguments) {
     {"flush_during_each", flushDuringEach, {"flush"}},
     {"command_after_destroy", commandAfterDestroy, {"after destroy"}},
     {"destroy_during_each_block", destroyDuringEachBlock, {"destroy"}},
+    {"change_tick_of_dead_entity", changeTickOfDeadEntity, {"changeTickOf", "e=", "Stamp"}},
+    {"change_tick_of_missing_component", changeTickOfMissingComponent, {"changeTickOf", "e=", "Stamp"}},
+    {"get_with_future_tick", getWithFutureTick, {"get", "e=", "Stamp", "tick"}},
     {"query_by_id_tag_in_read", queryByIdTagInRead, {"queryById", "tag"}},
     {"query_by_id_repeated_component", queryByIdRepeatedComponent, {"queryById", "repeated"}},
     {"query_by_id_unknown_component", queryByIdUnknownComponent, {"queryById", "unknown"}},

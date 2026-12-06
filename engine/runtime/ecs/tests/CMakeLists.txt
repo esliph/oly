@@ -15,6 +15,7 @@ oly_add_test(MODULE ecs NAME implications SOURCES implications.cpp)
 oly_add_test(MODULE ecs NAME resources SOURCES resources.cpp)
 oly_add_test(MODULE ecs NAME component_identity SOURCES component_identity.cpp)
 oly_add_test(MODULE ecs NAME snapshot SOURCES snapshot.cpp)
+oly_add_test(MODULE ecs NAME change_detection SOURCES change_detection.cpp)
 
 oly_add_contract_death(MODULE ecs SOURCE contract_death.cpp
   CASES add_during_each get_dead_entity flush_during_each command_after_destroy destroy_during_each_block
@@ -23,4 +24,5 @@ oly_add_contract_death(MODULE ecs SOURCE contract_death.cpp
         single_empty single_many try_single_many structural_change_in_observer observe_during_each observe_in_observer
         remove_unknown_observer remove_observer_in_observer observe_by_id_in_observer observe_by_id_unknown_component
         imply_after_archetype remove_implied_component
-        restore_on_used_world restore_non_trivial_component restore_resource_wrong_size restore_resource_non_trivial restore_duplicate_signature restore_first_archetype_not_empty image_with_reserved_entity insert_resource_twice resource_not_inserted stable_id_collision resource_stable_id_collision append_other_world each_in_without_guard each_in_stale_block)
+        restore_on_used_world restore_non_trivial_component restore_resource_wrong_size restore_resource_non_trivial restore_duplicate_signature restore_first_archetype_not_empty image_with_reserved_entity insert_resource_twice resource_not_inserted stable_id_collision resource_stable_id_collision append_other_world each_in_without_guard each_in_stale_block
+        change_tick_of_dead_entity change_tick_of_missing_component get_with_future_tick)

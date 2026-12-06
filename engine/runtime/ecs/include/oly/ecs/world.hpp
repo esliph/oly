@@ -31,6 +31,7 @@
 #include "oly/ecs/query_by_id.hpp"
 #include "oly/ecs/resource.hpp"
 #include "oly/ecs/snapshot.hpp"
+#include "oly/ecs/tick.hpp"
 
 namespace oly::ecs {
   namespace detail {
@@ -76,6 +77,7 @@ namespace oly::ecs {
     std::vector<core::SmallMap<detail::ArchetypeId, uint16_t>> componentIndex_; // [componentId]: archetype → column (NoColumn for tags)
 
     std::atomic<uint32_t> iterating_ = 0;
+    Tick changeTick_ = 1; // changes only between segments of a phase, on the frame thread
     mutable uint64_t signatureLookups_ = 0;
 
     std::map<QueryKey, std::unique_ptr<detail::QueryCacheBase>> queryCache_;
@@ -135,6 +137,22 @@ namespace oly::ecs {
     T& get(Entity entity); // OLY_ASSERT if the entity is dead or does not have T
     template <class T>
     T* tryGet(Entity entity) noexcept; // nullptr if the entity is dead or does not have T
+    // The mutable forms mark the component as changed at the change tick (the `tick` overloads at the given one, which must
+    // not be above changeTick()); the const ones (`get<const T>`) never mark.
+    template <class T>
+    T& get(Entity entity, Tick tick);
+    template <class T>
+    T* tryGet(Entity entity, Tick tick) noexcept;
+
+    // The tick a write outside a system carries. A new World starts at 1.
+    Tick changeTick() const noexcept {
+      return changeTick_;
+    }
+    // Reserves `count` new ticks (count > 0): returns the first and leaves changeTick() at the last.
+    Tick advanceChangeTick(uint32_t count);
+    // The tick of the entity's component, OLY_ASSERT if the entity is dead or does not have T.
+    template <class T>
+    Tick changeTickOf(Entity entity) const;
 
     void addById(Entity entity, ComponentId componentId, void* value); // moves from `value` (the caller still owns the moved-from object); ignored for tags
     void removeById(Entity entity, ComponentId componentId);
@@ -192,7 +210,39 @@ namespace oly::ecs {
     // Asserts if the entity is dead or the component is absent (a tag is also an error).
     void* getById(Entity entity, ComponentId componentId);
 
+    // Marks the component as changed at the change tick.
     void* tryGetById(Entity entity, ComponentId componentId) noexcept {
+      return tryGetById(entity, componentId, changeTick_);
+    }
+    void* tryGetById(Entity entity, ComponentId componentId, Tick tick) noexcept {
+      uint32_t row = 0;
+      detail::Column* column = locate(entity, componentId, row);
+
+      if (!column) {
+        return nullptr;
+      }
+
+      column->markRow(row, tick);
+      return column->at(row);
+    }
+    const void* tryGetById(Entity entity, ComponentId componentId) const noexcept {
+      uint32_t row = 0;
+      const detail::Column* column = locate(entity, componentId, row);
+
+      return column ? column->at(row) : nullptr;
+    }
+
+    bool hasById(Entity entity, ComponentId componentId) const noexcept {
+      if (!store_.isAlive(entity) || componentId >= componentIndex_.size()) {
+        return false;
+      }
+
+      return componentIndex_[componentId].find(store_.record(entity.index).archetype->id) != nullptr;
+    }
+
+   private:
+    // The column holding `componentId` of the entity and its row; nullptr if the entity is dead or lacks a data component.
+    detail::Column* locate(Entity entity, ComponentId componentId, uint32_t& row) const noexcept {
       if (!store_.isAlive(entity)) {
         return nullptr;
       }
@@ -207,18 +257,10 @@ namespace oly::ecs {
         return nullptr;
       }
 
-      return record.archetype->table.column(*column).at(record.row);
+      row = record.row;
+      return &record.archetype->table.column(*column);
     }
 
-    bool hasById(Entity entity, ComponentId componentId) const noexcept {
-      if (!store_.isAlive(entity) || componentId >= componentIndex_.size()) {
-        return false;
-      }
-
-      return componentIndex_[componentId].find(store_.record(entity.index).archetype->id) != nullptr;
-    }
-
-   private:
     // Relaxed: a structural change and checkInvariants run on the frame thread after the pool's join, which orders every
     // decrement of the queries that ran on other threads before them.
     uint32_t iterationDepth() const noexcept {
@@ -282,6 +324,7 @@ namespace oly::ecs {
     bool checkInvariants(std::string* why) const;
     bool checkArchetypes(std::string* why) const;
     bool checkRows(const detail::Archetype& archetype, std::string* why) const;
+    bool checkTicks(const detail::Archetype& archetype, std::string* why) const;
     bool checkRecords(std::string* why) const;
     bool checkFreeList(std::string* why) const;
     bool checkComponentIndex(std::string* why) const;
@@ -397,14 +440,69 @@ namespace oly::ecs {
     OLY_ASSERT(isAlive(entity) && hasById(entity, componentId), "get e=%u:%u type=%.*s", entity.index, entity.generation,
                int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data());
 
-    return *static_cast<U*>(tryGetById(entity, componentId));
+    if constexpr (std::is_const_v<T>) {
+      return *static_cast<const U*>(std::as_const(*this).tryGetById(entity, componentId));
+    } else {
+      return *static_cast<U*>(tryGetById(entity, componentId));
+    }
+  }
+
+  template <class T>
+  T& World::get(Entity entity, Tick tick) {
+    using U = std::remove_cvref_t<T>;
+    static_assert(!std::is_empty_v<U>, "get<Tag> is not allowed");
+    const ComponentId componentId = oly::ecs::componentId<U>();
+    OLY_ASSERT(isAlive(entity) && hasById(entity, componentId), "get e=%u:%u type=%.*s", entity.index, entity.generation,
+               int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data());
+    OLY_ASSERT(tick <= changeTick_, "get e=%u:%u type=%.*s tick=%llu above the change tick=%llu", entity.index, entity.generation,
+               int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data(), static_cast<unsigned long long>(tick),
+               static_cast<unsigned long long>(changeTick_));
+
+    if constexpr (std::is_const_v<T>) {
+      return *static_cast<const U*>(std::as_const(*this).tryGetById(entity, componentId));
+    } else {
+      return *static_cast<U*>(tryGetById(entity, componentId, tick));
+    }
   }
 
   template <class T>
   T* World::tryGet(Entity entity) noexcept {
     using U = std::remove_cvref_t<T>;
     static_assert(!std::is_empty_v<U>, "tryGet<Tag> is not allowed");
-    return static_cast<U*>(tryGetById(entity, componentId<U>()));
+
+    if constexpr (std::is_const_v<T>) {
+      return static_cast<const U*>(std::as_const(*this).tryGetById(entity, componentId<U>()));
+    } else {
+      return static_cast<U*>(tryGetById(entity, componentId<U>()));
+    }
+  }
+
+  template <class T>
+  T* World::tryGet(Entity entity, Tick tick) noexcept {
+    using U = std::remove_cvref_t<T>;
+    static_assert(!std::is_empty_v<U>, "tryGet<Tag> is not allowed");
+    OLY_ASSERT(tick <= changeTick_, "tryGet e=%u:%u type=%.*s tick=%llu above the change tick=%llu", entity.index, entity.generation,
+               int(typeInfo(componentId<U>()).name.size()), typeInfo(componentId<U>()).name.data(), static_cast<unsigned long long>(tick),
+               static_cast<unsigned long long>(changeTick_));
+
+    if constexpr (std::is_const_v<T>) {
+      return static_cast<const U*>(std::as_const(*this).tryGetById(entity, componentId<U>()));
+    } else {
+      return static_cast<U*>(tryGetById(entity, componentId<U>(), tick));
+    }
+  }
+
+  template <class T>
+  Tick World::changeTickOf(Entity entity) const {
+    using U = std::remove_cvref_t<T>;
+    static_assert(!std::is_empty_v<U>, "changeTickOf<Tag> is not allowed");
+    const ComponentId componentId = oly::ecs::componentId<U>();
+    uint32_t row = 0;
+    const detail::Column* column = locate(entity, componentId, row);
+    OLY_ASSERT(column != nullptr, "changeTickOf e=%u:%u type=%.*s", entity.index, entity.generation, int(typeInfo(componentId).name.size()),
+               typeInfo(componentId).name.data());
+
+    return column->ticks[row];
   }
 
   template <class T>

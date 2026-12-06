@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -9,6 +11,7 @@
 
 #include "oly/ecs/component.hpp"
 #include "oly/ecs/entity.hpp"
+#include "oly/ecs/tick.hpp"
 
 namespace oly::ecs::detail {
   // `destination` must not be constructed; `source` ends up destroyed.
@@ -27,15 +30,35 @@ namespace oly::ecs::detail {
     }
   }
 
+  static_assert(std::atomic_ref<Tick>::is_always_lock_free);
+
   struct Column {
     const TypeInfo* info;
     std::byte* data = nullptr;
+    Tick* ticks = nullptr;
+    Tick largestTick = 0;
 
     void* at(uint32_t row) noexcept {
       return data + size_t(row) * info->size;
     }
     const void* at(uint32_t row) const noexcept {
       return data + size_t(row) * info->size;
+    }
+
+    void markRows(uint32_t firstRow, uint32_t rowCount, Tick tick) noexcept {
+      std::fill_n(ticks + firstRow, rowCount, tick);
+    }
+    void raiseLargestTick(Tick tick) noexcept {
+      largestTick = std::max(largestTick, tick);
+    }
+    // Relaxed atomic maximum: a Lookup may mark from several blocks of one parallel query.
+    void markRow(uint32_t row, Tick tick) noexcept {
+      ticks[row] = tick;
+
+      std::atomic_ref<Tick> largest(largestTick);
+      Tick seen = largest.load(std::memory_order_relaxed);
+      while (seen < tick && !largest.compare_exchange_weak(seen, tick, std::memory_order_relaxed)) {
+      }
     }
   };
 
@@ -61,10 +84,11 @@ namespace oly::ecs::detail {
       return capacity_;
     }
 
-    uint32_t pushUninitialized(Entity entity); // returns the new row, DEAD (the caller constructs it); may reallocate the columns
+    // Returns the new row, DEAD (the caller constructs it); may reallocate the columns. Every column of the row is marked with `tick`.
+    uint32_t pushUninitialized(Entity entity, Tick tick);
     // Appends the rows of a block, one copy per column: trivially copyable columns only (the caller checks). `columns` has one
-    // pointer per column, null when `entities` is empty.
-    void appendBlock(std::span<const Entity> entities, std::span<const std::byte* const> columns);
+    // pointer per column, null when `entities` is empty. Every column of the rows is marked with `tick`.
+    void appendBlock(std::span<const Entity> entities, std::span<const std::byte* const> columns, Tick tick);
     void destroyRow(uint32_t row) noexcept; // live row → dead
     std::optional<Entity> fillHole(uint32_t row) noexcept; // fills the dead row with the last one; returns the displaced entity, if any
 

@@ -128,7 +128,7 @@ namespace oly::ecs {
         blocks.push_back(column.data);
       }
 
-      archetype->table.appendBlock(source.entities, blocks);
+      archetype->table.appendBlock(source.entities, blocks, changeTick_);
 
       for (uint32_t row = 0; row < source.entities.size(); ++row) {
         detail::EntityRecord& record = store_.record(source.entities[row].index);

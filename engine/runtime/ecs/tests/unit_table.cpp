@@ -51,7 +51,7 @@ TEST_CASE("push, destroyRow, fillHole with swap and reallocation") {
     oly::ecs::detail::Table table(componentIds);
 
     for (uint32_t i = 0; i < 200; ++i) {
-      auto row = table.pushUninitialized({i, 0});
+      auto row = table.pushUninitialized({i, 0}, 1);
       construct(table, row, i);
       checkI1I2(table);
     }
@@ -78,7 +78,7 @@ TEST_CASE("columns aligned to 64, alignas(64) included") {
   std::sort(std::begin(componentIds), std::end(componentIds));
   oly::ecs::detail::Table table(componentIds);
 
-  table.pushUninitialized({0, 0});
+  table.pushUninitialized({0, 0}, 1);
 
   for (uint16_t column = 0; column < table.columnCount(); ++column) {
     CHECK(reinterpret_cast<uintptr_t>(table.column(column).data) % 64 == 0);
@@ -91,7 +91,7 @@ TEST_CASE("std::string survives reallocation") {
   auto textFor = [](uint32_t i) { return std::string(40, 'a') + std::to_string(i); };
 
   for (uint32_t i = 0; i < 100; ++i) {
-    auto row = table.pushUninitialized({i, 0});
+    auto row = table.pushUninitialized({i, 0}, 1);
     new (table.column(0).at(row)) std::string(textFor(i));
   }
 

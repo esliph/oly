@@ -1,10 +1,16 @@
 #include <doctest/doctest.h>
 
 #include <cstdint>
+#include <string>
+#include <type_traits>
 #include <vector>
 
 #include "components.hpp"
+#include "oly/ecs/detail/test_access.hpp"
+#include "oly/ecs/tick.hpp"
 #include "oly/ecs/world.hpp"
+
+static_assert(std::is_same_v<oly::ecs::Tick, uint64_t>);
 
 TEST_CASE("spawn/add/remove/destroy sequence keeps invariants") {
   oly::ecs::World world;
@@ -87,4 +93,29 @@ TEST_CASE("I-2: LifeCounter matches live rows") {
     CHECK_INVARIANTS(world);
   }
   CHECK(LifeCounter::alive == 0);
+}
+
+TEST_CASE("checkInvariants reports a row tick above its column's largest tick") {
+  oly::ecs::World world;
+  const oly::ecs::Entity entity = world.spawn(A{1});
+  world.advanceChangeTick(5);
+  oly::ecs::detail::WorldTestAccess::setRowTick(world, entity, oly::ecs::componentId<A>(), 3);
+  std::string why;
+
+  const bool holds = oly::ecs::checkInvariants(world, &why);
+
+  CHECK_FALSE(holds);
+  CHECK(why.find("I-15") != std::string::npos);
+}
+
+TEST_CASE("checkInvariants reports a column's largest tick above the change tick") {
+  oly::ecs::World world;
+  const oly::ecs::Entity entity = world.spawn(A{1});
+  oly::ecs::detail::WorldTestAccess::setLargestTick(world, entity, oly::ecs::componentId<A>(), world.changeTick() + 1);
+  std::string why;
+
+  const bool holds = oly::ecs::checkInvariants(world, &why);
+
+  CHECK_FALSE(holds);
+  CHECK(why.find("I-15") != std::string::npos);
 }

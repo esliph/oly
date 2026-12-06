@@ -130,7 +130,7 @@ template <class T>
 T& EngineContext::get(ecs::Entity entity);
 ```
 
-Returns a reference to the stored component. Write through it. It is a contract violation if the entity is dead or lacks `T`: `OLY_ASSERT` with the message `get e=<index>:<generation> type=<T>`. `T` cannot be a tag. The reference is invalid after any structural change ([What stays valid](../../explanation/concepts/world-and-entities.md#what-stays-valid)).
+Returns a reference to the stored component. Write through it. `get<T>` marks the component as changed at `changeTick()`; `get<const T>` does not, so read through the `const` form. It is a contract violation if the entity is dead or lacks `T`: `OLY_ASSERT` with the message `get e=<index>:<generation> type=<T>`. `T` cannot be a tag. The reference is invalid after any structural change ([What stays valid](../../explanation/concepts/world-and-entities.md#what-stays-valid)).
 
 ```cpp
 void hurtPlayer(oly::app::Query<Health, oly::ecs::With<Player>> players) {
@@ -150,13 +150,35 @@ template <class T>
 T* EngineContext::tryGet(ecs::Entity entity) noexcept;
 ```
 
-Returns a pointer, or `nullptr` if the entity is dead or lacks `T`. `T` cannot be a tag.
+Returns a pointer, or `nullptr` if the entity is dead or lacks `T`. `T` cannot be a tag. `tryGet<T>` marks the component as changed; `tryGet<const T>` does not.
 
 ```cpp
 if (Shield* shield = shields.tryGet(player)) {   // shields: Lookup<Shield>; context.tryGet<Shield> in a handler
   shield->charge = 0.0f;
 }
 ```
+
+### `changeTick`, `advanceChangeTick`, `changeTickOf`
+
+```cpp
+Tick World::changeTick() const noexcept;
+Tick World::advanceChangeTick(uint32_t count);
+template <class T>
+Tick World::changeTickOf(Entity entity) const;
+```
+
+Every row keeps one 64-bit [change tick](../glossary.md) per data component: the `World`'s change tick when the row entered the table (spawn, a move between tables, `restore`) or when a mutable access last wrote it. A new `World` starts at 1. `advanceChangeTick(count)` (`count > 0`) reserves `count` new ticks, returns the first and leaves `changeTick()` at the last; the `Engine` calls it between the segments of a phase. `changeTickOf<T>` reads the tick of one component: `OLY_ASSERT` with `changeTickOf e=<index>:<generation> type=<T>` if the entity is dead or lacks `T`.
+
+### `get` and `tryGet` with a tick
+
+```cpp
+template <class T>
+T& World::get(Entity entity, Tick tick);
+template <class T>
+T* World::tryGet(Entity entity, Tick tick) noexcept;
+```
+
+Like `get` and `tryGet`, marking the component with `tick` instead of `changeTick()`. A `tick` above `changeTick()` stops with `OLY_ASSERT` (`get e=<index>:<generation> type=<T> tick=<tick> above the change tick=<changeTick>`). `Lookup<T>` uses them with its system's tick.
 
 ### `has`
 
@@ -174,10 +196,11 @@ Checks without reading. It works on tags and returns `false` for a dead entity.
 ```cpp
 void* World::getById(Entity entity, ComponentId componentId);
 void* World::tryGetById(Entity entity, ComponentId componentId) noexcept;
+const void* World::tryGetById(Entity entity, ComponentId componentId) const noexcept;
 bool World::hasById(Entity entity, ComponentId componentId) const noexcept;
 ```
 
-The same three operations by `ComponentId`, for code that does not know the type at compile time. `getById` stops with `OLY_ASSERT` (`getById e=<index>:<generation> type=<name>`) if the entity is dead or the component is absent; a tag is also an error.
+The same three operations by `ComponentId`, for code that does not know the type at compile time. `getById` stops with `OLY_ASSERT` (`getById e=<index>:<generation> type=<name>`) if the entity is dead or the component is absent; a tag is also an error. The non-const `tryGetById` and `getById` mark the component as changed; the `const` overload of `tryGetById` does not.
 
 ## Add and remove components
 

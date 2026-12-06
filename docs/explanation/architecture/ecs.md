@@ -78,10 +78,10 @@ Validity rules:
 - `World::image()` builds a `WorldImage` (`oly/ecs/snapshot.hpp`): the generations (copied: `EntityRecord` keeps them beside the row), the free list and, per archetype in creation order, the signature, the entities and one pointer per data column. It describes tables only; sparse storage and archetype removal (phase 4) add to it and write a new format version.
 - `World::restore(image)` needs a `World` that never held an entity. It creates the archetypes through `findOrCreate`, so the component index, the observed flags and the cached queries are updated like for any archetype, appends each archetype's rows with one `memcpy` per column (`Table::appendBlock`), and writes the records last. It runs no observer, and `checkInvariants` holds afterwards.
 - Every input of `restore` is checked before the first write (OLY_ASSERT): the first archetype is the empty one, no two archetypes share a signature, every component is trivially copyable, every entity matches its generation, and every slot is alive, free or retired. `image()` refuses a reserved entity: commands are flushed between frames.
-- Phase 3's change detection treats `restore` as a change of every restored column.
+- `restore` marks every restored row, in every column, with the `World`'s change tick, so a `Changed<T>` reader sees all of them in its first run.
 
 ## Correctness
 
-- Invariants I-1 to I-14, the fuzz against a model and `LifeCounter` are in [Build, tests and tools](build-and-tests.md#tests).
+- Invariants I-1 to I-15, the fuzz against a model and `LifeCounter` are in [Build, tests and tools](build-and-tests.md#tests).
 - When changing structural logic, keep `checkInvariants` covering what changed, including the `QueryById` caches (which go into `checkQueries`).
 - Test-only hooks (`flushSequential`, `setGeneration`, `CommandBuffer::forEach`) live in `detail/test_access.hpp` (`WorldTestAccess`, `EntityStoreTestAccess`, `CommandBufferTestAccess`). The public classes have nothing "for testing".

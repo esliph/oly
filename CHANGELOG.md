@@ -35,6 +35,9 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - `oly::native_host::runGame(Game&, ...)` opens the `Window` before it builds the `World`, and inserts an `oly::native_host::Surface` (window, renderer and event filters) in the `World` before `setUpGame`, so a plugin finds it at install. A `Window` that cannot open now throws before the `World` exists, and `onStart` can read the renderer from `Res<const Surface>` instead of inserting its own ([Native host](docs/reference/native-host.md#the-surface)).
 - Every target built with `oly_warnings` (engine, plugins, games) compiles with `-ffp-contract=off`: a build with FMA instructions no longer fuses `a * b + c`, so its floating-point results can change by the last bit ([Publishing](docs/explanation/architecture/publishing.md)).
 
+### Added
+- Change ticks: every row keeps a 64-bit tick per data component, marked when the row enters a table and on every mutable access. New on `World`: `changeTick`, `advanceChangeTick`, `changeTickOf<T>`, `get<T>(entity, tick)`, `tryGet<T>(entity, tick)` and a `const` overload of `tryGetById`. A mutable `get`/`tryGet` marks the component as changed and `get<const T>` does not. `checkInvariants` checks the new invariant I-15 ([World and entities](docs/reference/cpp/world-and-entities.md#changetick-advancechangetick-changetickof)).
+
 ### Migration
 
 A game from phase 0 moves in this order:

@@ -14,6 +14,11 @@ namespace oly::ecs::detail {
     size_t columnAlignment(const TypeInfo& info) {
       return std::max<size_t>(info.alignment, kCacheLineBytes);
     }
+
+    // Row ticks are aligned like the values, so a loop over them vectorizes.
+    void freeTicks(Tick* ticks) noexcept {
+      core::alignedFree(reinterpret_cast<std::byte*>(ticks), kCacheLineBytes);
+    }
   }
 
   Table::Table(std::span<const ComponentId> columnTypes)
@@ -40,7 +45,10 @@ namespace oly::ecs::detail {
       }
 
       core::alignedFree(column.data, columnAlignment(*column.info));
+      freeTicks(column.ticks);
       column.data = nullptr;
+      column.ticks = nullptr;
+      column.largestTick = 0;
     }
 
     count_ = capacity_ = 0;
@@ -85,15 +93,21 @@ namespace oly::ecs::detail {
 
     // Allocates everything before moving anything: if an allocation throws, nothing was touched.
     std::vector<std::byte*> fresh(columns_.size(), nullptr);
+    std::vector<Tick*> freshTicks(columns_.size(), nullptr);
 
     try {
       for (size_t i = 0; i < columns_.size(); ++i) {
         fresh[i] = core::alignedAllocate(size_t(newCapacity) * columns_[i].info->size, columnAlignment(*columns_[i].info));
+        freshTicks[i] = reinterpret_cast<Tick*>(core::alignedAllocate(size_t(newCapacity) * sizeof(Tick), kCacheLineBytes));
       }
     } catch (...) {
       for (size_t i = 0; i < columns_.size(); ++i) {
         if (fresh[i]) {
           core::alignedFree(fresh[i], columnAlignment(*columns_[i].info));
+        }
+
+        if (freshTicks[i]) {
+          freeTicks(freshTicks[i]);
         }
       }
 
@@ -116,25 +130,36 @@ namespace oly::ecs::detail {
           }
         }
 
+        if (count_ > 0) {
+          std::memcpy(freshTicks[i], column.ticks, size_t(count_) * sizeof(Tick));
+        }
+
         core::alignedFree(column.data, columnAlignment(*column.info));
+        freeTicks(column.ticks);
       }
 
       column.data = fresh[i];
+      column.ticks = freshTicks[i];
     }
 
     capacity_ = newCapacity;
   }
 
-  uint32_t Table::pushUninitialized(Entity entity) {
+  uint32_t Table::pushUninitialized(Entity entity, Tick tick) {
     if (count_ == capacity_) {
       reserve(std::max<uint32_t>(kInitialRowCapacity, capacity_ * 2));
+    }
+
+    for (Column& column : columns_) {
+      column.ticks[count_] = tick;
+      column.raiseLargestTick(tick);
     }
 
     entities_.push_back(entity);
     return count_++;
   }
 
-  void Table::appendBlock(std::span<const Entity> entities, std::span<const std::byte* const> columns) {
+  void Table::appendBlock(std::span<const Entity> entities, std::span<const std::byte* const> columns, Tick tick) {
     OLY_ASSERT(columns.size() == columns_.size(), "Table::appendBlock: %zu columns given for %zu", columns.size(), columns_.size());
 
     if (entities.empty()) {
@@ -150,6 +175,8 @@ namespace oly::ecs::detail {
 
     for (size_t index = 0; index < columns_.size(); ++index) {
       std::memcpy(columns_[index].at(count_), columns[index], size_t(added) * columns_[index].info->size);
+      columns_[index].markRows(count_, added, tick);
+      columns_[index].raiseLargestTick(tick);
     }
 
     entities_.insert(entities_.end(), entities.begin(), entities.end());
@@ -173,6 +200,7 @@ namespace oly::ecs::detail {
 
     for (Column& column : columns_) {
       relocateValue(*column.info, column.at(row), column.at(last));
+      column.ticks[row] = column.ticks[last];
     }
 
     entities_[row] = entities_.back();
