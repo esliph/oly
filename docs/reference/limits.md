@@ -15,7 +15,8 @@
 - **A save holds what the schema reflects, and nothing else.** Scheduled tasks are not saved (`Engine::save` stops while one is pending), nor are observers, systems, handlers, a C++ resource a plugin inserts, the time of the last frame or the interpolation. Keep what must survive a save in a component or a `.oly` resource ([Save and restore](../how-to/save-and-restore.md)).
 - **Time per system is C++ only.** The C API and the TypeScript client do not expose it.
 - **`--release` builds desktop games only.** `oly build --release` on a web game exits 64.
-- **ECS v1**: no fixed-size chunks, no change detection, no enableable components, no sparse storage. `ComponentId` is only valid inside the process.
+- **ECS v1**: no fixed-size chunks, no enableable components, no sparse storage. `ComponentId` is only valid inside the process.
+- **`Changed<T>` is C++ only, and coarse in places.** A query takes one `Changed<T>`, of a data component; it filters rows, not spans (`eachBlock`, `single` refuse it); the C API and TypeScript cannot use it. A write through `olyComponentGet` (and so a TS `world.get`) or a write column of `olyQueryBegin` always marks the component, even if nothing is written: an extra change, never a missed one.
 - **Observers do not see direct field writes.** A write through `get`, `tryGet` or a query runs no observer; only `add`, `remove`, `destroy`, `spawn` and the flush do.
 - **A cycle of observers can loop forever.** Commands an observer records are applied until nothing is pending; observers that always record more commands never stop. Nothing guards it.
 - **An implied component leaves with its last implier**, even when the game added it explicitly before.

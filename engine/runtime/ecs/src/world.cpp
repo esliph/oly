@@ -981,7 +981,7 @@ namespace oly::ecs {
       return *it->second;
     }
 
-    auto created = std::make_unique<QueryById>(&iterating_, std::move(components), with, std::move(without));
+    auto created = std::make_unique<QueryById>(&iterating_, &changeTick_, std::move(components), spec.read.size(), with, std::move(without));
     created->initialize(archetypes_, smallestIndex(with));
     QueryById& reference = *created;
     queries_.push_back(&reference);

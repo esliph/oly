@@ -98,17 +98,20 @@ namespace oly::ecs {
     friend class QueryIteration;
 
     std::vector<ComponentId> with_, without_, components_;
+    size_t readCount_;
     std::vector<detail::MatchedTableById> matched_;
     std::vector<std::vector<uintptr_t>> descriptorPool_; // one buffer per nesting level; grows and never shrinks
     uint32_t depth_ = 0;
 
    public:
-    // `with` = read ∪ write ∪ with, sorted and without repetition; `components` = read followed by write.
-    QueryById(std::atomic<uint32_t>* iterating, std::vector<ComponentId> components, std::vector<ComponentId> with, std::vector<ComponentId> without)
-      : QueryCacheBase(iterating),
+    // `with` = read ∪ write ∪ with, sorted and without repetition; `components` = read followed by write, `readCount` of them
+    // read.
+    QueryById(std::atomic<uint32_t>* iterating, const Tick* changeTick, std::vector<ComponentId> components, size_t readCount, std::vector<ComponentId> with, std::vector<ComponentId> without)
+      : QueryCacheBase(iterating, changeTick),
         with_(std::move(with)),
         without_(std::move(without)),
-        components_(std::move(components)) {}
+        components_(std::move(components)),
+        readCount_(readCount) {}
 
     std::span<const ComponentId> components() const noexcept {
       return components_;
@@ -117,7 +120,8 @@ namespace oly::ecs {
       return matched_.size();
     }
 
-    // Only non-empty tables. The iteration ends even if the callback throws.
+    // Only non-empty tables; the write columns of each are marked as changed at the World's change tick. The iteration ends
+    // even if the callback throws.
     template <class F>
     void eachBlock(F&& callback) {
       QueryIteration current = iterate();
@@ -150,8 +154,14 @@ namespace oly::ecs {
         descriptors.push_back(table.count());
         descriptors.push_back(reinterpret_cast<uintptr_t>(table.entities().data()));
 
-        for (uint16_t column : matched.columns) {
-          descriptors.push_back(reinterpret_cast<uintptr_t>(table.column(column).data));
+        for (size_t index = 0; index < matched.columns.size(); ++index) {
+          detail::Column& column = table.column(matched.columns[index]);
+          descriptors.push_back(reinterpret_cast<uintptr_t>(column.data));
+
+          if (index >= readCount_) {
+            column.markRows(0, table.count(), *changeTick_);
+            column.raiseLargestTick(*changeTick_);
+          }
         }
 
         ++blockCount;

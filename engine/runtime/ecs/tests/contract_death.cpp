@@ -429,6 +429,41 @@ namespace {
     (void)world.get<Stamp>(entity, world.changeTick() + 1);
   }
 
+  void eachBlockWithChanged() {
+    oly::ecs::World world;
+    world.spawn(A{1});
+    world.query<A>(oly::ecs::Changed<A>{}).eachBlock([](std::span<A>) {});
+  }
+
+  void singleWithChanged() {
+    oly::ecs::World world;
+    world.spawn(A{1});
+    (void)world.query<A>(oly::ecs::Changed<A>{}).single();
+  }
+
+  void trySingleWithChanged() {
+    oly::ecs::World world;
+    world.spawn(A{1});
+    (void)world.query<A>(oly::ecs::Changed<A>{}).trySingle();
+  }
+
+  void eachWithFutureTick() {
+    oly::ecs::World world;
+    world.spawn(A{1});
+    world.query<A>().each(oly::ecs::ChangeTicks{world.changeTick() + 1, 0}, [](A&) {});
+  }
+
+  void eachBlockInWithChanged() {
+    oly::ecs::World world;
+    world.spawn(A{1});
+    auto& query = world.query<A>(oly::ecs::Changed<A>{});
+    std::vector<oly::ecs::RowBlock> blocks;
+    query.collectBlocks(4, oly::ecs::ChangeTicks{world.changeTick(), 0}, blocks);
+    auto guard = query.iterationGuard();
+
+    query.eachBlockIn(blocks[0], [](std::span<A>) {});
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -446,6 +481,11 @@ int main(int argumentCount, char** arguments) {
     {"flush_during_each", flushDuringEach, {"flush"}},
     {"command_after_destroy", commandAfterDestroy, {"after destroy"}},
     {"destroy_during_each_block", destroyDuringEachBlock, {"destroy"}},
+    {"each_block_with_changed", eachBlockWithChanged, {"eachBlock", "Changed"}},
+    {"single_with_changed", singleWithChanged, {"single", "Changed"}},
+    {"try_single_with_changed", trySingleWithChanged, {"trySingle", "Changed"}},
+    {"each_with_future_tick", eachWithFutureTick, {"each", "ticks.current", "change tick"}},
+    {"each_block_in_with_changed", eachBlockInWithChanged, {"eachBlockIn", "Changed"}},
     {"change_tick_of_dead_entity", changeTickOfDeadEntity, {"changeTickOf", "e=", "Stamp"}},
     {"change_tick_of_missing_component", changeTickOfMissingComponent, {"changeTickOf", "e=", "Stamp"}},
     {"get_with_future_tick", getWithFutureTick, {"get", "e=", "Stamp", "tick"}},

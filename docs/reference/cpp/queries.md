@@ -56,6 +56,28 @@ They filter without giving you data, so they accept tags. `With<Enemy>{}` visits
 | `With<T...>{}` | only filtering | yes |
 | `Without<T...>{}` | only filtering | yes |
 
+### `Changed`
+
+```cpp
+template <class T>
+struct Changed {};
+```
+
+Keeps only the rows whose `T` [changed](../glossary.md) since a given tick. It matches like `With<T>` (the query does not have to iterate `T`), `T` is a data component, not a tag, and a query takes at most one `Changed`. It is part of the query's key.
+
+A table whose largest `T` tick is not newer than the given `lastRun` is skipped without visiting its rows. `Changed<T>` filters rows, not spans: `each`, `eachIn` and `eachParallel` honor it, while `eachBlock`, `eachBlockIn`, `eachBlockParallel`, `single` and `trySingle` on a query that has one are a contract error (`OLY_ASSERT`; in a system's `Query` they do not compile).
+
+```cpp
+const oly::ecs::ChangeTicks ticks{world.changeTick(), lastRun};
+moved.each(ticks, [&](oly::ecs::Entity entity, const Position& position) {
+  index.update(entity, position);
+});   // moved: Query<const Position>, built with Changed<Position>{}
+```
+
+### What marks a component as changed
+
+A row is marked, in every column it has, when it enters a table (spawn, a move between tables with `add` or `remove` of another component, `restore`), and a component is marked when it is written in place. A mutable iteration (`T`, not `const T`) marks the columns it hands out for every row it visits, before the callback; a `const T` column is never marked. `get<T>` and `tryGet<T>` mark; `get<const T>` and `tryGet<const T>` do not. `QueryById` marks its write columns.
+
 ## Iterate
 
 Entities with the same components live together in a **table** (one per archetype).
@@ -76,6 +98,8 @@ healths.each([&](oly::ecs::Entity entity, const Health& health) {
   }
 });   // healths: Query<const Health>, commands: Commands
 ```
+
+Every iteration method has an overload taking `const ChangeTicks& ticks` first (`each`, `eachBlock`, `single`, `trySingle`, `collectBlocks`, `eachIn`, `eachBlockIn`): `ticks.current` is the tick the visited rows are marked with and `ticks.lastRun` is what `Changed<T>` compares against. The form without ticks marks with `World::changeTick()` and uses a `lastRun` of 0, so a `Changed<T>` keeps every row. A system's `Query` passes its own ticks (see [Engine and systems](engine-and-systems.md)).
 
 ### `Query::eachBlock`
 

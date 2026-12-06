@@ -48,6 +48,23 @@ namespace oly::ecs {
     void addFilter(std::vector<ComponentId>&, std::vector<ComponentId>& without, Without<Us...>) {
       (without.push_back(componentId<Us>()), ...);
     }
+    template <class T>
+    void addFilter(std::vector<ComponentId>& with, std::vector<ComponentId>&, Changed<T>) {
+      static_assert(!std::is_empty_v<T>, "Changed<T> needs a data component, not a tag");
+      with.push_back(componentId<T>());
+    }
+
+    template <class>
+    inline constexpr bool isChanged = false;
+    template <class T>
+    inline constexpr bool isChanged<Changed<T>> = true;
+
+    template <class Filter>
+    void noteChanged(ComponentId&, Filter) {}
+    template <class T>
+    void noteChanged(ComponentId& changed, Changed<T>) {
+      changed = componentId<T>();
+    }
     inline void sortUnique(std::vector<ComponentId>& ids) {
       std::sort(ids.begin(), ids.end());
       ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
@@ -67,6 +84,7 @@ namespace oly::ecs {
     struct QueryKey {
       std::vector<uint64_t> components; // (componentId << 1) | readOnly, in the order of Ts (or read followed by write)
       detail::Signature with, without;
+      ComponentId changed = detail::NoComponent;
 
       auto operator<=>(const QueryKey&) const = default;
     };
@@ -538,20 +556,23 @@ namespace oly::ecs {
   template <class... Ts, class... Filters>
   Query<Ts...>& World::query(Filters... filters) {
     using Q = Query<Ts...>;
+    static_assert((0 + ... + int(detail::isChanged<Filters>)) <= 1, "a query takes at most one Changed<T>");
 
     detail::Signature with{componentId<std::remove_const_t<Ts>>()...}, without;
+    ComponentId changed = detail::NoComponent;
     (detail::addFilter(with, without, filters), ...);
+    (detail::noteChanged(changed, filters), ...);
     detail::sortUnique(with);
     detail::sortUnique(without);
 
     QueryKey key{std::vector<uint64_t>{(uint64_t(componentId<std::remove_const_t<Ts>>()) << 1 | uint64_t(std::is_const_v<Ts>))...},
-                 with, without};
+                 with, without, changed};
 
     if (auto it = queryCache_.find(key); it != queryCache_.end()) {
       return static_cast<Q&>(*it->second);
     }
 
-    auto created = std::make_unique<Q>(&iterating_, with, without);
+    auto created = std::make_unique<Q>(&iterating_, &changeTick_, with, without, changed);
     created->initialize(archetypes_, smallestIndex(with));
     Q& reference = *created;
     registerQuery(std::move(key), std::move(created));

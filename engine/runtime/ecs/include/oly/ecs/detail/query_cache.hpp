@@ -9,15 +9,18 @@
 
 #include "oly/ecs/component.hpp"
 #include "oly/ecs/detail/archetype.hpp"
+#include "oly/ecs/tick.hpp"
 
 namespace oly::ecs::detail {
   class QueryCacheBase {
    protected:
     std::atomic<uint32_t>* iterating_;
+    const Tick* changeTick_; // the World's: what a mutable iteration marks with when the caller gives no ticks
 
    public:
-    explicit QueryCacheBase(std::atomic<uint32_t>* iterating)
-      : iterating_(iterating) {}
+    QueryCacheBase(std::atomic<uint32_t>* iterating, const Tick* changeTick)
+      : iterating_(iterating),
+        changeTick_(changeTick) {}
     virtual ~QueryCacheBase() = default;
 
     virtual void onArchetypeCreated(Archetype& archetype) = 0;
@@ -58,6 +61,7 @@ namespace oly::ecs::detail {
   struct MatchedTable {
     Archetype* archetype;
     std::array<uint16_t, sizeof...(Ts)> columns;
+    uint16_t changedColumn = NoColumn; // the column of the Changed<T> filter, NoColumn without one
   };
 
   struct MatchedTableById {

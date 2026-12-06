@@ -233,3 +233,16 @@ TEST_CASE("QueryIteration does not accept move assignment") {
   static_assert(!std::is_move_assignable_v<oly::ecs::QueryIteration>);
   static_assert(!std::is_copy_assignable_v<oly::ecs::QueryIteration>);
 }
+
+TEST_CASE("a QueryById iteration marks its write columns and not its read columns") {
+  oly::ecs::World world;
+  const oly::ecs::Entity entity = world.spawn(A{1}, B{2, 3});
+  world.advanceChangeTick(1);
+  auto& query = world.queryById({.read = {oly::ecs::componentId<A>()}, .write = {oly::ecs::componentId<B>()}});
+
+  query.eachBlock([](const oly::ecs::BlockById&) {});
+
+  CHECK(world.changeTickOf<A>(entity) == 1);
+  CHECK(world.changeTickOf<B>(entity) == 2);
+  CHECK_INVARIANTS(world);
+}

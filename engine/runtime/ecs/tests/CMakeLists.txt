@@ -25,4 +25,5 @@ oly_add_contract_death(MODULE ecs SOURCE contract_death.cpp
         remove_unknown_observer remove_observer_in_observer observe_by_id_in_observer observe_by_id_unknown_component
         imply_after_archetype remove_implied_component
         restore_on_used_world restore_non_trivial_component restore_resource_wrong_size restore_resource_non_trivial restore_duplicate_signature restore_first_archetype_not_empty image_with_reserved_entity insert_resource_twice resource_not_inserted stable_id_collision resource_stable_id_collision append_other_world each_in_without_guard each_in_stale_block
-        change_tick_of_dead_entity change_tick_of_missing_component get_with_future_tick)
+        change_tick_of_dead_entity change_tick_of_missing_component get_with_future_tick
+        each_block_with_changed single_with_changed each_block_in_with_changed try_single_with_changed each_with_future_tick)
