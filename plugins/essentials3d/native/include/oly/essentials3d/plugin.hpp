@@ -38,7 +38,9 @@ namespace oly::essentials3d {
   }
 
   // Position, Rotation and Scale are local; WorldTransform is derived from them and from the Parent chain, and the
-  // plugin writes it: once per fixed step in the Propagation phase, after Update, and at once when it is added. A missing Rotation
+  // plugin writes it: once per fixed step in the Propagation phase, after Update, and at once when it is added. Each step
+  // recomputes only what changed since the last one: the roots whose local components or WorldTransform changed, and the
+  // children whose own components or whose parent's WorldTransform changed. A missing Rotation
   // is the identity and a missing Scale is 1. Re-parenting and un-parenting keep the local values. Destroying an entity
   // destroys its descendants, whichever way the destroy happens.
   //

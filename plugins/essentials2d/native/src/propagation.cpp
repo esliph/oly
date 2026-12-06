@@ -30,22 +30,43 @@ namespace oly::essentials2d {
       hierarchy.orderDirty = false;
     }
 
-    void propagateTransforms(app::Query<const Position, WorldTransform, ecs::Without<Parent>> positions, app::Query<const Rotation, WorldTransform, ecs::Without<Parent>> rotations, app::Query<const Scale, WorldTransform, ecs::Without<Parent>> scales, app::Res<detail::Hierarchy> hierarchy, app::Lookup<WorldTransform> worlds, app::Lookup<const Position> localPositions, app::Lookup<const Rotation> localRotations, app::Lookup<const Scale> localScales, app::Lookup<const Parent> parents) {
-      positions.eachBlock([](std::span<const Position> positionRows, std::span<WorldTransform> worldRows) {
-        for (size_t row = 0; row < positionRows.size(); ++row) {
-          worldRows[row] = WorldTransform{positionRows[row].x, positionRows[row].y, 0.0f, 1.0f, 1.0f};
-        }
+    // A child is recomputed when anything it is composed from changed since the last run: its own locals or `Parent`, its
+    // `WorldTransform` (a foreign write), or its parent's `WorldTransform`. A parent without one leaves no tick to read, so
+    // that child is recomputed every run.
+    bool needsRecompute(ecs::Entity child, ecs::Entity parent, const WorldTransform* parentWorld, const app::Lookup<const WorldTransform>& worlds, const app::Lookup<const Position>& localPositions, const app::Lookup<const Rotation>& localRotations, const app::Lookup<const Scale>& localScales, const app::Lookup<const Parent>& parents) {
+      return parentWorld == nullptr || worlds.changed(parent) || worlds.changed(child) || localPositions.changed(child) || parents.changed(child) || (localRotations.has(child) && localRotations.changed(child)) || (localScales.has(child) && localScales.changed(child));
+    }
+
+    void propagateTransforms(
+      app::Query<WorldTransform, ecs::Without<Parent>, ecs::Changed<Position>> touchedPositions,
+      app::Query<WorldTransform, ecs::Without<Parent>, ecs::Changed<Rotation>> touchedRotations,
+      app::Query<WorldTransform, ecs::Without<Parent>, ecs::Changed<Scale>> touchedScales,
+      app::Query<const Position, WorldTransform, ecs::Without<Parent>, ecs::Changed<WorldTransform>> positions,
+      app::Query<const Rotation, WorldTransform, ecs::Without<Parent>, ecs::Changed<WorldTransform>> rotations,
+      app::Query<const Scale, WorldTransform, ecs::Without<Parent>, ecs::Changed<WorldTransform>> scales,
+      app::Res<detail::Hierarchy> hierarchy,
+      app::Lookup<WorldTransform> worlds,
+      app::Lookup<const WorldTransform> parentWorlds,
+      app::Lookup<const Position> localPositions,
+      app::Lookup<const Rotation> localRotations,
+      app::Lookup<const Scale> localScales,
+      app::Lookup<const Parent> parents) {
+      // Visiting a mutable row is what marks it, so these empty passes carry a local change into the tick of `WorldTransform`
+      // that the three passes below filter on. The Position pass resets the angle and the scale, so a root whose Position
+      // alone changed has to run all three.
+      touchedPositions.each([](WorldTransform&) {});
+      touchedRotations.each([](WorldTransform&) {});
+      touchedScales.each([](WorldTransform&) {});
+
+      positions.each([](const Position& position, WorldTransform& world) {
+        world = WorldTransform{position.x, position.y, 0.0f, 1.0f, 1.0f};
       });
-      rotations.eachBlock([](std::span<const Rotation> rotationRows, std::span<WorldTransform> worldRows) {
-        for (size_t row = 0; row < rotationRows.size(); ++row) {
-          worldRows[row].angle = rotationRows[row].angle;
-        }
+      rotations.each([](const Rotation& rotation, WorldTransform& world) {
+        world.angle = rotation.angle;
       });
-      scales.eachBlock([](std::span<const Scale> scaleRows, std::span<WorldTransform> worldRows) {
-        for (size_t row = 0; row < scaleRows.size(); ++row) {
-          worldRows[row].scaleX = scaleRows[row].x;
-          worldRows[row].scaleY = scaleRows[row].y;
-        }
+      scales.each([](const Scale& scale, WorldTransform& world) {
+        world.scaleX = scale.x;
+        world.scaleY = scale.y;
       });
 
       if (hierarchy->orderDirty) {
@@ -53,19 +74,24 @@ namespace oly::essentials2d {
       }
 
       for (const ecs::Entity child : hierarchy->order) {
-        WorldTransform* destination = worlds.tryGet(child);
         const Position* position = localPositions.tryGet(child);
 
-        if (destination == nullptr || position == nullptr) {
+        if (!parentWorlds.has(child) || position == nullptr) {
           continue;
         }
 
-        const WorldTransform* parentWorld = worlds.tryGet(parents.get(child).entity);
+        const ecs::Entity parent = parents.get(child).entity;
+        const WorldTransform* parentWorld = parentWorlds.tryGet(parent);
+
+        if (!needsRecompute(child, parent, parentWorld, parentWorlds, localPositions, localRotations, localScales, parents)) {
+          continue;
+        }
+
         const Rotation* rotation = localRotations.tryGet(child);
         const Scale* scale = localScales.tryGet(child);
 
-        *destination = compose(parentWorld != nullptr ? *parentWorld : IdentityWorld, *position, rotation != nullptr ? rotation->angle : 0.0f,
-                               scale != nullptr ? scale->x : 1.0f, scale != nullptr ? scale->y : 1.0f);
+        worlds.get(child) = compose(parentWorld != nullptr ? *parentWorld : IdentityWorld, *position, rotation != nullptr ? rotation->angle : 0.0f,
+                                    scale != nullptr ? scale->x : 1.0f, scale != nullptr ? scale->y : 1.0f);
       }
     }
   }
