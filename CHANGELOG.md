@@ -40,6 +40,9 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - `Changed<T>`, a query filter that keeps the rows whose `T` changed since a tick, and a `const ChangeTicks&` overload of each `Query` iteration method. A mutable iteration marks the components it hands out; `QueryById` marks its write columns ([Queries](docs/reference/cpp/queries.md#changed)).
 - Each system has a change tick and the tick of its last run: `Query<..., ecs::Changed<T>>` and `Lookup<T>::changed(entity)` mean changed since this system last ran, `Lookup<T>::get` and a mutable `Query` mark with the system's tick, and `Changed<T>` declares a read of `T` ([Change ticks of a system](docs/reference/cpp/engine-and-systems.md#change-ticks-of-a-system)).
 
+### Changed
+- `olyComponentGet`, and so a TypeScript `world.get`, marks the component as changed, and a write column of `olyQueryBegin` marks its rows; a read of the essentials plugins and of the inspector listing does not mark ([C API](docs/reference/c-api.md#olycomponentget)).
+
 ### Migration
 
 A game from phase 0 moves in this order:

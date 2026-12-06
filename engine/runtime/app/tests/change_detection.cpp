@@ -76,6 +76,13 @@ namespace {
     world.get<Health>(world.resource<Target>().entity).value += 1;
   }
 
+#if defined(__EMSCRIPTEN__)
+  // The web build has one thread.
+  constexpr uint32_t threadCounts[] = {1u};
+#else
+  constexpr uint32_t threadCounts[] = {1u, 4u};
+#endif
+
   oly::app::EngineConfig threads(uint32_t count) {
     oly::app::EngineConfig config;
     config.threadCount = count;
@@ -226,7 +233,7 @@ TEST_CASE("an exclusive system with a Changed query does not see its own writes"
 }
 
 TEST_CASE("a reader and a writer of one phase see each other's writes in either order, on 1 and 4 threads") {
-  for (const uint32_t threadCount : {1u, 4u}) {
+  for (const uint32_t threadCount : threadCounts) {
     for (const bool writerFirst : {true, false}) {
       Fixture fixture(threadCount);
       auto reader = fixture.engine.addSystem<&collectChangedHealth>(Update{}, "reader");

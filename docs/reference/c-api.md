@@ -188,7 +188,7 @@ Returns 1 if the entity has the component and 0 otherwise.
 void* olyComponentGet(OlyWorld* world, uint32_t index, uint32_t generation, uint32_t componentId);
 ```
 
-Returns a pointer to the component's value, owned by the world. Returns `NULL` if the entity is dead, the component is absent or the component is a tag. The pointer is valid until the next structural change.
+Returns a pointer to the component's value, owned by the world. Returns `NULL` if the entity is dead, the component is absent or the component is a tag. The pointer is valid until the next structural change. The component counts as changed (it is marked with the world's change tick), whether or not the caller writes through the pointer.
 
 ## Queries
 
@@ -206,7 +206,7 @@ Returns the query for a combination of components. `componentIds` holds the read
 OlyIteration* olyQueryBegin(OlyWorld* world, OlyQuery* query, uint32_t* outBlockCount, const uintptr_t** outDescriptors);
 ```
 
-Starts an iteration. `*outBlockCount` receives the number of blocks (non-empty tables), and `*outDescriptors` points to `blocks × (2 + readCount + writeCount)` values of `uintptr_t`. Each block is `[count, address of the entities, address of each column (read, then write)...]`. The descriptors stay valid until the `olyQueryEnd` of that iteration, even with nested iterations. Every `olyQueryBegin` needs an `olyQueryEnd`; until then, a structural change in the world is a contract violation.
+Starts an iteration. `*outBlockCount` receives the number of blocks (non-empty tables), and `*outDescriptors` points to `blocks × (2 + readCount + writeCount)` values of `uintptr_t`. Each block is `[count, address of the entities, address of each column (read, then write)...]`. The descriptors stay valid until the `olyQueryEnd` of that iteration, even with nested iterations. Every `olyQueryBegin` needs an `olyQueryEnd`; until then, a structural change in the world is a contract violation. The write columns of every block count as changed (they are marked with the world's change tick) at `olyQueryBegin`; the read columns do not.
 
 ### `olyQueryEnd`
 

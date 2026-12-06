@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 #include "oly/app/engine.hpp"
 #include "oly/ecs/component.hpp"
@@ -165,7 +166,7 @@ namespace oly::inspector {
       const core::TypeDescriptor* descriptor = core::findTypeDescriptor(engine_->reflection(), stableId);
 
       if (descriptor != nullptr) {
-        appendType(engine_->reflection(), rows, *descriptor, static_cast<const std::byte*>(world.tryGetById(entity, component)));
+        appendType(engine_->reflection(), rows, *descriptor, static_cast<const std::byte*>(std::as_const(world).tryGetById(entity, component)));
       }
     }
 

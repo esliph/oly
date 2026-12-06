@@ -30,7 +30,8 @@ namespace oly::ecs::detail {
     }
   }
 
-  static_assert(std::atomic_ref<Tick>::is_always_lock_free);
+  // The compiler builtins, not std::atomic_ref: the Emscripten libc++ does not have it.
+  static_assert(__atomic_always_lock_free(sizeof(Tick), nullptr));
 
   struct Column {
     const TypeInfo* info;
@@ -53,11 +54,10 @@ namespace oly::ecs::detail {
     }
     // Relaxed atomics: a Lookup may mark the same row, or raise the largest tick, from several blocks of one parallel query.
     void markRow(uint32_t row, Tick tick) noexcept {
-      std::atomic_ref<Tick>(ticks[row]).store(tick, std::memory_order_relaxed);
+      __atomic_store_n(&ticks[row], tick, __ATOMIC_RELAXED);
 
-      std::atomic_ref<Tick> largest(largestTick);
-      Tick seen = largest.load(std::memory_order_relaxed);
-      while (seen < tick && !largest.compare_exchange_weak(seen, tick, std::memory_order_relaxed)) {
+      Tick seen = __atomic_load_n(&largestTick, __ATOMIC_RELAXED);
+      while (seen < tick && !__atomic_compare_exchange_n(&largestTick, &seen, tick, true, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
       }
     }
   };

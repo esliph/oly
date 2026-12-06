@@ -120,7 +120,8 @@ OLY_API int32_t olyEntityIsAlive(OlyWorld* world, uint32_t index, uint32_t gener
 OLY_API void olyComponentAdd(OlyWorld* world, uint32_t index, uint32_t generation, uint32_t componentId, void* value);
 OLY_API void olyComponentRemove(OlyWorld* world, uint32_t index, uint32_t generation, uint32_t componentId);
 OLY_API int32_t olyComponentHas(OlyWorld* world, uint32_t index, uint32_t generation, uint32_t componentId);
-// NULL if the entity is dead, the component is absent or is a tag.
+// NULL if the entity is dead, the component is absent or is a tag. The component counts as changed (it is marked with the
+// World's change tick), whether or not the caller writes through the pointer.
 OLY_API void* olyComponentGet(OlyWorld* world, uint32_t index, uint32_t generation, uint32_t componentId);
 
 // componentIds = read | write | with | without, concatenated. The query belongs to the World (there is no destroy) and is
@@ -130,7 +131,8 @@ OLY_API OlyQuery* olyQueryCreate(OlyWorld* world, const uint32_t* componentIds, 
 // Starts the iteration. *outBlockCount receives the number of blocks (non-empty tables) and *outDescriptors points to
 // blocks × (2 + readCount + writeCount) uintptr_t: [count, address of the entities, address of each column
 // (read, then write)...]. The descriptors stay valid until the olyQueryEnd of that iteration, even with nested
-// iterations. Every olyQueryBegin needs an olyQueryEnd; until then, a structural change in the World is a contract violation.
+// iterations. Every olyQueryBegin needs an olyQueryEnd; until then, a structural change in the World is a contract violation. The write columns of every
+// block count as changed (marked with the World's change tick) at olyQueryBegin; the read columns do not.
 OLY_API OlyIteration* olyQueryBegin(OlyWorld* world, OlyQuery* query, uint32_t* outBlockCount, const uintptr_t** outDescriptors);
 // Ends the innermost iteration; any other order is a contract violation (OLY_ASSERT).
 OLY_API void olyQueryEnd(OlyWorld* world, OlyIteration* iteration);

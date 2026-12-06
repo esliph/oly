@@ -23,6 +23,9 @@ namespace {
     uint32_t digit;
   };
 
+  // The change tick that fixtureMarkChanges stored: the `lastRun` of fixtureCountChangedPositions.
+  oly::ecs::Tick fixtureMarkedTick = 0;
+
   void appendDigitTask(oly::app::TaskContext& context) {
     const AppendDigit& payload = context.payload<AppendDigit>();
     game::Trace& trace = context.get<game::Trace>(payload.target);
@@ -43,6 +46,22 @@ OLY_API double fixtureSumPositionX(OlyWorld* world) {
   oly::capi::worldOf(world).query<const game::Position>().each([&sum](const game::Position& position) { sum += position.x; });
 
   return sum;
+}
+
+OLY_API void fixtureMarkChanges(OlyWorld* world) {
+  oly::ecs::World& ecsWorld = oly::capi::worldOf(world);
+
+  fixtureMarkedTick = ecsWorld.changeTick();
+  ecsWorld.advanceChangeTick(1);
+}
+
+OLY_API uint32_t fixtureCountChangedPositions(OlyWorld* world) {
+  oly::ecs::World& ecsWorld = oly::capi::worldOf(world);
+  uint32_t count = 0;
+
+  ecsWorld.query<const game::Position>(oly::ecs::Changed<game::Position>{}).each(oly::ecs::ChangeTicks{ecsWorld.changeTick(), fixtureMarkedTick}, [&count](const game::Position&) { ++count; });
+
+  return count;
 }
 
 OLY_API void fixtureSetPingCount(uint32_t count) {

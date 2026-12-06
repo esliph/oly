@@ -12,17 +12,17 @@ namespace oly::essentials3d {
   namespace {
     // A parent without a WorldTransform (a group with no Position) counts as the identity.
     void computeWorldTransform(ecs::World& world, ecs::Entity entity) {
-      const Position* position = world.tryGet<Position>(entity);
+      const Position* position = world.tryGet<const Position>(entity);
       WorldTransform* destination = world.tryGet<WorldTransform>(entity);
 
       if (position == nullptr || destination == nullptr) {
         return;
       }
 
-      const Rotation* rotation = world.tryGet<Rotation>(entity);
-      const Scale* scale = world.tryGet<Scale>(entity);
-      const Parent* parent = world.tryGet<Parent>(entity);
-      const WorldTransform* parentWorld = parent != nullptr ? world.tryGet<WorldTransform>(parent->entity) : nullptr;
+      const Rotation* rotation = world.tryGet<const Rotation>(entity);
+      const Scale* scale = world.tryGet<const Scale>(entity);
+      const Parent* parent = world.tryGet<const Parent>(entity);
+      const WorldTransform* parentWorld = parent != nullptr ? world.tryGet<const WorldTransform>(parent->entity) : nullptr;
 
       *destination = compose(parentWorld != nullptr ? *parentWorld : IdentityWorld, *position, rotation != nullptr ? *rotation : IdentityRotation,
                              scale != nullptr ? *scale : UnitScale);
@@ -35,7 +35,7 @@ namespace oly::essentials3d {
           return true;
         }
 
-        const Parent* parent = world.tryGet<Parent>(current);
+        const Parent* parent = world.tryGet<const Parent>(current);
 
         if (parent == nullptr) {
           return false;
@@ -50,7 +50,7 @@ namespace oly::essentials3d {
     detail::Hierarchy& hierarchy = *static_cast<detail::Hierarchy*>(context.userData());
     ecs::World& world = context.world();
     const ecs::Entity entity = context.entity();
-    const ecs::Entity parent = world.get<Parent>(entity).entity;
+    const ecs::Entity parent = world.get<const Parent>(entity).entity;
     [[maybe_unused]] constexpr std::string_view typeName = core::typeName<Parent>();
 
     OLY_ASSERT(world.isAlive(parent), "add e=%u:%u type=%.*s: parent e=%u:%u is dead", entity.index, entity.generation, static_cast<int>(typeName.size()),
@@ -77,7 +77,7 @@ namespace oly::essentials3d {
     detail::Hierarchy& hierarchy = *static_cast<detail::Hierarchy*>(context.userData());
     ecs::World& world = context.world();
     const ecs::Entity entity = context.entity();
-    const ecs::Entity parent = world.get<Parent>(entity).entity;
+    const ecs::Entity parent = world.get<const Parent>(entity).entity;
     hierarchy.orderDirty = true;
 
     const auto slot = hierarchy.slots.find(detail::Hierarchy::keyOf(entity));

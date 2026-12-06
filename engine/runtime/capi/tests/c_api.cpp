@@ -96,6 +96,33 @@ TEST_CASE("olyComponentAdd by ID and olyComponentGet returns the value") {
   CHECK(fixture.invariantsHold());
 }
 
+TEST_CASE("olyComponentGet marks the component") {
+  WorldFixture fixture;
+  const oly::ecs::Entity entity = fixture.ecs().spawn(A{1}, B{0, 0});
+  fixture.ecs().advanceChangeTick(1);
+
+  olyComponentGet(fixture.world, entity.index, entity.generation, oly::ecs::componentId<A>());
+
+  CHECK(fixture.ecs().changeTickOf<A>(entity) == 2);
+  CHECK(fixture.ecs().changeTickOf<B>(entity) == 1);
+}
+
+TEST_CASE("olyQueryBegin marks its write columns, not its read columns") {
+  WorldFixture fixture;
+  const oly::ecs::Entity entity = fixture.ecs().spawn(A{1}, B{0, 0});
+  fixture.ecs().advanceChangeTick(1);
+  const uint32_t ids[] = {oly::ecs::componentId<A>(), oly::ecs::componentId<B>()};
+  OlyQuery* query = olyQueryCreate(fixture.world, ids, 1, 1, 0, 0);
+  uint32_t blockCount = 0;
+  const uintptr_t* descriptors = nullptr;
+
+  OlyIteration* iteration = olyQueryBegin(fixture.world, query, &blockCount, &descriptors);
+  olyQueryEnd(fixture.world, iteration);
+
+  CHECK(fixture.ecs().changeTickOf<A>(entity) == 1);
+  CHECK(fixture.ecs().changeTickOf<B>(entity) == 2);
+}
+
 TEST_CASE("olyComponentRemove by ID removes the component") {
   WorldFixture fixture;
   const OlyEntity entity = fixture.spawn();

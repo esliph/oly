@@ -442,3 +442,21 @@ test("a view set of an enum field refuses an index outside the enum and stores a
     assert.equal(world.get(entity, Inventory).recipe, 2);
   });
 });
+
+test("a write through a TS column view is a change to C++", () => {
+  withWorld((world) => {
+    spawnMovers(world, 6);
+    fixture.fixtureMarkChanges(world.handle);
+    assert.equal(fixture.fixtureCountChangedPositions(world.handle), 0);
+
+    world.query({ write: [Position], with: [Enemy] }).eachBlock((block) => {
+      const position = block.write(Position);
+
+      for (let row = 0; row < block.count; ++row) {
+        position.x.set(row, position.x.get(row) + 1);
+      }
+    });
+
+    assert.equal(fixture.fixtureCountChangedPositions(world.handle), 3);
+  });
+});

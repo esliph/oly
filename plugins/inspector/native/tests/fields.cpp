@@ -242,6 +242,25 @@ TEST_CASE("a write changes a nested struct field, an array element, an enum and 
   CHECK(rig.world.get<tests::Marker>(entity).value == 7);
 }
 
+TEST_CASE("a write through the inspector marks the component, and listing the rows does not") {
+  Rig rig;
+  const Entity entity = rig.world.spawn(tests::Inventory{}, tests::Marker{7});
+  rig.world.advanceChangeTick(1);
+
+  const std::vector<FieldRow> rows = rig.inspector().componentRows(entity);
+
+  CHECK_FALSE(rows.empty());
+  CHECK(rig.world.changeTickOf<tests::Marker>(entity) == 1);
+  CHECK(rig.world.changeTickOf<tests::Inventory>(entity) == 1);
+
+  const WriteError result = rig.inspector().write(entity, "tests::Marker.value", "9");
+
+  CHECK(result == WriteError::None);
+  CHECK(rig.world.changeTickOf<tests::Marker>(entity) == 2);
+  CHECK(rig.world.changeTickOf<tests::Inventory>(entity) == 1);
+  CHECK_INVARIANTS(rig.world);
+}
+
 TEST_CASE("list names every archetype with its row count in creation order") {
   Rig rig;
   std::vector<Entity> inventories;

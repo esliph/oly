@@ -71,7 +71,7 @@ namespace oly::essentials2d {
 
       for (uint32_t slot = 0; slot < children.size(); ++slot) {
         const ecs::Entity child = children[slot];
-        const Parent* link = world.tryGet<Parent>(child);
+        const Parent* link = world.tryGet<const Parent>(child);
         const auto recorded = hierarchy.slots.find(detail::Hierarchy::keyOf(child));
 
         if (link == nullptr || link->entity != parent) {
