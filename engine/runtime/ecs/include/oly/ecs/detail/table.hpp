@@ -51,9 +51,9 @@ namespace oly::ecs::detail {
     void raiseLargestTick(Tick tick) noexcept {
       largestTick = std::max(largestTick, tick);
     }
-    // Relaxed atomic maximum: a Lookup may mark from several blocks of one parallel query.
+    // Relaxed atomics: a Lookup may mark the same row, or raise the largest tick, from several blocks of one parallel query.
     void markRow(uint32_t row, Tick tick) noexcept {
-      ticks[row] = tick;
+      std::atomic_ref<Tick>(ticks[row]).store(tick, std::memory_order_relaxed);
 
       std::atomic_ref<Tick> largest(largestTick);
       Tick seen = largest.load(std::memory_order_relaxed);

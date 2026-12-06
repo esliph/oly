@@ -282,8 +282,8 @@ void move(oly::app::Query<Position, const Velocity> bodies, oly::app::Res<const 
 
 | Parameter | Declares | Gives |
 |---|---|---|
-| `Query<Ts...>` | a read of each `const T`, a write of each `T`; `ecs::With<...>` and `ecs::Without<...>` declare nothing | `each`, `eachBlock`, `single`, `trySingle`, `matchedCount`, as `ecs::Query` |
-| `Lookup<const T>`, `Lookup<T>` | a read, a write of component `T` | `get(Entity)`, `tryGet(Entity)`, `has(Entity)`; for a tag only `Lookup<const Tag>`, with `has` alone |
+| `Query<Ts...>` | a read of each `const T`, a write of each `T`, a read of the `T` of `ecs::Changed<T>`; `ecs::With<...>` and `ecs::Without<...>` declare nothing | `each`, `eachBlock`, `single`, `trySingle`, `matchedCount`, as `ecs::Query` |
+| `Lookup<const T>`, `Lookup<T>` | a read, a write of component `T` | `get(Entity)`, `tryGet(Entity)`, `has(Entity)`, `changed(Entity)`; for a tag only `Lookup<const Tag>`, with `has` alone |
 | `Res<const T>`, `Res<T>` | a read, a write of resource `T` | `get()`, `operator*`, `operator->` |
 | `Commands` | nothing | `spawn`, `destroy`, `add`, `remove<T>`, `addById`, `removeById`, `scopeTo`, `isAlive`; deferred to the phase's flush |
 | `Events<E>` | nothing | `emit(const E&)` |
@@ -295,6 +295,10 @@ void move(oly::app::Query<Position, const Velocity> bodies, oly::app::Res<const 
 A write of a type replaces its read in the declared access. `StepInfo` is the same for every system of one phase run: `paused` is the pause request read when the phase starts. A parameter of any other type does not compile (`addSystem: this parameter type is not a system parameter`), and neither does a write through a `const` parameter. A system takes at most 16 parameters.
 
 An exclusive system takes `ecs::World&` and may change structure directly; no other system runs beside it.
+
+### Change ticks of a system
+
+Before each segment of a phase (a run of systems that may run side by side, or one system that runs alone) the engine reserves one [change tick](../glossary.md) per system of the segment, in dispatch order, and one more after it. A system's tick is the one reserved for it, and it keeps the tick of its last run (0 until it first runs, so its first run sees every row). A `Query` and a `Lookup` of the system mark with the tick of the system, and `Changed<T>` and `Lookup::changed` mean changed since this system last ran: a system never sees its own writes in its next run, and one that did not run (a state condition, a pause) sees, in its next run, every write since it last ran. An exclusive system runs alone, so `World::changeTick()` is its tick and its writes through `ecs::World&` carry it. A handler, a hook, a task or an observer writes with the `World`'s change tick at that moment. The ticks follow the dispatch order and not the thread count, so they are the same on 1 and on 8 threads.
 
 A `Res<T>` whose resource is not inserted, and an `Events<E>` whose event is not declared, are reported with the system's name when registration closes.
 

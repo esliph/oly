@@ -97,6 +97,30 @@ namespace {
 
   void idleWithResource(oly::app::Res<Needed>) {}
 
+  struct Vitality {
+    int value;
+  };
+
+  struct DeadTarget {
+    oly::ecs::Entity entity;
+  };
+
+  void asksChangedOfDead(oly::app::Lookup<const Vitality> vitalities, oly::app::Res<const DeadTarget> target) {
+    (void)vitalities.changed(target->entity);
+  }
+
+  void lookupChangedDeadEntity() {
+    oly::ecs::World world;
+    Engine engine(world);
+    const oly::ecs::Entity entity = world.spawn(Vitality{1});
+    world.destroy(entity);
+    world.insertResource(DeadTarget{entity});
+    engine.addSystem<&asksChangedOfDead>(oly::app::Update{}, "asker");
+
+    engine.frame(0.0);
+    engine.frame(1.0 / 60);
+  }
+
   void idleWithEvent(oly::app::Events<Unannounced>) {}
 
   void whilePausedFrameSystem() {
@@ -847,6 +871,7 @@ int main(int argumentCount, char** arguments) {
     {"emit_undeclared_event", emitUndeclaredEvent, {"emit", "not declared"}},
     {"block_emit_undeclared", blockEmitUndeclared, {"emit", "Ping", "not declared"}},
     {"nested_parallel_query", nestedParallelQuery, {"eachParallel", "nested", "parallel loop"}},
+    {"lookup_changed_dead_entity", lookupChangedDeadEntity, {"changeTickOf", "e=", "Vitality"}},
     {"on_undeclared_event", onUndeclaredEvent, {"on", "not declared"}},
     {"declare_event_twice", declareEventTwice, {"declareEvent", "already declared"}},
     {"on_during_frame", onDuringFrame, {"on", "during frame"}},

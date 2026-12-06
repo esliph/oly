@@ -99,7 +99,7 @@ healths.each([&](oly::ecs::Entity entity, const Health& health) {
 });   // healths: Query<const Health>, commands: Commands
 ```
 
-Every iteration method has an overload taking `const ChangeTicks& ticks` first (`each`, `eachBlock`, `single`, `trySingle`, `collectBlocks`, `eachIn`, `eachBlockIn`): `ticks.current` is the tick the visited rows are marked with and `ticks.lastRun` is what `Changed<T>` compares against. The form without ticks marks with `World::changeTick()` and uses a `lastRun` of 0, so a `Changed<T>` keeps every row. A system's `Query` passes its own ticks (see [Engine and systems](engine-and-systems.md)).
+Every iteration method has an overload taking `const ChangeTicks& ticks` first (`each`, `eachBlock`, `single`, `trySingle`, `collectBlocks`, `eachIn`, `eachBlockIn`): `ticks.current` is the tick the visited rows are marked with and `ticks.lastRun` is what `Changed<T>` compares against. The form without ticks marks with `World::changeTick()` and uses a `lastRun` of 0, so a `Changed<T>` keeps every row. A system's `Query` passes its own ticks (see [Engine and systems](engine-and-systems.md#change-ticks-of-a-system)): `Query<const Health, ecs::Changed<Health>>` visits the rows whose `Health` changed since the system last ran, and `Changed<T>` declares a read of `T`, because the filter reads the ticks a writer of `T` writes. `eachBlock`, `eachBlockParallel`, `single` and `trySingle` do not compile on a `Query` that has a `Changed`. `Lookup<T>::changed(entity)` answers the same for one entity (`OLY_ASSERT` if it is dead or lacks `T`); `Lookup<T>::get` marks with the system's tick and `Lookup<const T>` never marks.
 
 ### `Query::eachBlock`
 

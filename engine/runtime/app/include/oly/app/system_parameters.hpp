@@ -67,6 +67,13 @@ namespace oly::app {
     struct IsFilter<ecs::With<Us...>> : std::true_type {};
     template <class... Us>
     struct IsFilter<ecs::Without<Us...>> : std::true_type {};
+    template <class T>
+    struct IsFilter<ecs::Changed<T>> : std::true_type {};
+
+    template <class T>
+    inline constexpr bool IsChanged = false;
+    template <class T>
+    inline constexpr bool IsChanged<ecs::Changed<T>> = true;
 
     // Splits the parameters of Query<Ts...> into the components it iterates and the filters it only matches.
     template <class Components, class Filters, class... Rest>
@@ -96,6 +103,9 @@ namespace oly::app {
     typename Split::EcsQuery* query_;
     detail::RunContext* context_;
 
+    // A Changed<T> filter keeps rows, not spans: eachBlock, eachBlockParallel, single and trySingle do not compile with one.
+    static constexpr bool HasChanged = (detail::IsChanged<Ts> || ...);
+
    public:
     explicit Query(typename Split::EcsQuery& query, detail::RunContext* context = nullptr) noexcept
       : query_(&query),
@@ -104,18 +114,41 @@ namespace oly::app {
     size_t matchedCount() const noexcept {
       return query_->matchedCount();
     }
+    // Inside a system, every iteration marks with the system's tick and `Changed<T>` compares with its last run.
     template <class F>
     void each(F&& callback) {
-      query_->each(std::forward<F>(callback));
+      if (const ecs::ChangeTicks* ticks = ticksOrNull()) {
+        query_->each(*ticks, std::forward<F>(callback));
+      } else {
+        query_->each(std::forward<F>(callback));
+      }
     }
     template <class F>
-    void eachBlock(F&& callback) {
-      query_->eachBlock(std::forward<F>(callback));
+    void eachBlock(F&& callback)
+      requires(!HasChanged)
+    {
+      if (const ecs::ChangeTicks* ticks = ticksOrNull()) {
+        query_->eachBlock(*ticks, std::forward<F>(callback));
+      } else {
+        query_->eachBlock(std::forward<F>(callback));
+      }
     }
-    auto single() {
+    auto single()
+      requires(!HasChanged)
+    {
+      if (const ecs::ChangeTicks* ticks = ticksOrNull()) {
+        return query_->single(*ticks);
+      }
+
       return query_->single();
     }
-    auto trySingle() {
+    auto trySingle()
+      requires(!HasChanged)
+    {
+      if (const ecs::ChangeTicks* ticks = ticksOrNull()) {
+        return query_->trySingle(*ticks);
+      }
+
       return query_->trySingle();
     }
 
@@ -125,7 +158,11 @@ namespace oly::app {
     BlockOutputs<Output> eachParallel(F&& callback);
     // callback(BlockContext<Output>&, std::span<Ts>...), once per block.
     template <class Output = NoOutput, class F>
-    BlockOutputs<Output> eachBlockParallel(F&& callback);
+    BlockOutputs<Output> eachBlockParallel(F&& callback)
+      requires(!HasChanged);
+
+   private:
+    const ecs::ChangeTicks* ticksOrNull() const noexcept;
   };
 
   // Lookup<const Tag> gives has only; a tag cannot be written.
@@ -135,20 +172,30 @@ namespace oly::app {
 
    private:
     ecs::World* world_;
+    ecs::ChangeTicks ticks_;
 
    public:
-    explicit Lookup(ecs::World& world) noexcept
-      : world_(&world) {}
+    Lookup(ecs::World& world, ecs::ChangeTicks ticks) noexcept
+      : world_(&world),
+        ticks_(ticks) {}
 
+    // A mutable Lookup marks the component with the tick of its system; Lookup<const T> never marks.
     T& get(ecs::Entity entity) const
       requires(!detail::IsTag<T>)
     {
-      return world_->template get<T>(entity);
+      return world_->template get<T>(entity, ticks_.current);
     }
     T* tryGet(ecs::Entity entity) const noexcept
       requires(!detail::IsTag<T>)
     {
-      return world_->template tryGet<T>(entity);
+      return world_->template tryGet<T>(entity, ticks_.current);
+    }
+    // Whether the component changed since the last run of the system that holds this Lookup. A dead entity or one without
+    // T is a contract error, like get.
+    bool changed(ecs::Entity entity) const
+      requires(!detail::IsTag<T>)
+    {
+      return world_->template changeTickOf<T>(entity) > ticks_.lastRun;
     }
     bool has(ecs::Entity entity) const noexcept {
       return world_->template has<T>(entity);
@@ -314,21 +361,22 @@ namespace oly::app {
       ParallelScratch& scratch;
       std::vector<BlockTiming>* blockTimings;
       std::chrono::steady_clock::time_point timingOrigin;
+      ecs::ChangeTicks ticks; // the system's own tick, and the tick of its last run (0 before the first)
     };
 
     template <class Output, class F, class EcsQuery, class... Components>
     BlockOutputs<Output> eachParallelOf(EcsQuery& query, RunContext& context, F& callback, TypeList<Components...>) {
-      return runBlocks<Output>(query, context.world, context.pool, context.queues, context.commands, context.events, context.scratch, context.blockTimings, context.timingOrigin, [&](BlockContext<Output>& block, const ecs::RowBlock& rows) {
+      return runBlocks<Output>(query, context.world, context.pool, context.queues, context.commands, context.events, context.scratch, context.blockTimings, context.timingOrigin, context.ticks, [&](BlockContext<Output>& block, const ecs::RowBlock& rows) {
         RowAdapter<Output, F, Components...> adapter{callback, block};
 
-        query.eachIn(rows, adapter);
+        query.eachIn(context.ticks, rows, adapter);
       });
     }
 
     template <class Output, class F, class EcsQuery>
     BlockOutputs<Output> eachBlockParallelOf(EcsQuery& query, RunContext& context, F& callback) {
-      return runBlocks<Output>(query, context.world, context.pool, context.queues, context.commands, context.events, context.scratch, context.blockTimings, context.timingOrigin, [&](BlockContext<Output>& block, const ecs::RowBlock& rows) {
-        query.eachBlockIn(rows, [&](auto... spans) { callback(block, spans...); });
+      return runBlocks<Output>(query, context.world, context.pool, context.queues, context.commands, context.events, context.scratch, context.blockTimings, context.timingOrigin, context.ticks, [&](BlockContext<Output>& block, const ecs::RowBlock& rows) {
+        query.eachBlockIn(context.ticks, rows, [&](auto... spans) { callback(block, spans...); });
       });
     }
   }
@@ -342,8 +390,15 @@ namespace oly::app {
   }
 
   template <class... Ts>
+  const ecs::ChangeTicks* Query<Ts...>::ticksOrNull() const noexcept {
+    return context_ != nullptr ? &context_->ticks : nullptr;
+  }
+
+  template <class... Ts>
   template <class Output, class F>
-  BlockOutputs<Output> Query<Ts...>::eachBlockParallel(F&& callback) {
+  BlockOutputs<Output> Query<Ts...>::eachBlockParallel(F&& callback)
+    requires(!HasChanged)
+  {
     OLY_ASSERT(context_ != nullptr, "eachBlockParallel: the Query does not come from a system parameter");
 
     return detail::eachBlockParallelOf<Output, std::remove_reference_t<F>>(*query_, *context_, callback);
@@ -382,8 +437,27 @@ namespace oly::app {
         return &world.template query<Components...>(Filters{}...);
       }
 
+      // Changed<T> reads T's ticks while a writer of T writes them.
+      template <class... Filters>
+      static void declareChanged(Access& access, TypeList<Filters...>) {
+        (declareChangedFilter<Filters>(access), ...);
+      }
+
+      template <class Filter>
+      static void declareChangedFilter(Access& access) {
+        if constexpr (IsChanged<Filter>) {
+          declareChangedComponent(access, static_cast<Filter*>(nullptr));
+        }
+      }
+
+      template <class T>
+      static void declareChangedComponent(Access& access, ecs::Changed<T>*) {
+        access.readComponent(ecs::componentId<T>());
+      }
+
       static void declare(Access& access) {
         declareComponents(access, typename Split::ComponentList{});
+        declareChanged(access, typename Split::FilterList{});
       }
       static void* resolve(ResolveContext& context) {
         return queryOf(context.world, typename Split::ComponentList{}, typename Split::FilterList{});
@@ -405,8 +479,8 @@ namespace oly::app {
       static void* resolve(ResolveContext& context) {
         return &context.world;
       }
-      static Lookup<T> fetch(void* slot, RunContext&) {
-        return Lookup<T>(*static_cast<ecs::World*>(slot));
+      static Lookup<T> fetch(void* slot, RunContext& context) {
+        return Lookup<T>(*static_cast<ecs::World*>(slot), context.ticks);
       }
     };
 

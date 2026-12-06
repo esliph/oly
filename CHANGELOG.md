@@ -38,6 +38,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 ### Added
 - Change ticks: every row keeps a 64-bit tick per data component, marked when the row enters a table and on every mutable access. New on `World`: `changeTick`, `advanceChangeTick`, `changeTickOf<T>`, `get<T>(entity, tick)`, `tryGet<T>(entity, tick)` and a `const` overload of `tryGetById`. A mutable `get`/`tryGet` marks the component as changed and `get<const T>` does not. `checkInvariants` checks the new invariant I-15 ([World and entities](docs/reference/cpp/world-and-entities.md#changetick-advancechangetick-changetickof)).
 - `Changed<T>`, a query filter that keeps the rows whose `T` changed since a tick, and a `const ChangeTicks&` overload of each `Query` iteration method. A mutable iteration marks the components it hands out; `QueryById` marks its write columns ([Queries](docs/reference/cpp/queries.md#changed)).
+- Each system has a change tick and the tick of its last run: `Query<..., ecs::Changed<T>>` and `Lookup<T>::changed(entity)` mean changed since this system last ran, `Lookup<T>::get` and a mutable `Query` mark with the system's tick, and `Changed<T>` declares a read of `T` ([Change ticks of a system](docs/reference/cpp/engine-and-systems.md#change-ticks-of-a-system)).
 
 ### Migration
 

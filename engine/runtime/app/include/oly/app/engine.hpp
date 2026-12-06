@@ -86,6 +86,7 @@ namespace oly::app {
       bool whilePaused;
       std::vector<StateCondition> conditions;
       bool runsAlone = false; // filled when registration closes: the system declares `allocates` or `exclusive`
+      ecs::Tick lastRunTick = 0; // the tick of the system's last run, 0 until it runs; a system that did not run keeps it
     };
 
     struct PhaseRun;
@@ -450,7 +451,7 @@ namespace oly::app {
     static void runSlotOf(void* run, uint32_t slot, uint32_t thread);
     void buildSegments(const detail::SchedulePlan& plan);
     // blockTimings is null while timing is off.
-    void runSystem(SystemEntry& entry, const StepInfo& step, bool frameSchedule, std::vector<BlockTiming>* blockTimings);
+    void runSystem(SystemEntry& entry, const StepInfo& step, bool frameSchedule, std::vector<BlockTiming>* blockTimings, ecs::Tick tick);
     void appendPhaseOutput(uint32_t phase);
     void rebuildTimingSlots();
 

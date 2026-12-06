@@ -444,4 +444,89 @@ TEST_CASE("a warm step allocates nothing") {
     CHECK(probe.allocations == 0);
   }
 }
+
+namespace {
+  struct ChangedRows {
+    std::vector<std::vector<oly::ecs::Entity>> perStep;
+  };
+
+  struct AllRows {
+    std::vector<oly::ecs::Entity> entities;
+  };
+
+  void collectChangedCells(Query<const Cell, oly::ecs::Changed<Cell>> cells, Res<ChangedRows> changed) {
+    BlockOutputs<oly::ecs::Entity> outputs = cells.eachParallel<oly::ecs::Entity>([](BlockContext<oly::ecs::Entity>& block, oly::ecs::Entity entity, const Cell&) { block.output(entity); });
+    std::vector<oly::ecs::Entity>& step = changed->perStep.emplace_back();
+
+    outputs.each([&](const oly::ecs::Entity& entity) { step.push_back(entity); });
+  }
+
+  void touchEveryFifthCell(oly::app::Lookup<Cell> cells, Res<const AllRows> rows) {
+    for (size_t index = 0; index < rows->entities.size(); index += 5) {
+      cells.get(rows->entities[index]).x += 1.0f;
+    }
+  }
+
+  std::vector<std::vector<oly::ecs::Entity>> changedPerStep(uint32_t threadCount, std::vector<oly::ecs::Entity>& everyFifth) {
+    oly::ecs::World world;
+    Engine engine(world, threads(threadCount));
+    ChangedRows& changed = world.insertResource(ChangedRows());
+    AllRows& rows = world.insertResource(AllRows());
+
+    for (uint32_t index = 0; index < ParallelBlockRows + 37; ++index) {
+      rows.entities.push_back(world.spawn(Cell{}));
+    }
+
+    for (uint32_t index = 0; index < 20; ++index) {
+      rows.entities.push_back(world.spawn(Cell{}, B{1, 1}));
+    }
+
+    for (size_t index = 0; index < rows.entities.size(); index += 5) {
+      everyFifth.push_back(rows.entities[index]);
+    }
+
+    engine.addSystem<&collectChangedCells>(oly::app::UpdateBefore{}, "collect");
+    engine.addSystem<&touchEveryFifthCell>(Update{}, "touch");
+
+    runSteps(engine, 3);
+
+    return changed.perStep;
+  }
+}
+
+TEST_CASE("eachParallel with Changed visits the rows each visits, on 1 and 4 threads") {
+  std::vector<oly::ecs::Entity> everyFifth;
+  const auto serial = changedPerStep(1, everyFifth);
+  std::vector<oly::ecs::Entity> unused;
+  const auto parallel = changedPerStep(4, unused);
+
+  REQUIRE(serial.size() == 3);
+  CHECK(serial[0].size() == ParallelBlockRows + 37 + 20);
+  CHECK(serial[1].size() == everyFifth.size());
+  CHECK(serial[2].size() == everyFifth.size());
+  CHECK(parallel == serial);
+}
+
+TEST_CASE("an unfiltered eachParallel marks every row of its blocks") {
+  for (const uint32_t threadCount : {1u, 4u}) {
+    oly::ecs::World world;
+    Engine engine(world, threads(threadCount));
+    std::vector<oly::ecs::Entity> entities;
+
+    for (uint32_t index = 0; index < ParallelBlockRows + 37; ++index) {
+      entities.push_back(world.spawn(Cell{}));
+    }
+
+    engine.addSystem<&touchEachRow>(Update{}, "touch");
+
+    runSteps(engine, 1);
+
+    for (const oly::ecs::Entity entity : entities) {
+      CHECK(world.changeTickOf<Cell>(entity) == world.changeTickOf<Cell>(entities.front()));
+      CHECK(world.changeTickOf<Cell>(entity) > 1);
+    }
+
+    CHECK_INVARIANTS(world);
+  }
+}
 #endif

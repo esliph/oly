@@ -71,6 +71,8 @@ namespace {
 
   void filtered(Query<const Position, oly::ecs::With<Enemy>>) {}
 
+  void changedFilter(Query<const Position, oly::ecs::Changed<Velocity>>) {}
+
   void first() {}
 
   void second() {}
@@ -115,7 +117,7 @@ namespace {
 
     template <auto Function>
     void run() {
-      oly::app::detail::RunContext context{world, commands, staging, queues, step, system, nullptr, scratch, nullptr, {}};
+      oly::app::detail::RunContext context{world, commands, staging, queues, step, system, nullptr, scratch, nullptr, {}, oly::ecs::ChangeTicks{world.changeTick(), 0}};
       oly::app::systemDescriptor<Function>().run(slots, context);
       queues.append(staging);
     }
@@ -159,6 +161,15 @@ TEST_CASE("a filter declares nothing") {
   const auto enemy = oly::ecs::componentId<Enemy>();
   CHECK(std::count(access.componentReads.begin(), access.componentReads.end(), enemy) == 0);
   CHECK(std::count(access.componentWrites.begin(), access.componentWrites.end(), enemy) == 0);
+}
+
+TEST_CASE("Query<const Position, ecs::Changed<Velocity>> declares a read of Velocity") {
+  Access access;
+
+  oly::app::systemDescriptor<&changedFilter>().declare(access);
+
+  CHECK(access.componentReads == sorted({oly::ecs::componentId<Position>(), oly::ecs::componentId<Velocity>()}));
+  CHECK(access.componentWrites.empty());
 }
 
 TEST_CASE("two functions have two keys and one function one key") {

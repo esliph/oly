@@ -529,6 +529,9 @@ namespace oly::app {
     StepInfo step;
     bool pausable;
     bool frameSchedule;
+    // The ticks reserved for the segment being run: the system in slot `s` of it takes firstTick + (s - firstSlot).
+    ecs::Tick firstTick = 0;
+    uint32_t firstSlot = 0;
   };
 
   void Engine::buildSegments(const detail::SchedulePlan& plan) {
@@ -567,9 +570,10 @@ namespace oly::app {
     }
   }
 
-  void Engine::runSystem(SystemEntry& entry, const StepInfo& step, bool frameSchedule, std::vector<BlockTiming>* blockTimings) {
-    detail::RunContext context{world_, systemCommands_[entry.id], systemEvents_[entry.id], queues_, step, entry.info, frameSchedule ? nullptr : &pool_, systemScratch_[entry.id], blockTimings, timingOrigin_};
+  void Engine::runSystem(SystemEntry& entry, const StepInfo& step, bool frameSchedule, std::vector<BlockTiming>* blockTimings, ecs::Tick tick) {
+    detail::RunContext context{world_, systemCommands_[entry.id], systemEvents_[entry.id], queues_, step, entry.info, frameSchedule ? nullptr : &pool_, systemScratch_[entry.id], blockTimings, timingOrigin_, ecs::ChangeTicks{tick, entry.lastRunTick}};
     entry.descriptor->run(entry.slots, context);
+    entry.lastRunTick = tick;
   }
 
   template <bool Timed>
@@ -596,10 +600,12 @@ namespace oly::app {
       return;
     }
 
+    const ecs::Tick tick = run.firstTick + (slot - run.firstSlot);
+
     if constexpr (Timed) {
       std::vector<BlockTiming>& blockTimings = systemBlockTimings_[entry.id];
       const auto start = std::chrono::steady_clock::now();
-      runSystem(entry, run.step, run.frameSchedule, &blockTimings);
+      runSystem(entry, run.step, run.frameSchedule, &blockTimings, tick);
       const auto end = std::chrono::steady_clock::now();
 
       timing->ran = true;
@@ -612,7 +618,7 @@ namespace oly::app {
         timing->blocks += record.blocks;
       }
     } else {
-      runSystem(entry, run.step, run.frameSchedule, nullptr);
+      runSystem(entry, run.step, run.frameSchedule, nullptr, tick);
     }
   }
 
@@ -638,6 +644,9 @@ namespace oly::app {
     const bool sideBySide = !run.frameSchedule && !registrationFailed_ && pool_.threadCount() > 1;
 
     for (detail::PhaseSegment& segment : runs_->segments[phase]) {
+      run.firstTick = world_.advanceChangeTick(segment.count);
+      run.firstSlot = segment.firstSlot;
+
       if (sideBySide && !segment.alone && segment.count > 1) {
         segment.job.begin(&runSlotOf<Timed>, &run);
         pool_.run(segment.job);
@@ -646,6 +655,8 @@ namespace oly::app {
           runSlot<Timed>(run, slot, 0);
         }
       }
+
+      world_.advanceChangeTick(1);
     }
 
     appendPhaseOutput(phase);
