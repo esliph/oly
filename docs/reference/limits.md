@@ -1,41 +1,75 @@
-# Known limitations, not yet and out of scope
+# Limits
 
-- **Not yet**, with the phase of the [roadmap](../superpowers/specs/2026-11-24-aaa-roadmap-design.md): physics (`physics2d` declares the `Physics` phase and integrates `Body` velocity into `Position`; collision and separation are not done yet, which the roadmap's rule 7 re-measures first), assets (phase 5), render (`render2d`, phase 6). Render and collision belong to the game until their phase.
-- **Not planned yet**: audio, UI and gamepad. No phase of the roadmap plans them.
-- **Out of scope**: networking, a 3D render and an editor beyond the in-game inspector.
-- **No shared library for foreign clients yet.** The C API headers are valid C and a C test drives an engine through them (`capi.foreign_client`), but nothing builds a `.so` or `.dll` that another language could load.
-- **Windows is checked under Wine and by hand only.** The whole test suite runs under Wine (`./spur windows-test`), but no real Windows machine runs it, and the `.exe` is opened by hand only.
-- **The Linux window is checked by hand only.** The tests use SDL's dummy video driver; the X11 and Wayland backends are checked to be compiled in, not to open a window.
-- **A phase a plugin declares is not reachable from the C API or TS.** They register in the four built-in phases by number.
-- **Event handlers, state hooks, scheduled tasks and observers keep registration order.** Only systems are ordered by constraints and names; the others run in the order they were registered, and a plugin's install order moves them.
-- **A query filter never makes two accesses disjoint.** `With` and `Without` do not separate two systems: systems that write one component in one phase are ordered, even when their filters select different entities. Phase 3 relies on the declared access alone, so a disjointness proof from filters is not available to it ([the spec](../superpowers/specs/2026-11-26-phase1-declared-access-design.md)).
-- **Threads on `web`.** The web build runs the same scheduler on one thread: `threadCount` above 1 stops with `OLY_ASSERT`, and `olyEngineCreate` takes 0 as 1 there. A pthreads build, which needs the COOP and COEP headers on the page, is not done.
-- **A resource that holds a pointer to the `World` or the `Engine` bypasses the declared access.** A system that reaches the world through such a pointer does what its parameters did not declare, and the engine cannot see it.
-- **A plugin system in a built-in phase cannot be ordered from a TS game.** A script system is exclusive, so it conflicts with every other system of its phase, and TS can only order it against the registrations it holds. A web game with a script system in a phase where a plugin also has a system stops at the first `frame`. A plugin gives its systems a phase of its own.
-- **A save holds what the schema reflects, and nothing else.** Scheduled tasks are not saved (`Engine::save` stops while one is pending), nor are observers, systems, handlers, a C++ resource a plugin inserts, the time of the last frame or the interpolation. Keep what must survive a save in a component or a `.oly` resource ([Save and restore](../how-to/save-and-restore.md)).
+[Reference](../README.md#reference)
+
+What the engine does not do yet, what it does not plan to do, and the limits of what it does. The phases are those of the [roadmap](../superpowers/specs/2026-11-24-aaa-roadmap-design.md).
+
+## Not yet
+
+| Feature | Phase |
+|---|---|
+| sparse storage, relations between entities, removal of empty archetypes | 4 |
+| assets | 5 |
+| drawing (`render2d`) | 6 |
+| MSVC and macOS | 7 |
+
+- **Collision and separation.** `physics2d` integrates `Body` velocity into `Position` and does nothing else ([physics2d](plugins/physics2d.md)).
+- **The engine does not draw.** A game draws in a `Render` system: with SDL on the desktop ([Native host](native-host.md)), with the canvas in the browser.
+
+## Not planned
+
+- Audio, UI and gamepad input: no phase plans them.
+- Networking, a 3D renderer, console SDKs, and an editor beyond the in-game [inspector](plugins/inspector.md): out of scope.
+
+## Platforms and builds
+
+- **`oly` runs on Linux and on Windows in Git Bash only.** No MSVC (a Windows game builds with MinGW), no macOS, no PowerShell and no `cmd` ([The `oly` command](cli.md)).
+- **`oly build --release` builds desktop games only.** On a web game it exits with 64.
+- **No shared library for foreign clients.** The C API headers are valid C and a C test drives an engine through them, but no build makes a `.so` or `.dll`.
+- **Windows is checked under Wine and by hand only.** The test suite runs under Wine (`./spur windows-test`); no Windows machine runs it.
+- **The Linux window is checked by hand only.** The tests use SDL's `dummy` video driver.
+- **A game first fetches the engine at a real tag after the release is published.** The release's consumer test fetches the commit being released instead.
+- **`oly` has no help text of its own.** `oly` with no command lists the commands; [The `oly` command](cli.md) describes them.
+
+## The web
+
+- **One thread.** A web build runs the systems of a phase on one thread: `threadCount` above 1 stops on `OLY_ASSERT`, and `0` means 1.
+- **No inspector.** `inspector` is not built under Emscripten, and `inspector_imgui` needs the native host.
+- **TypeScript cannot read or write a resource.** A `resource` of the schema reaches TypeScript for the load check only.
 - **Time per system is C++ only.** The C API and the TypeScript client do not expose it.
-- **`--release` builds desktop games only.** `oly build --release` on a web game exits 64.
-- **ECS v1**: no fixed-size chunks, no enableable components, no sparse storage. `ComponentId` is only valid inside the process.
-- **`Changed<T>` is C++ only, and coarse in places.** A query takes one `Changed<T>`, of a data component; it filters rows, not spans (`eachBlock`, `single` refuse it); the C API and TypeScript cannot use it. A write through `olyComponentGet` (and so a TS `world.get`) or a write column of `olyQueryBegin` always marks the component, even if nothing is written: an extra change, never a missed one.
-- **Observers do not see direct field writes.** A write through `get`, `tryGet` or a query runs no observer; only `add`, `remove`, `destroy`, `spawn` and the flush do.
-- **A cycle of observers can loop forever.** Commands an observer records are applied until nothing is pending; observers that always record more commands never stop. Nothing guards it.
-- **An implied component leaves with its last implier**, even when the game added it explicitly before.
-- **With implications, a flush can differ from applying its commands one by one.** The flush works on the net change, which keeps no order between components: an implied component present before and after keeps its value (one by one, losing its last implier and getting a new one value-initializes it), and a component the buffer adds stays even when the buffer removes its implier after it.
-- **`essentials` ends a transform chain at a parent with no `Position`.** A group with no `Position` counts as the identity, and its own `Parent` does not reach its children ([plugins.md](../explanation/architecture/plugins.md#essentials)).
-- **A child can read a parent's zero `WorldTransform`.** If the parent gets its `Position` after the child, in the same command buffer, the child's `WorldTransform` is wrong until the next propagation phase.
-- **TS cannot read or write a `resource`.** The descriptor of a resource reaches TS for the load check only: `loadRuntime` compares its size, alignment and fields, and the generated module holds a `resourceType` that no `World` call accepts.
-- **A machine has at most 32 states.** One bit of a `StateMask` per state of a machine; the number of machines is not limited.
-- **The C API and TS parts of a plugin have no build support yet.** Their shape is defined ([plugins.md](../explanation/architecture/plugins.md#parts)); the support comes with the first plugin that needs it.
-- **NF-P5** is not met at N = 100000 ([Benchmark results](benchmarks/README.md)).
-- **Two `Engine`s on the same `World`** share the scope tag of each machine: a change of state of a machine in one cleans up the entities scoped to that machine in the other. `capi` avoids this by creating one `World` per `OlyEngine`.
-- **Publishing supports Linux and Windows in Git Bash only.** No MSVC (a Windows native game builds with MinGW), no macOS, and no PowerShell or `cmd`: `oly` is a shell script ([Publishing](../explanation/architecture/publishing.md)).
-- **`FetchContent` at a real tag is first exercised by games, after publishing.** The tag is created last, so the consumer test fetches the engine from the commit being released (`OLY_ENGINE_SOURCE_DIR`) instead.
-- **`oly` has no help text of its own.** Bare `oly` inside a game lists the tasks through `spur`; the commands are described in [The `oly` command](cli.md).
-- **No visual inspector on `web`.** The inspector is C++ only; a web game reads its world through the TypeScript `World` and `Engine.save`.
+- **A phase a plugin declares is not reachable from the C API or TypeScript.** They register in the five built-in phases, by number.
+- **A TypeScript system cannot be ordered against a plugin's system.** A script system is exclusive, and TypeScript orders only the registrations it holds, so a script system in a phase where a plugin has a system stops the first `frame`.
+- **The C API and TypeScript parts of a plugin have no build support.** A plugin's `.oly` reaches TypeScript; its own C functions and TypeScript code do not.
 
-## The callback of a parallel query
+## The ECS
 
-The callback of `Query::eachParallel` and `eachBlockParallel` ([Iterate in parallel](cpp/queries.md#iterate-in-parallel)) runs on several threads, and the engine has no way to check it:
+- **No fixed-size chunks and no enableable components**, and no phase plans them.
+- **`Changed<T>` is C++ only, and filters rows.** A query takes one `Changed`, of a data component; `eachBlock` and `single` refuse it; the C API and TypeScript have no filter ([`Changed`](cpp/queries.md#changed)).
+- **A mutable access marks even when it writes nothing.** A mutable query, `get<T>`, `olyComponentGet` (and so a TypeScript `world.get`) and a write column of `olyQueryBegin` report a change for every row they reach ([Change ticks](contract/changes.md#change-ticks)).
+- **`ComponentId` is valid only inside the process.** A save and a client name a type by its stable id.
+- **Observers do not see direct field writes.** A write through `get`, `tryGet` or a query runs no observer; only `add`, `remove`, `destroy`, `spawn` and the flush do ([When observers run](contract/changes.md#when-observers-run)).
+- **A cycle of observers can loop forever.** The commands an observer records are applied until nothing is pending; nothing stops observers that always record more ([When observers run](contract/changes.md#when-observers-run)).
+- **An implied component leaves with its last implier**, even when the game added it before.
+- **With implications, a flush can differ from its commands applied one by one.** The flush applies the net change: an implied component present before and after keeps its value, and a component the buffer adds stays even when the buffer removes its implier after it.
+- **A resource that holds a pointer to the `World` or the `Engine` bypasses the declared access.** What a system does through it is not in its parameters.
 
-- **A write outside the block is a data race.** The engine declares and orders the access of whole systems; inside one system, the blocks are yours. Write only the rows of the block through the references and spans the callback receives, or through a `Lookup<T>` on an entity of the block. A write to a resource, a captured variable or a row of another block corrupts the result without a message.
-- **A type the callback names is registered before the first `frame`.** `componentId<T>()` and the event key register on first use into a process-wide table, which two threads cannot fill together. A schema registers its own types; a type outside a schema is named once, for example `oly::ecs::componentId<T>()` in a plugin's `install`, before the loop can run.
+## Systems and the loop
+
+- **A query filter never makes two accesses disjoint.** Two systems of one phase that write one component conflict, even when their `With` and `Without` filters select different entities.
+- **Parallel iteration exists only in systems.** `eachParallel` and `eachBlockParallel` are methods of the system parameter `Query`; `World::query`, handlers, tasks and hooks iterate on one thread ([Parallel queries](contract/parallel.md#parallel-queries)).
+- **A block of a parallel query cannot spawn.** `BlockCommands` adds, removes and destroys, on entities that exist ([Parallel queries](contract/parallel.md#parallel-queries)).
+- **The callback of a parallel query is not checked.** Its rules: [The callback of a parallel query](contract/parallel.md#the-callback-of-a-parallel-query).
+- **Handlers, state hooks, scheduled tasks and observers run in registration order.** Only systems are ordered by constraints and names; the install order of the plugins moves the others.
+- **A machine has at most 32 states.** The number of machines is not limited.
+- **Two `Engine`s on one `World` share the scope tag of each machine.** A change of state in one destroys the entities scoped to that machine in the other. `olyEngineCreate` creates one `World` per `OlyEngine` ([Scope and clean-up](contract/states.md#scope-and-clean-up)).
+- **A save holds only what the schema reflects.** What it leaves out: [Save and restore](contract/save-and-restore.md).
+
+## Plugins
+
+- **`essentials` ends a transform chain at a parent with no `Position`.** That parent counts as the identity, and its own `Parent` does not reach its children.
+- **A child can read its parent's zero `WorldTransform`.** When the parent gets its `Position` after the child, in the same command buffer, the child's `WorldTransform` is wrong until the next `Propagation` phase.
+- **`essentials` installs once per `World`.** A `World` that outlives its `Engine` keeps giving `Position` a `WorldTransform` that nothing updates.
+
+## Performance
+
+- **NF-P5 is not met at N = 100 000:** the coalesced flush is not 2× faster than direct adds ([Benchmark results](benchmarks/README.md#nf-p5-status)).

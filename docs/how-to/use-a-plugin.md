@@ -1,47 +1,65 @@
 # Use a plugin
 
-[Docs](../README.md#how-to-guides) · Concept: [Plugins](../explanation/concepts/plugins.md)
+[Docs](../README.md#how-to-guides)
 
-Use this to turn on a plugin that already exists, from your game's CMake. It assumes a game that builds with `oly_add_game` ([Your first desktop game](../tutorials/first-desktop-game.md) or [Your first web game](../tutorials/first-web-game.md)).
+Turn on a plugin that already exists, such as `physics2d`, `camera2d` or one of your own, and use what it adds. It assumes a game made by `oly new` ([The game template](../reference/game-template.md)); the plugins of the engine are listed in [Plugins](../reference/plugins/README.md).
 
 ## 1. List the plugin
 
-List the plugin in `PLUGINS` of the game's `oly_add_game`:
+Add the plugin to `PLUGINS` of `oly_add_game` in `cmake/game.cmake`:
 
 ```cmake
-oly_add_game(<game>_game
+oly_add_game(<target>
   ENVIRONMENT native
   DIMENSION 2d
   SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/<game>.oly
   SOURCES ${gameSources}
-  DEPENDS ecs app native_host
-  PLUGINS lifetime)
+  DEPENDS ecs app input native_host
+  PLUGINS physics2d camera2d)
 ```
 
-`DIMENSION` is not a plugin you list: it turns the `essentials` plugin of that dimension on, installed before the ones in `PLUGINS` ([Transforms](../explanation/concepts/transforms.md)). Listing `essentials2d` or `essentials3d` in `PLUGINS` is a configure error.
+`DIMENSION` already turns on `essentials2d` or `essentials3d`: do not list them in `PLUGINS`. A plugin that needs another one turns it on too, and installs after it.
 
 ## 2. Build
 
-The build does four things:
+```sh
+./oly build
+```
 
-| Step | Result |
-|---|---|
-| resolves the plugins the listed ones need | each plugin installs once, after the plugins it needs |
-| merges the plugins' `.oly` into the game's schema | the plugins' types come first ([Types that come from plugins](../explanation/concepts/schema.md#types-that-come-from-plugins)) |
-| links the plugin targets | the game includes the plugins' headers |
-| generates `oly::app::setUpGame` | declares the schema, then installs each plugin that has an install; a plugin that only declares types is skipped |
-
-`setUpGame` is the call that sets up an `Engine` for the game. On native, `runGame` calls it once, right after it creates the `Engine`; on the web, `createEngine` does ([Schema in C++](../reference/cpp/schema.md#olyappsetupgame)). Among plugins that do not need each other, the install order is the order of the `PLUGINS` list.
+The build merges the plugin's types into the game's schema, so `schema.generated.hpp` declares them in the plugin's namespace (`oly::physics2d::Body`), and the generated `setUpGame` installs the plugin. Nothing else in the game's code changes.
 
 ## 3. Use it through data
 
-Add the plugin's components to your entities. The plugin's systems act on them, and your game's code installs nothing.
+Add the plugin's components to your entities, and its systems act on them:
 
-To configure the plugin or to read its state, reach the installed instance with `engine.plugin<P>()` ([Plugins in C++](../reference/cpp/plugins.md#engineplugin)).
+```cpp
+engine.world().spawn(game::Enemy{}, oly::essentials2d::Position{0.0f, 0.0f}, oly::physics2d::Body{40.0f, 0.0f});
+```
+
+A plugin's resource is a `Res` parameter like any other (`oly::app::Res<oly::camera2d::Camera>`). To reach the plugin object itself, for example to call its methods, use `engine.plugin<P>()`:
+
+```cpp
+oly::inspector::Plugin& inspector = engine.plugin<oly::inspector::Plugin>();
+```
+
+A plugin's phase is a type of its header, in `oly/physics2d/plugin.hpp`, so a phase of the game, an empty `struct Steering {};`, orders itself against it: `engine.addPhase<Steering>(oly::app::FixedStep{}).after<oly::app::Update>().before<oly::physics2d::Physics>()`.
+
+## In TypeScript
+
+A web game also imports the plugin's generated module and passes its namespace to the runtime. In `web/src/game.ts`:
+
+```ts
+import physics2d from "../schema/physics2d.generated.js";
+
+super({ canvas: "game", module: "./<target>.mjs", namespaces: [essentials2d, physics2d, game], width: Width, height: Height });
+```
+
+Tests that call `loadRuntime` pass the same list.
 
 ## See also
 
-- [Plugins](../explanation/concepts/plugins.md): when a plugin installs and who owns it.
-- [Plugins in C++](../reference/cpp/plugins.md): `installPlugin` and `plugin`.
-- [Write a plugin](write-a-plugin.md): make your own.
-- [Gameplay recipes](gameplay-recipes.md): a game that uses a plugin's components.
+- [Plugins](../reference/plugins/README.md): every plugin, what it adds and how to turn it on.
+- [CMake](../reference/cmake.md): `oly_add_game` and `PLUGINS`.
+- [Plugins in C++](../reference/cpp/plugins.md): `plugin<P>()`.
+- [Plugins](../explanation/plugins.md): when a plugin installs and who owns it.
+- [Write a plugin](write-a-plugin.md).

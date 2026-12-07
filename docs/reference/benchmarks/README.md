@@ -1,6 +1,8 @@
 # Benchmark results
 
-Targets are **ratios** against a baseline measured in the same run, never absolute numbers, because the environment (WSL2 + Docker) is noisy.
+[Reference](../../README.md#reference) · How to run: [Run the benchmarks](../../how-to/contributor/run-benchmarks.md)
+
+The recorded results of the engine's benchmarks and the status of the ECS performance targets. A target is a ratio against a baseline measured in the same run, never an absolute number.
 
 ## ECS targets
 
@@ -10,32 +12,38 @@ Targets are **ratios** against a baseline measured in the same run, never absolu
 | NF-P2 | the same across 64 archetypes ≤ 1.25× | met (~1.08) |
 | NF-P3 | `eachBlock` inner loop vectorized | met |
 | NF-P4 | `add`/`remove` with cached edge: zero allocations and zero hash | met |
-| NF-P5 | flush of N coalesced adds ≥ 2× faster than direct adds | at the noise limit at N = 1000; **not met** at N = 100000 (the command buffer is read cold) |
+| NF-P5 | flush of N coalesced adds ≥ 2× faster than direct adds | at the noise limit at N = 1000; **not met** at N = 100000 |
+
+The requirements are in the [ECS spec](../../superpowers/specs/2026-10-16-ecs-archetype-spec.md).
 
 ## Boundary costs
 
-No numeric target:
+No numeric target. Details in [`bridge/README.md`](bridge/README.md).
 
-- The C++ loop inside WASM runs at ~0.6–1.3 ns/entity. The same loop in TS through the views is ~10–15× higher.
-- The per-element `get`/`set` accessor is the main cost in TS; `raw()` access is within ~1.1–1.5× of a manual `Float32Array` at N ≥ 10⁴.
-- A C++ → JS callback costs ~40–50 ns per TS system. Interleaving C++ and TS systems in the same phase costs no more than the number of calls explains.
+- The C++ loop inside WASM runs at ~0.6–1.3 ns/entity. The same loop in TypeScript through the views is ~10–15× higher.
+- The per-element `get`/`set` accessor is the main cost in TypeScript; `raw()` access is within ~1.1–1.5× of a manual `Float32Array` at N ≥ 10⁴.
+- A C++ → JS callback costs ~40–50 ns per TypeScript system. Interleaving C++ and TypeScript systems in one phase costs no more than the number of calls.
 
 ## Where the results live
 
-Folders: `ecs/` (ECS module), `bridge/` (WASM↔TS boundary), `wasm/` (variant ladder). The executables `bench_iterate`, `bench_transitions`, `bench_fragmented` and `bench_flush` are now called `ecs_bench_*`.
-
 | Folder | Contents |
 |---|---|
-| `ecs/` and this page | ECS targets, `perf stat` of the fragmented iteration |
-| `bridge/` | boundary, loop and events |
+| `ecs/` | ECS targets and the `perf stat` of the fragmented iteration; this page reads them |
+| `bridge/` | the WASM↔TS boundary, the loop and the events: [`bridge/README.md`](bridge/README.md) |
 | `wasm/` | runs (`runs/`) and generated code (`codegen/`) of the native × WASM ladder |
-| `enxame/` | the phase 0 baseline, its noise and the timing overhead; see [`enxame/README.md`](enxame/README.md) |
+| `enxame/` | the phase baselines and comparisons of the validation game: [`enxame/README.md`](enxame/README.md) |
 
-The ECS benchmarks live in `engine/runtime/ecs/bench/` (`ecs_bench_iterate`, `ecs_bench_transitions`, `ecs_bench_fragmented`, `ecs_bench_flush`). The boundary ones live in `engine/testing/bench/`. `tools/bench_ratio.py` computes the ratios. To run them and record a result, see [Run the benchmarks](../../how-to/contributor/run-benchmarks.md).
+| Benchmarks | Where |
+|---|---|
+| `ecs_bench_iterate`, `ecs_bench_transitions`, `ecs_bench_fragmented`, `ecs_bench_flush`, `ecs_bench_snapshot` | `engine/runtime/ecs/bench/` |
+| `essentials2d_bench_propagation` | `plugins/essentials2d/native/bench/` |
+| `boundary.ts`, `loop.ts`, `events.ts` | `engine/testing/bench/` |
 
-Machine: Docker container (gcc:14) on WSL2/Windows 11, 12 CPUs at ~3.6 GHz, L1d 32 KiB, L2 512 KiB, L3 16 MiB.
-Measurements are noisy in this environment (`BM_DirectAdds` has already swung from 60 to 120 ns/entity between runs);
-always compare ratios measured in the same run. Reference commit for the numbers below: `1b1e8ce`.
+`tools/bench_ratio.py` computes the ratios. No result of `ecs_bench_snapshot` or `essentials2d_bench_propagation` is recorded here.
+
+## ECS result files
+
+Machine: Docker container (gcc:14) on WSL2/Windows 11, 12 CPUs at ~3.6 GHz, L1d 32 KiB, L2 512 KiB, L3 16 MiB. `BM_DirectAdds` has measured from 60 to 120 ns/entity between runs on this machine; only ratios measured in the same run compare. Reference commit for the numbers below: `1b1e8ce`. Before the modularization the executables were named `bench_iterate`, `bench_transitions`, `bench_fragmented` and `bench_flush`.
 
 | File | Contents | Target |
 |---|---|---|
@@ -47,17 +55,17 @@ always compare ratios measured in the same run. Reference commit for the numbers
 | `ecs/m4_flush.json` | Coalesced flush vs direct adds (task 18) | NF-P5 |
 | `ecs/m5_perf_fragmented.txt` | `perf stat` of `BM_IterateFragmented/A` (task 20) | — |
 | `ecs/e1_iterate.json`, `ecs/e1_fragmented.json`, `ecs/e1_flush.json` | Re-run after `RawQuery`/`addRaw` (engine phase 1, task 2) | NF-P1, NF-P2, NF-P5 |
-| `bridge/boundary_phase1.json` | The engine's WASM↔TS boundary; see `bridge/README.md` (engine phase 1, task 8) | — |
+| `bridge/boundary_phase1.json` | The engine's WASM↔TS boundary (engine phase 1, task 8) | — |
 | `ecs/r1_iterate.json`, `ecs/r1_fragmented.json`, `ecs/r1_flush.json` | Re-run after the modularization into Oly modules (task 10) | NF-P1, NF-P2, NF-P5 |
-| `bridge/boundary_oly.json` | WASM↔TS boundary after the modularization; comparison in `bridge/README.md` | — |
-| `bridge/loop_phase2.json` | Cost of the phase 2 loop: empty systems, interleaving and boundary inside the loop; see `bridge/README.md` | — |
-| `bridge/events_phase3.json` | Cost of the phase 3 events: per-batch handler (C++ and TS) and emission from C++ and from TS; see `bridge/README.md` | — |
+| `bridge/boundary_oly.json` | WASM↔TS boundary after the modularization | — |
+| `bridge/loop_phase2.json` | Cost of the phase 2 loop: empty systems, interleaving and boundary inside the loop | — |
+| `bridge/events_phase3.json` | Cost of the phase 3 events: per-batch handler (C++ and TS) and emission from C++ and from TS | — |
 
-## NF-P5 — status
+`RawQuery` and `addRaw` are the old names of `QueryById` and `addById`.
 
-`BM_FlushCoalesced/1000` / `BM_DirectAdds/1000` ≈ 0.50 (at the limit); `BM_FlushCoalesced/100000` / `BM_DirectAdds/100000` ≈ 0.85:
-**the 2× target is not met at N = 100000 in this environment.** The flush costs ~29 ns/entity at N = 1000 and ~50 ns at
-N = 100000; the difference is the command buffer (96 B per entity, 9.6 MB) read cold.
+## NF-P5 status
+
+`BM_FlushCoalesced/1000` / `BM_DirectAdds/1000` ≈ 0.50 (at the limit); `BM_FlushCoalesced/100000` / `BM_DirectAdds/100000` ≈ 0.85: **the 2× target is not met at N = 100000 on this machine.** The flush costs ~29 ns/entity at N = 1000 and ~50 ns at N = 100000. At N = 100000 the command buffer holds 9.6 MB (96 B per entity).
 
 ## `iterate_fragmented` under `perf stat` (1M entities, `relwithdebinfo`)
 
@@ -71,31 +79,18 @@ The events are divided by iterations × 1M and include building the world, so th
 | 512 | 1.32 | 0.071 | 0.70 |
 | 4096 | 2.54 | 0.275 | 0.80 |
 
-Up to 512 archetypes (2048 entities per block) the per-entity cost is practically flat; at 4096 (244 entities per block)
-the time doubles and last-level cache misses rise ~13× relative to A = 1. Raw data in `ecs/m5_perf_fragmented.txt`.
+Up to 512 archetypes (2048 entities per block) the per-entity cost is flat; at 4096 (244 entities per block) the time doubles and last-level cache misses rise ~13× relative to A = 1. Raw data in `ecs/m5_perf_fragmented.txt`.
 
 ## Re-run after `RawQuery`/`addRaw` (engine phase 1)
 
-Ratios of the medians in `ecs/e1_*.json`: `BM_IterateSingle_ECS/1000000` / SoA = 0.82 (NF-P1 ≤ 1.10);
-`BM_IterateFragmented/64` / SoA = 0.71 (NF-P2 ≤ 1.25); `BM_FlushCoalesced/1000` / `BM_DirectAdds/1000` = 0.44 (NF-P5 ≤ 0.5);
-`BM_FlushCoalesced/100000` / `BM_DirectAdds/100000` = 0.95 (already documented ~0.85; target still not met at N = 100000).
+Ratios of the medians in `ecs/e1_*.json`: `BM_IterateSingle_ECS/1000000` / SoA = 0.82 (NF-P1 ≤ 1.10); `BM_IterateFragmented/64` / SoA = 0.71 (NF-P2 ≤ 1.25); `BM_FlushCoalesced/1000` / `BM_DirectAdds/1000` = 0.44 (NF-P5 ≤ 0.5); `BM_FlushCoalesced/100000` / `BM_DirectAdds/100000` = 0.95 (target not met at N = 100000).
 
-Noise: full runs of the same binary gave ECS/SoA at 1M between 0.82 and 1.31 (the runs filtered at 1M gave 0.86, 0.99 and 0.96),
-and the flush at N = 1000 between 0.44 and 0.59. To separate noise from regression, `master`'s `bench_flush` (now `ecs_bench_flush`) was measured right after, next to the
-branch: 0.55 / 0.59 / 0.57 on `master` against 0.51 / 0.44 / 0.59 on the branch. The flush path did not change, so the range
-~0.45–0.6 at N = 1000 is the precision of the environment, not an effect of this phase. The recorded files are representative runs, not the best
-of a draw: the values above show the spread.
+Noise: full runs of the same binary gave ECS/SoA at 1M between 0.82 and 1.31 (the runs filtered at 1M gave 0.86, 0.99 and 0.96), and the flush at N = 1000 between 0.44 and 0.59. `master`'s `bench_flush` measured right after, next to the branch: 0.55 / 0.59 / 0.57 on `master` against 0.51 / 0.44 / 0.59 on the branch, with the flush path unchanged. The range ~0.45–0.6 at N = 1000 is the precision of this machine. The recorded files are representative runs, not the best of a draw.
 
-`BM_IterateSingle_RawQuery/N` / `BM_IterateSingle_ECS/N`: 1.005 (1000), 1.010 (10000), 0.902 (100000), 1.043 (1000000) — the type-erased
-query costs the same as the template one in the block loop.
+`BM_IterateSingle_RawQuery/N` / `BM_IterateSingle_ECS/N`: 1.005 (1000), 1.010 (10000), 0.902 (100000), 1.043 (1000000).
 
 ## Re-run after the modularization (Oly, r1)
 
-Ratios of the medians in `ecs/r1_*.json` (`ecs_bench_*`, `release` preset): `BM_IterateSingle_ECS/1000000` / SoA = 0.82 (NF-P1 ≤ 1.10);
-`BM_IterateFragmented/64` / SoA = 1.08 (NF-P2 ≤ 1.25); `BM_FlushCoalesced/1000` / `BM_DirectAdds/1000` = 0.53 (NF-P5 ≤ 0.5);
-`BM_FlushCoalesced/100000` / `BM_DirectAdds/100000` = 0.90 (the target is still not met at N = 100000).
+Ratios of the medians in `ecs/r1_*.json` (`ecs_bench_*`, `release` preset): `BM_IterateSingle_ECS/1000000` / SoA = 0.82 (NF-P1 ≤ 1.10); `BM_IterateFragmented/64` / SoA = 1.08 (NF-P2 ≤ 1.25); `BM_FlushCoalesced/1000` / `BM_DirectAdds/1000` = 0.53 (NF-P5 ≤ 0.5); `BM_FlushCoalesced/100000` / `BM_DirectAdds/100000` = 0.90 (target not met at N = 100000).
 
-NF-P5 at N = 1000 went above 0.5 in three consecutive runs (0.52, 0.57, 0.53). To separate noise from regression, the `bench_flush` of the commit
-before the refactoring (`1ad7e0e`) was measured interleaved with the current `ecs_bench_flush`, in the same environment: 0.53 / 0.45 / 0.53 before against
-0.50 / 0.53 / 0.51 after. The ranges overlap, so it is the environment's noise (already seen at 0.44–0.59), not an effect of the modularization.
-`BM_IterateSingle_QueryById/1000000` / `BM_IterateSingle_ECS/1000000` = 1.15 in this run (1.04 in phase 1); this ratio has no target.
+NF-P5 at N = 1000 measured above 0.5 in three consecutive runs (0.52, 0.57, 0.53). The `bench_flush` of the commit before the refactoring (`1ad7e0e`), measured interleaved with the current `ecs_bench_flush` on the same machine: 0.53 / 0.45 / 0.53 before against 0.50 / 0.53 / 0.51 after. The ranges overlap, inside the 0.44–0.59 seen before. `BM_IterateSingle_QueryById/1000000` / `BM_IterateSingle_ECS/1000000` = 1.15 in this run (1.04 in phase 1); this ratio has no target.

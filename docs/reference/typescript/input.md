@@ -1,100 +1,198 @@
 # Input in TypeScript
 
-[TypeScript client](README.md) · Concept: [Input](../../explanation/concepts/input.md) · C++: [Input in C++](../cpp/input.md)
+[TypeScript client](README.md) · Contract: [Input](../contract/input.md) · C++: [Input in C++](../cpp/input.md)
 
-The three kinds of actions, when `pressed`, `held` and `released` are true and how the axis is normalized are in the [concept page](../../explanation/concepts/input.md). This page shows the TS calls. To rebind keys: [Rebind a key](../../how-to/typescript/gameplay-recipes.md#rebind-a-key). To press buttons yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md#3-deliver-input).
+The three kinds of actions, when `pressed`, `held` and `released` are true, how the axis is normalized and when input is captured are in the [contract](../contract/input.md). The examples use these entries of `game.oly`:
+
+```
+action move: axis2d
+action jump: button
+action aim: pointer
+```
 
 ## Action kinds and ids
+
+### `ActionKind`
 
 ```ts
 type ActionKind = "button" | "axis2d" | "pointer";
 ```
 
-An action declared in the schema is an `ActionType`: its `actionKind` is one of the three kinds, and its `stableId` is what the runtime resolves to the `ActionId` when it loads. The types `ButtonAction`, `Axis2dAction` and `PointerAction` are an `ActionType` of one kind each: a call that takes a handle of the wrong kind does not compile, and one that gets it anyway throws `ContractError` (`<operation> action=<name>: action of kind <kind>, expected <kind>`).
+### `ActionType`
+
+```ts
+interface ActionType<Name extends string = string, Kind extends ActionKind = ActionKind> {
+  readonly kind: "action";
+  readonly actionKind: Kind;
+  readonly name: Name;
+  readonly stableId: bigint;
+}
+```
+
+An `action` of the schema, from its generated module. `actionKind` is its kind.
+
+### `ButtonAction`, `Axis2dAction`, `PointerAction`
+
+```ts
+type ButtonAction = ActionType<string, "button">;
+type Axis2dAction = ActionType<string, "axis2d">;
+type PointerAction = ActionType<string, "pointer">;
+```
+
+An action of one kind. A call that takes an action of another kind does not compile; one that receives it at run time throws `ContractError` (`<operation> action=<name>: action of kind <kind>, expected <kind>`).
+
+### `Engine.actions`
+
+```ts
+get actions(): ActionMap;
+```
+
+On `Engine` and on every context: the same `ActionMap`. Every method of the `ActionMap` throws `ContractError` after `engine.dispose()` and for an action of another runtime (`action=<name>: action does not belong to this runtime`).
 
 ## Bind buttons
 
-Buttons use the W3C `KeyboardEvent.code` names.
+### `ActionMap.bind`
 
 ```ts
-engine.actions.bind(shoot, "MouseLeft");
+bind(action: ButtonAction, button: ButtonName): void;
+bind(action: Axis2dAction, binding: Axis2dBinding): void;
+```
+
+Binds a button to a button action, or four buttons to an axis action. Binding the same button, or the same four buttons, to the action again adds nothing. The binding takes effect from the next capture. A button outside the table throws `ContractError` (`bind button=<name>: button outside the W3C table`).
+
+```ts
 engine.actions.bind(jump, "Space");
-engine.actions.bind(jump, "KeyW");              // a second button for the same action
-engine.actions.bind(pause, "Escape");
+engine.actions.bind(jump, "KeyW");
 engine.actions.bind(move, { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" });
 engine.actions.bind(move, { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" });
 ```
 
-Available names: `KeyA`..`KeyZ`, `Digit0`..`Digit9`, `F1`..`F12`, `Enter`, `Escape`, `Space`, `Tab`, `Backspace`, arrows (`ArrowUp`...), modifiers (`ShiftLeft`, `ControlLeft`, `AltLeft`, `MetaLeft` and the `Right` versions), punctuation (`Minus`, `Comma`, `Slash`...), the numpad (`Numpad0`..`Numpad9`, `NumpadAdd`...) and the mouse (`MouseLeft`, `MouseRight`, `MouseMiddle`). The full list is the `ButtonName` type; `isButtonName(text)` checks a string at run time.
+### `Axis2dBinding`
 
-`engine.actions.clearBindings(action)` removes every binding of the action. `engine.actions.isBound(button)` is `true` when any action uses the button. A button name outside the table throws `ContractError` (`<operation> button=<name>: button outside the W3C table`).
+```ts
+interface Axis2dBinding {
+  readonly up: ButtonName;
+  readonly down: ButtonName;
+  readonly left: ButtonName;
+  readonly right: ButtonName;
+}
+```
+
+### `ActionMap.clearBindings`
+
+```ts
+clearBindings(action: ActionType): void;
+```
+
+Removes every binding of the action.
+
+### `ActionMap.isBound`
+
+```ts
+isBound(button: ButtonName): boolean;
+```
+
+`true` when any action has a binding that uses the button.
+
+### `ButtonName`
+
+```ts
+type ButtonName = keyof typeof buttonUsages;
+```
+
+The names of the physical buttons: the W3C `KeyboardEvent.code` names for the keyboard, and `MouseLeft`, `MouseRight` and `MouseMiddle` for the mouse. The table is `buttonUsages`, internal to the client, in `engine/environments/web/clients/typescript/core/src/buttons.ts`, the same table as `oly::input::Key` and `MouseButton` in C++.
+
+### `isButtonName`
+
+```ts
+function isButtonName(name: string): name is ButtonName;
+```
+
+`true` when `name` is in the table.
 
 ## Deliver host input
 
+[`attachBrowserInput`](web-host.md#attachbrowserinput) calls these methods in the browser. A test or a replay calls them between two `frame` calls.
+
+### `ActionMap.buttonDown` and `ActionMap.buttonUp`
+
 ```ts
-engine.actions.buttonDown("Space");
-engine.actions.buttonUp("Space");
-engine.actions.pointerMove(320, 180);
-engine.actions.releaseAll();
+buttonDown(button: ButtonName): void;
+buttonUp(button: ButtonName): void;
 ```
 
-`attachBrowserInput` calls these for you. A test or a replay calls them between two `frame` calls: the engine captures the input at the start of the next step. `buttonDown` and `buttonUp` ignore a button that is already in that state, and `releaseAll` releases every held button. A button name outside the table throws `ContractError` (`<operation> button=<name>: button outside the W3C table`), and a coordinate that is not finite throws `ContractError` (`pointerMove x=<x> y=<y>: non-finite value`). To step a game yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md#3-deliver-input).
+Presses or releases a physical button. A button already in that state is ignored. A button outside the table throws `ContractError` (`<buttonDown|buttonUp> button=<name>: button outside the W3C table`).
+
+### `ActionMap.pointerMove`
+
+```ts
+pointerMove(x: number, y: number): void;
+```
+
+Moves the pointer, in canvas pixels. A coordinate that is not finite throws `ContractError` (`pointerMove x=<x> y=<y>: non-finite value`).
+
+### `ActionMap.releaseAll`
+
+```ts
+releaseAll(): void;
+```
+
+Releases every held button.
 
 ## Read actions in systems
 
-```ts
-engine.addSystem(Phase.UpdateBefore, "readInput", (context) => {
-  const jumpButton = context.actions.button(jump);
-  const direction = context.actions.axis2d(move);
-  const pointer = context.actions.pointer(aim);
-
-  if (jumpButton.pressed) {
-    // first step of the press
-  }
-
-  if (jumpButton.held) {
-    // every step while it is down
-  }
-
-  if (jumpButton.released) {
-    // the step it went up
-  }
-
-  if (pointer.valid) {
-    // a pointer position has arrived at least once
-  }
-});
-```
-
-### The 2D axis
+### `ActionMap.button`
 
 ```ts
-const direction = context.actions.axis2d(move);
-velocity.x.set(row, direction.x * speed);
-velocity.y.set(row, direction.y * speed);
+button(action: ButtonAction): ButtonState;
 ```
 
-## Connect the browser
+Returns the state of a button action in the current step.
 
-`attachBrowserInput` sends keyboard and mouse events to the engine:
+### `ButtonState`
 
 ```ts
-import { attachBrowserInput } from "@oly/web-host";
-
-const input = attachBrowserInput(engine, canvas);
-// input.detach() removes all listeners
+interface ButtonState {
+  readonly pressed: boolean;
+  readonly held: boolean;
+  readonly released: boolean;
+}
 ```
 
-What it does:
-
-- keys from `window`, by `code`;
-- mouse presses only **on the canvas**, releases anywhere in the window;
-- pointer position converted to **canvas pixels** (it handles CSS scaling);
-- on `blur` (the window loses focus), releases every button so nothing stays stuck;
-- calls `preventDefault` only for buttons bound to an action: Space does not scroll the page and Tab does not leave the game, but unbound keys keep their browser behaviour.
-
-The right-click menu is prevented only when `MouseRight` is bound. If you do not bind it but still want no menu:
+### `ActionMap.axis2d`
 
 ```ts
-canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+axis2d(action: Axis2dAction): Vector2;
 ```
+
+Returns the direction of an axis action in the current step.
+
+### `Vector2`
+
+```ts
+interface Vector2 {
+  readonly x: number;
+  readonly y: number;
+}
+```
+
+### `ActionMap.pointer`
+
+```ts
+pointer(action: PointerAction): PointerState;
+```
+
+Returns the position of a pointer action in the current step.
+
+### `PointerState`
+
+```ts
+interface PointerState {
+  readonly x: number;
+  readonly y: number;
+  readonly valid: boolean;
+}
+```
+
+`valid` is `false` until a pointer position has arrived.
+

@@ -1,22 +1,18 @@
-# Schema, oly-schema and each game's WASM module
+# Schema, `oly-schema` and each game's WASM module
 
-## The `.oly` schema
+[Docs](../../README.md#explanation) · [Oly architecture](README.md)
 
-The game declares everything in a `<game>.oly` file, the single source of the data layout for every environment and language (together with the `.oly` of its plugins):
+Code in `engine/schema/` (the format, its corpus and the generator) and `engine/environments/web/clients/typescript/codegen/` (the TypeScript emitter). The language is specified in [The `.oly` schema language](../../../engine/schema/format/README.md); why the data has one declaration for every language is in [Schema](../schema.md).
 
-```
-# game.oly
-component Health { value: i32 }
-tag Enemy
-event EnemyDied { entity: entity, x: f32, y: f32 }
-action move: axis2d
-machine game { menu, playing }
-```
+## The `.oly` files
 
-- Scalar types: `f32 f64 i8 u8 i16 u16 i32 u32 i64 u64 entity`. The other declarations are `struct`, `enum` and `resource`, and a field may be a fixed array `[T; N]` or name a struct or an enum of its own namespace or of one it sees. C++ emits `uint64_t`, `enum class`, plain structs and `std::array`.
-- Fields in declaration order, natural alignment. A component becomes a trivial struct; the column stores structs (SoA across components, AoS inside the component).
-- The grammar, the naming rules, the limits and the test corpus are in `engine/schema/format/README.md`.
-- A plugin may bring its own `.oly`, with components, tags and events only. `oly-schema` merges it with the game's ([Plugin schemas](#plugin-schemas)).
+A game declares its data in `<game>.oly`, the single source of the data layout for every environment and language. Three kinds of file are merged into one schema:
+
+- `engine/runtime/app/app.oly`, namespace `app`: the engine's own declarations (`app::Clock`, the engine's part of a save). Every file may name it.
+- one file per plugin with a schema, namespace the plugin's name;
+- the game's file, namespace `game`.
+
+A file is one namespace, and a name is unique inside its file across every kind of declaration; the same short name may appear in two namespaces. A plugin's file may name the namespaces of the plugins it uses, directly or transitively; the game's file may name those of every plugin it turns on. A file may declare components, tags, events, actions, machines, resources, structs and enums. Fields take natural alignment in declaration order; a component becomes a plain struct, and its column stores structs (SoA across components, AoS inside a component).
 
 ## `oly-schema`
 
@@ -26,42 +22,40 @@ machine game { menu, playing }
 usage: oly-schema [<game.oly>] [--app <file.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] [--uses <name>=<name>[,<name>...] ...] --emit <emitter>=<target> [--emit <emitter>=<target> ...]
 ```
 
-For example, `oly-schema game.oly --plugin counting=counting.oly --emit cpp=<dir> --emit ts=<file>`. The `--plugin` and `--emit` arguments may come in any order; the order of the `--plugin` arguments is the install order. `--uses <name>=<other>[,<other>...]` lists, for a plugin given before, every plugin whose namespaces its file may name (CMake passes the transitive closure); a plugin without `--uses` sees none, and a `--uses` that names a plugin no `--plugin` gives, or a used plugin not given before it, is an error naming both. A malformed `--plugin` or `--uses` prints the usage.
+- It parses, validates, lays out and computes the stable ids once. Every client gets the same layout and the same ids, because no client computes them.
+- The order of the `--plugin` and `--engine-plugin` arguments is the install order. `--engine-plugin` marks an engine plugin, whose C++ namespace is `oly::<name>`; the qualified name never carries `oly::`, so a plugin's stable ids do not depend on which kind it is. `--uses <name>=<other>[,<other>...]` lists, for a plugin given before, every plugin whose namespace its file may name; CMake passes the transitive closure.
+- An emitter turns the schema into the code of one language: `cpp` (the game's files), `cpp-plugin` (a plugin's header) and `ts`. The C++ emitters are part of the core, since C++ is the engine language and not a client. A client's emitter lives in its environment folder and registers itself into `oly-schema` when linked (`registerEmitter`). Adding a language is one folder and one `add_subdirectory`; the generator core does not change.
+- Errors report `<file>:<line>:<column>: <message>`, only the first, and the build fails without writing any file: `oly-schema` reads every input before writing anything.
 
-- It parses, validates, lays out and hashes the schema once. Every client gets the same layout and the same hash, because no client computes them.
-- An emitter turns the schema into the code of one language. The C++ emitter is part of the core (C++ is the engine language, not a client). A client's emitter lives in its environment folder and registers itself into `oly-schema` when linked; the TS emitter is `engine/environments/web/clients/typescript/codegen/`. Adding a language is one folder and one `add_subdirectory`; the generator core does not change.
-- Errors report `<file>:<line>:<column>: <message>` and the build fails without writing any file. `oly-schema` reads every input file before writing anything.
+## The merge
 
-## Plugin schemas
+`mergeSchemas` parses each file with its own validation, then merges them: `app`, the plugins in install order, then the game. That order is the event dispatch order. A `ComponentId` is not: it is assigned at the first `componentId<T>()` of a process (`oly/ecs/component.hpp`). The generated registration touches every component, tag and machine of the schema in that order so each resolves by stable id before its first use, but a type used earlier takes an earlier id. Each merged type keeps its `origin` (the plugin's name; empty for the game's types), and the schema lists its plugins in order.
 
-Each plugin with a schema reaches `oly-schema` as a `--plugin <name>=<file.oly>` argument; CMake passes them in install order ([plugins.md](plugins.md#schema-merge)).
-
-- **The engine's own schema** is `engine/runtime/app/app.oly`, namespace `app`. `--app <file.oly>` merges it first, and every file may name it. CMake passes it on every run for a game or a plugin (`oly_app_schema`); the `app` module generates `oly/app/schema.generated.hpp` from it with the `cpp-plugin` emitter, and every other header includes that one, so `app::Clock` is defined once.
-- `mergeSchemas` parses each file with its own validation, then merges them: `app`'s declarations, the plugins' declarations in install order, then the game's. That order gives the `ComponentId` order and the event dispatch order. Each merged type keeps its `origin` (the plugin's name; empty for the game's types), and the schema lists its `plugins` in order.
-- Names are flat. A name repeated across files is an error at the later one: `<file>:<line>:<column>: repeated name "X"; first declared at <file>:<line>:<column>`.
-- A plugin file declares components, tags, events and actions; a state there is an error. An action is a handle resolved by its qualified name at run time, so a plugin's header, generated once, does not depend on any game's install order. A state id is still a `constexpr` position in the game's header.
-- Each file is one namespace, so a client resolves each declaration by the stable id of its qualified name and does not depend on the plugin set. With no `--plugin`, the output has only the game's namespace.
-- **The `cpp-plugin` emitter** writes `<dir>/schema.generated.hpp` with the plugin's own types: no declaration and no registry. `oly_add_plugin` passes `<generated>/oly/<name>`, so the header is `oly/<name>/schema.generated.hpp`.
-- The game's `cpp` output includes each plugin header in install order and defines only the game's own types, so no type is defined twice (ODR). The declaration, the registry and the `ts` output cover the whole merged set.
-- Corpus: `engine/schema/format/corpus/merge/`, one folder per case, checked by the `schema.merge` suite.
+- **Stable ids.** Every declaration's id is the 64-bit FNV-1a of its qualified name. A qualified name whose id is 0, or that shares its id with another, is refused, naming both.
+- **Reserved names.** A plugin named `game`, `app` or `oly`, or listed twice, is refused.
+- **Runtime handles.** An action or a machine of a plugin is a handle that resolves its qualified name when the program starts, so a plugin's header, generated once, works in any game whatever the install order. Every `Engine` declares the actions and machines of the schema it was set up with.
+- **One definition per C++ type (ODR).** The `cpp-plugin` emitter writes the plugin's own header, `oly/<name>/schema.generated.hpp`, with its types only: no declaration and no registry. The game's header includes each plugin header in install order and defines only the game's own types. The declaration, the registry, the reflection table and the TS output cover the whole merged set.
+- Corpus: `engine/schema/format/corpus/merge/`, one folder per case, checked by the `schema.merge` suite. `ok_same_name_in_plugin_and_game` is the case of a game and a plugin declaring the same short name.
 
 ## The build flow
 
 ```
-plugins' .oly ─┐ (--plugin, in install order)
-<game>.oly ────┴► oly-schema ─┬─ cpp ──► schema.generated.hpp + schema_registry.generated.cpp
-                              │            │
-                              │   game_setup.generated.cpp (written by CMake: setUpGame) ──┤
-                              │   the game's C++ systems (OLY_SYSTEM, OLY_HANDLER) ──┤
-                              │   the plugins + oly::capi + app + input + ecs + core + oly::web_host ┴──► emcc ──► <game>_game.mjs + .wasm
-                              └─ ts ───► web/schema/<namespace>.generated.ts (imports @oly/core/generated)
+app.oly, plugins' .oly ─┐ (--app, --plugin / --engine-plugin in install order, --uses)
+<game>.oly ─────────────┴► oly-schema ─┬─ cpp ──► schema.generated.hpp, schema_declaration.generated.cpp,
+                                       │          schema_registry.generated.cpp, schema_reflection.generated.cpp
+                                       │            │
+                                       │   game_setup.generated.cpp (written by CMake: setUpGame) ──┤
+                                       │   the game's C++ systems (OLY_SYSTEM, OLY_HANDLER) ──┤
+                                       │   the plugins + core, ecs, input, app (+ capi and web_host on web) ┴──► one executable,
+                                       │                                                                  or <game>.mjs + .wasm
+                                       └─ ts ───► one <namespace>.generated.ts per namespace (imports @oly/core/generated)
 ```
 
-- `oly_add_game` (`cmake/OlyGame.cmake`) runs `oly-schema` on the game's `.oly` and the `.oly` of each plugin it turns on (`PLUGINS`), writes `game_setup.generated.cpp` (which defines `setUpGame`: declare the schema, then install the plugins) and puts it all together. The WASM is compiled **per game**.
-- The generated C++ has `static_assert`s on `sizeof`, `alignof` and `offsetof` ("diverges from oly-schema"), and the handles of the actions, machines and states, in the namespace of the file. A wrong name in a native system is a compile error.
-- **Stable id**: the 64-bit FNV-1a of a declaration's qualified name. The C API resolves it (`olyResolveComponent`, `olyResolveEvent`, `olyResolveAction`, `olyResolveState`), and `loadRuntime` checks the size and alignment of each type, the fields of each (name, type, offset and array length, in order), the values of each enum and the kind of each action that the client imports, throwing `SchemaMismatchError` that names the declaration the module lacks or declares differently.
-- **Where `oly-schema` is built**: native presets build it with the tree. A WASM build cannot run a tool it compiles to WASM, so the `wasm` image builds it for the machine with the `schema-tool` preset (`./spur schema-tool`, which `./spur ts` runs first). There, `oly_add_game` and `oly_add_plugin` run the executable named by the cache variable `OLY_SCHEMA_TOOL` (default `build/schema-tool/bin/oly-schema`); `oly_schema_tool` makes that choice for both.
-- **The TS schema comes from the game's CMake target**, the only place that knows the game's plugins. With `oly_add_game(... TYPESCRIPT <directory>)`, a custom command writes the merged schema as TS to that directory, one `<namespace>.generated.ts` for the game, for `app` and for each plugin with a schema (`web/schema/` in a game made by `oly new`), and the custom target `oly_typescript_schemas` depends on every such file. `./spur ts` builds `oly-schema`, configures a `wasm-games*` preset (default `wasm-games`), builds `oly_typescript_schemas`, generates the test-only schemas of `engine/testing/fixture/schemas/` with `oly-schema` directly, each into a directory named after its `.oly` (the pair in `schemas/nested/` also gives a plugin file, to test a struct of a namespace the client does not import), then runs `tsc`. `*.generated.ts` is never committed and never edited.
-- Link: `-sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=node,web`, growable memory. The output goes to `build/<preset>/games/<game>_game.{mjs,wasm}`.
+- `oly_add_game` (`cmake/OlyGame.cmake`) runs `oly-schema` on the game's `.oly`, `app.oly` and the `.oly` of each plugin it turns on, writes `game_setup.generated.cpp` (which defines `setUpGame`: `declareSchema`, then install the plugins) and puts it all together. On `web` the WASM is compiled **per game**, because the game's schema and C++ systems are part of it.
+- The generated C++ carries `static_assert`s on `sizeof`, `alignof` and `offsetof`, and the handles of the actions, machines and states in the namespace of the file. A wrong name in a native system is a compile error. `declareSchema` declares the events, actions and machines in schema order and declares the reflection table.
+- **Load check on the web.** The TS client resolves each declaration it imports by stable id (`olyResolveComponent`, `olyResolveEvent`, `olyResolveAction`, `olyResolveMachine`, `olyResolveState`), and `loadRuntime` checks the size and alignment of each type, its fields (name, type, offset and array length, in order), the values of each enum and the kind of each action, against the module's reflection table. A mismatch throws `SchemaMismatchError`, naming the declaration the module lacks or declares differently. A type only the module has is allowed, so a client need not import every plugin.
+- **Where `oly-schema` comes from.** A native build has an `oly-schema` target and runs it (under Wine in the Windows cross-build, through `CMAKE_CROSSCOMPILING_EMULATOR`). A WASM build cannot run what it compiles, so it runs the executable named by `OLY_SCHEMA_TOOL`: inside this repository, the one the `schema-tool` preset builds (`./spur schema-tool`, which `./spur ts` runs first); in a game, the prebuilt one of its version or the one local mode built. `oly_schema_tool` makes that choice for `oly_add_game` and `oly_add_plugin`.
+- **The TS schema comes from the game's CMake target**, the only place that knows the game's plugins. With `oly_add_game(... TYPESCRIPT <directory>)`, a custom command writes one `<namespace>.generated.ts` for the game, for `app` and for each plugin with a schema, and the custom target `oly_typescript_schemas` depends on every such file. `./spur ts` builds `oly-schema`, configures a `wasm-games*` preset, builds `oly_typescript_schemas`, generates the test-only schemas of `engine/testing/fixture/schemas/`, then runs `tsc`. `*.generated.ts` is never committed and never edited.
+- Link on `web`: `-sALLOW_MEMORY_GROWTH=1 -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=node,web`.
 
-See also: [capi.md](capi.md) (how the `OlyEngine` declares the schema on creation) and [TypeScript packages](ts-packages.md) (the TS side: `@oly/core/generated`).
+See also: [capi.md](capi.md) (how the `OlyEngine` declares the schema on creation), [Plugins](plugins.md#the-schema-of-a-plugin) and [TypeScript packages](ts-packages.md) (`@oly/core/generated`).

@@ -1,42 +1,49 @@
 # Fix common problems
 
-[Docs](../README.md#how-to-guides) · Reference: [Errors](../reference/errors.md)
+[Docs](../README.md#how-to-guides)
 
-Use this when the game runs but does not do what you expect, with no error, or when you changed the schema and the game does not show it. It assumes a game made by `oly new`. For a message you can read on screen, look it up in [Errors](../reference/errors.md).
+Find the cause when a game runs with no message but does not do what you expect, or does not show a change to its schema. This page assumes a game made by `oly new`. For a message on screen, look it up in [Errors](../reference/errors.md).
 
-## 1. Find your symptom
+## 1. Find the symptom
 
-| Symptom | Likely cause |
+| Symptom | Check |
 |---|---|
-| a system never runs | it is restricted to states and no state is active (C++ `setSystemStates`, TypeScript `.inState(...)`): did you call `requestState` before the first frame? Or it is `whilePaused` and the game is not paused |
-| nothing runs after pausing | no `whilePaused` system calls `resume()` |
-| the next state is frozen | the game was paused when the state changed; resume in an `onExit` hook |
-| a spawned entity is not found in the same phase | system changes are deferred to the end of the phase |
-| entities disappear on state change | they were scoped to a machine with `scopeTo`, and the machine changed state or stopped. Scope only what the round creates |
-| a timer stopped firing | it was scoped to a machine that changed state or stopped, or the game is paused (game clock stopped) |
-| a handler sees the same entity twice | two emitters reported it; deduplicate in the handler |
-| events from Render are late | events emitted in Render are dispatched in the next step |
-| a key does not respond | it is not bound, or another element has focus; check `engine.actions().isBound(...)` in C++ or `engine.actions.isBound("KeyX")` in TypeScript |
-| `pressed` never true in a test | input is captured at the start of a step: deliver the input, then call `frame` |
-| the game jumps after alt-tab | not using `runInBrowser` (or not calling `setHidden`) |
-| the right-click menu opens | `MouseRight` is not bound; prevent `contextmenu` on the canvas yourself |
-
-The rules behind these rows are in [Engine, loop and systems](../explanation/concepts/engine-and-systems.md), [States](../explanation/concepts/states.md) and [Input](../explanation/concepts/input.md).
+| a system never runs | its states: a root machine starts in its first state on the first `frame`, and a sub-machine is active only while its parent is in the state it is bound under ([States](../reference/contract/states.md)); `whilePaused`: such a system runs only in paused steps ([The loop](../reference/contract/loop.md)) |
+| a handler never runs | its states (`setHandlerStates`, TypeScript `.inState(...)`), and that its event is emitted in the step ([Events](../reference/contract/events.md)) |
+| the game stops after a pause | a `whilePaused` system that calls `resume()`: while paused, the fixed-step phases run only `whilePaused` systems ([The loop](../reference/contract/loop.md)) |
+| the state after a pause does not move | the pause survives a state change: resume in an `onExit` hook of the paused state ([States](../reference/contract/states.md)) |
+| a spawned entity is missing later in the same phase | a system's structural changes apply at the end of its phase ([Changes and validity](../reference/contract/changes.md)) |
+| entities disappear on a state change | they were scoped with `scopeTo` to a machine that changed state or stopped; scope only what the state creates ([States](../reference/contract/states.md)) |
+| a task stopped firing | it was scoped to a machine that changed state or stopped, or the game is paused: tasks run only in unpaused steps ([Schedule](../reference/contract/schedule.md)) |
+| a handler sees the same entity twice | two emitters reported it: batches have no deduplication, so deduplicate in the handler ([Events](../reference/contract/events.md)) |
+| an event emitted in `Render` arrives late | it is dispatched in the next fixed step ([Events](../reference/contract/events.md)) |
+| a key does nothing | the binding: `engine.actions().isBound(button)` in C++, `engine.actions.isBound("KeyX")` in TypeScript; on the web, the page must have focus ([Input](../reference/contract/input.md)) |
+| `pressed` is never true in a test | input is captured at the start of a step: deliver the input, then call `frame` ([Input](../reference/contract/input.md)) |
+| a web game jumps after the tab was hidden | the loop must call `setHidden`: `runInBrowser` does ([The web host in TypeScript](../reference/typescript/web-host.md)) |
+| the right-click menu opens over the canvas | bind `MouseRight` to an action: the web host blocks the menu only then |
+| the world shows a stale value or a crash far from its cause | run `checkInvariants` after each step ([Debug the world](debug-the-world.md)) |
 
 ## 2. Rebuild after a schema change
 
-After you change `<game>.oly`, run `./oly build` (or `./oly test`) in your game. It regenerates the C++ and TypeScript schemas, builds the WASM or the executable and compiles the TypeScript. Then reload the page or run the game again. A web game that skips this stops at start-up with `SchemaMismatchError`, which names the declaration that differs ([Errors](../reference/errors.md#typescript)).
+After you change `<game>.oly`, build again:
 
-## 3. Turn the asserts on
+```sh
+./oly build
+```
 
-In C++, a contract violation stops on `OLY_ASSERT` in debug builds only. `oly build`, `oly test` and `oly run` build in `Debug`, so a game made by `oly new` has them on. A release build does not check and has undefined behaviour ([Errors](../reference/errors.md#at-run-time)).
+It regenerates the C++ and TypeScript schemas, builds the executable or the WASM and, for a web game, compiles the TypeScript. Then run the game or reload the page. A web game that loads a WASM built from another schema stops at start-up with `SchemaMismatchError`, which names the declaration that differs.
 
-## 4. Check for something the engine does not do
+## 3. Keep the asserts on
 
-The engine does not draw, play audio, simulate physics or handle networking. If the symptom is one of those, it is not a bug: [Known limitations](../reference/limits.md).
+A contract violation in C++ stops on `OLY_ASSERT` only when asserts are compiled in. `oly build`, `oly test` and `oly run` build in `Debug`, which has them; `--release` (desktop games only) builds without them, and a violation there is undefined behaviour. Reproduce a problem without `--release`.
+
+## 4. Check what the engine does not do
+
+The engine does not draw, play audio or detect collisions. A symptom in one of those is in the game's code: [Known limitations](../reference/limits.md).
 
 ## See also
 
 - [Errors](../reference/errors.md): every message, its cause and its fix.
 - [Debug the world](debug-the-world.md): check that a `World` is consistent.
 - [Drive the loop yourself](drive-the-loop-yourself.md): step the game from a test.
+- [The loop](../explanation/the-loop.md) and [States and scope](../explanation/states-and-scope.md): why the rules behind these rows exist.

@@ -1,8 +1,8 @@
 # Plugins in C++
 
-[Reference](../../README.md#reference) · Concept: [Plugins](../../explanation/concepts/plugins.md)
+[Reference](../../README.md#reference) · Why: [Plugins](../../explanation/plugins.md)
 
-Headers: `oly/app/plugin.hpp` for `Plugin` and `oly/app/engine.hpp` for `installPlugin` and `plugin`. When a plugin installs, who destroys it and in what order: the [concept page](../../explanation/concepts/plugins.md#lifetime-and-ownership). Turn one on: [Use a plugin](../../how-to/use-a-plugin.md). Write one: [Write a plugin](../../how-to/write-a-plugin.md).
+Headers: `oly/app/plugin.hpp` for `Plugin`, and `oly/app/engine.hpp` for `installPlugin` and `plugin`. The plugins the engine ships: [Plugins](../plugins/README.md). Turn one on: [Use a plugin](../../how-to/use-a-plugin.md). Write one: [Write a plugin](../../how-to/write-a-plugin.md). The build side: [CMake](../cmake.md#oly_add_plugin-and-oly_add_engine_plugin).
 
 ## Write the class
 
@@ -17,9 +17,9 @@ class Plugin {
 };
 ```
 
-The base class of every plugin. `install` registers the plugin's systems, handlers, hooks and observers, and the plugin keeps its state in resources of the `World`, which its systems declare as `Res<T>`. A plugin class needs a default constructor. The destructor removes the observers that `install` registered with `World::removeObserver`: observers belong to the `World`, which outlives the `Engine`.
+The base class of every plugin. `install` registers the plugin's systems, handlers, hooks and observers, and keeps the plugin's state in resources of the `World`, which its systems declare as `Res<T>`. The `Engine` owns the instance: it discards the pending tasks, then destroys the plugins in reverse install order, while the `World` and the registrations still exist. Observers belong to the `World`, which outlives the `Engine`, so the destructor removes the observers `install` registered ([`World::removeObserver`](world-and-entities.md#worldremoveobserver)).
 
-A plugin is a class named `Plugin` in the namespace of the plugin (`<plugin>`, or `oly::<plugin>` for an engine plugin), and it declares `install` in its public section:
+A plugin is a class named `Plugin` in the plugin's namespace (`<plugin>`, or `oly::<plugin>` for an engine plugin), with a default constructor:
 
 ```cpp
 namespace <plugin> {
@@ -30,9 +30,7 @@ namespace <plugin> {
 }
 ```
 
-A plugin that only declares types has no `Plugin` and no install ([CMake](../cmake.md#oly_add_plugin-and-oly_add_engine_plugin)).
-
-The types, actions and states that the plugin's `.oly` file declares are in the same namespace, as `oly::<plugin>::<Name>`, and the plugin's generated header includes no `using` for them ([Schema in C++](schema.md#the-five-kinds-of-entries)). A game writes the namespace at each use: `oly::essentials2d::Position`.
+A plugin that only declares types has no `Plugin` class. The types, actions and machines of the plugin's `.oly` are in the same namespace ([Schema in C++](schema.md#the-kinds-of-entries)).
 
 ## Install and reach
 
@@ -43,7 +41,7 @@ template <class P>
 P& installPlugin();
 ```
 
-Constructs `P`, keeps it and runs its `install` once. `setUpGame` calls it for each plugin of the game, so a game does not. It stops with `OLY_ASSERT` when it happens after the first `frame` (`installPlugin: plugin "<type>" installed after the first frame call`) or when `P` is already installed (`installPlugin: plugin "<type>" already installed`). `P` must derive from `oly::app::Plugin` and have a default constructor, or the build stops.
+Constructs `P`, keeps it, runs its `install` once and returns it. `setUpGame` calls it for each plugin the game turns on, in dependency order. `P` must derive from `oly::app::Plugin` (`installPlugin: the plugin must derive from oly::app::Plugin`) and be default constructible (`installPlugin: the plugin must be default constructible`), or it does not compile. Stops with `OLY_ASSERT` after the first `frame` call (`installPlugin: plugin "<type>" installed after the first frame call`) and for a type already installed (`installPlugin: plugin "<type>" already installed`).
 
 ### `Engine::plugin`
 
@@ -52,7 +50,7 @@ template <class P>
 P& plugin();
 ```
 
-Returns the installed instance of `P`, to configure it or to read its state. It stops with `OLY_ASSERT` when `P` is not installed (`plugin: plugin "<type>" not installed`). Inside `install`, it reaches a plugin that installed earlier, for example one the plugin needs.
+The installed instance of `P`, to configure it or read its state. Inside `install`, it reaches a plugin installed earlier, such as one the plugin depends on. Stops with `OLY_ASSERT` when `P` is not installed (`plugin: plugin "<type>" not installed`).
 
 ```cpp
 oly::app::setUpGame(engine);

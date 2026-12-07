@@ -66,7 +66,7 @@ The checklist is in the [pull request template](.github/pull_request_template.md
 
 ## Working with Claude Code
 
-The repository carries a [Claude Code](https://claude.com/claude-code) setup in `.claude/` and `CLAUDE.md`: a hook that formats each edited C++ file in the `dev` container, the project skills (`add-test-case`, `bench-compare`) and two review agents (`spec-conformance-reviewer`, `perf-reviewer`). It is optional. The rules it enforces are the ones on this page, and every pull request is held to them whatever tool wrote it.
+The repository carries a [Claude Code](https://claude.com/claude-code) setup in `.claude/` and `CLAUDE.md`: the project skills (`add-test-case`, `bench-compare`) and two review agents (`spec-conformance-reviewer`, `perf-reviewer`). It is optional. The rules it enforces are the ones on this page, and every pull request is held to them whatever tool wrote it.
 
 ## License
 

@@ -1,24 +1,35 @@
 # Keep the hot path fast
 
-[Docs](../README.md#how-to-guides) · Concept: [Performance](../explanation/concepts/performance.md)
+[Docs](../README.md#how-to-guides)
 
-Use this when a system runs on many entities every step and you want it cheap. Steps 1 to 4 apply to C++; [TypeScript](#typescript) has its own section. It assumes a game with queries and systems ([Queries](../explanation/concepts/queries.md), [Engine, loop and systems](../explanation/concepts/engine-and-systems.md)) and the cost model of [Performance](../explanation/concepts/performance.md).
+Make a system that runs over many entities every step cheap, and measure the result. It assumes a game with systems and queries ([Engine and systems in C++](../reference/cpp/engine-and-systems.md)); the costs behind each step are in [Cost model](../explanation/cost-model.md).
 
 ## 1. Split components by who reads them
 
-A system that reads `Position` loads only the `Position` column into the cache. If `Position` also carried `health` and `name`, every movement step would drag them along. Keep small components that are read together in one component, and put data that different systems read in different components.
+A query loads only the columns of its components. Put data that one system reads together in one component, and data that different systems read in different components: a movement system that reads `Position` should not drag `Health` along.
 
-## 2. Reuse queries
+## 2. Keep flags out of the archetype
 
-A `Query` parameter of a system is resolved **once**, when registration closes: each step does no lookup at all. A handler or task that calls `context.query<...>()` pays a map lookup, because the query is cached by its shape; take the reference once (`auto& enemies = context.query<...>()`) and use it in a nested loop.
+A tag that comes and goes every few steps moves the entity between tables each time. A flag that changes often is a `u8` field: [Give an ability a cooldown](gameplay/ability-with-a-cooldown.md).
 
-Iterate with `each` or `eachBlock`, and use `get` for **one** entity: the player, the boss, the camera. A `get` per entity in a loop repeats a lookup that the iteration already did.
+## 3. Take queries as system parameters
+
+A `Query` parameter is resolved once, when the registration closes: a step does no lookup. In a handler, a task or a hook, `context.query<...>()` looks the query up in a cache on each call: take the reference once, outside any loop.
+
+Iterate with `each` or `eachBlock`, and keep `get` and `Lookup` for a few entities: the player, the boss, a target.
+
+## 4. Iterate by block in the tightest loops
+
+`eachBlock` gives whole columns as spans, which the compiler can vectorize. With `component Drift { x: f32, y: f32 }` in `<game>.oly`:
 
 ```cpp
-void drift(oly::app::Query<Position, const Velocity, oly::ecs::With<Enemy>> bodies) {
-  bodies.eachBlock([](std::span<Position> positions, std::span<const Velocity> velocities) {
+void drift(oly::app::Query<oly::essentials2d::Position, const game::Drift> drifting, const oly::app::StepInfo& step) {
+  const float deltaTime = step.fixedDeltaTime;
+
+  drifting.eachBlock([deltaTime](std::span<oly::essentials2d::Position> positions, std::span<const game::Drift> drifts) {
     for (size_t row = 0; row < positions.size(); ++row) {
-      positions[row].x += velocities[row].x;
+      positions[row].x += drifts[row].x * deltaTime;
+      positions[row].y += drifts[row].y * deltaTime;
     }
   });
 }
@@ -26,83 +37,57 @@ void drift(oly::app::Query<Position, const Velocity, oly::ecs::With<Enemy>> bodi
 OLY_SYSTEM(drift);
 ```
 
-`eachBlock` gives the compiler whole columns, which it can vectorize. Register the system as shown in [Engine, loop and systems](../reference/cpp/engine-and-systems.md#register-systems).
+## 5. Spread the largest loops over threads
 
-## 3. Keep render cheap
+A system whose rows are independent can run its query on every thread with `eachParallel`: [Run systems in parallel](run-systems-in-parallel.md).
 
-Render runs once per display frame, which may be 144 times per second. Draw with queries and avoid allocating per entity there.
+## 6. Keep render cheap
 
-## 4. Measure
+The `Render` phase runs once per display frame, which may be more often than the fixed step. Draw from queries, and allocate nothing per entity there.
 
-- Compare against a baseline in the **same run**: the environment is noisy (WSL2). The engine's benchmarks report ratios, not absolute times.
-- For the engine's own benchmarks, see [Run the benchmarks](contributor/run-benchmarks.md).
-- Profile a native game with any native profiler on the `native-games-release` build.
+## 7. Measure a release build
 
-## TypeScript
+Asserts are off in a release build, and the numbers are the ones a player gets:
 
-On the web, each call from TypeScript into WASM (or back) has a fixed cost: pay it per system, per table or per event batch, never per entity ([Web boundary](../explanation/concepts/web-boundary.md)).
+```sh
+./oly run --release
+```
 
-### Iterate with `eachBlock`, not with `get` per entity
+Profile that executable with any native profiler. Compare against a baseline measured in the same session: the environment is noisy, and only ratios of the same run compare. Turn on `engine.setTimingEnabled(true)` to read the time of each system and flush from `engine.systemTimings()` and `engine.flushTimings()`.
 
-```ts
-// slow: two boundary crossings and one object per entity
-for (const enemy of enemies) {
-  const position = world.get(enemy, Position);
-  world.set(enemy, Position, { x: position.x + 1 });
-}
+## In TypeScript
 
-// fast: one crossing per table, no objects
-world.query({ write: [Position], with: [Enemy] }).eachBlock((block) => {
-  const position = block.write(Position);
+On the web, each call between TypeScript and the WASM has a fixed cost. Pay it per system, per table or per event batch, never per entity.
+
+- **Iterate with `eachBlock`.** `get`, `set`, `single` and `trySingle` are for one entity.
+
+  ```ts
+  world.query({ write: [Position], with: [Enemy] }).eachBlock((block) => {
+    const position = block.write(Position);
+
+    for (let row = 0; row < block.count; ++row) {
+      position.x.set(row, position.x.get(row) + 1);
+    }
+  });
+  ```
+
+- **Use `raw()` in the hottest loops.** It gives the typed array, its base and its stride: one array access per element. Take it inside the block, and call nothing that can allocate in the WASM (`spawn`, `add`, `emit`) while you use it.
+
+  ```ts
+  const x = block.write(Position).x.raw();
 
   for (let row = 0; row < block.count; ++row) {
-    position.x.set(row, position.x.get(row) + 1);
+    x.array[x.base + row * x.stride] += 1;
   }
-});
-```
+  ```
 
-`get`, `set`, `single` and `trySingle` are for **one** entity: the player, the boss, the camera.
-
-### Move per-entity work to C++
-
-Movement, collision, AI and weapons belong in C++ once the entity count grows. [Register them by name](../reference/typescript/engine-and-systems.md#c-systems-handlers-and-hooks) from TS:
-
-```ts
-engine.addNativeSystem(Phase.Update, "integrate");
-```
-
-The C++ side of that registration: [Systems in C++, registered by name](../reference/cpp/engine-and-systems.md#c-systems-handlers-and-hooks).
-
-### Use `raw()` in hot loops
-
-`field.raw()` gives the typed array, base and stride. One array access per element, no method call ([Raw arrays](../reference/typescript/queries.md#raw-arrays)):
-
-```ts
-const x = block.write(Position).x.raw();
-
-for (let row = 0; row < block.count; ++row) {
-  x.array[x.base + row * x.stride] += 1;
-}
-```
-
-Take raw arrays inside the block and do not call anything that can allocate in WASM (spawn, add, emit) while you use them: if WASM memory grows, the old array is detached.
-
-### Handle events in batches
-
-Handlers already receive a whole batch per call. Do the loop inside the handler. Emitting thousands of events is fine; the queue is a byte buffer.
-
-### Measure in the browser
-
-- Use the Chromium profiler on the running game.
-- The boundary benchmark runs with `./spur wasm node engine/testing/dist/bench/boundary.js ...`; see [Run the benchmarks](contributor/run-benchmarks.md#3-run-a-wasm-boundary-benchmark) for the full command.
-
-### Test in debug, ship in release
-
-In release (`wasm-games-release`), asserts are off: a violation inside your **C++** code is not checked and is undefined behaviour. The TS client still validates everything that goes through it and throws `ContractError`. Run your tests in the debug preset ([Debug and release](../explanation/concepts/performance.md#debug-and-release)).
+- **Move per-entity work to C++** once the count grows, and register it by name: `engine.addNativeSystem(Phase.Update, "drift")`.
+- **Handle events in batches.** A handler gets the whole batch of a round in one call.
+- **Measure in the browser** with its profiler, on the running game.
 
 ## See also
 
-- [Web boundary](../explanation/concepts/web-boundary.md): why the crossing has a cost.
-- [Performance](../explanation/concepts/performance.md): the cost model behind these steps.
+- [Cost model](../explanation/cost-model.md): what each change and each crossing costs.
+- [Web boundary](../explanation/web-boundary.md): why the crossing has a cost.
+- [Queries in C++](../reference/cpp/queries.md) and [Queries in TypeScript](../reference/typescript/queries.md).
 - [Benchmark results](../reference/benchmarks/README.md): the measured numbers.
-- [Queries](../explanation/concepts/queries.md) and [Queries in C++](../reference/cpp/queries.md): `each`, `eachBlock` and `get`.

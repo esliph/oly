@@ -18,6 +18,7 @@ The plans record, phase by phase, how each part was implemented and the decision
 | [`specs/2026-11-17-publishing-design.md`](specs/2026-11-17-publishing-design.md) | publishing: releases, the `oly` launcher and the game tasks |
 | [`specs/2026-11-18-docs-audit.md`](specs/2026-11-18-docs-audit.md) | the audit of the documentation |
 | [`specs/2026-11-18-docs-reorganization-design.md`](specs/2026-11-18-docs-reorganization-design.md) | the reorganization of `docs/` by Diátaxis type |
+| [`specs/2026-12-04-docs-rewrite-design.md`](specs/2026-12-04-docs-rewrite-design.md) | the rewrite of `docs/` from scratch by Diátaxis, with the tutorial series |
 
 ## Plans
 

@@ -1,5 +1,9 @@
 # Modules and boundaries
 
+[Docs](../../README.md#explanation) · [Oly architecture](README.md)
+
+Code in `cmake/OlyModule.cmake`, `cmake/OlyPlugin.cmake`, `tools/check_boundaries.py` and the `CMakeLists.txt` of each module. The rules the lint applies, one by one: [Boundary rules](../../reference/contributor/boundary-rules.md). This page says what the modules are, how they depend on each other, and why the boundaries are enforced by the build and a lint instead of by hiding types.
+
 ## Dependency graph
 
 ```mermaid
@@ -11,71 +15,76 @@ graph BT
   capi --> app
   webHost_native["web_host (C++, web only)"] --> capi
   nativeHost["native_host (C++, native only, SDL3)"] --> app
-  plugins["plugins (oly_add_plugin)"] --> app
+  plugins["plugins (oly_add_engine_plugin, oly_add_plugin)"] --> app
   games["games (oly_add_game)"] --> capi
   games --> webHost_native
   games --> nativeHost
   games --> plugins
-  schema_typescript["schema_typescript (C++, native only)"] --> schema["schema (C++, native only)"]
-  webHost["@oly/web-host"] --> tscore
+  schema["schema (C++, built for the machine)"] --> core
+  schema_typescript["schema_typescript (C++, built for the machine)"] --> schema
+  webHost["@oly/web-host"] --> tscore["@oly/core"]
   testing["@oly/testing"] --> tscore
 ```
 
 | Module | CMake target | `DEPENDS` | Type |
 |---|---|---|---|
-| `core` | `oly::core` | — | library |
-| `ecs` | `oly::ecs` | `core` | library |
-| `input` | `oly::input` | `core` | library |
-| `app` | `oly::app` | `input ecs core` | library |
+| `core` | `oly::core` | none | `STATIC` |
+| `ecs` | `oly::ecs` | `core` | `STATIC` |
+| `input` | `oly::input` | `core` | `STATIC` |
+| `app` | `oly::app` | `input ecs core` | `STATIC` |
 | `capi` | `oly::capi` | `app input ecs core` | `OBJECT` |
 | `web_host` | `oly::web_host` | `capi` | `OBJECT`, built only with Emscripten |
-| `native_host` | `oly::native_host` | `app input ecs core` + SDL3 | library, built only with `OLY_BUILD_NATIVE_HOST` |
-| `schema` | `oly::schema` | — | `STATIC`, native builds only |
-| `schema_typescript` | `oly::schema_typescript` | `schema` | `OBJECT`, native builds only |
+| `native_host` | `oly::native_host` | `app input ecs core`, and SDL3 | `STATIC`, built only with `OLY_BUILD_NATIVE_HOST` |
+| `schema` | `oly::schema` | `core` | `STATIC`, not built with Emscripten |
+| `schema_typescript` | `oly::schema_typescript` | `schema` | `OBJECT`, not built with Emscripten |
 
-A **plugin** (`oly_add_engine_plugin` or `oly_add_plugin`, [plugins.md](plugins.md)) is a `STATIC` target `oly::<name>` (an `INTERFACE` target `<name>` for a public plugin with no source file) that links the modules of its `DEPENDS` and the plugins of its `PLUGINS`. A game links the plugins it turns on and their dependencies. Plugins depend on the core; nothing in `engine/` depends on a plugin under `plugins/`. The plugins today are `essentials2d` and `essentials3d` in `plugins/`, and two test plugins that belong to the engine, in `engine/testing/fixture/plugins/`:
+`schema` and `schema_typescript` make `oly-schema`, which runs at build time, so they are built for the machine that builds; a WASM build runs the `oly-schema` of the `schema-tool` preset ([schema-and-codegen.md](schema-and-codegen.md)).
 
-| Plugin | CMake target | `DEPENDS` | `PLUGINS` |
-|---|---|---|---|
-| `essentials2d` | `oly::essentials2d` | `ecs app core` | — |
-| `essentials3d` | `oly::essentials3d` | `ecs app core` | — |
-| `counting` (test) | `oly::counting` | `ecs app` | — |
-| `doubling` (test) | `oly::doubling` | `ecs app` | `counting` |
-
-`capi` and `web_host` are `OBJECT` because, in a static library, the linker would discard the unreferenced members and take the `EMSCRIPTEN_KEEPALIVE` functions with them.
+`capi`, `web_host` and `schema_typescript` are `OBJECT`. A static library would drop what nothing references: the `EMSCRIPTEN_KEEPALIVE` exports of `capi` and `web_host`, and the namespace-scope initializer with which the TypeScript emitter registers itself in `oly-schema`.
 
 `native_host` depends on `app`, never on `capi`: a C++ game and a C++ host use `oly::app::Engine` directly. It links SDL3 statically and `PUBLIC`, so a game's drawing code can include `<SDL3/SDL.h>`.
 
-The C API headers, `oly/capi/c_api.h` and `oly/capi/engine_api.h`, are valid C11 and C++20: `capi.foreign_client` is a `.c` file that includes only them.
+## Plugins in the graph
+
+A plugin is a `STATIC` target (an `INTERFACE` target for a public plugin with no source file) that links the modules of its `DEPENDS` and the plugins of its `PLUGINS` ([plugins.md](plugins.md)). A game links the plugins it turns on and their dependencies. Nothing in `engine/` depends on a plugin under `plugins/`; the engine's test plugins live in `engine/testing/fixture/plugins/` and are engine code.
+
+| Plugin | CMake target | `DEPENDS` | `PLUGINS` |
+|---|---|---|---|
+| `essentials2d` | `oly::essentials2d` | `ecs app core` | none |
+| `essentials3d` | `oly::essentials3d` | `ecs app core` | none |
+| `physics2d` | `oly::physics2d` | `ecs app` | `essentials2d` |
+| `camera2d` | `oly::camera2d` | `core ecs app input` | none |
+| `inspector` | `oly::inspector` | `core ecs app` | none; not built with Emscripten |
+| `inspector_imgui` | `oly::inspector_imgui` | `core ecs app input native_host` | `inspector`; built only with `OLY_BUILD_NATIVE_HOST` |
+| `counting` (test) | `oly::counting` | `ecs app` | none |
+| `doubling` (test) | `oly::doubling` | `ecs app` | `counting` |
+| `kinematics` (test) | `oly::kinematics` | `ecs app` | none |
+| `lights`, `bells` (test) | `oly::lights`, `oly::bells` | `ecs app input` | none |
+| `thruster` (test, public) | `thruster` | `ecs` | none |
 
 ## How the boundaries are enforced
 
-The boundaries do not hold by convention alone. Three mechanisms enforce them:
+The boundaries do not hold by convention. Three mechanisms enforce them:
 
-1. **The build.** `oly_add_module(NAME <m> DEPENDS <...>)` links only the declared modules. `ecs` does not link `capi`, so an include of `capi` inside the ECS does not compile. `oly_add_plugin` does the same with `DEPENDS` and `PLUGINS`.
-2. **The `oly.lint.boundaries` lint** (`tools/check_boundaries.py`, runs in ctest, with a self-test in `oly.lint.boundaries_selftest`). Its manifest lists modules, plugins and games with their dependencies. Dependencies are `PUBLIC` and transitive, so the build accepts an include of a module that is only a dependency of a dependency, and only the lint catches the undeclared direct include. The rules are in [Boundary rules](../../reference/contributor/boundary-rules.md).
-3. **The TS surface test** (`ts.core.unit`, `surface.test.ts`). It checks the public exports of `@oly/core` against the versioned list `engine/environments/web/clients/typescript/core/api/public-exports.txt`. Adding something to the public API is an explicit change in that file.
+1. **The build.** `oly_add_module(NAME <m> DEPENDS <...>)` links only the declared modules, and `oly_add_engine_plugin` and `oly_add_plugin` do the same with `DEPENDS` and `PLUGINS`. `ecs` does not link `capi`, so an include of `capi` inside the ECS does not compile.
+2. **The boundary lint**, `oly.lint.boundaries` (`tools/check_boundaries.py`, a `ctest` test, with its own test in `oly.lint.boundaries_selftest`). CMake writes a manifest of the modules, plugins and games with their `DEPENDS` (`oly_boundaries.json`), and the lint checks every include and import against it. Dependencies are `PUBLIC` and transitive, so the build accepts an include of a dependency of a dependency; only the lint catches an include that is not declared. It also keeps Emscripten inside the web environment, Dear ImGui inside plugins, and each environment out of the core and out of the other environment.
+3. **The TS surface test** (`ts.core.unit`, `surface.test.ts`). It checks the public exports of `@oly/core` against the versioned list `engine/environments/web/clients/typescript/core/api/public-exports.txt`, so adding to the public API is an explicit change of that file.
 
-Why `detail/` and a lint, and not pimpl: the hot-path templates (`Query<Ts...>::each`, `World::get<T>`, `World::spawn<Ts...>`) need to see `Table` and `Archetype` to inline. Hiding these types behind pimpl or a virtual interface would put indirection in the iteration loop. The compiler sees the details; the build rejects whoever uses them from outside.
+Why `detail/` and a lint, and not pimpl: the hot-path templates (`Query<Ts...>::each`, `World::get<T>`, `World::spawn<Ts...>`) must see `Table` and `Archetype` to inline. Hiding them behind pimpl or a virtual interface would put an indirection in the iteration loop. The compiler sees the details; the lint rejects a use of them from outside the module.
 
 ## Plugin boundaries
 
-The rules that keep publishing cheap later hold from day one:
+Three rules make a plugin publishable on its own, and they hold from the first plugin, so moving one out of this repository later costs nothing:
 
-- A plugin includes only public headers of the modules and plugins it declares (no `detail/` of another).
-- A plugin is its own CMake target, with no path relative to the repository root.
-- A plugin's `.oly` reaches `oly-schema` as an argument, never through a fixed path.
+- a plugin includes only public headers of the modules and plugins it declares, never a `detail/` of another;
+- a plugin is its own CMake target, with no path relative to the repository root;
+- a plugin's `.oly` reaches `oly-schema` as an argument, never through a fixed path.
 
-The `oly.lint.boundaries` lint checks plugins like modules, and adds rules of its own ([Boundary rules](../../reference/contributor/boundary-rules.md)):
+The lint checks plugins like modules and adds rules of its own: nothing in `engine/` includes a plugin of `plugins/`, `oly_add_engine_plugin` is only for `plugins/` and `engine/`, `oly_add_engine_test_game` is only for `engine/`, and no game name appears in `plugins/`, in a path or in a file.
 
-- nothing in `engine/` includes a plugin under `plugins/` (`engine cannot depend on plugin <p>`); the test plugins in `engine/testing/fixture/plugins/` are engine code;
-- a plugin includes only what it declares in `DEPENDS` or `PLUGINS`, and no `detail/` of another module or plugin;
-- game names never appear in `plugins/`, in file contents or paths;
-- `oly_add_engine_test_game` appears only under `engine/`.
+## Vocabulary
 
-## Vocabulary rules
-
-- Game concepts (enemy, coin, dash) never enter `engine/`. Game names only appear in `engine/testing/fixture/`, never in `plugins/`.
-- The same verb holds across the three surfaces (C++, C API, TS): `spawn`, `destroy`, `add`, `remove`, `has`, `get`, `query`, `eachBlock`. The full glossary is in [Glossary](../../reference/glossary.md).
-- The `oly` prefix appears only in the C API (`oly*`, `OlyWorld`, `OLY_API`) and in what is internal to `capi`. `extern "C"` symbols live in a single global namespace of the WASM module, together with libc and the game's exports; the prefix avoids collisions. The C++ (`oly::ecs::World`) and TS (`World`) APIs do not repeat `oly`.
-- The `ById` suffix marks the variant by `ComponentId` at run time: `addById`, `removeById`, `hasById`, `getById`, `tryGetById`, `queryById`.
+- Game concepts never enter `engine/`, and game names appear only in `engine/testing/fixture/`.
+- The same verb holds across the three surfaces (C++, C API, TS): `spawn`, `destroy`, `add`, `remove`, `has`, `get`, `query`, `eachBlock` ([Glossary](../../reference/glossary.md)).
+- The `oly` prefix appears only in the C API (`oly*`, `OlyWorld`, `OLY_API`) and in what is internal to `capi`. The `extern "C"` symbols share one global namespace in the WASM module with libc and the game's exports, and the prefix avoids collisions. The C++ (`oly::ecs::World`) and TS (`World`) APIs do not repeat it.
+- The `ById` suffix marks the variant that takes a `ComponentId` at run time: `addById`, `removeById`, `hasById`, `getById`, `tryGetById`, `queryById`.

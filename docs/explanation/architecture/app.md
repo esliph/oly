@@ -1,111 +1,95 @@
 # `app`: the `Engine`
 
-Code in `engine/runtime/app/`. Spec: `docs/superpowers/specs/2026-11-09-game-engine-design.md`.
+[Docs](../../README.md#explanation) · [Oly architecture](README.md)
 
-`oly::app::Engine` holds the fixed-step clock, the systems of each phase, the pause, the hidden tab, the event queues, the `Scheduler`, the states, an `ActionMap` ([input.md](input.md)), a `CommandBuffer` and the installed plugins ([plugins.md](plugins.md)). It does **not** own the `World`: it receives `World&` in the constructor.
+Code in `engine/runtime/app/`. Specs: `docs/superpowers/specs/2026-11-09-game-engine-design.md` (loop, events, schedule, states), `2026-11-26-phase1-declared-access-design.md` (systems, phases, order), `2026-11-27-phase2-reflection-plugins-design.md` (machines, save and restore) and `2026-12-03-phase3-jobs-determinism-design.md` (dispatch on threads). The order of a frame and every rule a game relies on are in [`reference/contract/`](../../reference/contract/loop.md); this page says how they are built.
 
-`EngineConfig`: `fixedHz = 60`, `maxStepsPerFrame = 5`, `maxEventRounds = 16`.
+`oly::app::Engine` holds the fixed-step clock, the phases and their systems, the pause, the hidden flag, the event queues, the `Scheduler`, the machines, an `ActionMap` ([input.md](input.md)), the phase's `CommandBuffer`, one command buffer and one event staging per system, the `core::JobPool` ([Jobs](jobs.md)), the reflection table and the installed plugins ([plugins.md](plugins.md)). It does **not** own the `World`: it receives `World&` in its constructor, so the ECS stays below and independent of the engine. `EngineConfig` sets the step rate, the step cap, the event round cap and the thread count ([Engine, loop and systems in C++](../../reference/cpp/engine-and-systems.md)).
 
 ## The loop
 
-The host calls `frame(nowSeconds)` once per frame and `setHidden(bool)` when the tab changes visibility. The core decides the rest.
+`frame(nowSeconds)` in `engine.cpp`:
 
 ```
-first frame call only:
-  close registration, build the schedule
-  the Rebuild phases, in constraint order (RebuildDerived), CommandBuffer applied at the end of each phase
-  start the root machines
-
 frame(now):
-  if the previous frame was interrupted by an exception → recover (see "Exception recovery")
-  if the tab is hidden → return
-  first frame (or first after hidden/recovery) → only record the time
+  if inFrame_ is still set → recoverFromInterruptedFrame()
+  first call only:
+    closeRegistration()        build the schedule, resolve every parameter, cut the segments
+    runRebuild()               the Rebuild phases, in order, each with its flush
+    startRootMachines()
+  hidden → return
+  first call after start, hidden or recovery → record the time, return
   accumulator += now − previous
-  while a step fits and steps < maxStepsPerFrame:
-    fixed step
-  excess beyond the limit → discarded (avoids the spiral of death)
-  render (once), with interpolation = accumulator / step
+  while a step fits (within StepTolerance) and steps < maxStepsPerFrame:
+    runFixedStep()
+  drop what is left beyond a step
+  interpolation = accumulator / step
+  the Frame phases, in order, each with its flush
 
-fixed step:
-  1. action capture                          (paused or not)
-  2. due scheduled tasks                     (only when not paused)
-  3. the FixedStep phases, in constraint order (updateBefore → update → physics → propagation → updateAfter; CommandBuffer applied at the end of each phase)
-  4. event dispatch, in rounds
-  5. pending state change                    (paused or not)
-  clock advances (only when not paused)
+runFixedStep():
+  pausedThisStep_ = the pause request at the start of the step
+  captureActions()
+  runDueSchedule()             only when not paused
+  the FixedStep phases, in order, each with its flush
+  dispatchEvents()             rounds, up to maxEventRounds
+  applyStateTransition()       parent machines first
+  ++steps_                     only when not paused, after dispatch, so handlers see the step's time()
 ```
 
-- `time()` = completed unpaused steps × `fixedDeltaTime`. Inside a step, it is the start of the step; outside `frame` and in the `render` phase, it is the start of the next step. There is no accumulated `double` sum.
-- The rebuild phase makes derived state, such as an index or a cache a system can compute from the true state. It runs once, in the first `frame` call, whether or not the `Engine` is hidden, after the registration closes and before the root machines start, so a new game and a restored one build the same state with the same systems. It follows the rules of every phase: declared access, the conflict check and a total order. `whilePaused` is refused there as in the frame.
-- The phases are types a plugin adds with `addPhase<P>(FixedStep{})`, `Frame{}` or `Rebuild{}`; `physics2d` declares `Physics` and `essentials2d` and `essentials3d` declare `Propagation`. The order of phases and of the systems inside a phase comes from constraints and names ([Phases, sets and order](#phases-sets-and-order)).
+- `time()` is `steps_ × fixedDeltaTime`: no accumulated floating-point sum. `StepTolerance` (1e-9 of a step) keeps the accumulator's rounding from losing or duplicating a step.
+- The rebuild phases run in the first `frame` call whether or not the `Engine` is hidden, after registration closes and before the root machines start. A new game and a restored one reach them the same way.
+- The pause is a resource (`PauseRequest`) a system writes; `runFixedStep` reads it once at the start, so a pause requested during a step applies from the next one. `setHidden(true)` releases every action; `setHidden` in either direction restarts the clock, so the hidden time is discarded.
 
-## Systems and contexts
+## Systems
 
-A system is a function whose parameters declare what it reads and writes. A compile-time adapter (`oly/app/detail/system_adapter.hpp`) turns the function pointer into a `SystemDescriptor`: the declared access, the resolution of each parameter once, and one trampoline of a fixed signature. That way `app` does not know about TS: `capi` registers a TS system through a descriptor of its own ([capi.md](capi.md)).
+A system is a free function whose parameters declare its access. A compile-time adapter (`detail/system_adapter.hpp`) turns the function pointer into a `SystemDescriptor`: the declared `Access` (component and resource reads and writes, `exclusive`, `allocates`), a resolve step per parameter, and one trampoline of a fixed signature. `app` therefore knows nothing about TypeScript: `capi` registers a script system through a descriptor of its own, which is exclusive ([capi.md](capi.md)).
 
-Registration: `addSystem<&f>(phase, name)` or, by name, the `OLY_SYSTEM(name);` macro after the function, which TS adds with `addNativeSystem`. C++ and TS systems mix in the same phase, and a TS system is an exclusive system.
+Registration is `addSystem<&f>(phase, name)` or, by name, the `OLY_SYSTEM(name);` macro after the function, which the C API and the TS client add with `addNativeSystem`. Systems in C++ and in TS mix in one phase.
 
-### Phases, sets and order
+Parameters resolve once, when registration closes, into the system's slots: the cached `Query`, the resource pointer, the `Lookup` table. A `Res<T>` resolves first against the `Engine`'s controls (`StateRequest<M>` per machine, `PauseRequest`, `input::ActionMap`, `Scheduler`), then against the `World`'s resources, so two `Engine`s on one `World` each have their own controls. A missing resource or an undeclared event becomes an error string at that point.
 
-Plugins install before the game registers its systems, so registration order cannot be what orders them. The order comes from constraints and names only.
+Handlers, tasks and hooks are not systems. They take a context (`HandlerContext`, `TaskContext`, `StateContext`, all derived from `DirectContext`, itself from `EngineContext`), run outside any phase in registration order, and change the `World` directly.
 
-- A phase is a type (`oly/app/phase.hpp`) with a schedule, `FixedStep` or `Frame`. Phases and sets share one key space, `scheduleKey<T>()`. `before<Q>()` and `after<Q>()` on a phase, a set, a function or a system name add constraints.
-- Registration closes on the first `frame` call. `detail::buildSchedule` (`oly/app/detail/schedule_graph.hpp`) is a pure pass over the registered phases, sets and systems: it orders the phases, orders each phase topologically with ties broken by name, and collects the errors (a cycle, two systems that conflict with no order between them) as strings. The `Engine` raises them with one `OLY_ASSERT`, then resolves every parameter once.
-- The phase applies its `CommandBuffer` once, after its last system. `setWhilePaused` and `inStates` apply to a system like any other.
-- A script system takes `ecs::World&`: it is exclusive, and runs alone.
+## The schedule graph
 
-Contexts and parameters:
+Phases and sets are marker types with a dense key (`scheduleKey<T>()`), in one key space. `before<Q>()` and `after<Q>()` on a phase, a set, a function or a system name record constraints.
 
-```
-EngineContext      time, pause, query/get/has/isAlive, emit, actions, schedule, state, requestState
-└── DirectContext  direct changes to the World, direct scopeTo
-    ├── HandlerContext  + event batch
-    ├── TaskContext     + handle, lastRun, payload<P>()
-    └── StateContext    + fromState, toState
-```
+Registration closes on the first `frame` call. `detail::buildSchedule` (`detail/schedule_graph.hpp`) is a pure pass over the registered phases, sets and systems: it orders the phases of each schedule (`FixedStep`, `Frame`, `Rebuild`), expands sets into the systems they hold in each phase, orders each phase topologically with ties broken by the system's name, and compares the access of every pair with no path between them. It returns a `SchedulePlan` (the dispatch order and, per slot, its predecessors in the graph) and the list of errors as strings: a cycle, two phases with no order, a constraint naming nothing, a conflict. The `Engine` raises them with one `OLY_ASSERT`, so every problem shows in one run.
 
-A system receives no context: it declares `Query`, `Lookup`, `Res`, `Commands`, `Events`, `Tasks`, `StepInfo` and `SystemInfo`. The engine controls it needs are resources the `Engine` owns: `StateRequest`, `PauseRequest`, `input::ActionMap` and `Scheduler`. A resource id resolves against those first, then against the `World`.
+The order never reads registration or install order. The name, not the function, breaks ties, so GCC and Clang, which spell function names differently, give the same order.
 
-Systems do not make direct structural changes, because they may be inside an iteration: they record them through `Commands`. Handlers, tasks and hooks run outside iteration, so they change the `World` directly.
+## Dispatch of a phase
 
-### Dispatch of a phase
+`runSystems(phase)` walks the phase's segments, cut when registration closes: each system that `runsAlone` (it declares `allocates` through `Commands` or `Tasks`, or is `exclusive`) is a segment of its own, and the systems between two of them form one segment. A segment of several systems runs as one fork–join job on the pool; a lone system runs on the calling thread. After the last segment, `appendPhaseOutput` appends each system's command buffer and event staging to the phase's in dispatch order, and the phase flushes once. The frame schedule never uses the pool. The details, and why the result does not depend on the thread count, are in [Jobs](jobs.md).
 
-The Engine cuts the dispatch order of a phase into *segments* when registration closes: each system that declares `Commands`, `Tasks` or `ecs::World&` is a segment of its own and *runs alone*, and the systems between two of them are one segment. A segment of several systems runs as one fork–join job on the `core::JobPool` the `Engine` owns (`EngineConfig::threadCount`, 1 by default: no thread, no job). The job is a ready queue fed by the phase's constraint graph (`SchedulePlan::predecessorSlots`): a system is ready when every system with a constraint edge to it in the segment has finished, and a thread takes the ready system with the smallest dispatch index. With one thread that rule reproduces the dispatch order, because the dispatch order is a topological order of the same graph.
-
-Each system has its own `CommandBuffer` and its own staging of events (`detail::EventStaging`). After the last segment, the `Engine` appends every buffer and staging to the phase's, in dispatch order, and flushes once. Because only a system that runs alone allocates entity ids and task handles, they come out in dispatch order too, and no result depends on the thread count. The `Render` phase never leaves the calling thread. The pool's workers sleep between phases.
-
-## Pause and hidden tab
-
-- `pause()`/`resume()` take effect from the next fixed step.
-- Paused: the clock and the schedule freeze; only systems marked `whilePaused` run. Capture, event dispatch, state change and `render` continue.
-- Hidden tab: no step runs, `releaseAll()` is called and the accumulated time is discarded on return. The hidden tab is independent of the game's pause.
+With timing on (`setTimingEnabled(true)`), each system run records its thread, start and end, and the blocks of its parallel queries; each phase records its flush time.
 
 ## Events
 
-- `declareEvent<T>(name)` gives the `EventTypeId` in declaration order, which is the dispatch order. `T` is trivially copyable.
-- Each type has two byte queues: `pending` (receives `emit`, at any time) and `dispatching` (the round's batch).
-- **Round**: swaps the queues of every type with pending events and calls each handler of the type once with the whole batch, type by type. What handlers emit goes to the next round of the same step. The batch a handler reads never changes or moves while it runs.
-- Rounds continue until the queues are empty or `maxEventRounds` is exceeded (`OLY_ASSERT`; without asserts, it discards everything and the step continues).
-- The engine does not deduplicate events or destroy anything on its own. The game registers the destroying handler last and checks `isAlive`.
-- An event with no handler disappears at the end of the step. An event emitted in `render` or outside `frame` is dispatched in the next step.
+- `declareEvent<T>(name)` gives the `EventTypeId` in declaration order, which is the dispatch order; `declareSchema` declares the schema's events in schema order. `T` is trivially copyable.
+- Each type has two byte queues in `detail::EventQueues`: `pending` (receives `emit`) and `dispatching` (the round's batch). A round swaps the queues of every type with pending events and calls each handler of the type once with the whole batch, type by type. What handlers emit lands in `pending` for the next round.
+- A system emits into its own `detail::EventStaging`, appended to the queues in dispatch order after the phase; a block of a parallel query has its own staging too.
+- Past `maxEventRounds`, `OLY_ASSERT` names the pending types; without asserts the queues are cleared and the step continues.
 
 ## Schedule
 
-- `Scheduler::after/every/cancel/isPending`, on the game clock. Due time = `time()` + delay.
-- The queue (`detail::TaskQueue`) is a min-heap by (due time, sequence) over slots with generation and lazy cancellation. It does not know the `Engine`.
-- Due tasks run in step 2, only when not paused. A task created during step 2 only runs from the next step on, so `after(0)` inside a task does not become a loop.
-- `every` does not drift and fires at most once per step.
-- The payload is copied (trivially copyable, up to 32 B, alignment up to 8). `payload<P>()` checks the type.
-- The optional discard runs exactly once when the task leaves the queue without its last run (cancellation, state change, destruction of the `Engine`). It never runs after the last firing of an `after` (`lastRun()`): a JS exception unwinds the WASM without running what comes after, and the TS closure would stay stuck.
+- `Scheduler::after`, `every`, `cancel`, `isPending` and `scopeTo`, on the game clock. The queue (`detail::TaskQueue`) is a min-heap by (due time, sequence) over slots with a generation and lazy cancellation. It does not know the `Engine`.
+- A task is rescheduled (`every`) or removed (`after`) before its function runs, so an exception leaves the queue consistent and an `every` can cancel itself. A task created while due tasks run waits for the next step.
+- The payload is copied (trivially copyable, up to 32 B, alignment up to 8), and `payload<P>()` checks the type. The discard runs exactly once when a task leaves the queue without its last run; it never runs after the last firing of an `after`, because a JS exception would unwind the WASM past it and leave the TS closure stuck.
 
-## States
+## Machines and scope
 
-- State machines, a tree and no stack. A machine has at most 32 states, so the restriction on a machine is a `uint32_t` mask; `Engine` keeps one entry per `MachineId` (declared flag, current and requested index, parent binding, hooks, children per state) and, once registration closes at the first `frame`, the machines in tree order. A machine is `NoStateIndex` until it starts: a root machine on the first `frame`, a sub-machine when its parent enters a state it is bound under.
-- `requestState` is valid at any time; the last request before step 5 wins. There is no special initial state: the game requests the first state before running.
-- **Change (step 5)**: `onExit` of the leaving state → scope cleanup → new state → `onEnter` of the entering one → new event dispatch, which counts toward the step's round limit. A request made in a hook takes effect in the next step.
-- **`inState`**: systems and handlers can be restricted by mask, in every phase. With no active state, anything with a restriction does not run.
-- **Scope**: a spawn and a task are born unscoped. `scopeTo` adds the machine's scope tag (the `componentId` of the machine's type, which the registry recorded) to an entity, deferred in `Commands` and direct in `DirectContext`, and stores the `MachineId` in the slot of a task. When a machine changes state or stops, right after its `onExit` hooks, the `Engine` destroys the entities with its tag (through a `QueryById` created once per machine) and cancels the tasks scoped to it, again for the ones a discard schedules. That way "play again" starts clean with no cleanup code in the game. What `onExit` scopes is cleaned up in the same change; what `onEnter` scopes stays until the next change of that machine.
-- Accepted cost of tag-based scope: twin archetypes (with and without the tag) when the game scopes some entities of a combination and not others.
+- One entry per `MachineId`: declared flag, current and requested index, the parent binding, hooks, and the children per state. Once registration closes, the machines are kept in tree order. A machine has at most 32 states, so a restriction on it is a `StateMask` (`uint32_t`). A machine is `NoStateIndex` until it starts.
+- `applyStateTransition` applies the step's requests parent first and discards a request to a machine that stops in the same step. A change runs the `onExit` hooks (children stop first, deepest first), the scope clean-up, the new state, the `onEnter` hooks, then starts the children. When at least one machine changed, one more dispatch runs, and its rounds count toward the step's limit.
+- **Scope**: each machine has a scope tag, generated with the machine in the schema. `scopeTo` adds the tag to an entity (deferred in `Commands`, direct in a `DirectContext`) or stores the `MachineId` in a task's slot. When the machine changes state or stops, right after its `onExit` hooks, the `Engine` destroys the entities with its tag through a `QueryById` created once per machine, and cancels the tasks scoped to it, again for the ones a discard schedules.
+- Accepted cost of tag-based scope: twin archetypes when a game scopes some entities of a combination and not others.
+
+## Save and restore
+
+- `save()` (`save.cpp`) writes the format of `detail/save_format.hpp`: a header, the description of every saved type from the reflection table, the entity allocator, the `app::Clock`, each active machine's state as a pair of stable ids, the `.oly` resources, then the archetypes of `World::image()` with one block per column. A type with padding is copied field by field into zeroed memory. `save` asserts between frames, with no pending event, task or state request.
+- `restore(bytes)` (`restore.cpp`) needs an `Engine` before its first `frame` and a `World` that never held an entity. It runs in named steps, each returning a refusal or nothing: read the save (`SaveReader`), plan each type against this build's reflection (equal layout, field by field by name, or refused), map the saved machines, prepare the resources, build the merged image, then write: `World::restore`, the resources, the clock and the machines. Every refusal comes before the first write, and the `LoadReport` lists what was dropped, zeroed or started.
+- No observer and no hook runs; restore releases every action. Derived state is rebuilt by the rebuild phases on the first `frame`.
+- `setUpGame` declares the reflection table (`declareReflection`); save and restore assert without it.
 
 ## Plugins and `setUpGame`
 
@@ -114,14 +98,8 @@ The `Engine` owns the plugin instances ([plugins.md](plugins.md)):
 - `installPlugin<P>()` constructs `P`, keeps it and runs its `install` once; `plugin<P>()` returns it. Both assert with the type name: installing twice or after the first `frame` call, or reading a plugin that is not installed.
 - `~Engine()` first discards the pending tasks, so a discard that reaches a plugin through its payload runs while the plugin lives, then destroys the plugins in reverse install order, while the `World` and the registrations still exist. A plugin's destructor removes the observers it registered, because the `World` outlives the `Engine`.
 
-`oly::app::setUpGame(Engine&)` (`oly/app/game.hpp`) is the game's entry point, called once per `Engine` before the first `frame`: by `olyEngineCreate` ([capi.md](capi.md)) and, on native, by `runGame` (a `main` that drives the loop itself calls it: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md)). The build generates it in `game_setup.generated.cpp`: it calls `declareSchema` (`oly/app/schema.hpp`, generated by `oly-schema`), then installs the game's plugins in dependency order.
+`oly::app::setUpGame(Engine&)` (`oly/app/game.hpp`) is the game's entry point, called once per `Engine` before the first `frame`: by `olyEngineCreate` ([capi.md](capi.md)) and, on native, by `runGame`. The build generates it in `game_setup.generated.cpp`: it calls `declareSchema` (generated by `oly-schema`), then installs the game's plugins in dependency order.
 
-## Exception recovery
+## Recovery from an exception
 
-A TS system that throws unwinds the WASM without running destructors. The next `frame` sees `inFrame_` still set and recovers:
-
-- discards the pending commands, the event queues and the state request;
-- returns to the heap the tasks created during the interrupted step 2;
-- resets the frame clock (the next `frame` only records the time).
-
-What the earlier phases already applied stays. Scheduled tasks survive. An exception in an `onExit` leaves the state and the scope as they were; in an `onEnter`, the state is already the new one.
+An exception from a system, a handler or a task leaves `frame` with `inFrame_` still set; on the web, a JS exception in a TS system unwinds the WASM without running destructors. The next `frame` calls `recoverFromInterruptedFrame`: it empties the phase's and every system's command buffer and event staging and each system's parallel scratch, clears the event queues and the state requests, returns to the heap the tasks of an interrupted run (`recoverFromInterruptedRun`), unlocks the action declarations and restarts the clock. What earlier phases applied stays, and scheduled tasks survive.

@@ -1,151 +1,140 @@
 # Plugins
 
-Code in `engine/runtime/app/include/oly/app/{plugin,game}.hpp`, `cmake/OlyPlugin.cmake`, `cmake/OlyGame.cmake` and `engine/schema/codegen/src/merge.cpp`. Spec: `docs/superpowers/specs/2026-11-16-plugins-design.md`. The rules a game relies on are in the [concept page](../concepts/plugins.md). How a game turns a plugin on: [Use a plugin](../../how-to/use-a-plugin.md). How to write one: [Write a plugin](../../how-to/write-a-plugin.md). The CMake calls: [CMake](../../reference/cmake.md).
+[Docs](../../README.md#explanation) · [Oly architecture](README.md)
 
-A **plugin** is a unit of engine-level functionality, compiled together with the core, that a game turns on in its build. It brings its own data (an optional `.oly`), its systems, handlers, hooks and observers, and its own state. A game uses a plugin through data: it adds and removes the plugin's components.
+Code in `engine/runtime/app/include/oly/app/{plugin,game}.hpp`, `cmake/OlyPlugin.cmake`, `cmake/OlyGame.cmake`, `engine/schema/codegen/src/merge.cpp` and `plugins/`. Spec: `docs/superpowers/specs/2026-11-16-plugins-design.md`. Why plugins exist and who owns what: [Plugins](../plugins.md). What each engine plugin offers: [Plugins](../../reference/plugins/README.md). The CMake calls: [CMake](../../reference/cmake.md).
 
-Plugins depend on the core; the core never depends on a plugin. The core stays complete without them.
-
-The mechanism serves two kinds of plugin: `essentials2d` and `essentials3d`, under `plugins/` ([essentials](#essentials)), and the engine's test plugins `counting` and `doubling` ([Test plugins](#test-plugins)).
+A plugin is engine-level functionality compiled with the core: an optional `.oly`, systems, handlers, hooks and observers, and the resources they keep. The core never depends on a plugin. This page says how the mechanism is built and how each plugin of `plugins/` works inside.
 
 ## Parts
 
-A plugin has up to three parts. Only the C++ part is required.
+A plugin has up to three parts. Only the C++ part is built today.
 
-| Part | Contents | Exists today |
+| Part | Contents | Built |
 |---|---|---|
 | C++ | data (`.oly`), systems, handlers, hooks, observers, public C++ functions | yes |
-| C API | functions exported to clients | no: shape only |
+| C API | functions exported to clients, per batch or per system | no: shape only |
 | TS package `@oly/<plugin>` | wrappers of the C API part and pure-TS helpers | no: shape only |
 
-The C API and TS parts get build support with the first plugin that needs them. Their shape is fixed now, by rule 2 of the architecture ([Architecture overview](README.md#overview)):
+The C API and TS parts get build support with the first plugin that needs them. The reason for their shape is in [Web boundary](../web-boundary.md).
 
-- A C++ game calls a plugin's public C++ functions directly, and the compiler inlines them.
-- A client call crosses the WASM boundary at ~40–50 ns ([Benchmark results](../../reference/benchmarks/README.md#boundary-costs)), while a helper such as `lerp` costs ~1 ns. So **a plugin's C API part exposes only functions that work per batch or per system** (`raycastBatch`), never per entity.
-- Pure helpers (math) are rewritten in the plugin's TS package, not called through the boundary.
+## Install
 
-## Install and ownership
+- `oly::app::Plugin` (`oly/app/plugin.hpp`) is a base class with a virtual destructor and `virtual void install(Engine&) = 0`. `installPlugin<P>()` checks with `static_assert` that `P` derives from it and is default constructible, so the `Engine` can build it with no arguments.
+- Each plugin type gets a dense per-process key (`pluginKey<P>()`), the same pattern as `eventKey<T>()`. `plugin<P>()` walks the installed list; it is a cold path.
+- `install` registers the plugin's systems, handlers, hooks and observers, and inserts its resources. A plugin installed earlier is reachable from `install` through `plugin<Q>()`, which is one reason the install order follows dependencies.
+- No game code installs a plugin: the generated `setUpGame` does ([The build](#the-build)). A plugin with no `plugin.hpp` has no install: `setUpGame` neither includes nor installs it, and the plugin only declares types.
+- The `Engine`'s destructor discards the pending tasks, then destroys the plugins in reverse install order ([app.md](app.md#plugins-and-setupgame)). A plugin's destructor removes the observers its `install` registered (`World::removeObserver`), because the `World` outlives the `Engine` (`OlyEngine` and a native `main` declare it first).
 
-| Name | What it does |
-|---|---|
-| `oly::app::Plugin` (`oly/app/plugin.hpp`) | base class: a virtual destructor and `virtual void install(Engine&) = 0` |
-| `Engine::installPlugin<P>()` | constructs `P`, keeps it, runs its `install` once and returns it |
-| `Engine::plugin<P>()` | returns the installed `P`, so a game can configure it before the first `frame` |
-| `Engine::~Engine()` | discards the pending tasks (their discard may reach a plugin through the payload), then destroys the plugins in reverse install order |
+## Engine plugins and public plugins
 
-The rules of lifetime are in the [concept page](../concepts/plugins.md#lifetime-and-ownership). The reasons behind them:
+- An **engine plugin** (`oly_add_engine_plugin`) lives in `plugins/` or `engine/testing/fixture/plugins/`. Its C++ namespace is `oly::<name>`, its target `oly_<name>` with the alias `oly::<name>`, and it must have `src/*.cpp` defining `oly::<name>::Plugin`.
+- A **public plugin** (`oly_add_plugin`) is a game's own or a third party's, in the namespace `<name>`. With no `src/*.cpp` it is an `INTERFACE` library: a schema and headers, nothing to install.
+- A plugin's name matches `[a-z][a-z0-9_]*` and is not `game`, `app` or `oly`. The schema's qualified names never carry `oly::`, so a plugin's stable ids do not depend on its kind.
 
-- `P` derives from `Plugin` and is default constructible (`static_assert`), so `installPlugin` can build it with no arguments.
-- `install` registers the plugin's systems, handlers, hooks and observers. A plugin installed earlier is reachable from `install` through `plugin<Q>()`, which is why the install order follows the dependencies.
-- **The `Engine` owns the plugin instances.** A plugin's state lives in resources of the `World` (`insertResource`), which its systems declare as `Res<T>`; the instance holds nothing a system reads.
-- Each plugin type gets a dense per-process key (`pluginKey<P>()`), the same pattern as `eventKey<T>()`. The lookup walks the installed list; it is a cold path.
-- **Destructor contract.** Systems, handlers and hooks die with the `Engine`. Observers belong to the `World` ([ecs.md](ecs.md)), and the `World` outlives the `Engine` (`OlyEngine` and a native `main` declare it first). So a plugin's destructor removes the observers its `install` registered (`World::removeObserver`); otherwise the `World` would call into a destroyed plugin.
+## Phases
 
-No game code installs a plugin: the generated `setUpGame` does it, in dependency order ([The build](#the-build)). A plugin with no `plugin.hpp` has no install, and `setUpGame` skips it: it only declares types.
+Plugins install before the game registers its systems, so the engine never orders systems by registration or install order; a plugin that must run after the game's `Update` declares a phase after it ([Plugins](../plugins.md#order-never-depends-on-install-order)).
 
-There are two kinds. An *engine plugin* (`oly_add_engine_plugin`) lives in `plugins/` or `engine/`, in the namespace `oly::<name>`. A *public plugin* (`oly_add_plugin`) is any other: a game's own or a third party's, in the namespace `<name>`. Both have their own namespace, so two plugins may declare a `Body` and a game may name its own plugin as it likes.
+- `addPhase<P>(FixedStep{})` declares a phase, and `.after<Update>()` / `.before<UpdateAfter>()` place it. `phase<P>()` adds constraints to a phase another plugin declares, even before that plugin declares it.
+- The phases the engine plugins declare:
 
-## Phases and order
+| Plugin | Phase | Schedule | Placed |
+|---|---|---|---|
+| `essentials2d`, `essentials3d` | `Propagation` | fixed step | after `Update`, before `UpdateAfter` |
+| `physics2d` | `Physics` | fixed step | after `Update`, before `essentials2d::Propagation` |
+| `inspector_imgui` | `Overlay` | frame | after `Render`; only with a `native_host::Surface` in the `World` |
 
-Plugins install before the game registers its systems, so registration order cannot order them, and the order of two systems never depends on which plugin installed first. A plugin that must see the game's changes of `Update` declares a phase after it, instead of asking for a place at the end of `Update`.
+- The C API and the TS client order script systems with `olyEngineOrderSystems`; a script system is exclusive ([capi.md](capi.md)).
 
-- `addPhase<P>(FixedStep{})` declares a phase and `.after<Update>()` / `.before<UpdateAfter>()` place it; `phase<P>()` adds constraints to a phase another plugin declares, even before it declares it. The phase applies its `CommandBuffer` once, after its last system.
-- `essentials2d` and `essentials3d` declare `Propagation` (after `Update`, before `UpdateAfter`), and `physics2d` declares `Physics` (after `Update`, before `essentials2d::Propagation`). `inspector_imgui` declares `Overlay` in the frame, after `Render`, and only when the `World` holds a `native_host::Surface`.
-- Inside a phase, the order comes from `before` / `after` constraints and then from the system name. Two systems that touch one component or resource, one of them writing, and have no constraint between them are refused when registration closes.
-- The C API and the TS client order scripts with `olyEngineOrderSystems`; a script system is exclusive.
+## The schema of a plugin
 
-Details of the loop: [app.md](app.md).
+`oly-schema` takes each plugin's `.oly` with `--engine-plugin <name>=<file>` or `--plugin <name>=<file>`, in install order, and merges them between `app.oly` and the game's file ([schema-and-codegen.md](schema-and-codegen.md#the-merge)).
 
-## Schema merge
-
-`oly-schema` takes the plugins' `.oly` files with `--plugin <name>=<file.oly>`, one per plugin with a schema, in install order, plus the game's `.oly` ([schema-and-codegen.md](schema-and-codegen.md)).
-
-- **Order.** The merged schema holds the plugins' declarations in install order, then the game's. That order gives the `ComponentId` order and the event dispatch order.
-- **Flat names.** There are no namespaces. A name repeated across the merged files is an error that names both locations: `<later file>:<line>:<column>: repeated name "X"; first declared at <earlier file>:<line>:<column>`.
-- **A plugin `.oly` declares components, tags, events and actions.** A state in a plugin file is an error (`a plugin declares only components, tags, events and actions; state "x" is not allowed`). An action is a handle in the plugin's namespace, resolved by its qualified name when the program starts, so the plugin's header does not depend on any game's install order; every `Engine` declares the actions of the plugins it installs. A state is still a `constexpr` position in the game's header until plugins declare machines. The cpp-plugin emitter checks this too, so the plugin's own build fails first.
-- **A file sees the namespaces it depends on.** A plugin's file may name the structs and enums of the plugins in its `PLUGINS`, directly or transitively (`slots: [counting::Tally; 2]`); the game's file may name those of every plugin the game turns on. Any other reference is an `oly-schema` error naming the field and the namespace. `--uses <plugin>=<dependencies>` carries this to the tool.
-- **One namespace per file.** Each plugin's declarations are in the namespace of its name, with a stable id of their own, so a TS client that imports fewer plugins than the module holds still loads, and `SchemaMismatchError` names a declaration the module lacks. Without `--plugin`, the output has only the game's namespace.
-- **C++ types are defined once (ODR).** The `cpp-plugin` emitter writes the plugin's own header, `oly/<name>/schema.generated.hpp`, with its types only: no declaration and no registry. The game's header includes each plugin header in install order and defines only the game's own types (`Type::origin` is empty). The declaration (`declareSchema`), the registry and the TS output cover the whole merged set.
+- **One namespace per file.** A plugin's declarations live in the namespace of its name, so two plugins and a game may each declare a `Body` or a `Position`. The corpus case `ok_same_name_in_plugin_and_game` checks it, and the fixture game `namespaces_fixture_game` turns on two plugins that each declare a `Body`.
+- **What a plugin file declares.** The same kinds as a game's file: components, tags, events, actions, machines, resources, structs and enums. An action or a machine of a plugin is a handle that resolves its qualified name when the program starts, so the plugin's header, generated once, works in any game whatever the install order.
+- **What a file may name.** A plugin's file may name the namespaces of the plugins in its `PLUGINS`, directly or transitively (`tallies: [counting::Tally; 2]`); the game's file may name those of every plugin the game turns on. CMake passes the closure with `--uses <name>=<dependencies>`. Any other reference is an `oly-schema` error naming the field and the namespace.
+- **One definition per C++ type.** The `cpp-plugin` emitter writes the plugin's own header, `oly/<name>/schema.generated.hpp` for an engine plugin, with its types only. The game's header includes each plugin's header in install order.
+- A TS client that imports fewer plugins than the module holds still loads, because each declaration has its own stable id; `SchemaMismatchError` names a declaration the module lacks.
 
 ## The build
 
-What the CMake calls take and do is in [CMake](../../reference/cmake.md). This section keeps the reasons.
-
-- **Install order is a depth-first walk.** `oly_plugin_order` puts each plugin after its dependencies and keeps the order of the list among independent plugins. A game that lists only `doubling` gets `counting` too, first. The walk is deterministic, so the install order, the `ComponentId` order and the schema hash are the same on every build.
-- **`DIMENSION` is not a plugin name in the list.** `oly_add_game` maps `2d` to `essentials2d` and `3d` to `essentials3d` with `oly_dimension_plugin` and puts the result first. Listing the plugin in `PLUGINS` is an error, so a game cannot name the dimension twice.
-- **`setUpGame` is the game's entry point.** It declares the schema, then installs the plugins. `olyEngineCreate` calls it ([capi.md](capi.md)); on native, `runGame` calls it right after creating the `Engine` (a `main` that drives the loop itself calls it: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md)). A TS game writes nothing.
-- **CMake writes `game_setup.generated.cpp`, not `oly-schema`.** The plugins' C++ types are a build fact, not schema data.
-- **`game_setup.generated.cpp` is the stamp of the plugin list.** Both schema commands depend on it. Make does not rerun a custom command whose command line changed, so a new `PLUGINS` list would leave the schemas stale. `file(GENERATE)` rewrites the file only when the plugin list changes, so it works as the stamp.
-- **One merged schema in two languages.** With `TYPESCRIPT`, the game's target writes the merged schema as TS. The plugin list lives only in CMake, and the C++ registry and the TS file always hash the same merged schema.
-- **Test games use another function.** `oly_add_engine_test_game` shares the body of `oly_add_game`. It is only for `engine/`, and its games turn on only the test plugins of `engine/testing/fixture/plugins/`, because `engine/` never depends on `plugins/`. `DIMENSION` and the `essentials` plugins belong to `oly_add_game` alone.
+- **Install order is a depth-first walk.** `oly_plugin_order` puts each plugin after its dependencies, once, and keeps the order of the list among independent plugins. A game that lists only `doubling` gets `counting` first. A cycle stops CMake with `plugin cycle: <a> -> <b> -> <a>`, and a name never declared with `unknown plugin <name>`. The walk is deterministic, so the install order, and with it the event dispatch order, is the same on every build.
+- **`DIMENSION` is not in the list.** `oly_add_game` maps `2d` to `essentials2d` and `3d` to `essentials3d` with `oly_dimension_plugin` and puts it first. Listing that plugin in `PLUGINS` stops CMake (`<target>: essentials2d comes from DIMENSION; do not list it in PLUGINS`), so a game cannot name its dimension twice.
+- **CMake writes `setUpGame`, not `oly-schema`.** `game_setup.generated.cpp` calls `declareSchema`, then `installPlugin` for each plugin with an install, in install order. Which C++ class a plugin installs is a build fact, not schema data.
+- **`game_setup.generated.cpp` is the stamp of the plugin list.** Both schema commands depend on it. Make does not rerun a custom command whose command line changed, so a new `PLUGINS` list would leave the schemas stale; `file(GENERATE)` rewrites the file only when the list changes, so it works as the stamp.
+- **One plugin list for both languages.** The game's target writes the C++ schema and, with `TYPESCRIPT`, the TS schema from the same merged schema, because the plugin list lives only in CMake.
+- **Engine test games use another function.** `oly_add_engine_test_game` shares the body of `oly_add_game`. It is only for `engine/`, and its games turn on only the plugins of `engine/testing/fixture/plugins/`, because `engine/` never depends on `plugins/`. `DIMENSION` and the essentials belong to `oly_add_game` alone.
 
 ## essentials
 
-`plugins/essentials2d/` and `plugins/essentials3d/` give a game, by its `DIMENSION`, `Position`, `Rotation`, `Scale`, `Parent` and `WorldTransform`, a parent-child hierarchy with cascade destroy, and the derivation of `WorldTransform` ([the user view](../concepts/transforms.md)). Each is a plugin with its own `.oly` and a C++ part (`oly::essentials2d::Plugin`, `oly::essentials3d::Plugin`). `essentials2d` has no quaternion code; the 3D one keeps `multiply` and `rotate` in `include/oly/essentials3d/detail/quaternion.hpp`. The engine's test games get no `essentials`, and `fixture.oly` keeps its own `Position`.
+`plugins/essentials2d/` and `plugins/essentials3d/` give a game, by its `DIMENSION`, `Position`, `Rotation`, `Scale`, `Parent`, `WorldTransform` and the tag `HasChildren`, a parent-child hierarchy with cascade destroy, and the derivation of `WorldTransform`. Why the world transform is derived and what that costs a game: [Transforms](../transforms.md). The 2D plugin has no quaternion code; the 3D one keeps `multiply` and `rotate` in `include/oly/essentials3d/detail/quaternion.hpp`.
 
-At install the plugin:
+`install`, in this order:
 
-- registers `imply<Position, WorldTransform>()` on the `World`; the implication cannot be undone, so it outlives the plugin's destructor;
-- registers four observers (`onAdd<Parent>`, `onRemove<Parent>`, `onAdd<WorldTransform>`, `onRemove<HasChildren>`), which its destructor removes;
-- inserts the `detail::Hierarchy` resource (the children index, the slots and the propagation order), which the observers receive as `userData`. The resource outlives the `Engine`, so it marks a `World` that already had the plugin installed. `install` checks it before anything else and stops with an `OLY_ASSERT` when it is there, by a live `Engine` or by one already destroyed: the plugin installs once per `World`;
-- declares the `Propagation` phase in the fixed step, after `Update` and before `UpdateAfter`, and registers `propagateTransforms` in it.
+1. asserts that the `World` has no `detail::Hierarchy` resource. The resource outlives the `Engine`, so it marks a `World` where the plugin was installed before, by a live `Engine` or a destroyed one: the plugin installs once per `World`, because `imply` refuses a `World` where an archetype holds `Position`, and the old index stopped following the `World` with the old observers;
+2. inserts `detail::Hierarchy` (the children index, the slots and the propagation order), which the observers receive as `userData`;
+3. registers `imply<Position, WorldTransform>()`, which cannot be undone and so outlives the plugin;
+4. registers four observers (`onAdd<Parent>`, `onRemove<Parent>`, `onAdd<WorldTransform>`, `onRemove<HasChildren>`), which its destructor removes;
+5. declares `Propagation` and registers `propagateTransforms` in it, and registers `rebuildHierarchy` in `RebuildDerived`.
 
 | Part | What it does |
 |---|---|
-| `detail::Hierarchy` children index | `unordered_map` keyed by `(index << 32) \| generation` of the parent, with the list of its children, plus a slot per child so it leaves in O(1); they change only in observers |
-| `HasChildren` | a tag of the `.oly` (`oly::essentials2d::HasChildren`, with the schema, so a save holds it), recorded on a parent with its first child and removed with its last; parents and non-parents live in different archetypes |
-| `onAdd<Parent>` | asserts the parent is alive, not the entity and not a descendant; adds the child to the index; records the tag on the parent; recomputes the child's `WorldTransform` |
-| `onRemove<Parent>` | removes the child from the index in O(1), through the slot it keeps for each child; skips a child the index does not list (a `Parent` written through `get`); removes the tag from a parent left with no children |
+| children index | `unordered_map` keyed by `(index << 32) \| generation` of the parent, with the list of its children, plus a slot per child so a child leaves in O(1); it changes only in observers and in `rebuildHierarchy` |
+| `onAdd<Parent>` | asserts the parent is alive, not the entity and not a descendant; adds the child to the index; adds `HasChildren` to the parent; recomputes the child's `WorldTransform` |
+| `onRemove<Parent>` | removes the child from the index through its slot; skips a child the index does not list; removes `HasChildren` from a parent left with no children |
 | `onRemove<HasChildren>` | if the index still lists children, the parent is being destroyed: records `destroy` for each, in ascending entity index, so a rebuilt list frees the same slots as one built by adding. When the plugin removes the tag itself, the list is already empty |
 | `onAdd<WorldTransform>` | computes the value at once from the locals and the parent's `WorldTransform`, so a child spawned by a command buffer is right in `UpdateAfter` |
-| `propagateTransforms` | roots: three passes that carry a change of `Position`, `Rotation` or `Scale` into the change tick of `WorldTransform`, then three passes over the roots whose `WorldTransform` changed (`Position`, then `Rotation`, then `Scale`, each writing its part of `WorldTransform`); children: a cached vector in parent-before-child order, rebuilt by a breadth-first walk of the index when a `Parent` was added or removed, of which only the children whose own components, `Parent` or `WorldTransform` changed, or whose parent's `WorldTransform` changed, are recomputed (a child of a parent without `WorldTransform` is recomputed every step) |
+| `propagateTransforms` | roots: three passes that carry a change of `Position`, `Rotation` or `Scale` into the change tick of `WorldTransform`, then three passes over the roots whose `WorldTransform` changed (`Position`, then `Rotation`, then `Scale`, each writing its part of `WorldTransform`); children: a cached vector in parent-before-child order, rebuilt by a breadth-first walk of the index when a `Parent` was added or removed, of which only the children whose own components, `Parent` or `WorldTransform` changed, or whose parent's `WorldTransform` changed, are recomputed, with `Lookup` reads of each child's locals and its parent's `WorldTransform` (a child of a parent without `WorldTransform` is recomputed every step) |
+| `rebuildHierarchy` | rebuilds the index and the slots from the `Parent` components, the true state, and marks the order dirty; it runs on the first `frame`, for a new game and a restored one, since a restore runs no observer |
 
-A parent without `WorldTransform` counts as the identity: a child's chain stops at it. A child without `Position` has no `WorldTransform` and propagation skips it. The propagation runs after the flush of `Update`, so an entity spawned in `Update` already has its `WorldTransform` in `UpdateAfter` of the same step.
+A parent without `WorldTransform` counts as the identity: a child's chain stops at it. A child without `Position` has no `WorldTransform`, and propagation skips it.
 
-`checkHierarchy(world, &why)` on the plugin compares the index and the tags with the `Parent` components of the world; the tests call it after each operation. Writing `Parent::entity` through `get` is not observed and `checkHierarchy` reports it.
+`checkHierarchy(world, &why)` on the plugin compares the index and the tags with the `Parent` components; the tests call it after each operation. A `Parent::entity` written through `get` is not observed, and `checkHierarchy` reports it.
 
-### Known costs
-
-Measured with `essentials2d_bench_propagation` (release, Docker, 8 CPUs at 3.1 GHz, 2026-11-17, medians of 10 repetitions, one fixed step with only this system):
-
-| Benchmark | N = 1000 | N = 100000 |
-|---|---|---|
-| `BM_PropagateRoots` (`Position`, `Rotation`, `Scale`) | 1.4 ns per entity | 3.1 ns per entity |
-| `BM_PropagateChildren` (8 children per parent) | 26.6 ns per entity | 36.2 ns per entity |
-
-There is no target. What the perf review found and left as is: each child pays six component lookups by entity and a `sincosf` of its parent's angle (2D); the three root queries are looked up each step; any `Parent` change rebuilds the whole child order the next step.
+The measured cost of propagation is in [Transforms](../transforms.md#what-it-costs). There is no target. What the perf review found and left as is: each child pays several lookups by entity and, in 2D, a `sincosf` of its parent's angle; any `Parent` change rebuilds the whole child order on the next step.
 
 ## physics2d
 
-`plugins/physics2d/` declares the component `physics2d::Body { velocityX, velocityY }` and the `Physics` phase in the fixed step, after `Update` and before `essentials2d::Propagation`; the order is the same whichever plugin installs first. Its system `physics2d.integrate` adds `Body` velocity times the fixed step to `essentials2d::Position` for every entity with both. Collision and separation are not done: the roadmap's rule 7 re-measures them first.
+`plugins/physics2d/` declares the component `physics2d::Body { velocityX, velocityY }` and the `Physics` phase. Its system `physics2d.integrate` adds the `Body` velocity times the fixed step to `essentials2d::Position` for every entity with both. Collision and separation are not built: rule 7 of the roadmap measures them first. Its `CMakeLists.txt` declares `PLUGINS essentials2d`.
 
 ## camera2d
 
-`plugins/camera2d/` declares the actions `camera2d::pan` (axis2d), `zoomIn` and `zoomOut` (buttons) and the resource `Camera { x, y, zoom }` of `camera2d.oly`, which `install` inserts at zoom 1 when the `World` has none, so two `Engine`s on one `World` share one. Its system `moveCamera` runs in `app::Update`: `pan` moves the camera by 400 / `zoom` units per second, and `zoomIn` and `zoomOut` change `zoom` by a factor of 1.5 per second, clamped to [0.05, 8]. A game binds the three actions and sets `Camera` directly.
+`plugins/camera2d/` declares the actions `pan` (2D axis), `zoomIn` and `zoomOut` (buttons) and the resource `Camera { x, y, zoom }`. `install` inserts `Camera` at zoom 1 only when the `World` has none, so two `Engine`s on one `World` share one. Its system `moveCamera` runs in `app::Update`: `pan` moves the camera by 400 / `zoom` units per second, and `zoomIn` and `zoomOut` change `zoom` by a factor of 1.5 per second, clamped to [0.05, 8]. A game binds the three actions and may set `Camera` directly.
 
 ## inspector
 
-`plugins/inspector/` has no `.oly`, no phase and no system: `install` keeps the `Engine` and registers nothing, so a headless run with it is unchanged. Its `Plugin` lists the archetypes, entities and `.oly` resources of a `World` and reads and writes any reflected field by path through `Engine::reflection()` ([Inspector in C++](../../reference/cpp/inspector.md)). It is native only, because the Emscripten libc++ has no `std::from_chars` for floats.
+`plugins/inspector/` has no `.oly`, no phase and no system: `install` keeps the `Engine` and registers nothing, so a run with it steps exactly as one without. Its `Plugin` lists the archetypes, entities and `.oly` resources of a `World`, and reads and writes any reflected field by path through `Engine::reflection()` ([inspector](../../reference/plugins/inspector.md)). It is not built under Emscripten, whose libc++ deletes `std::from_chars` for floats (`plugins/CMakeLists.txt`).
 
 ## inspector_imgui
 
-`plugins/inspector_imgui/` draws the panel of `inspector` with Dear ImGui over the `SDL_Renderer` of the native host. With no `native_host::Surface` in the `World` (a headless run) `install` returns at once, so no phase, system or resource changes the order that `enxame.phase_order` freezes. With one, it adds an event filter to the `Surface`, declares the `Overlay` phase after `Render` and registers `inspector_imgui.drawOverlay`. Dear ImGui is a dependency of this plugin alone: the boundaries lint refuses its headers under `engine/` ([The panel](../../reference/cpp/inspector.md#the-panel)).
+`plugins/inspector_imgui/` draws the panel of `inspector` with Dear ImGui over the `SDL_Renderer` of the native host, and is built only with `OLY_BUILD_NATIVE_HOST`. With no `native_host::Surface` in the `World` (a headless run), `install` returns at once, so no phase, system or resource changes the order of a headless run. With one, it adds an event filter to the `Surface`, declares `Overlay` and registers `inspector_imgui.drawOverlay` in it ([The panel](../../reference/plugins/inspector-imgui.md#the-panel)). Dear ImGui is a dependency of this plugin alone: the boundary lint refuses its headers under `engine/` ([Modules and boundaries](modules-and-boundaries.md)).
 
 ## Test plugins
 
-Two test plugins in `engine/testing/fixture/plugins/` prove the mechanism on `native` and `web`:
+Six engine plugins in `engine/testing/fixture/plugins/` prove the mechanism. They are engine plugins, so `engine/` never needs `plugins/`.
 
 | Plugin | `.oly` | Install |
 |---|---|---|
-| `counting` | `component Counter { value: u32 }`, `event Counted { value: u32 }` | a system in its own `CountingPhase` (fixed step, after `Update`) that adds 1 to every `Counter` |
-| `doubling` (`PLUGINS counting`) | `component Doubled { value: u32 }` | a `CountingPhase` system ordered after the `counting::Counting` set that writes `Doubled.value = 2 * Counter.value` |
+| `counting` | `Counter`, event `Counted`, action `poke`, struct `Tally` | `count` in its own `CountingPhase` (fixed step, after `Update`, before `UpdateAfter`), in the set `Counting`, adds 1 to every `Counter` |
+| `doubling` (`PLUGINS counting`) | `Doubled`, `Ledger { tallies: [counting::Tally; 2] }` | `writeDoubles` in `counting::CountingPhase`, after the set `counting::Counting`, writes `Doubled.value = 2 * Counter.value` |
+| `kinematics` | `Body { speed }` | an engine plugin with an install |
+| `thruster` | `Body { thrust }` | a public plugin with no `src/`: schema only, no install |
+| `lights` | machine `light { off, on }`, action `toggle` | a plugin machine and action |
+| `bells` | machine `bell { silent, ringing }`, action `ring` | a second plugin machine and action |
 
-- `native/`: `plugin_fixture_game`, an engine test game with `PLUGINS doubling`, runs the doctest suite `fixture.plugins` (install order, plugin events declared first, the dispatch order independent of the install order, the doubling system seeing the step's counts).
-- `web`: the `fixture_game` WASM module turns on `PLUGINS doubling` and writes `fixture.generated.ts`; `ts.testing.wasm` checks that the plugins' components come first and that their systems run.
-- The fixtures list only `doubling`; `counting` comes in through the dependency.
-- The test-only schemas of `engine/testing/fixture/schemas/` that model a variant of the fixture (all but `foreign_*`) start with `Counter` and `Doubled` (and `Counted` before the events), written by hand, as in the merged schema. A change to a test plugin's `.oly` must be copied there.
+The games that use them, each a doctest suite run by `ctest`:
+
+| Test | Game | Checks |
+|---|---|---|
+| `fixture.plugins` | `plugin_fixture_game`, `PLUGINS doubling` | the dependency installs first, plugin events are declared before the game's, the dispatch order does not depend on the install order, a plugin component holds a dependency's struct |
+| `fixture.namespaces`, `fixture.namespaces.resolution` | `namespaces_fixture_game`, `PLUGINS kinematics thruster` | two `Body` types coexist; `setUpGame` installs the plugin with an install and skips the one without; every schema type resolves before its first use |
+| `fixture.order.lights_first`, `fixture.order.bells_first` | `order_<variant>_game`, `PLUGINS lights bells` in both orders | each plugin's action and machine work, a plugin's machine binds under another plugin's state, the install order is the list's |
+| `fixture.saves`, `fixture.saves.write`, `fixture.saves.read` | `saves_full_game` and `saves_reader_game` | a save and a restore with plugin types, and a save read by a build with a different schema |
+| `ts.testing.wasm` | the web `fixture_game`, `PLUGINS doubling` | a client that imports one namespace loads while the module declares the plugins' namespaces too; the plugins' systems run and their actions bind from TS |
 
 ## See also
 
-- [Modules and boundaries](modules-and-boundaries.md#plugin-boundaries): the rules that keep plugins publishable.
-- [Known limitations](../../reference/limits.md): what plugins do not do yet.
+- [Modules and boundaries](modules-and-boundaries.md#plugin-boundaries): what a plugin may include and link
+- [Use a plugin](../../how-to/use-a-plugin.md), [Write a plugin](../../how-to/write-a-plugin.md)
+- [Known limitations](../../reference/limits.md): what plugins do not do yet

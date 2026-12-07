@@ -1,94 +1,135 @@
 # Events in TypeScript
 
-[TypeScript client](README.md) · Concept: [Events](../../explanation/concepts/events.md) · C++: [Events in C++](../cpp/events.md)
+[TypeScript client](README.md) · Contract: [Events](../contract/events.md) · C++: [Events in C++](../cpp/events.md)
 
-When events are dispatched, in what order, and what rounds are: see the [concept page](../../explanation/concepts/events.md). This page shows the TS calls.
+When events are dispatched, in what order handlers run, what a round is and why the entity named in an event may be dead are in the [contract](../contract/events.md). The examples use `Position` from `essentials2d` and these entries of `game.oly`:
+
+```
+tag Corpse
+event EnemyDied { enemy: entity, x: f32, y: f32 }
+event PlayerDied {}
+machine round { playing, gameOver }
+```
 
 ## Declare, emit, handle
 
-```ts
-// a system emits
-if (health.value.get(row) <= 0) {
-  context.emit(EnemyDied, { entity: block.entity(row), x: position.x.get(row), y: position.y.get(row) });
-}
-```
+An event is declared in the schema ([Schema in TypeScript](schema.md#eventtype)). The engine takes the events of the WASM module when it is created.
+
+### `emit`
 
 ```ts
-// a handler reacts
-engine.on(EnemyDied, "countKill", (context, batch) => {
+emit<F extends Fields>(type: EventType<string, F>, value?: ValueInput<F>): void;
+```
+
+On every context. Queues one event of `type`. A field that `value` leaves out is zero bits. It throws `ContractError` for an unknown field (`emit type=<name>: unknown field "<field>"`), for a value that does not fit, and for an event of another runtime (`event=<name>: event does not belong to this runtime`).
+
+```ts
+context.emit(EnemyDied, { enemy: block.entity(row), x: position.x.get(row), y: position.y.get(row) });
+```
+
+### `Engine.on`
+
+```ts
+on<F extends Fields>(type: EventType<string, F>, name: string, handler: HandlerFunction<F>): HandlerRegistration;
+```
+
+Registers a TypeScript handler of `type`. It throws `ContractError` during a frame (`on handler=<name>: registration during frame`) and after an interrupted frame.
+
+```ts
+engine.on(EnemyDied, "countKill", (_context, batch) => {
   score.kills += batch.count;
 });
 ```
 
-Missing fields in `emit` are `0`. A handler written in C++ is registered with `engine.addNativeHandler(EnemyDied, "name")` ([C++ systems, handlers and hooks](engine-and-systems.md#c-systems-handlers-and-hooks)).
+### `HandlerFunction`
+
+```ts
+type HandlerFunction<F extends Fields = Fields> = (context: HandlerContext, batch: EventBatch<F>) => void;
+```
+
+### `Engine.addNativeHandler`
+
+```ts
+addNativeHandler(type: EventType, name: string): HandlerRegistration;
+```
+
+Registers the C++ handler declared with `OLY_HANDLER(name, Event)`. It throws `ContractError` when no C++ handler has that name (`addNativeHandler name=<name>: no native handler with that name (declare it with OLY_HANDLER)`), when the C++ handler is for another event (`addNativeHandler name=<name> event=<event>: the native handler is for another event type`), and with the messages of `on` for the other errors.
+
+### `HandlerRegistration`
+
+```ts
+interface HandlerRegistration {
+  readonly id: number;
+  inState(...states: State[]): HandlerRegistration;
+}
+```
+
+What `on` and `addNativeHandler` return. `id` is the id of the handler in the engine.
 
 ## Handlers receive batches
+
+### `EventBatch`
+
+```ts
+class EventBatch<F extends Fields = Fields> {
+  readonly type: EventType;
+  readonly count: number;
+  read(): ReadView<F>;
+}
+```
+
+The events of one type that a handler receives in one round, in emission order. `count` is the number of events. `type` names the event, for a function that serves several handlers. `read()` returns one view per field, with the same members as a [query view](queries.md#readfield-and-writefield), indexed by event: `batch.read().x.get(index)`.
+
+The views read the event queue in the WASM memory, with no copy. They are valid only during the handler call. `read` after the call throws `ContractError` (`read type=<name>: EventBatch used outside the handler call`).
 
 ```ts
 engine.on(EnemyDied, "spawnCorpses", (context, batch) => {
   const events = batch.read();
 
   for (let index = 0; index < batch.count; ++index) {
-    context.spawn([Corpse, Position], { "game::Position": { x: events.x.get(index), y: events.y.get(index) } });
+    context.spawn([Corpse, Position], { "essentials2d::Position": { x: events.x.get(index), y: events.y.get(index) } });
   }
 });
 ```
 
-`batch.read()` returns views over the event queue in WASM memory, with no copy. Like query views, they are valid only during the handler call. After the call, `read` throws `ContractError` (`read type=<name>: EventBatch used outside the handler call`).
+## The handler context
 
-An `EventBatch` has two more members: `batch.count`, the number of events, and `batch.type`, the `EventType` of the batch, which names the event when one function serves several handlers.
-
-## Handlers change the world directly
-
-The entity named in an event may already be dead ([why](../../explanation/concepts/events.md#handlers-change-the-world-directly)). Check it:
+### `HandlerContext`
 
 ```ts
-engine.on(CoinCollected, "collectCoin", (context, batch) => {
-  const coins = batch.read().coin;
-
-  for (let index = 0; index < batch.count; ++index) {
-    const coin = coins.get(index);
-
-    if (context.isAlive(coin)) {
-      context.destroy(coin);
-      score.coins += 1;
-    }
-  }
-});
+class HandlerContext {
+  readonly eventType: EventType;
+  readonly name: string;
+  // and the members every context has
+}
 ```
 
-## The engine does not remove duplicates
+`eventType` and `name` are those of the registration. Its `spawn`, `destroy`, `add`, `remove` and `scopeTo` are direct ([The contexts](engine-and-systems.md#the-contexts)). The entity an event names may be dead: check it with `isAlive` before a direct change.
 
 ```ts
-engine.on(EnemyDied, "countKill", (_context, batch) => {
-  const enemies = batch.read().entity;
-  const counted = new Set<Entity>();
+engine.on(EnemyDied, "destroyEnemy", (context, batch) => {
+  const enemies = batch.read().enemy;
 
   for (let index = 0; index < batch.count; ++index) {
     const enemy = enemies.get(index);
 
-    if (!counted.has(enemy)) {
-      counted.add(enemy);
-      score.kills += 1;
+    if (context.isAlive(enemy)) {
+      context.destroy(enemy);
     }
   }
 });
 ```
 
-## Order
+## Restrict handlers to states
 
-### Put the destroying handler last
+### `HandlerRegistration.inState`
 
 ```ts
-engine.addNativeHandler(EnemyDied, "dropCoin");                          // reads the position
-engine.on(EnemyDied, "countKill", (_context, batch) => countKill(score, batch));
-engine.addNativeHandler(EnemyDied, "destroyDead");                       // destroys: last
+inState(...states: State[]): HandlerRegistration;
 ```
 
-## Restrict handlers to states
+Makes the handler run only in the given states, checked every round ([States](../contract/states.md)). A call replaces the restriction of the previous one; an empty list removes it. It throws `ContractError` during a frame (`inState handler=<name>: state restriction during frame`), after an interrupted frame, and for a state of another runtime.
 
 ```ts
 engine.on(PlayerDied, "endRound", (context) => context.requestState(gameOver)).inState(playing);
 ```
-
-`on` and `addNativeHandler` return a `HandlerRegistration`. Its `id` is the handler id, and `inState(...states)` restricts the handler to those states, checked every round. An empty list removes the restriction. `inState` throws `ContractError` during a frame, after an interrupted frame and for a state of another schema.

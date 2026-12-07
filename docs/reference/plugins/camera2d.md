@@ -1,0 +1,81 @@
+# camera2d
+
+[Reference](../../README.md#reference) · [Plugins](README.md)
+
+A 2D camera that the player pans and zooms: a `Camera` resource, three actions that move it, and the system that applies them. The engine does not draw: the game reads `Camera` where it draws.
+
+## Turn it on
+
+`PLUGINS camera2d` in `oly_add_game` ([CMake](../cmake.md)).
+
+```cmake
+oly_add_game(<target>
+  ENVIRONMENT native
+  DIMENSION 2d
+  SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/<game>.oly
+  SOURCES ${gameSources}
+  DEPENDS ecs app input native_host
+  PLUGINS camera2d)
+```
+
+| | |
+|---|---|
+| CMake target | `oly::camera2d` |
+| C++ namespace and headers | `oly::camera2d`, `oly/camera2d/plugin.hpp`, `oly/camera2d/schema.generated.hpp` |
+| qualified names | `camera2d::<Name>` |
+| TypeScript module | `camera2d.generated.ts` |
+| environments | `native` and `web` |
+
+## Resources
+
+### `Camera`
+
+```
+resource Camera { x: f32, y: f32, zoom: f32 }
+```
+
+The centre of the view in world units and its zoom. Installing the plugin inserts `Camera{0, 0, 1}` when the `World` has no `Camera`; two engines on one `World` share one. A game reads it with `Res<const oly::camera2d::Camera>` and may write it with `Res<oly::camera2d::Camera>`. It is part of a save, as every `.oly` resource is ([Save and restore](../contract/save-and-restore.md)).
+
+## Actions
+
+```
+action pan: axis2d
+action zoomIn: button
+action zoomOut: button
+```
+
+The plugin declares the actions and binds no button to them: the game binds them ([Input in C++](../cpp/input.md)).
+
+```cpp
+engine.actions().bind(oly::camera2d::pan, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
+engine.actions().bind(oly::camera2d::zoomIn, oly::input::Key::E);
+engine.actions().bind(oly::camera2d::zoomOut, oly::input::Key::Q);
+```
+
+## Systems
+
+| Name | Runs in | What it does |
+|---|---|---|
+| `moveCamera` | `oly::app::Update` | moves and zooms `Camera` from the actions, every fixed step |
+
+In each step, with `dt` the length of the step:
+
+- `x` and `y` move by the `pan` axis times `400 / zoom · dt`.
+- While `zoomIn` is held, `zoom` is multiplied by `1 + 1.5 · dt`; while `zoomOut` is held, divided by it.
+- `zoom` is then clamped to `[0.05, 8]`.
+
+The system reads the action map and writes `Camera`. A game system of `Update` that reads or writes `Camera` needs an order against `moveCamera` ([Declared access and parallel systems](../contract/parallel.md)). A game that names a system `moveCamera` collides with it.
+
+## In TypeScript
+
+The game imports `camera2d.generated.js` to bind the actions, and passes its namespace to `loadRuntime` or `GameOptions.namespaces`:
+
+```ts
+import camera2d, { pan, zoomIn, zoomOut } from "../schema/camera2d.generated.js";
+
+engine.actions.bind(pan, { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" });
+engine.actions.bind(zoomIn, "KeyE");
+engine.actions.bind(zoomOut, "KeyQ");
+```
+
+TypeScript has no call that reads a resource: a C++ system reads `Camera` ([Schema in TypeScript](../typescript/schema.md#resourcetype)). `moveCamera` runs in `Update` and has no `SystemRegistration` in TypeScript, so a TypeScript system of `Phase.Update` cannot be ordered against it ([Engine, loop and systems in TypeScript](../typescript/engine-and-systems.md#systemregistrationbefore-and-systemregistrationafter)).

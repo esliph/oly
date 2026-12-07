@@ -1,12 +1,12 @@
 # Set up the toolchain
 
-[Docs](../../README.md#how-to-guides) · Reference: [Commands](../../reference/contributor/commands.md)
+[Docs](../../README.md#how-to-guides)
 
-Use this to build the engine and run its tests on a Windows machine. It assumes a checkout of the engine repository. There is no C++ toolchain on the host: everything runs in a container, driven by `./spur <task>` from Git Bash.
+Build the engine and run its tests on a Windows machine. This page assumes a checkout of the engine repository. The host has no C++ toolchain: every build runs in a container, driven by `./spur <task>` from Git Bash at the repository root.
 
 ## 1. Install Git Bash and Docker
 
-The host needs only these two. Open Git Bash at the repository root for every command below.
+The host needs only these two.
 
 ## 2. Build the images
 
@@ -14,11 +14,11 @@ The host needs only these two. Open Git Bash at the repository root for every co
 ./spur images
 ```
 
-This builds the images with the versions of `toolchain.env`. Run it once, and again after `toolchain.env` changes. Three things to know:
+It builds the images with the versions of `toolchain.env`; `./spur images dev` builds one. Run it once, and again after `toolchain.env` changes.
 
-- A variable of `toolchain.env` exported in the shell (`GCC_VERSION`, `CMAKE_VERSION`) wins over the file and builds a different image: unset it before `./spur images`.
-- After `toolchain.env` or the `wasm` image changes, delete `build/schema-tool`: its CMake cache keeps the host compiler of the old image.
-- `./spur images` is the only way to build the images. `docker compose build` has no `toolchain.env` and stops naming the missing variable.
+- A variable of `toolchain.env` exported in the shell (`GCC_VERSION`, `CMAKE_VERSION`) builds a different image: unset it first.
+- After `toolchain.env` or the `wasm` image changes, delete `build/schema-tool`: its CMake cache keeps the compiler of the old image.
+- `./spur images` is the only way to build the images: `docker compose build` has no `toolchain.env` and stops naming the missing variable.
 
 ## 3. Build and run the tests
 
@@ -26,24 +26,25 @@ This builds the images with the versions of `toolchain.env`. Run it once, and ag
 ./spur test
 ```
 
-This configures, builds and runs ctest in the `debug-asan` preset: ASan, UBSan and asserts enabled.
-To run less, give a filter to ctest:
+It configures, builds and runs ctest in the `debug-asan` preset (ASan, UBSan, asserts on). The arguments go to ctest:
 
 ```sh
-./spur test -R '^ecs\.'           # one module
-./spur test -R 'ecs.unit_world'   # one suite
+./spur test -R '^ecs\.'
 ```
 
-## 4. Run the TypeScript and the desktop tests
+## 4. Run the other test sets
 
 ```sh
-./spur games-test          # ECS in WASM, capi and the TS tests
+./spur games-test          # the ECS in WASM, the C API and the TypeScript tests
 ./spur native-games-test   # the native host and the desktop games
+./spur windows-test        # the MinGW build, under Wine
+./spur tsan-test           # the core, ecs and app suites under ThreadSanitizer
+./spur oly-tools-test      # the game tasks of tools/oly
 ```
 
 ## 5. Add a test
 
-Use the `add-test-case` skill: [`add-test-case`](../../../.claude/skills/add-test-case/SKILL.md) explains where a doctest suite, a `TEST_CASE` or a `contract_death` case goes and how to prove it runs.
+Use the `add-test-case` skill ([`.claude/skills/add-test-case/SKILL.md`](../../../.claude/skills/add-test-case/SKILL.md)): where a doctest suite, a `TEST_CASE` or a `contract_death` case goes, and how to prove it runs.
 
 ## 6. Check the format
 

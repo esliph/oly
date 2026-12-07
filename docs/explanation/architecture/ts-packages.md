@@ -1,37 +1,39 @@
 # TypeScript packages
 
-npm workspaces at the root, a single `package-lock.json`, `tsconfig.base.json` (`strict`, ES2022, `NodeNext`) and project references. Each package compiles to its own `dist/` (tests in `dist-tests/`). The workspace pins TypeScript 5.6.3 and `@types/node` 20.17.6. Tests with `node:test`.
+[Docs](../../README.md#explanation) · [Oly architecture](README.md)
 
-What each package exports is in [TypeScript client](../../reference/typescript/README.md#packages).
+Code in `engine/environments/web/clients/typescript/core/` (`@oly/core`), `engine/environments/web/host/js/` (`@oly/web-host`) and `engine/testing/` (`@oly/testing`). What each package exports: [TypeScript client](../../reference/typescript/README.md). Why a TS game keeps its per-entity work in C++: [Web boundary](../web-boundary.md).
+
+The packages are npm workspaces at the root, with one `package-lock.json`, `tsconfig.base.json` (`strict`, ES2022, `NodeNext`) and project references. Each package compiles to its own `dist/`, and its tests to `dist-tests/`. The workspace pins TypeScript 5.6.3 and `@types/node` 20.17.6. Tests use `node:test`.
 
 ## `@oly/core`
 
-The engine on the TS side (`engine/environments/web/clients/typescript/core/`), with no DOM and no node (`types: []`): it runs in node, in the browser and in a worker. What depends on the environment comes in by injection (the WASM module factory, the time, the input).
+The engine on the TS side, with no DOM and no node (`types: []`): it runs in node, in the browser and in a worker. What depends on the environment comes in by injection: the WASM module factory, the time and the input.
 
-`loadRuntime(factory, namespaces)` returns the `Runtime`, which creates the `Engine` (`createEngine(config)`) and the `World` (`createWorld()`). The runtime resolves each declaration of `namespaces` by its stable id when it loads. The namespaces come from the game's generated `<namespace>.generated.ts` modules, built with the `@oly/core/generated` constructors. `@oly/core/internal` (`Bridge`, `bridgeOf`, `moduleOf`, `componentIdOf`, `Heap`, `scalarSize`) is only for `engine/`.
+`loadRuntime(factory, namespaces)` loads the module, resolves each declaration of `namespaces` by its stable id and checks it against the module's reflection table ([schema-and-codegen.md](schema-and-codegen.md)). It returns the `Runtime`, which creates the `Engine` (`createEngine(config)`) and the `World` (`createWorld()`). The namespaces are the game's generated `<namespace>.generated.ts` modules, built with the constructors of `@oly/core/generated`.
 
-The exact public list is `engine/environments/web/clients/typescript/core/api/public-exports.txt` ([how the boundaries are enforced](modules-and-boundaries.md#how-the-boundaries-are-enforced)).
+The package has three entry points. `.` is the public API, whose exact list is `core/api/public-exports.txt`, checked by a test ([Modules and boundaries](modules-and-boundaries.md#how-the-boundaries-are-enforced)). `./generated` is for generated code only, and `./internal` (`Bridge`, `bridgeOf`, `moduleOf`, `componentIdOf`, `Heap` and the other helpers of the sibling packages) only for `engine/`; the boundary lint refuses any other import of them.
 
-Implementation rules:
+How it is built, and why:
 
-- **Only the `Bridge` calls WASM exports.** Every call that may allocate goes through it, and it does `sync()`: if memory grew, the old `ArrayBuffer` was detached and the heap views are recreated.
-- **Copy-free views.** `Block.read/write` and `EventBatch.read` return fields that read the heap through the column address and the struct stride. They are only valid inside the callback.
-- **TS validates before calling C++.** Invalid usage throws `ContractError` with operation, entity and type. With asserts disabled in Release, reaching the `OLY_ASSERT` would be undefined behaviour.
-- **`Entity` is a `number`**: `generation × 2³² + index`, with generation up to `0x1FFFFF` to fit in 53 bits.
-- **`World` locked during `frame`.** A direct structural change in a TS system is a `ContractError`; the system uses `context.spawn/destroy/add/remove`.
+- **Only the `Bridge` calls WASM exports.** Every call that may allocate goes through it, and it calls `sync()` after: if memory grew, the old `ArrayBuffer` is detached, and the heap views are recreated.
+- **Copy-free views.** `Block.read` and `write` and `EventBatch.read` return fields that read the heap through the column address and the struct stride, so a block costs no copy. They are valid only inside the callback. A `u64` or `i64` field reads as a `bigint`, which allocates.
+- **TS validates before calling C++.** Invalid use throws `ContractError` with the operation, the entity and the type. In a release build the `OLY_ASSERT` behind it is compiled out, so reaching it would be undefined behaviour.
+- **`Entity` is a `number`**: `generation × 2³² + index`, with the generation up to `0x1FFFFF` so the value fits in the 53 bits of a double.
+- **The `World` is locked during `frame`.** A direct structural change in a TS system throws `ContractError`; the system uses `context.spawn`, `destroy`, `add` and `remove`, which are deferred.
 - One-off reads (`get`, `single`) cross the boundary a constant number of times per call and return copies.
 
 ## `@oly/web-host`
 
-Thin browser layer (`engine/environments/web/host/js/`). It implements with DOM APIs the ports that `core` receives by injection and has no engine rule, except the start order that `runGame` fixes:
+A thin browser layer. It implements with DOM APIs the ports that `@oly/core` receives by injection, and holds no engine rule:
 
-- `Game` and `runGame(game)`: a game derives `Game` and starts with one call. `runGame` finds the canvas, loads the runtime, creates the engine, calls `onStart`, attaches the input and starts the loop, and undoes the steps already done when one fails. It is the only function here that holds a rule of its own: the order of those steps. It calls the three functions below.
-- `moduleFactoryFromUrl(url)`: loads a game's Emscripten `.mjs`.
-- `runInBrowser(engine)`: loop via `requestAnimationFrame` and `visibilitychange` → `setHidden`.
-- `attachBrowserInput(engine, canvas)`: keyboard and `blur` on `window`, `pointerdown` on the canvas, `pointerup`/`pointermove` on `window`, position converted to canvas pixels. `preventDefault` only for buttons bound to some action.
+- `moduleFactoryFromUrl(url)` loads a game's Emscripten `.mjs`.
+- `runInBrowser(engine)` drives `frame` with `requestAnimationFrame`, and turns `visibilitychange` into `setHidden`.
+- `attachBrowserInput(engine, canvas)` listens to the keyboard, `blur` and the pointer's moves and releases on `window`, and to `pointerdown` and `contextmenu` on the canvas, converting positions to canvas pixels. It calls `preventDefault` only for a key or button bound to an action, so the page keeps every other key.
+- `Game` and `runGame(game)`: a game derives `Game` and starts with one call. `runGame` finds the canvas, loads the runtime, creates the engine, calls `onStart`, attaches the input and starts the loop, and undoes the steps already done when one fails. That order is the only rule the package holds.
 
-Loop and input are kept separate because they change for different reasons.
+The loop and the input are separate functions because they change for different reasons.
 
 ## `@oly/testing`
 
-`@oly/testing` (`engine/testing/`, private) holds the `fixture` game (`engine/testing/fixture/`, the only place in the engine with game names), the integration tests against the real WASM (`tests/wasm/`) and the boundary, loop and event benchmarks (`bench/`). It stays outside `@oly/core` so as not to create a cycle in the project references or put game names in the package.
+`@oly/testing` (`engine/testing/`, private) holds the `fixture` game (`engine/testing/fixture/`, the only place in the engine with game names), the integration tests against the real WASM (`tests/wasm/`, run as `ts.testing.wasm`) and the boundary, loop and event benchmarks (`bench/`). It stays outside `@oly/core` so the project references have no cycle and the published package has no game names.
