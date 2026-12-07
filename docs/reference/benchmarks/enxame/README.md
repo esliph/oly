@@ -199,6 +199,26 @@ Not a gate: the ratios are recorded, with no target. A is phase 0 (`5eec212`) an
 
 S8 repeats the same modifier combinations every wave, so its archetypes stop growing at 257. S8w is the scenario that keeps growing: a pool of 64 tags, a window of 8 tags that moves by 1 tag per wave, probability 0.5 per tag, 2000 enemies per wave, 60 steps per wave, 3000 steps (50 waves), seed 8. Wave `w` draws from the tags `w` to `w + 7`, so every combination that holds tag `w + 7` is new. The tags are outside the schema, so S8w is never saved. Run it with `--scenario S8w --size 2000`. Its record has the same per-wave `archetypes`, `liveEntities`, `columnBytes` and `residentBytes` as S8.
 
+#### Baseline, before archetype removal
+
+Commit `e883c9c`, the commit that added S8w and changed no engine file. Release build, frozen run length (3000 steps, 50 waves), one repetition: the per-wave record is deterministic in archetypes and column bytes, so one run is enough for them. The record is `e883c9c-S8w-2000.json`.
+
+| wave | archetypes | column bytes | resident bytes |
+|---|---|---|---|
+| 1 | 257 | 589824 | 7090176 |
+| 6 | 897 | 2064384 | 9957376 |
+| 11 | 1536 | 3536640 | 12824576 |
+| 16 | 2176 | 5011200 | 15753216 |
+| 21 | 2816 | 6485760 | 18579456 |
+| 26 | 3455 | 7958016 | 21176320 |
+| 31 | 4096 | 9434880 | 23777280 |
+| 36 | 4735 | 10907136 | 27181056 |
+| 41 | 5375 | 12381696 | 29872128 |
+| 46 | 6015 | 13856256 | 32555008 |
+| 50 | 6527 | 15035904 | 34656256 |
+
+The maximum of waves 26 to 50 is above the maximum of waves 1 to 25 for both measures: archetypes 6527 against 3328, column bytes 15035904 against 7665408. S8w grows about 128 archetypes per wave, so it proves row 14.
+
 ## Blocked scenarios
 
 - **S7**: blocked, the engine has no assets. The baseline is taken in phase 5.
