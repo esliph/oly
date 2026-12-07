@@ -85,7 +85,7 @@ Every row keeps one [change tick](../glossary.md#the-world-and-entities) per dat
 - Before each segment of a phase (the systems that may run side by side, or one system that runs alone), the `Engine` reserves one tick per system of the segment, in dispatch order, and one more after it.
 - A system marks with its own tick: its `Query` and its `Lookup`. An exclusive system runs alone, so the `World`'s change tick is its tick and its writes through `ecs::World&` carry it.
 - A system keeps the tick of its last run, 0 before its first run. In its `Query`, `Changed<T>` means changed since that run, and so does `Lookup<T>::changed`. Its first run sees every row.
-- A system never sees its own writes in its next run. A system that did not run (a state condition, a pause) sees, in its next run, every write since it last ran.
+- A system never sees its own writes in its next run, except the writes it makes through `Commands`: the `Engine` applies them at the end of the phase, with the `World`'s change tick, which is above the tick of every system of the phase. A system that did not run (a state condition, a pause) sees, in its next run, every write since it last ran.
 - A handler, a hook, a task and an observer mark with the `World`'s change tick at that moment.
 - The ticks follow the dispatch order, not the thread count: they are the same on 1 and on 8 threads.
 
