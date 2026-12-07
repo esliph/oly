@@ -172,6 +172,27 @@ Not a gate: the ratios are recorded, with no target. A is phase 0 (`5eec212`) an
 - **Row 3: S5's `World` hash after 10 000 steps is `0x21c16d888746fd84` on `native` on 1 and 8 threads (`enxame.hash.S5`, `enxame.hash.S5_threads8`) and on `web` in Node on one thread (`enxame.web.hash.S5`, run by `sh games/enxame/web/s5.sh`).**
 - The web hash was equal to the native one at the first run in which `main` executed, so there was no divergence to fix. Two build problems came first and were fixed in `117e10b`: `capi` was missing from `DEPENDS`, and `oly_add_game` exports `_malloc,_free` without `_main`, so the target overrides `-sEXPORTED_FUNCTIONS=_main,_malloc,_free`.
 
+## Phase 3 (change detection)
+
+- Command: `ENXAME_THREADS=8 sh games/enxame/compare/compare.sh 5eec212 fdab255`, A is phase 0 (`5eec212`) and B is the merge commit after `propagateTransforms` became incremental (`fdab255`), 10 repetitions each, alternating. The build ran under 4 CPUs and 5 GB and the runs under 8 CPUs, through `ENXAME_BUILD_COMPOSE_FILE` and `ENXAME_RUN_COMPOSE_FILE`; B runs with `--threads 8`, A has no such option.
+- **Row 2: S1 at 100 000, p50 ratio 0.309 (pairs 0.294 to 0.336) ≤ 0.35.** A p50 13 927 816 ns, B p50 4 304 364 ns, ratio p99 0.315. Plan 3a measured 0.287; the 0.022 difference is inside the pair spread of both runs. The gate is on p50; p99 and the absolute p50 are recorded, not gated. `propagateTransforms`' own time was not measured separately.
+- **Row 11**: `Changed<T>` skips unchanged tables (`ecs.change_detection`), and `propagateTransforms` recomputes only what changed, equal to a full recompute (`essentials2d.transforms`, `essentials3d.transforms`).
+- Hashes: `enxame.hash.*`, `enxame.save.*`, `enxame.waves.*` and `enxame.replay_determinism` pass unchanged on 1 and 8 threads (`games/enxame` suite, 51 of 51).
+
+| scenario | size | ratio p50 | pairs p50 | ratio p99 |
+|---|---|---|---|---|
+| S1 | 1000 | 2.281 | 2.224 to 2.640 | 2.121 |
+| S1 | 10000 | 0.813 | 0.763 to 0.865 | 0.803 |
+| S1 | 100000 | 0.309 | 0.294 to 0.336 | 0.315 |
+| S2 | 50000 | 2.714 | 2.695 to 2.722 | 2.001 |
+| S3 | 10000 | 0.956 | 0.923 to 1.013 | 0.990 |
+| S5 | 2000 | 5.175 | 5.077 to 5.317 | 1.087 |
+| S6 | 1000 | 2.216 | 2.155 to 2.233 | 1.911 |
+| S8 | 2000 | 0.688 | 0.604 to 0.701 | 1.133 |
+
+- The small runs (S1 at 1000, S2, S5, S6) are slower on 8 threads than A on one, as in phase 3 (partial); not gated.
+- **World hash**: S5 is equal on both sides; the others are marked `DIFFERENT` because phase 0 wrote a hash only for S5.
+
 ## Blocked scenarios
 
 - **S7**: blocked, the engine has no assets. The baseline is taken in phase 5.
