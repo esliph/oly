@@ -166,6 +166,7 @@ namespace oly::ecs {
     void eachIn(const ChangeTicks& ticks, const RowBlock& block, F&& callback) {
       assertTicks("eachIn", ticks);
       const detail::MatchedTable<Ts...>& matched = checkedBlock("eachIn", block);
+      assertRaised("eachIn", matched, ticks, std::index_sequence_for<Ts...>{});
 
       callRows(callback, matched.archetype->table, matched, block.firstRow, block.rowCount, ticks, false, std::index_sequence_for<Ts...>{});
     }
@@ -181,6 +182,7 @@ namespace oly::ecs {
       assertNoChangedFilter("eachBlockIn");
       assertTicks("eachBlockIn", ticks);
       const detail::MatchedTable<Ts...>& matched = checkedBlock("eachBlockIn", block);
+      assertRaised("eachBlockIn", matched, ticks, std::index_sequence_for<Ts...>{});
       detail::Table& table = matched.archetype->table;
 
       markWritten(table, matched, block.firstRow, block.rowCount, ticks.current, false, std::index_sequence_for<Ts...>{});
@@ -242,6 +244,20 @@ namespace oly::ecs {
     void assertTicks([[maybe_unused]] const char* operation, [[maybe_unused]] const ChangeTicks& ticks) const {
       OLY_ASSERT(ticks.current <= *changeTick_, "%s: %.*s ticks.current=%llu above the change tick=%llu", operation, static_cast<int>(core::typeName<Query<Ts...>>().size()),
                  core::typeName<Query<Ts...>>().data(), static_cast<unsigned long long>(ticks.current), static_cast<unsigned long long>(*changeTick_));
+    }
+
+    // I-15: collectBlocks raised the largest tick to the ticks of the blocks; other ticks here would write row ticks above it.
+    template <size_t... Is>
+    void assertRaised([[maybe_unused]] const char* operation, [[maybe_unused]] const detail::MatchedTable<Ts...>& matched, [[maybe_unused]] const ChangeTicks& ticks, std::index_sequence<Is...>) const {
+      (
+        [&] {
+          if constexpr (writes[Is]) {
+            [[maybe_unused]] const Tick largest = matched.archetype->table.column(matched.columns[Is]).largestTick;
+            OLY_ASSERT(ticks.current <= largest, "%s: %.*s ticks.current=%llu above the largest tick=%llu of a mutable column; use the ticks given to collectBlocks", operation, static_cast<int>(core::typeName<Query<Ts...>>().size()),
+                       core::typeName<Query<Ts...>>().data(), static_cast<unsigned long long>(ticks.current), static_cast<unsigned long long>(largest));
+          }
+        }(),
+        ...);
     }
 
     void assertNoChangedFilter([[maybe_unused]] const char* operation) const {

@@ -464,6 +464,30 @@ namespace {
     query.eachBlockIn(blocks[0], [](std::span<A>) {});
   }
 
+  void eachInAfterTickAdvance() {
+    oly::ecs::World world;
+    world.spawn(A{1});
+    auto& query = world.query<A>();
+    std::vector<oly::ecs::RowBlock> blocks;
+    query.collectBlocks(4, blocks);
+    world.advanceChangeTick(1);
+    auto guard = query.iterationGuard();
+
+    query.eachIn(blocks[0], [](A&) {});
+  }
+
+  void eachBlockInAfterTickAdvance() {
+    oly::ecs::World world;
+    world.spawn(A{1});
+    auto& query = world.query<A>();
+    std::vector<oly::ecs::RowBlock> blocks;
+    query.collectBlocks(4, blocks);
+    world.advanceChangeTick(1);
+    auto guard = query.iterationGuard();
+
+    query.eachBlockIn(blocks[0], [](std::span<A>) {});
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -486,6 +510,8 @@ int main(int argumentCount, char** arguments) {
     {"try_single_with_changed", trySingleWithChanged, {"trySingle", "Changed"}},
     {"each_with_future_tick", eachWithFutureTick, {"each", "ticks.current", "change tick"}},
     {"each_block_in_with_changed", eachBlockInWithChanged, {"eachBlockIn", "Changed"}},
+    {"each_in_after_tick_advance", eachInAfterTickAdvance, {"eachIn", "ticks.current", "largest tick"}},
+    {"each_block_in_after_tick_advance", eachBlockInAfterTickAdvance, {"eachBlockIn", "ticks.current", "largest tick"}},
     {"change_tick_of_dead_entity", changeTickOfDeadEntity, {"changeTickOf", "e=", "Stamp"}},
     {"change_tick_of_missing_component", changeTickOfMissingComponent, {"changeTickOf", "e=", "Stamp"}},
     {"get_with_future_tick", getWithFutureTick, {"get", "e=", "Stamp", "tick"}},

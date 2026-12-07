@@ -136,7 +136,7 @@ struct RowBlock {
   uint32_t rowCount;
 };
 
-void collectBlocks(uint32_t blockRows, std::vector<RowBlock>& blocks) const;
+void collectBlocks(uint32_t blockRows, std::vector<RowBlock>& blocks);
 template <class F>
 void eachIn(const RowBlock& block, F&& callback);
 template <class F>
@@ -145,7 +145,7 @@ std::span<const Entity> entitiesOf(const RowBlock& block) const;
 [[nodiscard]] detail::IterationGuard iterationGuard();
 ```
 
-The pieces a parallel loop is built from; a game calls [`eachParallel`](#queryeachparallel). `collectBlocks` empties `blocks`, then cuts each matched table into blocks of at most `blockRows` rows, tables in matched order and rows in order; `table` is the position of the table among the matched ones. `eachIn` and `eachBlockIn` run `each` and `eachBlock` on one block, and `entitiesOf` gives its entities. The caller holds `iterationGuard()` while it calls `eachIn` and `eachBlockIn`. Stops with `OLY_ASSERT` on `blockRows` 0 (`collectBlocks: blockRows=0`), without a guard (`eachIn: <Query type> without an iterationGuard()`) and on a block that no longer fits its table (`eachIn: <Query type> block table=<t> rows=<first>+<count> is stale or out of range`), with `eachBlockIn` in place of `eachIn` for that call.
+The pieces a parallel loop is built from; a game calls [`eachParallel`](#queryeachparallel). `collectBlocks` empties `blocks`, then cuts each matched table into blocks of at most `blockRows` rows, tables in matched order and rows in order; `table` is the position of the table among the matched ones. `collectBlocks` is not `const`: it skips the tables whose `Changed` column has a largest tick not newer than `lastRun`, and it raises the largest tick of the mutable columns of the tables it keeps, so the blocks that run in parallel write only row ticks. `eachIn` and `eachBlockIn` must get the same ticks as `collectBlocks`. `eachIn` and `eachBlockIn` run `each` and `eachBlock` on one block, and `entitiesOf` gives its entities. The caller holds `iterationGuard()` while it calls `eachIn` and `eachBlockIn`. Stops with `OLY_ASSERT` on `blockRows` 0 (`collectBlocks: blockRows=0`), without a guard (`eachIn: <Query type> without an iterationGuard()`) on a block that no longer fits its table (`eachIn: <Query type> block table=<t> rows=<first>+<count> is stale or out of range`) and on `ticks.current` above the largest tick of a mutable column of the block's table (`eachIn: <Query type> ticks.current=<n> above the largest tick=<m> of a mutable column`), with `eachBlockIn` in place of `eachIn` for that call.
 
 ## Iterate in parallel
 
