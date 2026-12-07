@@ -50,10 +50,10 @@ if(SCENARIO STREQUAL S4)
   endif()
 endif()
 
-if(SCENARIO STREQUAL S8)
+if(SCENARIO STREQUAL S8 OR SCENARIO STREQUAL S8w)
   string(JSON waveCount LENGTH "${json}" measures waves)
 
   if(NOT waveCount EQUAL 2)
-    message(FATAL_ERROR "S8 with 120 steps should record 2 waves, got ${waveCount}")
+    message(FATAL_ERROR "${SCENARIO} with 120 steps should record 2 waves, got ${waveCount}")
   endif()
 endif()

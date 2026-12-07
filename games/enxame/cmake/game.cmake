@@ -118,6 +118,7 @@ else()
   enxame_check_run(S3 S3 on --headless --scenario S3 --size 10000 --steps 5 --commit test)
   enxame_check_run(S6 S6 on --headless --scenario S6 --size 1000 --steps 5 --commit test)
   enxame_check_run(S8 S8 on --headless --scenario S8 --size 2000 --steps 120 --commit test)
+  enxame_check_run(S8w S8w on --headless --scenario S8w --size 2000 --steps 120 --commit test)
   enxame_check_run(S4 S4 on --headless --scenario S4 --size 1000 --commit test)
 
   # enxame_check_hash(<name> <scenario> <hash> <arguments...>), the test enxame.hash.<name>
@@ -141,6 +142,9 @@ else()
   enxame_check_hash(S6_threads8 S6 0x33f8f95eae13d5e5 --headless --scenario S6 --size 1000 --steps 120 --threads 8 --commit test)
   enxame_check_hash(S6_threads16 S6 0x33f8f95eae13d5e5 --headless --scenario S6 --size 1000 --steps 120 --threads 16 --commit test)
   enxame_check_hash(S8 S8 0xcbf29ce484222325 --headless --scenario S8 --size 2000 --steps 120 --threads 1 --commit test)
+  # 100 steps, not 120: at step 120 the wave is cleared and the world is empty.
+  enxame_check_hash(S8w S8w 0x8add7feb85392009 --headless --scenario S8w --size 2000 --steps 100 --threads 1 --commit test)
+  enxame_check_hash(S8w_threads8 S8w 0x8add7feb85392009 --headless --scenario S8w --size 2000 --steps 100 --threads 8 --commit test)
   enxame_check_hash(S5 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --steps 10000 --threads 1 --commit test)
   enxame_check_hash(S5_threads8 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --steps 10000 --threads 8 --commit test)
 

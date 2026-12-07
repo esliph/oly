@@ -1,10 +1,12 @@
 #include "world_hash.hpp"
 
 #include <algorithm>
+#include <array>
 #include <type_traits>
 #include <vector>
 
 #include "hashing.hpp"
+#include "mutations.hpp"
 #include "schema.generated.hpp"
 
 namespace enxame {
@@ -35,6 +37,25 @@ namespace enxame {
         if (present) {
           hash = foldBytes(hash, world.get<T>(entity));
         }
+      }
+
+      return hash;
+    }
+
+    // Only an entity with a mutation tag folds its 64 presence bytes, so the hash of every scenario without S8w's tags does not move.
+    uint64_t foldMutations(uint64_t hash, oly::ecs::World& world, oly::ecs::Entity entity) {
+      const std::array<oly::ecs::ComponentId, workloads::MutationPoolSize>& ids = mutationIds();
+      const bool tagged = std::any_of(ids.begin(), ids.end(), [&](oly::ecs::ComponentId id) {
+        return world.hasById(entity, id);
+      });
+
+      if (!tagged) {
+        return hash;
+      }
+
+      for (const oly::ecs::ComponentId id : ids) {
+        const uint8_t present = world.hasById(entity, id) ? 1 : 0;
+        hash = fnv1a(hash, &present, sizeof(present));
       }
 
       return hash;
@@ -77,6 +98,8 @@ namespace enxame {
       hash = foldComponent<game::BeltItem>(hash, world, entity);
       hash = foldComponent<game::Assembler>(hash, world, entity);
       hash = foldComponent<game::VehicleMotion>(hash, world, entity);
+
+      hash = foldMutations(hash, world, entity);
     }
 
     return hash;

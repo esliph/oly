@@ -62,7 +62,7 @@ namespace enxame {
       std::vector<uint64_t> stepNanoseconds;
       std::vector<uint64_t> allocationsPerStep; // operator new calls inside one frame
       std::vector<uint64_t> transitionsPerStep; // S3: status toggles of the last step of each frame
-      std::vector<WaveRecord> waves; // S8: one per completed wave
+      std::vector<WaveRecord> waves; // S8 and S8w: one per completed wave
       std::vector<std::vector<uint64_t>> systemNanoseconds; // [system slot]: only the steps where it ran
       std::vector<std::vector<uint64_t>> systemBlocks; // [system slot]: blocks of its parallel queries, only the steps where it ran
       std::vector<std::vector<std::vector<uint64_t>>> systemBusy; // [system slot][thread]: busy nanoseconds, only the steps where the thread took blocks
@@ -234,7 +234,7 @@ namespace enxame {
         return text;
       }
 
-      if (scenario == ScenarioId::S8) {
+      if (scenario == ScenarioId::S8 || scenario == ScenarioId::S8w) {
         return std::string("{ \"worldHash\": \"") + hash + "\", \"waves\": " + wavesJson(measurements.waves) + " }";
       }
 
@@ -517,7 +517,7 @@ namespace enxame {
         }
       }
 
-      if (*options.scenario == ScenarioId::S8 && world.resource<::waves::WaveClock>().wavesCompleted > measurements.waves.size()) {
+      if ((*options.scenario == ScenarioId::S8 || *options.scenario == ScenarioId::S8w) && world.resource<::waves::WaveClock>().wavesCompleted > measurements.waves.size()) {
         measurements.waves.push_back(waveRecordOf(world, world.resource<::waves::WaveClock>().wavesCompleted));
       }
 

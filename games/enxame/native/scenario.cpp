@@ -19,11 +19,12 @@
 #include "workloads/s5_replay.hpp"
 #include "workloads/s6_hierarchy.hpp"
 #include "workloads/s8_waves.hpp"
+#include "workloads/s8w_waves.hpp"
 
 namespace enxame {
   namespace {
     // Playable has no name, so no command line reaches it, and it shares S5's world.
-    constexpr std::array<ScenarioInfo, 9> Table{{
+    constexpr std::array<ScenarioInfo, 10> Table{{
       {"", workloads::S5Sizes, workloads::S5Seed, workloads::S5Run, ""},
       {"S1", workloads::S1Sizes, workloads::S1Seed, workloads::S1Run, ""},
       {"S2", workloads::S2Sizes, workloads::S2Seed, workloads::S2Run, ""},
@@ -33,9 +34,10 @@ namespace enxame {
       {"S6", workloads::S6Sizes, workloads::S6Seed, workloads::S6Run, ""},
       {"S7", {}, 0, {0, 0}, "needs assets"},
       {"S8", workloads::S8Sizes, workloads::S8Seed, workloads::S8Run, ""},
+      {"S8w", workloads::S8wSizes, workloads::S8wSeed, workloads::S8wRun, ""},
     }};
 
-    constexpr std::array<ScenarioId, 8> Listed{ScenarioId::S1, ScenarioId::S2, ScenarioId::S3, ScenarioId::S4, ScenarioId::S5, ScenarioId::S6, ScenarioId::S7, ScenarioId::S8};
+    constexpr std::array<ScenarioId, 9> Listed{ScenarioId::S1, ScenarioId::S2, ScenarioId::S3, ScenarioId::S4, ScenarioId::S5, ScenarioId::S6, ScenarioId::S7, ScenarioId::S8, ScenarioId::S8w};
 
     std::string sizesText(std::span<const uint32_t> sizes) {
       std::string text;
@@ -135,18 +137,19 @@ namespace enxame {
       world.resource<oly::camera2d::Camera>() = oly::camera2d::Camera{static_cast<float>(vehicles.columns - 1) * vehicles.spacing / 2.0f, static_cast<float>(rows - 1) * vehicles.spacing / 2.0f, 0.2f};
     }
 
-    void configureWaves(uint32_t size, oly::app::Engine& engine) {
+    template <auto Spawn>
+    void configureWaves(const WaveParameters& parameters, uint32_t size, oly::app::Engine& engine) {
       oly::ecs::World& world = engine.world();
 
-      world.insertResource(WaveParameters(workloads::S8Waves));
+      world.insertResource(WaveParameters(parameters));
       world.insertResource(WaveSize{size});
-      world.resource<waves::WaveClock>().stepsPerWave = workloads::S8Waves.stepsPerWave;
-      engine.addSystem<&spawnWave>(oly::app::UpdateBefore{}, "spawnWave").inStates({waves::intermission}).before<waves::Clock>();
+      world.resource<waves::WaveClock>().stepsPerWave = parameters.stepsPerWave;
+      engine.addSystem<Spawn>(oly::app::UpdateBefore{}, "spawnWave").inStates({waves::intermission}).template before<waves::Clock>();
       engine.addSystem<&clearWave>(oly::app::UpdateBefore{}, "clearWave").inStates({waves::assault}).before<waves::Clock>();
     }
 
-    void createWaves(oly::app::Engine& engine) {
-      engine.world().insertResource(game::Random{scenarioInfo(ScenarioId::S8).seed});
+    void createWaves(ScenarioId scenario, oly::app::Engine& engine) {
+      engine.world().insertResource(game::Random{scenarioInfo(scenario).seed});
       engine.world().resource<oly::camera2d::Camera>() = oly::camera2d::Camera{0.0f, 0.0f, 0.3f};
     }
 
@@ -255,7 +258,10 @@ namespace enxame {
         configureHierarchy(engine);
         break;
       case ScenarioId::S8:
-        configureWaves(size, engine);
+        configureWaves<&spawnWave>(workloads::S8Waves, size, engine);
+        break;
+      case ScenarioId::S8w:
+        configureWaves<&spawnMutatingWave>(workloads::S8wWaves, size, engine);
         break;
       default:
         configurePlayableWorld(engine);
@@ -274,7 +280,8 @@ namespace enxame {
         createHierarchy(size, engine);
         break;
       case ScenarioId::S8:
-        createWaves(engine);
+      case ScenarioId::S8w:
+        createWaves(scenario, engine);
         break;
       case ScenarioId::S1:
       case ScenarioId::S3:

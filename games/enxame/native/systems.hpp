@@ -28,9 +28,10 @@ namespace enxame {
   void rebuildFlowField(oly::app::Res<const TileMap> map, oly::app::Res<FlowField> flowField);
   void rebuildBelts(oly::app::Query<const game::Assembler> assemblers, oly::app::Res<Belts> belts, oly::app::Res<const FactoryParameters> factory);
 
-  // S3, S6 and S8.
+  // S3, S6, S8 and S8w.
   void toggleStatus(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Lookup<const game::Burning> burning, oly::app::Lookup<const game::Slowed> slowed, oly::app::Lookup<const game::Stunned> stunned, oly::app::Res<game::Random> random, oly::app::Res<StatusToggles> toggles, oly::app::Commands commands);
   void moveVehicles(oly::app::Query<oly::essentials2d::Position, oly::essentials2d::Rotation, game::VehicleMotion> vehicles, const oly::app::StepInfo& step);
   void spawnWave(oly::app::Res<game::Random> random, oly::app::Res<const waves::WaveClock> clock, oly::app::Res<const WaveSize> size, oly::app::Res<const WaveParameters> parameters, oly::app::Commands commands);
+  void spawnMutatingWave(oly::app::Res<game::Random> random, oly::app::Res<const waves::WaveClock> clock, oly::app::Res<const WaveSize> size, oly::app::Res<const WaveParameters> parameters, oly::app::Commands commands);
   void clearWave(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Res<const waves::WaveClock> clock, oly::app::Commands commands);
 }

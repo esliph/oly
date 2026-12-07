@@ -18,7 +18,8 @@ namespace enxame {
                                     S5,
                                     S6,
                                     S7,
-                                    S8 };
+                                    S8,
+                                    S8w };
 
   struct ScenarioInfo {
     std::string_view name; // "S1"; empty for an id with no row
@@ -30,7 +31,7 @@ namespace enxame {
 
   std::optional<ScenarioId> parseScenario(std::string_view name); // only names with a row in the table
   const ScenarioInfo& scenarioInfo(ScenarioId scenario);
-  std::span<const ScenarioId> listedScenarios(); // S1..S8 with a row, in order
+  std::span<const ScenarioId> listedScenarios(); // S1..S8 and S8w with a row, in order
 
   // Prints the reason to stderr and returns false when the scenario is blocked, or when size is not one of its frozen
   // sizes (checked in that order). A missing size is valid: the caller picks the first one.

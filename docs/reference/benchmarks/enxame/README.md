@@ -193,6 +193,12 @@ Not a gate: the ratios are recorded, with no target. A is phase 0 (`5eec212`) an
 - The small runs (S1 at 1000, S2, S5, S6) are slower on 8 threads than A on one, as in phase 3 (partial); not gated.
 - **World hash**: S5 is equal on both sides; the others are marked `DIFFERENT` because phase 0 wrote a hash only for S5.
 
+## Phase 4 (archetype removal)
+
+### S8w
+
+S8 repeats the same modifier combinations every wave, so its archetypes stop growing at 257. S8w is the scenario that keeps growing: a pool of 64 tags, a window of 8 tags that moves by 1 tag per wave, probability 0.5 per tag, 2000 enemies per wave, 60 steps per wave, 3000 steps (50 waves), seed 8. Wave `w` draws from the tags `w` to `w + 7`, so every combination that holds tag `w + 7` is new. The tags are outside the schema, so S8w is never saved. Run it with `--scenario S8w --size 2000`. Its record has the same per-wave `archetypes`, `liveEntities`, `columnBytes` and `residentBytes` as S8.
+
 ## Blocked scenarios
 
 - **S7**: blocked, the engine has no assets. The baseline is taken in phase 5.
