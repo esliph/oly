@@ -80,6 +80,7 @@ namespace oly::ecs {
     friend WorldStats stats(const World& world);
     friend uint64_t signatureLookupCount(const World& world);
     friend uint32_t archetypeCount(const World& world);
+    friend uint64_t archetypeRemovalCount(const World& world);
 
     struct QueryKey {
       std::vector<uint64_t> components; // (componentId << 1) | readOnly, in the order of Ts (or read followed by write)
@@ -103,6 +104,10 @@ namespace oly::ecs {
     std::vector<detail::QueryCacheBase*> queries_;
 
     std::unordered_map<uint64_t, detail::Edge> jumpEdges_; // (source.id << 32) | destination.id
+
+    std::vector<detail::Archetype*> idle_; // empty archetypes, but the root, waiting for their collection
+    uint64_t collections_ = 0; // calls to collectArchetypes
+    uint64_t archetypeRemovals_ = 0;
 
     detail::ImplicationTable implications_;
     detail::ObserverRegistry observers_;
@@ -139,6 +144,10 @@ namespace oly::ecs {
     // The tables, the allocator and the archetypes in creation order, pointing into this World until its next structural
     // change. A reserved entity (a CommandBuffer holds it) is a contract error (OLY_ASSERT): flush first.
     WorldImage image() const;
+    // Removes every archetype, except the empty one, whose table has stayed empty for at least `idleCollections` calls; 0 never
+    // removes. Invalidates every pointer, span and RowBlock into the World. A contract error during an iteration or a flush.
+    // Engine::runFixedStep calls it once per step.
+    void collectArchetypes(uint32_t idleCollections);
     // Rebuilds the World from an image. The World must never have held an entity and have only the empty archetype. Every
     // component the image names must be trivially copyable (OLY_ASSERT). Runs no observer; a query taken before sees the rows.
     void restore(const WorldImage& image);
@@ -310,6 +319,9 @@ namespace oly::ecs {
     [[gnu::noinline]] void addWithEdgeWork(Entity entity, detail::EntityRecord& record, const detail::Archetype& source, const detail::Edge& edge, ComponentId componentId, void* value);
     [[gnu::noinline]] void removeNotifying(Entity entity, const detail::Archetype& source, const detail::Edge& edge, ComponentId componentId);
     void refreshObservedFlags();
+    // Records that the table of `archetype` just became empty. Out of line: the callers are the hot path of destroy and move.
+    [[gnu::noinline]] void noteEmptied(detail::Archetype& archetype);
+    void removeArchetype(detail::Archetype& archetype);
 
     detail::Archetype* findOrCreate(detail::Signature signature);
     // Out of line on purpose: inlined into spawn<Ts...>, the signature copy trips a false -Warray-bounds in GCC release
@@ -348,6 +360,7 @@ namespace oly::ecs {
     bool checkComponentIndex(std::string* why) const;
     bool checkQueries(std::string* why) const;
     bool checkEdges(std::string* why) const;
+    bool checkRemoval(std::string* why) const;
     bool checkObservedFlags(std::string* why) const;
     bool checkImplications(std::string* why) const;
     bool checkResources(std::string* why) const;

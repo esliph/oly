@@ -95,6 +95,10 @@ namespace oly::ecs {
     result.archetypes.reserve(archetypes_.size());
 
     for (const auto& owned : archetypes_) {
+      if (!owned) {
+        continue;
+      }
+
       ArchetypeImage archetype;
       archetype.signature = owned->signature;
       archetype.entities = owned->table.entities();

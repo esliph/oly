@@ -10,7 +10,7 @@ Each row is a decision in force today: what was chosen, the reason, and the cost
 |---|---|---|
 | Archetype ECS with SoA tables | iteration close to a hand-written SoA | transitions move the entity between tables |
 | Memoized `±ComponentId` edges with column mapping | transition with no hash and no allocation | memory per archetype |
-| Archetypes never removed | stable pointers, queries without invalidation | empty archetypes remain |
+| Archetypes removed after K idle collections | bounded archetypes and column memory for games that keep making new combinations | a pass over the idle list per step; query caches and edges updated on removal; an `Archetype*` is stable only until a collection |
 | `detail/` + lint instead of pimpl | hot templates inline | boundary enforced by the lint, not by the compiler |
 | Separate template API and `ById` API | the hot path pays no indirection | two implementations to maintain |
 | `CommandBuffer` with one transition per entity | cheap batched flush | coalescing complexity (covered by fuzz) |

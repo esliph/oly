@@ -57,6 +57,9 @@ namespace oly::ecs::detail {
     std::vector<ComponentId> columnTypes; // sorted, data only
     Table table;
     core::SmallMap<ComponentId, Edge> addEdges, removeEdges;
+    std::vector<Archetype*> edgeSources; // archetypes with a cached add or remove edge into this one, each once
+    uint64_t emptySince = 0; // the collection count when the table last became empty; read only while it is empty
+    bool idle = false; // in World::idle_
 
     Archetype(ArchetypeId id, Signature signature);
   };

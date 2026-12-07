@@ -1,6 +1,5 @@
-#include "systems.hpp"
-
 #include "mutations.hpp"
+#include "systems.hpp"
 #include "workloads/s8w_waves.hpp"
 
 namespace enxame {

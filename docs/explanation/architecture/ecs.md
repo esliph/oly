@@ -17,12 +17,12 @@ Each layer uses only the ones below it. Public headers: `world`, `entity`, `comp
 | `component` | `componentId<T>()` gives dense per-process ids. `TypeInfo` holds size, alignment, whether the type is trivial (`memcpy` path) or a tag (size 0, no column), move and destroy pointers, and the stable id of a schema type. |
 | `entity` | `Entity` = 32-bit index + 32-bit generation. `EntityStore` holds the records and the free index list. It sits below the `World` so the `CommandBuffer` can reserve indices without knowing the `World`. |
 | `detail/table` | SoA storage: one `count` and `capacity` for all columns, each column aligned to 64 B, ×2 growth. It does not know about alive entities, records or queries. `pushUninit` leaves a dead row; `fillHole(r)` does a swap-remove and returns the displaced entity. |
-| `detail/archetype` | Owns a `Table`. Holds `signature` (with the tags) and `columnTypes` (only components with data); mixing the two up is the classic source of a wrong column. Memoized `±ComponentId` edges carry the precomputed `sourceToDestination` column mapping. Archetypes are never removed, so pointers are stable. |
+| `detail/archetype` | Owns a `Table`. Holds `signature` (with the tags) and `columnTypes` (only components with data); mixing the two up is the classic source of a wrong column. Memoized `±ComponentId` edges carry the precomputed `sourceToDestination` column mapping. An `Archetype*` is stable until a collection removes the archetype: a table that becomes empty enters the idle list with the collection count, and `collectArchetypes` removes the ones still empty after K collections (R-AR-1). |
 | `query` | `Query<Ts...>` cached by the `World`, with incremental matching. `With<...>` and `Without<...>` filters are part of the cache key. `each`, `eachBlock`, `single`, `trySingle`, and the block interface the parallel query uses (`collectBlocks`, `eachIn`). |
 | `query_by_id` | `QueryById`: the same query, type-erased through `ComponentId` lists (`read`, `write`, `with`, `without`). It is what `capi` and the TS client use. |
 | `command_buffer` | Records deferred structural changes. `spawn()` reserves the index immediately. `flush` groups by entity and makes a single transition per entity to the final archetype. `append` moves one buffer's commands to the end of another, which is how per-system buffers join the phase's. |
 | `world` | Sole owner of the records and the only one that calls `fillHole`, so fixing the record of the displaced entity lives in one place. |
-| `diagnostics` | Free functions: `checkInvariants`, `stats`, `signatureLookupCount`, `archetypeCount`. |
+| `diagnostics` | Free functions: `checkInvariants`, `stats`, `signatureLookupCount`, `archetypeCount`, `archetypeRemovalCount`. |
 
 ## `World` indices
 
@@ -81,6 +81,6 @@ The templates in `world.hpp` are thin and delegate to non-template functions by 
 
 ## Correctness
 
-- `checkInvariants` (I-1 to I-15), the fuzz against a model and `LifeCounter` are described in [Build, tests and tools](build-and-tests.md#tests).
+- `checkInvariants` (I-1 to I-16), the fuzz against a model and `LifeCounter` are described in [Build, tests and tools](build-and-tests.md#tests).
 - When changing structural logic, keep `checkInvariants` covering what changed, including the `QueryById` caches (which go into `checkQueries`), and run the `spec-conformance-reviewer` and `perf-reviewer` agents.
 - Test-only hooks (`flushSequential`, `setGeneration`, `CommandBuffer::forEach`) live in `detail/test_access.hpp` (`WorldTestAccess`, `EntityStoreTestAccess`, `CommandBufferTestAccess`). The public classes have nothing "for testing".

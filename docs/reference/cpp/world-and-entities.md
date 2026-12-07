@@ -209,6 +209,14 @@ bool isIterating() const noexcept;
 
 `true` while a query iterates or an observer runs ([Rules while a query iterates](../contract/changes.md#rules-while-a-query-iterates)).
 
+### `World::collectArchetypes`
+
+```cpp
+void collectArchetypes(uint32_t idleCollections);
+```
+
+Runs one collection. Each call advances the collection count, and removes every archetype, except the empty one, whose table has stayed empty for at least `idleCollections` calls. `0` never removes. A removal clears the archetype's cached edges, its query entries and its signature entry, and frees its id for the next archetype created. It invalidates every `Archetype*`, pointer, span and `RowBlock` into the `World`, so it is a structural change: a call during an iteration or a flush stops with `OLY_ASSERT` (`collectArchetypes during iteration=<n> or a flush applying=<n>`). `Engine::runFixedStep` calls it once per fixed step with `EngineConfig::archetypeIdleCollections` ([Engine](engine-and-systems.md)).
+
 ## Entity handles
 
 ### `Entity`
@@ -548,7 +556,7 @@ How to use these calls: [Debug the world](../../how-to/debug-the-world.md).
 bool checkInvariants(const World& world, std::string* why = nullptr);
 ```
 
-Checks the structural invariants I-1 and I-3 to I-15 of the [ECS specification](../../superpowers/specs/2026-10-16-ecs-archetype-spec.md) and returns `false` on the first that fails. With `why`, it writes the invariant and the object, for example `I-3 e=4:1`. It is compiled in every build.
+Checks the structural invariants I-1 and I-3 to I-16 of the [ECS specification](../../superpowers/specs/2026-10-16-ecs-archetype-spec.md) and returns `false` on the first that fails. With `why`, it writes the invariant and the object, for example `I-3 e=4:1`. It is compiled in every build.
 
 ### `stats`
 
@@ -569,9 +577,11 @@ struct WorldStats {
   std::vector<ArchetypeStats> archetypes;
   std::array<uint32_t, 33> histogram;
   uint64_t signatureLookups;
+  uint64_t archetypeRemovals;
 };
 
 WorldStats stats(const World& world);
+uint64_t archetypeRemovalCount(const World& world);
 ```
 
-The shape of the `World`. `archetypes` is by id. `columnBytes` is the memory of the archetype's columns and entities at its capacity, and `idleBytes` the part of it beyond `count`. `histogram[0]` counts the empty archetypes, and `histogram[i]` those with a count in `[2^(i-1), 2^i)`. `signatureLookups` counts the archetype lookups by signature.
+The shape of the `World`. `archetypes` is by id. `columnBytes` is the memory of the archetype's columns and entities at its capacity, and `idleBytes` the part of it beyond `count`. `histogram[0]` counts the empty archetypes, and `histogram[i]` those with a count in `[2^(i-1), 2^i)`. `signatureLookups` counts the archetype lookups by signature. `archetypeCount` and `archetypes` list the live archetypes only. `archetypeRemovals`, and `archetypeRemovalCount`, count the archetypes `collectArchetypes` removed since the `World` was created; a save does not keep it.

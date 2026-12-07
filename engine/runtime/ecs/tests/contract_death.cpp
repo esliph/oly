@@ -122,6 +122,24 @@ namespace {
     world.query<A>().each([&](A&) { world.flush(commandBuffer); });
   }
 
+  void collectInObserver(oly::ecs::ObserverContext& context) {
+    context.world().collectArchetypes(1);
+  }
+
+  void collectDuringEach() {
+    oly::ecs::World world;
+    world.spawn(A{1});
+    world.query<A>().each([&](A&) { world.collectArchetypes(1); });
+  }
+
+  void collectDuringFlush() {
+    oly::ecs::World world;
+    world.onAdd<A>(&collectInObserver);
+    auto commandBuffer = world.commands();
+    commandBuffer.add(commandBuffer.spawn(), A{1});
+    world.flush(commandBuffer);
+  }
+
   void commandAfterDestroy() {
     oly::ecs::World world;
     auto entity = world.spawn(A{1});
@@ -503,6 +521,8 @@ int main(int argumentCount, char** arguments) {
     {"append_other_world", appendOtherWorld, {"append", "different Worlds"}},
     {"get_dead_entity", getDeadEntity, {"get", "e=", "Position"}},
     {"flush_during_each", flushDuringEach, {"flush"}},
+    {"collect_during_each", collectDuringEach, {"collectArchetypes", "iteration"}},
+    {"collect_during_flush", collectDuringFlush, {"collectArchetypes", "iteration"}},
     {"command_after_destroy", commandAfterDestroy, {"after destroy"}},
     {"destroy_during_each_block", destroyDuringEachBlock, {"destroy"}},
     {"each_block_with_changed", eachBlockWithChanged, {"eachBlock", "Changed"}},

@@ -24,8 +24,12 @@ namespace oly::ecs::detail {
     virtual ~QueryCacheBase() = default;
 
     virtual void onArchetypeCreated(Archetype& archetype) = 0;
+    virtual void onArchetypeRemoved(const Archetype& archetype) = 0;
     virtual bool matches(const Archetype& archetype) const = 0;
     virtual bool isMatched(const Archetype* archetype) const = 0;
+    // The matched tables, in matched order. For checkInvariants: the pointers are only compared, never dereferenced, because an
+    // entry that survived a removal dangles.
+    virtual std::vector<const Archetype*> matchedArchetypes() const = 0;
   };
 
   // `signature`, `with` and `without` must be sorted.

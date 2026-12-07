@@ -36,6 +36,18 @@ namespace oly::core {
       return it->second;
     }
 
+    // Returns whether the key was there. Invalidates iterators and references after the key.
+    bool erase(K key) {
+      auto it = lowerBound(key);
+
+      if (it == items_.end() || it->first != key) {
+        return false;
+      }
+
+      items_.erase(it);
+      return true;
+    }
+
     size_t size() const noexcept {
       return items_.size();
     }

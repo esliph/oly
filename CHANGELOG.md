@@ -5,6 +5,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 ## Unreleased
 
 ### Breaking
+- An archetype can be removed, so an `Archetype*` or a `RowBlock` held across `World::collectArchetypes` is invalid ([World](docs/reference/cpp/world-and-entities.md#worldcollectarchetypes)).
 - `Query::collectBlocks` is no longer `const`, and the app `Lookup` constructor takes `ChangeTicks` ([Queries](docs/reference/cpp/queries.md#rowblock-and-querycollectblocks)).
 - `olyEngineCreate(fixedHz, maxStepsPerFrame, maxEventRounds)` takes a fourth argument, `uint32_t threadCount`: pass 1 for the behavior of before (0 is the machine's cores on `native`; a `web` build without threads treats 0 as 1). The TypeScript client passes 1 and `Module._olyEngineCreate` declares the fourth parameter ([C API](docs/reference/c-api.md#olyenginecreate)).
 - `oly::native_host::Game` builds its `Engine` with `threadCount = 0` (every core of the machine) unless the game passes its own `EngineConfig`; a game that registers systems that are not safe on several threads passes `{.threadCount = 1}` ([Native host](docs/reference/native-host.md#the-game)).
@@ -37,6 +38,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - Every target built with `oly_warnings` (engine, plugins, games) compiles with `-ffp-contract=off`: a build with FMA instructions no longer fuses `a * b + c`, so its floating-point results can change by the last bit ([Publishing](docs/explanation/architecture/publishing.md)).
 
 ### Added
+- `World::collectArchetypes(idleCollections)` removes the archetypes whose table stayed empty for that many collections, `archetypeRemovalCount(world)` and `WorldStats::archetypeRemovals` count the removals, and `checkInvariants` checks the new invariant I-16 ([World](docs/reference/cpp/world-and-entities.md#worldcollectarchetypes)).
 - `olyComponentGetConst`, the read-only `olyComponentGet`: it does not mark the component as changed ([C API](docs/reference/c-api.md#olycomponentgetconst)).
 - Change ticks: every row keeps a 64-bit tick per data component, marked when the row enters a table and on every mutable access. New on `World`: `changeTick`, `advanceChangeTick`, `changeTickOf<T>`, `get<T>(entity, tick)`, `tryGet<T>(entity, tick)` and a `const` overload of `tryGetById`. A mutable `get`/`tryGet` marks the component as changed and `get<const T>` does not. `checkInvariants` checks the new invariant I-15 ([World and entities](docs/reference/cpp/world-and-entities.md#worldchangetick-worldadvancechangetick-and-worldchangetickof)).
 - `Changed<T>`, a query filter that keeps the rows whose `T` changed since a tick, and a `const ChangeTicks&` overload of each `Query` iteration method. A mutable iteration marks the components it hands out; `QueryById` marks its write columns ([Queries](docs/reference/cpp/queries.md#changed)).

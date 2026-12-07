@@ -206,7 +206,7 @@ struct Archetype {
 };
 ```
 
-- **R-AR-1.** Archetypes live in `std::vector<std::unique_ptr<Archetype>>`, so the pointer is stable for the whole life of the `World`. In v1, archetypes are never removed.
+- **R-AR-1.** Archetypes live in `std::vector<std::unique_ptr<Archetype>>`, so the pointer is stable until the archetype is removed. An archetype is removed only by `World::collectArchetypes`, outside any iteration and flush, after its table stayed empty for K collections; the archetype with id 0 is never removed (phase 4).
 - **R-AR-2.** An `Edge` is created on the first transition. `srcToDst` is computed by merging the two sorted `columnTypes`, in O(k).
 - **R-AR-3.** The root archetype (empty signature) is created in the `World` constructor, with `id == 0`.
 - **R-AR-4.** `mask` is used only while the largest `ComponentId` is below 128. Above that, the test falls back to `std::includes`.
@@ -385,6 +385,7 @@ The invariants below must hold **between** any two public calls. `checkInvariant
 | I-13 | Every archetype signature is closed under implication | Implied component missing after a transition |
 | I-14 | In `resources_`, every slot with an `object` has a `destroy` function and appears exactly once in `insertionOrder`, and `insertionOrder` holds as many entries as there are occupied slots | Resource leaked, destroyed twice or destroyed without its destroy function when the store destroys in reverse insertion order |
 | I-15 | Every row tick of a column is at most the column's largest tick, which is at most the `World`'s change tick | A table skipped by `Changed<T>` although a row changed |
+| I-16 | No `bySignature_` value, `componentIndex_` key, cached edge target, `edgeSources` entry, `jumpEdges_` key or query matched entry names an archetype that is not live; every live archetype with an empty table, except id 0, is in the idle list with `emptySince` at most the collection count; the idle list holds no archetype twice and no removed one | A dangling pointer or a stale id after a removal; an empty archetype never collected |
 
 I-2 requires instrumentation: in debug, a `LifeCounter` test component increments and decrements a global counter in its constructor and destructor. The total must match the number of alive rows that contain that component.
 

@@ -24,16 +24,18 @@ namespace oly::ecs {
   struct WorldStats {
     uint32_t archetypeCount;
     uint32_t liveEntities;
-    std::vector<ArchetypeStats> archetypes; // by id
+    std::vector<ArchetypeStats> archetypes; // live archetypes in ascending id
     std::array<uint32_t, 33> histogram; // [0] = empty archetypes; [i] = count in [2^(i-1), 2^i)
     uint64_t signatureLookups;
+    uint64_t archetypeRemovals; // since the World was created; not saved
   };
 
-  // Checks invariants I-1 and I-3..I-14 (compiled in every build); I-2 depends on the
+  // Checks invariants I-1 and I-3..I-16 (compiled in every build); I-2 depends on the
   // tests' LifeCounter.
   // On failure writes the ID and the object to *why (e.g. "I-3 e=4:1") and returns false.
   bool checkInvariants(const World& world, std::string* why = nullptr);
   WorldStats stats(const World& world);
   uint64_t signatureLookupCount(const World& world);
-  uint32_t archetypeCount(const World& world);
+  uint32_t archetypeCount(const World& world); // live archetypes
+  uint64_t archetypeRemovalCount(const World& world); // removed by collectArchetypes since the World was created
 }

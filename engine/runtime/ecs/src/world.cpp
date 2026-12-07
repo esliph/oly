@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <unordered_set>
 #include <utility>
 
 namespace oly::ecs {
@@ -330,6 +331,22 @@ namespace oly::ecs {
     }
   }
 
+  namespace {
+    void eraseEdgesInto(core::SmallMap<ComponentId, detail::Edge>& edges, const detail::Archetype* target) {
+      std::vector<ComponentId> doomed;
+
+      for (const auto& [componentId, edge] : edges) {
+        if (edge.target == target) {
+          doomed.push_back(componentId);
+        }
+      }
+
+      for (ComponentId componentId : doomed) {
+        edges.erase(componentId);
+      }
+    }
+  }
+
   World::World()
     : deferred_(store_),
       applying_(store_) {
@@ -364,7 +381,76 @@ namespace oly::ecs {
       query->onArchetypeCreated(*archetype);
     }
 
+    noteEmptied(*archetype);
+
     return archetype;
+  }
+
+  void World::noteEmptied(detail::Archetype& archetype) {
+    if (archetype.id == 0) {
+      return;
+    }
+
+    archetype.emptySince = collections_;
+
+    if (!archetype.idle) {
+      archetype.idle = true;
+      idle_.push_back(&archetype);
+    }
+  }
+
+  void World::collectArchetypes(uint32_t idleCollections) {
+    OLY_ASSERT(iterationDepth() == 0 && applying_.empty(), "collectArchetypes during iteration=%u or a flush applying=%zu", iterationDepth(), applying_.commandCount());
+
+    ++collections_;
+
+    if (idleCollections == 0) {
+      return;
+    }
+
+    size_t kept = 0;
+
+    for (detail::Archetype* archetype : idle_) {
+      if (archetype->table.count() != 0) {
+        archetype->idle = false;
+      } else if (collections_ - archetype->emptySince >= idleCollections) {
+        removeArchetype(*archetype);
+      } else {
+        idle_[kept++] = archetype;
+      }
+    }
+
+    idle_.resize(kept);
+  }
+
+  void World::removeArchetype(detail::Archetype& archetype) {
+    bySignature_.erase(archetype.signature);
+
+    for (ComponentId componentId : archetype.signature) {
+      componentIndex_[componentId].erase(archetype.id);
+    }
+
+    for (detail::Archetype* source : archetype.edgeSources) {
+      eraseEdgesInto(source->addEdges, &archetype);
+      eraseEdgesInto(source->removeEdges, &archetype);
+    }
+
+    for (auto* edges : {&archetype.addEdges, &archetype.removeEdges}) {
+      for (const auto& [componentId, edge] : *edges) {
+        std::erase(edge.target->edgeSources, &archetype);
+      }
+    }
+
+    std::erase_if(jumpEdges_, [&archetype](const auto& entry) {
+      return static_cast<detail::ArchetypeId>(entry.first >> 32) == archetype.id || static_cast<detail::ArchetypeId>(entry.first) == archetype.id;
+    });
+
+    for (detail::QueryCacheBase* query : queries_) {
+      query->onArchetypeRemoved(archetype);
+    }
+
+    archetypes_[archetype.id].reset();
+    ++archetypeRemovals_;
   }
 
   Entity World::place(detail::Archetype& archetype) {
@@ -414,6 +500,10 @@ namespace oly::ecs {
       store_.record(moved->index).row = row;
     }
 
+    if (archetype.table.count() == 0) {
+      noteEmptied(archetype);
+    }
+
     store_.release(entity.index);
     return observed;
   }
@@ -436,6 +526,10 @@ namespace oly::ecs {
 
     if (auto moved = source.table.fillHole(sourceRow)) {
       store_.record(moved->index).row = sourceRow;
+    }
+
+    if (source.table.count() == 0) {
+      noteEmptied(source);
     }
 
     record.archetype = &destination;
@@ -587,6 +681,11 @@ namespace oly::ecs {
     detail::Archetype* destination = findOrCreate(resolveSignature(source.signature, std::move(signature), entity));
     detail::Edge edge = detail::buildEdge(source, *destination, adding ? componentId : detail::NoComponent);
     edge.work = edgeWork(observers_, source.signature, edge);
+
+    if (std::find(destination->edgeSources.begin(), destination->edgeSources.end(), &source) == destination->edgeSources.end()) {
+      destination->edgeSources.push_back(&source);
+    }
+
     return edges.insert(componentId, std::move(edge));
   }
 
@@ -647,6 +746,10 @@ namespace oly::ecs {
 
   void World::refreshObservedFlags() {
     for (const auto& owned : archetypes_) {
+      if (!owned) {
+        continue;
+      }
+
       detail::Archetype& archetype = *owned;
       archetype.observed = observers_.signatureMask(archetype.signature);
 
@@ -713,7 +816,7 @@ namespace oly::ecs {
       return fail(why, "I-11", "iterating=" + std::to_string(iterationDepth()));
     }
 
-    return checkArchetypes(why) && checkRecords(why) && checkFreeList(why) && checkComponentIndex(why) && checkQueries(why)
+    return checkArchetypes(why) && checkRemoval(why) && checkRecords(why) && checkFreeList(why) && checkComponentIndex(why) && checkQueries(why)
       && checkEdges(why) && checkObservedFlags(why) && checkImplications(why) && checkResources(why);
   }
 
@@ -747,6 +850,10 @@ namespace oly::ecs {
 
   bool World::checkImplications(std::string* why) const {
     for (const auto& owned : archetypes_) {
+      if (!owned) {
+        continue;
+      }
+
       const detail::Signature& signature = owned->signature;
 
       for (ComponentId componentId : signature) {
@@ -763,6 +870,10 @@ namespace oly::ecs {
 
   bool World::checkObservedFlags(std::string* why) const {
     for (const auto& owned : archetypes_) {
+      if (!owned) {
+        continue;
+      }
+
       const detail::Archetype& archetype = *owned;
 
       if (archetype.observed != observers_.signatureMask(archetype.signature)) {
@@ -788,7 +899,14 @@ namespace oly::ecs {
   }
 
   bool World::checkArchetypes(std::string* why) const {
+    size_t live = 0;
+
     for (size_t i = 0; i < archetypes_.size(); ++i) {
+      if (!archetypes_[i]) {
+        continue;
+      }
+
+      ++live;
       const detail::Archetype& archetype = *archetypes_[i];
 
       auto it = bySignature_.find(archetype.signature);
@@ -802,7 +920,7 @@ namespace oly::ecs {
       }
     }
 
-    if (bySignature_.size() != archetypes_.size()) {
+    if (bySignature_.size() != live) {
       return fail(why, "I-6", "different sizes");
     }
 
@@ -887,6 +1005,10 @@ namespace oly::ecs {
 
   bool World::checkComponentIndex(std::string* why) const {
     for (const auto& owned : archetypes_) {
+      if (!owned) {
+        continue;
+      }
+
       for (ComponentId componentId : owned->signature) {
         const uint16_t* column = componentId < componentIndex_.size() ? componentIndex_[componentId].find(owned->id) : nullptr;
 
@@ -898,8 +1020,8 @@ namespace oly::ecs {
 
     for (size_t componentId = 0; componentId < componentIndex_.size(); ++componentId) {
       for (const auto& [archetypeId, column] : componentIndex_[componentId]) {
-        if (archetypeId >= archetypes_.size()) {
-          return fail(why, "I-7", "cid=" + std::to_string(componentId));
+        if (archetypeId >= archetypes_.size() || !archetypes_[archetypeId]) {
+          return fail(why, "I-16", "componentIndex cid=" + std::to_string(componentId) + " names archetype " + std::to_string(archetypeId));
         }
 
         const detail::Archetype& archetype = *archetypes_[archetypeId];
@@ -916,6 +1038,10 @@ namespace oly::ecs {
   bool World::checkQueries(std::string* why) const {
     for (size_t queryIndex = 0; queryIndex < queries_.size(); ++queryIndex) {
       for (const auto& owned : archetypes_) {
+        if (!owned) {
+          continue;
+        }
+
         if (queries_[queryIndex]->isMatched(owned.get()) != queries_[queryIndex]->matches(*owned)) {
           return fail(why, "I-8", "query=" + std::to_string(queryIndex) + " " + archetypeLabel(*owned));
         }
@@ -925,9 +1051,83 @@ namespace oly::ecs {
     return true;
   }
 
+  bool World::checkRemoval(std::string* why) const {
+    std::unordered_set<const detail::Archetype*> live;
+
+    for (const auto& owned : archetypes_) {
+      if (owned) {
+        live.insert(owned.get());
+      }
+    }
+
+    for (const auto& [signature, archetype] : bySignature_) {
+      if (!live.contains(archetype)) {
+        return fail(why, "I-16", "bySignature names an archetype that is not live");
+      }
+    }
+
+    std::unordered_set<const detail::Archetype*> listed;
+
+    for (const detail::Archetype* archetype : idle_) {
+      if (!live.contains(archetype) || !archetype->idle || archetype->id == 0 || !listed.insert(archetype).second) {
+        return fail(why, "I-16", "idle list: an archetype is removed, root, not marked idle or listed twice");
+      }
+    }
+
+    for (const auto& owned : archetypes_) {
+      if (!owned) {
+        continue;
+      }
+
+      if (owned->idle != listed.contains(owned.get())) {
+        return fail(why, "I-16", archetypeLabel(*owned) + " has idle=" + std::to_string(owned->idle) + " but is " + (listed.contains(owned.get()) ? "" : "not ") + "in the idle list");
+      }
+
+      for (const detail::Archetype* source : owned->edgeSources) {
+        if (!live.contains(source)) {
+          return fail(why, "I-16", "edgeSources of " + archetypeLabel(*owned) + " names an archetype that is not live");
+        }
+      }
+
+      for (int adding = 1; adding >= 0; --adding) {
+        for (const auto& [componentId, edge] : adding ? owned->addEdges : owned->removeEdges) {
+          if (!live.contains(edge.target)) {
+            return fail(why, "I-16", std::string(adding ? "add" : "remove") + " edge cid=" + std::to_string(componentId) + " of " + archetypeLabel(*owned) + " targets an archetype that is not live");
+          }
+
+          const std::vector<detail::Archetype*>& sources = edge.target->edgeSources;
+
+          if (std::find(sources.begin(), sources.end(), owned.get()) == sources.end()) {
+            return fail(why, "I-16", std::string(adding ? "add" : "remove") + " edge cid=" + std::to_string(componentId) + " of " + archetypeLabel(*owned) + " is missing from the edgeSources of its target");
+          }
+        }
+      }
+
+      if (owned->table.count() == 0 && owned->id != 0 && (!listed.contains(owned.get()) || owned->emptySince > collections_)) {
+        return fail(why, "I-16", archetypeLabel(*owned) + " is empty and not idle");
+      }
+    }
+
+    for (const auto& [key, edge] : jumpEdges_) {
+      if (!live.contains(edge.target)) {
+        return fail(why, "I-16", "jump edge targets an archetype that is not live");
+      }
+    }
+
+    for (size_t queryIndex = 0; queryIndex < queries_.size(); ++queryIndex) {
+      for (const detail::Archetype* matched : queries_[queryIndex]->matchedArchetypes()) {
+        if (!live.contains(matched)) {
+          return fail(why, "I-16", "query=" + std::to_string(queryIndex) + " matches an archetype that is not live");
+        }
+      }
+    }
+
+    return true;
+  }
+
   bool World::checkEdges(std::string* why) const {
     for (const auto& owned : archetypes_) {
-      if (!checkCachedEdges(*owned, implications_, why)) {
+      if (owned && !checkCachedEdges(*owned, implications_, why)) {
         return false;
       }
     }
@@ -936,8 +1136,8 @@ namespace oly::ecs {
       const uint32_t sourceId = static_cast<uint32_t>(key >> 32), destinationId = static_cast<uint32_t>(key);
       const std::string where = "jump " + std::to_string(sourceId) + "->" + std::to_string(destinationId);
 
-      if (sourceId >= archetypes_.size() || destinationId >= archetypes_.size()) {
-        return fail(why, "I-9", where + " id");
+      if (sourceId >= archetypes_.size() || destinationId >= archetypes_.size() || !archetypes_[sourceId] || !archetypes_[destinationId]) {
+        return fail(why, "I-16", where + " names an archetype that is not live");
       }
       if (edge.target != archetypes_[destinationId].get()) {
         return fail(why, "I-9", where + " destination");

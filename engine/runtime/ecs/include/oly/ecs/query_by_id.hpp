@@ -178,7 +178,9 @@ namespace oly::ecs {
         }
       } else {
         for (const auto& archetype : all) {
-          onArchetypeCreated(*archetype);
+          if (archetype) {
+            onArchetypeCreated(*archetype);
+          }
         }
       }
     }
@@ -189,6 +191,21 @@ namespace oly::ecs {
 
     bool isMatched(const detail::Archetype* archetype) const override {
       return std::any_of(matched_.begin(), matched_.end(), [archetype](const detail::MatchedTableById& matched) { return matched.archetype == archetype; });
+    }
+
+    std::vector<const detail::Archetype*> matchedArchetypes() const override {
+      std::vector<const detail::Archetype*> archetypes;
+      archetypes.reserve(matched_.size());
+
+      for (const detail::MatchedTableById& matched : matched_) {
+        archetypes.push_back(matched.archetype);
+      }
+
+      return archetypes;
+    }
+
+    void onArchetypeRemoved(const detail::Archetype& archetype) override {
+      std::erase_if(matched_, [&archetype](const detail::MatchedTableById& matched) { return matched.archetype == &archetype; });
     }
 
     void onArchetypeCreated(detail::Archetype& archetype) override {

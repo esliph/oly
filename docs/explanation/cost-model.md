@@ -29,7 +29,7 @@ Each combination of components is one table. A game that gives entities of one k
 
 A parallel query has the same limit. Its blocks never span two tables, so a table with fewer rows than a block is one block, and a phase of many tiny tables gives the threads little to share.
 
-Fewer, fixed combinations per kind of entity keep tables large. `oly::ecs::stats(world)` reports the archetype count and a histogram of table sizes, which shows fragmentation directly ([Debug the world](../how-to/debug-the-world.md)). Archetypes are never removed today, so a game that keeps creating new combinations keeps their tables until the `World` dies.
+Fewer, fixed combinations per kind of entity keep tables large. `oly::ecs::stats(world)` reports the archetype count and a histogram of table sizes, which shows fragmentation directly ([Debug the world](../how-to/debug-the-world.md)). The `World` removes an archetype whose table has stayed empty for `archetypeIdleCollections` fixed steps (60 by default, 0 never removes), so a game that keeps creating new combinations keeps a bounded number of archetypes and column bytes; a combination that empties and refills within that time is kept.
 
 ## Threads
 
