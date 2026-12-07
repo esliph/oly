@@ -105,6 +105,7 @@ namespace oly::ecs {
 
     std::unordered_map<uint64_t, detail::Edge> jumpEdges_; // (source.id << 32) | destination.id
 
+    std::vector<detail::ArchetypeId> freeIds_; // the empty slots of archetypes_, in descending order: back() is the lowest, the next one reused
     std::vector<detail::Archetype*> idle_; // empty archetypes, but the root, waiting for their collection
     uint64_t collections_ = 0; // calls to collectArchetypes
     uint64_t archetypeRemovals_ = 0;

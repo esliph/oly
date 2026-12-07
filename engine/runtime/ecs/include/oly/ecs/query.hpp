@@ -381,7 +381,13 @@ namespace oly::ecs {
         matched.changedColumn = detail::columnOf(archetype, changedId_);
       }
 
-      matched_.push_back(matched);
+      if (matched_.empty() || matched_.back().archetype->id < archetype.id) {
+        matched_.push_back(matched);
+        return;
+      }
+
+      const auto position = std::lower_bound(matched_.begin(), matched_.end(), archetype.id, [](const detail::MatchedTable<Ts...>& entry, detail::ArchetypeId id) { return entry.archetype->id < id; });
+      matched_.insert(position, matched);
     }
 
     template <class F, size_t... Is>

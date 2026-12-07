@@ -54,7 +54,7 @@ A system declares what it reads and writes through the types of its parameters. 
 ## Parallel queries
 
 - `eachParallel` and `eachBlockParallel` exist only on the `Query` parameter of a system; on any other query they are a contract error.
-- A block holds at most `ParallelBlockRows` (1024) rows of one table. Tables are never merged into one block. The blocks follow the tables in matched order and the rows in order, and their index is that order.
+- A block holds at most `ParallelBlockRows` (1024) rows of one table. Tables are never merged into one block. The blocks follow the tables in matched order and the rows in order, and their index is that order. The matched order is ascending archetype id, and a removed archetype's id is reused by the next one created, so the order is a function of the `World`'s state, not of when the query was created.
 - In a frame phase, with one thread, or with one block, the blocks run in block order on the thread that runs the system.
 - The commands and events of each block join the system's own after the loop, in block order: after what the system recorded before the loop, and before what it records after it.
 - The outputs of the blocks are read after the loop, in block order, each block's in the order of its output calls. They stay valid until the system's next parallel query.

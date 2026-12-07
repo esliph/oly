@@ -220,7 +220,13 @@ namespace oly::ecs {
         matched.columns.push_back(detail::columnOf(archetype, componentId));
       }
 
-      matched_.push_back(std::move(matched));
+      if (matched_.empty() || matched_.back().archetype->id < archetype.id) {
+        matched_.push_back(std::move(matched));
+        return;
+      }
+
+      const auto position = std::lower_bound(matched_.begin(), matched_.end(), archetype.id, [](const detail::MatchedTableById& entry, detail::ArchetypeId id) { return entry.archetype->id < id; });
+      matched_.insert(position, std::move(matched));
     }
 
     void endIteration([[maybe_unused]] uint32_t level) noexcept {

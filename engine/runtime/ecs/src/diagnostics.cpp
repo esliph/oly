@@ -1,7 +1,5 @@
 #include "oly/ecs/diagnostics.hpp"
 
-#include <algorithm>
-
 #include "oly/ecs/world.hpp"
 
 namespace oly::ecs {
@@ -14,7 +12,7 @@ namespace oly::ecs {
   }
 
   uint32_t archetypeCount(const World& world) {
-    return static_cast<uint32_t>(std::count_if(world.archetypes_.begin(), world.archetypes_.end(), [](const auto& owned) { return owned != nullptr; }));
+    return static_cast<uint32_t>(world.archetypes_.size() - world.freeIds_.size());
   }
 
   uint64_t archetypeRemovalCount(const World& world) {

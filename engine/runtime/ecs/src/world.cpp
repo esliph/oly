@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <functional>
 #include <unordered_set>
 #include <utility>
 
@@ -363,9 +364,17 @@ namespace oly::ecs {
       return it->second;
     }
 
-    const auto id = static_cast<detail::ArchetypeId>(archetypes_.size());
-    archetypes_.push_back(std::make_unique<detail::Archetype>(id, signature));
-    detail::Archetype* archetype = archetypes_.back().get();
+    const auto id = freeIds_.empty() ? static_cast<detail::ArchetypeId>(archetypes_.size()) : freeIds_.back();
+    auto created = std::make_unique<detail::Archetype>(id, signature);
+
+    if (freeIds_.empty()) {
+      archetypes_.push_back(std::move(created));
+    } else {
+      freeIds_.pop_back();
+      archetypes_[id] = std::move(created);
+    }
+
+    detail::Archetype* archetype = archetypes_[id].get();
     archetype->observed = observers_.signatureMask(archetype->signature);
     bySignature_.emplace(std::move(signature), archetype);
 
@@ -421,6 +430,7 @@ namespace oly::ecs {
     }
 
     idle_.resize(kept);
+    std::sort(freeIds_.begin(), freeIds_.end(), std::greater<>());
   }
 
   void World::removeArchetype(detail::Archetype& archetype) {
@@ -449,6 +459,7 @@ namespace oly::ecs {
       query->onArchetypeRemoved(archetype);
     }
 
+    freeIds_.push_back(archetype.id);
     archetypes_[archetype.id].reset();
     ++archetypeRemovals_;
   }
@@ -1114,11 +1125,37 @@ namespace oly::ecs {
       }
     }
 
+    std::vector<bool> isFree(archetypes_.size(), false);
+
+    for (size_t index = 0; index < freeIds_.size(); ++index) {
+      const detail::ArchetypeId id = freeIds_[index];
+
+      if (id >= archetypes_.size() || archetypes_[id] || isFree[id] || (index > 0 && freeIds_[index - 1] <= id)) {
+        return fail(why, "I-16", "free ids: " + std::to_string(id) + " is live, out of range, listed twice or out of descending order");
+      }
+
+      isFree[id] = true;
+    }
+
+    for (size_t id = 0; id < archetypes_.size(); ++id) {
+      if (!archetypes_[id] && !isFree[id]) {
+        return fail(why, "I-16", "slot " + std::to_string(id) + " is empty and not in the free ids");
+      }
+    }
+
     for (size_t queryIndex = 0; queryIndex < queries_.size(); ++queryIndex) {
+      const detail::Archetype* previous = nullptr;
+
       for (const detail::Archetype* matched : queries_[queryIndex]->matchedArchetypes()) {
         if (!live.contains(matched)) {
           return fail(why, "I-16", "query=" + std::to_string(queryIndex) + " matches an archetype that is not live");
         }
+
+        if (previous && previous->id >= matched->id) {
+          return fail(why, "I-16", "query=" + std::to_string(queryIndex) + " matched tables are not in ascending id");
+        }
+
+        previous = matched;
       }
     }
 
