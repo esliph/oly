@@ -219,6 +219,55 @@ Commit `e883c9c`, the commit that added S8w and changed no engine file. Release 
 
 The maximum of waves 26 to 50 is above the maximum of waves 1 to 25 for both measures: archetypes 6527 against 3328, column bytes 15035904 against 7665408. S8w grows about 128 archetypes per wave, so it proves row 14.
 
+#### Row 14: with archetype removal
+
+Commit `fdb2fb6`, release build, frozen run length (3000 steps, 50 waves), one repetition each, with the default K (`EngineConfig::archetypeIdleCollections = 60`) and with `--archetype-idle 0`, which never removes. The harness binary ran directly: `--headless --scenario S8w --size 2000 --steps 3000 --commit fdb2fb6 --out <file>`, plus `--archetype-idle 0` for the second run. The records are `fdb2fb6-S8w-2000.json` and `fdb2fb6-S8w-2000-idle0.json`.
+
+| wave | archetypes, K = 60 | column bytes, K = 60 | removals, K = 60 | archetypes, K = 0 | column bytes, K = 0 |
+|---|---|---|---|---|---|
+| 1 | 257 | 589824 | 0 | 257 | 589824 |
+| 6 | 257 | 589824 | 641 | 897 | 2064384 |
+| 11 | 257 | 589824 | 1280 | 1536 | 3536640 |
+| 16 | 257 | 589824 | 1920 | 2176 | 5011200 |
+| 21 | 256 | 587520 | 2561 | 2816 | 6485760 |
+| 26 | 256 | 587520 | 3200 | 3455 | 7958016 |
+| 31 | 257 | 589824 | 3840 | 4096 | 9434880 |
+| 36 | 257 | 589824 | 4479 | 4735 | 10907136 |
+| 41 | 257 | 589824 | 5119 | 5375 | 12381696 |
+| 46 | 257 | 589824 | 5759 | 6015 | 13856256 |
+| 50 | 257 | 589824 | 6271 | 6527 | 15035904 |
+
+- **Row 14: with removal, the maximum of waves 26 to 50 is at most the maximum of waves 1 to 25:** archetypes 257 against 257, column bytes 589824 against 589824. Without removal, the later maximum is above the earlier one: archetypes 6527 against 3328, column bytes 15035904 against 7665408, the same values as the baseline.
+- Each wave leaves about 128 archetypes empty, and the `World` removes them 60 steps later. The ids are reused, so `archetypes_` does not grow either.
+- Resident bytes, first and last wave: S8w 7143424 to 8916992 with removal and 7135232 to 35024896 without; S8 7233536 to 8101888 with removal and 7127040 to 8032256 without. Removal turns S8w's slope from about 570 KB per wave to about 36 KB per wave. S8's slope does not change: its archetypes refill every wave; the run removes 9 archetypes, each empty for 60 steps.
+- Step time of the same runs, p50: S8w 2062 ns with removal, 33821 ns without; S8 1698 ns in both. Without removal, the queries of S8w visit thousands of empty tables every step. These are one run each, in one session; they are context, not a gate.
+
+#### S3 does not churn
+
+S3 at the default K, frozen run length, commit `fdb2fb6`: `measures.archetypeRemovals` is `{ "total": 0, "afterSettling": 0 }`. Its status toggles move entities between archetypes that never stay empty for 60 steps.
+
+#### Cost on the other scenarios
+
+- Command: `ENXAME_THREADS=8 sh games/enxame/compare/compare.sh 5eec212 fdb2fb6`, A is phase 0 (`5eec212`) and B is the commit with removal and its measurements (`fdb2fb6`), 10 repetitions each, alternating. The build ran under 4 CPUs and 5 GB and the runs under 8 CPUs, through `ENXAME_BUILD_COMPOSE_FILE` and `ENXAME_RUN_COMPOSE_FILE`, as in phase 3; B runs with `--threads 8` and the default K. The summaries are the `5eec212-fdb2fb6-threads8-<scenario>-<size>.json` files.
+
+| scenario | size | ratio p50, phase 4 | pairs p50 | ratio p50, phase 3 (change detection) |
+|---|---|---|---|---|
+| S1 | 1000 | 2.291 | 2.209 to 2.463 | 2.281 |
+| S1 | 10000 | 0.822 | 0.767 to 0.865 | 0.813 |
+| S1 | 100000 | 0.305 | 0.293 to 0.316 | 0.309 |
+| S2 | 50000 | 2.692 | 2.672 to 2.762 | 2.714 |
+| S3 | 10000 | 0.883 | 0.842 to 0.960 | 0.956 |
+| S5 | 2000 | 5.213 | 4.999 to 5.285 | 5.175 |
+| S6 | 1000 | 2.237 | 2.173 to 2.245 | 2.216 |
+| S8 | 2000 | 0.691 | 0.646 to 0.700 | 0.688 |
+
+- Not gated. Every phase 4 ratio is within 0.08 of phase 3's; the largest move, S3 from 0.956 to 0.883, is inside phase 3's pair spread (0.923 to 1.013 is the phase 3 range; 0.842 to 0.960 this one), so no cost of the collection shows in S1 or S3.
+- `summarize.py` did not read a scenario with a letter (`S8w`): its run names and its order now accept one, and S8w is listed as run by B only.
+
+#### Hashes
+
+`enxame.hash.*`, `enxame.waves.S8_*` and `enxame.save.*` pass with their phase 3 values at the default K, on 1 and 8 threads. No hash changed, so row 3 keeps its value and the web run was not repeated.
+
 ## Blocked scenarios
 
 - **S7**: blocked, the engine has no assets. The baseline is taken in phase 5.

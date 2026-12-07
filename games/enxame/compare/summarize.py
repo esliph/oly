@@ -15,7 +15,8 @@ import re
 import statistics
 import sys
 
-RUN_NAME = re.compile(r"^(?P<key>S\d+-\d+)-(?P<repetition>\d+)\.json$")
+RUN_NAME = re.compile(r"^(?P<key>S\d+[a-z]*-\d+)-(?P<repetition>\d+)\.json$")
+SCENARIO_NAME = re.compile(r"^S(?P<number>\d+)(?P<variant>[a-z]*)$")
 STEP_FIELDS = ("p50", "p99", "max")
 
 
@@ -112,10 +113,12 @@ def worldHashes(runs):
     return {run["measures"]["worldHash"] for run in runs if "worldHash" in run["measures"]}
 
 
+# A variant (S8w) sorts right after its base scenario (S8).
 def keyOrder(key):
     scenario, size = key.split("-")
+    name = SCENARIO_NAME.match(scenario)
 
-    return int(scenario[1:]), int(size)
+    return int(name["number"]), name["variant"], int(size)
 
 
 def summarizeKey(aRuns, bRuns, aLabel, bLabel):

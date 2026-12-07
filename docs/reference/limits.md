@@ -8,7 +8,7 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 
 | Feature | Phase |
 |---|---|
-| sparse storage, relations between entities, removal of empty archetypes | 4 |
+| sparse storage, relations between entities | a later phase |
 | assets | 5 |
 | drawing (`render2d`) | 6 |
 | MSVC and macOS | 7 |

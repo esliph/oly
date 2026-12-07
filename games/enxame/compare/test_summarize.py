@@ -123,5 +123,14 @@ class SummarizeTest(unittest.TestCase):
         self.assertIn("## Listed by one commit only\n\n- S4-1000\n", self.readSummary())
 
 
+    def testCompareOrdersAScenarioWithASuffixAfterItsBase(self):
+        self.writeRun("a", "S8", 2000, 1, 100)
+        self.writeRun("b", "S8w", 2000, 1, 100)
+        self.writeRun("b", "S10", 2000, 1, 100)
+
+        summarize.summarize(self.results, "A", "B")
+
+        self.assertIn("## Listed by one commit only\n\n- S8-2000\n- S8w-2000\n- S10-2000\n", self.readSummary())
+
 if __name__ == "__main__":
     unittest.main()
