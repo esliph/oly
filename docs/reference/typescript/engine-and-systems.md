@@ -21,6 +21,7 @@ interface EngineConfig {
   fixedHz?: number;
   maxStepsPerFrame?: number;
   maxEventRounds?: number;
+  archetypeIdleCollections?: number;
 }
 ```
 
@@ -29,6 +30,7 @@ interface EngineConfig {
 | `fixedHz` | `60` | a finite number above 0 | fixed steps per second |
 | `maxStepsPerFrame` | `5` | an integer, 1 or more | the most fixed steps one `frame` runs |
 | `maxEventRounds` | `16` | an integer, 1 or more | the most event rounds in one step |
+| `archetypeIdleCollections` | `60` | an integer, 0 or more | the fixed steps an archetype stays empty before the `World` removes it |
 
 ### `Engine.dispose`
 

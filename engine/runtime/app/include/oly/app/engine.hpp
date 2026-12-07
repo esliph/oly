@@ -48,6 +48,8 @@ namespace oly::app {
     // Threads that run the systems of a phase side by side, the calling one included; 0 is the machine's cores. 1 runs everything on the
     // calling thread. The result never depends on it.
     uint32_t threadCount = 1;
+    // Fixed steps an archetype stays empty before the World removes it; 0 never removes.
+    uint32_t archetypeIdleCollections = 60;
   };
 
   class Engine {

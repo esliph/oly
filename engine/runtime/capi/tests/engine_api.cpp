@@ -14,6 +14,8 @@
 #include "oly/app/task_context.hpp"
 #include "oly/capi/c_api.h"
 #include "oly/capi/engine.hpp"
+#include "oly/capi/world.hpp"
+#include "oly/ecs/diagnostics.hpp"
 #include "test_actions.hpp"
 #include "test_events.hpp"
 #include "test_machines.hpp"
@@ -74,8 +76,8 @@ namespace {
     double now = 0.0;
     bool primed = false;
 
-    explicit EngineFixture(uint32_t threadCount = 1)
-      : engine(olyEngineCreate(60.0, 5, 16, threadCount)) {
+    explicit EngineFixture(uint32_t threadCount = 1, uint32_t archetypeIdleCollections = 60)
+      : engine(olyEngineCreate(60.0, 5, 16, threadCount, archetypeIdleCollections)) {
       g_order.clear();
       g_invocations.clear();
       g_kinds.clear();
@@ -785,6 +787,23 @@ TEST_CASE("a refused restore names the cause") {
 
   CHECK(loaded == 0);
   CHECK(std::string(olyEngineLoadRefusal(fixture.engine)).find("magic") != std::string::npos);
+  CHECK(fixture.invariantsHold());
+}
+
+TEST_CASE("olyEngineCreate passes archetypeIdleCollections: with 1 an emptied archetype is removed at the next step") {
+  struct Marked {
+    uint32_t value;
+  };
+
+  EngineFixture fixture(1, 1);
+  oly::ecs::World& world = oly::capi::worldOf(olyEngineWorld(fixture.engine));
+  const oly::ecs::Entity entity = world.spawn(Marked{7});
+  fixture.next();
+  CHECK(oly::ecs::archetypeRemovalCount(world) == 0);
+
+  world.destroy(entity);
+  fixture.next();
+  CHECK(oly::ecs::archetypeRemovalCount(world) == 1);
   CHECK(fixture.invariantsHold());
 }
 

@@ -252,8 +252,8 @@ export class Bridge {
     this.module._olyQueryEnd(world, iteration);
   }
 
-  engineCreate(fixedHz: number, maxStepsPerFrame: number, maxEventRounds: number): number {
-    const engine = this.module._olyEngineCreate(fixedHz, maxStepsPerFrame, maxEventRounds, 1) >>> 0;
+  engineCreate(fixedHz: number, maxStepsPerFrame: number, maxEventRounds: number, archetypeIdleCollections: number): number {
+    const engine = this.module._olyEngineCreate(fixedHz, maxStepsPerFrame, maxEventRounds, 1, archetypeIdleCollections) >>> 0;
     this.module._olyWebHostInstallScriptInvoker(engine);
     this.sync();
 

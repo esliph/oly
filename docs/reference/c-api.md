@@ -258,10 +258,11 @@ The contract of the loop, the pause and a hidden game is that of `oly::app::Engi
 ### `olyEngineCreate`
 
 ```c
-OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds, uint32_t threadCount);
+OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds, uint32_t threadCount,
+                            uint32_t archetypeIdleCollections);
 ```
 
-Creates an engine with its own world, then calls the game's `oly::app::setUpGame`, which the build of the game generates ([CMake](cmake.md)): it declares the schema (events, actions and machines in schema order, and the reflection table) and installs the game's plugins. After it, the index of an event in the schema is its event type, the id of an action is what `olyResolveAction` returns, and every machine of the schema is declared. `fixedHz`, `maxStepsPerFrame` and `maxEventRounds` must be positive; otherwise it is a contract violation. `threadCount` is the number of threads that run the systems of a phase side by side, the calling thread included: 1 runs everything on the calling thread, and 0 is the number of cores the machine reports (1 when it reports none). A `web` build has no threads: it accepts only 0 and 1, 0 means 1 there, and any other value is a contract violation. The result of a frame never depends on `threadCount` ([Parallel systems](contract/parallel.md)). The caller owns the engine and ends it with `olyEngineDestroy`.
+Creates an engine with its own world, then calls the game's `oly::app::setUpGame`, which the build of the game generates ([CMake](cmake.md)): it declares the schema (events, actions and machines in schema order, and the reflection table) and installs the game's plugins. After it, the index of an event in the schema is its event type, the id of an action is what `olyResolveAction` returns, and every machine of the schema is declared. `fixedHz`, `maxStepsPerFrame` and `maxEventRounds` must be positive; otherwise it is a contract violation. `threadCount` is the number of threads that run the systems of a phase side by side, the calling thread included: 1 runs everything on the calling thread, and 0 is the number of cores the machine reports (1 when it reports none). A `web` build has no threads: it accepts only 0 and 1, 0 means 1 there, and any other value is a contract violation. The result of a frame never depends on `threadCount` ([Parallel systems](contract/parallel.md)). `archetypeIdleCollections` is the number of fixed steps an archetype stays empty before the world removes it; 0 never removes, and 60 is the default of `EngineConfig`. The caller owns the engine and ends it with `olyEngineDestroy`.
 
 ### `olyEngineDestroy`
 

@@ -110,7 +110,7 @@ int main(void) {
   uint32_t machine = 0;
   CHECK(olyResolveState(low(CAPI_TEST_STATE_PLAYING), high(CAPI_TEST_STATE_PLAYING), &machine) == 1);
   CHECK(machine == olyResolveMachine(low(CAPI_TEST_MACHINE_GAME), high(CAPI_TEST_MACHINE_GAME)));
-  OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1);
+  OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
   olyEngineSetScriptInvoker(engine, invoke, &record);
   olyEntitySpawn(olyEngineWorld(engine), &entity);
   olyComponentAdd(olyEngineWorld(engine), entity.index, entity.generation, record.componentId, &initial);

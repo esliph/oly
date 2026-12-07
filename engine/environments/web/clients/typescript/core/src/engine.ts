@@ -20,6 +20,8 @@ export interface EngineConfig {
   fixedHz?: number;
   maxStepsPerFrame?: number;
   maxEventRounds?: number;
+  // Fixed steps an archetype stays empty before the World removes it; 0 never removes. Default 60.
+  archetypeIdleCollections?: number;
 }
 
 export interface HandlerRegistration {

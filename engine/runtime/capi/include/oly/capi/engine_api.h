@@ -50,10 +50,11 @@ extern "C" {
 // given to olyEngineSetScriptInvoker.
 typedef void (*OlyScriptInvoker)(void* userData, OlyEngine* engine, uint32_t kind, uint32_t id, const void* events, uint32_t eventCount);
 
-// fixedHz, maxStepsPerFrame and maxEventRounds must be positive (OLY_ASSERT). Declares the schema with
+// fixedHz, maxStepsPerFrame and maxEventRounds must be positive (OLY_ASSERT). archetypeIdleCollections is the number of fixed
+// steps an archetype stays empty before the world removes it (0 never removes). Declares the schema with
 // oly::app::declareSchema: the event's index in the schema is its event type, its action ids come from olyResolveAction and
 // its machines from olyResolveMachine.
-OLY_API OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds, uint32_t threadCount);
+OLY_API OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds, uint32_t threadCount, uint32_t archetypeIdleCollections);
 OLY_API void olyEngineDestroy(OlyEngine* engine);
 // Owned by the engine: valid until olyEngineDestroy and never passed to olyWorldDestroy.
 OLY_API OlyWorld* olyEngineWorld(OlyEngine* engine);

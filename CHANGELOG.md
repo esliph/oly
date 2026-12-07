@@ -5,6 +5,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 ## Unreleased
 
 ### Breaking
+- `olyEngineCreate` takes a fifth argument, `uint32_t archetypeIdleCollections`: pass 60 for the default. The `Engine` collects archetypes at the end of every fixed step, paused or not, so a held `Archetype*` does not survive a step; `EngineConfig::archetypeIdleCollections` and the TypeScript `EngineConfig.archetypeIdleCollections` set K ([Loop](docs/reference/contract/loop.md#the-fixed-step)).
 - An archetype can be removed, so an `Archetype*` or a `RowBlock` held across `World::collectArchetypes` is invalid ([World](docs/reference/cpp/world-and-entities.md#worldcollectarchetypes)).
 - `Query::collectBlocks` is no longer `const`, and the app `Lookup` constructor takes `ChangeTicks` ([Queries](docs/reference/cpp/queries.md#rowblock-and-querycollectblocks)).
 - `olyEngineCreate(fixedHz, maxStepsPerFrame, maxEventRounds)` takes a fourth argument, `uint32_t threadCount`: pass 1 for the behavior of before (0 is the machine's cores on `native`; a `web` build without threads treats 0 as 1). The TypeScript client passes 1 and `Module._olyEngineCreate` declares the fourth parameter ([C API](docs/reference/c-api.md#olyenginecreate)).

@@ -471,6 +471,9 @@ namespace oly::app {
     if (!pausedThisStep_) {
       ++steps_;
     }
+
+    // Also on paused steps: removal depends on how many collections ran, not on the clock.
+    world_.collectArchetypes(config_.archetypeIdleCollections);
   }
 
   void Engine::dispatchEvents() {

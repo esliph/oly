@@ -39,6 +39,7 @@ Then the call goes on with row 3 of [the order of a frame](#the-order-of-a-frame
 | 4 | event dispatch, in rounds ([Events](events.md#rounds)) | runs |
 | 5 | the pending state requests apply; when a machine changed, event dispatch again ([States](states.md#when-a-change-applies)) | runs |
 | end | the clock advances one step | the clock does not advance |
+| end | the `World` collects its archetypes once ([World](../cpp/world-and-entities.md#worldcollectarchetypes)): one that stayed empty for `archetypeIdleCollections` collections is removed (0 never removes) | runs |
 
 A step is paused when the pause is requested at its start ([Pause](#pause)).
 

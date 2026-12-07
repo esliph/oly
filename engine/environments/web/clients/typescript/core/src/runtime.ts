@@ -345,6 +345,7 @@ export class Runtime {
     const fixedHz = config.fixedHz ?? 60;
     const maxStepsPerFrame = config.maxStepsPerFrame ?? 5;
     const maxEventRounds = config.maxEventRounds ?? 16;
+    const archetypeIdleCollections = config.archetypeIdleCollections ?? 60;
 
     if (!Number.isFinite(fixedHz) || fixedHz <= 0) {
       throw new ContractError(`createEngine fixedHz=${fixedHz}: must be a positive number`);
@@ -357,7 +358,11 @@ export class Runtime {
       throw new ContractError(`createEngine maxEventRounds=${maxEventRounds}: must be a positive integer`);
     }
 
-    const handle = this.#bridge.engineCreate(fixedHz, maxStepsPerFrame, maxEventRounds);
+    if (!Number.isInteger(archetypeIdleCollections) || archetypeIdleCollections < 0) {
+      throw new ContractError(`createEngine archetypeIdleCollections=${archetypeIdleCollections}: must be a non-negative integer`);
+    }
+
+    const handle = this.#bridge.engineCreate(fixedHz, maxStepsPerFrame, maxEventRounds, archetypeIdleCollections);
     const world = new World(this, this.#bridge.engineWorld(handle), false);
     const engine = new Engine(this, handle, world, () => {
       this.#engines.delete(handle);

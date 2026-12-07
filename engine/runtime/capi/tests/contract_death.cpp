@@ -84,81 +84,81 @@ namespace {
   }
 
   void systemSpawnOutsideSystem() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
     OlyEntity entity{};
 
     olySystemSpawn(engine, &entity);
   }
 
   void enginePhaseOutOfRange() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
 
     olyEngineAddScriptSystem(engine, 5, "x");
   }
 
   void loadReportListOutOfRange() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
 
     olyEngineLoadReportCount(engine, 5);
   }
 
   void engineEmitOutOfRange() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
     uint32_t value = 0;
 
     olyEngineEmit(engine, 5, &value);
   }
 
   void scheduleScriptTaskNegativeInterval() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
     OlyTaskHandle task{};
 
     olyEngineScheduleScriptTask(engine, 0.0, -1.0, 1, &task);
   }
 
   void bindButtonWrongKind() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
     olyEngineBindButton(engine, oly::input::axis2dAction("move").id, 0x0007002Cu);
   }
 
   void actionUndeclared() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
     olyEngineClearBindings(engine, 9);
   }
 
   void directSpawnOutsideContext() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
     OlyEntity entity{};
 
     olyDirectSpawn(engine, &entity);
   }
 
   void contextScopeOutsideContext() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
 
     olyContextScopeTo(engine, 0, 0, 1);
   }
 
   void stateHookInvalidWhen() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
 
     olyEngineAddScriptStateHook(engine, 2, capiGame().id, 0, "x");
   }
 
   void requestStateOutOfRangeC() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
 
     olyEngineRequestState(engine, capiGame().id, 9);
   }
 
   void setScriptInvokerNull() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
 
     olyEngineSetScriptInvoker(engine, nullptr, nullptr);
   }
 
   void scriptWithoutInvoker() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
     olyEngineAddScriptSystem(engine, 1, "x");
 
     olyEngineFrame(engine, 0.0);
@@ -166,7 +166,7 @@ namespace {
   }
 
   void orderSystemsCycle() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
     const uint32_t first = olyEngineAddScriptSystem(engine, 1, "first");
     const uint32_t second = olyEngineAddScriptSystem(engine, 1, "second");
 

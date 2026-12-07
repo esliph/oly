@@ -34,6 +34,7 @@ runFixedStep():
   dispatchEvents()             rounds, up to maxEventRounds
   applyStateTransition()       parent machines first
   ++steps_                     only when not paused, after dispatch, so handlers see the step's time()
+  world.collectArchetypes(K)   always, paused or not; K = archetypeIdleCollections
 ```
 
 - `time()` is `steps_ × fixedDeltaTime`: no accumulated floating-point sum. `StepTolerance` (1e-9 of a step) keeps the accumulator's rounding from losing or duplicating a step.

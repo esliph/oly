@@ -14,6 +14,7 @@ struct EngineConfig {
   uint32_t maxStepsPerFrame = 5;
   uint32_t maxEventRounds = 16;
   uint32_t threadCount = 1;
+  uint32_t archetypeIdleCollections = 60;
 };
 
 explicit Engine(ecs::World& world, EngineConfig config = {});
@@ -25,7 +26,7 @@ ecs::World& world() noexcept;
 uint32_t threadCount() const noexcept;
 ```
 
-`fixedHz` is the number of fixed steps per second, `maxStepsPerFrame` the most steps one `frame` runs, `maxEventRounds` the most event rounds per step, and `threadCount` the threads that run a phase, the calling one included, with 0 for the machine's cores ([Threads](../contract/parallel.md#threads)). The first three must be positive: the constructor stops with `OLY_ASSERT` (`Engine: fixedHz=<value> must be positive`, `Engine: maxStepsPerFrame must be positive`, `Engine: maxEventRounds must be positive`). A `threadCount` above 1 in a web build stops with `JobPool: threadCount=<n> needs threads, which this web build lacks`. The `Engine` keeps a reference to `world`, which `world()` returns: declare the `World` first, so it outlives the `Engine`. `threadCount()` is the count in use, never 0. The destructor discards the pending tasks, then destroys the plugins in reverse install order.
+`archetypeIdleCollections` is the number of fixed steps an archetype stays empty before the `World` removes it, 0 never removing ([Loop](../contract/loop.md#the-fixed-step)). `fixedHz` is the number of fixed steps per second, `maxStepsPerFrame` the most steps one `frame` runs, `maxEventRounds` the most event rounds per step, and `threadCount` the threads that run a phase, the calling one included, with 0 for the machine's cores ([Threads](../contract/parallel.md#threads)). The first three must be positive: the constructor stops with `OLY_ASSERT` (`Engine: fixedHz=<value> must be positive`, `Engine: maxStepsPerFrame must be positive`, `Engine: maxEventRounds must be positive`). A `threadCount` above 1 in a web build stops with `JobPool: threadCount=<n> needs threads, which this web build lacks`. The `Engine` keeps a reference to `world`, which `world()` returns: declare the `World` first, so it outlives the `Engine`. `threadCount()` is the count in use, never 0. The destructor discards the pending tasks, then destroys the plugins in reverse install order.
 
 ```cpp
 oly::ecs::World world;
