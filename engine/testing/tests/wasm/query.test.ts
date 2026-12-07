@@ -443,6 +443,23 @@ test("a view set of an enum field refuses an index outside the enum and stores a
   });
 });
 
+test("a TS world.get is not a change to C++", () => {
+  withWorld((world) => {
+    const entities = spawnMovers(world, 6);
+    fixture.fixtureMarkChanges(world.handle);
+
+    for (const entity of entities) {
+      world.get(entity, Position);
+    }
+
+    assert.equal(fixture.fixtureCountChangedPositions(world.handle), 0);
+
+    world.set(entities[0], Position, { x: 1, y: 1 });
+
+    assert.equal(fixture.fixtureCountChangedPositions(world.handle), 1);
+  });
+});
+
 test("a write through a TS column view is a change to C++", () => {
   withWorld((world) => {
     spawnMovers(world, 6);

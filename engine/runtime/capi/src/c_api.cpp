@@ -6,6 +6,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "handles.hpp"
@@ -243,6 +244,10 @@ int32_t olyComponentHas(OlyWorld* world, uint32_t index, uint32_t generation, ui
 
 void* olyComponentGet(OlyWorld* world, uint32_t index, uint32_t generation, uint32_t componentId) {
   return world->world.tryGetById(oly::capi::entityOf(index, generation), componentId);
+}
+
+const void* olyComponentGetConst(OlyWorld* world, uint32_t index, uint32_t generation, uint32_t componentId) {
+  return std::as_const(world->world).tryGetById(oly::capi::entityOf(index, generation), componentId);
 }
 
 OlyQuery* olyQueryCreate(OlyWorld* world, const uint32_t* componentIds, uint32_t readCount, uint32_t writeCount, uint32_t withCount, uint32_t withoutCount) {

@@ -39,6 +39,7 @@ export interface OlyModule {
   _olyComponentRemove(world: number, index: number, generation: number, componentId: number): void;
   _olyComponentHas(world: number, index: number, generation: number, componentId: number): number;
   _olyComponentGet(world: number, index: number, generation: number, componentId: number): number;
+  _olyComponentGetConst(world: number, index: number, generation: number, componentId: number): number;
   _olyQueryCreate(
     world: number,
     componentIds: number,

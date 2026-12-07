@@ -214,6 +214,11 @@ export class Bridge {
     return this.module._olyComponentGet(world, entityIndex(entity), entityGeneration(entity), componentId) >>> 0;
   }
 
+  // Same as get, without marking the component as changed: for a read that copies the value out.
+  getConst(world: number, entity: Entity, componentId: number): number {
+    return this.module._olyComponentGetConst(world, entityIndex(entity), entityGeneration(entity), componentId) >>> 0;
+  }
+
   queryCreate(world: number, ids: readonly number[], readCount: number, writeCount: number, withCount: number, withoutCount: number): number {
     if (ids.length > this.idsCapacity) {
       this.free(this.idsPointer);

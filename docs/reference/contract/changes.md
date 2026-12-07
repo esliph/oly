@@ -72,9 +72,9 @@ Every row keeps one [change tick](../glossary.md#the-world-and-entities) per dat
 | a mutable iteration: `T` in a query, not `const T` | the `T` of every row it visits, before the callback |
 | `get<T>`, `tryGet<T>`, `getById`, the non-`const` `tryGetById`, `Lookup<T>::get` and `tryGet` | that component |
 | `QueryById` | its write columns |
-| `olyComponentGet`, and so a TypeScript `world.get` | that component |
+| `olyComponentGet`, and so a TypeScript `world.set` | that component |
 | `olyQueryBegin` | the write columns of every block, at the call |
-| `get<const T>`, `tryGet<const T>`, the `const` `tryGetById`, `Lookup<const T>`, a `const T` column, a read column of `olyQueryBegin` | nothing |
+| `get<const T>`, `tryGet<const T>`, the `const` `tryGetById`, `Lookup<const T>`, a `const T` column, a read column of `olyQueryBegin`, `olyComponentGetConst`, and so a TypeScript `world.get` | nothing |
 
 - A mutable access marks whether or not it writes: it can report an extra change, never miss one.
 - A write through a pointer kept after the access that returned it is not marked again.

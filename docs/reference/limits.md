@@ -45,7 +45,7 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 
 - **No fixed-size chunks and no enableable components**, and no phase plans them.
 - **`Changed<T>` is C++ only, and filters rows.** A query takes one `Changed`, of a data component; `eachBlock` and `single` refuse it; the C API and TypeScript have no filter ([`Changed`](cpp/queries.md#changed)).
-- **A mutable access marks even when it writes nothing.** A mutable query, `get<T>`, `olyComponentGet` (and so a TypeScript `world.get`) and a write column of `olyQueryBegin` report a change for every row they reach ([Change ticks](contract/changes.md#change-ticks)).
+- **A mutable access marks even when it writes nothing.** A mutable query, `get<T>`, `olyComponentGet` and a write column of `olyQueryBegin` report a change for every row they reach ([Change ticks](contract/changes.md#change-ticks)).
 - **`ComponentId` is valid only inside the process.** A save and a client name a type by its stable id.
 - **Observers do not see direct field writes.** A write through `get`, `tryGet` or a query runs no observer; only `add`, `remove`, `destroy`, `spawn` and the flush do ([When observers run](contract/changes.md#when-observers-run)).
 - **A cycle of observers can loop forever.** The commands an observer records are applied until nothing is pending; nothing stops observers that always record more ([When observers run](contract/changes.md#when-observers-run)).

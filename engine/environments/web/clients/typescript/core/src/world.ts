@@ -111,7 +111,7 @@ export class World {
   }
 
   get<F extends Fields>(entity: Entity, type: ComponentType<string, F>): ValueOf<F> {
-    const address = this.#addressOf("get", entity, type);
+    const address = this.#addressOf("get", entity, type, false);
 
     return readValue<F>(this.#bridge.heap, type.layout, address);
   }
@@ -198,12 +198,12 @@ export class World {
     this.#bridge.add(this.handle, entity, componentId, address);
   }
 
-  #addressOf(operation: string, entity: Entity, type: ComponentType<string, Fields>): number {
+  #addressOf(operation: string, entity: Entity, type: ComponentType<string, Fields>, marksChange = true): number {
     this.#assertUsable(operation);
     this.#assertAlive(operation, entity, type);
 
     const componentId = componentIdOf(this.#runtime, type);
-    const address = this.#bridge.get(this.handle, entity, componentId);
+    const address = marksChange ? this.#bridge.get(this.handle, entity, componentId) : this.#bridge.getConst(this.handle, entity, componentId);
 
     if (address === 0) {
       throw contractError(operation, entity, type, "entity does not have the component");

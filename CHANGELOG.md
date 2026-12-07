@@ -5,6 +5,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 ## Unreleased
 
 ### Breaking
+- `Query::collectBlocks` is no longer `const`, and the app `Lookup` constructor takes `ChangeTicks` ([Queries](docs/reference/cpp/queries.md#rowblock-and-querycollectblocks)).
 - `olyEngineCreate(fixedHz, maxStepsPerFrame, maxEventRounds)` takes a fourth argument, `uint32_t threadCount`: pass 1 for the behavior of before (0 is the machine's cores on `native`; a `web` build without threads treats 0 as 1). The TypeScript client passes 1 and `Module._olyEngineCreate` declares the fourth parameter ([C API](docs/reference/c-api.md#olyenginecreate)).
 - `oly::native_host::Game` builds its `Engine` with `threadCount = 0` (every core of the machine) unless the game passes its own `EngineConfig`; a game that registers systems that are not safe on several threads passes `{.threadCount = 1}` ([Native host](docs/reference/native-host.md#the-game)).
 - `detail::HasChildren` of `essentials2d` and `essentials3d` is `oly::essentials2d::HasChildren` and `oly::essentials3d::HasChildren`, a tag of the plugin's `.oly`; and destroying a parent destroys its children in ascending entity index, not in the order they were added, so the slots they free come back in another order ([essentials2d](docs/reference/plugins/essentials2d.md#haschildren)).
@@ -36,13 +37,14 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - Every target built with `oly_warnings` (engine, plugins, games) compiles with `-ffp-contract=off`: a build with FMA instructions no longer fuses `a * b + c`, so its floating-point results can change by the last bit ([Publishing](docs/explanation/architecture/publishing.md)).
 
 ### Added
+- `olyComponentGetConst`, the read-only `olyComponentGet`: it does not mark the component as changed ([C API](docs/reference/c-api.md#olycomponentgetconst)).
 - Change ticks: every row keeps a 64-bit tick per data component, marked when the row enters a table and on every mutable access. New on `World`: `changeTick`, `advanceChangeTick`, `changeTickOf<T>`, `get<T>(entity, tick)`, `tryGet<T>(entity, tick)` and a `const` overload of `tryGetById`. A mutable `get`/`tryGet` marks the component as changed and `get<const T>` does not. `checkInvariants` checks the new invariant I-15 ([World and entities](docs/reference/cpp/world-and-entities.md#worldchangetick-worldadvancechangetick-and-worldchangetickof)).
 - `Changed<T>`, a query filter that keeps the rows whose `T` changed since a tick, and a `const ChangeTicks&` overload of each `Query` iteration method. A mutable iteration marks the components it hands out; `QueryById` marks its write columns ([Queries](docs/reference/cpp/queries.md#changed)).
 - Each system has a change tick and the tick of its last run: `Query<..., ecs::Changed<T>>` and `Lookup<T>::changed(entity)` mean changed since this system last ran, `Lookup<T>::get` and a mutable `Query` mark with the system's tick, and `Changed<T>` declares a read of `T` ([The ticks of a system](docs/reference/contract/changes.md#the-ticks-of-a-system)).
 
 ### Changed
 - `propagateTransforms` of `essentials2d` and `essentials3d` recomputes only the roots whose `Position`, `Rotation`, `Scale` or `WorldTransform` changed and the children whose own components or whose parent's `WorldTransform` changed, equal to a full recompute ([How `WorldTransform` stays current](docs/explanation/transforms.md#how-worldtransform-stays-current)).
-- `olyComponentGet`, and so a TypeScript `world.get`, marks the component as changed, and a write column of `olyQueryBegin` marks its rows; a read of the essentials plugins and of the inspector listing does not mark ([C API](docs/reference/c-api.md#olycomponentget)).
+- A TypeScript `world.get` no longer marks the component as changed: it reads through `olyComponentGetConst`. `olyComponentGet`, and so a TypeScript `world.set`, marks the component as changed, and a write column of `olyQueryBegin` marks its rows; a read of the essentials plugins and of the inspector listing does not mark ([C API](docs/reference/c-api.md#olycomponentget)).
 
 ### Migration
 

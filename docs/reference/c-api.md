@@ -217,6 +217,14 @@ void* olyComponentGet(OlyWorld* world, uint32_t index, uint32_t generation, uint
 
 Returns a pointer to the value of the component, owned by the world. Returns `NULL` if the entity is dead, the component is absent or the component is a tag. The pointer is valid until the next structural change. The call marks the component as changed, whether or not the caller writes through the pointer ([Change ticks](contract/changes.md#change-ticks)).
 
+### `olyComponentGetConst`
+
+```c
+const void* olyComponentGetConst(OlyWorld* world, uint32_t index, uint32_t generation, uint32_t componentId);
+```
+
+The read-only form of `olyComponentGet`: the same pointer rules, but the call does not mark the component as changed. The caller must not write through the pointer. The TypeScript client uses it for `world.get`.
+
 ## Queries
 
 ### `olyQueryCreate`

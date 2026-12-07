@@ -123,6 +123,9 @@ OLY_API int32_t olyComponentHas(OlyWorld* world, uint32_t index, uint32_t genera
 // NULL if the entity is dead, the component is absent or is a tag. The component counts as changed (it is marked with the
 // World's change tick), whether or not the caller writes through the pointer.
 OLY_API void* olyComponentGet(OlyWorld* world, uint32_t index, uint32_t generation, uint32_t componentId);
+// Same as olyComponentGet, for a caller that only reads: the component is not marked as changed. The caller must not write
+// through the pointer.
+OLY_API const void* olyComponentGetConst(OlyWorld* world, uint32_t index, uint32_t generation, uint32_t componentId);
 
 // componentIds = read | write | with | without, concatenated. The query belongs to the World (there is no destroy) and is
 // cached by spec: the same combination returns the same pointer. In read/write, an unknown,

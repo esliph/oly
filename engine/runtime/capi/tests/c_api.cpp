@@ -107,6 +107,19 @@ TEST_CASE("olyComponentGet marks the component") {
   CHECK(fixture.ecs().changeTickOf<B>(entity) == 1);
 }
 
+TEST_CASE("olyComponentGetConst returns the value without marking the component") {
+  WorldFixture fixture;
+  const oly::ecs::Entity entity = fixture.ecs().spawn(A{7}, B{0, 0});
+  fixture.ecs().advanceChangeTick(1);
+
+  const A* value = static_cast<const A*>(olyComponentGetConst(fixture.world, entity.index, entity.generation, oly::ecs::componentId<A>()));
+
+  REQUIRE(value != nullptr);
+  CHECK(value->value == 7);
+  CHECK(fixture.ecs().changeTickOf<A>(entity) == 1);
+  CHECK(fixture.ecs().changeTickOf<B>(entity) == 1);
+}
+
 TEST_CASE("olyQueryBegin marks its write columns, not its read columns") {
   WorldFixture fixture;
   const oly::ecs::Entity entity = fixture.ecs().spawn(A{1}, B{0, 0});
