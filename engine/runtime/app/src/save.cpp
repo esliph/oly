@@ -212,9 +212,13 @@ namespace oly::app {
       writeBlock(writer, collector.descriptorOf(info.name, info.stableId), reflection_, static_cast<const std::byte*>(world_.tryResourceById(resource)), 1);
     }
 
+    writer.u64(image.collections);
+    writer.u32(image.archetypeSlots);
     writer.u32(static_cast<uint32_t>(image.archetypes.size()));
 
     for (const ecs::ArchetypeImage& archetype : image.archetypes) {
+      writer.u32(archetype.id);
+      writer.u64(archetype.entities.empty() ? archetype.emptySince : 0);
       writer.u32(static_cast<uint32_t>(archetype.signature.size()));
 
       for (const ecs::ComponentId component : archetype.signature) {

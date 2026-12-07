@@ -43,14 +43,14 @@ namespace {
     return std::vector<std::byte>(reinterpret_cast<const std::byte*>(text.data()), reinterpret_cast<const std::byte*>(text.data()) + text.size());
   }
 
-  // A save of `tagCount` distinct tags, each alone in its own archetype after the empty one: the shape that makes a linear lookup by
-  // stable id quadratic. When `repeatLast` is set the last tag is written twice.
+  // A format version 1 save of `tagCount` distinct tags, each alone in its own archetype after the empty one: the shape that
+  // makes a linear lookup by stable id quadratic. When `repeatLast` is set the last tag is written twice.
   std::vector<std::byte> manyTagsSave(uint32_t tagCount, bool repeatLast) {
     using oly::app::detail::ByteWriter;
 
     ByteWriter writer;
     writer.raw(oly::app::detail::SaveMagic, sizeof oly::app::detail::SaveMagic);
-    writer.u32(oly::app::detail::SaveVersion);
+    writer.u32(1);
     writer.u32(tagCount + (repeatLast ? 1 : 0));
 
     for (uint32_t index = 0; index < tagCount + (repeatLast ? 1 : 0); ++index) {
@@ -175,10 +175,31 @@ TEST_CASE("archetypes that differ only by a dropped type merge in saved order") 
   CHECK(holding == 1);
   CHECK(rows == 2);
 
+  const oly::ecs::WorldStats stats = oly::ecs::stats(rig.world);
+
+  for (uint32_t index = 0; index < stats.archetypes.size(); ++index) {
+    CHECK(stats.archetypes[index].id == index);
+  }
+
   std::vector<uint8_t> smalls;
   rig.world.query<const game::Crate>().each([&smalls](const game::Crate& value) { smalls.push_back(value.pair.small); });
 
   CHECK(smalls == std::vector<uint8_t>{1, 3});
+  checkWorld(rig.world);
+}
+
+TEST_CASE("a version 1 save still restores, with ids in listed order") {
+  Rig rig;
+
+  REQUIRE(rig.engine.restore(manyTagsSave(3, false)).loaded());
+
+  const oly::ecs::WorldStats stats = oly::ecs::stats(rig.world);
+  CHECK(oly::ecs::archetypeCount(rig.world) == stats.archetypes.size());
+
+  for (uint32_t index = 0; index < stats.archetypes.size(); ++index) {
+    CHECK(stats.archetypes[index].id == index);
+  }
+
   checkWorld(rig.world);
 }
 

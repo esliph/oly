@@ -41,8 +41,8 @@ namespace oly::app::detail {
       return;
     }
 
-    if (version != SaveVersion) {
-      refuse("the save is format version " + std::to_string(version) + " and this build reads version " + std::to_string(SaveVersion));
+    if (version < OldestReadableSaveVersion || version > SaveVersion) {
+      refuse("the save is format version " + std::to_string(version) + " and this build reads versions " + std::to_string(OldestReadableSaveVersion) + " to " + std::to_string(SaveVersion));
       return;
     }
 
@@ -65,7 +65,7 @@ namespace oly::app::detail {
     }
 
     if (ok()) {
-      readArchetypes(reader);
+      readArchetypes(reader, version);
     }
 
     if (ok() && reader.remaining() != 0) {
@@ -315,8 +315,17 @@ namespace oly::app::detail {
     }
   }
 
-  void SaveReader::readArchetypes(ByteReader& reader) {
+  void SaveReader::readArchetypes(ByteReader& reader, uint32_t version) {
+    if (version >= 2) {
+      collections_ = reader.u64();
+      archetypeSlots_ = reader.u32();
+    }
+
     const uint32_t count = reader.u32();
+
+    if (version < 2) {
+      archetypeSlots_ = count;
+    }
 
     if (reader.failed() || !reader.fits(count, 2 * sizeof(uint32_t))) {
       refuse("the save is truncated: it ends inside the archetypes");
@@ -327,6 +336,13 @@ namespace oly::app::detail {
 
     for (uint32_t index = 0; index < count; ++index) {
       SavedArchetype archetype{};
+      archetype.id = index;
+
+      if (version >= 2) {
+        archetype.id = reader.u32();
+        archetype.emptySince = reader.u64();
+      }
+
       const uint32_t componentCount = reader.u32();
 
       if (reader.failed() || !reader.fits(componentCount, sizeof(uint64_t))) {
@@ -392,10 +408,27 @@ namespace oly::app::detail {
       return;
     }
 
+    if (archetypes_.front().id != 0) {
+      refuse("the first archetype of the save has id " + std::to_string(archetypes_.front().id) + ", not 0");
+      return;
+    }
+
     std::set<std::vector<core::StableId>> signatures;
     std::vector<uint8_t> placed(generations_.size(), 0);
 
-    for (const SavedArchetype& archetype : archetypes_) {
+    for (size_t index = 0; index < archetypes_.size(); ++index) {
+      const SavedArchetype& archetype = archetypes_[index];
+
+      if ((index > 0 && archetype.id <= archetypes_[index - 1].id) || archetype.id >= archetypeSlots_) {
+        refuse("the archetype ids of the save are not ascending and below its slot count");
+        return;
+      }
+
+      if (archetype.rowCount == 0 && archetype.emptySince > collections_) {
+        refuse("an archetype of the save has been empty since a collection after the last one");
+        return;
+      }
+
       std::vector<core::StableId> sorted = archetype.signature;
       std::sort(sorted.begin(), sorted.end());
 

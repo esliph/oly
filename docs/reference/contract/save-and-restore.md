@@ -6,17 +6,18 @@ What a save holds, when `save` and `restore` may be called, and what a restore d
 
 ## What a save holds
 
-A save is bytes in a self-describing format, version 1. It holds:
+A save is bytes in a self-describing format, version 2. It holds:
 
 | Part | Content |
 |---|---|
 | types | the descriptor of every type the save names, from the reflection table, with the structs and enums its fields name |
 | entities | the generation of every entity slot and the free slots in the order the next `spawn` takes them |
-| archetypes | every archetype in creation order, with its entities in row order and one block of values per data component |
+| archetypes | every live archetype in ascending id, with its id, its entities in row order and one block of values per data component; the number of archetype slots (the ids no archetype holds are free), the collection count, and for an empty archetype the collection count when it became empty |
 | resources | every resource in the `World` that the schema declares (a `resource` of a `.oly`) |
 | clock | the steps run, the accumulator and the pause request (`app::Clock`) |
 | machines | each active machine with its state, by qualified name |
 
+- A version 1 save, which has no ids, restores with ids in listed order, no free ids, the collection count at 0 and every empty archetype marked at 0. A restore that drops a component the build no longer has, and so merges archetypes, also uses that rule. A save restored by the build that wrote it continues bit-equal to a game never saved, removals and id reuse included.
 - The components are those of the schema, tags and the scope tags of machines included: an entity keeps its scope.
 - Padding bytes are written as zero: the same `World` gives the same bytes.
 
@@ -81,7 +82,7 @@ When every type of the save is the same in this build (fields, types, offsets an
 
 A save this build cannot read is a refusal: the report holds the reason, and the `World` and the `Engine` are unchanged. `restore` refuses a save when:
 
-- it is not a save, its format version is not 1, it ends early, or it contradicts itself;
+- it is not a save, its format version is not 1 or 2, it ends early, or it contradicts itself;
 - a type is a component in one build and a resource in the other, or any other change of kind;
 - a field changed its type, its array length or the struct or enum it names;
 - a saved enum value has no name in this build;

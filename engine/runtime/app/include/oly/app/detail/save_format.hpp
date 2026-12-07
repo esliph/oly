@@ -1,6 +1,6 @@
 #pragma once
 
-// The save format, version 1. Little-endian and fixed width; a string is a u32 length and the bytes. The sections, in order:
+// The save format, version 2. Little-endian and fixed width; a string is a u32 length and the bytes. The sections, in order:
 //
 //   header      the magic "OLYS", then u32 version.
 //   types       u32 count; per type: u64 stable id, string qualified name, u8 kind, u32 size, u32 alignment, u8 padding flag,
@@ -13,11 +13,15 @@
 //               stable id, string machine name and string state name (for the load report), in declaration order; only the
 //               machines that are active.
 //   resources   u32 count; per resource: u64 stable id, u32 byte count, the bytes (padding zeroed), in insertion order.
-//   archetypes  u32 count, in creation order; per archetype: u32 component count, u64 stable id per component (in the saving
-//               build's ComponentId order, tags included), u32 row count, per row u32 index and u32 generation, then one block
-//               of row count * size bytes per data component, in row order, padding zeroed.
+//   archetypes  u64 collections (the calls to World::collectArchetypes), u32 slot count (the ids below it that no archetype
+//               holds are free), u32 count, in ascending id; per archetype: u32 id, u64 empty since (the collection count when
+//               its table last became empty; read only when it has no rows), u32 component count, u64 stable id per component
+//               (in the saving build's ComponentId order, tags included), u32 row count, per row u32 index and u32 generation,
+//               then one block of row count * size bytes per data component, in row order, padding zeroed.
 //
-// A new format version is a new number: a build reads only the version it writes.
+// Version 1 has the archetypes section as u32 count and, per archetype, only what follows "empty since" above, in creation order.
+// A new format version is a new number: a build reads versions 1 and 2 and writes 2. A version 1 save restores with ids in listed
+// order, slot count equal to the archetype count, collections 0 and every empty since 0.
 
 #include <array>
 #include <bit>
@@ -38,7 +42,8 @@ namespace oly::app::detail {
   static_assert(std::endian::native == std::endian::little, "the save format is little-endian: a big-endian host needs byte swaps");
 
   inline constexpr char SaveMagic[4] = {'O', 'L', 'Y', 'S'};
-  inline constexpr uint32_t SaveVersion = 1;
+  inline constexpr uint32_t SaveVersion = 2;
+  inline constexpr uint32_t OldestReadableSaveVersion = 1;
 
   class ByteWriter {
    private:
@@ -182,6 +187,8 @@ namespace oly::app::detail {
   };
 
   struct SavedArchetype {
+    uint32_t id;
+    uint64_t emptySince;
     std::vector<core::StableId> signature; // as saved, tags included
     uint32_t rowCount;
     std::span<const std::byte> entities; // rowCount * 8 bytes
@@ -202,6 +209,8 @@ namespace oly::app::detail {
     std::vector<SavedMachine> machines_;
     std::vector<SavedResource> resources_;
     std::vector<SavedArchetype> archetypes_;
+    uint64_t collections_ = 0;
+    uint32_t archetypeSlots_ = 0;
 
    public:
     explicit SaveReader(std::span<const std::byte> bytes);
@@ -247,13 +256,21 @@ namespace oly::app::detail {
       return archetypes_;
     }
 
+    uint64_t collections() const noexcept {
+      return collections_;
+    }
+
+    uint32_t archetypeSlots() const noexcept {
+      return archetypeSlots_;
+    }
+
    private:
     void readTypeTable(ByteReader& reader);
     void checkTypeGeometry();
     void readAllocator(ByteReader& reader);
     void readEngine(ByteReader& reader);
     void readResources(ByteReader& reader);
-    void readArchetypes(ByteReader& reader);
+    void readArchetypes(ByteReader& reader, uint32_t version);
     void refuse(std::string reason);
     bool checkAllocator();
     void checkArchetypes();

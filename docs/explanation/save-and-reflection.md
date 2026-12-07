@@ -18,7 +18,7 @@ The engine's own state follows the same path. The clock and the pause are descri
 
 ## An exact copy of the storage
 
-A save is the `World`'s storage as it is: the entity allocator (generations and the free list, in order), then every archetype in creation order, each with its entities and one block of bytes per column. Restoring writes the same archetypes in the same order and copies each column back as one block when the type matches.
+A save is the `World`'s storage as it is: the entity allocator (generations and the free list, in order), then every live archetype in ascending id, each with its id, its entities and one block of bytes per column, and with the collection count and the empty marks that archetype removal reads. Restoring writes the same archetypes at the same ids and copies each column back as one block when the type matches.
 
 The goal is a continuation that is bit-equal to a game that was never saved. Entity ids, generations and row order all come back exactly, so the restored game spawns the same ids, iterates rows in the same order and draws random numbers in the same sequence. The alternative, creating new entities in any `World` and rewriting every `entity` field through reflection, also serves prefabs and scenes, but changes ids and row order, so the continuation can drift. It is designed for later as a separate operation, not as the save.
 

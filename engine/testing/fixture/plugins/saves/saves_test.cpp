@@ -155,6 +155,58 @@ TEST_CASE("a restored world hashes like the saved one and continues like it") {
   checkWorld(original.world);
 }
 
+TEST_CASE("a restored world continues like the original across a removal and an id reuse") {
+  Rig original;
+  std::vector<Entity> entities = populate(original.world);
+  const Entity sealedOnly = original.world.spawn(game::Sealed{});
+  const Entity bodyOnly = original.world.spawn(oly::kinematics::Body{1.0f});
+  original.world.destroy(sealedOnly);
+
+  for (int call = 0; call < 3; ++call) {
+    original.world.collectArchetypes(3);
+  }
+
+  original.world.destroy(bodyOnly);
+  original.world.collectArchetypes(3);
+  checkWorld(original.world);
+  const std::vector<std::byte> bytes = original.engine.save();
+
+  Rig restored;
+  const LoadReport report = restored.engine.restore(bytes);
+  REQUIRE_MESSAGE(report.loaded(), report.refusal);
+  checkWorld(restored.world);
+
+  for (Rig* rig : {&original, &restored}) {
+    rig->world.collectArchetypes(3);
+    rig->world.collectArchetypes(3);
+    rig->world.spawn(game::Sealed{}, oly::kinematics::Body{2.0f});
+    checkWorld(rig->world);
+  }
+
+  const Entity reusing = original.world.spawn(game::Sealed{}, oly::kinematics::Body{3.0f});
+  CHECK(restored.world.spawn(game::Sealed{}, oly::kinematics::Body{3.0f}) == reusing);
+  entities.push_back(reusing);
+
+  const oly::ecs::WorldStats originalStats = oly::ecs::stats(original.world);
+  const oly::ecs::WorldStats restoredStats = oly::ecs::stats(restored.world);
+  REQUIRE(originalStats.archetypes.size() == restoredStats.archetypes.size());
+
+  for (size_t index = 0; index < originalStats.archetypes.size(); ++index) {
+    CHECK(originalStats.archetypes[index].id == restoredStats.archetypes[index].id);
+    CHECK(originalStats.archetypes[index].signature == restoredStats.archetypes[index].signature);
+  }
+
+  std::vector<Entity> originalOrder, restoredOrder;
+  original.world.query<const oly::kinematics::Body>().each([&](Entity entity, const oly::kinematics::Body&) { originalOrder.push_back(entity); });
+  restored.world.query<const oly::kinematics::Body>().each([&](Entity entity, const oly::kinematics::Body&) { restoredOrder.push_back(entity); });
+  CHECK(originalOrder.size() > 8);
+  CHECK(originalOrder == restoredOrder);
+
+  checkSameEntities(original.world, restored.world, entities);
+  checkWorld(original.world);
+  checkWorld(restored.world);
+}
+
 TEST_CASE("the clock and the pause come back") {
   Rig original;
   runFrames(original.engine, 0, 7);
@@ -343,15 +395,15 @@ TEST_CASE("a broken save is refused and changes nothing") {
   std::vector<std::byte> wrongMagic = good;
   wrongMagic[0] = std::byte{'X'};
 
-  std::vector<std::byte> versionTwo = good;
-  versionTwo[4] = std::byte{2};
+  std::vector<std::byte> versionThree = good;
+  versionThree[4] = std::byte{3};
 
   std::vector<std::byte> cut(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(good.size() / 2));
 
   const struct {
     const std::vector<std::byte>* bytes;
     const char* cause;
-  } cases[] = {{&wrongMagic, "magic"}, {&versionTwo, "version"}, {&cut, "truncated"}};
+  } cases[] = {{&wrongMagic, "magic"}, {&versionThree, "version"}, {&cut, "truncated"}};
 
   for (const auto& testCase : cases) {
     Rig restored;
