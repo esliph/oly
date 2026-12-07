@@ -513,6 +513,8 @@ struct ColumnImage {
 };
 
 struct ArchetypeImage {
+  uint32_t id;
+  uint64_t emptySince;
   std::vector<ComponentId> signature;
   std::span<const Entity> entities;
   std::vector<ColumnImage> columns;
@@ -521,6 +523,8 @@ struct ArchetypeImage {
 struct WorldImage {
   std::vector<uint32_t> generations;
   std::span<const uint32_t> freeList;
+  uint32_t archetypeSlots;
+  uint64_t collections;
   std::vector<ArchetypeImage> archetypes;
 };
 ```
@@ -529,7 +533,11 @@ struct WorldImage {
 |---|---|
 | `generations` | the generation of each slot, by index; `UINT32_MAX` for a retired slot |
 | `freeList` | the free slots; the next `spawn` takes the back |
-| `archetypes` | the archetypes in creation order, the empty one first |
+| `archetypeSlots` | the ids below it that no archetype of the image holds are free; `restore` reuses them lowest first |
+| `collections` | the calls to `World::collectArchetypes` so far |
+| `archetypes` | the live archetypes in ascending id, the empty one first (id 0) |
+| `id` | the archetype's id |
+| `emptySince` | the collection count when the table last became empty; read only when `entities` is empty |
 | `signature` | the sorted components of the archetype, tags included |
 | `entities` | the archetype's entities, in row order |
 | `columns` | one per data component, in `ComponentId` order |
@@ -542,7 +550,7 @@ void restore(const WorldImage& image);
 void restoreResource(ResourceId id, std::span<const std::byte> bytes);
 ```
 
-`restore` rebuilds the `World` from an image, keeping the handles, the generations, the free list and the row order. It runs no observer, marks every restored component with `changeTick()`, and a query taken before sees the restored rows. The `World` must never have held an entity and have only the empty archetype, and every component of the image must be trivially copyable; an image that breaks a rule stops with an `OLY_ASSERT` that starts with `restore: `. `restoreResource` overwrites an inserted resource or inserts one, from the bytes of its size; the resource must have a stable id and be trivially copyable (`restoreResource: resource=<name> has no stable id`, `restoreResource: resource=<name> is not trivially copyable`).
+`restore` rebuilds the `World` from an image, keeping the handles, the generations, the free list and the row order. It runs no observer, marks every restored component with `changeTick()`, and a query taken before sees the restored rows. The `World` must never have held an entity and have only the empty archetype, and every component of the image must be trivially copyable; the archetype ids must be ascending, below `archetypeSlots`, and the first archetype has id 0. An image that breaks a rule stops with an `OLY_ASSERT` that starts with `restore: `. `restoreResource` overwrites an inserted resource or inserts one, from the bytes of its size; the resource must have a stable id and be trivially copyable (`restoreResource: resource=<name> has no stable id`, `restoreResource: resource=<name> is not trivially copyable`).
 
 ## Debugging the world
 

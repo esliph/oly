@@ -220,6 +220,7 @@ namespace oly::app {
 
       plan.image.generations = reader.generations();
       plan.image.freeList = reader.freeList();
+      plan.image.archetypeSlots = static_cast<uint32_t>(merged.size());
       plan.entities.resize(merged.size());
       const std::vector<std::unordered_map<core::StableId, const std::byte*>> blocks = columnBlocks(reader);
       std::string error;
@@ -240,6 +241,7 @@ namespace oly::app {
         }
 
         ecs::ArchetypeImage output;
+        output.id = static_cast<uint32_t>(index);
         output.signature = archetype.signature;
         output.entities = plan.entities[index];
 

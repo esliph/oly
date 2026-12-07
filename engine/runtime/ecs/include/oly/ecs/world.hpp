@@ -142,7 +142,7 @@ namespace oly::ecs {
       return store_.slotCount();
     }
 
-    // The tables, the allocator and the archetypes in creation order, pointing into this World until its next structural
+    // The tables, the allocator and the archetypes in ascending id, pointing into this World until its next structural
     // change. A reserved entity (a CommandBuffer holds it) is a contract error (OLY_ASSERT): flush first.
     WorldImage image() const;
     // Removes every archetype, except the empty one, whose table has stayed empty for at least `idleCollections` calls; 0 never
@@ -325,6 +325,8 @@ namespace oly::ecs {
     void removeArchetype(detail::Archetype& archetype);
 
     detail::Archetype* findOrCreate(detail::Signature signature);
+    // Makes the archetype in slot `id`, which is the end of archetypes_ or an empty slot the caller took from freeIds_ or from restore.
+    detail::Archetype* createArchetype(detail::ArchetypeId id, detail::Signature signature);
     // Out of line on purpose: inlined into spawn<Ts...>, the signature copy trips a false -Warray-bounds in GCC release
     // builds.
     detail::Archetype* findOrCreateClosure(const detail::Signature& signature);

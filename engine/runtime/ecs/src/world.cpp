@@ -365,12 +365,20 @@ namespace oly::ecs {
     }
 
     const auto id = freeIds_.empty() ? static_cast<detail::ArchetypeId>(archetypes_.size()) : freeIds_.back();
+
+    if (!freeIds_.empty()) {
+      freeIds_.pop_back();
+    }
+
+    return createArchetype(id, std::move(signature));
+  }
+
+  detail::Archetype* World::createArchetype(detail::ArchetypeId id, detail::Signature signature) {
     auto created = std::make_unique<detail::Archetype>(id, signature);
 
-    if (freeIds_.empty()) {
+    if (id == archetypes_.size()) {
       archetypes_.push_back(std::move(created));
     } else {
-      freeIds_.pop_back();
       archetypes_[id] = std::move(created);
     }
 

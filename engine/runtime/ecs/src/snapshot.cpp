@@ -20,11 +20,19 @@ namespace oly::ecs {
 #if OLY_ENABLE_ASSERTS
       const size_t slots = image.generations.size();
       OLY_ASSERT(!image.archetypes.empty() && image.archetypes[0].signature.empty(), "restore: the first archetype of the image is not the empty one");
+      OLY_ASSERT(image.archetypes[0].id == 0, "restore: the first archetype of the image has id=%u, expected id 0", image.archetypes[0].id);
 
       std::vector<uint8_t> placed(slots, 0);
       std::set<std::vector<ComponentId>> seen;
 
+      uint32_t previousId = 0;
+
       for (const ArchetypeImage& archetype : image.archetypes) {
+        OLY_ASSERT(&archetype == image.archetypes.data() || archetype.id > previousId, "restore: the archetype ids of the image are not ascending (id=%u after id=%u)", archetype.id, previousId);
+        OLY_ASSERT(archetype.id < image.archetypeSlots, "restore: archetype id=%u is not below archetypeSlots=%u", archetype.id, image.archetypeSlots);
+        previousId = archetype.id;
+        OLY_ASSERT(!archetype.entities.empty() || archetype.emptySince <= image.collections, "restore: archetype id=%u has emptySince=%llu above collections=%llu", archetype.id, static_cast<unsigned long long>(archetype.emptySince), static_cast<unsigned long long>(image.collections));
+
         OLY_ASSERT(std::is_sorted(archetype.signature.begin(), archetype.signature.end()) && std::adjacent_find(archetype.signature.begin(), archetype.signature.end()) == archetype.signature.end(),
                    "restore: a signature of the image is not sorted and unique");
         OLY_ASSERT(seen.insert(archetype.signature).second, "restore: two archetypes of the image have the same signature");
@@ -78,6 +86,8 @@ namespace oly::ecs {
     }
 
     result.freeList = store_.freeList();
+    result.archetypeSlots = static_cast<uint32_t>(archetypes_.size());
+    result.collections = collections_;
 
 #if OLY_ENABLE_ASSERTS
     std::vector<uint8_t> isFree(store_.slotCount(), 0);
@@ -100,6 +110,8 @@ namespace oly::ecs {
       }
 
       ArchetypeImage archetype;
+      archetype.id = owned->id;
+      archetype.emptySince = owned->emptySince;
       archetype.signature = owned->signature;
       archetype.entities = owned->table.entities();
 
@@ -120,10 +132,16 @@ namespace oly::ecs {
     validateImage(image);
 
     store_.reset(image.generations, image.freeList);
+    collections_ = image.collections;
+    archetypes_.resize(image.archetypeSlots);
 
     for (size_t index = 0; index < image.archetypes.size(); ++index) {
       const ArchetypeImage& source = image.archetypes[index];
-      detail::Archetype* archetype = index == 0 ? &root() : findOrCreate(detail::Signature(source.signature.begin(), source.signature.end()));
+      detail::Archetype* archetype = index == 0 ? &root() : createArchetype(source.id, detail::Signature(source.signature.begin(), source.signature.end()));
+
+      if (index != 0 && source.entities.empty()) {
+        archetype->emptySince = source.emptySince;
+      }
 
       std::vector<const std::byte*> blocks;
       blocks.reserve(source.columns.size());
@@ -138,6 +156,14 @@ namespace oly::ecs {
         detail::EntityRecord& record = store_.record(source.entities[row].index);
         record.archetype = archetype;
         record.row = row;
+      }
+    }
+
+    freeIds_.clear();
+
+    for (size_t id = archetypes_.size(); id > 0; --id) {
+      if (!archetypes_[id - 1]) {
+        freeIds_.push_back(static_cast<detail::ArchetypeId>(id - 1));
       }
     }
   }

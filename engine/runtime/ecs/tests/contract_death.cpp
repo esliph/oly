@@ -304,9 +304,10 @@ namespace {
     oly::ecs::World target;
     const oly::ecs::ComponentId component = oly::ecs::componentId<A>();
     oly::ecs::WorldImage image;
+    image.archetypeSlots = 3;
     image.archetypes.push_back({});
-    image.archetypes.push_back({{component}, {}, {{component, nullptr}}});
-    image.archetypes.push_back({{component}, {}, {{component, nullptr}}});
+    image.archetypes.push_back({1, 0, {component}, {}, {{component, nullptr}}});
+    image.archetypes.push_back({2, 0, {component}, {}, {{component, nullptr}}});
 
     target.restore(image);
   }
@@ -315,7 +316,52 @@ namespace {
     oly::ecs::World target;
     const oly::ecs::ComponentId component = oly::ecs::componentId<A>();
     oly::ecs::WorldImage image;
-    image.archetypes.push_back({{component}, {}, {{component, nullptr}}});
+    image.archetypeSlots = 1;
+    image.archetypes.push_back({0, 0, {component}, {}, {{component, nullptr}}});
+
+    target.restore(image);
+  }
+
+  void restoreDuplicateArchetypeId() {
+    oly::ecs::World target;
+    const oly::ecs::ComponentId first = oly::ecs::componentId<A>(), second = oly::ecs::componentId<B>();
+    oly::ecs::WorldImage image;
+    image.archetypeSlots = 3;
+    image.archetypes.push_back({});
+    image.archetypes.push_back({1, 0, {first}, {}, {{first, nullptr}}});
+    image.archetypes.push_back({1, 0, {second}, {}, {{second, nullptr}}});
+
+    target.restore(image);
+  }
+
+  void restoreEmptySinceAboveCollections() {
+    oly::ecs::World target;
+    const oly::ecs::ComponentId component = oly::ecs::componentId<A>();
+    oly::ecs::WorldImage image;
+    image.archetypeSlots = 2;
+    image.collections = 3;
+    image.archetypes.push_back({});
+    image.archetypes.push_back({1, 4, {component}, {}, {{component, nullptr}}});
+
+    target.restore(image);
+  }
+
+  void restoreArchetypeIdOutOfRange() {
+    oly::ecs::World target;
+    const oly::ecs::ComponentId component = oly::ecs::componentId<A>();
+    oly::ecs::WorldImage image;
+    image.archetypeSlots = 2;
+    image.archetypes.push_back({});
+    image.archetypes.push_back({2, 0, {component}, {}, {{component, nullptr}}});
+
+    target.restore(image);
+  }
+
+  void restoreFirstArchetypeNotIdZero() {
+    oly::ecs::World target;
+    oly::ecs::WorldImage image;
+    image.archetypeSlots = 6;
+    image.archetypes.push_back({5, 0, {}, {}, {}});
 
     target.restore(image);
   }
@@ -560,6 +606,10 @@ int main(int argumentCount, char** arguments) {
     {"restore_resource_non_trivial", restoreResourceNonTrivial, {"restoreResource", "death::HeavyBox", "trivially copyable"}},
     {"restore_duplicate_signature", restoreDuplicateSignature, {"restore", "same signature"}},
     {"restore_first_archetype_not_empty", restoreFirstArchetypeNotEmpty, {"restore", "first archetype"}},
+    {"restore_duplicate_archetype_id", restoreDuplicateArchetypeId, {"restore", "ascending"}},
+    {"restore_empty_since_above_collections", restoreEmptySinceAboveCollections, {"restore", "emptySince"}},
+    {"restore_archetype_id_out_of_range", restoreArchetypeIdOutOfRange, {"restore", "archetypeSlots"}},
+    {"restore_first_archetype_not_id_zero", restoreFirstArchetypeNotIdZero, {"restore", "id 0"}},
     {"image_with_reserved_entity", imageWithReservedEntity, {"image", "reserved"}},
     {"insert_resource_twice", insertResourceTwice, {"insertResource", "Score", "already inserted"}},
     {"resource_not_inserted", resourceNotInserted, {"resource", "Score", "not inserted"}},

@@ -13,6 +13,7 @@
 #include "oly/core/identity.hpp"
 #include "oly/core/stable_id.hpp"
 #include "oly/ecs/detail/test_access.hpp"
+#include "oly/ecs/diagnostics.hpp"
 #include "oly/ecs/resource.hpp"
 #include "oly/ecs/world.hpp"
 
@@ -284,4 +285,115 @@ TEST_CASE("the free list of a restored World hands out the same slots in the sam
   }
 
   CHECK_INVARIANTS(target);
+}
+
+TEST_CASE("an image lists live archetypes in ascending id with their marks") {
+  oly::ecs::World world;
+  const oly::ecs::Entity first = world.spawn(A{1});
+  const oly::ecs::Entity second = world.spawn(B{1, 2});
+  world.spawn(A{2}, Tag{});
+
+  world.destroy(first);
+  world.collectArchetypes(1);
+  world.destroy(second);
+  world.collectArchetypes(5);
+  CHECK_INVARIANTS(world);
+
+  const oly::ecs::WorldImage image = world.image();
+
+  REQUIRE(image.archetypes.size() == 3);
+  CHECK(image.archetypes[0].id == 0);
+  CHECK(image.archetypes[1].id == 2);
+  CHECK(image.archetypes[2].id == 3);
+  CHECK(image.archetypeSlots == 4);
+  CHECK(image.collections == 2);
+  CHECK(image.archetypes[1].emptySince == 1);
+}
+
+TEST_CASE("a restored World removes and reuses like the original") {
+  const auto operate = [](oly::ecs::World& world) {
+    world.collectArchetypes(3);
+    world.collectArchetypes(3);
+    const oly::ecs::Entity reusing = world.spawn(A{5}, B{5, 6}, Tag{});
+    world.spawn(B{7, 8}, Tag{});
+    return reusing;
+  };
+
+  oly::ecs::World source;
+  const oly::ecs::Entity onlyA = source.spawn(A{1});
+  const oly::ecs::Entity onlyB = source.spawn(B{1, 2});
+  source.spawn(A{3}, Tag{});
+  source.spawn(A{4}, B{4, 5});
+  source.destroy(onlyA);
+
+  for (int call = 0; call < 3; ++call) {
+    source.collectArchetypes(3);
+  }
+
+  source.destroy(onlyB);
+  source.collectArchetypes(3);
+  CHECK_INVARIANTS(source);
+
+  oly::ecs::World target;
+  auto& targetQuery = target.query<const A>();
+  target.restore(source.image());
+  CHECK_INVARIANTS(target);
+
+  const oly::ecs::Entity sourceReusing = operate(source);
+  const oly::ecs::Entity targetReusing = operate(target);
+  CHECK_INVARIANTS(source);
+  CHECK_INVARIANTS(target);
+  CHECK(sourceReusing == targetReusing);
+
+  const oly::ecs::WorldStats sourceStats = oly::ecs::stats(source);
+  const oly::ecs::WorldStats targetStats = oly::ecs::stats(target);
+  REQUIRE(sourceStats.archetypes.size() == targetStats.archetypes.size());
+
+  for (size_t index = 0; index < sourceStats.archetypes.size(); ++index) {
+    CHECK(sourceStats.archetypes[index].id == targetStats.archetypes[index].id);
+    CHECK(sourceStats.archetypes[index].signature == targetStats.archetypes[index].signature);
+  }
+
+  std::vector<oly::ecs::Entity> sourceOrder, targetOrder;
+  source.query<const A>().each([&](oly::ecs::Entity entity, const A&) { sourceOrder.push_back(entity); });
+  targetQuery.each([&](oly::ecs::Entity entity, const A&) { targetOrder.push_back(entity); });
+  CHECK(sourceOrder.size() == 3);
+  CHECK(sourceOrder == targetOrder);
+}
+
+TEST_CASE("a restored World reuses several free ids lowest first, one of them past the last live archetype") {
+  oly::ecs::World source;
+  const oly::ecs::Entity onlyA = source.spawn(A{1});
+  const oly::ecs::Entity onlyB = source.spawn(B{1, 2});
+  source.spawn(Tag{});
+  source.spawn(A{2}, B{3, 4});
+  const oly::ecs::Entity onlyWide = source.spawn(Wide{});
+  source.destroy(onlyA);
+  source.destroy(onlyB);
+  source.destroy(onlyWide);
+  source.collectArchetypes(1);
+  CHECK(oly::ecs::stats(source).archetypes.size() == 3);
+
+  oly::ecs::World target;
+  target.restore(source.image());
+  CHECK_INVARIANTS(target);
+
+  for (oly::ecs::World* world : {&source, &target}) {
+    world->spawn(A{5}, Tag{});
+    world->spawn(B{5, 6}, Tag{});
+    world->spawn(A{7}, Wide{});
+    CHECK_INVARIANTS(*world);
+  }
+
+  const oly::ecs::WorldStats sourceStats = oly::ecs::stats(source);
+  const oly::ecs::WorldStats targetStats = oly::ecs::stats(target);
+  REQUIRE(sourceStats.archetypes.size() == targetStats.archetypes.size());
+  CHECK(sourceStats.archetypes.size() == 6);
+
+  for (size_t index = 0; index < sourceStats.archetypes.size(); ++index) {
+    CHECK(sourceStats.archetypes[index].id == targetStats.archetypes[index].id);
+    CHECK(sourceStats.archetypes[index].signature == targetStats.archetypes[index].signature);
+  }
+
+  CHECK(sourceStats.archetypes[5].id == 5);
 }
