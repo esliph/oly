@@ -36,7 +36,7 @@ It reaches only the types of the game's reflection table ([Schema in C++](../cpp
 class Plugin final : public app::Plugin {
  public:
   Listing list() const;
-  std::vector<ecs::Entity> page(uint32_t archetype, uint32_t first, uint32_t count) const;
+  Page page(const ArchetypeSummary& archetype, uint32_t first, uint32_t count) const;
   std::vector<FieldRow> componentRows(ecs::Entity entity) const;
   std::vector<FieldRow> resourceRows() const;
   WriteError write(ecs::Entity entity, std::string_view path, std::string_view text);
@@ -46,8 +46,8 @@ class Plugin final : public app::Plugin {
 
 | Call | Returns |
 |---|---|
-| `list` | the archetypes of the `World`, in creation order, and the inserted resources whose type the reflection table holds, in insertion order |
-| `page` | up to `count` entities of the archetype at index `archetype` of `list().archetypes`, from row `first`, in row order; empty when `archetype` or `first` is out of range |
+| `list` | the archetypes of the `World`, in ascending archetype id, and the inserted resources whose type the reflection table holds, in insertion order |
+| `page` | up to `count` entities of the archetype that `archetype` names, from row `first`, in row order; no entities when `first` is out of range, and no entities with `stale` set when the archetype was removed or its id reused since `list` |
 | `componentRows` | the rows of the reflected components and tags of a live entity, in `ComponentId` order; empty for a dead entity |
 | `resourceRows` | the rows of the inserted reflected resources, in the order of `list().resources` |
 | `write` | writes one field of a component of `entity` from `text` |
@@ -55,10 +55,11 @@ class Plugin final : public app::Plugin {
 
 `list` and `page` each take one `World::image()`, so their cost grows with the number of entities. Call them between steps: `World::image` stops with `OLY_ASSERT` while a query iterates or while a `CommandBuffer` holds an entity it reserved and did not flush ([World and entities in C++](../cpp/world-and-entities.md)).
 
-### `Listing` and `ArchetypeSummary`
+### `Listing`, `ArchetypeSummary` and `Page`
 
 ```cpp
 struct ArchetypeSummary {
+  uint32_t id;
   std::vector<std::string_view> components;
   uint32_t rowCount;
 };
@@ -67,9 +68,14 @@ struct Listing {
   std::vector<ArchetypeSummary> archetypes;
   std::vector<const core::TypeDescriptor*> resources;
 };
+
+struct Page {
+  std::vector<ecs::Entity> entities;
+  bool stale;
+};
 ```
 
-`components` holds the name of each type of the archetype's signature: the qualified name of a schema type, the C++ name of any other. `rowCount` is its number of entities. `resources` holds the type descriptor of each listed resource.
+`id` is the archetype's id in the `World`. The `World` removes an archetype that stays empty and gives its id to a later one ([World](../cpp/world-and-entities.md#worldcollectarchetypes)), so `page` checks that the id still holds the same components. A `stale` page means: call `list` again. `components` holds the name of each type of the archetype's signature: the qualified name of a schema type, the C++ name of any other. `rowCount` is its number of entities. `resources` holds the type descriptor of each listed resource.
 
 ### `FieldRow` and `RowKind`
 

@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace oly::inspector_imgui::detail {
   namespace {
@@ -194,14 +195,17 @@ namespace oly::inspector_imgui::detail {
     resourceRows_ = inspector_.resourceRows();
 
     page_.clear();
+    bool pageStale = false;
     if (archetypeSelected()) {
-      const uint32_t archetype = static_cast<uint32_t>(selectedArchetype_);
-      pageFirst_ = std::min(pageFirst_, lastPageFirst(listing_.archetypes[archetype].rowCount));
-      page_ = inspector_.page(archetype, pageFirst_, PageSize);
+      const inspector::ArchetypeSummary& archetype = listing_.archetypes[static_cast<size_t>(selectedArchetype_)];
+      pageFirst_ = std::min(pageFirst_, lastPageFirst(archetype.rowCount));
+      inspector::Page page = inspector_.page(archetype, pageFirst_, PageSize);
+      page_ = std::move(page.entities);
+      pageStale = page.stale;
     }
 
     componentRows_ = inspector_.componentRows(selected_);
-    stale_ = false;
+    stale_ = pageStale;
   }
 
   void Frontend::select(ecs::Entity entity) {

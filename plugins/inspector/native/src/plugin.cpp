@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <span>
 #include <utility>
 
 #include "oly/app/engine.hpp"
@@ -93,6 +94,10 @@ namespace oly::inspector {
       return WriteError::None;
     }
 
+    bool sameComponents(const ecs::ArchetypeImage& archetype, const std::vector<std::string_view>& components) {
+      return std::ranges::equal(archetype.signature, components, {}, [](ecs::ComponentId component) { return ecs::typeInfo(component).name; });
+    }
+
     // The qualified name ends at the first '.' or '['.
     std::pair<std::string_view, std::string_view> splitPath(std::string_view path) {
       const size_t end = path.find_first_of(".[");
@@ -115,7 +120,7 @@ namespace oly::inspector {
     listing.archetypes.reserve(image.archetypes.size());
 
     for (const ecs::ArchetypeImage& archetype : image.archetypes) {
-      ArchetypeSummary summary{{}, static_cast<uint32_t>(archetype.entities.size())};
+      ArchetypeSummary summary{archetype.id, {}, static_cast<uint32_t>(archetype.entities.size())};
 
       for (const ecs::ComponentId component : archetype.signature) {
         summary.components.push_back(ecs::typeInfo(component).name);
@@ -136,16 +141,21 @@ namespace oly::inspector {
     return listing;
   }
 
-  std::vector<ecs::Entity> Plugin::page(uint32_t archetype, uint32_t first, uint32_t count) const {
+  Page Plugin::page(const ArchetypeSummary& archetype, uint32_t first, uint32_t count) const {
     const ecs::WorldImage image = engine_->world().image();
+    const auto found = std::ranges::find(image.archetypes, archetype.id, &ecs::ArchetypeImage::id);
 
-    if (archetype >= image.archetypes.size() || first >= image.archetypes[archetype].entities.size()) {
-      return {};
+    if (found == image.archetypes.end() || !sameComponents(*found, archetype.components)) {
+      return {{}, true};
     }
 
-    const std::span<const ecs::Entity> entities = image.archetypes[archetype].entities.subspan(first);
+    if (first >= found->entities.size()) {
+      return {{}, false};
+    }
 
-    return std::vector<ecs::Entity>(entities.begin(), entities.begin() + std::min<size_t>(count, entities.size()));
+    const std::span<const ecs::Entity> entities = found->entities.subspan(first);
+
+    return {std::vector<ecs::Entity>(entities.begin(), entities.begin() + std::min<size_t>(count, entities.size())), false};
   }
 
   std::vector<FieldRow> Plugin::componentRows(ecs::Entity entity) const {

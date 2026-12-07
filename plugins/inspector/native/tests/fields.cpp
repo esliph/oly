@@ -324,15 +324,53 @@ TEST_CASE("page returns the entities of an archetype in row order, clipped") {
   const Listing listing = rig.inspector().list();
   const auto* archetype = archetypeOf(listing, {"tests::Marker"});
   REQUIRE(archetype != nullptr);
-  const uint32_t archetypeIndex = static_cast<uint32_t>(archetype - listing.archetypes.data());
 
-  const std::vector<Entity> tail = rig.inspector().page(archetypeIndex, 1, 10);
+  const oly::inspector::Page tail = rig.inspector().page(*archetype, 1, 10);
 
-  REQUIRE(tail.size() == 2);
-  CHECK(tail[0] == spawned[1]);
-  CHECK(tail[1] == spawned[2]);
-  CHECK(rig.inspector().page(archetypeIndex, 3, 10).empty());
-  CHECK(rig.inspector().page(9999, 0, 10).empty());
+  CHECK_FALSE(tail.stale);
+  REQUIRE(tail.entities.size() == 2);
+  CHECK(tail.entities[0] == spawned[1]);
+  CHECK(tail.entities[1] == spawned[2]);
+  CHECK(rig.inspector().page(*archetype, 3, 10).entities.empty());
+  CHECK_FALSE(rig.inspector().page(*archetype, 3, 10).stale);
+  CHECK(rig.inspector().page({9999, {"tests::Marker"}, 3}, 0, 10).stale);
+}
+
+TEST_CASE("a page after a removal is stale") {
+  Rig rig;
+  const Entity entity = rig.world.spawn(tests::Marker{1});
+  const Listing listing = rig.inspector().list();
+  const auto* archetype = archetypeOf(listing, {"tests::Marker"});
+  REQUIRE(archetype != nullptr);
+  rig.world.destroy(entity);
+  rig.world.collectArchetypes(1);
+  CHECK_INVARIANTS(rig.world);
+
+  const oly::inspector::Page page = rig.inspector().page(*archetype, 0, 10);
+
+  CHECK(page.stale);
+  CHECK(page.entities.empty());
+}
+
+TEST_CASE("a page after an id reuse is stale") {
+  Rig rig;
+  const Entity entity = rig.world.spawn(tests::Marker{1});
+  const Listing listing = rig.inspector().list();
+  const auto* archetype = archetypeOf(listing, {"tests::Marker"});
+  REQUIRE(archetype != nullptr);
+  rig.world.destroy(entity);
+  rig.world.collectArchetypes(1);
+  rig.world.spawn(tests::Sealed{});
+  const Listing relisted = rig.inspector().list();
+  const auto* reused = archetypeOf(relisted, {"tests::Sealed"});
+  REQUIRE(reused != nullptr);
+  CHECK(reused->id == archetype->id);
+  CHECK_INVARIANTS(rig.world);
+
+  const oly::inspector::Page page = rig.inspector().page(*archetype, 0, 10);
+
+  CHECK(page.stale);
+  CHECK(page.entities.empty());
 }
 
 TEST_CASE("componentRows flattens a component into rows") {

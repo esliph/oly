@@ -23,6 +23,7 @@ namespace oly::inspector {
                                  Value };
 
   struct ArchetypeSummary {
+    uint32_t id;
     std::vector<std::string_view> components;
     uint32_t rowCount;
   };
@@ -30,6 +31,11 @@ namespace oly::inspector {
   struct Listing {
     std::vector<ArchetypeSummary> archetypes;
     std::vector<const core::TypeDescriptor*> resources;
+  };
+
+  struct Page {
+    std::vector<ecs::Entity> entities;
+    bool stale; // the archetype was removed or its id reused since list(): list again
   };
 
   struct FieldRow {
@@ -54,8 +60,8 @@ namespace oly::inspector {
 
     // Takes one World::image(): the cost grows with the number of entities.
     Listing list() const;
-    // Up to `count` entities of the archetype at index `archetype` of list().archetypes, from row `first`. Takes one World::image().
-    std::vector<ecs::Entity> page(uint32_t archetype, uint32_t first, uint32_t count) const;
+    // Up to `count` entities of the archetype `archetype` names, from row `first`. Takes one World::image().
+    Page page(const ArchetypeSummary& archetype, uint32_t first, uint32_t count) const;
     // Empty for a dead entity.
     std::vector<FieldRow> componentRows(ecs::Entity entity) const;
     std::vector<FieldRow> resourceRows() const;
