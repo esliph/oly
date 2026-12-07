@@ -309,7 +309,14 @@ TEST_CASE("incremental propagation equals a full recompute over random changes")
     roots.push_back(parent);
 
     for (int level = 0; level < 3; ++level) {
-      parent = level == 1 ? spawnBoth(oly::essentials3d::Position{1, 0, 0}, oly::essentials3d::Parent{parent}) : spawnBoth(oly::essentials3d::Position{1, 0, 0}, rotationAboutZ(0.2f), oly::essentials3d::Parent{parent});
+      if (level == 0) {
+        parent = spawnBoth(oly::essentials3d::Position{1, 0, 0}, oly::essentials3d::Scale{1.2f, 0.8f, 1}, oly::essentials3d::Parent{parent});
+      } else if (level == 1) {
+        parent = spawnBoth(oly::essentials3d::Position{1, 0, 0}, oly::essentials3d::Parent{parent});
+      } else {
+        parent = spawnBoth(oly::essentials3d::Position{1, 0, 0}, rotationAboutZ(0.2f), oly::essentials3d::Parent{parent});
+      }
+
       children.push_back(parent);
     }
 
@@ -322,7 +329,7 @@ TEST_CASE("incremental propagation equals a full recompute over random changes")
     for (uint32_t operation = 0; operation < operations; ++operation) {
       const Entity entity = pick(everyone());
 
-      switch (random() % 6) {
+      switch (random() % 8) {
         case 0: {
           const float x = value();
           incremental.world.get<oly::essentials3d::Position>(entity).x = x;
@@ -361,6 +368,20 @@ TEST_CASE("incremental propagation equals a full recompute over random changes")
           const oly::essentials3d::Parent parent{pick(roots)};
           incremental.world.add(child, parent);
           full.world.add(child, parent);
+          break;
+        }
+        case 5: {
+          if (incremental.world.has<oly::essentials3d::Parent>(entity)) {
+            incremental.world.remove<oly::essentials3d::Parent>(entity);
+            full.world.remove<oly::essentials3d::Parent>(entity);
+          }
+          break;
+        }
+        case 6: {
+          oly::essentials3d::WorldTransform foreign = incremental.world.get<const oly::essentials3d::WorldTransform>(entity);
+          foreign.x = value();
+          incremental.world.get<oly::essentials3d::WorldTransform>(entity) = foreign;
+          full.world.get<oly::essentials3d::WorldTransform>(entity) = foreign;
           break;
         }
         default: {

@@ -186,6 +186,18 @@ TEST_CASE("checkHierarchy reports a Parent written through get") {
   CHECK_FALSE(fixture.plugin.checkHierarchy(fixture.world));
 }
 
+TEST_CASE("checkHierarchy does not mark Parent as changed") {
+  Fixture fixture;
+  const Entity parent = fixture.world.spawn(oly::essentials3d::Position{0, 0, 0});
+  const Entity child = fixture.world.spawn(oly::essentials3d::Position{0, 0, 0}, oly::essentials3d::Parent{parent});
+  fixture.step();
+  const auto before = fixture.world.changeTickOf<oly::essentials3d::Parent>(child);
+
+  CHECK_HIERARCHY(fixture);
+
+  CHECK(fixture.world.changeTickOf<oly::essentials3d::Parent>(child) == before);
+}
+
 TEST_CASE("after the Engine is destroyed, the World keeps working without the plugin's observers") {
   oly::ecs::World world;
   Entity parent;

@@ -88,7 +88,7 @@ namespace oly::essentials3d {
     size_t linked = 0;
     bool markedWithoutChildren = false;
     ecs::Entity markedEntity = ecs::NullEntity;
-    world.query<Parent>().each([&](Parent&) { ++linked; });
+    world.query<const Parent>().each([&](const Parent&) { ++linked; });
     world.query<>(ecs::With<HasChildren>{}).each([&](ecs::Entity entity) {
       if (hierarchy.children.find(detail::Hierarchy::keyOf(entity)) == hierarchy.children.end()) {
         markedWithoutChildren = true;
