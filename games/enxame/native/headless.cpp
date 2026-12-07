@@ -56,6 +56,7 @@ namespace enxame {
       uint32_t liveEntities;
       uint64_t columnBytes;
       int64_t residentBytes; // -1 where unknown
+      uint64_t archetypeRemovals; // since the World was created
     };
 
     struct Measurements {
@@ -63,6 +64,7 @@ namespace enxame {
       std::vector<uint64_t> allocationsPerStep; // operator new calls inside one frame
       std::vector<uint64_t> transitionsPerStep; // S3: status toggles of the last step of each frame
       std::vector<WaveRecord> waves; // S8 and S8w: one per completed wave
+      uint64_t removalsWhileSettling = 0; // S3: archetype removals of the first 2 × K steps, every removal when K = 0
       std::vector<std::vector<uint64_t>> systemNanoseconds; // [system slot]: only the steps where it ran
       std::vector<std::vector<uint64_t>> systemBlocks; // [system slot]: blocks of its parallel queries, only the steps where it ran
       std::vector<std::vector<std::vector<uint64_t>>> systemBusy; // [system slot][thread]: busy nanoseconds, only the steps where the thread took blocks
@@ -166,7 +168,7 @@ namespace enxame {
         columnBytes += archetype.columnBytes;
       }
 
-      return {wave, stats.archetypeCount, stats.liveEntities, columnBytes, residentBytes()};
+      return {wave, stats.archetypeCount, stats.liveEntities, columnBytes, residentBytes(), stats.archetypeRemovals};
     }
 
     std::string wavesJson(const std::vector<WaveRecord>& waves) {
@@ -178,7 +180,7 @@ namespace enxame {
         std::snprintf(text, sizeof(text), "%s\n    { \"wave\": %u, \"archetypes\": %u, \"liveEntities\": %u, \"columnBytes\": %llu, \"residentBytes\": ", index == 0 ? "" : ",", wave.wave, wave.archetypes, wave.liveEntities, static_cast<unsigned long long>(wave.columnBytes));
         json += text;
         json += wave.residentBytes < 0 ? "null" : std::to_string(wave.residentBytes);
-        json += " }";
+        json += ", \"archetypeRemovals\": " + std::to_string(wave.archetypeRemovals) + " }";
       }
 
       return json + "\n  ]";
@@ -187,7 +189,7 @@ namespace enxame {
     std::string measuresOf(ScenarioId scenario, oly::ecs::World& world, const oly::app::Engine& engine, const Measurements& measurements) {
       char hash[32];
       std::snprintf(hash, sizeof(hash), "0x%016llx", static_cast<unsigned long long>(worldHash(world)));
-      char text[320];
+      char text[400];
 
       if (scenario == ScenarioId::S5) {
         std::snprintf(text, sizeof(text), "{ \"worldHash\": \"%s\", \"enemiesLeft\": %zu, \"turrets\": %zu }", hash, countOf<game::Enemy>(world), countOf<game::Turret>(world));
@@ -206,7 +208,8 @@ namespace enxame {
           }
         }
 
-        std::snprintf(text, sizeof(text), "{ \"worldHash\": \"%s\", \"transitionsPerStep\": { \"p50\": %llu, \"max\": %llu }, \"updateAfterFlushMedian\": %s }", hash, static_cast<unsigned long long>(percentile(transitions, 50.0)), static_cast<unsigned long long>(percentile(transitions, 100.0)), flushMedian.c_str());
+        const uint64_t removals = oly::ecs::archetypeRemovalCount(world);
+        std::snprintf(text, sizeof(text), "{ \"worldHash\": \"%s\", \"transitionsPerStep\": { \"p50\": %llu, \"max\": %llu }, \"updateAfterFlushMedian\": %s, \"archetypeRemovals\": { \"total\": %llu, \"afterSettling\": %llu } }", hash, static_cast<unsigned long long>(percentile(transitions, 50.0)), static_cast<unsigned long long>(percentile(transitions, 100.0)), flushMedian.c_str(), static_cast<unsigned long long>(removals), static_cast<unsigned long long>(removals - measurements.removalsWhileSettling));
 
         return text;
       }
@@ -302,9 +305,10 @@ namespace enxame {
       return 0;
     }
 
-    oly::app::EngineConfig engineConfigOf(uint32_t threads) {
+    oly::app::EngineConfig engineConfigOf(const LaunchOptions& options) {
       oly::app::EngineConfig config;
-      config.threadCount = threads;
+      config.threadCount = options.threads;
+      config.archetypeIdleCollections = options.archetypeIdle.value_or(config.archetypeIdleCollections);
 
       return config;
     }
@@ -313,8 +317,8 @@ namespace enxame {
       oly::ecs::World world;
       oly::app::Engine engine;
 
-      explicit Instance(uint32_t threads)
-        : engine(world, engineConfigOf(threads)) {
+      explicit Instance(const LaunchOptions& options)
+        : engine(world, engineConfigOf(options)) {
         oly::app::setUpGame(engine);
       }
     };
@@ -349,14 +353,14 @@ namespace enxame {
     }
 
     // Saves `source`, then restores the save into a fresh World and Engine configured like it.
-    SaveSample sampleSave(ScenarioId scenario, uint32_t size, Instance& source, uint32_t threads) {
+    SaveSample sampleSave(ScenarioId scenario, uint32_t size, Instance& source, const LaunchOptions& options) {
       SaveSample sample;
       auto start = std::chrono::steady_clock::now();
       const std::vector<std::byte> bytes = source.engine.save();
       sample.saveNanoseconds = nanosecondsSince(start);
       sample.bytes = bytes.size();
 
-      Instance target(threads);
+      Instance target(options);
       configureScenario(scenario, size, target.engine);
       start = std::chrono::steady_clock::now();
       const oly::app::LoadReport report = target.engine.restore(bytes);
@@ -377,12 +381,12 @@ namespace enxame {
     int runSaveMeasurement(const LaunchOptions& options, File& file) {
       const ScenarioInfo& info = scenarioInfo(ScenarioId::S4);
       Measurements measurements;
-      Instance horde(options.threads);
+      Instance horde(options);
       runToEndOfWarmup(ScenarioId::S1, *options.size, horde, options.timing, &measurements);
-      const SaveSample hordeSample = sampleSave(ScenarioId::S1, *options.size, horde, options.threads);
-      Instance factory(options.threads);
+      const SaveSample hordeSample = sampleSave(ScenarioId::S1, *options.size, horde, options);
+      Instance factory(options);
       runToEndOfWarmup(ScenarioId::S2, workloads::S4FactorySize, factory, options.timing, nullptr);
-      const SaveSample factorySample = sampleSave(ScenarioId::S2, workloads::S4FactorySize, factory, options.threads);
+      const SaveSample factorySample = sampleSave(ScenarioId::S2, workloads::S4FactorySize, factory, options);
 
       if (!hordeSample.restoredLikeSaved || !factorySample.restoredLikeSaved) {
         std::fprintf(stderr, "enxame: a restored world does not hash like the saved one\n");
@@ -452,7 +456,7 @@ namespace enxame {
       return runSaveMeasurement(options, file);
     }
 
-    Instance instance(options.threads);
+    Instance instance(options);
     oly::ecs::World& world = instance.world;
     oly::app::Engine& engine = instance.engine;
     configureScenario(*options.scenario, *options.size, engine);
@@ -483,6 +487,7 @@ namespace enxame {
     // A restored engine has no previous time, so this call only takes the time of the frame it resumes from.
     engine.frame(static_cast<double>(restoredFrame) / 60.0);
 
+    const uint64_t settlingSteps = 2ull * engineConfigOf(options).archetypeIdleCollections;
     uint32_t nextClick = 0;
 
     for (uint32_t frame = restoredFrame + 1; frame <= run.warmup + run.steps; ++frame) {
@@ -515,6 +520,10 @@ namespace enxame {
         if (options.timing) {
           record(engine, measurements);
         }
+      }
+
+      if (*options.scenario == ScenarioId::S3 && (settlingSteps == 0 || frame <= settlingSteps)) {
+        measurements.removalsWhileSettling = oly::ecs::archetypeRemovalCount(world);
       }
 
       if ((*options.scenario == ScenarioId::S8 || *options.scenario == ScenarioId::S8w) && world.resource<::waves::WaveClock>().wavesCompleted > measurements.waves.size()) {

@@ -15,6 +15,7 @@ namespace enxame {
     std::optional<uint32_t> size;
     std::optional<uint32_t> steps; // tests only: warmup 0 and this many steps
     uint32_t threads = 0; // the Engine's threadCount: 0 is the machine's cores
+    std::optional<uint32_t> archetypeIdle; // the Engine's archetypeIdleCollections, its default when absent
     std::optional<uint32_t> saveAt; // save after this frame, then stop
     std::string save; // where --save-at writes
     std::string restore; // a save to resume from, instead of a new world

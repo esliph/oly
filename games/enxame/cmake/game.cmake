@@ -98,6 +98,7 @@ else()
   enxame_expect_exit(zero_steps 64 "--steps must be at least 1" --headless --scenario S1 --size 1000 --steps 0 --commit test --out @OUT@)
   enxame_expect_exit(full_disk 1 "cannot write /dev/full" --headless --scenario S1 --size 1000 --steps 3 --commit test --out /dev/full)
   enxame_expect_exit(bad_threads 64 "--threads must be" --headless --scenario S1 --size 1000 --threads x --commit test --out @OUT@)
+  enxame_expect_exit(archetype_idle 64 "--archetype-idle must be a number" --headless --scenario S1 --size 1000 --archetype-idle x --commit test --out @OUT@)
   enxame_expect_exit(hash_trace_needs_a_file 64 "--hash-trace needs a file" --headless --scenario S5 --size 2000 --commit test --out @OUT@ --hash-trace)
   enxame_expect_exit(unwritable_trace 1 "cannot write missing/folder/trace.txt" --headless --scenario S1 --size 1000 --steps 3 --commit test --out @OUT@ --hash-trace missing/folder/trace.txt)
   enxame_expect_exit(full_disk_trace 1 "cannot write /dev/full" --headless --scenario S1 --size 1000 --steps 3 --commit test --out /dev/null --hash-trace /dev/full)
@@ -157,6 +158,16 @@ else()
 
   enxame_check_waves(S8_threads1 --headless --scenario S8 --size 2000 --steps 120 --threads 1 --commit test)
   enxame_check_waves(S8_threads8 --headless --scenario S8 --size 2000 --steps 120 --threads 8 --commit test)
+
+  # enxame_check_wave_growth(<name> <bounded|growing> <arguments...>): 20 waves of S8w, row 14 of the roadmap.
+  function(enxame_check_wave_growth name expect)
+    set(out ${CMAKE_CURRENT_BINARY_DIR}/waves_${name}.json)
+    add_test(NAME enxame.waves.${name}
+      COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -DEXPECT=${expect} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_wave_growth.cmake)
+  endfunction()
+
+  enxame_check_wave_growth(S8w_bounded bounded --headless --scenario S8w --size 2000 --steps 1200 --commit test)
+  enxame_check_wave_growth(S8w_growing growing --headless --scenario S8w --size 2000 --steps 1200 --archetype-idle 0 --commit test)
 
   add_test(NAME enxame.hash_trace
     COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S5;--size;2000;--steps;300;--threads;1;--commit;test"

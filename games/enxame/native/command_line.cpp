@@ -8,7 +8,7 @@ namespace enxame {
   namespace {
     constexpr const char* Usage =
       "usage: enxame [--scenario <name>] [--size <n>] [--frames <n>]\n"
-      "       enxame --headless --scenario <name> --size <n> --commit <sha> --out <file.json> [--timing on|off] [--steps <n>] [--threads <n>] [--hash-trace <file>]\n"
+      "       enxame --headless --scenario <name> --size <n> --commit <sha> --out <file.json> [--timing on|off] [--steps <n>] [--threads <n>] [--archetype-idle <n>] [--hash-trace <file>]\n"
       "                [--save-at <frame> --save <file>] [--restore <file> [--resave <file>]]\n"
       "       enxame --list\n";
 
@@ -96,6 +96,12 @@ namespace enxame {
         }
 
         options.threads = *threads;
+      } else if (argument == "--archetype-idle" && hasValue) {
+        options.archetypeIdle = parseNumber(arguments[++index]);
+
+        if (!options.archetypeIdle) {
+          return refuse("--archetype-idle must be a number");
+        }
       } else if (argument == "--save-at" && hasValue) {
         options.saveAt = parseNumber(arguments[++index]);
 
