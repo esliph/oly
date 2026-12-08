@@ -89,12 +89,12 @@ design `docs/superpowers/specs/2026-11-27-phase2-reflection-plugins-design.md` �
   radius of any point of the path loaded before the clock starts and none released. Streaming segment: 2 laps from a
   state with no chunk held. Run `{0, 4608}`. A chunk is ~8.2 KiB, 49 resident ≈ 400 KiB.
 - **What S7 records.** Per segment: step p50, p99, max. Streaming: `residentBytes` and live chunk count after each lap.
-  Plus `ratio = streaming.max / resident.p99`. The gate's bounds (design §6.7) are set in Task 2 from the baseline; until
-  then they are **[hypothesis]**: `ratio ≤ 3` for the asset run (still open: the naive baseline's `ratio` median is 2.76 on
-  default threads and 2.09 on 8, the same as the no-spike floor of `resident.max / resident.p99`, about 2.2, so it
-  separates nothing; `docs/reference/benchmarks/enxame/README.md`, "Baseline with the naive loader") and **[measured]**
-  live chunk count equal after both laps (49 and 49 in 20 of 20 runs) and resident bytes within 5 % (the naive loader grew
-  0 % to 2.04 % between laps).
+  Plus `ratio = streaming.max / resident.p99`. The gate's bounds (design §6.7) are set in Task 2 from the baseline:
+  they are **[measured]** (`docs/reference/benchmarks/enxame/README.md`, "Baseline with the naive loader"): `ratio`
+  median of 10 repetitions at most 4.5 for the asset run (naive medians 6.89 on default threads, 15.41 on 8; the largest
+  no-spike `max / p99` was 3.76), live chunk count equal after both laps (49 and 49 in 20 of 20 naive runs) and resident
+  bytes of lap 2 within 5 % of lap 1 (the naive loader grew at most 1.80 %). A chunk's decode also builds its openness
+  lookup (radius 16), so the weight is the same for any loader.
 
 ## Global Constraints
 

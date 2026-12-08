@@ -280,23 +280,26 @@ S7 is runnable since phase 5; its baseline and ratios are recorded there, and it
 
 ### Baseline with the naive loader
 
-- Command: `sh games/enxame/compare/compare.sh --single b570665 S7`, and the same with `ENXAME_THREADS=8`, 10 repetitions each after a warm-up run, commit `b570665` (Task 1, before the asset server). The summaries are `b570665-S7-10000.json` and `b570665-threads8-S7-10000.json`; the build and the runs used the default CPU quota (no `ENXAME_*_COMPOSE_FILE`).
+- Command: `sh games/enxame/compare/compare.sh --single 5b9609f S7`, and the same with `ENXAME_THREADS=8`, 10 repetitions each after a warm-up run, commit `5b9609f`. The summaries are `5b9609f-S7-10000.json` and `5b9609f-threads8-S7-10000.json`; the build and the runs used the default CPU quota.
+- **Chunk weight.** Decoding a chunk also builds its openness lookup: per tile, the count of unblocked tiles within a Chebyshev radius of 16 tiles, clipped to the chunk (`S7OpennessRadius`, `ChunkData::openness`, 1024 `uint16_t`, derived and never stored, so the region files and their layout did not change). The cost sits in `decodeChunk`, so any loader pays it, on whichever thread it runs.
+- **Rejected first weight.** At `b570665` a chunk decode was a copy of about 8 KiB. The naive `ratio` median was 2.759 (default threads, range 1.504 to 10.766) and 2.090 (8 threads, range 1.577 to 19.280), the same as the no-spike floor: `resident.max / resident.p99` of the resident segment alone had a median of about 2.2. The spike sat inside the step jitter and measured nothing, so the weight was raised (design §8).
 
 | | default threads | 8 threads |
 |---|---|---|
-| `ratio`, median of 10 | 2.759 | 2.090 |
-| `ratio`, range | 1.504 to 10.766 | 1.577 to 19.280 |
-| resident step p50 (ns) | 756028 | 680582 |
-| resident step p99 (ns) | 3312002 | 850636 |
-| resident step max (ns) | 8229273 | 1865044 |
-| streaming step p99 (ns) | 3171581 | 934159 |
-| streaming step max (ns) | 7673473 | 1771462 |
-| `residentBytesAfterLap`, median, lap 1 and lap 2 | 26259456, 26548224 | 25505792, 25604096 |
-| growth of `residentBytesAfterLap` from lap 1 to lap 2, range | 0.0 % to 2.04 % | 0.0 % to 0.95 % |
+| `ratio`, median of 10 | 6.892 | 15.408 |
+| `ratio`, range | 3.507 to 7.908 | 10.609 to 16.464 |
+| `resident.max / resident.p99` of the resident segment, range (no load in it) | 1.57 to 3.76 | 1.49 to 2.40 |
+| resident step p50, p99, max (ns), medians | 746354, 2099970, 5914783 | 678584, 866276, 1685630 |
+| streaming step p50, p99, max (ns), medians | 776454, 3244555, 13857788 | 736950, 2542751, 13227544 |
+| `residentBytesAfterLap`, median, lap 1 and lap 2 | 29530112, 29931520 | 28661760, 28803072 |
+| growth of `residentBytesAfterLap` from lap 1 to lap 2, range | 0.50 % to 1.80 % | 0.26 % to 1.77 % |
 | `liveChunksAfterLap` | 49 and 49, every repetition | 49 and 49, every repetition |
 
-- **The naive loader does not show a spike above this environment's noise.** `resident.max / resident.p99` alone, with no chunk load inside the segment, is 1.54 to 3.77 per repetition on default threads (median 2.2) and 1.56 to 4.43 on 8 threads (median 2.2), the same size as the `ratio` medians. A chunk row (7 chunks of about 8 KiB) is small against a step of 0.7 ms, so the loader's cost sits inside the step-to-step jitter. The runs with a large `ratio` (up to 19) are single slow steps, not loads.
-- **Bounds not set.** The asset run's `ratio` bound cannot be chosen "below the baseline with room for noise": the naive median (2.09 to 2.76) is at the no-spike floor (about 2.2). The memory tolerance stands on data: `residentBytesAfterLap` grows 0 % to 2.04 % between laps and `liveChunksAfterLap` is 49 and 49 in all 20 runs, so "live chunk count equal after both laps, resident bytes within 5 %" holds for the naive loader with margin. `residentBytesAfterLap` is the process's resident set (about 26 MB), not the chunk bytes. The `ratio` bound stays **[hypothesis]** until the weight of a chunk, or the statistic, gives a baseline that separates.
+- `residentBytesAfterLap` is the process's resident set (about 29 MB), not the chunk bytes.
+- **Bounds for the asset run** (Task 13): `ratio` median of 10 repetitions at most 4.5; `liveChunksAfterLap` equal after both laps; `residentBytesAfterLap` of lap 2 within 5 % of lap 1.
+  - 4.5 is above the largest no-spike value measured (3.76, the resident segment's `max / p99` on default threads), so a run whose loads cost nothing does not fail on noise, and well below the naive medians (6.892 and 15.408), so a loader that still blocks the step does.
+  - The naive default-thread range reaches down to 3.507, below 4.5: a single repetition is not a gate, the median of the 10 is. The bound is not loosened later.
+  - 5 % stands above the measured naive growth (at most 1.80 %) and the count test is exact.
 
 ## Limits
 
