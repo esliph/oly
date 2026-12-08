@@ -2,7 +2,7 @@
 
 [Docs](../README.md#explanation)
 
-An asset is data that is not code: an atlas, a tileset, a chunk of a map, read from a path. A game asks for one by its path and gets a handle at once; the bytes arrive later, read on loader threads. This page explains why the handle is a plain value whose leases the game counts by hand, why a finished load lands at one point of the step, and what deterministic mode buys.
+An asset is data that is not code: an atlas, a tileset, a chunk of a map, read from a path. A game asks for one by its path and gets a handle at once; the bytes arrive later, read on loader threads. This page explains why the handle is a plain value whose leases the game counts by hand, why a finished load lands at one point of the step, what deterministic mode buys, and why hot reload polls.
 
 The API is in [Assets in C++](../reference/cpp/assets.md).
 
@@ -33,3 +33,9 @@ So a system never sees an asset appear or vanish while it runs, `Assets<T>` is w
 Without it, the step in which an asset becomes ready depends on how fast its thread ran. A simulation that reads the asset then diverges between two runs of the same input. In deterministic mode the apply point waits until every load requested before it has a result: a load made in step N is ready in step N+1, every time. Replays, tests and benchmarks use it; a game usually does not, since it trades a stall at the apply point for that guarantee.
 
 Either way the assets are outside the replay's hash: `Assets<T>` and the server have no stable id, so an asset becoming ready never changes the `World` the hash sees.
+
+## Why hot reload polls
+
+A changed file reloads behind the same handle, so a game running in development sees an edited atlas without a restart, and nothing that holds the handle has to know. The server finds the change by polling the stamps of the loaded files at an interval, not through the system's file notifications: `inotify` on a folder mounted into Docker on WSL2 does not report writes made from Windows, and MinGW has no `inotify`. Polling works the same everywhere, and its cost grows only with the files of the live assets.
+
+The poll runs on the first loader thread and reads only the source and a copy of the watched files with their stamps, which the apply point hands to it; slots are touched only on the main thread. A changed file becomes ordinary loads, and their results land at the apply point like any other: the data is swapped in place, so the slot and generation stay, and a `Modified` event names the handle. A reload that fails is not worse than no reload: the old data stays and the error is reported, so a half-written file during an edit does not take the asset away.

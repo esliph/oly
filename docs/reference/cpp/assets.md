@@ -92,7 +92,7 @@ class AssetServer {
 };
 ```
 
-The server owns the loads, the leases and the loader threads of one `World`; the `World` outlives it. `resolveSource` is called once, at the first `load`, and gives the asset source every load reads through. `loaderThreads` is the number of threads that read and run the loaders; they start at the first `load`, so a server that loads nothing starts none. With 0, and on a web build, every load runs on the calling thread inside `update`. `deterministic`: see [`update`](#assetserverupdate). `pollMilliseconds` is the interval of hot reload. The destructor stops and joins the loader threads before anything else is destroyed; a load in flight is dropped.
+The server owns the loads, the leases and the loader threads of one `World`; the `World` outlives it. `resolveSource` is called once, at the first `load`, and gives the asset source every load reads through. `loaderThreads` is the number of threads that read and run the loaders; they start at the first `load`, so a server that loads nothing starts none. With 0, and on a web build, every load runs on the calling thread inside `update`. `deterministic`: see [`update`](#assetserverupdate). `pollMilliseconds` is the interval of [hot reload](#hot-reload), 0 turning it off. The destructor stops and joins the loader threads before anything else is destroyed; a load in flight is dropped.
 
 A game does not build one: the `Engine` owns a server, configured by the `asset` fields of `EngineConfig`, whose `resolveSource` resolves the `assets::AssetSource` service, and runs its apply point once per fixed step and its `applyLeases` at each phase's flush. Systems reach it as `Res<AssetServer>` and `Res<const AssetServer>`, and stage leases through `Commands::acquire` and `release` ([`Engine::assets`](engine-and-systems.md#engineassets)).
 
@@ -142,7 +142,7 @@ Applies the staged changes and then `changes`, every `+1` before every `-1`, so 
 void update();
 ```
 
-The apply point, the only writer of `Assets<T>` outside systems. In order: it applies the staged leases, clears `events()`, takes the finished loads, and frees every asset left with no lease. A finished load enters `Assets<T>` and becomes `Loaded`, or `Failed` with its error, with an event either way; a result whose asset was freed, or that holds no lease any more, is destroyed. Freeing destroys the data, bumps the slot's generation (never 0) and frees the slot, so every handle to it becomes stale. Results are taken in the order of their `load`. In deterministic mode `update` first waits until every load requested before the call has a result, so the same calls give the same states at every apply point, whatever the threads' speed; otherwise it takes what has finished.
+The apply point, the only writer of `Assets<T>` outside systems. In order: it applies the staged leases, clears `events()`, queues the [reloads](#hot-reload) of the files a poll found changed, takes the finished loads and reloads, and frees every asset left with no lease. A finished load enters `Assets<T>` and becomes `Loaded`, or `Failed` with its error, with an event either way; a result whose asset was freed, or that holds no lease any more, is destroyed. Freeing destroys the data, bumps the slot's generation (never 0) and frees the slot, so every handle to it becomes stale. Results are taken in the order of their `load`. In deterministic mode `update` first waits until every load requested before the call has a result, and every reload it has just queued, so the same calls give the same states at every apply point, whatever the threads' speed; otherwise it takes what has finished.
 
 ### Queries
 
@@ -170,7 +170,7 @@ struct AssetEvent {
 };
 ```
 
-`Loaded` and `Failed` report a load that finished at the apply point; `Failed` also reports a loaded parent with a dependency that could not load. `Modified` and `DependencyModified` are for hot reload.
+`Loaded` and `Failed` report a load that finished at the apply point; `Failed` also reports a loaded parent with a dependency that could not load, and a reload that failed. `Modified` reports an asset whose data a [reload](#hot-reload) replaced, and `DependencyModified` each live parent that holds a dependency lease on it (its direct parents only).
 
 ## Stores and loaders
 
@@ -223,3 +223,23 @@ A loader names what its asset depends on with `context.dependOn<D>(path)`; it ne
 A dependency path comes from a data file, so a bad one does not stop the engine: a path with no loader for its extension and `D`, or a path already loaded as another type, takes no slot. The parent stays `Loaded` in `state`, its `stateWithDependencies` is `Failed`, the apply point sends a `Failed` event for the parent, and `error(parent)` names it (`dependOn path=<path> type=<D> from "<parent path>": no loader for the extension ".bin" and this type`, or `...: the path is loaded as type <type>`; several are joined by `; `).
 
 `dependency<D>(parent, index)` returns the handle of the parent's dependency `index`, the value `dependOn` returned. The dependencies exist from the apply point that loads the parent. A dependency that could not load is the null handle. A stale parent, an index the parent does not have (also before it is loaded) and a dependency that is not a `D` stop with `OLY_ASSERT` naming the parent as `slot:generation`, the index and the type. In deterministic mode the dependencies an apply point requests are waited for by the next one, not by itself.
+
+## Hot reload
+
+### `AssetServer::pollNow`
+
+```cpp
+void pollNow();
+```
+
+Runs one poll pass now, on the calling thread, instead of waiting for `pollMilliseconds`: for tests and tools. It works with any `pollMilliseconds`, 0 included. A change it finds reloads from the next `update`.
+
+### What reloads
+
+The server watches the file part of every loaded asset (`regions/r.0.0.region` for `regions/r.0.0.region#12.7`) by its stamp (`AssetSource::modificationStamp`), read on the loader thread before the bytes of the load. Every `pollMilliseconds` the first loader thread, or `update` itself with 0 loader threads, compares the stamps of a copy of the watched files with the source's; it touches nothing else of the server. A changed stamp reloads, at the next apply point, every asset whose file part is that file, through the same loader: all the labels of one region file reload together. A file that disappears changes its stamp too, so its assets reload and fail.
+
+At the apply point that takes a reload, the new data replaces the old behind the same handle: same slot, same generation, state `Loaded`, and a `Modified` event. A pointer into `Assets<T>` taken before that apply point is invalid after it. The reloaded asset's dependencies are the ones its loader names this time: new ones load in (parent slot, index) order, one named again keeps its handle and its single lease, and one no longer named loses the lease and is freed if nothing else holds it; `dependency(parent, index)` follows the new list. Each live parent of the reloaded asset gets `DependencyModified`; whether it reloads itself is its loader's business, and it does not reload on its own.
+
+A reload whose loader fails keeps the old data behind the handle and the state `Loaded`, sends a `Failed` event and sets `error(handle)`; the next write that loads clears the error and reloads. A reload of an asset released before the result arrives is dropped, and does not bring the asset back. A freed asset's file is no longer polled once no live asset reads it. An asset whose first load failed is not watched.
+
+Hot reload is for development: a game that ships sets `assetPollMilliseconds` to 0. A web build has no loader threads, so it never polls on its own ([Limits](../limits.md#the-web)).

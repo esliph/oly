@@ -34,6 +34,7 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 ## The web
 
 - **One thread.** A web build runs the systems of a phase on one thread: `threadCount` above 1 stops on `OLY_ASSERT`, and `0` means 1.
+- **No hot reload.** A web build has no loader threads, and nothing polls the asset source; only `AssetServer::pollNow` compares the stamps ([Hot reload](cpp/assets.md#hot-reload)).
 - **No inspector.** `inspector` is not built under Emscripten, and `inspector_imgui` needs the native host.
 - **TypeScript cannot read or write a resource.** A `resource` of the schema reaches TypeScript for the load check only.
 - **Time per system is C++ only.** The C API and the TypeScript client do not expose it.

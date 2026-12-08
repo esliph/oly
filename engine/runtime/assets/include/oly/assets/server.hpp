@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <queue>
 #include <span>
 #include <string>
@@ -41,6 +42,7 @@ namespace oly::assets {
 
   namespace detail {
     class LoaderThreads;
+    struct FileStamp;
 
     // What a loader thread needs to run the loader of one type without knowing the type.
     struct LoadJob {
@@ -78,6 +80,13 @@ namespace oly::assets {
       uint32_t typeIndex = 0;
       LoadState state = LoadState::NotLoaded;
       bool live = false;
+      // Counted in watchedFiles_, from its first successful load until it is freed.
+      bool watched = false;
+    };
+
+    struct WatchedFile {
+      std::optional<uint64_t> stamp;
+      uint32_t slotCount = 0;
     };
 
     struct PathHash {
@@ -100,6 +109,9 @@ namespace oly::assets {
     std::vector<LeaseChange> stagedLeases_;
     std::vector<uint32_t> unleasedSlots_;
     std::vector<AssetEvent> events_;
+    // By file part: the labels of one file share its stamp.
+    std::unordered_map<std::string, WatchedFile, PathHash, std::equal_to<>> watchedFiles_;
+    bool watchedFilesChanged_ = false;
     uint32_t liveCount_ = 0;
     uint64_t requestedLoads_ = 0;
     uint64_t receivedLoads_ = 0;
@@ -141,6 +153,10 @@ namespace oly::assets {
     // The apply point.
     void update();
 
+    // One poll pass now, on the calling thread, instead of waiting for the interval (tests and tools). A changed file
+    // reloads from the next update; in deterministic mode that update waits for the reload.
+    void pollNow();
+
     LoadState state(UntypedHandle handle) const;
     LoadState stateWithDependencies(UntypedHandle handle) const;
     std::string_view path(UntypedHandle handle) const;
@@ -173,6 +189,14 @@ namespace oly::assets {
     bool isCurrent(UntypedHandle handle) const noexcept;
     void stage(UntypedHandle handle, int32_t delta, const char* operation);
     void applyLeaseChange(const LeaseChange& change);
+    void queueReloads(const std::vector<detail::FileStamp>& changedFiles);
+    void watchFile(Slot& slot, std::optional<uint64_t> stamp);
+    void unwatchFile(Slot& slot);
+    // Drops the slot's dependency leases and empties its list; a dependency left with no lease is freed at the end of
+    // the apply point unless something leases it again before.
+    void releaseDependencies(Slot& slot);
+    void sendDependencyModified(UntypedHandle dependency);
+    void publishWatchedFiles();
     void freeUnleasedSlots();
 
     template <class T>

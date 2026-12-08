@@ -1,15 +1,22 @@
 #include "oly/assets/server.hpp"
 
 #include <algorithm>
+#include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "loader_threads.hpp"
 #include "oly/core/assert.hpp"
 
 namespace oly::assets {
   namespace {
+    std::string_view filePartOf(std::string_view path) {
+      return path.substr(0, path.find('#'));
+    }
+
     std::string_view extensionOf(std::string_view path) {
-      const std::string_view filePart = path.substr(0, path.find('#'));
+      const std::string_view filePart = filePartOf(path);
       const size_t nameStart = filePart.find_last_of('/');
       const size_t dot = filePart.find_last_of('.');
       if (dot == std::string_view::npos || (nameStart != std::string_view::npos && dot < nameStart)) {
@@ -80,7 +87,7 @@ namespace oly::assets {
 
   UntypedHandle AssetServer::startLoad(std::string_view path, const LoaderEntry& loader) {
     if (loaderThreads_ == nullptr) {
-      loaderThreads_ = std::make_unique<detail::LoaderThreads>(config_.loaderThreads, *source_);
+      loaderThreads_ = std::make_unique<detail::LoaderThreads>(config_.loaderThreads, config_.pollMilliseconds, *source_);
     }
 
     uint32_t slotIndex = static_cast<uint32_t>(slots_.size());
@@ -209,6 +216,8 @@ namespace oly::assets {
     events_.clear();
 
     if (loaderThreads_ != nullptr) {
+      // Queued before collect, so deterministic mode waits for a reload found by a poll before this apply point.
+      queueReloads(loaderThreads_->takeChangedFiles());
       std::vector<detail::LoadResult> results = loaderThreads_->collect(config_.deterministic);
       // Threads finish in any order; the request order keeps the events the same in every run.
       std::sort(results.begin(), results.end(), [](const detail::LoadResult& left, const detail::LoadResult& right) { return left.sequence < right.sequence; });
@@ -217,18 +226,31 @@ namespace oly::assets {
 
       const auto take = [&](detail::LoadResult& result) {
         Slot& slot = slots_[result.handle.slot];
-        if (result.succeeded) {
-          const AssetType& type = types_[slot.typeIndex];
-          type.place(type.store, result.handle, result.asset.release());
-          slot.state = LoadState::Loaded;
-          events_.push_back(AssetEvent{result.handle, AssetEventKind::Loaded});
-          if (!result.dependencies.empty()) {
-            parents.emplace_back(result.handle.slot, &result.dependencies);
+        if (!result.succeeded) {
+          // A reload that fails keeps the data of the last good load behind the handle.
+          if (!result.reload) {
+            slot.state = LoadState::Failed;
           }
-        } else {
-          slot.state = LoadState::Failed;
           slot.error = std::move(result.error);
           events_.push_back(AssetEvent{result.handle, AssetEventKind::Failed});
+          return;
+        }
+
+        const AssetType& type = types_[slot.typeIndex];
+        type.place(type.store, result.handle, result.asset.release());
+        if (result.reload) {
+          slot.error.clear();
+          // The new load names its dependencies again: the list is replaced, not appended to.
+          releaseDependencies(slot);
+          events_.push_back(AssetEvent{result.handle, AssetEventKind::Modified});
+          sendDependencyModified(result.handle);
+        } else {
+          slot.state = LoadState::Loaded;
+          watchFile(slot, result.stamp);
+          events_.push_back(AssetEvent{result.handle, AssetEventKind::Loaded});
+        }
+        if (!result.dependencies.empty()) {
+          parents.emplace_back(result.handle.slot, &result.dependencies);
         }
       };
 
@@ -265,6 +287,105 @@ namespace oly::assets {
     }
 
     freeUnleasedSlots();
+    publishWatchedFiles();
+  }
+
+  void AssetServer::pollNow() {
+    if (loaderThreads_ != nullptr) {
+      loaderThreads_->pollNow();
+    }
+  }
+
+  void AssetServer::queueReloads(const std::vector<detail::FileStamp>& changedFiles) {
+    std::vector<std::string_view> reloadedFiles;
+    for (const detail::FileStamp& changed : changedFiles) {
+      // A poll may report one change twice, or a file freed after the snapshot it read.
+      const auto watched = watchedFiles_.find(changed.filePart);
+      if (watched == watchedFiles_.end() || watched->second.stamp == changed.stamp) {
+        continue;
+      }
+      watched->second.stamp = changed.stamp;
+      watchedFilesChanged_ = true;
+      reloadedFiles.push_back(changed.filePart);
+    }
+    if (reloadedFiles.empty()) {
+      return;
+    }
+
+    // In slot order, so the requests, and the slots their dependencies get, do not depend on the poll's order.
+    for (uint32_t slotIndex = 0; slotIndex < slots_.size(); ++slotIndex) {
+      const Slot& slot = slots_[slotIndex];
+      // A slot with no lease left is freed at the end of this apply point.
+      if (!slot.watched || slot.ownerCount + slot.dependencyCount == 0) {
+        continue;
+      }
+      if (std::find(reloadedFiles.begin(), reloadedFiles.end(), filePartOf(slot.path)) == reloadedFiles.end()) {
+        continue;
+      }
+      const LoaderEntry* loader = findLoader(slot.path, types_[slot.typeIndex].name);
+      loaderThreads_->submit(detail::LoadRequest{requestedLoads_++, UntypedHandle{slotIndex, slot.generation}, slot.path, loader->job, true});
+    }
+  }
+
+  void AssetServer::watchFile(Slot& slot, std::optional<uint64_t> stamp) {
+    const auto [watched, inserted] = watchedFiles_.try_emplace(std::string(filePartOf(slot.path)));
+    // Another label of the file keeps the stamp it was loaded at: a newer one here only costs one extra reload.
+    if (inserted) {
+      watched->second.stamp = stamp;
+    }
+    ++watched->second.slotCount;
+    slot.watched = true;
+    watchedFilesChanged_ = true;
+  }
+
+  void AssetServer::unwatchFile(Slot& slot) {
+    if (!slot.watched) {
+      return;
+    }
+    const auto watched = watchedFiles_.find(filePartOf(slot.path));
+    if (--watched->second.slotCount == 0) {
+      watchedFiles_.erase(watched);
+    }
+    slot.watched = false;
+    watchedFilesChanged_ = true;
+  }
+
+  void AssetServer::releaseDependencies(Slot& slot) {
+    for (const UntypedHandle dependency : slot.dependencies) {
+      if (dependency.isNull()) {
+        continue;
+      }
+      Slot& dependencySlot = slots_[dependency.slot];
+      --dependencySlot.dependencyCount;
+      if (dependencySlot.ownerCount == 0 && dependencySlot.dependencyCount == 0) {
+        unleasedSlots_.push_back(dependency.slot);
+      }
+    }
+    slot.dependencies.clear();
+  }
+
+  void AssetServer::sendDependencyModified(UntypedHandle dependency) {
+    // Reloads are rare, so a scan costs less than a reverse index kept up to date on every load.
+    for (uint32_t slotIndex = 0; slotIndex < slots_.size(); ++slotIndex) {
+      const Slot& parent = slots_[slotIndex];
+      if (parent.live && std::find(parent.dependencies.begin(), parent.dependencies.end(), dependency) != parent.dependencies.end()) {
+        events_.push_back(AssetEvent{UntypedHandle{slotIndex, parent.generation}, AssetEventKind::DependencyModified});
+      }
+    }
+  }
+
+  void AssetServer::publishWatchedFiles() {
+    if (!watchedFilesChanged_ || loaderThreads_ == nullptr) {
+      return;
+    }
+
+    std::vector<detail::FileStamp> files;
+    files.reserve(watchedFiles_.size());
+    for (const auto& [filePart, watched] : watchedFiles_) {
+      files.push_back(detail::FileStamp{filePart, watched.stamp});
+    }
+    loaderThreads_->watch(std::move(files));
+    watchedFilesChanged_ = false;
   }
 
   void AssetServer::freeUnleasedSlots() {
@@ -276,23 +397,14 @@ namespace oly::assets {
         continue;
       }
 
-      for (const UntypedHandle dependency : slot.dependencies) {
-        if (dependency.isNull()) {
-          continue;
-        }
-        Slot& dependencySlot = slots_[dependency.slot];
-        --dependencySlot.dependencyCount;
-        if (dependencySlot.ownerCount == 0 && dependencySlot.dependencyCount == 0) {
-          unleasedSlots_.push_back(dependency.slot);
-        }
-      }
+      releaseDependencies(slot);
+      unwatchFile(slot);
 
       const AssetType& type = types_[slot.typeIndex];
       type.erase(type.store, slotIndex);
       slotOfPath_.erase(slot.path);
       slot.path.clear();
       slot.error.clear();
-      slot.dependencies.clear();
       slot.state = LoadState::NotLoaded;
       slot.live = false;
       slot.generation = nextGeneration(slot.generation);

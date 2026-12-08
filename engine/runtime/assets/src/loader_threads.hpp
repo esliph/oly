@@ -1,10 +1,12 @@
 #pragma once
 
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -22,6 +24,7 @@ namespace oly::assets::detail {
     UntypedHandle handle;
     std::string path;
     LoadJob job;
+    bool reload = false;
   };
 
   struct LoadResult {
@@ -30,10 +33,18 @@ namespace oly::assets::detail {
     ErasedAsset asset;
     std::string error;
     std::vector<DependencyRequest> dependencies;
+    // The stamp of the file part, read before its bytes, so a write during the load is seen by the next poll.
+    std::optional<uint64_t> stamp;
     bool succeeded = false;
+    bool reload = false;
   };
 
-  // With no threads, collect runs the queued requests on the calling thread.
+  struct FileStamp {
+    std::string filePart;
+    std::optional<uint64_t> stamp;
+  };
+
+  // With no threads, collect runs the queued requests and takeChangedFiles runs a due poll on the calling thread.
   class LoaderThreads {
    private:
     std::mutex mutex_;
@@ -41,14 +52,20 @@ namespace oly::assets::detail {
     std::condition_variable resultReady_;
     std::deque<LoadRequest> requests_;
     std::vector<LoadResult> results_;
+    // The poll reads only these two and the source, never the server's slots.
+    std::vector<FileStamp> watchedFiles_;
+    std::vector<FileStamp> changedFiles_;
     AssetSource& source_;
+    std::chrono::milliseconds pollInterval_;
+    std::chrono::steady_clock::time_point nextPollWithoutThreads_;
     uint64_t submitted_ = 0;
     uint64_t finished_ = 0;
     bool stopping_ = false;
     std::vector<std::thread> threads_;
 
    public:
-    LoaderThreads(uint32_t threadCount, AssetSource& source);
+    // A `pollMilliseconds` of 0, or a build without threads, never polls on its own.
+    LoaderThreads(uint32_t threadCount, uint32_t pollMilliseconds, AssetSource& source);
     LoaderThreads(const LoaderThreads&) = delete;
     LoaderThreads& operator=(const LoaderThreads&) = delete;
     // Joins the threads; the requests not started and the results not collected are destroyed.
@@ -59,8 +76,17 @@ namespace oly::assets::detail {
     // `waitForEveryRequest`: returns only when every request submitted so far has its result.
     std::vector<LoadResult> collect(bool waitForEveryRequest);
 
+    // The files the next polls compare, with the stamps of the versions loaded.
+    void watch(std::vector<FileStamp> files);
+
+    // One poll pass on the calling thread.
+    void pollNow();
+
+    // The watched files whose stamp differs from the watched one, with their new stamp; duplicates are possible.
+    std::vector<FileStamp> takeChangedFiles();
+
    private:
-    void work();
+    void work(bool polls);
     LoadResult run(const LoadRequest& request);
     void runQueuedHere();
   };
