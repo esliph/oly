@@ -1,4 +1,4 @@
-oly_add_engine_plugin(NAME inspector_imgui DEPENDS core ecs app input native_host PLUGINS inspector)
+oly_add_engine_plugin(NAME inspector_imgui DEPENDS core ecs assets app input native_host PLUGINS inspector)
 target_link_libraries(oly_inspector_imgui PRIVATE oly_imgui)
 
 if(OLY_BUILD_TESTS)

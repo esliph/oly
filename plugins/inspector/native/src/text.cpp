@@ -8,6 +8,8 @@
 #include <type_traits>
 
 #include "oly/assets/handle.hpp"
+#include "oly/assets/server.hpp"
+#include "oly/assets/source.hpp"
 #include "oly/ecs/entity.hpp"
 
 namespace oly::inspector {
@@ -46,6 +48,39 @@ namespace oly::inspector {
       }
 
       return std::to_string(entity.index) + ":" + std::to_string(entity.generation);
+    }
+
+    std::string_view stateName(assets::LoadState state) {
+      switch (state) {
+        case assets::LoadState::NotLoaded:
+          return "NotLoaded";
+        case assets::LoadState::Loading:
+          return "Loading";
+        case assets::LoadState::Loaded:
+          return "Loaded";
+        case assets::LoadState::Failed:
+          return "Failed";
+      }
+
+      return {};
+    }
+
+    std::string handleText(const std::byte* field, const assets::AssetServer& assets) {
+      assets::UntypedHandle handle{};
+      std::memcpy(&handle, field, sizeof(assets::UntypedHandle));
+
+      if (handle.isNull()) {
+        return "null";
+      }
+
+      // Every live asset has a path: an empty one means the handle's slot was freed or reused.
+      const std::string_view path = assets.path(handle);
+
+      if (path.empty()) {
+        return "stale";
+      }
+
+      return std::string(path) + " (" + std::string(stateName(assets.state(handle))) + ")";
     }
 
     std::string enumText(const std::byte* field, const core::TypeDescriptor& descriptor) {
@@ -103,11 +138,6 @@ namespace oly::inspector {
   }
 
   bool isInspectable(core::FieldType type, const core::TypeDescriptor* valueType) {
-    // A handle's slot and generation mean nothing to read: its path and state are shown once the inspector asks the server.
-    if (type == core::FieldType::Handle) {
-      return false;
-    }
-
     if (type != core::FieldType::Struct && type != core::FieldType::Enum) {
       return true;
     }
@@ -149,7 +179,7 @@ namespace oly::inspector {
     return 0;
   }
 
-  std::string formatValue(const std::byte* field, core::FieldType type, const core::TypeDescriptor* valueType) {
+  std::string formatValue(const std::byte* field, core::FieldType type, const core::TypeDescriptor* valueType, const assets::AssetServer& assets) {
     switch (type) {
       case core::FieldType::F32:
         return floatingText<float>(field);
@@ -175,8 +205,9 @@ namespace oly::inspector {
         return entityText(field);
       case core::FieldType::Enum:
         return enumText(field, *valueType);
-      case core::FieldType::Struct:
       case core::FieldType::Handle:
+        return handleText(field, assets);
+      case core::FieldType::Struct:
         return {};
     }
 

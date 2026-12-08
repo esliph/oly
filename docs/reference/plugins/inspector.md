@@ -100,9 +100,9 @@ A row is one line of a tree. `path` is the [field path](#field-paths) of the row
 | `Type` | a component, tag or resource, at depth 0, with its qualified name as `path` | its fields, at depth 1; none for a tag |
 | `Struct` | a struct field, or a struct element of an array | its fields, at depth + 1 |
 | `Array` | an array field | one row per element, `<path>[<index>]`, at depth + 1 |
-| `Value` | a scalar, an enum or an `entity` | none |
+| `Value` | a scalar, an enum, an `entity` or a `handle` | none |
 
-`type` is the field's type. `valueType` is the descriptor of the struct or enum, and null for any other field. `text` is the value of a `Value` row ([Text](#text)), empty for the others. `writable` is `true` only for a `Value` row whose type is not `entity`.
+`type` is the field's type. `valueType` is the descriptor of the struct or enum, the descriptor of the asset of a `handle` field when the table holds it, and null for any other field. `text` is the value of a `Value` row ([Text](#text)), empty for the others. `writable` is `true` only for a `Value` row whose type is neither `entity` nor `handle`.
 
 ## Field paths
 
@@ -118,7 +118,7 @@ The qualified name ends at the first `.` or `[`. An index is a decimal number be
 
 ## Text
 
-`text` is what a `Value` row shows, and what `write` and `writeResource` take.
+`text` is what a `Value` row shows, and what `write` and `writeResource` take; a `handle` row is shown only.
 
 | Field | Text |
 |---|---|
@@ -126,6 +126,7 @@ The qualified name ends at the first `.` or `[`. An index is a decimal number be
 | `f32`, `f64` | the shortest text that reads back as the same value |
 | enum | the name of the value; the decimal number when the stored value has no name |
 | `entity` | `<index>:<generation>`, or `null` for the null entity |
+| `handle` | `<path> (<state>)`, the path and the `LoadState` the asset server holds (`a.txt (Loaded)`); `null` for the null handle; `stale` for a handle whose asset was freed |
 
 `write` reads the whole text. Characters before or after the number, an integer outside the range of the field (`256` into a `u8`, `-1` into a `u16`), a decimal point in an integer field and a float that is not finite are `DoesNotFit`.
 
@@ -138,7 +139,7 @@ enum class WriteError : uint8_t { None, UnknownPath, DeadEntity, DoesNotFit, Unk
 | Value | When |
 |---|---|
 | `None` | the field changed |
-| `UnknownPath` | the type is unknown or not reflected, the entity lacks the component, the resource is not inserted, a field is unknown, an index is out of range, or the path does not end on a `Value` |
+| `UnknownPath` | the type is unknown or not reflected, the entity lacks the component, the resource is not inserted, a field is unknown, an index is out of range, the path does not end on a `Value`, or the field is a `handle` |
 | `DeadEntity` | the entity is not alive (`write` only) |
 | `DoesNotFit` | the text does not read as a value of the field's type |
 | `UnknownEnumValue` | the text is not a value name of the enum |
@@ -155,6 +156,6 @@ const oly::inspector::WriteError error = inspector.writeResource("camera2d::Came
 ## Limits
 
 - It shows no machines, events, scheduled tasks or action map.
-- It never writes an `entity` field.
+- It never writes an `entity` or a `handle` field.
 - A field whose struct or enum the reflection table lacks, or an enum whose size is not 1, 2, 4 or 8 bytes, has no row, and its path is `UnknownPath`.
 - A write is an ordinary write: the inspector marks nothing.

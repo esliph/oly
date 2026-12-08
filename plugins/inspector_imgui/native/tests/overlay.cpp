@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstring>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -14,6 +15,11 @@
 #include "../src/frontend.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/system_parameters.hpp"
+#include "oly/assets/handle.hpp"
+#include "oly/assets/loader.hpp"
+#include "oly/assets/memory_source.hpp"
+#include "oly/assets/server.hpp"
+#include "oly/assets/source.hpp"
 #include "oly/core/identity.hpp"
 #include "oly/core/reflection.hpp"
 #include "oly/ecs/entity.hpp"
@@ -59,6 +65,12 @@ namespace tests {
   struct Marker {
     int value;
   };
+
+  struct Text {};
+
+  struct Shelf {
+    oly::assets::Handle<Text> image;
+  };
 }
 
 namespace oly::core {
@@ -70,6 +82,16 @@ namespace oly::core {
   template <>
   struct Identity<tests::Gauges> {
     static constexpr std::string_view qualifiedName = "tests::Gauges";
+  };
+
+  template <>
+  struct Identity<tests::Text> {
+    static constexpr std::string_view qualifiedName = "tests::Text";
+  };
+
+  template <>
+  struct Identity<tests::Shelf> {
+    static constexpr std::string_view qualifiedName = "tests::Shelf";
   };
 }
 
@@ -104,6 +126,18 @@ namespace {
     {"tests::Mood", stableIdOf("tests::Mood"), DescriptorKind::Enum, sizeof(tests::Mood), alignof(tests::Mood), false, {}, MoodValues},
     {"tests::Gauges", stableIdOf("tests::Gauges"), DescriptorKind::Resource, sizeof(tests::Gauges), alignof(tests::Gauges), true, GaugeFields, {}},
   };
+
+  constexpr FieldDescriptor ShelfFields[] = {
+    {"image", FieldType::Handle, offsetof(tests::Shelf, image), 0, stableIdOf("tests::Text")},
+  };
+  constexpr oly::core::TypeDescriptor ShelfTable[] = {
+    {"tests::Text", stableIdOf("tests::Text"), DescriptorKind::Asset, 0, 1, false, {}, {}},
+    {"tests::Shelf", stableIdOf("tests::Shelf"), DescriptorKind::Resource, sizeof(tests::Shelf), alignof(tests::Shelf), false, ShelfFields, {}},
+  };
+
+  bool loadText(oly::assets::LoadContext&, tests::Text&) {
+    return true;
+  }
 
   struct Pixels {
     SDL_Color insidePanel{};
@@ -552,4 +586,29 @@ TEST_CASE("a press beside the panel does not reach the action map while a popup 
   session.frames(2);
 
   CHECK_FALSE(session.held());
+}
+
+TEST_CASE("a handle field is drawn as its path and state, with no input widget") {
+  Session session;
+  PanelText text;
+  session.recordText(text);
+  session.engine().declareReflection(ShelfTable);
+  auto source = std::make_unique<oly::assets::MemorySource>();
+  source->write("a.txt", {});
+  session.engine().provideService<oly::assets::AssetSource>("memory", std::move(source));
+  session.engine().chooseService<oly::assets::AssetSource>("memory");
+  session.engine().assets().registerLoader<tests::Text>(".txt", loadText);
+  const oly::assets::Handle<tests::Text> image = session.engine().assets().load<tests::Text>("a.txt");
+  session.engine().assets().waitForLoads();
+  const tests::Shelf& shelf = session.world.insertResource(tests::Shelf{image});
+  session.frames(3);
+  const ImGuiID resources = scopedId(scopedId(panelWindowId(), "Resources"), "tests::Shelf");
+  const ImGuiID imageField = scopedId(scopedId(resources, "tests::Shelf.image"), "image");
+
+  activate(imageField);
+  session.frames(2);
+
+  CHECK(text.lastFrame.find("image: a.txt (Loaded)") != std::string::npos);
+  CHECK(ImGui::GetActiveID() != imageField);
+  CHECK(shelf.image == image);
 }

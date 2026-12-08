@@ -4,12 +4,18 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "oly/app/engine.hpp"
+#include "oly/assets/handle.hpp"
+#include "oly/assets/loader.hpp"
+#include "oly/assets/memory_source.hpp"
+#include "oly/assets/server.hpp"
+#include "oly/assets/source.hpp"
 #include "oly/core/identity.hpp"
 #include "oly/core/reflection.hpp"
 #include "oly/ecs/diagnostics.hpp"
@@ -67,6 +73,15 @@ namespace tests {
     uint64_t wide[2];
     int32_t kept;
   };
+
+  struct Text {
+    std::string value;
+  };
+
+  struct Sprite {
+    oly::assets::Handle<Text> image;
+    oly::assets::Handle<Text> frames[2];
+  };
 }
 
 namespace oly::core {
@@ -93,6 +108,16 @@ namespace oly::core {
   template <>
   struct Identity<tests::Damaged> {
     static constexpr std::string_view qualifiedName = "tests::Damaged";
+  };
+
+  template <>
+  struct Identity<tests::Text> {
+    static constexpr std::string_view qualifiedName = "tests::Text";
+  };
+
+  template <>
+  struct Identity<tests::Sprite> {
+    static constexpr std::string_view qualifiedName = "tests::Sprite";
   };
 }
 
@@ -154,7 +179,20 @@ namespace {
     {"tests::Damaged", stableIdOf("tests::Damaged"), DescriptorKind::Component, sizeof(tests::Damaged), alignof(tests::Damaged), true, damagedFields, {}},
   };
 
+  // asset Text
+  // component Sprite { image: handle<Text>, frames: [handle<Text>; 2] }
+  constexpr FieldDescriptor spriteFields[] = {
+    {"image", oly::core::FieldType::Handle, offsetof(tests::Sprite, image), 0, stableIdOf("tests::Text")},
+    {"frames", oly::core::FieldType::Handle, offsetof(tests::Sprite, frames), 2, stableIdOf("tests::Text")},
+  };
+
+  constexpr TypeDescriptor spriteTable[] = {
+    {"tests::Text", stableIdOf("tests::Text"), DescriptorKind::Asset, 0, 1, false, {}, {}},
+    {"tests::Sprite", stableIdOf("tests::Sprite"), DescriptorKind::Component, sizeof(tests::Sprite), alignof(tests::Sprite), false, spriteFields, {}},
+  };
+
   using oly::app::Engine;
+  using oly::assets::Handle;
   using oly::core::FieldType;
   using oly::ecs::Entity;
   using oly::ecs::World;
@@ -208,6 +246,30 @@ namespace {
     }
 
     return nullptr;
+  }
+
+  bool loadText(oly::assets::LoadContext& context, tests::Text& asset) {
+    std::vector<std::byte> bytes;
+
+    if (!context.readAll(bytes)) {
+      return false;
+    }
+
+    for (const std::byte byte : bytes) {
+      asset.value.push_back(static_cast<char>(byte));
+    }
+
+    return true;
+  }
+
+  // Serves "a.txt" and "b.txt" from memory and loads them as tests::Text.
+  void serveTexts(Engine& engine) {
+    auto source = std::make_unique<oly::assets::MemorySource>();
+    source->write("a.txt", {std::byte{'a'}});
+    source->write("b.txt", {std::byte{'b'}});
+    engine.provideService<oly::assets::AssetSource>("memory", std::move(source));
+    engine.chooseService<oly::assets::AssetSource>("memory");
+    engine.assets().registerLoader<tests::Text>(".txt", loadText);
   }
 
   template <class Component>
@@ -523,4 +585,67 @@ TEST_CASE("a write to a field whose type is missing from the table or is an enum
     CHECK(result == WriteError::UnknownPath);
     CHECK(bytesOf(rig.world.get<tests::Damaged>(entity)) == before);
   }
+}
+
+TEST_CASE("a handle field shows its asset's path and state, read only") {
+  Rig rig(spriteTable);
+  serveTexts(rig.engine);
+  const Handle<tests::Text> image = rig.engine.assets().load<tests::Text>("a.txt");
+  rig.engine.assets().waitForLoads();
+  const Entity entity = rig.world.spawn(tests::Sprite{image, {}});
+  CHECK_INVARIANTS(rig.world);
+
+  const std::vector<FieldRow> rows = rig.inspector().componentRows(entity);
+
+  const FieldRow* row = rowAt(rows, "tests::Sprite.image");
+  REQUIRE(row != nullptr);
+  CHECK((row->depth == 1 && row->kind == RowKind::Value && row->type == FieldType::Handle));
+  CHECK(row->text == "a.txt (Loaded)");
+  CHECK_FALSE(row->writable);
+  REQUIRE(row->valueType != nullptr);
+  CHECK(row->valueType->qualifiedName == "tests::Text");
+}
+
+TEST_CASE("a null handle shows null and a handle whose asset was freed shows stale") {
+  Rig rig(spriteTable);
+  serveTexts(rig.engine);
+  const Handle<tests::Text> freed = rig.engine.assets().load<tests::Text>("b.txt");
+  rig.engine.assets().waitForLoads();
+  rig.engine.assets().release(freed.untyped);
+  rig.engine.assets().update();
+  REQUIRE(rig.engine.assets().path(freed.untyped).empty());
+  const Entity entity = rig.world.spawn(tests::Sprite{{}, {{}, freed}});
+  CHECK_INVARIANTS(rig.world);
+
+  const std::vector<FieldRow> rows = rig.inspector().componentRows(entity);
+
+  const FieldRow* image = rowAt(rows, "tests::Sprite.image");
+  const FieldRow* frames = rowAt(rows, "tests::Sprite.frames");
+  const FieldRow* nullFrame = rowAt(rows, "tests::Sprite.frames[0]");
+  const FieldRow* staleFrame = rowAt(rows, "tests::Sprite.frames[1]");
+  REQUIRE(image != nullptr);
+  REQUIRE(frames != nullptr);
+  REQUIRE(nullFrame != nullptr);
+  REQUIRE(staleFrame != nullptr);
+  CHECK(image->text == "null");
+  CHECK(frames->kind == RowKind::Array);
+  CHECK((nullFrame->depth == 2 && nullFrame->kind == RowKind::Value && nullFrame->text == "null"));
+  CHECK((staleFrame->kind == RowKind::Value && staleFrame->text == "stale" && !staleFrame->writable));
+}
+
+TEST_CASE("a write to a handle field is an unknown path and changes nothing") {
+  Rig rig(spriteTable);
+  serveTexts(rig.engine);
+  const Handle<tests::Text> image = rig.engine.assets().load<tests::Text>("a.txt");
+  rig.engine.assets().waitForLoads();
+  const Entity entity = rig.world.spawn(tests::Sprite{image, {image, {}}});
+  CHECK_INVARIANTS(rig.world);
+  const std::vector<std::byte> before = bytesOf(rig.world.get<tests::Sprite>(entity));
+
+  const WriteError whole = rig.inspector().write(entity, "tests::Sprite.image", "b.txt");
+  const WriteError element = rig.inspector().write(entity, "tests::Sprite.frames[1]", "0");
+
+  CHECK(whole == WriteError::UnknownPath);
+  CHECK(element == WriteError::UnknownPath);
+  CHECK(bytesOf(rig.world.get<tests::Sprite>(entity)) == before);
 }

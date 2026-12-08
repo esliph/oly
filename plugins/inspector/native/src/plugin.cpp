@@ -30,22 +30,23 @@ namespace oly::inspector {
       return nullptr;
     }
 
-    void appendFields(std::span<const core::TypeDescriptor> table, std::vector<FieldRow>& rows, const std::string& path, uint32_t depth, const core::TypeDescriptor& owner, const std::byte* base);
+    void appendFields(const app::Engine& engine, std::vector<FieldRow>& rows, const std::string& path, uint32_t depth, const core::TypeDescriptor& owner, const std::byte* base);
 
-    void appendElement(std::span<const core::TypeDescriptor> table, std::vector<FieldRow>& rows, const std::string& path, uint32_t depth, const core::FieldDescriptor& field, const core::TypeDescriptor* valueType, const std::byte* at) {
+    void appendElement(const app::Engine& engine, std::vector<FieldRow>& rows, const std::string& path, uint32_t depth, const core::FieldDescriptor& field, const core::TypeDescriptor* valueType, const std::byte* at) {
       if (field.type == core::FieldType::Struct) {
         rows.push_back({path, depth, RowKind::Struct, field.type, valueType, {}, false});
-        appendFields(table, rows, path, depth + 1, *valueType, at);
+        appendFields(engine, rows, path, depth + 1, *valueType, at);
 
         return;
       }
 
-      rows.push_back({path, depth, RowKind::Value, field.type, valueType, formatValue(at, field.type, valueType), field.type != core::FieldType::Entity});
+      const bool writable = field.type != core::FieldType::Entity && field.type != core::FieldType::Handle;
+      rows.push_back({path, depth, RowKind::Value, field.type, valueType, formatValue(at, field.type, valueType, engine.assets()), writable});
     }
 
-    void appendFields(std::span<const core::TypeDescriptor> table, std::vector<FieldRow>& rows, const std::string& path, uint32_t depth, const core::TypeDescriptor& owner, const std::byte* base) {
+    void appendFields(const app::Engine& engine, std::vector<FieldRow>& rows, const std::string& path, uint32_t depth, const core::TypeDescriptor& owner, const std::byte* base) {
       for (const core::FieldDescriptor& field : owner.fields) {
-        const core::TypeDescriptor* valueType = field.typeId == core::NoStableId ? nullptr : core::findTypeDescriptor(table, field.typeId);
+        const core::TypeDescriptor* valueType = field.typeId == core::NoStableId ? nullptr : core::findTypeDescriptor(engine.reflection(), field.typeId);
 
         if (!isInspectable(field.type, valueType)) {
           continue;
@@ -55,7 +56,7 @@ namespace oly::inspector {
         const std::byte* at = base + field.offset;
 
         if (field.arrayLength == 0) {
-          appendElement(table, rows, fieldPath, depth, field, valueType, at);
+          appendElement(engine, rows, fieldPath, depth, field, valueType, at);
 
           continue;
         }
@@ -64,15 +65,15 @@ namespace oly::inspector {
         const uint32_t stride = elementSize(field.type, valueType);
 
         for (uint32_t index = 0; index < field.arrayLength; ++index) {
-          appendElement(table, rows, fieldPath + "[" + std::to_string(index) + "]", depth + 1, field, valueType, at + index * stride);
+          appendElement(engine, rows, fieldPath + "[" + std::to_string(index) + "]", depth + 1, field, valueType, at + index * stride);
         }
       }
     }
 
-    void appendType(std::span<const core::TypeDescriptor> table, std::vector<FieldRow>& rows, const core::TypeDescriptor& descriptor, const std::byte* base) {
+    void appendType(const app::Engine& engine, std::vector<FieldRow>& rows, const core::TypeDescriptor& descriptor, const std::byte* base) {
       const std::string path(descriptor.qualifiedName);
       rows.push_back({path, 0, RowKind::Type, core::FieldType::Struct, &descriptor, {}, false});
-      appendFields(table, rows, path, 1, descriptor, base);
+      appendFields(engine, rows, path, 1, descriptor, base);
     }
 
     WriteError writeField(std::span<const core::TypeDescriptor> table, const core::TypeDescriptor& descriptor, std::byte* object, std::string_view fieldPath, std::string_view text) {
@@ -176,7 +177,7 @@ namespace oly::inspector {
       const core::TypeDescriptor* descriptor = core::findTypeDescriptor(engine_->reflection(), stableId);
 
       if (descriptor != nullptr) {
-        appendType(engine_->reflection(), rows, *descriptor, static_cast<const std::byte*>(std::as_const(world).tryGetById(entity, component)));
+        appendType(*engine_, rows, *descriptor, static_cast<const std::byte*>(std::as_const(world).tryGetById(entity, component)));
       }
     }
 
@@ -192,7 +193,7 @@ namespace oly::inspector {
       const core::TypeDescriptor* descriptor = stableId == core::NoStableId ? nullptr : core::findTypeDescriptor(engine_->reflection(), stableId);
 
       if (descriptor != nullptr && descriptor->kind == core::DescriptorKind::Resource) {
-        appendType(engine_->reflection(), rows, *descriptor, static_cast<const std::byte*>(world.tryResourceById(resource)));
+        appendType(*engine_, rows, *descriptor, static_cast<const std::byte*>(world.tryResourceById(resource)));
       }
     }
 

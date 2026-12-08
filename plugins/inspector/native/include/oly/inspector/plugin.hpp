@@ -43,7 +43,7 @@ namespace oly::inspector {
     uint32_t depth;
     RowKind kind;
     core::FieldType type;
-    const core::TypeDescriptor* valueType; // the struct or enum descriptor, null otherwise
+    const core::TypeDescriptor* valueType; // the struct or enum descriptor, or a handle's asset descriptor; null otherwise
     std::string text;
     bool writable;
   };
@@ -67,7 +67,7 @@ namespace oly::inspector {
     std::vector<FieldRow> resourceRows() const;
 
     // A refused write changes nothing. The text is the one a Value row shows: an integer in decimal, a float as its
-    // shortest round trip, an enum as its value name. A field of type entity is never writable.
+    // shortest round trip, an enum as its value name. A field of type entity or handle is never writable.
     WriteError write(ecs::Entity entity, std::string_view path, std::string_view text);
     WriteError writeResource(std::string_view path, std::string_view text);
   };

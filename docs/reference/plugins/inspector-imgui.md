@@ -59,6 +59,7 @@ A field is drawn by its type:
 | a number | a text box; Enter commits the text through `write` |
 | an enum | a list of the value names |
 | an `entity` | read-only text |
+| a `handle` | read-only text: its path and state, `null` or `stale` |
 
 A refused write shows its reason next to the field:
 
