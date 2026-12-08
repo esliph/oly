@@ -26,6 +26,7 @@ namespace enxame {
   struct ChunkData {
     std::vector<uint16_t> layers;
     std::vector<Deposit> deposits;
+    std::vector<uint16_t> openness; // derived, never stored: one count per tile, row-major (see S7OpennessRadius)
   };
 
   struct RegionEntry {

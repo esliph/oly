@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -66,6 +67,30 @@ namespace {
     check(decoded.has_value(), "decodeChunk: a whole payload decodes");
     check(decoded && decoded->layers == chunk.layers, "decodeChunk: the layers survive");
     check(decoded && decoded->deposits == chunk.deposits, "decodeChunk: the deposits survive");
+    check(decoded && decoded->openness == chunk.openness, "decodeChunk: the openness lookup is rebuilt equal to the generated one");
+  }
+
+  void opennessCountsTheUnblockedTilesWithinTheRadius() {
+    const enxame::ChunkData chunk = enxame::generateChunk(7, {12, 5});
+    constexpr int32_t side = static_cast<int32_t>(enxame::workloads::S7ChunkTiles);
+    constexpr int32_t radius = static_cast<int32_t>(enxame::workloads::S7OpennessRadius);
+    bool same = chunk.openness.size() == static_cast<size_t>(side * side);
+
+    for (int32_t row = 0; same && row < side; ++row) {
+      for (int32_t column = 0; column < side; ++column) {
+        uint32_t expected = 0;
+
+        for (int32_t otherRow = std::max(0, row - radius); otherRow <= std::min(side - 1, row + radius); ++otherRow) {
+          for (int32_t otherColumn = std::max(0, column - radius); otherColumn <= std::min(side - 1, column + radius); ++otherColumn) {
+            expected += chunk.layers[static_cast<size_t>(otherRow * side + otherColumn) * 4] == 0 ? 1 : 0;
+          }
+        }
+
+        same = same && chunk.openness[static_cast<size_t>(row * side + column)] == expected;
+      }
+    }
+
+    check(same, "generateChunk: openness is the count of unblocked tiles within the Chebyshev radius, clipped to the chunk");
   }
 
   void decodeChunkRefusesATruncatedPayload() {
@@ -273,6 +298,7 @@ int main() {
   chunksNearClipsToTheMapAndKeepsRowOrder();
   chunksNearInsideTheMapHasTheWholeSquare();
   aChunkSurvivesEncodeAndDecode();
+  opennessCountsTheUnblockedTilesWithinTheRadius();
   decodeChunkRefusesATruncatedPayload();
   theTerrainLayerIsTheSeedsMap();
   theCameraPathClosesAfterOneLap();

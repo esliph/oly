@@ -19,6 +19,11 @@ namespace enxame::workloads {
   inline constexpr uint32_t S7MapChunks = S7MapTiles / S7ChunkTiles;
   inline constexpr uint32_t S7Radius = 3;
 
+  // A chunk's openness lookup counts, per tile, the unblocked tiles within this Chebyshev radius inside the chunk. Decoding
+  // a chunk builds it, so the weight of a load is the same for any loader. 16 is a measured choice, not a game rule: it
+  // makes the first step that loads a row of chunks clearly slower than a step that loads none.
+  inline constexpr uint32_t S7OpennessRadius = 16;
+
   // The path is the square (256, 256) -> (1792, 256) -> (1792, 1792) -> (256, 1792) -> (256, 256), in tiles.
   inline constexpr uint32_t S7PathMinimumTile = 256;
   inline constexpr uint32_t S7PathMaximumTile = 1792;

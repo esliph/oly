@@ -101,6 +101,28 @@ namespace enxame {
       return index - skipped;
     }
 
+    std::vector<uint16_t> buildOpenness(const std::vector<uint16_t>& layers) {
+      constexpr int32_t side = static_cast<int32_t>(workloads::S7ChunkTiles);
+      constexpr int32_t radius = static_cast<int32_t>(workloads::S7OpennessRadius);
+      std::vector<uint16_t> openness(static_cast<size_t>(side) * side);
+
+      for (int32_t row = 0; row < side; ++row) {
+        for (int32_t column = 0; column < side; ++column) {
+          uint16_t count = 0;
+
+          for (int32_t otherRow = std::max(0, row - radius); otherRow <= std::min(side - 1, row + radius); ++otherRow) {
+            for (int32_t otherColumn = std::max(0, column - radius); otherColumn <= std::min(side - 1, column + radius); ++otherColumn) {
+              count += layers[static_cast<size_t>(otherRow * side + otherColumn) * LayersPerTile] == 0 ? 1 : 0;
+            }
+          }
+
+          openness[static_cast<size_t>(row * side + column)] = count;
+        }
+      }
+
+      return openness;
+    }
+
     bool nearBase(uint32_t x, uint32_t y) {
       const uint32_t base = workloads::S7MapTiles / 2;
 
@@ -140,6 +162,8 @@ namespace enxame {
       const uint16_t amount = static_cast<uint16_t>(1 + nextBelow(state, 100));
       chunk.deposits.push_back({x, y, kind, amount});
     }
+
+    chunk.openness = buildOpenness(chunk.layers);
 
     return chunk;
   }
@@ -188,6 +212,8 @@ namespace enxame {
       const uint16_t amount = reader.u16();
       chunk.deposits.push_back({x, y, kind, amount});
     }
+
+    chunk.openness = buildOpenness(chunk.layers);
 
     return chunk;
   }
