@@ -46,6 +46,7 @@ namespace oly::app {
           // Format 2 holds bytes, and a handle's bytes name a slot of this process only.
           OLY_ASSERT(field.type != core::FieldType::Handle, "save: field=%.*s of type=%.*s is an asset handle, which save format 2 cannot hold", static_cast<int>(field.name.size()), field.name.data(), static_cast<int>(descriptor.qualifiedName.size()), descriptor.qualifiedName.data());
 
+          // With asserts off, the save still leaves the asset out of its type table: the reader refuses the field instead.
           if (field.typeId != core::NoStableId && field.type != core::FieldType::Handle) {
             add(descriptor.qualifiedName, field.typeId);
           }

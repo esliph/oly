@@ -183,8 +183,8 @@ TEST_CASE("a field cannot take an asset itself, only a handle to it") {
   CHECK_THROWS_WITH_AS(oly::schema::parseSchema("asset Atlas\ncomponent Sprite { atlas: Atlas }\n", "test.oly"), "test.oly:2:27: Atlas is an asset; a field takes handle<Atlas>", oly::schema::SchemaError);
 }
 
-TEST_CASE("handle needs its asset between < and >") {
-  CHECK_THROWS_WITH_AS(oly::schema::parseSchema("asset Atlas\ncomponent Sprite { atlas: handle Atlas }\n", "test.oly"), "test.oly:2:34: expected \"<\" after handle in field atlas, found \"Atlas\"", oly::schema::SchemaError);
+TEST_CASE("handle is a field type only before <, and needs > after its asset") {
+  CHECK_THROWS_WITH_AS(oly::schema::parseSchema("asset Atlas\ncomponent Sprite { atlas: handle Atlas }\n", "test.oly"), "test.oly:2:34: expected \",\" or \"}\" after field atlas, found \"Atlas\"", oly::schema::SchemaError);
   CHECK_THROWS_WITH_AS(oly::schema::parseSchema("asset Atlas\ncomponent Sprite { atlas: handle<Atlas }\n", "test.oly"), "test.oly:2:40: expected \">\" after the asset of field atlas, found \"}\"", oly::schema::SchemaError);
 }
 

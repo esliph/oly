@@ -339,7 +339,7 @@ namespace oly::schema {
         const Token first = take(TokenKind::Word, "expected a type for field " + field.name);
         field.typeLocation = first.location;
 
-        if (first.text == "handle") {
+        if (first.text == "handle" && current_.kind == TokenKind::Less) {
           parseHandle(field);
           return;
         }
@@ -355,9 +355,9 @@ namespace oly::schema {
         }
       }
 
-      // `handle` is a word only here, so a field may still be named handle.
+      // `handle` is a keyword only before `<`, so a field may still be named handle.
       void parseHandle(Field& field) {
-        take(TokenKind::Less, "expected \"<\" after handle in field " + field.name);
+        advance();
         const Token first = take(TokenKind::Word, "expected an asset name in the handle of field " + field.name);
         field.kind = FieldKind::Handle;
         field.typeLocation = first.location;

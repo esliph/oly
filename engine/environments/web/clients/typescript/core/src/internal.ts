@@ -3,7 +3,7 @@ export { Bridge, Heap, readBigScalar, readScalar, writeBigScalar, writeScalar } 
 export { MaxEntityGeneration, packEntity } from "./entity.js";
 export { makeView } from "./fields.js";
 export { scalarSize } from "./layout.js";
-export { readValue } from "./values.js";
+export { readValue, writeFields } from "./values.js";
 export type { OlyModule } from "./module.js";
 export { firstDifference, type ExpectedDescriptor } from "./load_check.js";
 export { engineHandleOf } from "./engine.js";

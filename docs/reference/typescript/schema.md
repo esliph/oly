@@ -197,7 +197,7 @@ interface HandleSpec {
 }
 ```
 
-The spec of an asset handle field, naming its asset by its qualified name. A handle is 8 bytes with alignment 4, and its bytes mean something to the C++ asset server only, so TypeScript checks its size and offset at start-up and does nothing else with it: a handle field, or an array of handles, has no key in `ValueOf`, `ValueInput`, `ReadView` or `WriteView`, a read leaves it out, and `spawn`, `add` and `emit` leave it as zero bits, the null handle. A value that names it anyway is a `ContractError` (`<operation> e=<entity> type=<name>: field "<field>" is a handle of <asset>, which TypeScript does not write`). An asset has no constant in the module.
+The spec of an asset handle field, naming its asset by its qualified name. A handle is 8 bytes with alignment 4, and its bytes mean something to the C++ asset server only, so TypeScript checks its size and offset at start-up and does nothing else with it: a handle field, or an array of handles, has no key in `ValueOf`, `ValueInput`, `ReadView` or `WriteView`, a read leaves it out, and `spawn`, `add` and `emit` leave it as zero bits, the null handle; `set` of a struct or an array that holds a handle keeps the handle's bytes. A value that names it anyway, even as an empty array, is a `ContractError` (`<operation> e=<entity> type=<name>: field "<field>" is a handle of <asset>, which TypeScript does not write`). An asset has no constant in the module.
 
 ### `NumberScalarType` and `BigScalarType`
 
@@ -250,7 +250,7 @@ What a write takes: `spawn`, `add`, `set` and `emit`. A value is partial at ever
 
 - `spawn`, `add` and `emit` write the value into zeroed memory: a field the value leaves out is zero bits, and an `entity` field is index 0, generation 0.
 - `set` writes into the component in place: a top-level field the value leaves out keeps its value.
-- In both, a struct or an array that the value names is written whole: what the value leaves out of it is zero bits.
+- In both, a struct or an array that the value names is written whole: what the value leaves out of it is zero bits, except a handle inside it, which keeps its bytes.
 - A field name the type does not have is a `ContractError` (`<operation> e=<entity> type=<name>: unknown field "<field>"`). An array value longer than the field is a `ContractError` (`<operation> e=<entity> type=<name>: field "<field>" holds <length> elements and the value has <count>`). An enum value that is not an index of the enum is a `ContractError` (`… field "<field>" holds an index of <enum> in [0, <count>) and the value is <value>`). The whole value is checked before any byte is written.
 
 ## What the build generates

@@ -105,6 +105,10 @@ function assertSpecFits(name: string, spec: FieldSpec, value: unknown, site: Wri
     return;
   }
 
+  if (spec.kind === "array" && typeof spec.element !== "string" && spec.element.kind === "handle") {
+    throw contractError(site.operation, site.entity, site.type, `field "${name}" is a handle of ${spec.element.asset}, which TypeScript does not write`);
+  }
+
   switch (spec.kind) {
     case "enum":
       if (!Number.isInteger(value) || (value as number) < 0 || (value as number) >= spec.valueNames.length) {
@@ -184,12 +188,12 @@ function writeSpec(heap: Heap, spec: FieldSpec, address: number, value: unknown)
       writeScalar(heap, spec.storage, address, value as number);
       return;
     case "struct":
-      heap.u8.fill(0, address, address + spec.layout.size);
+      zeroSpec(heap, spec, address);
       writeFieldsChecked(heap, spec.layout, address, value as FieldValues);
       return;
     case "array": {
       const elementSize = specSize(spec.element);
-      heap.u8.fill(0, address, address + elementSize * spec.length);
+      zeroSpec(heap, spec, address);
 
       (value as readonly unknown[]).forEach((element, index) => {
         if (element !== undefined) {
@@ -200,6 +204,50 @@ function writeSpec(heap: Heap, spec: FieldSpec, address: number, value: unknown)
     }
     case "handle":
       return;
+  }
+}
+
+function holdsHandle(spec: FieldSpec): boolean {
+  if (typeof spec === "string") {
+    return false;
+  }
+
+  switch (spec.kind) {
+    case "handle":
+      return true;
+    case "struct":
+      return spec.layout.fields.some((field) => holdsHandle(field.spec));
+    case "array":
+      return holdsHandle(spec.element);
+    case "enum":
+      return false;
+  }
+}
+
+// Zero bits for a value the write names whole, except its handles: TypeScript never writes a handle, so a handle C++ set
+// keeps its slot and generation.
+function zeroSpec(heap: Heap, spec: FieldSpec, address: number): void {
+  if (!holdsHandle(spec)) {
+    heap.u8.fill(0, address, address + specSize(spec));
+    return;
+  }
+
+  if (typeof spec === "string" || spec.kind === "handle" || spec.kind === "enum") {
+    return;
+  }
+
+  if (spec.kind === "struct") {
+    for (const field of spec.layout.fields) {
+      zeroSpec(heap, field.spec, address + field.offset);
+    }
+
+    return;
+  }
+
+  const elementSize = specSize(spec.element);
+
+  for (let index = 0; index < spec.length; ++index) {
+    zeroSpec(heap, spec.element, address + index * elementSize);
   }
 }
 
