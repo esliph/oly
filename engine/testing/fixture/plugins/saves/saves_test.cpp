@@ -49,9 +49,10 @@ namespace {
 
   struct Rig {
     World world;
-    Engine engine{world};
+    Engine engine;
 
-    Rig() {
+    explicit Rig(oly::app::EngineConfig config = {})
+      : engine(world, config) {
       oly::app::setUpGame(engine);
       engine.addSystem<&advance>(oly::app::Update{}, "advance");
     }
@@ -205,6 +206,62 @@ TEST_CASE("a restored world continues like the original across a removal and an 
   checkSameEntities(original.world, restored.world, entities);
   checkWorld(original.world);
   checkWorld(restored.world);
+}
+
+TEST_CASE("an engine-driven restored world continues like the original across a removal and an id reuse") {
+  oly::app::EngineConfig config;
+  config.archetypeIdleCollections = 3;
+  Rig original(config);
+  std::vector<Entity> entities = populate(original.world);
+  const Entity sealedOnly = original.world.spawn(game::Sealed{});
+  const Entity bodyOnly = original.world.spawn(oly::kinematics::Body{1.0f});
+  original.world.destroy(sealedOnly);
+
+  uint32_t frame = 0;
+  while (oly::ecs::archetypeRemovalCount(original.world) == 0) {
+    REQUIRE(frame < 20);
+    original.engine.frame(static_cast<double>(frame++) * Step);
+  }
+
+  original.world.destroy(bodyOnly);
+  original.engine.frame(static_cast<double>(frame++) * Step);
+  checkWorld(original.world);
+  const std::vector<std::byte> bytes = original.engine.save();
+
+  Rig restored(config);
+  const LoadReport report = restored.engine.restore(bytes);
+  REQUIRE_MESSAGE(report.loaded(), report.refusal);
+
+  restored.engine.frame(static_cast<double>(frame - 1) * Step);
+  const uint64_t removalsBefore = oly::ecs::archetypeRemovalCount(restored.world);
+
+  for (uint32_t next = frame; next < frame + 20; ++next) {
+    for (Rig* rig : {&original, &restored}) {
+      if (next == frame + 6) {
+        rig->world.spawn(game::Sealed{}, oly::kinematics::Body{2.0f});
+      }
+
+      rig->engine.frame(static_cast<double>(next) * Step);
+      checkWorld(rig->world);
+    }
+  }
+
+  CHECK(oly::ecs::archetypeRemovalCount(restored.world) > removalsBefore);
+
+  const oly::ecs::WorldStats originalStats = oly::ecs::stats(original.world);
+  const oly::ecs::WorldStats restoredStats = oly::ecs::stats(restored.world);
+  REQUIRE(originalStats.archetypes.size() == restoredStats.archetypes.size());
+
+  for (size_t index = 0; index < originalStats.archetypes.size(); ++index) {
+    CHECK(originalStats.archetypes[index].id == restoredStats.archetypes[index].id);
+    CHECK(originalStats.archetypes[index].signature == restoredStats.archetypes[index].signature);
+  }
+
+  std::vector<Entity> originalOrder, restoredOrder;
+  original.world.query<const oly::kinematics::Body>().each([&](Entity entity, const oly::kinematics::Body&) { originalOrder.push_back(entity); });
+  restored.world.query<const oly::kinematics::Body>().each([&](Entity entity, const oly::kinematics::Body&) { restoredOrder.push_back(entity); });
+  CHECK(originalOrder == restoredOrder);
+  checkSameEntities(original.world, restored.world, entities);
 }
 
 TEST_CASE("the clock and the pause come back") {

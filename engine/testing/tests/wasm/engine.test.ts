@@ -15,6 +15,12 @@ function createEngine(): Engine {
   return runtime.createEngine({ fixedHz: 60 });
 }
 
+test("createEngine refuses an archetypeIdleCollections outside 0 to 4294967295", () => {
+  for (const bad of [-1, 1.5, 4294967296]) {
+    assert.throws(() => runtime.createEngine({ fixedHz: 60, archetypeIdleCollections: bad }), ContractError);
+  }
+});
+
 // The first frame closes the registration of systems, so it comes after the test registers them.
 function stepper(engine: Engine): () => void {
   let step = 0;

@@ -426,6 +426,7 @@ namespace oly::ecs {
     }
 
     size_t kept = 0;
+    const uint64_t removalsBefore = archetypeRemovals_;
 
     for (detail::Archetype* archetype : idle_) {
       if (archetype->table.count() != 0) {
@@ -438,7 +439,10 @@ namespace oly::ecs {
     }
 
     idle_.resize(kept);
-    std::sort(freeIds_.begin(), freeIds_.end(), std::greater<>());
+
+    if (archetypeRemovals_ != removalsBefore) {
+      std::sort(freeIds_.begin(), freeIds_.end(), std::greater<>());
+    }
   }
 
   void World::removeArchetype(detail::Archetype& archetype) {
@@ -1105,6 +1109,16 @@ namespace oly::ecs {
       for (const detail::Archetype* source : owned->edgeSources) {
         if (!live.contains(source)) {
           return fail(why, "I-16", "edgeSources of " + archetypeLabel(*owned) + " names an archetype that is not live");
+        }
+
+        if (std::count(owned->edgeSources.begin(), owned->edgeSources.end(), source) != 1) {
+          return fail(why, "I-16", "edgeSources of " + archetypeLabel(*owned) + " lists " + archetypeLabel(*source) + " more than once");
+        }
+
+        const auto pointsHere = [&owned](const auto& entry) { return entry.second.target == owned.get(); };
+
+        if (std::none_of(source->addEdges.begin(), source->addEdges.end(), pointsHere) && std::none_of(source->removeEdges.begin(), source->removeEdges.end(), pointsHere)) {
+          return fail(why, "I-16", "edgeSources of " + archetypeLabel(*owned) + " lists " + archetypeLabel(*source) + ", which has no edge into it");
         }
       }
 

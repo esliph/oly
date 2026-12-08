@@ -132,6 +132,7 @@ namespace {
     world.query<A>().each([&](A&) { world.collectArchetypes(1); });
   }
 
+  // The observer holds an iteration guard, so this trips the iteration clause; the flush clause alone is not reachable from outside.
   void collectDuringFlush() {
     oly::ecs::World world;
     world.onAdd<A>(&collectInObserver);
@@ -568,7 +569,7 @@ int main(int argumentCount, char** arguments) {
     {"get_dead_entity", getDeadEntity, {"get", "e=", "Position"}},
     {"flush_during_each", flushDuringEach, {"flush"}},
     {"collect_during_each", collectDuringEach, {"collectArchetypes", "iteration"}},
-    {"collect_during_flush", collectDuringFlush, {"collectArchetypes", "iteration"}},
+    {"collect_in_observer_during_flush", collectDuringFlush, {"collectArchetypes", "iteration"}},
     {"command_after_destroy", commandAfterDestroy, {"after destroy"}},
     {"destroy_during_each_block", destroyDuringEachBlock, {"destroy"}},
     {"each_block_with_changed", eachBlockWithChanged, {"eachBlock", "Changed"}},

@@ -45,7 +45,7 @@ namespace {
 
   // A format version 1 save of `tagCount` distinct tags, each alone in its own archetype after the empty one: the shape that
   // makes a linear lookup by stable id quadratic. When `repeatLast` is set the last tag is written twice.
-  std::vector<std::byte> manyTagsSave(uint32_t tagCount, bool repeatLast, uint32_t version = 1, uint32_t freeIdCount = 0, uint32_t freeIdsWritten = 0, uint32_t firstFreeId = 4) {
+  std::vector<std::byte> manyTagsSave(uint32_t tagCount, bool repeatLast, uint32_t version = 1, uint32_t freeIdCount = 0, uint32_t freeIdsWritten = 0, uint32_t firstFreeId = 4, uint64_t collections = 0) {
     using oly::app::detail::ByteWriter;
 
     ByteWriter writer;
@@ -73,7 +73,7 @@ namespace {
     writer.u32(0);
 
     if (version >= 2) {
-      writer.u64(0);
+      writer.u64(collections);
       writer.u32(freeIdCount);
 
       for (uint32_t index = 0; index < freeIdsWritten; ++index) {
@@ -224,10 +224,17 @@ TEST_CASE("a version 1 save still restores, with ids in listed order") {
   checkWorld(rig.world);
 }
 
-TEST_CASE("a version 2 save with free archetype ids restores them as free") {
+TEST_CASE("a version 2 save whose archetypes merge restores with ids in listed order and a fresh counter") {
   Rig rig;
 
-  REQUIRE_MESSAGE(rig.engine.restore(manyTagsSave(3, false, 2, 2, 2)).loaded(), "free ids 4 and 5; the unknown tags merge, so the ids fall back to listed order");
+  REQUIRE_MESSAGE(rig.engine.restore(manyTagsSave(3, false, 2, 2, 2, 4, 9)).loaded(), "free ids 4 and 5, collections 9; the unknown tags merge, so the ids fall back to listed order");
+
+  const oly::ecs::WorldStats stats = oly::ecs::stats(rig.world);
+  REQUIRE(stats.archetypes.size() == 1);
+  CHECK(stats.archetypes[0].id == 0);
+  rig.world.collectArchetypes(1);
+  rig.world.spawn(game::Sealed{});
+  CHECK(oly::ecs::stats(rig.world).archetypes.back().id == 1);
   checkWorld(rig.world);
 }
 

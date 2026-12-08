@@ -19,7 +19,7 @@ oly_add_test(MODULE ecs NAME change_detection SOURCES change_detection.cpp)
 oly_add_test(MODULE ecs NAME archetype_removal SOURCES archetype_removal.cpp)
 
 oly_add_contract_death(MODULE ecs SOURCE contract_death.cpp
-  CASES add_during_each get_dead_entity flush_during_each collect_during_each collect_during_flush command_after_destroy destroy_during_each_block
+  CASES add_during_each get_dead_entity flush_during_each collect_during_each collect_in_observer_during_flush command_after_destroy destroy_during_each_block
         query_by_id_tag_in_read query_by_id_repeated_component query_by_id_unknown_component
         query_by_id_iteration_out_of_order add_during_query_by_id_iteration get_by_id_missing spawn_during_each
         single_empty single_many try_single_many structural_change_in_observer observe_during_each observe_in_observer

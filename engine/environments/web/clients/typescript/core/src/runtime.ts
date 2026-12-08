@@ -358,8 +358,8 @@ export class Runtime {
       throw new ContractError(`createEngine maxEventRounds=${maxEventRounds}: must be a positive integer`);
     }
 
-    if (!Number.isInteger(archetypeIdleCollections) || archetypeIdleCollections < 0) {
-      throw new ContractError(`createEngine archetypeIdleCollections=${archetypeIdleCollections}: must be a non-negative integer`);
+    if (!Number.isInteger(archetypeIdleCollections) || archetypeIdleCollections < 0 || archetypeIdleCollections > 0xffffffff) {
+      throw new ContractError(`createEngine archetypeIdleCollections=${archetypeIdleCollections}: must be an integer from 0 to 4294967295`);
     }
 
     const handle = this.#bridge.engineCreate(fixedHz, maxStepsPerFrame, maxEventRounds, archetypeIdleCollections);
