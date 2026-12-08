@@ -277,6 +277,8 @@ namespace oly::app {
       }
     }
 
+    services_.resolveAll(world_);
+
     for (SystemEntry& entry : systems_) {
       detail::ResolveContext context{world_, controls_, queues_, scheduler_, *this, entry.name, errors};
       entry.descriptor->resolve(context, entry.slots);

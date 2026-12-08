@@ -23,6 +23,7 @@
 #include "oly/app/plugin.hpp"
 #include "oly/app/save.hpp"
 #include "oly/app/scheduler.hpp"
+#include "oly/app/service.hpp"
 #include "oly/app/state.hpp"
 #include "oly/app/system.hpp"
 #include "oly/app/system_descriptor.hpp"
@@ -172,6 +173,8 @@ namespace oly::app {
     bool reflectionDeclared_ = false;
     bool restored_ = false;
 
+    // Declared before plugins_: the plugins are destroyed first and may still reach a service.
+    detail::ServiceRegistry services_;
     std::vector<std::pair<PluginKey, std::unique_ptr<Plugin>>> plugins_; // install order
 
     // Slot i is the i-th system in dispatch order; each runPhase overwrites the slots of its phase in place.
@@ -244,6 +247,37 @@ namespace oly::app {
       OLY_ASSERT(found != nullptr, "plugin: plugin \"%.*s\" not installed", static_cast<int>(typeName.size()), typeName.data());
 
       return static_cast<P&>(*found);
+    }
+
+    // A provider is a named implementation of a role, a class that others use through its interface. Before the role resolves
+    // (the first service<Role>() or frame call), and a name once per role (OLY_ASSERT naming the role and the provider). A plugin
+    // calls it in install.
+    template <class Role>
+    void provideService(std::string_view provider, std::unique_ptr<Role> implementation) {
+      detail::ServiceRole& role = services_.role(serviceKey<Role>(), oly::core::typeName<Role>(), &detail::resolveRole<Role>);
+
+      services_.provide(role, provider, implementation.release(), [](void* object) { delete static_cast<Role*>(object); });
+    }
+    // The game's choice among the providers of the role, whatever the order of the plugins' install; before the role resolves
+    // (OLY_ASSERT). With several providers and no choice, the first service<Role>() or frame call stops (OLY_ASSERT naming the
+    // role and the providers), and so does a choice no one provided.
+    template <class Role>
+    void chooseService(std::string_view provider) {
+      detail::ServiceRole& role = services_.role(serviceKey<Role>(), oly::core::typeName<Role>(), &detail::resolveRole<Role>);
+
+      services_.choose(role, provider);
+    }
+    // Resolves the role on the first call and inserts Service<Role> as a World resource; nullptr, and no resource, when the
+    // role has no provider. The first frame call resolves every role the same way.
+    template <class Role>
+    Role* service() {
+      detail::ServiceRole& role = services_.role(serviceKey<Role>(), oly::core::typeName<Role>(), &detail::resolveRole<Role>);
+
+      if (!role.resolved) {
+        role.resolver(role, world_);
+      }
+
+      return static_cast<Role*>(role.implementation);
     }
 
     // In the fixed-step phases, a whilePaused system runs only in paused steps and the others only in unpaused ones.

@@ -1,0 +1,130 @@
+#include <doctest/doctest.h>
+
+#include <memory>
+#include <string_view>
+
+#include "components.hpp"
+#include "oly/app/engine.hpp"
+#include "oly/app/plugin.hpp"
+#include "oly/app/service.hpp"
+
+using oly::app::Engine;
+using oly::app::Plugin;
+using oly::app::Res;
+using oly::app::Service;
+using oly::app::Update;
+
+namespace {
+  struct Greeter {
+    virtual ~Greeter() = default;
+
+    virtual int greet() const = 0;
+  };
+
+  struct PlainGreeter : Greeter {
+    int greet() const override {
+      return 1;
+    }
+  };
+
+  struct LoudGreeter : Greeter {
+    int greet() const override {
+      return 2;
+    }
+  };
+
+  struct Unprovided {};
+
+  struct PlainPlugin : Plugin {
+    void install(Engine& engine) override {
+      engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
+    }
+  };
+
+  struct LoudPlugin : Plugin {
+    void install(Engine& engine) override {
+      engine.provideService<Greeter>("loud", std::make_unique<LoudGreeter>());
+    }
+  };
+
+  struct Heard {
+    int greeting = 0;
+    std::string_view provider;
+  };
+
+  void listen(Res<const Service<Greeter>> greeter, Res<Heard> heard) {
+    heard->greeting = greeter->implementation->greet();
+    heard->provider = greeter->provider;
+  }
+}
+
+TEST_CASE("one provider is used without a choice") {
+  oly::ecs::World world;
+  Engine engine(world);
+  engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
+
+  Greeter* greeter = engine.service<Greeter>();
+
+  REQUIRE(greeter != nullptr);
+  CHECK(world.resource<Service<Greeter>>().provider == "plain");
+}
+
+TEST_CASE("the chosen provider wins whatever the install order") {
+  oly::ecs::World world;
+  Engine engine(world);
+  engine.provideService<Greeter>("loud", std::make_unique<LoudGreeter>());
+  engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
+  engine.chooseService<Greeter>("plain");
+
+  engine.frame(0.0);
+
+  CHECK(world.resource<Service<Greeter>>().provider == "plain");
+  CHECK(world.resource<Service<Greeter>>().implementation->greet() == 1);
+}
+
+TEST_CASE("a role with no provider resolves to nullptr and inserts no resource") {
+  oly::ecs::World world;
+  Engine engine(world);
+
+  Unprovided* implementation = engine.service<Unprovided>();
+
+  CHECK(implementation == nullptr);
+  CHECK(world.tryResource<Service<Unprovided>>() == nullptr);
+}
+
+TEST_CASE("two plugins that provide one role resolve to the game's choice in both install orders") {
+  SUBCASE("plain first") {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.installPlugin<PlainPlugin>();
+    engine.installPlugin<LoudPlugin>();
+    engine.chooseService<Greeter>("loud");
+
+    CHECK(engine.service<Greeter>()->greet() == 2);
+  }
+
+  SUBCASE("loud first") {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.installPlugin<LoudPlugin>();
+    engine.installPlugin<PlainPlugin>();
+    engine.chooseService<Greeter>("loud");
+
+    CHECK(engine.service<Greeter>()->greet() == 2);
+  }
+}
+
+TEST_CASE("a system reads the service resource of its role") {
+  oly::ecs::World world;
+  Engine engine(world);
+  world.insertResource(Heard());
+  engine.provideService<Greeter>("loud", std::make_unique<LoudGreeter>());
+  engine.addSystem<&listen>(Update{}, "listen");
+
+  engine.frame(0.0);
+  engine.frame(1.0);
+
+  CHECK(world.resource<Heard>().greeting == 2);
+  CHECK(world.resource<Heard>().provider == "loud");
+  CHECK_INVARIANTS(world);
+}

@@ -152,6 +152,9 @@ The names of the docs and of the code. One concept has one name, the same in C++
 |---|---|---|---|
 | plugin: engine-level features a game turns on in its build | `oly::app::Plugin` (`install(engine)`); `oly_add_plugin`, `oly_add_engine_plugin`, `oly_add_game(... PLUGINS ...)` | — | — |
 | install a plugin / reach an installed plugin | `Engine::installPlugin<P>()` / `Engine::plugin<P>()` | — | — |
+| service: an implementation of a role that a plugin provides and the game chooses; read as a `World` resource | `Engine::provideService<Role>`, `Engine::chooseService<Role>`, `Engine::service<Role>`, `oly::app::Service<Role>` | — | — |
+| role: the class a service implements and others use through its interface | the `Role` type argument | — | — |
+| provider: a named implementation of a role | the `provider` name of `provideService` and `chooseService`; `Service<Role>::provider` | — | — |
 | dimension: `2d` or `3d`, which turns on `essentials2d` or `essentials3d` | `oly_add_game(... DIMENSION 2d\|3d ...)` | — | — |
 | transform: the components that place an entity and nest it | `Position`, `Rotation`, `Scale`, `Parent`, `WorldTransform`, `HasChildren` | the same names in the schema | the same names |
 | propagation phase: the phase where `essentials` derives `WorldTransform` | `essentials2d::Propagation`, `essentials3d::Propagation` | — | — |

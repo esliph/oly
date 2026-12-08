@@ -535,6 +535,35 @@ Emits an event from the code that owns the `Engine`, inside or outside `frame` (
 engine.emit(game::EnemyDied{oly::ecs::NullEntity, 0.0f, 0.0f});
 ```
 
+## Services
+
+Headers: `oly/app/service.hpp` for `Service`, `oly/app/engine.hpp` for the calls.
+
+A role is a class others use through its interface. A provider is a named implementation of a role. A plugin provides one in `install`, and the game chooses among the providers of a role. See [Plugins](../../explanation/plugins.md#a-plugin-provides-a-role).
+
+### `Engine::provideService`, `Engine::chooseService` and `Engine::service`
+
+```cpp
+template <class Role>
+void provideService(std::string_view provider, std::unique_ptr<Role> implementation);
+template <class Role>
+void chooseService(std::string_view provider);
+template <class Role>
+Role* service();
+
+template <class Role>
+struct Service {
+  Role* implementation;
+  std::string_view provider;
+};
+```
+
+`provideService` registers the `implementation` under the name `provider`; the `Engine` owns it and destroys it after the plugins. `chooseService` names the provider the role uses, whatever the order the plugins installed in, and may be called before or after the providers are provided.
+
+A role resolves once, at the first `service<Role>()` call or at the first `frame`, which resolves every role. It resolves to the chosen provider, or to the only one when none was chosen, and inserts a `Service<Role>` resource in the `World`: a system reads it as `Res<const Service<Role>>`. A role with no provider resolves to `nullptr` and inserts no resource, so a system that takes `Res<Service<Role>>` for it stops the first `frame` (`system "<name>" needs resource`).
+
+`OLY_ASSERT`: `provideService: role "<Role>" already provided by "<provider>"`; `provideService` and `chooseService` after the role resolved (`... after the role was resolved`); at resolution, several providers and no choice (`service: role "<Role>" has several providers (<names>) and the game chose none`) and a choice no one provided (`service: role "<Role>" has no provider "<name>" to use as the choice`).
+
 ## Time and interpolation
 
 ### `Engine::time`

@@ -34,6 +34,10 @@ Plugins install before the game registers its systems, and the install order fol
 
 Names do not collide either. Each plugin's `.oly` is its own namespace, so two plugins may each declare a `Body`, and an action or a machine of a plugin is resolved by its qualified name when the program starts. A plugin compiled once works in any game, whatever the other plugins are and in whatever order they install. Event handlers, state hooks, scheduled tasks and observers still run in registration order ([Known limitations](../reference/limits.md)).
 
+## A plugin provides a role
+
+A plugin that offers an implementation others may swap, such as an asset source, provides it as a service: a role (a class others use through its interface) and a named provider of that role. `install` calls `provideService<Role>("name", implementation)`. Two plugins may provide the same role, and the game picks with `chooseService<Role>("name")`, so the choice never depends on the install order. One provider needs no choice; several with none stop the first `frame`, naming the role and the providers. The role resolves once, and then `Service<Role>` is a resource of the `World` that systems read as `Res<const Service<Role>>` ([Services](../reference/cpp/engine-and-systems.md#services)). The cost of the choice is paid once, at resolution, never per call.
+
 ## Engine plugins and a game's own
 
 The engine's plugins live in `plugins/` and keep the `oly::` namespace (`oly::essentials2d`). A game's own plugins, and a third party's, use `oly_add_plugin` in their own repository and take the plugin's name as their namespace. Both kinds are listed in `PLUGINS` the same way. A plugin may also be only a schema with no `install`, which shares types between games.

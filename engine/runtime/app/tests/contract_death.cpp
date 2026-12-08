@@ -11,6 +11,7 @@
 #include "oly/app/engine.hpp"
 #include "oly/app/handler.hpp"
 #include "oly/app/plugin.hpp"
+#include "oly/app/service.hpp"
 #include "oly/app/state_context.hpp"
 #include "oly/app/system_descriptor.hpp"
 #include "oly/app/system_parameters.hpp"
@@ -840,6 +841,58 @@ namespace {
     engine.plugin<MissingPlugin>();
   }
 
+  struct Greeter {
+    virtual ~Greeter() = default;
+  };
+
+  struct PlainGreeter : Greeter {};
+
+  struct LoudGreeter : Greeter {};
+
+  void twoProvidersWithoutChoice() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.provideService<Greeter>("loud", std::make_unique<LoudGreeter>());
+    engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
+
+    engine.frame(0.0);
+  }
+
+  void chooseAbsentProvider() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
+    engine.chooseService<Greeter>("ghost");
+
+    engine.frame(0.0);
+  }
+
+  void provideServiceTwice() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
+
+    engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
+  }
+
+  void provideServiceAfterResolution() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
+    engine.service<Greeter>();
+
+    engine.provideService<Greeter>("loud", std::make_unique<LoudGreeter>());
+  }
+
+  void chooseServiceAfterResolution() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
+    engine.frame(0.0);
+
+    engine.chooseService<Greeter>("plain");
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -916,6 +969,11 @@ int main(int argumentCount, char** arguments) {
     {"restore_after_first_frame", restoreAfterFirstFrame, {"restore", "after the first frame call"}},
     {"restore_on_used_world", restoreOnUsedWorld, {"restore", "already held an entity"}},
     {"restore_twice", restoreTwice, {"restore", "already restored"}},
+    {"two_providers_without_choice", twoProvidersWithoutChoice, {"service", "Greeter", "loud", "plain"}},
+    {"choose_absent_provider", chooseAbsentProvider, {"service", "Greeter", "ghost", "no provider"}},
+    {"provide_service_twice", provideServiceTwice, {"provideService", "Greeter", "plain", "already provided"}},
+    {"provide_service_after_resolution", provideServiceAfterResolution, {"provideService", "Greeter", "loud", "resolved"}},
+    {"choose_service_after_resolution", chooseServiceAfterResolution, {"chooseService", "Greeter", "plain", "resolved"}},
   };
 
   if (argumentCount != 2) {
