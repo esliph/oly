@@ -1,3 +1,6 @@
 component Doubled { value: u32 }
 
 component Ledger { tallies: [counting::Tally; 2] }
+
+asset Recipe
+component Cookbook { recipe: handle<Recipe>, pages: [handle<Recipe>; 2] }

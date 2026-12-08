@@ -18,6 +18,8 @@ namespace oly::schema {
                            DoubleColon,
                            Semicolon,
                            Comma,
+                           Less,
+                           Greater,
                            End };
 
     constexpr uint32_t MaxArrayLength = 65535;
@@ -102,6 +104,10 @@ namespace oly::schema {
             return TokenKind::Semicolon;
           case ',':
             return TokenKind::Comma;
+          case '<':
+            return TokenKind::Less;
+          case '>':
+            return TokenKind::Greater;
           default:
             return std::nullopt;
         }
@@ -209,8 +215,11 @@ namespace oly::schema {
         } else if (keyword == "machine") {
           advance();
           parseMachine();
+        } else if (keyword == "asset") {
+          advance();
+          parseAsset();
         } else {
-          fail(current_.location, "unknown declaration \"" + keyword + "\"; use component, tag, event, action, machine, struct, enum or resource");
+          fail(current_.location, "unknown declaration \"" + keyword + "\"; use component, tag, event, action, machine, struct, enum, resource or asset");
         }
       }
 
@@ -259,6 +268,11 @@ namespace oly::schema {
       void parseTag() {
         const Token name = take(TokenKind::Word, "expected a type name after tag");
         schema_.types.push_back({TypeKind::Tag, name.text, {}, {}, name.location});
+      }
+
+      void parseAsset() {
+        const Token name = take(TokenKind::Word, "expected an asset name after asset");
+        schema_.assets.push_back({TypeKind::Asset, name.text, {}, {}, name.location});
       }
 
       void parseTypeWithFields(TypeKind kind, const std::string& keyword) {
@@ -311,7 +325,7 @@ namespace oly::schema {
         advance();
 
         if (current_.kind == TokenKind::LeftBracket) {
-          fail(current_.location, "field " + field.name + " in " + typeName + ": an array element is a scalar, a struct or an enum, not an array");
+          fail(current_.location, "field " + field.name + " in " + typeName + ": an array element is a scalar, a struct, an enum or a handle, not an array");
         }
 
         parseElement(field);
@@ -325,6 +339,11 @@ namespace oly::schema {
         const Token first = take(TokenKind::Word, "expected a type for field " + field.name);
         field.typeLocation = first.location;
 
+        if (first.text == "handle") {
+          parseHandle(field);
+          return;
+        }
+
         if (current_.kind == TokenKind::DoubleColon) {
           advance();
           field.typeNamespace = first.text;
@@ -334,6 +353,23 @@ namespace oly::schema {
         } else {
           field.typeName = first.text;
         }
+      }
+
+      // `handle` is a word only here, so a field may still be named handle.
+      void parseHandle(Field& field) {
+        take(TokenKind::Less, "expected \"<\" after handle in field " + field.name);
+        const Token first = take(TokenKind::Word, "expected an asset name in the handle of field " + field.name);
+        field.kind = FieldKind::Handle;
+        field.typeLocation = first.location;
+        field.typeName = first.text;
+
+        if (current_.kind == TokenKind::DoubleColon) {
+          advance();
+          field.typeNamespace = first.text;
+          field.typeName = take(TokenKind::Word, "expected an asset name after \"" + first.text + "::\"").text;
+        }
+
+        take(TokenKind::Greater, "expected \">\" after the asset of field " + field.name);
       }
 
       static std::optional<ScalarType> scalarTypeOf(const std::string& text) {

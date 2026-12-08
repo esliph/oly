@@ -24,6 +24,7 @@ EventType
 FieldLayout
 FieldSpec
 Fields
+HandleSpec
 HandlerContext
 HandlerFunction
 HandlerRegistration
@@ -64,6 +65,7 @@ TaskContext
 TaskFunction
 TaskHandle
 ValueInput
+ValueKeys
 ValueOf
 Vector2
 World

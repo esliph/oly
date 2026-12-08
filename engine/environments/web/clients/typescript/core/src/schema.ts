@@ -26,15 +26,27 @@ export interface EnumType<Name extends string = string, Values extends string = 
   readonly values: { readonly [K in Values]: number };
 }
 
-export interface ArraySpec<E extends ScalarType | EnumType | StructType = ScalarType | EnumType | StructType> {
+/**
+ * An asset handle field, named by its asset's qualified name. It is layout only: TypeScript checks its size and offset at
+ * load, and neither reads nor writes it, since a handle's slot and generation mean something to the C++ server only.
+ */
+export interface HandleSpec {
+  readonly kind: "handle";
+  readonly asset: string;
+}
+
+export interface ArraySpec<E extends ScalarType | EnumType | StructType | HandleSpec = ScalarType | EnumType | StructType | HandleSpec> {
   readonly kind: "array";
   readonly element: E;
   readonly length: number;
 }
 
-export type FieldSpec = ScalarType | EnumType | StructType | ArraySpec;
+export type FieldSpec = ScalarType | EnumType | StructType | HandleSpec | ArraySpec;
 
 export type Fields = Readonly<Record<string, FieldSpec>>;
+
+/** The keys of the fields TypeScript reads and writes: every field but a handle or an array of handles. */
+export type ValueKeys<F extends Fields> = { [K in keyof F]: F[K] extends HandleSpec | ArraySpec<HandleSpec> ? never : K }[keyof F];
 
 /** What a field of this spec reads as: `bigint` for 64-bit integers, an index for an enum, an object for a struct, an array for an array. */
 export type SpecValue<S extends FieldSpec> = S extends "i64" | "u64"
@@ -49,7 +61,7 @@ export type SpecValue<S extends FieldSpec> = S extends "i64" | "u64"
           ? readonly SpecValue<E>[]
           : never;
 
-export type ValueOf<F extends Fields> = { [K in keyof F]: SpecValue<F[K]> };
+export type ValueOf<F extends Fields> = { [K in ValueKeys<F>]: SpecValue<F[K]> };
 
 /** What a field of this spec accepts on a write: partial at every level, and an array may be shorter than its length. */
 export type SpecInput<S extends FieldSpec> = S extends "i64" | "u64"
@@ -64,7 +76,7 @@ export type SpecInput<S extends FieldSpec> = S extends "i64" | "u64"
           ? readonly SpecInput<E>[]
           : never;
 
-export type ValueInput<F extends Fields> = { [K in keyof F]?: SpecInput<F[K]> };
+export type ValueInput<F extends Fields> = { [K in ValueKeys<F>]?: SpecInput<F[K]> };
 
 // `name` is the qualified name (`<namespace>::<Name>`) and `stableId` the 64-bit FNV-1a of its bytes: they are what the
 // runtime resolves against the WASM module, so no declaration depends on its position.

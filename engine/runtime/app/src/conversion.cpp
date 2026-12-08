@@ -2,6 +2,7 @@
 
 #include <cstring>
 
+#include "oly/assets/handle.hpp"
 #include "oly/ecs/entity.hpp"
 
 namespace oly::app::detail {
@@ -42,6 +43,8 @@ namespace oly::app::detail {
         return 8;
       case core::FieldType::Entity:
         return sizeof(ecs::Entity);
+      case core::FieldType::Handle:
+        return sizeof(assets::UntypedHandle);
       case core::FieldType::Struct:
       case core::FieldType::Enum:
         break;

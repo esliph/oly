@@ -34,7 +34,7 @@ namespace oly::schema {
       std::vector<Type*> inSourceOrder() {
         std::vector<Type*> types;
 
-        for (std::vector<Type>* group : {&schema_.types, &schema_.events, &schema_.structs, &schema_.enums, &schema_.resources}) {
+        for (std::vector<Type>* group : {&schema_.types, &schema_.events, &schema_.structs, &schema_.enums, &schema_.resources, &schema_.assets}) {
           for (Type& type : *group) {
             types.push_back(&type);
           }
@@ -48,7 +48,7 @@ namespace oly::schema {
       }
 
       const Type* findDeclared(std::string_view name) const {
-        for (const std::vector<Type>* group : {&schema_.types, &schema_.events, &schema_.structs, &schema_.enums, &schema_.resources}) {
+        for (const std::vector<Type>* group : {&schema_.types, &schema_.events, &schema_.structs, &schema_.enums, &schema_.resources, &schema_.assets}) {
           for (const Type& type : *group) {
             if (type.name == name) {
               return &type;
@@ -87,7 +87,9 @@ namespace oly::schema {
 
       void resolveFields(Type& type) {
         for (Field& field : type.fields) {
-          if (!field.typeName.empty()) {
+          if (field.kind == FieldKind::Handle) {
+            resolveHandle(type, field);
+          } else if (!field.typeName.empty()) {
             resolveReference(type, field);
           }
         }
@@ -100,6 +102,46 @@ namespace oly::schema {
 
         type.layout = *layout;
         type.hasPadding = hasPadding(type.fields, type.layout, schema_, visible_);
+      }
+
+      // An asset of the file gets its namespace when resolved, so one declared below the field has none yet.
+      void resolveHandle(const Type& owner, Field& field) const {
+        const bool own = field.typeNamespace.empty() || field.typeNamespace == namespaceName_;
+        const Type* found = own ? findAsset(schema_, field.typeName) : nullptr;
+
+        if (!own) {
+          const Schema* schema = findVisible(field.typeNamespace);
+
+          if (schema == nullptr) {
+            fail(field.typeLocation, "field " + field.name + " in " + owner.name + " names namespace " + field.typeNamespace + ", which this file cannot see");
+          }
+
+          found = findAsset(*schema, field.typeName);
+
+          if (found == nullptr) {
+            fail(field.typeLocation, field.typeNamespace + " has no asset " + field.typeName);
+          }
+        }
+
+        if (own && (found == nullptr || found->namespaceName.empty())) {
+          failOwnHandle(owner, field);
+        }
+
+        field.typeNamespace = found->namespaceName;
+      }
+
+      [[noreturn]] void failOwnHandle(const Type& owner, const Field& field) const {
+        const Type* declared = findDeclared(field.typeName);
+
+        if (declared == nullptr) {
+          fail(field.typeLocation, "unknown asset \"" + field.typeName + "\" for the handle of field " + field.name + " in " + owner.name + "; declare it with asset " + field.typeName + " above");
+        }
+
+        if (declared->kind != TypeKind::Asset) {
+          fail(field.typeLocation, "the handle names " + field.typeName + ", which is not an asset");
+        }
+
+        fail(field.typeLocation, field.typeName + " is declared after field " + field.name + " in " + owner.name + ": declare it first");
       }
 
       void resolveReference(const Type& owner, Field& field) const {
@@ -144,6 +186,10 @@ namespace oly::schema {
 
         if (declared == &owner) {
           fail(field.typeLocation, std::string(typeKindName(owner.kind)) + " " + owner.name + " cannot contain itself");
+        }
+
+        if (declared->kind == TypeKind::Asset) {
+          fail(field.typeLocation, field.typeName + " is an asset; a field takes handle<" + field.typeName + ">");
         }
 
         if (declared->kind != TypeKind::Struct && declared->kind != TypeKind::Enum) {

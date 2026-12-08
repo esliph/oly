@@ -1,3 +1,5 @@
 component Position { x: f32, y: f32 }
 
 event Hit { amount: f32 }
+
+component Shelf { book: handle<doubling::Recipe> }

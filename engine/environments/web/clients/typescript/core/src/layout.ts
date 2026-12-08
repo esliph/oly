@@ -34,6 +34,9 @@ const scalarSizes: Readonly<Record<ScalarType, number>> = {
   entity: 8,
 };
 
+// A handle is a slot and a generation, two u32.
+const HandleSize = 8;
+
 export function scalarSize(type: ScalarType): number {
   return scalarSizes[type];
 }
@@ -53,7 +56,18 @@ export function specSize(spec: FieldSpec): number {
       return scalarSizes[spec.storage];
     case "struct":
       return spec.layout.size;
+    case "handle":
+      return HandleSize;
     case "array":
       return specSize(spec.element) * spec.length;
   }
+}
+
+/** Whether TypeScript leaves the field alone: a handle or an array of handles, which only the load check reads. */
+export function isLayoutOnly(spec: FieldSpec): boolean {
+  if (typeof spec === "string") {
+    return false;
+  }
+
+  return spec.kind === "handle" || (spec.kind === "array" && typeof spec.element !== "string" && spec.element.kind === "handle");
 }

@@ -729,7 +729,7 @@ Returns one item of a list of the load report, NUL-terminated and valid until th
 | `OlyEntity` | `struct { uint32_t index; uint32_t generation; }`, the handle of an entity, with the layout of `oly::ecs::Entity` |
 | `OlyTaskHandle` | `struct { uint32_t slot; uint32_t generation; }`, the handle of a script task |
 | `OlyActionState` | `struct { float x; float y; uint32_t flags; }`, the state of one action, 12 bytes, with the layout of `oly::input::ActionState`. `flags` holds the `OLY_ACTION_PRESSED`, `HELD`, `RELEASED` and `VALID` bits |
-| `OlyFieldDescriptor` | `struct { uint32_t type; uint32_t offset; uint32_t arrayLength; uint32_t typeIdLow; uint32_t typeIdHigh; }`, one field of a reflected type: `type` is an `OLY_FIELD_*` value, `offset` is in bytes, `arrayLength` is 0 when the field is not an array, and `typeIdLow` / `typeIdHigh` are the stable id of the struct or enum of the field or of its elements, 0 otherwise |
+| `OlyFieldDescriptor` | `struct { uint32_t type; uint32_t offset; uint32_t arrayLength; uint32_t typeIdLow; uint32_t typeIdHigh; }`, one field of a reflected type: `type` is an `OLY_FIELD_*` value, `offset` is in bytes, `arrayLength` is 0 when the field is not an array, and `typeIdLow` / `typeIdHigh` are the stable id of the struct or enum of the field or of its elements, or of the asset of a handle field, 0 otherwise |
 | `OlyScriptInvoker` | the function that runs script code: [`OlyScriptInvoker`](#olyscriptinvoker) |
 
 ## Constants
@@ -750,6 +750,7 @@ Returns one item of a list of the load report, NUL-terminated and valid until th
 | `OLY_DESCRIPTOR_STRUCT` | `3u` | a struct |
 | `OLY_DESCRIPTOR_ENUM` | `4u` | an enum |
 | `OLY_DESCRIPTOR_RESOURCE` | `5u` | a resource |
+| `OLY_DESCRIPTOR_ASSET` | `6u` | an asset: size 0, no fields; the game writes its type |
 | `OLY_FIELD_F32` | `0u` | `type` of an `OlyFieldDescriptor`: `float` |
 | `OLY_FIELD_F64` | `1u` | `double` |
 | `OLY_FIELD_I8` | `2u` | `int8_t` |
@@ -763,6 +764,7 @@ Returns one item of a list of the load report, NUL-terminated and valid until th
 | `OLY_FIELD_ENTITY` | `10u` | an entity handle |
 | `OLY_FIELD_STRUCT` | `11u` | a struct of the schema, named by `typeIdLow` / `typeIdHigh` |
 | `OLY_FIELD_ENUM` | `12u` | an enum of the schema, named by `typeIdLow` / `typeIdHigh` |
+| `OLY_FIELD_HANDLE` | `13u` | an asset handle (8 bytes, alignment 4), its asset named by `typeIdLow` / `typeIdHigh`; no C API call reads or writes it |
 | `OLY_INVALID_SYSTEM` | `0xFFFFFFFFu` | returned by `olyEngineAddNativeSystem` for an unknown name |
 | `OLY_INVALID_HANDLER` | `0xFFFFFFFFu` | returned by `olyEngineAddNativeHandler` for an unknown name |
 | `OLY_HANDLER_TYPE_MISMATCH` | `0xFFFFFFFEu` | returned by `olyEngineAddNativeHandler` when the named handler is for another event type |

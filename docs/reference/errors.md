@@ -55,9 +55,9 @@ CMake stops the configure with `CMake Error at <file>:<line> (message):` followe
 | `cannot read <file>` | the `SCHEMA` path names no readable file | fix the path |
 | `unexpected character '<character>'` | a character the language does not have | delete it |
 | `expected a declaration, found <token>`, `<expected>, found <token>`, `expected "," or "}" after field <name>, found <token>` (also `after state`, `after value`) | the line does not follow the grammar | fix the syntax at that column |
-| `unknown declaration "<keyword>"; use component, tag, event, action, machine, struct, enum or resource` | a misspelt keyword | use one of the keywords listed |
+| `unknown declaration "<keyword>"; use component, tag, event, action, machine, struct, enum, resource or asset` | a misspelt keyword | use one of the keywords listed |
 | `action <name>: unknown kind "<kind>"; use button, axis2d or pointer` | an action of another kind | use `button`, `axis2d` or `pointer` |
-| `invalid type name "<name>": use PascalCase ([A-Z][A-Za-z0-9]*)` | a component, tag, event, struct, enum or resource name that is not `PascalCase` | rename it in `PascalCase` |
+| `invalid type name "<name>": use PascalCase ([A-Z][A-Za-z0-9]*)` | a component, tag, event, struct, enum, resource or asset name that is not `PascalCase` | rename it in `PascalCase` |
 | `invalid field "<name>" in <Type>: use camelCase ([a-z][A-Za-z0-9]*) and avoid C++ reserved words` (also `invalid enum value`, and `invalid <kind> "<name>": ...` for an action, a machine or a state) | the name is not `camelCase`, or is a C++ keyword | rename it in `camelCase` |
 | `"Plugin" is reserved: a namespace holds its plugin's class` | a type named `Plugin` | rename the type |
 | `component <Name> has no fields: use tag <Name>` | a component with no field | declare it as a `tag` |
@@ -68,14 +68,18 @@ CMake stops the configure with `CMake Error at <file>:<line> (message):` followe
 | `repeated field "<field>" in <Type>`, `repeated value "<value>" in enum <Enum>` | a field or an enum value declared twice | rename one |
 | `enum value "<value>" in <Enum> repeats a name of the file` | an enum value is also the name of a declaration | rename the value |
 | `unknown type "<name>" for field <field> in <Type>; use a scalar (f32, f64, i8, u8, i16, u16, i32, u32, i64, u64, entity), or a struct or enum declared above` | the field's type is not declared | fix the type name |
-| `<name> is declared after field <field> in <Type>: declare it first` | the field names a struct or an enum declared below it | move the struct or enum above its use ([Declared before use](../../engine/schema/format/README.md#declared-before-use)) |
+| `<name> is declared after field <field> in <Type>: declare it first` | the field names a struct, an enum or (in a handle) an asset declared below it | move the struct or enum above its use ([Declared before use](../../engine/schema/format/README.md#declared-before-use)) |
 | `<kind> <Name> cannot contain itself` | a struct holds a field of its own type | remove the field |
 | `<name> is a <kind>; a field takes a scalar, a struct or an enum` | the field's type is a component, tag, event, resource, action or machine | use a struct instead |
-| `field <field> in <Type>: an array element is a scalar, a struct or an enum, not an array` | an array of arrays | wrap the inner array in a struct |
+| `field <field> in <Type>: an array element is a scalar, a struct, an enum or a handle, not an array` | an array of arrays | wrap the inner array in a struct |
 | `array length "<text>" of field <field> in <Type>: use an integer from 1 to 65535` | an array length outside the range | use a length from 1 to 65535 |
 | `<kind> <Name> is larger than 2147483647 bytes` | the type's size is too large | shrink its arrays |
 | `field <field> in <Type> names namespace <namespace>, which this file cannot see` | the field names a plugin the file does not depend on ([Namespaces and qualified names](../../engine/schema/format/README.md#namespaces-and-qualified-names)) | add that plugin to `PLUGINS` |
 | `<namespace> has no struct or enum <name>` | the namespace does not declare the type | fix the name |
+| `the handle names <name>, which is not an asset` | `handle<...>` names a type of the file that is not an `asset` | declare `asset <name>`, or name an asset |
+| `unknown asset "<name>" for the handle of field <field> in <Type>; declare it with asset <name> above` | `handle<...>` names nothing the file declares | declare the asset above the field |
+| `<namespace> has no asset <name>` | `handle<namespace::name>` names something the namespace does not declare as an asset | fix the name |
+| `<name> is an asset; a field takes handle<<name>>` | a field's type is an asset itself | write `handle<<name>>` |
 | `"<first>" and "<second>" share the stable id 0x<id>`, `"<name>" has the stable id 0, which means no id` | two qualified names hash to one 64-bit id, or one hashes to 0 | rename one declaration |
 
 #### Compile errors
@@ -193,6 +197,7 @@ The access conflicts between systems are in [registration and the schedule](#app
 | `save: no reflection table declared; setUpGame declares it, or call declareReflection`, `restore: no reflection table declared; setUpGame declares it, or call declareReflection` | `Engine` | none | `save` or `restore` before `setUpGame` | call `setUpGame` first |
 | `save: events pending: <types>`, `save: <n> scheduled tasks pending; tasks are not saved`, `save: machine "<machine>" has a state request pending` | `Engine::save` | none (the same assert stops the WASM) | an event, a task or a state request has not run | save when nothing is pending |
 | `save: type=<Type> has no stable id: only schema types are saved`, `save: type=<Type> is not in the reflection table` | `Engine::save` | none | a component or resource that is not a schema type | declare it in the `.oly` |
+| `save: field=<field> of type=<Type> is an asset handle, which save format 2 cannot hold` | `Engine::save` | none | a saved component or resource holds a `handle<...>` field | do not save such a type until the save holds asset handles |
 | `restore: called after the first frame call` | `Engine::restore` | `restore: called after the first frame; restore before the first frame` | `restore` after `frame` | restore into a new `World` and `Engine` before the first `frame` |
 | `restore: the Engine was already restored`, `restore: the World already held an entity` | `Engine::restore` | none | a second `restore`, or a `World` that spawned an entity | restore once, into a `World` that never held an entity |
 

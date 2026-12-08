@@ -1,0 +1,3 @@
+# expect: 3:35: the handle names Sprite, which is not an asset
+component Sprite { frame: u16 }
+component Holder { sprite: handle<Sprite> }

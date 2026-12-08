@@ -3,12 +3,15 @@
 #include <cstddef>
 #include <span>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "oly/app/engine.hpp"
 #include "oly/app/game.hpp"
 #include "oly/app/schema.hpp"
 #include "oly/app/system_parameters.hpp"
+#include "oly/assets/handle.hpp"
+#include "oly/core/identity.hpp"
 #include "oly/core/reflection.hpp"
 #include "oly/counting/plugin.hpp"
 #include "oly/doubling/plugin.hpp"
@@ -136,4 +139,31 @@ TEST_CASE("the game's reflection table describes a plugin type that holds a depe
   CHECK(ledger->fields[0].typeId == tally->stableId);
   CHECK(tally->fields[1].type == oly::core::FieldType::Entity);
   CHECK(tally->fields[1].offset == offsetof(oly::counting::Tally, last));
+}
+
+TEST_CASE("the game's reflection table describes a plugin's asset and the handle fields that name it") {
+  static_assert(sizeof(oly::doubling::Cookbook) == 24 && alignof(oly::doubling::Cookbook) == 4);
+  static_assert(std::is_same_v<decltype(game::Shelf::book), oly::assets::Handle<oly::doubling::Recipe>>);
+  const std::span<const oly::core::TypeDescriptor> table = oly::app::reflectionTable();
+
+  const oly::core::TypeDescriptor* recipe = oly::core::findTypeDescriptor(table, oly::core::stableIdOf("doubling::Recipe"));
+  const oly::core::TypeDescriptor* cookbook = oly::core::findTypeDescriptor(table, oly::core::stableIdOf("doubling::Cookbook"));
+  const oly::core::TypeDescriptor* shelf = oly::core::findTypeDescriptor(table, oly::core::stableIdOf("game::Shelf"));
+
+  REQUIRE(recipe != nullptr);
+  REQUIRE(cookbook != nullptr);
+  REQUIRE(shelf != nullptr);
+  CHECK(recipe->kind == oly::core::DescriptorKind::Asset);
+  CHECK(recipe->size == 0);
+  CHECK(recipe->fields.empty());
+  CHECK(oly::core::Identity<oly::doubling::Recipe>::qualifiedName == "doubling::Recipe");
+  REQUIRE(cookbook->fields.size() == 2);
+  CHECK(cookbook->fields[0].type == oly::core::FieldType::Handle);
+  CHECK(cookbook->fields[0].typeId == recipe->stableId);
+  CHECK(cookbook->fields[1].type == oly::core::FieldType::Handle);
+  CHECK(cookbook->fields[1].offset == offsetof(oly::doubling::Cookbook, pages));
+  CHECK(cookbook->fields[1].arrayLength == 2);
+  REQUIRE(shelf->fields.size() == 1);
+  CHECK(shelf->fields[0].type == oly::core::FieldType::Handle);
+  CHECK(shelf->fields[0].typeId == recipe->stableId);
 }

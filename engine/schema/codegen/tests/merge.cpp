@@ -293,3 +293,25 @@ TEST_CASE("with --app every file may name app's types, and a plugin named app is
   CHECK(oly::schema::emitCppPluginHeader(schema).find("#include \"oly/app/schema.generated.hpp\"\n") != std::string::npos);
   CHECK_THROWS_WITH_AS(oly::schema::mergeSchemas({&impostor, 1}, "", "game.oly", app), "impostor.oly:1:1: plugin name \"app\" is reserved: game, app and oly belong to the engine and the game", oly::schema::SchemaError);
 }
+
+TEST_CASE("the game names a plugin's asset in a handle by its namespace") {
+  const oly::schema::PluginSource railgun{"railgun", "railgun.oly", "asset Ammo\ncomponent Magazine { ammo: handle<Ammo> }\n"};
+
+  const oly::schema::Schema schema = oly::schema::mergeSchemas({&railgun, 1}, "component Loadout { ammo: [handle<railgun::Ammo>; 2] }\n", "game.oly");
+
+  REQUIRE(schema.assets.size() == 1);
+  CHECK(schema.assets[0].namespaceName == "railgun");
+  CHECK(schema.assets[0].stableId == oly::core::stableIdOf("railgun::Ammo"));
+  const oly::schema::Field& ammo = schema.types.at(1).fields.at(0);
+  CHECK(ammo.kind == oly::schema::FieldKind::Handle);
+  CHECK(ammo.typeNamespace == "railgun");
+  CHECK(ammo.typeName == "Ammo");
+  CHECK(schema.types[1].layout.size == 16);
+}
+
+TEST_CASE("a handle to another namespace names an asset that namespace declares") {
+  const oly::schema::PluginSource railgun{"railgun", "railgun.oly", "component Magazine { rounds: u32 }\n"};
+
+  CHECK_THROWS_WITH_AS(oly::schema::mergeSchemas({&railgun, 1}, "component Loadout { ammo: handle<railgun::Ammo> }\n", "game.oly"), "game.oly:1:34: railgun has no asset Ammo", oly::schema::SchemaError);
+  CHECK_THROWS_WITH_AS(oly::schema::mergeSchemas({&railgun, 1}, "component Loadout { ammo: handle<railgun::Magazine> }\n", "game.oly"), "game.oly:1:34: railgun has no asset Magazine", oly::schema::SchemaError);
+}

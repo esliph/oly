@@ -1,2 +1,2 @@
-# expect: 2:1: unknown declaration "comp"; use component, tag, event, action, machine, struct, enum or resource
+# expect: 2:1: unknown declaration "comp"; use component, tag, event, action, machine, struct, enum, resource or asset
 comp A { x: f32 }

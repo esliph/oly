@@ -63,6 +63,7 @@ OLY_API uint32_t olyActionKind(uint32_t action);
 #define OLY_DESCRIPTOR_STRUCT 3u
 #define OLY_DESCRIPTOR_ENUM 4u
 #define OLY_DESCRIPTOR_RESOURCE 5u
+#define OLY_DESCRIPTOR_ASSET 6u
 
 #define OLY_FIELD_F32 0u
 #define OLY_FIELD_F64 1u
@@ -77,9 +78,12 @@ OLY_API uint32_t olyActionKind(uint32_t action);
 #define OLY_FIELD_ENTITY 10u
 #define OLY_FIELD_STRUCT 11u
 #define OLY_FIELD_ENUM 12u
+// An asset handle: 8 bytes (slot and generation), alignment 4. The C API does not read or write it.
+#define OLY_FIELD_HANDLE 13u
 
 // One field of a type of the reflection table: `type` is an OLY_FIELD_*, `arrayLength` is 0 when the field is not an array,
-// and the type id (two halves) is the stable id of the struct or enum of the field or of its elements, 0 otherwise.
+// and the type id (two halves) is the stable id of the struct, enum or handle's asset of the field or of its elements, 0
+// otherwise.
 typedef struct OlyFieldDescriptor {
   uint32_t type;
   uint32_t offset;

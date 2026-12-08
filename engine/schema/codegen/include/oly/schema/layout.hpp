@@ -15,6 +15,10 @@ namespace oly::schema {
 
   inline constexpr uint64_t MaxTypeSize = 0x7FFFFFFF;
 
+  // A handle field is oly::assets::Handle<T>: a slot and a generation, two u32.
+  inline constexpr uint32_t HandleSize = 8;
+  inline constexpr uint32_t HandleAlignment = 4;
+
   // Natural alignment in field order: fills each field's offset and returns the struct's size and alignment, or nothing
   // when the size exceeds MaxTypeSize. A field of kind Struct or Enum is found in `own` or in `visible`, among the types
   // that already have a namespace.

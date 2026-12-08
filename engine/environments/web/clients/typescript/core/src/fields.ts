@@ -1,8 +1,8 @@
 import type { Heap } from "./bridge.js";
 import { entityGeneration, entityIndex, packEntity } from "./entity.js";
 import { ContractError } from "./errors.js";
-import { scalarSize, specSize as specSizeOf, type ComponentLayout, type ScalarType } from "./layout.js";
-import type { ArraySpec, EnumType, FieldSpec, Fields, StructType } from "./schema.js";
+import { isLayoutOnly, scalarSize, specSize as specSizeOf, type ComponentLayout, type ScalarType } from "./layout.js";
+import type { ArraySpec, EnumType, FieldSpec, Fields, StructType, ValueKeys } from "./schema.js";
 
 /** element = array[base + row * stride]; for `entity`, array is u32, `base` points to the index and `base + 1` to the generation. */
 export interface RawField {
@@ -69,8 +69,8 @@ export type WriteViewOf<S extends FieldSpec> = S extends "i64" | "u64"
           ? ArrayView<WriteViewOf<E>>
           : never;
 
-export type ReadView<F extends Fields> = { readonly [K in keyof F]: ReadViewOf<F[K]> };
-export type WriteView<F extends Fields> = { readonly [K in keyof F]: WriteViewOf<F[K]> };
+export type ReadView<F extends Fields> = { readonly [K in ValueKeys<F>]: ReadViewOf<F[K]> };
+export type WriteView<F extends Fields> = { readonly [K in ValueKeys<F>]: WriteViewOf<F[K]> };
 // One class per scalar type keeps each get/set monomorphic. The array is read from the Heap on every access:
 // that way the view follows the growth of the WASM memory.
 class F32Field implements WriteField {
@@ -398,6 +398,8 @@ function makeSpecView(heap: Heap, name: string, spec: FieldSpec, rowSize: number
 
       return new ElementArray(name, elements);
     }
+    case "handle":
+      return undefined;
   }
 }
 
@@ -405,6 +407,10 @@ function makeFieldsView(heap: Heap, layout: ComponentLayout, rowSize: number, ad
   const view: Record<string, unknown> = {};
 
   for (const field of layout.fields) {
+    if (isLayoutOnly(field.spec)) {
+      continue;
+    }
+
     view[field.name] = makeSpecView(heap, field.name, field.spec, rowSize, address + field.offset);
   }
 

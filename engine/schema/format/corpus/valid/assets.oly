@@ -1,0 +1,8 @@
+asset Atlas
+asset Sound
+struct Frame { atlas: handle<Atlas>, index: u16 }
+component Sprite { atlas: handle<Atlas>, frame: u16 }
+component Jukebox { tracks: [handle<Sound>; 4], frames: [Frame; 2] }
+resource Palette { atlas: handle<Atlas> }
+event Played { sound: handle<Sound> }
+component Pocket { asset: u8, handle: u8 }

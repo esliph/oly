@@ -430,3 +430,56 @@ TEST_CASE("the declaration registers components, tags, scope tags and resources 
                  "    oly::ecs::resourceId<::game::Random>();\n"
                  "    engine.declareReflection(reflectionTable());\n"));
 }
+
+TEST_CASE("an asset is a forward declaration with its identity, and a handle field is a Handle of its full C++ name") {
+  const oly::schema::Schema schema = schemaOf("asset Atlas\ncomponent Sprite { atlas: handle<Atlas>, frame: u16 }\n");
+
+  const std::string header = oly::schema::emitCppHeader(schema);
+
+  CHECK(contains(header, "#include \"oly/assets/handle.hpp\"\n"));
+  CHECK(contains(header, "namespace game {\n  struct Atlas;\n"));
+  CHECK(contains(header, "  struct Sprite {\n    oly::assets::Handle<::game::Atlas> atlas;\n    uint16_t frame;\n  };\n"));
+  CHECK(contains(header, "  static_assert(sizeof(Sprite) == 12 && alignof(Sprite) == 4, "));
+  CHECK(contains(header, "template <>\n  struct Identity<::game::Atlas> {\n    static constexpr std::string_view qualifiedName = \"game::Atlas\";\n  };\n"));
+  CHECK_FALSE(contains(header, "sizeof(Atlas)"));
+  CHECK(header.find("struct Atlas;") < header.find("struct Sprite {"));
+}
+
+TEST_CASE("a header with no handle field does not include oly/assets/handle.hpp") {
+  CHECK_FALSE(contains(oly::schema::emitCppHeader(schemaOf("asset Atlas\ncomponent A { x: u64 }\n")), "oly/assets"));
+}
+
+TEST_CASE("the reflection table describes an asset with no layout and a handle field by the asset's stable id") {
+  const oly::schema::Schema schema = schemaOf("asset Atlas\ncomponent Sprite { atlas: handle<Atlas>, frames: [handle<Atlas>; 2] }\n");
+
+  const std::string reflection = oly::schema::emitCppReflection(schema);
+
+  CHECK(contains(reflection, "{\"atlas\", core::FieldType::Handle, 0, 0, " + literalOf("game::Atlas") + "},\n"));
+  CHECK(contains(reflection, "{\"frames\", core::FieldType::Handle, 8, 2, " + literalOf("game::Atlas") + "},\n"));
+  CHECK(contains(reflection, "{\"game::Atlas\", " + literalOf("game::Atlas") + ", core::DescriptorKind::Asset, 0, 1, false, {}, {}},\n"));
+  CHECK(reflection.find("\"game::Atlas\"") < reflection.find("\"game::Sprite\""));
+}
+
+TEST_CASE("an asset is neither a component nor a resource of the declaration or the registry") {
+  const oly::schema::Schema schema = schemaOf("asset Atlas\ncomponent Sprite { atlas: handle<Atlas> }\n");
+
+  CHECK_FALSE(contains(oly::schema::emitCppDeclaration(schema), "Atlas"));
+  CHECK_FALSE(contains(oly::schema::emitCppRegistry(schema), "Atlas"));
+}
+
+TEST_CASE("a plugin header forward-declares its asset and includes the header of a dependency whose asset it handles") {
+  const oly::schema::PluginSource counting{"counting", "counting.oly", "asset Tally\n", true};
+  const oly::schema::PluginSource doubling{"doubling", "doubling.oly", "component Ledger { tally: handle<counting::Tally> }\n", true, {"counting"}};
+  const oly::schema::PluginSource plugins[] = {counting, doubling};
+  const oly::schema::Schema schema = oly::schema::mergeSchemas(plugins, "", "game.oly");
+
+  const std::string header = oly::schema::emitCppPluginHeader(schema);
+  const std::string countingHeader = oly::schema::emitCppPluginHeader(oly::schema::mergeSchemas({&counting, 1}, "", "game.oly"));
+
+  CHECK(contains(header, "#include \"oly/assets/handle.hpp\"\n"));
+  CHECK(contains(header, "#include \"oly/counting/schema.generated.hpp\"\n"));
+  CHECK(contains(header, "    oly::assets::Handle<::oly::counting::Tally> tally;\n"));
+  CHECK(contains(countingHeader, "namespace oly::counting {\n  struct Tally;\n}\n"));
+  CHECK(contains(countingHeader, "struct Identity<::oly::counting::Tally>"));
+  CHECK_FALSE(contains(countingHeader, "oly/assets"));
+}

@@ -56,7 +56,7 @@ function collectNamedTypes(layout: ComponentLayout, found: Map<bigint, StructTyp
   for (const field of layout.fields) {
     const target = typeof field.spec === "string" ? null : field.spec.kind === "array" ? field.spec.element : field.spec;
 
-    if (target === null || typeof target === "string" || found.has(target.stableId)) {
+    if (target === null || typeof target === "string" || target.kind === "handle" || found.has(target.stableId)) {
       continue;
     }
 

@@ -34,7 +34,9 @@ namespace oly::schema {
     Measure measureOf(const Field& field, const Schema& own, std::span<const Schema* const> visible) {
       Measure element{scalarSize(field.scalar), scalarAlignment(field.scalar)};
 
-      if (field.kind != FieldKind::Scalar) {
+      if (field.kind == FieldKind::Handle) {
+        element = {HandleSize, HandleAlignment};
+      } else if (field.kind != FieldKind::Scalar) {
         const Type& type = *findTypeOf(field, own, visible);
         element = {type.layout.size, type.layout.alignment};
       }

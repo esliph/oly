@@ -25,6 +25,7 @@ export type {
   EventType,
   FieldSpec,
   Fields,
+  HandleSpec,
   Machine,
   Namespace,
   PointerAction,
@@ -36,6 +37,7 @@ export type {
   StructType,
   TagType,
   ValueInput,
+  ValueKeys,
   ValueOf,
 } from "./schema.js";
 export { EventBatch } from "./event_batch.js";

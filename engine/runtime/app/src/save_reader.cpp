@@ -115,6 +115,7 @@ namespace oly::app::detail {
         return;
       }
 
+      // Nor an asset, which only a handle field names.
       if (kind > static_cast<uint8_t>(core::DescriptorKind::Resource)) {
         refuse("the type " + type.qualifiedName + " has an unknown kind " + std::to_string(kind));
         return;
@@ -137,6 +138,7 @@ namespace oly::app::detail {
           return;
         }
 
+        // A format 2 save holds no handle field (save refuses one), so Handle is as unknown here as any later type.
         if (fieldType > static_cast<uint8_t>(core::FieldType::Enum)) {
           refuse("the field " + type.qualifiedName + "." + saved.name + " has an unknown type " + std::to_string(fieldType));
           return;

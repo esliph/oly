@@ -12,7 +12,8 @@ namespace oly::core {
                                         Event,
                                         Struct,
                                         Enum,
-                                        Resource };
+                                        Resource,
+                                        Asset };
 
   enum class FieldType : uint8_t { F32,
                                    F64,
@@ -26,17 +27,19 @@ namespace oly::core {
                                    U64,
                                    Entity,
                                    Struct,
-                                   Enum };
+                                   Enum,
+                                   Handle };
 
   struct FieldDescriptor {
     std::string_view name;
     FieldType type;
     uint32_t offset;
     uint32_t arrayLength; // 0 when the field is not an array
-    StableId typeId; // the struct or enum of the field or of its elements, NoStableId otherwise
+    StableId typeId; // the struct, enum or handle's asset of the field or of its elements, NoStableId otherwise
   };
 
-  // `qualifiedName` and each field name are string literals, so they are NUL-terminated.
+  // `qualifiedName` and each field name are string literals, so they are NUL-terminated. An asset has size 0 and no fields:
+  // the game writes its type.
   struct TypeDescriptor {
     std::string_view qualifiedName;
     StableId stableId;

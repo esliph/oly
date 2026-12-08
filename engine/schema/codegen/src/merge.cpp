@@ -51,6 +51,7 @@ namespace oly::schema {
       append(merged.structs, schema.structs);
       append(merged.enums, schema.enums);
       append(merged.resources, schema.resources);
+      append(merged.assets, schema.assets);
     }
 
     const Schema* findParsed(std::span<const PluginSource> plugins, const std::vector<Schema>& parsed, std::string_view name) {

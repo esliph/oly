@@ -149,3 +149,45 @@ TEST_CASE("a struct, an enum and a resource get the stable id of their qualified
 TEST_CASE("a field may be named resource, since keywords count only at the start of a declaration") {
   CHECK_NOTHROW(oly::schema::parseSchema("component A { resource: u32 }\n", "test.oly"));
 }
+
+TEST_CASE("a handle field names an asset declared before it") {
+  const oly::schema::Schema schema = oly::schema::parseSchema("asset Atlas\ncomponent Sprite { atlas: handle<Atlas>, frame: u16 }", "game.oly");
+
+  const oly::schema::Field& atlas = schema.types[0].fields[0];
+
+  CHECK(schema.assets.size() == 1);
+  CHECK(atlas.kind == oly::schema::FieldKind::Handle);
+  CHECK(atlas.offset == 0);
+  CHECK(schema.types[0].layout.size == 12);
+}
+
+TEST_CASE("an asset gets the stable id of its qualified name and no layout of its own") {
+  const oly::schema::Schema schema = oly::schema::parseSchema("asset Atlas\ncomponent Sprite { frames: [handle<Atlas>; 3] }\n", "test.oly", "inventory");
+
+  const oly::schema::Type& atlas = schema.assets.at(0);
+  const oly::schema::Field& frames = schema.types.at(0).fields.at(0);
+
+  CHECK(atlas.kind == oly::schema::TypeKind::Asset);
+  CHECK(atlas.namespaceName == "inventory");
+  CHECK(atlas.stableId == oly::core::stableIdOf("inventory::Atlas"));
+  CHECK(atlas.layout.size == 0);
+  CHECK(frames.kind == oly::schema::FieldKind::Handle);
+  CHECK(frames.typeNamespace == "inventory");
+  CHECK(frames.typeName == "Atlas");
+  CHECK(frames.arrayLength == 3);
+  CHECK(schema.types[0].layout.size == 24);
+  CHECK(schema.types[0].layout.alignment == 4);
+}
+
+TEST_CASE("a field cannot take an asset itself, only a handle to it") {
+  CHECK_THROWS_WITH_AS(oly::schema::parseSchema("asset Atlas\ncomponent Sprite { atlas: Atlas }\n", "test.oly"), "test.oly:2:27: Atlas is an asset; a field takes handle<Atlas>", oly::schema::SchemaError);
+}
+
+TEST_CASE("handle needs its asset between < and >") {
+  CHECK_THROWS_WITH_AS(oly::schema::parseSchema("asset Atlas\ncomponent Sprite { atlas: handle Atlas }\n", "test.oly"), "test.oly:2:34: expected \"<\" after handle in field atlas, found \"Atlas\"", oly::schema::SchemaError);
+  CHECK_THROWS_WITH_AS(oly::schema::parseSchema("asset Atlas\ncomponent Sprite { atlas: handle<Atlas }\n", "test.oly"), "test.oly:2:40: expected \">\" after the asset of field atlas, found \"}\"", oly::schema::SchemaError);
+}
+
+TEST_CASE("an asset and a type of the file cannot share a name") {
+  CHECK_THROWS_WITH_AS(oly::schema::parseSchema("asset Atlas\ntag Atlas\n", "test.oly"), "test.oly:2:5: repeated name \"Atlas\"", oly::schema::SchemaError);
+}

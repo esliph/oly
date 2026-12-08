@@ -166,11 +166,12 @@ What one `.oly` file declares, as the default export of its module. `name` is `g
 | an enum | its `EnumType` | the index of the value, a `number` |
 | a struct | its `StructType` | an object of its fields |
 | `[T; N]` | an `ArraySpec` | a `readonly` array of `N` values |
+| `handle<Atlas>` | a `HandleSpec`, `{ kind: "handle", asset: "game::Atlas" }` | nothing: the field is layout only |
 
 ### `FieldSpec`
 
 ```ts
-type FieldSpec = ScalarType | EnumType | StructType | ArraySpec;
+type FieldSpec = ScalarType | EnumType | StructType | HandleSpec | ArraySpec;
 ```
 
 The spec of one field. A scalar is a string; any other spec is an object with a `kind`. Code that reads a spec as a scalar checks `typeof spec === "string"` first.
@@ -178,7 +179,7 @@ The spec of one field. A scalar is a string; any other spec is an object with a 
 ### `ArraySpec`
 
 ```ts
-interface ArraySpec<E extends ScalarType | EnumType | StructType = ScalarType | EnumType | StructType> {
+interface ArraySpec<E extends ScalarType | EnumType | StructType | HandleSpec = ScalarType | EnumType | StructType | HandleSpec> {
   readonly kind: "array";
   readonly element: E;
   readonly length: number;
@@ -186,6 +187,17 @@ interface ArraySpec<E extends ScalarType | EnumType | StructType = ScalarType | 
 ```
 
 The spec of an array field: `length` elements of `element`.
+
+### `HandleSpec`
+
+```ts
+interface HandleSpec {
+  readonly kind: "handle";
+  readonly asset: string;
+}
+```
+
+The spec of an asset handle field, naming its asset by its qualified name. A handle is 8 bytes with alignment 4, and its bytes mean something to the C++ asset server only, so TypeScript checks its size and offset at start-up and does nothing else with it: a handle field, or an array of handles, has no key in `ValueOf`, `ValueInput`, `ReadView` or `WriteView`, a read leaves it out, and `spawn`, `add` and `emit` leave it as zero bits, the null handle. A value that names it anyway is a `ContractError` (`<operation> e=<entity> type=<name>: field "<field>" is a handle of <asset>, which TypeScript does not write`). An asset has no constant in the module.
 
 ### `NumberScalarType` and `BigScalarType`
 
@@ -211,10 +223,10 @@ type SpecValue<S extends FieldSpec> = S extends "i64" | "u64"
           ? readonly SpecValue<E>[]
           : never;
 
-type ValueOf<F extends Fields> = { [K in keyof F]: SpecValue<F[K]> };
+type ValueOf<F extends Fields> = { [K in ValueKeys<F>]: SpecValue<F[K]> };
 ```
 
-What a read returns: `get`, `SingleRow.get`. One value per field.
+What a read returns: `get`, `SingleRow.get`. One value per field but a handle field: `ValueKeys<F>` is every key of `F` whose spec is not a `HandleSpec` or an array of them.
 
 ### `SpecInput` and `ValueInput`
 
@@ -231,7 +243,7 @@ type SpecInput<S extends FieldSpec> = S extends "i64" | "u64"
           ? readonly SpecInput<E>[]
           : never;
 
-type ValueInput<F extends Fields> = { [K in keyof F]?: SpecInput<F[K]> };
+type ValueInput<F extends Fields> = { [K in ValueKeys<F>]?: SpecInput<F[K]> };
 ```
 
 What a write takes: `spawn`, `add`, `set` and `emit`. A value is partial at every level, and an array value may be shorter than the field.
@@ -266,7 +278,7 @@ An action, a machine or a state whose name is a reserved word of TypeScript, or 
 function loadRuntime(factory: OlyModuleFactory, namespaces: readonly Namespace[]): Promise<Runtime>;
 ```
 
-Loads the WASM module with `factory`, resolves every entry of `namespaces` by its stable id, and checks each one against the module's reflection table: the size and alignment of each component, event, struct, enum and resource, its padding, its fields in order, the values of each enum, the kind of each action, and the states of each machine. The module may declare namespaces, and entries, that `namespaces` does not name.
+Loads the WASM module with `factory`, resolves every entry of `namespaces` by its stable id, and checks each one against the module's reflection table: the size and alignment of each component, event, struct, enum and resource, its padding, its fields in order (a handle field by its kind, offset and array length only), the values of each enum, the kind of each action, and the states of each machine. The module may declare namespaces, and entries, that `namespaces` does not name.
 
 It rejects with `SchemaMismatchError` when an entry is missing or differs. The message names every entry that differs:
 

@@ -2,7 +2,7 @@
 
 [Docs](../README.md#explanation)
 
-A game declares its data once, in a `<game>.oly` file: components, tags, events, actions, machines, resources, structs and enums. The build generates the C++ types and, for a web game, the TypeScript modules from it. This page explains why the data has one declaration for every language, why the schema fixes the memory layout, and why each declaration has a name that never changes between builds.
+A game declares its data once, in a `<game>.oly` file: components, tags, events, actions, machines, resources, structs, enums and assets. The build generates the C++ types and, for a web game, the TypeScript modules from it. This page explains why the data has one declaration for every language, why the schema fixes the memory layout, and why each declaration has a name that never changes between builds.
 
 The language itself (grammar, field types, naming rules, layout rules) is in [The `.oly` schema language](../../engine/schema/format/README.md). What a game relies on from the schema is in [Schema](../reference/contract/schema.md).
 
@@ -41,6 +41,12 @@ Declaration order still matters inside the merged schema. The engine's declarati
 The schema is also the engine's description of the data at run time. `oly-schema` writes a reflection table: for every type, its qualified name, stable id, size, alignment and fields. The save, the inspector and the TypeScript load check read that table instead of per-type code.
 
 Only what a `.oly` declares is reflected. Registering C++ types by macro was rejected because it gives a type two descriptions that can drift, and TypeScript would see only half of them. The consequence for a game is that state it wants to save or inspect lives in the schema, and behaviour lives in free functions over it ([Save and reflection](save-and-reflection.md)).
+
+## Assets and handles
+
+An asset (an atlas, a sound, a chunk of a map) is not plain data: its loader makes it, with pixels or vectors of any length, so it has no layout the schema could fix. The `.oly` gives it what every reflected type has, a qualified name and a stable id (`asset Atlas`), and the game writes its C++ type. What sits in a component is a handle, `handle<Atlas>`: a slot and a generation, 8 bytes, trivially copyable, so a component that holds one still moves by `memcpy` and enters the reflection table with its own field kind. The handle names its asset type, so a handle to an atlas cannot be read as a handle to a sound.
+
+A handle's bytes mean something to the C++ asset server of one process only. TypeScript therefore checks a handle field's size and offset at load and neither reads nor writes it.
 
 64-bit integers are a TypeScript cost to know about: a `u64` or `i64` field reads as a `bigint`, and each read allocates. They suit fields off the hot path, such as a seed.
 

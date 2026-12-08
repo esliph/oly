@@ -7,6 +7,7 @@
 #include <system_error>
 #include <type_traits>
 
+#include "oly/assets/handle.hpp"
 #include "oly/ecs/entity.hpp"
 
 namespace oly::inspector {
@@ -102,6 +103,11 @@ namespace oly::inspector {
   }
 
   bool isInspectable(core::FieldType type, const core::TypeDescriptor* valueType) {
+    // A handle's slot and generation mean nothing to read: its path and state are shown once the inspector asks the server.
+    if (type == core::FieldType::Handle) {
+      return false;
+    }
+
     if (type != core::FieldType::Struct && type != core::FieldType::Enum) {
       return true;
     }
@@ -133,6 +139,8 @@ namespace oly::inspector {
         return 8;
       case core::FieldType::Entity:
         return static_cast<uint32_t>(sizeof(ecs::Entity));
+      case core::FieldType::Handle:
+        return static_cast<uint32_t>(sizeof(assets::UntypedHandle));
       case core::FieldType::Struct:
       case core::FieldType::Enum:
         return valueType->size;
@@ -168,6 +176,7 @@ namespace oly::inspector {
       case core::FieldType::Enum:
         return enumText(field, *valueType);
       case core::FieldType::Struct:
+      case core::FieldType::Handle:
         return {};
     }
 
@@ -201,6 +210,7 @@ namespace oly::inspector {
       case core::FieldType::Enum:
         return parseEnum(text, *valueType, out);
       case core::FieldType::Struct:
+      case core::FieldType::Handle:
         return WriteError::UnknownPath;
     }
 

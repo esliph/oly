@@ -2,7 +2,7 @@ import { readBigScalar, readScalar, writeBigScalar, writeScalar, type Bridge, ty
 import { formatEntity, type Entity } from "./entity.js";
 import { ContractError } from "./errors.js";
 import { componentIdOf, type Runtime } from "./runtime.js";
-import { isBigScalar, specSize, type ComponentLayout } from "./layout.js";
+import { isBigScalar, isLayoutOnly, specSize, type ComponentLayout } from "./layout.js";
 import type { ComponentType, FieldSpec, Fields, SchemaType, ValueOf } from "./schema.js";
 
 // Value validation and writing shared by World and the contexts (same rules and messages).
@@ -66,7 +66,9 @@ export function readValue<F extends Fields>(heap: Heap, layout: ComponentLayout,
   const result: Record<string, unknown> = {};
 
   for (const field of layout.fields) {
-    result[field.name] = readSpec(heap, field.spec, address + field.offset);
+    if (!isLayoutOnly(field.spec)) {
+      result[field.name] = readSpec(heap, field.spec, address + field.offset);
+    }
   }
 
   return result as ValueOf<F>;
@@ -92,6 +94,8 @@ function readSpec(heap: Heap, spec: FieldSpec, address: number): unknown {
 
       return elements;
     }
+    case "handle":
+      return undefined;
   }
 }
 
@@ -111,6 +115,8 @@ function assertSpecFits(name: string, spec: FieldSpec, value: unknown, site: Wri
     case "struct":
       assertFieldsFit(spec, spec.layout, value as FieldValues, site);
       return;
+    case "handle":
+      throw contractError(site.operation, site.entity, site.type, `field "${name}" is a handle of ${spec.asset}, which TypeScript does not write`);
     case "array": {
       const elements = value as readonly unknown[];
 
@@ -190,7 +196,10 @@ function writeSpec(heap: Heap, spec: FieldSpec, address: number, value: unknown)
           writeSpec(heap, spec.element, address + index * elementSize, element);
         }
       });
+      return;
     }
+    case "handle":
+      return;
   }
 }
 

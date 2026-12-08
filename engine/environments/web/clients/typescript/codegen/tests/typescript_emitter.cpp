@@ -179,3 +179,23 @@ TEST_CASE("a layout says whether the type has padding, a struct inside included"
   CHECK(module.find("{ pair: Pair, tail: \"u8\" }, { size: 12, alignment: 4, hasPadding: true, offsets: { pair: 0, tail: 8 } }") != std::string::npos);
   CHECK(module.find("{ plain: Plain }, { size: 8, alignment: 4, hasPadding: false, offsets: { plain: 0 } }") != std::string::npos);
 }
+
+TEST_CASE("a handle field is a spec naming its asset, and an asset has no constant of its own") {
+  const oly::schema::Schema schema = oly::schema::parseSchema("asset Atlas\ncomponent Sprite { atlas: handle<Atlas>, frames: [handle<Atlas>; 2], frame: u16 }\n", "test.oly");
+
+  const std::string module = moduleOf(schema, "game");
+
+  CHECK(module.find("{ atlas: { kind: \"handle\", asset: \"game::Atlas\" }, frames: arrayOf({ kind: \"handle\", asset: \"game::Atlas\" }, 2), frame: \"u16\" }, { size: 28, alignment: 4, hasPadding: true, offsets: { atlas: 0, frames: 8, frame: 24 } }") != std::string::npos);
+  CHECK(module.find("export const Atlas") == std::string::npos);
+  CHECK(module.find("namespaceOf(\"game\", [Sprite]);\n") != std::string::npos);
+}
+
+TEST_CASE("a handle to another namespace's asset imports nothing from it") {
+  const oly::schema::PluginSource railgun{"railgun", "railgun.oly", "asset Ammo\n"};
+
+  const oly::schema::Schema schema = oly::schema::mergeSchemas({&railgun, 1}, "component Loadout { ammo: handle<railgun::Ammo> }\n", "game.oly");
+
+  CHECK(moduleOf(schema, "game").find("{ ammo: { kind: \"handle\", asset: \"railgun::Ammo\" } }") != std::string::npos);
+  CHECK(moduleOf(schema, "game").find("$railgun") == std::string::npos);
+  CHECK(moduleOf(schema, "railgun").empty());
+}

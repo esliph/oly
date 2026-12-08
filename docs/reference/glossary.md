@@ -168,9 +168,9 @@ The names of the docs and of the code. One concept has one name, the same in C++
 
 | Term: meaning | C++ (`oly::assets`) | C API | TypeScript |
 |---|---|---|---|
-| asset: data that is not code, read from a path, such as an atlas | the type a `Handle<T>` names | — | — |
+| asset: data that is not code, read from a path, such as an atlas | the type a `Handle<T>` names; `asset Name` in the `.oly`, `DescriptorKind::Asset` | `OLY_DESCRIPTOR_ASSET` | — |
 | asset source: the role that gives the bytes of a path and a stamp that changes with them | `AssetSource`; `MemorySource`, `FileSource` | — | — |
-| handle: a slot and a generation that name an asset; `{0, 0}` is null | `UntypedHandle`, `Handle<T>`, `typed<T>` | — | — |
+| handle: a slot and a generation that name an asset; `{0, 0}` is null | `UntypedHandle`, `Handle<T>`, `typed<T>`; a field `handle<Name>` in the `.oly`, `FieldType::Handle` | `OLY_FIELD_HANDLE` | `HandleSpec` (layout only) |
 | lease: one count that keeps an asset alive, taken by a `load` or an `acquire` and given back by a `release`; at 0 the asset is freed at the next apply point | `AssetServer::acquire`, `release`, `applyLeases`, `LeaseChange`; `Commands::acquire`, `release` | — | — |
 | loader: the function that turns the bytes of a path into an asset of one type, picked by the path's extension | `Loader<T>`, `LoadContext`, `AssetServer::registerLoader` | — | — |
 | apply point: the one moment of a step where finished loads enter the stores and unleased assets are freed | `AssetServer::update`, `AssetEvent` | — | — |

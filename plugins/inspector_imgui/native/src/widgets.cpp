@@ -64,6 +64,7 @@ namespace oly::inspector_imgui::detail {
         return editEnum(row, label);
       case core::FieldType::Entity:
       case core::FieldType::Struct:
+      case core::FieldType::Handle:
         ImGui::Text("%s: %s", label, row.text.c_str());
 
         return std::nullopt;

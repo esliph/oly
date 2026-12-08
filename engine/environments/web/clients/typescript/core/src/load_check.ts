@@ -4,13 +4,14 @@ import type { FieldSpec } from "./schema.js";
 
 // The load check reads the module's reflection table through the C API and compares one imported type with its descriptor.
 
-export type DescriptorKindName = "type" | "tag" | "event" | "struct" | "enum" | "resource";
+export type DescriptorKindName = "type" | "tag" | "event" | "struct" | "enum" | "resource" | "asset";
 
 // The order of the OLY_DESCRIPTOR_* values.
-const descriptorKinds: readonly DescriptorKindName[] = ["type", "tag", "event", "struct", "enum", "resource"];
+const descriptorKinds: readonly DescriptorKindName[] = ["type", "tag", "event", "struct", "enum", "resource", "asset"];
 
-// The order of the OLY_FIELD_* values; the two last name a type, which the table gives by stable id.
-const fieldTypeNames: readonly string[] = ["f32", "f64", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "entity", "struct", "enum"];
+// The order of the OLY_FIELD_* values; struct and enum name a type, which the table gives by stable id. A handle is compared
+// by its layout only, so its asset is not named.
+const fieldTypeNames: readonly string[] = ["f32", "f64", "i8", "u8", "i16", "u16", "i32", "u32", "i64", "u64", "entity", "struct", "enum", "handle"];
 
 const FieldStruct = 11;
 const FieldEnum = 12;
@@ -42,13 +43,21 @@ export function findDescriptor(module: OlyModule, stableId: bigint): number | nu
   return index === Unresolved ? null : index;
 }
 
-// How a TS field spec reads in a message: the scalar, or the qualified name of the struct or enum, with `[N]` for an array.
+// How a TS field spec reads in a message: the scalar, the qualified name of the struct or enum, or handle, with `[N]` for an
+// array.
 function specText(spec: FieldSpec): string {
   if (typeof spec === "string") {
     return spec;
   }
 
-  return spec.kind === "array" ? `${specText(spec.element)}[${spec.length}]` : spec.name;
+  switch (spec.kind) {
+    case "array":
+      return `${specText(spec.element)}[${spec.length}]`;
+    case "handle":
+      return "handle";
+    default:
+      return spec.name;
+  }
 }
 
 function tsFieldText(field: FieldLayout): string {

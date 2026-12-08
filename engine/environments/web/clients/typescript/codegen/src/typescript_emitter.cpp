@@ -37,11 +37,14 @@ namespace oly::schema_typescript {
     }
 
     // A scalar is its name as a string; a struct or an enum is the constant of its declaration, behind `$<namespace>.` when
-    // another namespace declares it; an array wraps the element in arrayOf.
+    // another namespace declares it; a handle names its asset by its qualified name, since an asset has no constant; an
+    // array wraps the element in arrayOf.
     std::string fieldSpec(Constants& constants, std::string_view namespaceName, const oly::schema::Field& field) {
       std::string element = "\"" + std::string(oly::schema::scalarTypeName(field.scalar)) + "\"";
 
-      if (field.kind != oly::schema::FieldKind::Scalar) {
+      if (field.kind == oly::schema::FieldKind::Handle) {
+        element = "{ kind: \"handle\", asset: \"" + oly::schema::qualifiedName(field.typeNamespace, field.typeName) + "\" }";
+      } else if (field.kind != oly::schema::FieldKind::Scalar) {
         if (field.typeNamespace == namespaceName) {
           element = field.typeName;
         } else {

@@ -33,11 +33,13 @@ namespace oly::schema {
                                   Event,
                                   Struct,
                                   Enum,
-                                  Resource };
+                                  Resource,
+                                  Asset };
 
   enum class FieldKind : uint8_t { Scalar,
                                    Struct,
-                                   Enum };
+                                   Enum,
+                                   Handle };
 
   // 1-based; the column counts bytes.
   struct SourceLocation {
@@ -45,8 +47,8 @@ namespace oly::schema {
     uint32_t column = 1;
   };
 
-  // `scalar` is the field's scalar, or the storage of its enum. `typeNamespace` and `typeName` name the struct or enum
-  // when `kind` is not Scalar; `typeLocation` is where the type was written.
+  // `scalar` is the field's scalar, or the storage of its enum. `typeNamespace` and `typeName` name the struct, the enum or
+  // the asset of a handle when `kind` is not Scalar; `typeLocation` is where the type was written.
   struct Field {
     std::string name{};
     FieldKind kind = FieldKind::Scalar;
@@ -69,7 +71,8 @@ namespace oly::schema {
     uint32_t alignment = 1;
   };
 
-  // A component, a tag (no fields), an event, a struct, an enum (no fields: `values` and `storage` instead) or a resource.
+  // A component, a tag (no fields), an event, a struct, an enum (no fields: `values` and `storage` instead), a resource or
+  // an asset (no fields and no layout: the game writes its C++ type).
   // `location` is the name's. `namespaceName` is the plugin's name, or "game" for the game's own file: the plugin's header
   // defines the plugin's types, the game's header the game's. A type has padding when its fields do not fill its size, or a
   // struct it holds has padding.
@@ -118,7 +121,7 @@ namespace oly::schema {
   };
 
   // Each group in declaration order, which is its id order: the ComponentId order for `types`, the dispatch order for
-  // `events`, and the declaration order for `actions` and `machines`. A merged schema lists the plugins' declarations
+  // `events`, and the declaration order for `actions`, `machines` and `assets`. A merged schema lists the plugins' declarations
   // first, in install order, and `plugins` names the plugins whose files it merged, in that order.
   struct Schema {
     std::string fileName{};
@@ -128,6 +131,7 @@ namespace oly::schema {
     std::vector<Type> structs{};
     std::vector<Type> enums{};
     std::vector<Type> resources{};
+    std::vector<Type> assets{};
     std::vector<Action> actions{};
     std::vector<Machine> machines{};
     std::vector<PluginInfo> plugins{};
@@ -168,11 +172,14 @@ namespace oly::schema {
   std::string_view scalarTypeName(ScalarType type);
   std::string_view actionKindName(ActionKind kind);
 
-  // "component", "tag", "event", "struct", "enum" or "resource".
+  // "component", "tag", "event", "struct", "enum", "resource" or "asset".
   std::string_view typeKindName(TypeKind kind);
 
   // A struct or an enum of the schema by its short name, or nullptr.
   const Type* findDataType(const Schema& schema, std::string_view name);
+
+  // An asset of the schema by its short name, or nullptr.
+  const Type* findAsset(const Schema& schema, std::string_view name);
 
   // "<namespace>::<name>": the identity of a declaration, whose 64-bit FNV-1a is its stable id.
   std::string qualifiedName(std::string_view namespaceName, std::string_view name);

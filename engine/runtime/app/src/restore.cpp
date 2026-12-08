@@ -75,6 +75,8 @@ namespace oly::app {
           return "enum";
         case core::DescriptorKind::Resource:
           return "resource";
+        case core::DescriptorKind::Asset:
+          return "asset";
       }
 
       return "type";

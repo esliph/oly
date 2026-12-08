@@ -1,0 +1,3 @@
+# expect: 2:34: Atlas is declared after field atlas in Sprite: declare it first
+component Sprite { atlas: handle<Atlas> }
+asset Atlas

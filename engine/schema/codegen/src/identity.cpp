@@ -34,7 +34,7 @@ namespace oly::schema {
       }
     };
 
-    for (const std::vector<Type>* group : {&schema.types, &schema.events, &schema.structs, &schema.enums, &schema.resources}) {
+    for (const std::vector<Type>* group : {&schema.types, &schema.events, &schema.structs, &schema.enums, &schema.resources, &schema.assets}) {
       for (const Type& type : *group) {
         check(type.namespaceName, type.name);
       }

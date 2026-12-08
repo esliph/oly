@@ -1,2 +1,2 @@
-# expect: 2:19: field x in A: an array element is a scalar, a struct or an enum, not an array
+# expect: 2:19: field x in A: an array element is a scalar, a struct, an enum or a handle, not an array
 component A { x: [[u8; 2]; 2] }

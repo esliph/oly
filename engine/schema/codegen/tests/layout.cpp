@@ -133,3 +133,16 @@ TEST_CASE("padding is recorded: inside a type and through a nested struct") {
   CHECK(schema.types[0].hasPadding);
   CHECK_FALSE(schema.types[1].hasPadding);
 }
+
+TEST_CASE("a handle has 8 bytes and alignment 4") {
+  std::vector<oly::schema::Field> fields = fieldsOf({ScalarType::U8, ScalarType::U8});
+  fields[1].kind = oly::schema::FieldKind::Handle;
+  fields[1].typeNamespace = "game";
+  fields[1].typeName = "Atlas";
+
+  const oly::schema::Layout layout = layoutOf(fields);
+
+  CHECK(offsetsOf(fields) == std::vector<uint32_t>{0, 4});
+  CHECK(layout.size == 12);
+  CHECK(layout.alignment == 4);
+}

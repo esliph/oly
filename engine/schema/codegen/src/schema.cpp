@@ -47,6 +47,8 @@ namespace oly::schema {
         return "enum";
       case TypeKind::Resource:
         return "resource";
+      case TypeKind::Asset:
+        return "asset";
     }
 
     return {};
@@ -58,6 +60,16 @@ namespace oly::schema {
         if (type.name == name) {
           return &type;
         }
+      }
+    }
+
+    return nullptr;
+  }
+
+  const Type* findAsset(const Schema& schema, std::string_view name) {
+    for (const Type& type : schema.assets) {
+      if (type.name == name) {
+        return &type;
       }
     }
 

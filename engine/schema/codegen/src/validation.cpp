@@ -20,6 +20,7 @@ namespace oly::schema {
                                  Struct,
                                  Enum,
                                  Resource,
+                                 Asset,
                                  Action,
                                  Machine,
                                  State };
@@ -78,6 +79,10 @@ namespace oly::schema {
 
       for (const Type& type : schema.resources) {
         declarations.push_back({DeclarationKind::Resource, &type, &type.name, type.location});
+      }
+
+      for (const Type& type : schema.assets) {
+        declarations.push_back({DeclarationKind::Asset, &type, &type.name, type.location});
       }
 
       for (const Action& action : schema.actions) {
@@ -177,7 +182,7 @@ namespace oly::schema {
 
       if (declaration.kind == DeclarationKind::Enum) {
         validateEnum(schema, *declaration.type);
-      } else if (declaration.type != nullptr) {
+      } else if (declaration.type != nullptr && declaration.kind != DeclarationKind::Asset) {
         validateFields(schema, declaration);
       }
 

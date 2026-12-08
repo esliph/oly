@@ -1,0 +1,2 @@
+# expect: 2:7: invalid type name "atlas": use PascalCase ([A-Z][A-Za-z0-9]*)
+asset atlas
