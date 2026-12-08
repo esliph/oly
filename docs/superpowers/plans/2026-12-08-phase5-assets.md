@@ -90,8 +90,11 @@ design `docs/superpowers/specs/2026-11-27-phase2-reflection-plugins-design.md` �
   state with no chunk held. Run `{0, 4608}`. A chunk is ~8.2 KiB, 49 resident ≈ 400 KiB.
 - **What S7 records.** Per segment: step p50, p99, max. Streaming: `residentBytes` and live chunk count after each lap.
   Plus `ratio = streaming.max / resident.p99`. The gate's bounds (design §6.7) are set in Task 2 from the baseline; until
-  then they are **[hypothesis]**: `ratio ≤ 3` for the asset run and live chunk count equal after both laps, resident
-  bytes within 5 %.
+  then they are **[hypothesis]**: `ratio ≤ 3` for the asset run (still open: the naive baseline's `ratio` median is 2.76 on
+  default threads and 2.09 on 8, the same as the no-spike floor of `resident.max / resident.p99`, about 2.2, so it
+  separates nothing; `docs/reference/benchmarks/enxame/README.md`, "Baseline with the naive loader") and **[measured]**
+  live chunk count equal after both laps (49 and 49 in 20 of 20 runs) and resident bytes within 5 % (the naive loader grew
+  0 % to 2.04 % between laps).
 
 ## Global Constraints
 
