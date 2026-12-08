@@ -210,7 +210,7 @@ namespace oly::assets {
     void loadDependencies(uint32_t parentSlot, std::span<const detail::DependencyRequest> requests);
     UntypedHandle dependencyUntyped(UntypedHandle parent, uint32_t index, std::string_view typeName) const;
     bool isCurrent(UntypedHandle handle) const noexcept;
-    void stage(UntypedHandle handle, int32_t delta, const char* operation);
+    void stage(UntypedHandle handle, int32_t delta);
     void applyLeaseChange(const LeaseChange& change);
     void queueReloads(const std::vector<detail::FileStamp>& changedFiles);
     void queueReload(uint32_t slotIndex);

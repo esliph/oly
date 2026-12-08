@@ -51,10 +51,11 @@ namespace oly::ecs {
   ResourceId detail::registerResource(const ResourceInfo& info, std::string_view cppName) {
     if (info.stableId != core::NoStableId) {
       auto taken = stableIds().find(info.stableId);
-      OLY_ASSERT(taken == stableIds().end(), "registerResource: stable id of \"%.*s\" is shared by %s and %.*s",
-                 static_cast<int>(info.name.size()), info.name.data(),
-                 taken == stableIds().end() ? "" : taken->second.cppName.c_str(), static_cast<int>(cppName.size()),
-                 cppName.data());
+
+      if (taken != stableIds().end()) {
+        OLY_ASSERT(false, "registerResource: stable id of \"%.*s\" is shared by %s and %.*s", static_cast<int>(info.name.size()),
+                   info.name.data(), taken->second.cppName.c_str(), static_cast<int>(cppName.size()), cppName.data());
+      }
     }
 
     registry().push_back(info);

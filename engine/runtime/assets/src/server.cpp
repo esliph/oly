@@ -43,8 +43,9 @@ namespace oly::assets {
     OLY_ASSERT(loaderThreads_ == nullptr, "registerLoader extension=%.*s type=%.*s: registered after the first load", int(extension.size()), extension.data(), int(type.name.size()), type.name.data());
     OLY_ASSERT(!extension.empty() && extension.front() == '.', "registerLoader extension=%.*s type=%.*s: an extension starts with a dot", int(extension.size()), extension.data(), int(type.name.size()), type.name.data());
     for (const LoaderEntry& entry : loaders_) {
-      const std::string_view registeredName = types_[entry.typeIndex].name;
-      OLY_ASSERT(entry.extension != extension, "registerLoader extension=%.*s type=%.*s: the extension is already registered for type %.*s", int(extension.size()), extension.data(), int(type.name.size()), type.name.data(), int(registeredName.size()), registeredName.data());
+      if (entry.extension == extension) {
+        OLY_ASSERT(false, "registerLoader extension=%.*s type=%.*s: the extension is already registered for type %.*s", int(extension.size()), extension.data(), int(type.name.size()), type.name.data(), int(types_[entry.typeIndex].name.size()), types_[entry.typeIndex].name.data());
+      }
     }
 
     const auto knownType = std::find_if(types_.begin(), types_.end(), [&](const AssetType& candidate) { return candidate.stableId == type.stableId; });
@@ -234,17 +235,17 @@ namespace oly::assets {
     return handle.slot < slots_.size() && slots_[handle.slot].live && slots_[handle.slot].generation == handle.generation;
   }
 
-  void AssetServer::stage(UntypedHandle handle, int32_t delta, const char* operation) {
-    OLY_ASSERT(isCurrent(handle), "%s handle=%u:%u: stale handle, its asset was freed", operation, handle.slot, handle.generation);
+  void AssetServer::stage(UntypedHandle handle, int32_t delta) {
+    OLY_ASSERT(isCurrent(handle), "%s handle=%u:%u: stale handle, its asset was freed", delta > 0 ? "acquire" : "release", handle.slot, handle.generation);
     stagedLeases_.push_back(LeaseChange{handle, delta});
   }
 
   void AssetServer::acquire(UntypedHandle handle) {
-    stage(handle, +1, "acquire");
+    stage(handle, +1);
   }
 
   void AssetServer::release(UntypedHandle handle) {
-    stage(handle, -1, "release");
+    stage(handle, -1);
   }
 
   void AssetServer::applyLeases(std::span<const LeaseChange> changes) {
@@ -272,8 +273,7 @@ namespace oly::assets {
     OLY_ASSERT(isCurrent(handle), "applyLeases handle=%u:%u delta=%d: stale handle, its asset was freed", handle.slot, handle.generation, change.delta);
     Slot& slot = slots_[handle.slot];
     const int64_t count = int64_t(slot.ownerCount) + change.delta;
-    const std::string_view typeName = types_[slot.typeIndex].name;
-    OLY_ASSERT(count >= 0, "applyLeases handle=%u:%u path=%s type=%.*s: release below 0 (count %u, delta %d)", handle.slot, handle.generation, slot.path.c_str(), int(typeName.size()), typeName.data(), slot.ownerCount, change.delta);
+    OLY_ASSERT(count >= 0, "applyLeases handle=%u:%u path=%s type=%.*s: release below 0 (count %u, delta %d)", handle.slot, handle.generation, slot.path.c_str(), int(types_[slot.typeIndex].name.size()), types_[slot.typeIndex].name.data(), slot.ownerCount, change.delta);
 
     slot.ownerCount = static_cast<uint32_t>(count);
     if (slot.ownerCount == 0 && slot.dependencyCount == 0) {

@@ -8,7 +8,7 @@
 
 namespace oly::app {
   void Engine::declareMachine(Machine machine) {
-    const std::string_view name = machineName(machine);
+    [[maybe_unused]] const std::string_view name = machineName(machine);
     OLY_ASSERT(!inFrame_, "declareMachine: machine \"%.*s\" declared during frame", static_cast<int>(name.size()), name.data());
     OLY_ASSERT(!registrationClosed_, "declareMachine: machine \"%.*s\" declared after the first frame", static_cast<int>(name.size()), name.data());
 

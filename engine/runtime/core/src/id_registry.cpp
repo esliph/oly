@@ -7,10 +7,9 @@ namespace oly::core {
     auto found = idByStableId_.find(stableId);
 
     if (found != idByStableId_.end()) {
-      const std::string& existingName = entries_[found->second - 1].second;
-      OLY_ASSERT(existingName == qualifiedName, "resolve: stable id 0x%llx is shared by \"%s\" and \"%.*s\"",
-                 static_cast<unsigned long long>(stableId), existingName.c_str(), static_cast<int>(qualifiedName.size()),
-                 qualifiedName.data());
+      OLY_ASSERT(entries_[found->second - 1].second == qualifiedName, "resolve: stable id 0x%llx is shared by \"%s\" and \"%.*s\"",
+                 static_cast<unsigned long long>(stableId), entries_[found->second - 1].second.c_str(),
+                 static_cast<int>(qualifiedName.size()), qualifiedName.data());
       return found->second;
     }
 

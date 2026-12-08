@@ -50,7 +50,7 @@ namespace oly::app {
 
       for (std::size_t index = 0; index < states.size(); ++index) {
         record.states.emplace_back(states[index]);
-        const auto [position, inserted] = machines.statesByStableId.emplace(core::stableIdOf(states[index]), State{id, static_cast<uint32_t>(index)});
+        [[maybe_unused]] const auto [position, inserted] = machines.statesByStableId.emplace(core::stableIdOf(states[index]), State{id, static_cast<uint32_t>(index)});
 
         OLY_ASSERT(inserted, "registerMachine: state \"%.*s\" of machine \"%.*s\" shares its stable id with another state", static_cast<int>(states[index].size()), states[index].data(), static_cast<int>(qualifiedName.size()), qualifiedName.data());
       }
