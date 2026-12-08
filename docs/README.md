@@ -97,7 +97,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [Engine, loop and systems in C++](reference/cpp/engine-and-systems.md) | Which calls create the engine, register and order systems, and save, pause or hide the game? |
 | [Events in C++](reference/cpp/events.md) | Which calls declare, emit and handle an event? |
 | [Input in C++](reference/cpp/input.md) | Which calls bind buttons to actions and read actions, the axis and the pointer? |
-| [Assets in C++](reference/cpp/assets.md) | Which types name an asset by a handle and give bytes to the assets through a source? |
+| [Assets in C++](reference/cpp/assets.md) | Which types name an asset by a handle, give bytes to the assets through a source, and load, lease and store them? |
 | [Schedule in C++](reference/cpp/schedule.md) | Which calls run a task after a delay or every interval, cancel it and carry a payload? |
 | [States in C++](reference/cpp/states.md) | Which calls declare machines, request a change, restrict systems to states and scope entities? |
 | [Schema in C++](reference/cpp/schema.md) | Which files and functions does the build generate for a schema? |
@@ -164,6 +164,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [Cost model](explanation/cost-model.md) | What does a change cost, and why? |
 | [Parallel systems](explanation/parallel-systems.md) | Why do systems declare what they touch, and how does that let them run side by side? |
 | [Save and reflection](explanation/save-and-reflection.md) | Why does a save hold what the schema reflects, and nothing else? |
+| [Assets](explanation/assets.md) | Why are asset handles plain values with explicit leases, and why does a load land at one apply point? |
 
 ## Working on the engine
 

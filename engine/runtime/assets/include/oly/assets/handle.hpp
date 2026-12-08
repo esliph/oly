@@ -38,4 +38,5 @@ namespace oly::assets {
 
   // A component that holds a handle must stay trivially copyable.
   static_assert(std::is_trivially_copyable_v<UntypedHandle> && sizeof(UntypedHandle) == 8 && alignof(UntypedHandle) == 4);
+  static_assert(std::is_trivially_copyable_v<Handle<struct IncompleteAsset>> && sizeof(Handle<struct IncompleteAsset>) == 8 && alignof(Handle<struct IncompleteAsset>) == 4);
 }

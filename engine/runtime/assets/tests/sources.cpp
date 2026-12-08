@@ -114,11 +114,18 @@ TEST_CASE("the memory source forgets a removed path") {
 
 #if !defined(__EMSCRIPTEN__)
 namespace {
+  // Two runs of the suite at once, such as the asan and tsan presets, must not share a directory.
+  std::filesystem::path uniquePath() {
+    static uint32_t counter = 0;
+    const auto ticks = std::chrono::steady_clock::now().time_since_epoch().count();
+    return std::filesystem::temp_directory_path() / ("oly_assets_file_source_test_" + std::to_string(ticks) + "_" + std::to_string(counter++));
+  }
+
   struct TemporaryRoot {
     std::filesystem::path path;
 
     TemporaryRoot()
-      : path(std::filesystem::temp_directory_path() / "oly_assets_file_source_test") {
+      : path(uniquePath()) {
       std::filesystem::remove_all(path);
       std::filesystem::create_directories(path);
     }

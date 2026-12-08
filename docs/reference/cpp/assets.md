@@ -2,7 +2,7 @@
 
 [Reference](../../README.md#reference) · Glossary: [Assets](../glossary.md#assets)
 
-Headers: `oly/assets/handle.hpp` for `UntypedHandle`, `Handle<T>` and `typed`, `oly/assets/source.hpp` for `AssetSource` and `LoadState`, `oly/assets/memory_source.hpp` for `MemorySource` and, on a desktop build, `oly/assets/file_source.hpp` for `FileSource`. The module knows paths, bytes and types only.
+Headers: `oly/assets/handle.hpp` for `UntypedHandle`, `Handle<T>` and `typed`, `oly/assets/source.hpp` for `AssetSource` and `LoadState`, `oly/assets/memory_source.hpp` for `MemorySource` and, on a desktop build, `oly/assets/file_source.hpp` for `FileSource`; `oly/assets/server.hpp` for `AssetServer`, `AssetServerConfig`, `AssetEvent` and `AssetEventKind`, `oly/assets/store.hpp` for `Assets<T>`, `oly/assets/loader.hpp` for `Loader<T>` and `LoadContext`, `oly/assets/lease.hpp` for `LeaseChange`. The module knows paths, bytes and types only. Why handles are plain values and leases explicit: [Assets](../../explanation/assets.md).
 
 ## Handles
 
@@ -33,7 +33,7 @@ A handle names an asset by a slot and a generation. A generation is never 0, so 
 enum class LoadState : uint8_t { NotLoaded, Loading, Loaded, Failed };
 ```
 
-The state of one asset.
+The state of one asset. `NotLoaded` is also the state of a null or stale handle; `Loading` lasts from the `load` to the apply point that takes its result; `Failed` keeps the error until the asset is freed.
 
 ## Sources
 
@@ -73,3 +73,136 @@ class FileSource final : public AssetSource {
 ```
 
 A source that reads the files under `root`. The stamp of a path is the last write time of its file. It is built on the desktop; a web build does not compile it.
+
+## Server
+
+### `AssetServerConfig` and `AssetServer`
+
+```cpp
+struct AssetServerConfig {
+  uint32_t loaderThreads = 1;
+  bool deterministic = false;
+  uint32_t pollMilliseconds = 250;
+};
+
+class AssetServer {
+ public:
+  AssetServer(ecs::World& world, AssetServerConfig config, std::function<AssetSource*()> resolveSource);
+  ~AssetServer();
+};
+```
+
+The server owns the loads, the leases and the loader threads of one `World`; the `World` outlives it. `resolveSource` is called once, at the first `load`, and gives the asset source every load reads through. `loaderThreads` is the number of threads that read and run the loaders; they start at the first `load`, so a server that loads nothing starts none. With 0, and on a web build, every load runs on the calling thread inside `update`. `deterministic`: see [`update`](#assetserverupdate). `pollMilliseconds` is the interval of hot reload. The destructor stops and joins the loader threads before anything else is destroyed; a load in flight is dropped.
+
+### `AssetServer::registerLoader`
+
+```cpp
+template <class T>
+void registerLoader(std::string_view extension, Loader<T> loader);
+```
+
+Makes `loader` the loader of the paths whose file part ends with `extension`, dot included (`".png"`), for the asset type `T`. `T` has a `core::Identity` (the asset type of the schema) and is default constructible. The first registration of `T` inserts `Assets<T>` into the `World`. An extension registered twice, an extension without its leading dot and a registration after the first `load` stop with `OLY_ASSERT`.
+
+### `AssetServer::load`
+
+```cpp
+template <class T>
+Handle<T> load(std::string_view path);
+```
+
+Returns the handle of `path` at once. A path already known returns its handle and starts nothing; a new path takes the lowest free slot and queues the load. Either way the call stages one owner lease (`+1`), applied at the next [`applyLeases`](#leasechange-and-assetserverapplyleases), so each `load` is matched by one `release`. A path may carry a label after `#` (`regions/r.0.0.region#12.7`): the extension of the part before `#` picks the loader. A path with no loader for its extension and `T`, a known path loaded as another type and a first `load` whose `resolveSource` returns `nullptr` stop with `OLY_ASSERT` naming the path and the type.
+
+### `AssetServer::acquire` and `AssetServer::release`
+
+```cpp
+void acquire(UntypedHandle handle);
+void release(UntypedHandle handle);
+```
+
+Stage `+1` and `-1` on the owner lease count, for code outside systems. A stale or null handle stops with `OLY_ASSERT` naming the handle as `slot:generation`.
+
+### `LeaseChange` and `AssetServer::applyLeases`
+
+```cpp
+struct LeaseChange {
+  UntypedHandle handle;
+  int32_t delta = 0;
+};
+
+void applyLeases(std::span<const LeaseChange> changes);
+```
+
+Applies the staged changes and then `changes`, every `+1` before every `-1`, so a batch that is valid in some order is valid in any order. A count below 0 after the batch stops with `OLY_ASSERT` (`applyLeases handle=<slot>:<generation> path=<path> type=<type>: release below 0`); a stale handle stops too. An asset whose count reaches 0 is freed at the next `update`, not here.
+
+### `AssetServer::update`
+
+```cpp
+void update();
+```
+
+The apply point, the only writer of `Assets<T>` outside systems. In order: it applies the staged leases, clears `events()`, takes the finished loads, and frees every asset left with no lease. A finished load enters `Assets<T>` and becomes `Loaded`, or `Failed` with its error, with an event either way; a result whose asset was freed, or that holds no lease any more, is destroyed. Freeing destroys the data, bumps the slot's generation (never 0) and frees the slot, so every handle to it becomes stale. Results are taken in the order of their `load`. In deterministic mode `update` first waits until every load requested before the call has a result, so the same calls give the same states at every apply point, whatever the threads' speed; otherwise it takes what has finished.
+
+### Queries
+
+```cpp
+LoadState state(UntypedHandle handle) const;
+LoadState stateWithDependencies(UntypedHandle handle) const;
+std::string_view path(UntypedHandle handle) const;
+std::string_view error(UntypedHandle handle) const;
+uint32_t leaseCount(UntypedHandle handle) const;
+uint32_t liveAssetCount() const noexcept;
+uint64_t loadsInFlight() const noexcept;
+std::span<const AssetEvent> events() const noexcept;
+```
+
+A stale or null handle reads `NotLoaded`, an empty path and error, and 0 leases. `stateWithDependencies` is `Failed` if the asset or a dependency, taken recursively, failed, then `Loading` if one is loading, else `Loaded`; a cycle reads as its members' own states. `leaseCount` counts owner and dependency leases. `liveAssetCount` counts the slots in use, loaded or not. `loadsInFlight` counts the loads requested whose result no apply point has taken yet, dropped ones included. `events()` holds the events of the last apply point until the next.
+
+### `AssetEvent` and `AssetEventKind`
+
+```cpp
+enum class AssetEventKind : uint8_t { Loaded, Failed, Modified, DependencyModified };
+
+struct AssetEvent {
+  UntypedHandle handle;
+  AssetEventKind kind = AssetEventKind::Loaded;
+};
+```
+
+`Loaded` and `Failed` report a load that finished at the apply point. `Modified` and `DependencyModified` are for hot reload.
+
+## Stores and loaders
+
+### `Assets<T>`
+
+```cpp
+template <class T>
+class Assets {
+ public:
+  const T* get(Handle<T> handle) const noexcept;
+  T* get(Handle<T> handle) noexcept;
+};
+```
+
+The loaded assets of type `T`, a `World` resource that `registerLoader` inserts; a system reads it as `Res<const Assets<T>>`. `get` returns `nullptr` unless the asset is `Loaded` and the handle's generation is the slot's, so a stale handle never reads the asset that reuses its slot. A pointer is valid until the next apply point. `Assets<T>` has no stable id: it is not hashed or saved.
+
+### `Loader<T>` and `LoadContext`
+
+```cpp
+template <class T>
+using Loader = bool (*)(LoadContext& context, T& asset);
+
+class LoadContext {
+ public:
+  LoadContext(AssetSource& source, std::string_view path);
+  std::string_view path() const noexcept;
+  std::string_view label() const noexcept;
+  const std::string& error() const noexcept;
+  bool read(uint64_t offset, uint64_t size, std::vector<std::byte>& bytes);
+  bool readAll(std::vector<std::byte>& bytes);
+  template <class D>
+  uint32_t dependOn(std::string_view path);
+  void fail(std::string message);
+};
+```
+
+A loader fills a default-constructed `T` and returns `true`, or returns `false` to fail. It runs on a loader thread, so it touches only `context` and `asset`. `path()` is the whole path, `label()` the part after `#` (empty without one). `read` and `readAll` read the file part through the source; a failed read sets `error()` to the source's message, which becomes the load's error when the loader returns `false`. `fail(message)` sets the error instead. A loader that returns `false` with no error fails with a message that says so. `dependOn` is not supported yet and stops with `OLY_ASSERT`. A test can build a `LoadContext` over a `MemorySource` to run a loader alone.

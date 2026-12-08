@@ -210,11 +210,11 @@ windows-test: ## the tests of a windows* preset, under Wine
 
   PRESET=$preset spur test "$@"
 
-## Run ctest on the debug-tsan preset (ThreadSanitizer): the core, ecs and app suites unless ctest arguments are given.
+## Run ctest on the debug-tsan preset (ThreadSanitizer): the core, ecs, app and assets suites unless ctest arguments are given.
 ##
 ##   ./spur tsan-test -R '^core\.'
 tsan-test: ## the tests of the debug-tsan preset, under ThreadSanitizer
-  [ "$#" -gt 0 ] || set -- -R '^(core|ecs|app)\.'
+  [ "$#" -gt 0 ] || set -- -R '^(core|ecs|app|assets)\.'
 
   # Only this task loosens the sandbox: the override adds the seccomp change to whatever COMPOSE_FILE already names.
   if [ -z "${OLY_TOOLCHAIN:-}" ]; then
