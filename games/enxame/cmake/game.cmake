@@ -54,13 +54,13 @@ else()
   target_include_directories(enxame PRIVATE native native/workloads desktop)
   target_link_libraries(enxame PRIVATE enxame_core)
 
-  # S7 and the game read these files from <executable folder>/assets. The stamp makes the writer run only when it changes.
+  # S7 and the game read these files from <executable folder>/assets. The stamp depends on the binary, which holds the writer and everything the terrain draws from (random.hpp, S1's obstacle rate).
   set(enxameAssetDirectory $<TARGET_FILE_DIR:enxame>/assets)
   add_custom_command(
     OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/assets.stamp
     COMMAND enxame --write-assets ${enxameAssetDirectory}
     COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/assets.stamp
-    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/native/asset_writer.cpp ${CMAKE_CURRENT_SOURCE_DIR}/core/chunk_format.cpp ${CMAKE_CURRENT_SOURCE_DIR}/core/chunk_format.hpp ${CMAKE_CURRENT_SOURCE_DIR}/native/workloads/s7_streaming.hpp
+    DEPENDS enxame
     COMMENT "Writing the asset files of the Enxame")
   add_custom_target(enxame_assets ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/assets.stamp)
   add_dependencies(enxame_assets enxame)
