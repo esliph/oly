@@ -190,7 +190,8 @@ namespace oly::assets {
     void stage(UntypedHandle handle, int32_t delta, const char* operation);
     void applyLeaseChange(const LeaseChange& change);
     void queueReloads(const std::vector<detail::FileStamp>& changedFiles);
-    void watchFile(Slot& slot, std::optional<uint64_t> stamp);
+    void queueReload(uint32_t slotIndex);
+    void watchFile(uint32_t slotIndex, std::optional<uint64_t> stamp);
     void unwatchFile(Slot& slot);
     // Drops the slot's dependency leases and empties its list; a dependency left with no lease is freed at the end of
     // the apply point unless something leases it again before.

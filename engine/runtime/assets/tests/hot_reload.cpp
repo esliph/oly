@@ -44,8 +44,9 @@ namespace {
   using hot_reload_test::Chain;
   using hot_reload_test::Text;
 
-  // Holds a ".gate" loader on its loader thread while closed, so a reload stays in flight.
+  // Holds a ".gate" loader on its loader thread, after it read its bytes, while closed, so a load stays in flight.
   std::atomic<bool> gateOpen = true;
+  std::atomic<bool> gateReached = false;
 
   std::vector<std::byte> bytesOf(std::string_view text) {
     std::vector<std::byte> bytes;
@@ -78,10 +79,12 @@ namespace {
   }
 
   bool loadGatedText(oly::assets::LoadContext& context, Text& asset) {
+    const bool read = readText(context, asset.value);
+    gateReached = true;
     while (!gateOpen.load()) {
       std::this_thread::yield();
     }
-    return readText(context, asset.value);
+    return read;
   }
 
   bool loadChain(oly::assets::LoadContext& context, Chain& asset) {
@@ -304,6 +307,29 @@ TEST_CASE("a change of the file part reloads every label of that file") {
   CHECK(fixture.get(second)->value == "omega");
   CHECK(fixture.sawEvent(first.untyped, oly::assets::AssetEventKind::Modified));
   CHECK(fixture.sawEvent(second.untyped, oly::assets::AssetEventKind::Modified));
+}
+
+TEST_CASE("a label whose load read the file before a change that reloaded the other labels reloads too") {
+  ServerFixture fixture({.loaderThreads = 1, .deterministic = false, .pollMilliseconds = 0});
+  fixture.write("a.gate", "alpha");
+  const oly::assets::Handle<Text> first = fixture.loadReady("a.gate#1");
+  gateOpen = false;
+  gateReached = false;
+  const oly::assets::Handle<Text> second = fixture.server.load<Text>("a.gate#2");
+  fixture.step();
+  while (!gateReached.load()) {
+    std::this_thread::yield();
+  }
+
+  fixture.write("a.gate", "omega");
+  fixture.server.pollNow();
+  fixture.step();
+  gateOpen = true;
+  fixture.stepUntilIdle();
+
+  CHECK(fixture.get(first)->value == "omega");
+  CHECK(fixture.get(second)->value == "omega");
+  CHECK(fixture.server.state(second.untyped) == oly::assets::LoadState::Loaded);
 }
 
 TEST_CASE("a freed asset is no longer polled") {

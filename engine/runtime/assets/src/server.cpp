@@ -246,7 +246,7 @@ namespace oly::assets {
           sendDependencyModified(result.handle);
         } else {
           slot.state = LoadState::Loaded;
-          watchFile(slot, result.stamp);
+          watchFile(result.handle.slot, result.stamp);
           events_.push_back(AssetEvent{result.handle, AssetEventKind::Loaded});
         }
         if (!result.dependencies.empty()) {
@@ -322,16 +322,25 @@ namespace oly::assets {
       if (std::find(reloadedFiles.begin(), reloadedFiles.end(), filePartOf(slot.path)) == reloadedFiles.end()) {
         continue;
       }
-      const LoaderEntry* loader = findLoader(slot.path, types_[slot.typeIndex].name);
-      loaderThreads_->submit(detail::LoadRequest{requestedLoads_++, UntypedHandle{slotIndex, slot.generation}, slot.path, loader->job, true});
+      queueReload(slotIndex);
     }
   }
 
-  void AssetServer::watchFile(Slot& slot, std::optional<uint64_t> stamp) {
+  void AssetServer::queueReload(uint32_t slotIndex) {
+    const Slot& slot = slots_[slotIndex];
+    const LoaderEntry* loader = findLoader(slot.path, types_[slot.typeIndex].name);
+    loaderThreads_->submit(detail::LoadRequest{requestedLoads_++, UntypedHandle{slotIndex, slot.generation}, slot.path, loader->job, true});
+  }
+
+  void AssetServer::watchFile(uint32_t slotIndex, std::optional<uint64_t> stamp) {
+    Slot& slot = slots_[slotIndex];
     const auto [watched, inserted] = watchedFiles_.try_emplace(std::string(filePartOf(slot.path)));
-    // Another label of the file keeps the stamp it was loaded at: a newer one here only costs one extra reload.
     if (inserted) {
       watched->second.stamp = stamp;
+    } else if (watched->second.stamp != stamp) {
+      // This label read another version than its file's other labels: a poll may already have reloaded them before
+      // this one was watched, so no later poll would. When this one is the newer, the reload costs one extra load.
+      queueReload(slotIndex);
     }
     ++watched->second.slotCount;
     slot.watched = true;
