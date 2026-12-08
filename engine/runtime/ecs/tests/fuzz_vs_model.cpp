@@ -21,6 +21,7 @@ TEST_CASE("fuzz: World == reference model") {
     Model model;
     std::vector<oly::ecs::Entity> live, dead;
     uint64_t counter = 0;
+    uint64_t collections = 0;
 
     auto pickIndex = [&] { return size_t(generator() % live.size()); };
     auto pickComponentId = [&] { return fuzz::universe()[generator() % 5]; };
@@ -121,6 +122,15 @@ TEST_CASE("fuzz: World == reference model") {
 
         if (world.isAlive(old) || world.tryGet<A>(old) != nullptr) {
           FAIL("stale handle alive: e=" << old.index);
+        }
+      }
+
+      if (generator() % 50 == 0) {
+        world.collectArchetypes(1 + uint32_t(generator() % 3));
+        ++collections;
+
+        if (collections % 10 == 0) {
+          CHECK_INVARIANTS(world);
         }
       }
 

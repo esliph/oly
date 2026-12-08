@@ -26,7 +26,7 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | implied component: added with the component that implies it, removed with its last implier | `World::imply<T, Implied>()` | — | — |
 | by id: the variant of a call that names a component by `ComponentId` instead of by type | the `ById` suffix: `addById`, `removeById`, `hasById`, `getById`, `tryGetById` | every call | — |
 | change tick: the 64-bit tick a row keeps per data component, set when the row enters a table or a mutable access marks it; `Changed<T>` compares it with the tick of a system's last run | `World::changeTick`, `changeTickOf<T>`, `Tick`, `ChangeTicks` | — | — |
-| `WorldImage`: the `World`'s storage as views (allocator, archetypes in creation order, entities and column blocks) | `World::image()`, `World::restore(image)` | — | — |
+| `WorldImage`: the `World`'s storage as views (allocator, archetypes in ascending id, entities and column blocks) | `World::image()`, `World::restore(image)` | — | — |
 
 ## Queries
 

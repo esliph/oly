@@ -191,7 +191,18 @@ namespace oly::inspector_imgui::detail {
   }
 
   void Frontend::rebuild() {
+    const std::optional<uint32_t> selectedId = archetypeSelected() ? std::optional<uint32_t>(listing_.archetypes[static_cast<size_t>(selectedArchetype_)].id) : std::nullopt;
     listing_ = inspector_.list();
+    selectedArchetype_ = -1;
+
+    if (selectedId) {
+      for (size_t index = 0; index < listing_.archetypes.size(); ++index) {
+        if (listing_.archetypes[index].id == *selectedId) {
+          selectedArchetype_ = static_cast<int>(index);
+        }
+      }
+    }
+
     resourceRows_ = inspector_.resourceRows();
 
     page_.clear();

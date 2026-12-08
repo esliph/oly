@@ -213,7 +213,24 @@ namespace oly::app {
     }
 
     writer.u64(image.collections);
-    writer.u32(image.archetypeSlots);
+
+    std::vector<uint32_t> freeArchetypeIds;
+    size_t nextLive = 0;
+
+    for (uint32_t slot = 0; slot < image.archetypeSlots; ++slot) {
+      if (nextLive < image.archetypes.size() && image.archetypes[nextLive].id == slot) {
+        ++nextLive;
+      } else {
+        freeArchetypeIds.push_back(slot);
+      }
+    }
+
+    writer.u32(static_cast<uint32_t>(freeArchetypeIds.size()));
+
+    for (const uint32_t freeId : freeArchetypeIds) {
+      writer.u32(freeId);
+    }
+
     writer.u32(static_cast<uint32_t>(image.archetypes.size()));
 
     for (const ecs::ArchetypeImage& archetype : image.archetypes) {

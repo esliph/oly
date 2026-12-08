@@ -45,12 +45,12 @@ namespace {
 
   // A format version 1 save of `tagCount` distinct tags, each alone in its own archetype after the empty one: the shape that
   // makes a linear lookup by stable id quadratic. When `repeatLast` is set the last tag is written twice.
-  std::vector<std::byte> manyTagsSave(uint32_t tagCount, bool repeatLast) {
+  std::vector<std::byte> manyTagsSave(uint32_t tagCount, bool repeatLast, uint32_t version = 1, uint32_t freeIdCount = 0, uint32_t freeIdsWritten = 0, uint32_t firstFreeId = 4) {
     using oly::app::detail::ByteWriter;
 
     ByteWriter writer;
     writer.raw(oly::app::detail::SaveMagic, sizeof oly::app::detail::SaveMagic);
-    writer.u32(1);
+    writer.u32(version);
     writer.u32(tagCount + (repeatLast ? 1 : 0));
 
     for (uint32_t index = 0; index < tagCount + (repeatLast ? 1 : 0); ++index) {
@@ -71,11 +71,32 @@ namespace {
     writer.raw(clock.data(), clock.size());
     writer.u32(0);
     writer.u32(0);
+
+    if (version >= 2) {
+      writer.u64(0);
+      writer.u32(freeIdCount);
+
+      for (uint32_t index = 0; index < freeIdsWritten; ++index) {
+        writer.u32(firstFreeId + index);
+      }
+    }
+
     writer.u32(tagCount + 1);
+
+    if (version >= 2) {
+      writer.u32(0);
+      writer.u64(0);
+    }
+
     writer.u32(0);
     writer.u32(0);
 
     for (uint32_t index = 0; index < tagCount; ++index) {
+      if (version >= 2) {
+        writer.u32(index + 1);
+        writer.u64(0);
+      }
+
       writer.u32(1);
       writer.u64(index + 1);
       writer.u32(0);
@@ -201,6 +222,21 @@ TEST_CASE("a version 1 save still restores, with ids in listed order") {
   }
 
   checkWorld(rig.world);
+}
+
+TEST_CASE("a version 2 save with free archetype ids restores them as free") {
+  Rig rig;
+
+  REQUIRE_MESSAGE(rig.engine.restore(manyTagsSave(3, false, 2, 2, 2)).loaded(), "free ids 4 and 5; the unknown tags merge, so the ids fall back to listed order");
+  checkWorld(rig.world);
+}
+
+TEST_CASE("a version 2 save whose free count the file cannot hold refuses without allocating") {
+  checkRefused(manyTagsSave(3, false, 2, 0xFFFFFFFFu, 0), "truncated");
+}
+
+TEST_CASE("a version 2 save that lists a live archetype id as free refuses the load") {
+  checkRefused(manyTagsSave(3, false, 2, 1, 1, 1), "free archetype ids");
 }
 
 TEST_CASE("a changed type is copied field by field by name") {

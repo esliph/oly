@@ -12,7 +12,7 @@ A save is bytes in a self-describing format, version 2. It holds:
 |---|---|
 | types | the descriptor of every type the save names, from the reflection table, with the structs and enums its fields name |
 | entities | the generation of every entity slot and the free slots in the order the next `spawn` takes them |
-| archetypes | every live archetype in ascending id, with its id, its entities in row order and one block of values per data component; the number of archetype slots (the ids no archetype holds are free), the collection count, and for an empty archetype the collection count when it became empty |
+| archetypes | every live archetype in ascending id, with its id, its entities in row order and one block of values per data component; the free archetype ids, listed one by one so the file size bounds them, the collection count, and for an empty archetype the collection count when it became empty |
 | resources | every resource in the `World` that the schema declares (a `resource` of a `.oly`) |
 | clock | the steps run, the accumulator and the pause request (`app::Clock`) |
 | machines | each active machine with its state, by qualified name |

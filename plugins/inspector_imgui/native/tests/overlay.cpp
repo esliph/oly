@@ -491,6 +491,39 @@ TEST_CASE("a page past the rows left after entities die starts again at the firs
   CHECK(text.lastFrame.find("rows 0..40 of 40") != std::string::npos);
 }
 
+TEST_CASE("a selected archetype stays selected when another one is removed and the list shifts") {
+  Session session;
+  PanelText text;
+  session.recordText(text);
+  const oly::ecs::Entity before = session.world.spawn(tests::Gauges{});
+
+  for (int index = 0; index < 120; ++index) {
+    session.world.spawn(tests::Marker{index});
+  }
+
+  session.frames(3);
+  const oly::inspector::Listing listing = session.engine().plugin<oly::inspector::Plugin>().list();
+
+  int markerArchetype = 0;
+  while (listing.archetypes[static_cast<size_t>(markerArchetype)].rowCount != 120) {
+    ++markerArchetype;
+  }
+
+  const std::string markerLabel = std::string(listing.archetypes[static_cast<size_t>(markerArchetype)].components.front()) + "  (120)";
+  const ImGuiID window = panelWindowId();
+  activate(scopedId(scopedId(scopedId(window, "Archetypes"), markerArchetype), markerLabel));
+  session.frames(2);
+  CHECK(text.lastFrame.find("of 120") != std::string::npos);
+
+  session.world.destroy(before);
+  session.world.collectArchetypes(1);
+  session.world.collectArchetypes(1);
+  activate(scopedId(window, "Refresh"));
+  session.frames(2);
+
+  CHECK(text.lastFrame.find("of 120") != std::string::npos);
+}
+
 TEST_CASE("a key press reaches the game unless a field of the panel has the keyboard") {
   Session session;
   session.frames(3);

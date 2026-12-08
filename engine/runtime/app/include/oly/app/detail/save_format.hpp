@@ -13,15 +13,15 @@
 //               stable id, string machine name and string state name (for the load report), in declaration order; only the
 //               machines that are active.
 //   resources   u32 count; per resource: u64 stable id, u32 byte count, the bytes (padding zeroed), in insertion order.
-//   archetypes  u64 collections (the calls to World::collectArchetypes), u32 slot count (the ids below it that no archetype
-//               holds are free), u32 count, in ascending id; per archetype: u32 id, u64 empty since (the collection count when
+//   archetypes  u64 collections (the calls to World::collectArchetypes), u32 free count and u32 per free archetype id (ascending;
+//               the slot count is the free count plus the archetype count, so every count is bounded by the file), u32 count, in ascending id; per archetype: u32 id, u64 empty since (the collection count when
 //               its table last became empty; read only when it has no rows), u32 component count, u64 stable id per component
 //               (in the saving build's ComponentId order, tags included), u32 row count, per row u32 index and u32 generation,
 //               then one block of row count * size bytes per data component, in row order, padding zeroed.
 //
 // Version 1 has the archetypes section as u32 count and, per archetype, only what follows "empty since" above, in creation order.
 // A new format version is a new number: a build reads versions 1 and 2 and writes 2. A version 1 save restores with ids in listed
-// order, slot count equal to the archetype count, collections 0 and every empty since 0.
+// order, no free ids, collections 0 and every empty since 0.
 
 #include <array>
 #include <bit>
@@ -211,6 +211,7 @@ namespace oly::app::detail {
     std::vector<SavedArchetype> archetypes_;
     uint64_t collections_ = 0;
     uint32_t archetypeSlots_ = 0;
+    std::vector<uint32_t> freeArchetypeIds_;
 
    public:
     explicit SaveReader(std::span<const std::byte> bytes);

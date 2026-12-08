@@ -18,7 +18,7 @@ The price is paid elsewhere: an entity whose set of components changes has to mo
 
 A query names the components it reads and writes, and filters such as `With<Enemy>` and `Without<Parent>`. The `World` caches each query by that description. When the query is first built, it scans only the archetypes that hold its rarest component, through an index from component to archetype. After that, a new archetype is offered to every existing query once, when it is created. So a query never searches: it keeps the list of tables it matches, and iterating it walks that list.
 
-Archetypes are never removed. An archetype left empty stays, so every pointer to it stays valid and no cached query has to be invalidated. The accepted cost is memory: a game that creates many short-lived combinations keeps every one of them. Removing archetypes is planned for phase 4 of the [roadmap](../superpowers/specs/2026-11-24-aaa-roadmap-design.md).
+An archetype whose table stays empty for K fixed steps is removed (K is `EngineConfig::archetypeIdleCollections`, 60 by default, 0 never removes). The removal clears the archetype from every cached query and edge, and its id is reused by the next archetype created. So memory stays bounded for a game that keeps creating new combinations, and the cost is that an `Archetype*` or a `RowBlock` is valid only until the next collection. A query still visits its tables in ascending archetype id.
 
 A system takes its queries as parameters, and the engine resolves each parameter once, when registration closes. A system therefore pays no lookup per step to find its query; it starts iterating the cached list.
 

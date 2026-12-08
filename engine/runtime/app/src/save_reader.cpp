@@ -318,14 +318,22 @@ namespace oly::app::detail {
   void SaveReader::readArchetypes(ByteReader& reader, uint32_t version) {
     if (version >= 2) {
       collections_ = reader.u64();
-      archetypeSlots_ = reader.u32();
+      const uint32_t freeCount = reader.u32();
+
+      if (reader.failed() || !reader.fits(freeCount, sizeof(uint32_t))) {
+        refuse("the save is truncated: it ends inside the free archetype ids");
+        return;
+      }
+
+      freeArchetypeIds_.reserve(freeCount);
+
+      for (uint32_t index = 0; index < freeCount; ++index) {
+        freeArchetypeIds_.push_back(reader.u32());
+      }
     }
 
     const uint32_t count = reader.u32();
-
-    if (version < 2) {
-      archetypeSlots_ = count;
-    }
+    archetypeSlots_ = count + static_cast<uint32_t>(freeArchetypeIds_.size());
 
     if (reader.failed() || !reader.fits(count, 2 * sizeof(uint32_t))) {
       refuse("the save is truncated: it ends inside the archetypes");
@@ -411,6 +419,17 @@ namespace oly::app::detail {
     if (archetypes_.front().id != 0) {
       refuse("the first archetype of the save has id " + std::to_string(archetypes_.front().id) + ", not 0");
       return;
+    }
+
+    for (size_t index = 0; index < freeArchetypeIds_.size(); ++index) {
+      const uint32_t freeId = freeArchetypeIds_[index];
+      const bool ascending = index == 0 || freeId > freeArchetypeIds_[index - 1];
+      const bool held = std::any_of(archetypes_.begin(), archetypes_.end(), [freeId](const SavedArchetype& archetype) { return archetype.id == freeId; });
+
+      if (!ascending || freeId >= archetypeSlots_ || held) {
+        refuse("the free archetype ids of the save are not ascending, below its slot count and apart from the archetype ids");
+        return;
+      }
     }
 
     std::set<std::vector<core::StableId>> signatures;
