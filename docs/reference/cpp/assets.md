@@ -2,7 +2,7 @@
 
 [Reference](../../README.md#reference) · Glossary: [Assets](../glossary.md#assets)
 
-Headers: `oly/assets/handle.hpp` for `UntypedHandle`, `Handle<T>` and `typed`, `oly/assets/source.hpp` for `AssetSource` and `LoadState`, `oly/assets/memory_source.hpp` for `MemorySource` and, on a desktop build, `oly/assets/file_source.hpp` for `FileSource`; `oly/assets/server.hpp` for `AssetServer`, `AssetServerConfig`, `AssetEvent` and `AssetEventKind`, `oly/assets/store.hpp` for `Assets<T>`, `oly/assets/loader.hpp` for `Loader<T>` and `LoadContext`, `oly/assets/lease.hpp` for `LeaseChange`. The module knows paths, bytes, types and dependencies only. Why handles are plain values and leases explicit: [Assets](../../explanation/assets.md).
+Headers: `oly/assets/handle.hpp` for `UntypedHandle`, `Handle<T>` and `typed`, `oly/assets/source.hpp` for `AssetSource` and `LoadState`, `oly/assets/memory_source.hpp` for `MemorySource` and, on a desktop build, `oly/assets/file_source.hpp` for `FileSource`; `oly/assets/server.hpp` for `AssetServer`, `AssetServerConfig`, `AssetEvent`, `AssetEventKind` and `LiveAsset`, `oly/assets/store.hpp` for `Assets<T>`, `oly/assets/loader.hpp` for `Loader<T>` and `LoadContext`, `oly/assets/lease.hpp` for `LeaseChange`. The module knows paths, bytes, types and dependencies only. Why handles are plain values and leases explicit: [Assets](../../explanation/assets.md).
 
 ## Handles
 
@@ -143,6 +143,32 @@ void update();
 ```
 
 The apply point, the only writer of `Assets<T>` outside systems. In order: it applies the staged leases, clears `events()`, queues the [reloads](#hot-reload) of the files a poll found changed, takes the finished loads and reloads, and frees every asset left with no lease. A finished load enters `Assets<T>` and becomes `Loaded`, or `Failed` with its error, with an event either way; a result whose asset was freed, or that holds no lease any more, is destroyed. Freeing destroys the data, bumps the slot's generation (never 0) and frees the slot, so every handle to it becomes stale. Results are taken in the order of their `load`. In deterministic mode `update` first waits until every load requested before the call has a result, and every reload it has just queued, so the same calls give the same states at every apply point, whatever the threads' speed; otherwise it takes what has finished.
+
+### `AssetServer::waitForLoads`
+
+```cpp
+void waitForLoads();
+```
+
+Runs apply points that wait for every load requested, as deterministic mode does, until `loadsInFlight()` is 0: the dependencies an apply point starts are waited for too. `Engine::restore` calls it after the loads of a save; a tool or a test calls it to have every load taken now.
+
+### `LiveAsset`, `AssetServer::liveAssets` and `AssetServer::restoreAsset`
+
+```cpp
+struct LiveAsset {
+  UntypedHandle handle;
+  core::StableId type = core::NoStableId;
+  std::string_view path;
+  uint32_t ownerLeases = 0;
+};
+
+std::vector<LiveAsset> liveAssets() const;
+UntypedHandle restoreAsset(core::StableId type, std::string_view path, uint32_t ownerLeases);
+```
+
+What `Engine::save` and `Engine::restore` use to keep the assets in a save ([Save and restore](../../how-to/save-and-restore.md#6-keep-asset-handles-in-saved-data)). `liveAssets` lists the slots in use in slot order, with the stable id of their asset type and their owner leases, the staged changes counted; the leases that parents hold are not listed, since a parent's load takes them again. An asset that no lease holds any more is left out. `path` is valid until the next apply point.
+
+`restoreAsset` loads `path` as the asset type whose stable id is `type`, like a `load` (a known path keeps its handle), and adds `ownerLeases` to its owner count at once rather than at the next apply point. An asset restored with no owner lease is freed at the end of the next apply point unless a parent's load names it before, which is how a dependency comes back shared. It returns the null handle, with no `OLY_ASSERT`, when no loader of this build matches the type and the extension, or when the path is known as another type. A first load with no asset source stops with `OLY_ASSERT`, as `load` does.
 
 ### Queries
 

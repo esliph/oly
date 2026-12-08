@@ -43,20 +43,44 @@ namespace oly::app {
         types_.push_back(&descriptor);
 
         for (const core::FieldDescriptor& field : descriptor.fields) {
-          // Format 2 holds bytes, and a handle's bytes name a slot of this process only.
-          OLY_ASSERT(field.type != core::FieldType::Handle, "save: field=%.*s of type=%.*s is an asset handle, which save format 2 cannot hold", static_cast<int>(field.name.size()), field.name.data(), static_cast<int>(descriptor.qualifiedName.size()), descriptor.qualifiedName.data());
-
-          // With asserts off, the save still leaves the asset out of its type table: the reader refuses the field instead.
-          if (field.typeId != core::NoStableId && field.type != core::FieldType::Handle) {
+          if (field.typeId != core::NoStableId) {
             add(descriptor.qualifiedName, field.typeId);
           }
         }
       }
     };
 
+    // What a handle field is written as: its asset's index in the assets section plus 1, or 0 for a null or stale handle.
+    class HandleIndex {
+     private:
+      std::vector<assets::UntypedHandle> handleOfSlot_;
+      std::vector<uint32_t> entryOfSlot_;
+
+     public:
+      explicit HandleIndex(const std::vector<assets::LiveAsset>& liveAssets) {
+        for (uint32_t index = 0; index < liveAssets.size(); ++index) {
+          const assets::UntypedHandle handle = liveAssets[index].handle;
+
+          if (handle.slot >= handleOfSlot_.size()) {
+            handleOfSlot_.resize(handle.slot + 1);
+            entryOfSlot_.resize(handle.slot + 1, 0);
+          }
+
+          handleOfSlot_[handle.slot] = handle;
+          entryOfSlot_[handle.slot] = index + 1;
+        }
+      }
+
+      assets::UntypedHandle saved(assets::UntypedHandle handle) const noexcept {
+        const bool live = !handle.isNull() && handle.slot < handleOfSlot_.size() && handleOfSlot_[handle.slot] == handle;
+
+        return live ? assets::UntypedHandle{entryOfSlot_[handle.slot], 0} : assets::UntypedHandle{};
+      }
+    };
+
     // Copies the fields of one value and leaves the padding of the destination as it is, so that a destination of zeros keeps
     // zeros there: the bytes of a save do not depend on what the padding of the memory held.
-    void copyFields(const core::TypeDescriptor& type, std::span<const core::TypeDescriptor> table, const std::byte* source, std::byte* destination) {
+    void copyFields(const core::TypeDescriptor& type, std::span<const core::TypeDescriptor> table, const HandleIndex& handles, const std::byte* source, std::byte* destination) {
       for (const core::FieldDescriptor& field : type.fields) {
         const uint32_t elements = field.arrayLength == 0 ? 1 : field.arrayLength;
 
@@ -68,10 +92,22 @@ namespace oly::app {
             const size_t offset = field.offset + static_cast<size_t>(element) * nested->size;
 
             if (field.type == core::FieldType::Struct) {
-              copyFields(*nested, table, source + offset, destination + offset);
+              copyFields(*nested, table, handles, source + offset, destination + offset);
             } else {
               std::memcpy(destination + offset, source + offset, nested->size);
             }
+          }
+
+          continue;
+        }
+
+        if (field.type == core::FieldType::Handle) {
+          for (uint32_t element = 0; element < elements; ++element) {
+            const size_t offset = field.offset + static_cast<size_t>(element) * sizeof(assets::UntypedHandle);
+            assets::UntypedHandle handle;
+            std::memcpy(&handle, source + offset, sizeof handle);
+            const assets::UntypedHandle saved = handles.saved(handle);
+            std::memcpy(destination + offset, &saved, sizeof saved);
           }
 
           continue;
@@ -81,13 +117,13 @@ namespace oly::app {
       }
     }
 
-    // One block of `rows` values, in row order, padding zeroed.
-    void writeBlock(detail::ByteWriter& writer, const core::TypeDescriptor& type, std::span<const core::TypeDescriptor> table, const std::byte* source, size_t rows) {
+    // One block of `rows` values, in row order, padding zeroed and handles written as indexes.
+    void writeBlock(detail::ByteWriter& writer, const core::TypeDescriptor& type, std::span<const core::TypeDescriptor> table, const HandleIndex& handles, const std::byte* source, size_t rows) {
       if (rows == 0) {
         return;
       }
 
-      if (!type.hasPadding) {
+      if (!type.hasPadding && !detail::holdsHandle(type, table)) {
         writer.raw(source, rows * type.size);
         return;
       }
@@ -95,7 +131,7 @@ namespace oly::app {
       std::vector<std::byte> block(rows * type.size, std::byte{0});
 
       for (size_t row = 0; row < rows; ++row) {
-        copyFields(type, table, source + row * type.size, block.data() + row * type.size);
+        copyFields(type, table, handles, source + row * type.size, block.data() + row * type.size);
       }
 
       writer.raw(block.data(), block.size());
@@ -207,13 +243,23 @@ namespace oly::app {
       writer.string(current);
     }
 
+    const std::vector<assets::LiveAsset> liveAssets = assets_->liveAssets();
+    const HandleIndex handles(liveAssets);
+    writer.u32(static_cast<uint32_t>(liveAssets.size()));
+
+    for (const assets::LiveAsset& asset : liveAssets) {
+      writer.u64(asset.type);
+      writer.string(asset.path);
+      writer.u32(asset.ownerLeases);
+    }
+
     writer.u32(static_cast<uint32_t>(savedResources.size()));
 
     for (const ecs::ResourceId resource : savedResources) {
       const ecs::ResourceInfo& info = ecs::resourceInfo(resource);
       writer.u64(info.stableId);
       writer.u32(info.size);
-      writeBlock(writer, collector.descriptorOf(info.name, info.stableId), reflection_, static_cast<const std::byte*>(world_.tryResourceById(resource)), 1);
+      writeBlock(writer, collector.descriptorOf(info.name, info.stableId), reflection_, handles, static_cast<const std::byte*>(world_.tryResourceById(resource)), 1);
     }
 
     writer.u64(image.collections);
@@ -255,7 +301,7 @@ namespace oly::app {
 
       for (const ecs::ColumnImage& column : archetype.columns) {
         const ecs::TypeInfo& info = ecs::typeInfo(column.component);
-        writeBlock(writer, collector.descriptorOf(info.name, info.stableId), reflection_, column.data, archetype.entities.size());
+        writeBlock(writer, collector.descriptorOf(info.name, info.stableId), reflection_, handles, column.data, archetype.entities.size());
       }
     }
 

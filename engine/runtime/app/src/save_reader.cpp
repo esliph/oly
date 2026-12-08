@@ -46,7 +46,7 @@ namespace oly::app::detail {
       return;
     }
 
-    readTypeTable(reader);
+    readTypeTable(reader, version);
 
     if (ok()) {
       checkTypeGeometry();
@@ -58,6 +58,10 @@ namespace oly::app::detail {
 
     if (ok()) {
       readEngine(reader);
+    }
+
+    if (ok() && version >= 3) {
+      readAssets(reader);
     }
 
     if (ok()) {
@@ -89,7 +93,9 @@ namespace oly::app::detail {
     }
   }
 
-  void SaveReader::readTypeTable(ByteReader& reader) {
+  void SaveReader::readTypeTable(ByteReader& reader, uint32_t version) {
+    const core::DescriptorKind lastKind = version >= 3 ? core::DescriptorKind::Asset : core::DescriptorKind::Resource;
+    const core::FieldType lastFieldType = version >= 3 ? core::FieldType::Handle : core::FieldType::Enum;
     const uint32_t count = reader.u32();
 
     if (reader.failed() || !reader.fits(count, MinimumTypeBytes)) {
@@ -115,8 +121,7 @@ namespace oly::app::detail {
         return;
       }
 
-      // Nor an asset, which only a handle field names.
-      if (kind > static_cast<uint8_t>(core::DescriptorKind::Resource)) {
+      if (kind > static_cast<uint8_t>(lastKind)) {
         refuse("the type " + type.qualifiedName + " has an unknown kind " + std::to_string(kind));
         return;
       }
@@ -138,8 +143,7 @@ namespace oly::app::detail {
           return;
         }
 
-        // A format 2 save holds no handle field (save refuses one), so Handle is as unknown here as any later type.
-        if (fieldType > static_cast<uint8_t>(core::FieldType::Enum)) {
+        if (fieldType > static_cast<uint8_t>(lastFieldType)) {
           refuse("the field " + type.qualifiedName + "." + saved.name + " has an unknown type " + std::to_string(fieldType));
           return;
         }
@@ -184,7 +188,9 @@ namespace oly::app::detail {
         return;
       }
 
-      if (type.kind != core::DescriptorKind::Tag && type.kind != core::DescriptorKind::Event && type.size == 0) {
+      const bool sizeless = type.kind == core::DescriptorKind::Tag || type.kind == core::DescriptorKind::Event || type.kind == core::DescriptorKind::Asset;
+
+      if (!sizeless && type.size == 0) {
         refuse("the type " + type.qualifiedName + " has the size 0");
         return;
       }
@@ -194,16 +200,20 @@ namespace oly::app::detail {
       for (const SavedField& field : type.fields) {
         uint64_t elementSize = scalarSize(field.type);
 
-        if (field.type == core::FieldType::Struct || field.type == core::FieldType::Enum) {
+        if (field.type == core::FieldType::Struct || field.type == core::FieldType::Enum || field.type == core::FieldType::Handle) {
           const SavedType* nested = findType(field.typeId);
-          const core::DescriptorKind expected = field.type == core::FieldType::Struct ? core::DescriptorKind::Struct : core::DescriptorKind::Enum;
+          const core::DescriptorKind expected = field.type == core::FieldType::Struct ? core::DescriptorKind::Struct : field.type == core::FieldType::Enum ? core::DescriptorKind::Enum :
+                                                                                                                                                             core::DescriptorKind::Asset;
 
           if (nested == nullptr || nested->kind != expected) {
-            refuse("the field " + type.qualifiedName + "." + field.name + " names a type that the save does not describe as a " + (field.type == core::FieldType::Struct ? "struct" : "enum"));
+            refuse("the field " + type.qualifiedName + "." + field.name + " names a type that the save does not describe as a " + (field.type == core::FieldType::Struct ? "struct" : field.type == core::FieldType::Enum ? "enum" :
+                                                                                                                                                                                                                            "asset"));
             return;
           }
 
-          elementSize = nested->size;
+          if (field.type != core::FieldType::Handle) {
+            elementSize = nested->size;
+          }
         }
 
         const uint64_t end = static_cast<uint64_t>(field.offset) + elementSize * std::max<uint64_t>(1, field.arrayLength);
@@ -274,6 +284,39 @@ namespace oly::app::detail {
 
     if (reader.failed()) {
       refuse("the save is truncated: it ends inside the engine part");
+    }
+  }
+
+  void SaveReader::readAssets(ByteReader& reader) {
+    const uint32_t count = reader.u32();
+
+    if (reader.failed() || !reader.fits(count, sizeof(uint64_t) + 2 * sizeof(uint32_t))) {
+      refuse("the save is truncated: it ends inside the assets");
+      return;
+    }
+
+    std::set<std::string_view> paths;
+    assets_.reserve(count);
+
+    for (uint32_t index = 0; index < count; ++index) {
+      SavedAsset asset{};
+      asset.type = reader.u64();
+      asset.path = reader.string();
+      asset.ownerLeases = reader.u32();
+
+      if (reader.failed()) {
+        refuse("the save is truncated: it ends inside the assets");
+        return;
+      }
+
+      assets_.push_back(std::move(asset));
+    }
+
+    for (const SavedAsset& asset : assets_) {
+      if (!paths.insert(asset.path).second) {
+        refuse("the save names the asset " + asset.path + " twice");
+        return;
+      }
     }
   }
 

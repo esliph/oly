@@ -16,3 +16,4 @@ add_test(NAME fixture.saves.write
 set_tests_properties(fixture.saves.write PROPERTIES FIXTURES_SETUP saves_file)
 
 add_subdirectory(reader)
+add_subdirectory(assets)

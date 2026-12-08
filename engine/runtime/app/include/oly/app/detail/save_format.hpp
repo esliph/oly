@@ -1,6 +1,6 @@
 #pragma once
 
-// The save format, version 2. Little-endian and fixed width; a string is a u32 length and the bytes. The sections, in order:
+// The save format, version 3. Little-endian and fixed width; a string is a u32 length and the bytes. The sections, in order:
 //
 //   header      the magic "OLYS", then u32 version.
 //   types       u32 count; per type: u64 stable id, string qualified name, u8 kind, u32 size, u32 alignment, u8 padding flag,
@@ -12,6 +12,9 @@
 //   engine      the bytes of app::Clock (padding zeroed), then u32 machine count and per machine u64 machine stable id, u64 state
 //               stable id, string machine name and string state name (for the load report), in declaration order; only the
 //               machines that are active.
+//   assets      u32 count; per live asset of the asset server, in slot order: u64 asset type stable id, string path, u32 owner
+//               lease count (the leases its parents hold are taken again by their loads). A handle field holds no slot: its
+//               slot is the asset's index in this table plus 1 and its generation 0; a null or stale handle is all zeros.
 //   resources   u32 count; per resource: u64 stable id, u32 byte count, the bytes (padding zeroed), in insertion order.
 //   archetypes  u64 collections (the calls to World::collectArchetypes), u32 free count and u32 per free archetype id (ascending;
 //               the slot count is the free count plus the archetype count, so every count is bounded by the file), u32 count, in ascending id; per archetype: u32 id, u64 empty since (the collection count when
@@ -20,8 +23,9 @@
 //               then one block of row count * size bytes per data component, in row order, padding zeroed.
 //
 // Version 1 has the archetypes section as u32 count and, per archetype, only what follows "empty since" above, in creation order.
-// A new format version is a new number: a build reads versions 1 and 2 and writes 2. A version 1 save restores with ids in listed
-// order, no free ids, collections 0 and every empty since 0.
+// Version 2 has no assets section, no asset type and no handle field.
+// A new format version is a new number: a build reads versions 1, 2 and 3 and writes 3. A version 1 save restores with ids in
+// listed order, no free ids, collections 0 and every empty since 0.
 
 #include <array>
 #include <bit>
@@ -42,7 +46,7 @@ namespace oly::app::detail {
   static_assert(std::endian::native == std::endian::little, "the save format is little-endian: a big-endian host needs byte swaps");
 
   inline constexpr char SaveMagic[4] = {'O', 'L', 'Y', 'S'};
-  inline constexpr uint32_t SaveVersion = 2;
+  inline constexpr uint32_t SaveVersion = 3;
   inline constexpr uint32_t OldestReadableSaveVersion = 1;
 
   class ByteWriter {
@@ -181,6 +185,12 @@ namespace oly::app::detail {
     size_t stateOffset; // where the state's stable id sits in the save
   };
 
+  struct SavedAsset {
+    core::StableId type;
+    std::string path;
+    uint32_t ownerLeases;
+  };
+
   struct SavedResource {
     core::StableId stableId;
     std::span<const std::byte> bytes;
@@ -207,6 +217,7 @@ namespace oly::app::detail {
     std::vector<uint32_t> freeList_;
     std::array<std::byte, sizeof(Clock)> clock_{};
     std::vector<SavedMachine> machines_;
+    std::vector<SavedAsset> assets_;
     std::vector<SavedResource> resources_;
     std::vector<SavedArchetype> archetypes_;
     uint64_t collections_ = 0;
@@ -249,6 +260,10 @@ namespace oly::app::detail {
       return machines_;
     }
 
+    const std::vector<SavedAsset>& assets() const noexcept {
+      return assets_;
+    }
+
     const std::vector<SavedResource>& resources() const noexcept {
       return resources_;
     }
@@ -266,10 +281,11 @@ namespace oly::app::detail {
     }
 
    private:
-    void readTypeTable(ByteReader& reader);
+    void readTypeTable(ByteReader& reader, uint32_t version);
     void checkTypeGeometry();
     void readAllocator(ByteReader& reader);
     void readEngine(ByteReader& reader);
+    void readAssets(ByteReader& reader);
     void readResources(ByteReader& reader);
     void readArchetypes(ByteReader& reader, uint32_t version);
     void refuse(std::string reason);
@@ -277,6 +293,7 @@ namespace oly::app::detail {
     void checkArchetypes();
   };
 
-  // For tests: how many columns the last Engine::restore converted field by field. A save from the same build converts none.
+  // For tests: how many columns the last Engine::restore converted field by field. A save from the same build converts none but
+  // the columns that hold a handle, whose slots are rewritten.
   uint32_t lastConvertedColumnCount() noexcept;
 }

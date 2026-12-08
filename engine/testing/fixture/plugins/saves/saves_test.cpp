@@ -452,15 +452,15 @@ TEST_CASE("a broken save is refused and changes nothing") {
   std::vector<std::byte> wrongMagic = good;
   wrongMagic[0] = std::byte{'X'};
 
-  std::vector<std::byte> versionThree = good;
-  versionThree[4] = std::byte{3};
+  std::vector<std::byte> versionFour = good;
+  versionFour[4] = std::byte{4};
 
   std::vector<std::byte> cut(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(good.size() / 2));
 
   const struct {
     const std::vector<std::byte>* bytes;
     const char* cause;
-  } cases[] = {{&wrongMagic, "magic"}, {&versionThree, "version"}, {&cut, "truncated"}};
+  } cases[] = {{&wrongMagic, "magic"}, {&versionFour, "version"}, {&cut, "truncated"}};
 
   for (const auto& testCase : cases) {
     Rig restored;

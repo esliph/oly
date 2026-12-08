@@ -12,6 +12,7 @@ namespace oly::app {
     std::vector<std::string> zeroedFields; // "<type>.<field>": absent from the save, zero (or the null entity) now
     std::vector<std::string> droppedMachines; // saved machines the loading build does not know
     std::vector<std::string> startedMachines; // machines the save lacks: they start in their first state
+    std::vector<std::string> failedAssets; // "<path>: <error>": saved assets that failed to load again; their handles read Failed
 
     bool loaded() const noexcept {
       return refusal.empty();

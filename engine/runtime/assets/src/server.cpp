@@ -60,10 +60,7 @@ namespace oly::assets {
     if (handle.isNull()) {
       const LoaderEntry* loader = findLoader(path, typeName);
       OLY_ASSERT(loader != nullptr, "load path=%.*s type=%.*s: no loader for the extension \"%.*s\" and this type", int(path.size()), path.data(), int(typeName.size()), typeName.data(), int(extensionOf(path).size()), extensionOf(path).data());
-      if (source_ == nullptr) {
-        source_ = resolveSource_ ? resolveSource_() : nullptr;
-        OLY_ASSERT(source_ != nullptr, "load path=%.*s type=%.*s: no asset source", int(path.size()), path.data(), int(typeName.size()), typeName.data());
-      }
+      resolveSource("load", path, typeName);
       handle = startLoad(path, *loader);
     } else {
       [[maybe_unused]] const std::string_view loadedName = types_[slots_[handle.slot].typeIndex].name;
@@ -72,6 +69,72 @@ namespace oly::assets {
 
     stagedLeases_.push_back(LeaseChange{handle, +1});
     return handle;
+  }
+
+  void AssetServer::resolveSource([[maybe_unused]] const char* operation, [[maybe_unused]] std::string_view path, [[maybe_unused]] std::string_view typeName) {
+    if (source_ == nullptr) {
+      source_ = resolveSource_ ? resolveSource_() : nullptr;
+      OLY_ASSERT(source_ != nullptr, "%s path=%.*s type=%.*s: no asset source", operation, int(path.size()), path.data(), int(typeName.size()), typeName.data());
+    }
+  }
+
+  UntypedHandle AssetServer::restoreAsset(core::StableId type, std::string_view path, uint32_t ownerLeases) {
+    const auto knownType = std::find_if(types_.begin(), types_.end(), [type](const AssetType& candidate) { return candidate.stableId == type; });
+
+    if (knownType == types_.end()) {
+      return {};
+    }
+
+    UntypedHandle handle = knownHandle(path);
+
+    if (handle.isNull()) {
+      const LoaderEntry* loader = findLoader(path, knownType->name);
+
+      if (loader == nullptr) {
+        return {};
+      }
+
+      resolveSource("restoreAsset", path, knownType->name);
+      handle = startLoad(path, *loader);
+    } else if (types_[slots_[handle.slot].typeIndex].stableId != type) {
+      return {};
+    }
+
+    Slot& slot = slots_[handle.slot];
+    slot.ownerCount += ownerLeases;
+
+    if (slot.ownerCount == 0 && slot.dependencyCount == 0) {
+      unleasedSlots_.push_back(handle.slot);
+    }
+
+    return handle;
+  }
+
+  std::vector<LiveAsset> AssetServer::liveAssets() const {
+    std::vector<int64_t> ownerLeases(slots_.size(), 0);
+
+    for (uint32_t slotIndex = 0; slotIndex < slots_.size(); ++slotIndex) {
+      ownerLeases[slotIndex] = slots_[slotIndex].ownerCount;
+    }
+
+    for (const LeaseChange& change : stagedLeases_) {
+      ownerLeases[change.handle.slot] += change.delta;
+    }
+
+    std::vector<LiveAsset> assets;
+
+    for (uint32_t slotIndex = 0; slotIndex < slots_.size(); ++slotIndex) {
+      const Slot& slot = slots_[slotIndex];
+
+      if (!slot.live || ownerLeases[slotIndex] + slot.dependencyCount <= 0) {
+        continue;
+      }
+
+      const uint32_t leases = static_cast<uint32_t>(std::max<int64_t>(ownerLeases[slotIndex], 0));
+      assets.push_back(LiveAsset{UntypedHandle{slotIndex, slot.generation}, types_[slot.typeIndex].stableId, slot.path, leases});
+    }
+
+    return assets;
   }
 
   UntypedHandle AssetServer::knownHandle(std::string_view path) const {
@@ -212,13 +275,24 @@ namespace oly::assets {
   }
 
   void AssetServer::update() {
+    applyPoint(config_.deterministic);
+  }
+
+  void AssetServer::waitForLoads() {
+    // Each apply point may start the loads of the dependencies it takes.
+    do {
+      applyPoint(true);
+    } while (loadsInFlight() != 0);
+  }
+
+  void AssetServer::applyPoint(bool waitForEveryLoad) {
     applyLeases({});
     events_.clear();
 
     if (loaderThreads_ != nullptr) {
       // Queued before collect, so deterministic mode waits for a reload found by a poll before this apply point.
       queueReloads(loaderThreads_->takeChangedFiles());
-      std::vector<detail::LoadResult> results = loaderThreads_->collect(config_.deterministic);
+      std::vector<detail::LoadResult> results = loaderThreads_->collect(waitForEveryLoad);
       // Threads finish in any order; the request order keeps the events the same in every run.
       std::sort(results.begin(), results.end(), [](const detail::LoadResult& left, const detail::LoadResult& right) { return left.sequence < right.sequence; });
       receivedLoads_ += results.size();

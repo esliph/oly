@@ -91,7 +91,13 @@ engine.addSystem<&rebuildEnemyIndex>(oly::app::RebuildDerived{}, "rebuildEnemyIn
 
 ## 5. Read a save from another build
 
-A save from an older or newer build loads when its types can be matched by name. Check the lists of the report after `restore` to see what changed: `droppedTypes`, `droppedFields`, `zeroedFields`, `droppedMachines` and `startedMachines`. A field that changed its type refuses the whole save.
+A save from an older or newer build loads when its types can be matched by name. Check the lists of the report after `restore` to see what changed: `droppedTypes`, `droppedFields`, `zeroedFields`, `droppedMachines`, `startedMachines` and `failedAssets`. A field that changed its type refuses the whole save.
+
+## 6. Keep asset handles in saved data
+
+A handle in a component or a `.oly` resource survives a save: the save lists the live assets with their paths and owner leases, and `restore` loads them again and rewrites every handle field before it returns. Check `failedAssets` in the report: a file missing on this machine still restores, its handle reads `Failed`.
+
+A lease is a count, not a holder. A lease held by state that is not saved, such as a handle in a C++ resource, comes back as a count that nothing will release. Keep the handles you release in saved data, or load them again after `restore` in a `RebuildDerived` system and release the restored count there.
 
 ## In TypeScript
 
@@ -127,7 +133,7 @@ if (saved === null || engine.restore(decode(saved)).refusal !== "") {
 window.addEventListener("pagehide", () => localStorage.setItem(SaveKey, encode(engine.save())));
 ```
 
-`restore` returns a `LoadReport` with the same fields; an empty `refusal` means it loaded.
+`restore` returns a `LoadReport` with the same fields but `failedAssets`; an empty `refusal` means it loaded.
 
 ## See also
 

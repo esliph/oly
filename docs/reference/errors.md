@@ -197,7 +197,6 @@ The access conflicts between systems are in [registration and the schedule](#app
 | `save: no reflection table declared; setUpGame declares it, or call declareReflection`, `restore: no reflection table declared; setUpGame declares it, or call declareReflection` | `Engine` | none | `save` or `restore` before `setUpGame` | call `setUpGame` first |
 | `save: events pending: <types>`, `save: <n> scheduled tasks pending; tasks are not saved`, `save: machine "<machine>" has a state request pending` | `Engine::save` | none (the same assert stops the WASM) | an event, a task or a state request has not run | save when nothing is pending |
 | `save: type=<Type> has no stable id: only schema types are saved`, `save: type=<Type> is not in the reflection table` | `Engine::save` | none | a component or resource that is not a schema type | declare it in the `.oly` |
-| `save: field=<field> of type=<Type> is an asset handle, which save format 2 cannot hold` | `Engine::save` | none | a saved component or resource holds a `handle<...>` field | do not save such a type until the save holds asset handles |
 | `restore: called after the first frame call` | `Engine::restore` | `restore: called after the first frame; restore before the first frame` | `restore` after `frame` | restore into a new `World` and `Engine` before the first `frame` |
 | `restore: the Engine was already restored`, `restore: the World already held an entity` | `Engine::restore` | none | a second `restore`, or a `World` that spawned an entity | restore once, into a `World` that never held an entity |
 
@@ -207,14 +206,15 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 |---|---|---|
 | `not a save: the magic is wrong` | the bytes are not a save | pass the bytes `save` returned |
 | `the save is format version <n> and this build reads version <n>` | the save comes from an engine with another save format | load it with an engine of that format |
-| `the save is truncated: it ends inside <part>` (`the header`, `the type table`, `the allocator`, `the engine part`, `the resources`, `the archetypes`), `the save has <n> bytes after its last section` | the bytes were cut or appended to | store and read the save whole |
+| `the save is truncated: it ends inside <part>` (`the header`, `the type table`, `the allocator`, `the engine part`, `the assets`, `the resources`, `the archetypes`), `the save has <n> bytes after its last section` | the bytes were cut or appended to | store and read the save whole |
 | `the clock of the save is not valid` | the bytes of the clock are damaged | load another save |
 | `the type <Type> is a <kind> in the save and a <kind> in this build` | a component became a tag, a resource or the reverse | keep the kind, or start without the save |
-| `the field <Type>.<field> changed its type, which a load does not convert` | a field kept its name and changed its scalar type, array length or struct | give the field a new name |
+| `the field <Type>.<field> changed its type, which a load does not convert` | a field kept its name and changed its scalar type, array length, struct or the asset type of its handle | give the field a new name |
 | `the field <Type>.<field> names a type that this build or the save does not describe` | a struct or enum field whose type is gone | keep the type in the `.oly` |
 | `the component <Type> is not trivially copyable in this build`, `the component <Type> does not have the size of its schema type in this build`, `the resource <Type> cannot be loaded from bytes in this build` | the C++ type registered under the schema name is not the generated one | use the generated type |
 | `the saved state <state> of the machine <machine> no longer exists` | a state was renamed or removed from the `.oly` | keep the state, or start without the save |
 | `the saved machine <machine> is bound under a state that its parent machine is not in` | the sub-machine bindings changed since the save | restore the binding, or start without the save |
+| `a saved handle holds the asset <slot>:<generation>, which is not an index into the <n> assets of the save`, `the save names the asset <path> twice` | the handles or the assets of the save are damaged | load another save |
 | any other text | the save is damaged | load another save |
 
 #### `input`

@@ -24,3 +24,9 @@ action togglePause: button
 
 machine game { menu, playing, gameOver }
 machine boss { idle, enraged }
+
+asset Text
+component Holder { text: handle<Text> }
+struct Slot { text: handle<Text> }
+component Shelf { slots: [Slot; 2] }
+resource Library { text: handle<Text> }

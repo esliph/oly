@@ -8,7 +8,7 @@ The API is in [Assets in C++](../reference/cpp/assets.md).
 
 ## Why a handle is a plain value
 
-A `Handle<T>` is a slot and a generation, 8 bytes, trivially copyable. A component can hold one and stay what the ECS expects of a component: moved by `memcpy` between archetypes, written into a save by its bytes, described by the reflection.
+A `Handle<T>` is a slot and a generation, 8 bytes, trivially copyable. A component can hold one and stay what the ECS expects of a component: moved by `memcpy` between archetypes, written into a save as an index into the save's table of assets ([Save and reflection](save-and-reflection.md#asset-handles-an-index-not-a-slot)), described by the reflection.
 
 The common alternative, a handle that counts its own copies (Bevy's strong handle), makes every component that holds one non-trivial. Each archetype move then runs a constructor and a destructor that touch an atomic counter, the save cannot copy the component's bytes, and the moment an asset dies depends on which thread destroyed the last copy. The engine's ECS is built on the opposite assumption, so the handle stays a value.
 

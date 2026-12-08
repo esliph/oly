@@ -29,6 +29,14 @@ Copying storage as it is has two consequences:
 
 The format is the engine's own: little-endian, fixed-width, with a table of every saved type's description at its head. Columns are already contiguous arrays, so a column is one copy in each direction. A type with padding is copied field by field into zeroed memory, so a save never holds undefined bytes.
 
+## Asset handles: an index, not a slot
+
+A handle is a slot and a generation in the asset server of one process: copied as bytes, it would name nothing, or another asset, after a restart. So the save is not a pure copy where a handle sits. It holds a table of the live assets, each with its asset type, its path and its owner lease count, and a handle field is written as an index into that table. A restore loads the paths again, waits for those loads as deterministic mode does, so the report can name a path that failed, and then rewrites every handle field to the new slot. The cost is one field-by-field pass over the columns that hold a handle; the columns without one are still copied as blocks.
+
+Only owner leases are saved. The leases a parent holds on its dependencies are taken again when the parent's loader names them, so a dependency comes back shared, with the same counts, without the save describing the graph. A lease is a count with no holder: one held by state the save leaves out, a handle in a C++ resource, comes back as a count that no saved data will release. That keeps the save free of anything but the schema's state, at the price of a rule for the game: keep the handles it releases in saved data, or rebuild them after the restore ([Save and restore](../how-to/save-and-restore.md#6-keep-asset-handles-in-saved-data)).
+
+A file missing on the new machine does not refuse the save, since the rest of the game is still valid: the asset reads `Failed`, and the `LoadReport` lists the path.
+
 ## A save from another build
 
 A game ships updates. A player's save was written by a build with other plugins, other fields, maybe a removed mod. Refusing every such save would make every update break saves, so the load is tolerant, by name:
@@ -37,9 +45,9 @@ A game ships updates. A player's save was written by a build with other plugins,
 - a known type whose layout changed is copied field by field, by field name; a new field starts at zero, and a new `entity` field at the null entity;
 - a machine the save lacks starts in its first state, as in a new game.
 
-Some changes have no safe answer: a field whose type changed, an enum value that no longer exists, a saved state the machine no longer has. Those refuse the load. Every check runs before the first write, so a refused save leaves the `World` and the `Engine` as they were.
+Some changes have no safe answer: a field whose type changed (an asset type included), an enum value that no longer exists, a saved state the machine no longer has. Those refuse the load. Every check runs before the first write and before the first asset load, so a refused save leaves the `World` and the `Engine` as they were.
 
-Everything that was dropped, zeroed or started is listed in the `LoadReport` that `restore` returns, which is the only trace of it. The game decides whether to tell the player.
+Everything that was dropped, zeroed or started, and every asset that did not load again, is listed in the `LoadReport` that `restore` returns, which is the only trace of it. The game decides whether to tell the player.
 
 ## What a save does not hold
 

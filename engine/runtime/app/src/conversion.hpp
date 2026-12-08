@@ -8,11 +8,15 @@
 #include <vector>
 
 #include "oly/app/detail/save_format.hpp"
+#include "oly/assets/handle.hpp"
 #include "oly/core/reflection.hpp"
 
 namespace oly::app::detail {
   // The bytes of one element of a scalar field type; 0 for a struct or an enum, which take the size of their type.
   size_t scalarSize(core::FieldType type) noexcept;
+
+  // Whether a value of the type holds a handle field, inside a nested struct or an array included.
+  bool holdsHandle(const core::TypeDescriptor& type, std::span<const core::TypeDescriptor> table);
 
   // Equal field for field: kind, size, alignment, field names, types, offsets and lengths, enum value names in order, and the
   // structs and enums the fields name, by stable id, recursively.
@@ -26,20 +30,22 @@ namespace oly::app::detail {
 
   // How the values of a saved type become values of the type with the same stable id in this build: each field is copied by name,
   // a field the save lacks is zero (the null entity for an entity), a field the build lacks is dropped, a struct is converted
-  // the same way and an enum by the name of its value. A field whose type, kind or array length changed cannot be converted.
+  // the same way and an enum by the name of its value. A handle keeps the index into the save's assets that it holds until
+  // rewriteHandles maps it to the restored asset. A field whose type, kind or array length changed cannot be converted.
   class TypeConversion {
    private:
     struct Field {
       enum class Action : uint8_t { Copy,
                                     Enum,
                                     Struct,
-                                    NullEntity };
+                                    NullEntity,
+                                    Handle };
 
       Action action;
       uint32_t sourceOffset;
       uint32_t destinationOffset;
       uint32_t elements;
-      uint32_t elementSize; // Copy and NullEntity
+      uint32_t elementSize; // Copy, NullEntity and Handle
       uint32_t sourceElementSize; // Enum and Struct
       uint32_t destinationElementSize;
       std::vector<uint32_t> enumMap; // by saved value: the value of the same name here, or InvalidValue
@@ -51,6 +57,8 @@ namespace oly::app::detail {
 
     uint32_t sourceSize_ = 0;
     uint32_t destinationSize_ = 0;
+    uint32_t assetCount_ = 0; // of the save, which bounds the index a handle holds
+    bool holdsHandle_ = false;
     std::vector<Field> fields_;
 
    public:
@@ -61,10 +69,18 @@ namespace oly::app::detail {
     // in this build.
     bool convert(const std::byte* source, size_t rows, std::byte* destination, std::string& error) const;
 
+    bool holdsHandle() const noexcept {
+      return holdsHandle_;
+    }
+
+    // `rows` converted values in `destination`: each handle that holds the index of a saved asset becomes `handles[index]`.
+    void rewriteHandles(std::byte* destination, size_t rows, std::span<const assets::UntypedHandle> handles) const;
+
    private:
     // A NullEntity field for each entity inside `type` (nested structs and arrays included) placed at `baseOffset`.
     void planNullEntities(const core::TypeDescriptor& type, uint32_t baseOffset, std::span<const core::TypeDescriptor> table);
 
     bool convertValue(const std::byte* source, std::byte* destination, std::string& error) const;
+    void rewriteValue(std::byte* destination, std::span<const assets::UntypedHandle> handles) const;
   };
 }

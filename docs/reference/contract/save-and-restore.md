@@ -6,25 +6,29 @@ What a save holds, when `save` and `restore` may be called, and what a restore d
 
 ## What a save holds
 
-A save is bytes in a self-describing format, version 2. It holds:
+A save is bytes in a self-describing format, version 3. It holds:
 
 | Part | Content |
 |---|---|
-| types | the descriptor of every type the save names, from the reflection table, with the structs and enums its fields name |
+| types | the descriptor of every type the save names, from the reflection table, with the structs, enums and asset types its fields name |
 | entities | the generation of every entity slot and the free slots in the order the next `spawn` takes them |
 | archetypes | every live archetype in ascending id, with its id, its entities in row order and one block of values per data component; the free archetype ids, listed one by one so the file size bounds them, the collection count, and for an empty archetype the collection count when it became empty |
 | resources | every resource in the `World` that the schema declares (a `resource` of a `.oly`) |
 | clock | the steps run, the accumulator and the pause request (`app::Clock`) |
 | machines | each active machine with its state, by qualified name |
+| assets | every live asset of the asset server, in slot order: its asset type, its path and its owner lease count |
 
 - A version 1 save, which has no ids, restores with ids in listed order, no free ids, the collection count at 0 and every empty archetype marked at 0. A restore that drops a component the build no longer has, and so merges archetypes, also uses that rule. A save restored by the build that wrote it continues bit-equal to a game never saved, removals and id reuse included.
 - The components are those of the schema, tags and the scope tags of machines included: an entity keeps its scope.
 - Padding bytes are written as zero: the same `World` gives the same bytes.
+- A handle field is written as an index into the assets, not as its slot; a null handle, and a stale one, as null. The leases an asset's parents hold are not written: the parents' loads take them again.
+- A version 2 save has no assets and no handle field.
 
 ## What a save does not hold
 
 - Scheduled tasks, pending events and pending state requests: `save` refuses to run while one is pending.
-- A resource with no qualified name, such as a C++ resource a plugin inserts in `install`: it is left out with no error.
+- A resource with no qualified name, such as a C++ resource a plugin inserts in `install`: it is left out with no error. An owner lease it holds is still counted in the assets, so it comes back as a count with no holder.
+- The data of the assets: a restore loads their paths again.
 - Systems, handlers, state hooks, observers, plugins, implications and bindings: the game registers them again before it restores.
 - The input state, the time of the last `frame` call and the interpolation.
 
@@ -59,6 +63,7 @@ The game configures the `Engine` first (`setUpGame`, resources, systems, binding
 - A machine the save lacks starts in its first state: a root machine, and a machine bound under a state a root machine starts in, in the first `frame` call with its `onEnter` hooks; a machine bound under a state a restored machine is in, at once, with no hook. The report lists it in `startedMachines`.
 - No observer runs. A query taken before the restore sees the restored rows.
 - Every held button is released.
+- Each saved asset is loaded again from its path, with its owner lease count, and the restore waits for those loads and for the dependencies they name, as deterministic mode does. A dependency comes back shared by its parents, with the counts it had. Every handle field is rewritten to the restored handle, a null one stays null. A path that fails to load still restores: the asset reads `Failed`, and the report lists it in `failedAssets` as `<path>: <error>`, as it does a path for which this build has no loader of its asset type (the field is then null).
 - The first `frame` call then runs as for a new game ([The loop](loop.md#the-first-frame)): the rebuild phases run, the root machines the save lacks start, and the time is recorded with no step.
 
 ## A save from another build
@@ -74,6 +79,7 @@ When every type of the save is the same in this build (fields, types, offsets an
 | an enum value | a value of the same name at another position | the value of that name | nothing |
 | a state | the same qualified name at another index | the state of that name | nothing |
 | absent | a machine | starts it ([What restore does](#what-restore-does)) | `startedMachines` |
+| an asset | no loader for its type and extension | the handles to it are null | `failedAssets`, `<path>: <error>` |
 
 - Field order and offsets do not matter.
 - Two saved archetypes that differ only by a dropped type become one, rows in saved order.
@@ -82,9 +88,9 @@ When every type of the save is the same in this build (fields, types, offsets an
 
 A save this build cannot read is a refusal: the report holds the reason, and the `World` and the `Engine` are unchanged. `restore` refuses a save when:
 
-- it is not a save, its format version is not 1 or 2, it ends early, or it contradicts itself;
+- it is not a save, its format version is not 1, 2 or 3, it ends early, or it contradicts itself (a handle that names no asset of the save, an asset listed twice);
 - a type is a component in one build and a resource in the other, or any other change of kind;
-- a field changed its type, its array length or the struct or enum it names;
+- a field changed its type, its array length or the struct, enum or asset type it names;
 - a saved enum value has no name in this build;
 - a saved state no longer exists in its machine;
 - a saved machine is bound under a state that its parent machine is not in, in the save;

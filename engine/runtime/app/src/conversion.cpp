@@ -53,6 +53,22 @@ namespace oly::app::detail {
     return 0;
   }
 
+  bool holdsHandle(const core::TypeDescriptor& type, std::span<const core::TypeDescriptor> table) {
+    for (const core::FieldDescriptor& field : type.fields) {
+      if (field.type == core::FieldType::Handle) {
+        return true;
+      }
+
+      const core::TypeDescriptor* nested = field.type == core::FieldType::Struct ? core::findTypeDescriptor(table, field.typeId) : nullptr;
+
+      if (nested != nullptr && holdsHandle(*nested, table)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   bool typesMatch(const SavedType& saved, const core::TypeDescriptor& local, const SaveReader& reader, std::span<const core::TypeDescriptor> table) {
     if (saved.kind != local.kind || saved.size != local.size || saved.alignment != local.alignment || saved.fields.size() != local.fields.size() || saved.enumValues.size() != local.enumValues.size()) {
       return false;
@@ -91,6 +107,7 @@ namespace oly::app::detail {
     std::unique_ptr<TypeConversion> conversion(new TypeConversion());
     conversion->sourceSize_ = saved.size;
     conversion->destinationSize_ = local.size;
+    conversion->assetCount_ = static_cast<uint32_t>(reader.assets().size());
 
     for (const SavedField& savedField : saved.fields) {
       bool kept = false;
@@ -176,7 +193,13 @@ namespace oly::app::detail {
           if (field.nested == nullptr) {
             return nullptr;
           }
+
+          conversion->holdsHandle_ = conversion->holdsHandle_ || field.nested->holdsHandle_;
         }
+      } else if (localField.type == core::FieldType::Handle) {
+        field.action = Field::Action::Handle;
+        field.elementSize = sizeof(assets::UntypedHandle);
+        conversion->holdsHandle_ = true;
       } else {
         field.action = Field::Action::Copy;
         field.elementSize = static_cast<uint32_t>(scalarSize(localField.type));
@@ -241,6 +264,20 @@ namespace oly::app::detail {
           }
 
           break;
+        case Field::Action::Handle:
+          for (uint32_t element = 0; element < field.elements; ++element) {
+            assets::UntypedHandle saved;
+            std::memcpy(&saved, source + field.sourceOffset + static_cast<size_t>(element) * field.elementSize, sizeof saved);
+
+            if (saved.generation != 0 || saved.slot > assetCount_) {
+              error = "a saved handle holds the asset " + std::to_string(saved.slot) + ":" + std::to_string(saved.generation) + ", which is not an index into the " + std::to_string(assetCount_) + " assets of the save";
+              return false;
+            }
+
+            std::memcpy(destination + field.destinationOffset + static_cast<size_t>(element) * field.elementSize, &saved, sizeof saved);
+          }
+
+          break;
         case Field::Action::Enum:
           for (uint32_t element = 0; element < field.elements; ++element) {
             const uint64_t saved = readUnsigned(source + field.sourceOffset + static_cast<size_t>(element) * field.sourceElementSize, field.sourceElementSize);
@@ -259,5 +296,35 @@ namespace oly::app::detail {
     }
 
     return true;
+  }
+
+  void TypeConversion::rewriteHandles(std::byte* destination, size_t rows, std::span<const assets::UntypedHandle> handles) const {
+    for (size_t row = 0; row < rows; ++row) {
+      rewriteValue(destination + row * destinationSize_, handles);
+    }
+  }
+
+  void TypeConversion::rewriteValue(std::byte* destination, std::span<const assets::UntypedHandle> handles) const {
+    for (const Field& field : fields_) {
+      if (field.action == Field::Action::Struct && field.nested->holdsHandle_) {
+        for (uint32_t element = 0; element < field.elements; ++element) {
+          field.nested->rewriteValue(destination + field.destinationOffset + static_cast<size_t>(element) * field.destinationElementSize, handles);
+        }
+      }
+
+      if (field.action != Field::Action::Handle) {
+        continue;
+      }
+
+      for (uint32_t element = 0; element < field.elements; ++element) {
+        std::byte* target = destination + field.destinationOffset + static_cast<size_t>(element) * field.elementSize;
+        assets::UntypedHandle saved;
+        std::memcpy(&saved, target, sizeof saved);
+
+        if (!saved.isNull()) {
+          std::memcpy(target, &handles[saved.slot - 1], sizeof saved);
+        }
+      }
+    }
   }
 }

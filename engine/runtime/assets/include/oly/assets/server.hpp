@@ -40,6 +40,15 @@ namespace oly::assets {
     AssetEventKind kind = AssetEventKind::Loaded;
   };
 
+  // What a save keeps of a live asset: the leases its owners hold, not those its parents hold, which the parents' loads take
+  // again.
+  struct LiveAsset {
+    UntypedHandle handle;
+    core::StableId type = core::NoStableId;
+    std::string_view path;
+    uint32_t ownerLeases = 0;
+  };
+
   namespace detail {
     class LoaderThreads;
     struct FileStamp;
@@ -153,6 +162,17 @@ namespace oly::assets {
     // The apply point.
     void update();
 
+    // Blocks until no load is in flight, the dependencies those loads name included, taking each result at an apply point.
+    void waitForLoads();
+
+    // In slot order. The owner leases count the staged changes too; an asset that no lease holds any more is left out.
+    std::vector<LiveAsset> liveAssets() const;
+
+    // A save's asset: loads `path` as the asset type `type` (a known path keeps its handle) and gives it `ownerLeases` at
+    // once, so an asset only a parent holds waits, unfreed, for that parent's load to name it. Null when this build has no
+    // loader for the type and the path's extension, or the path is loaded as another type.
+    UntypedHandle restoreAsset(core::StableId type, std::string_view path, uint32_t ownerLeases);
+
     // One poll pass now, on the calling thread, instead of waiting for the interval (tests and tools). A changed file
     // reloads from the next update; in deterministic mode that update waits for the reload.
     void pollNow();
@@ -178,6 +198,8 @@ namespace oly::assets {
 
    private:
     void addLoader(std::string_view extension, const AssetType& type, const detail::LoadJob& job);
+    void resolveSource(const char* operation, std::string_view path, std::string_view typeName);
+    void applyPoint(bool waitForEveryLoad);
     UntypedHandle loadUntyped(std::string_view path, std::string_view typeName);
     // The null handle when the path is not live.
     UntypedHandle knownHandle(std::string_view path) const;

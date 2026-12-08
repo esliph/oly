@@ -42,6 +42,13 @@ namespace oly::app {
       }
     };
 
+    // A converted block whose handles still hold indexes into the save's assets.
+    struct HandleBlock {
+      const detail::TypeConversion* conversion;
+      std::byte* values;
+      size_t rows;
+    };
+
     struct RestorePlan {
       detail::ConversionNotes notes;
       std::vector<std::string> droppedTypes;
@@ -49,6 +56,7 @@ namespace oly::app {
       std::vector<std::vector<std::byte>> buffers; // what the image and the resources point into besides the save
       std::vector<std::pair<ecs::ResourceId, std::span<const std::byte>>> resources;
       std::vector<std::vector<ecs::Entity>> entities;
+      std::vector<HandleBlock> handleBlocks;
       ecs::WorldImage image;
       uint32_t convertedColumns = 0;
     };
@@ -125,7 +133,8 @@ namespace oly::app {
           continue;
         }
 
-        if (!detail::typesMatch(type, *local, reader, reflection)) {
+        // A handle is rewritten even when the layout matches: its bytes name a slot of the saving process.
+        if (!detail::typesMatch(type, *local, reader, reflection) || detail::holdsHandle(*local, reflection)) {
           std::string refusal;
           status.conversion = detail::TypeConversion::plan(reader, type, *local, reflection, type.qualifiedName, plan.notes, refusal);
 
@@ -161,6 +170,10 @@ namespace oly::app {
 
         if (!status.conversion->convert(saved.bytes.data(), 1, plan.buffers.back().data(), error)) {
           return error;
+        }
+
+        if (status.conversion->holdsHandle()) {
+          plan.handleBlocks.push_back(HandleBlock{status.conversion.get(), plan.buffers.back().data(), 1});
         }
 
         plan.resources.emplace_back(*status.resource, plan.buffers.back());
@@ -283,6 +296,10 @@ namespace oly::app {
             destinationRow += rows;
           }
 
+          if (status.conversion != nullptr && status.conversion->holdsHandle()) {
+            plan.handleBlocks.push_back(HandleBlock{status.conversion.get(), buffer.data(), archetype.rowCount});
+          }
+
           plan.convertedColumns += status.conversion != nullptr ? 1 : 0;
           output.columns.push_back(ecs::ColumnImage{component, buffer.data()});
         }
@@ -291,6 +308,41 @@ namespace oly::app {
       }
 
       return {};
+    }
+
+    // Loads the save's assets again with their owner leases and points every handle of the converted blocks at them. Runs after
+    // every refusal, since the loads cannot be taken back.
+    std::vector<std::string> restoreAssets(const detail::SaveReader& reader, RestorePlan& plan, assets::AssetServer& server) {
+      std::vector<std::string> failedAssets;
+
+      if (reader.assets().empty()) {
+        return failedAssets;
+      }
+
+      std::vector<assets::UntypedHandle> handles;
+      handles.reserve(reader.assets().size());
+
+      for (const detail::SavedAsset& asset : reader.assets()) {
+        handles.push_back(server.restoreAsset(asset.type, asset.path, asset.ownerLeases));
+      }
+
+      server.waitForLoads();
+
+      for (size_t index = 0; index < handles.size(); ++index) {
+        const std::string& path = reader.assets()[index].path;
+
+        if (handles[index].isNull()) {
+          failedAssets.push_back(path + ": this build has no loader for its asset type and extension");
+        } else if (server.state(handles[index]) == assets::LoadState::Failed) {
+          failedAssets.push_back(path + ": " + std::string(server.error(handles[index])));
+        }
+      }
+
+      for (const HandleBlock& block : plan.handleBlocks) {
+        block.conversion->rewriteHandles(block.values, block.rows, handles);
+      }
+
+      return failedAssets;
     }
   }
 
@@ -340,6 +392,7 @@ namespace oly::app {
       return refused(std::move(refusal));
     }
 
+    report.failedAssets = restoreAssets(reader, plan, *assets_);
     world_.restore(plan.image);
 
     for (const auto& [resource, resourceBytes] : plan.resources) {

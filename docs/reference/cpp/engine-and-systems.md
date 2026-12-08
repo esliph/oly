@@ -699,12 +699,13 @@ struct LoadReport {
   std::vector<std::string> zeroedFields;
   std::vector<std::string> droppedMachines;
   std::vector<std::string> startedMachines;
+  std::vector<std::string> failedAssets;
 
   bool loaded() const noexcept;
 };
 ```
 
-`loaded()` is `refusal.empty()`. `refusal` says why the save was refused; the lists say what a loaded save dropped, zeroed or started ([A save from another build](../contract/save-and-restore.md#a-save-from-another-build)). A refused report holds only the refusal.
+`loaded()` is `refusal.empty()`. `refusal` says why the save was refused; the lists say what a loaded save dropped, zeroed or started ([A save from another build](../contract/save-and-restore.md#a-save-from-another-build)), and `failedAssets` the saved assets that did not load again, as `<path>: <error>` ([What restore does](../contract/save-and-restore.md#what-restore-does)). A refused report holds only the refusal.
 
 ## Time per system
 
