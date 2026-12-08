@@ -140,7 +140,7 @@ A page that is not per language (`cli.md`, `cmake.md`, `c-api.md`, `native-host.
 
 - `reference/cpp/` and `reference/typescript/` mirror each other: same file names, same section titles.
 - Each language page links to its contract page and to its other language.
-- `cpp` blocks use the `oly::ecs`, `oly::app` and `oly::input` namespaces. `ts` blocks appear only in TypeScript pages, in `## In TypeScript` sections, in `how-to/web/` and in `tutorials/web.md`.
+- `cpp` blocks use the `oly::ecs`, `oly::app`, `oly::input` and `oly::assets` namespaces. `ts` blocks appear only in TypeScript pages, in `## In TypeScript` sections, in `how-to/web/` and in `tutorials/web.md`.
 
 ## What to update
 

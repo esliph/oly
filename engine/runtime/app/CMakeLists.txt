@@ -1,4 +1,4 @@
-oly_add_module(NAME app DEPENDS input ecs core)
+oly_add_module(NAME app DEPENDS input ecs assets core)
 
 # The header of the engine's own schema, which the generated headers of games and plugins include.
 oly_schema_tool(schemaTool schemaToolDependency)

@@ -97,6 +97,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [Engine, loop and systems in C++](reference/cpp/engine-and-systems.md) | Which calls create the engine, register and order systems, and save, pause or hide the game? |
 | [Events in C++](reference/cpp/events.md) | Which calls declare, emit and handle an event? |
 | [Input in C++](reference/cpp/input.md) | Which calls bind buttons to actions and read actions, the axis and the pointer? |
+| [Assets in C++](reference/cpp/assets.md) | Which types name an asset by a handle and give bytes to the assets through a source? |
 | [Schedule in C++](reference/cpp/schedule.md) | Which calls run a task after a delay or every interval, cancel it and carry a payload? |
 | [States in C++](reference/cpp/states.md) | Which calls declare machines, request a change, restrict systems to states and scope entities? |
 | [Schema in C++](reference/cpp/schema.md) | Which files and functions does the build generate for a schema? |
@@ -196,6 +197,6 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [Docs style](reference/contributor/docs-style.md) | Which type is a page, where does it go, and what does a change to the public surface update? |
 | [Code style](reference/contributor/code-style.md) | Which rules do the code and its examples follow? |
 
-- `cpp` blocks use the `oly::ecs`, `oly::app` and `oly::input` namespaces. `ts` blocks appear only in the TypeScript pages, in `## In TypeScript` sections, in `how-to/web/` and in the web tutorial.
+- `cpp` blocks use the `oly::ecs`, `oly::app`, `oly::input` and `oly::assets` namespaces. `ts` blocks appear only in the TypeScript pages, in `## In TypeScript` sections, in `how-to/web/` and in the web tutorial.
 - Commands are `oly` commands, run from Git Bash on Windows ([The `oly` command](reference/cli.md)). Inside the engine repository they are `./spur` tasks, which run inside Docker ([Commands](reference/contributor/commands.md)).
 - "Contract error" means the engine refuses the call: C++ stops on `OLY_ASSERT` in debug builds, and TypeScript throws `ContractError` ([Errors](reference/errors.md)).

@@ -18,6 +18,7 @@ engine/
     core/         utilities with no dependency: assert, stable ids, reflection descriptors, the job pool
     ecs/          the archetype ECS
     input/        input actions (ActionMap)
+    assets/       asset handles and the sources that give them bytes
     app/          the Engine: loop, phases, systems, events, schedule, states, save and restore
     capi/         the C API oly*, OlyWorld, OlyEngine, the schema registry
   environments/   one folder per environment
@@ -51,6 +52,7 @@ docs/             the documentation; superpowers/ holds the specs and plans per 
 | `oly::core` | `engine/runtime/core` |
 | `oly::ecs` | `engine/runtime/ecs` |
 | `oly::input` | `engine/runtime/input` |
+| `oly::assets` | `engine/runtime/assets` |
 | `oly::app` | `engine/runtime/app` |
 | `oly::capi` | `engine/runtime/capi` |
 | `oly::native_host` | `engine/environments/native/host` |

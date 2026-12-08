@@ -164,6 +164,14 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | field path: a qualified name followed by `.<field>` and `[<index>]`, which names one value of a component or resource | `inspector::Plugin::write(entity, path, text)`, `writeResource(path, text)` | — | — |
 | inspector panel: the Dear ImGui window over a desktop game that shows and edits the inspector's rows | `oly::inspector_imgui::Plugin`, the phase `oly::inspector_imgui::Overlay` | — | — |
 
+## Assets
+
+| Term: meaning | C++ (`oly::assets`) | C API | TypeScript |
+|---|---|---|---|
+| asset: data that is not code, read from a path, such as an atlas | the type a `Handle<T>` names | — | — |
+| asset source: the role that gives the bytes of a path and a stamp that changes with them | `AssetSource`; `MemorySource`, `FileSource` | — | — |
+| handle: a slot and a generation that name an asset; `{0, 0}` is null | `UntypedHandle`, `Handle<T>`, `typed<T>` | — | — |
+
 ## Environments, hosts and games
 
 | Term: meaning | C++ | C API | TypeScript |
