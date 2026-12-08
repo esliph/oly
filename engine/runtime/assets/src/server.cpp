@@ -49,28 +49,36 @@ namespace oly::assets {
   }
 
   UntypedHandle AssetServer::loadUntyped(std::string_view path, std::string_view typeName) {
-    const UntypedHandle handle = slotOf(path, typeName, "load");
+    UntypedHandle handle = knownHandle(path);
+    if (handle.isNull()) {
+      const LoaderEntry* loader = findLoader(path, typeName);
+      OLY_ASSERT(loader != nullptr, "load path=%.*s type=%.*s: no loader for the extension \"%.*s\" and this type", int(path.size()), path.data(), int(typeName.size()), typeName.data(), int(extensionOf(path).size()), extensionOf(path).data());
+      if (source_ == nullptr) {
+        source_ = resolveSource_ ? resolveSource_() : nullptr;
+        OLY_ASSERT(source_ != nullptr, "load path=%.*s type=%.*s: no asset source", int(path.size()), path.data(), int(typeName.size()), typeName.data());
+      }
+      handle = startLoad(path, *loader);
+    } else {
+      [[maybe_unused]] const std::string_view loadedName = types_[slots_[handle.slot].typeIndex].name;
+      OLY_ASSERT(loadedName == typeName, "load path=%.*s type=%.*s: the path is loaded as type %.*s", int(path.size()), path.data(), int(typeName.size()), typeName.data(), int(loadedName.size()), loadedName.data());
+    }
+
     stagedLeases_.push_back(LeaseChange{handle, +1});
     return handle;
   }
 
-  UntypedHandle AssetServer::slotOf(std::string_view path, std::string_view typeName, const char* operation) {
+  UntypedHandle AssetServer::knownHandle(std::string_view path) const {
     const auto known = slotOfPath_.find(path);
-    if (known != slotOfPath_.end()) {
-      const Slot& slot = slots_[known->second];
-      const std::string_view loadedName = types_[slot.typeIndex].name;
-      OLY_ASSERT(loadedName == typeName, "%s path=%.*s type=%.*s: the path is loaded as type %.*s", operation, int(path.size()), path.data(), int(typeName.size()), typeName.data(), int(loadedName.size()), loadedName.data());
-      return UntypedHandle{known->second, slot.generation};
-    }
+    return known == slotOfPath_.end() ? UntypedHandle{} : UntypedHandle{known->second, slots_[known->second].generation};
+  }
 
+  const AssetServer::LoaderEntry* AssetServer::findLoader(std::string_view path, std::string_view typeName) const {
     const std::string_view extension = extensionOf(path);
     const auto loader = std::find_if(loaders_.begin(), loaders_.end(), [&](const LoaderEntry& entry) { return entry.extension == extension && types_[entry.typeIndex].name == typeName; });
-    OLY_ASSERT(loader != loaders_.end(), "%s path=%.*s type=%.*s: no loader for the extension \"%.*s\" and this type", operation, int(path.size()), path.data(), int(typeName.size()), typeName.data(), int(extension.size()), extension.data());
+    return loader == loaders_.end() ? nullptr : &*loader;
+  }
 
-    if (source_ == nullptr) {
-      source_ = resolveSource_ ? resolveSource_() : nullptr;
-      OLY_ASSERT(source_ != nullptr, "%s path=%.*s type=%.*s: no asset source", operation, int(path.size()), path.data(), int(typeName.size()), typeName.data());
-    }
+  UntypedHandle AssetServer::startLoad(std::string_view path, const LoaderEntry& loader) {
     if (loaderThreads_ == nullptr) {
       loaderThreads_ = std::make_unique<detail::LoaderThreads>(config_.loaderThreads, *source_);
     }
@@ -84,32 +92,63 @@ namespace oly::assets {
     }
     Slot& slot = slots_[slotIndex];
     slot.path = std::string(path);
-    slot.typeIndex = loader->typeIndex;
+    slot.typeIndex = loader.typeIndex;
     slot.state = LoadState::Loading;
     slot.live = true;
     slotOfPath_.emplace(slot.path, slotIndex);
     ++liveCount_;
 
     const UntypedHandle handle{slotIndex, slot.generation};
-    loaderThreads_->submit(detail::LoadRequest{requestedLoads_++, handle, slot.path, loader->job});
+    loaderThreads_->submit(detail::LoadRequest{requestedLoads_++, handle, slot.path, loader.job});
     return handle;
   }
 
   void AssetServer::loadDependencies(uint32_t parentSlot, std::span<const detail::DependencyRequest> requests) {
+    bool anyFailed = false;
     for (const detail::DependencyRequest& request : requests) {
-      // slotOf may grow slots_, so no reference into it is held across the call.
-      const UntypedHandle handle = slotOf(request.path, request.typeName, "dependOn");
-      ++slots_[handle.slot].dependencyCount;
-      slots_[parentSlot].dependencies.push_back(handle);
+      // A dependency path comes from a data file, so a bad one fails the parent's dependencies instead of asserting.
+      std::string problem;
+      UntypedHandle handle = knownHandle(request.path);
+      if (handle.isNull()) {
+        const LoaderEntry* loader = findLoader(request.path, request.typeName);
+        if (loader == nullptr) {
+          problem = "no loader for the extension \"" + std::string(extensionOf(request.path)) + "\" and this type";
+        } else {
+          handle = startLoad(request.path, *loader);
+        }
+      } else {
+        const std::string_view loadedName = types_[slots_[handle.slot].typeIndex].name;
+        if (loadedName != request.typeName) {
+          problem = "the path is loaded as type " + std::string(loadedName);
+          handle = {};
+        }
+      }
+
+      // startLoad may grow slots_, so no reference into it is held across the call.
+      Slot& parent = slots_[parentSlot];
+      if (problem.empty()) {
+        ++slots_[handle.slot].dependencyCount;
+      } else {
+        parent.error += (parent.error.empty() ? "" : "; ") + ("dependOn path=" + request.path + " type=" + std::string(request.typeName) + " from \"" + parent.path + "\": " + problem);
+        anyFailed = true;
+      }
+      parent.dependencies.push_back(handle);
+    }
+
+    if (anyFailed) {
+      events_.push_back(AssetEvent{UntypedHandle{parentSlot, slots_[parentSlot].generation}, AssetEventKind::Failed});
     }
   }
 
-  UntypedHandle AssetServer::dependencyUntyped(UntypedHandle parent, uint32_t index, std::string_view typeName) const {
+  UntypedHandle AssetServer::dependencyUntyped(UntypedHandle parent, uint32_t index, [[maybe_unused]] std::string_view typeName) const {
     OLY_ASSERT(isCurrent(parent), "dependency handle=%u:%u index=%u type=%.*s: stale parent handle", parent.slot, parent.generation, index, int(typeName.size()), typeName.data());
     const Slot& slot = slots_[parent.slot];
     OLY_ASSERT(index < slot.dependencies.size(), "dependency handle=%u:%u path=%s index=%u type=%.*s: the parent has %zu dependencies (they exist once it is loaded)", parent.slot, parent.generation, slot.path.c_str(), index, int(typeName.size()), typeName.data(), slot.dependencies.size());
     const UntypedHandle handle = slot.dependencies[index];
-    const std::string_view dependencyName = types_[slots_[handle.slot].typeIndex].name;
+    if (handle.isNull()) {
+      return handle;
+    }
+    [[maybe_unused]] const std::string_view dependencyName = types_[slots_[handle.slot].typeIndex].name;
     OLY_ASSERT(dependencyName == typeName, "dependency handle=%u:%u path=%s index=%u type=%.*s: the dependency %s is of type %.*s", parent.slot, parent.generation, slot.path.c_str(), index, int(typeName.size()), typeName.data(), slots_[handle.slot].path.c_str(), int(dependencyName.size()), dependencyName.data());
     return handle;
   }
@@ -174,37 +213,54 @@ namespace oly::assets {
       // Threads finish in any order; the request order keeps the events the same in every run.
       std::sort(results.begin(), results.end(), [](const detail::LoadResult& left, const detail::LoadResult& right) { return left.sequence < right.sequence; });
       receivedLoads_ += results.size();
-      std::vector<const detail::LoadResult*> parents;
+      std::vector<std::pair<uint32_t, const std::vector<detail::DependencyRequest>*>> parents;
 
-      for (detail::LoadResult& result : results) {
-        // A result whose asset was released, or whose slot was reused, is destroyed with `result`.
-        if (!isCurrent(result.handle)) {
-          continue;
-        }
+      const auto take = [&](detail::LoadResult& result) {
         Slot& slot = slots_[result.handle.slot];
-        if (slot.ownerCount == 0 && slot.dependencyCount == 0) {
-          continue;
-        }
-
         if (result.succeeded) {
           const AssetType& type = types_[slot.typeIndex];
           type.place(type.store, result.handle, result.asset.release());
           slot.state = LoadState::Loaded;
           events_.push_back(AssetEvent{result.handle, AssetEventKind::Loaded});
           if (!result.dependencies.empty()) {
-            parents.push_back(&result);
+            parents.emplace_back(result.handle.slot, &result.dependencies);
           }
         } else {
           slot.state = LoadState::Failed;
           slot.error = std::move(result.error);
           events_.push_back(AssetEvent{result.handle, AssetEventKind::Failed});
         }
+      };
+
+      // A result with no lease left waits: a parent taken at this apply point may name its path again.
+      std::vector<detail::LoadResult*> unleased;
+      for (detail::LoadResult& result : results) {
+        // A result whose asset was released, or whose slot was reused, is destroyed with `results`.
+        if (!isCurrent(result.handle)) {
+          continue;
+        }
+        const Slot& slot = slots_[result.handle.slot];
+        if (slot.ownerCount == 0 && slot.dependencyCount == 0) {
+          unleased.push_back(&result);
+        } else {
+          take(result);
+        }
       }
 
-      // Slots are given in (parent slot, index) order, so they depend only on which results this apply point takes.
-      std::sort(parents.begin(), parents.end(), [](const detail::LoadResult* left, const detail::LoadResult* right) { return left->handle.slot < right->handle.slot; });
-      for (const detail::LoadResult* parent : parents) {
-        loadDependencies(parent->handle.slot, parent->dependencies);
+      while (!parents.empty()) {
+        // Slots are given in (parent slot, index) order, so they depend only on which results this apply point takes.
+        std::sort(parents.begin(), parents.end(), [](const auto& left, const auto& right) { return left.first < right.first; });
+        const auto round = std::exchange(parents, {});
+        for (const auto& [parentSlot, requests] : round) {
+          loadDependencies(parentSlot, *requests);
+        }
+
+        for (detail::LoadResult*& result : unleased) {
+          if (result != nullptr && slots_[result->handle.slot].dependencyCount > 0) {
+            take(*result);
+            result = nullptr;
+          }
+        }
       }
     }
 
@@ -221,6 +277,9 @@ namespace oly::assets {
       }
 
       for (const UntypedHandle dependency : slot.dependencies) {
+        if (dependency.isNull()) {
+          continue;
+        }
         Slot& dependencySlot = slots_[dependency.slot];
         --dependencySlot.dependencyCount;
         if (dependencySlot.ownerCount == 0 && dependencySlot.dependencyCount == 0) {
@@ -263,6 +322,10 @@ namespace oly::assets {
     while (!pending.empty()) {
       const UntypedHandle current = pending.back();
       pending.pop_back();
+      // A null dependency is a path its parent's loader named that could not load (see error()).
+      if (current.isNull()) {
+        return LoadState::Failed;
+      }
       if (visited[current.slot]) {
         continue;
       }

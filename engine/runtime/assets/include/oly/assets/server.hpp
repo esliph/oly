@@ -70,7 +70,7 @@ namespace oly::assets {
     struct Slot {
       std::string path;
       std::string error;
-      // Each one holds a dependency lease, dropped when this slot is freed.
+      // Each one holds a dependency lease, dropped when this slot is freed; null for a path that could not load.
       std::vector<UntypedHandle> dependencies;
       uint32_t generation = 1;
       uint32_t ownerCount = 0;
@@ -124,7 +124,8 @@ namespace oly::assets {
       return typed<T>(loadUntyped(path, core::Identity<T>::qualifiedName));
     }
 
-    // The handle of the dependency a loader named with LoadContext::dependOn, once the parent is loaded.
+    // The handle of the dependency a loader named with LoadContext::dependOn, once the parent is loaded; null when
+    // that path could not load (no loader, or loaded as another type: see error(parent)).
     template <class D, class T>
     Handle<D> dependency(Handle<T> parent, uint32_t index) const {
       static_assert(core::HasIdentity<D>, "dependency: an asset type needs a core::Identity");
@@ -162,8 +163,11 @@ namespace oly::assets {
    private:
     void addLoader(std::string_view extension, const AssetType& type, const detail::LoadJob& job);
     UntypedHandle loadUntyped(std::string_view path, std::string_view typeName);
-    // The handle of `path`, a new slot with its load queued if the path is unknown; no lease.
-    UntypedHandle slotOf(std::string_view path, std::string_view typeName, const char* operation);
+    // The null handle when the path is not live.
+    UntypedHandle knownHandle(std::string_view path) const;
+    const LoaderEntry* findLoader(std::string_view path, std::string_view typeName) const;
+    // A new slot with its load queued; no lease.
+    UntypedHandle startLoad(std::string_view path, const LoaderEntry& loader);
     void loadDependencies(uint32_t parentSlot, std::span<const detail::DependencyRequest> requests);
     UntypedHandle dependencyUntyped(UntypedHandle parent, uint32_t index, std::string_view typeName) const;
     bool isCurrent(UntypedHandle handle) const noexcept;

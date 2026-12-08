@@ -71,6 +71,30 @@ namespace {
     return true;
   }
 
+  // Names its file's content as a Chain whatever its extension, so a data file can name a path of another type.
+  bool loadChainOfAnyPath(oly::assets::LoadContext& context, Chain& asset) {
+    if (!readText(context, asset.next)) {
+      return false;
+    }
+    asset.dependencyIndex = context.dependOn<Chain>(asset.next);
+    return true;
+  }
+
+  bool loadBrokenChain(oly::assets::LoadContext& context, Chain&) {
+    context.dependOn<Text>("a.txt");
+    context.fail("broken " + std::string(context.path()));
+    return false;
+  }
+
+  bool hasEvent(const oly::assets::AssetServer& server, oly::assets::UntypedHandle handle, oly::assets::AssetEventKind kind) {
+    for (const oly::assets::AssetEvent& event : server.events()) {
+      if (event.handle == handle && event.kind == kind) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   struct ServerFixture {
     oly::ecs::World world;
     oly::assets::MemorySource source;
@@ -80,6 +104,8 @@ namespace {
       : server(world, {.loaderThreads = loaderThreads, .deterministic = true}, [this] { return &source; }) {
       server.registerLoader<Text>(".txt", loadText);
       server.registerLoader<Chain>(".chain", loadChain);
+      server.registerLoader<Chain>(".any", loadChainOfAnyPath);
+      server.registerLoader<Chain>(".broken", loadBrokenChain);
     }
 
     void write(std::string path, std::string_view text) {
@@ -235,4 +261,76 @@ TEST_CASE("a cycle loads both members and stateWithDependencies returns") {
   CHECK(fixture.server.state(second.untyped) == oly::assets::LoadState::Loaded);
   CHECK(fixture.server.dependency<Chain>(second, 0) == first);
   CHECK(fixture.server.stateWithDependencies(first.untyped) == oly::assets::LoadState::Loaded);
+}
+
+TEST_CASE("a dependency whose owner released it in the step of its load stays alive and loads") {
+  ServerFixture fixture;
+  fixture.write("a.txt", "alpha");
+  fixture.write("p.chain", "a.txt");
+  const oly::assets::Handle<Text> leafOfGame = fixture.server.load<Text>("a.txt");
+  const oly::assets::Handle<Chain> parent = fixture.server.load<Chain>("p.chain");
+  fixture.server.release(leafOfGame.untyped);
+
+  fixture.step();
+
+  const oly::assets::Handle<Text> leaf = fixture.server.dependency<Text>(parent, 0);
+  CHECK(leaf == leafOfGame);
+  CHECK(fixture.server.state(leaf.untyped) == oly::assets::LoadState::Loaded);
+  CHECK(hasEvent(fixture.server, leaf.untyped, oly::assets::AssetEventKind::Loaded));
+  CHECK(fixture.world.resource<oly::assets::Assets<Text>>().get(leaf)->value == "alpha");
+  CHECK(fixture.server.leaseCount(leaf.untyped) == 1);
+  CHECK(fixture.server.stateWithDependencies(parent.untyped) == oly::assets::LoadState::Loaded);
+}
+
+TEST_CASE("a dependency path with no loader fails the parent with its dependencies, not the parent itself") {
+  ServerFixture fixture;
+  fixture.write("p.chain", "a.bin");
+
+  const oly::assets::Handle<Chain> parent = fixture.server.load<Chain>("p.chain");
+  fixture.stepUntilIdle();
+  const std::string_view error = fixture.server.error(parent.untyped);
+
+  CHECK(fixture.server.state(parent.untyped) == oly::assets::LoadState::Loaded);
+  CHECK(fixture.server.stateWithDependencies(parent.untyped) == oly::assets::LoadState::Failed);
+  CHECK(error.find("p.chain") != std::string_view::npos);
+  CHECK(error.find("a.bin") != std::string_view::npos);
+  CHECK(error.find("no loader") != std::string_view::npos);
+  CHECK(fixture.server.dependency<Text>(parent, 0).isNull());
+  CHECK(fixture.server.liveAssetCount() == 1);
+}
+
+TEST_CASE("a dependency path loaded as another type fails the parent with its dependencies and sends a Failed event") {
+  ServerFixture fixture;
+  fixture.write("a.txt", "alpha");
+  fixture.write("m.any", "a.txt");
+  const oly::assets::Handle<Text> leafOfGame = fixture.server.load<Text>("a.txt");
+
+  const oly::assets::Handle<Chain> parent = fixture.server.load<Chain>("m.any");
+  fixture.step();
+  const bool failedEvent = hasEvent(fixture.server, parent.untyped, oly::assets::AssetEventKind::Failed);
+  fixture.stepUntilIdle();
+  const std::string_view error = fixture.server.error(parent.untyped);
+
+  CHECK(failedEvent);
+  CHECK(fixture.server.state(parent.untyped) == oly::assets::LoadState::Loaded);
+  CHECK(fixture.server.stateWithDependencies(parent.untyped) == oly::assets::LoadState::Failed);
+  CHECK(error.find("m.any") != std::string_view::npos);
+  CHECK(error.find("a.txt") != std::string_view::npos);
+  CHECK(error.find("dependencies_test::Text") != std::string_view::npos);
+  CHECK(fixture.server.dependency<Chain>(parent, 0).isNull());
+  CHECK(fixture.server.leaseCount(leafOfGame.untyped) == 1);
+}
+
+TEST_CASE("a failed parent requests none of its dependencies") {
+  ServerFixture fixture;
+  fixture.write("a.txt", "alpha");
+  fixture.write("c.broken", "");
+
+  const oly::assets::Handle<Chain> parent = fixture.server.load<Chain>("c.broken");
+  fixture.stepUntilIdle();
+
+  CHECK(fixture.server.state(parent.untyped) == oly::assets::LoadState::Failed);
+  CHECK(fixture.server.error(parent.untyped) == "broken c.broken");
+  CHECK(fixture.server.liveAssetCount() == 1);
+  CHECK(fixture.server.loadsInFlight() == 0);
 }
