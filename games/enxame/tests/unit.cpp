@@ -241,6 +241,26 @@ namespace {
     check(chunk != nullptr && expected && chunk->layers == expected->layers && chunk->deposits == expected->deposits && chunk->openness == expected->openness, "chunk: the server's chunk is decodeChunk of the same entry");
   }
 
+  void releasingEveryChunkLeaseFreesEveryChunkAtTheNextApplyPoint() {
+    EnxameAssetFixture fixture;
+    oly::assets::AssetServer& server = fixture.server();
+    enxame::ChunkLeases leases;
+
+    for (const enxame::ChunkCoordinate coordinate : enxame::chunksNear(0.0f, 0.0f, 1.0f, 1)) {
+      leases.add(coordinate, server.load<game::Chunk>(enxame::chunkPath(coordinate)));
+    }
+
+    server.waitForLoads();
+    const size_t loaded = enxame::liveChunkCount(server);
+
+    leases.releaseAll(server);
+    server.update();
+
+    check(loaded == 4, "liveChunkCount: the four chunks of the corner are live");
+    check(enxame::liveChunkCount(server) == 0, "releaseAll: no chunk is live after the next apply point");
+    check(!leases.contains({0, 0}), "releaseAll: the leases forget every chunk");
+  }
+
   void aChunkPathOutsideTheRegionFails() {
     EnxameAssetFixture fixture;
 
@@ -515,6 +535,7 @@ int main() {
   aChunkIsLoadedWithItsDependenciesOnlyOnceTheTilesetAndTheAtlasAre();
   aChunkThroughTheServerEqualsDecodeChunk();
   aChunkPathOutsideTheRegionFails();
+  releasingEveryChunkLeaseFreesEveryChunkAtTheNextApplyPoint();
   theAtlasReloadsWithoutARestart();
 
   std::error_code ignored;

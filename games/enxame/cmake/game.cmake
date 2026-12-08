@@ -154,16 +154,17 @@ else()
               -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hash.cmake)
   endfunction()
 
-  # enxame_check_laps(<name> <arguments...>): the live chunk count after the first and the second streaming lap are equal.
-  function(enxame_check_laps name)
+  # enxame_check_laps(<name> <assets|naive> <arguments...>): the run measured that chunk source, and the live chunk count after
+  # the first and the second streaming lap are equal.
+  function(enxame_check_laps name chunkSource)
     set(out ${CMAKE_CURRENT_BINARY_DIR}/laps_${name}.json)
     add_test(NAME enxame.streaming.${name}
-      COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_laps.cmake)
+      COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -DCHUNK_SOURCE=${chunkSource} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_laps.cmake)
   endfunction()
 
-  enxame_check_laps(S7_3072 --headless --scenario S7 --size 10000 --steps 3072 --commit test)
-  enxame_check_laps(S7_full --headless --scenario S7 --size 10000 --commit test)
-  enxame_check_laps(S7_naive_full --headless --scenario S7 --size 10000 --naive-chunks --commit test)
+  enxame_check_laps(S7_3072 assets --headless --scenario S7 --size 10000 --steps 3072 --commit test)
+  enxame_check_laps(S7_full assets --headless --scenario S7 --size 10000 --commit test)
+  enxame_check_laps(S7_naive_full naive --headless --scenario S7 --size 10000 --naive-chunks --commit test)
 
   enxame_check_hash(S1 S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 1 --commit test)
   enxame_check_hash(S2 S2 0xf66e1e60dd9ed320 --headless --scenario S2 --size 50000 --steps 120 --threads 1 --commit test)
@@ -185,6 +186,10 @@ else()
   enxame_check_hash(S7 S7 0xf4ab584491db9b32 --headless --scenario S7 --size 10000 --steps 120 --threads 1 --commit test)
   enxame_check_hash(S7_threads8 S7 0xf4ab584491db9b32 --headless --scenario S7 --size 10000 --steps 120 --threads 8 --commit test)
   enxame_check_hash(S7_naive S7 0xf4ab584491db9b32 --headless --scenario S7 --size 10000 --steps 120 --threads 1 --naive-chunks --commit test)
+  # 1700 steps cross the switch from the resident to the streaming segment at step 1536.
+  enxame_check_hash(S7_streaming S7 0x9c12fb1aec1a9e28 --headless --scenario S7 --size 10000 --steps 1700 --threads 1 --commit test)
+  enxame_check_hash(S7_streaming_threads8 S7 0x9c12fb1aec1a9e28 --headless --scenario S7 --size 10000 --steps 1700 --threads 8 --commit test)
+  enxame_check_hash(S7_streaming_naive S7 0x9c12fb1aec1a9e28 --headless --scenario S7 --size 10000 --steps 1700 --threads 1 --naive-chunks --commit test)
   enxame_check_hash(S5 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --steps 10000 --threads 1 --commit test)
   enxame_check_hash(S5_threads8 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --steps 10000 --threads 8 --commit test)
 

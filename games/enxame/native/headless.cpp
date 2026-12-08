@@ -17,6 +17,7 @@
 #endif
 
 #include "allocation_counter.hpp"
+#include "assets.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/game.hpp"
 #include "oly/app/save.hpp"
@@ -201,7 +202,8 @@ namespace enxame {
       return values.empty() ? 0 : percentile(values, rank);
     }
 
-    std::string s7SegmentsJson(const Measurements& measurements, const char* hash) {
+    // chunkSource is "assets" or "naive": the loader the run measured.
+    std::string s7SegmentsJson(const Measurements& measurements, const char* hash, const char* chunkSource) {
       const std::vector<uint64_t>& resident = measurements.residentStepNanoseconds;
       const std::vector<uint64_t>& streaming = measurements.streamingStepNanoseconds;
       std::string bytesAfterLap = "[";
@@ -223,8 +225,8 @@ namespace enxame {
       }
 
       char text[900];
-      std::snprintf(text, sizeof(text), "{ \"worldHash\": \"%s\", \"segments\": { \"resident\": { \"p50\": %llu, \"p99\": %llu, \"max\": %llu }, \"streaming\": { \"p50\": %llu, \"p99\": %llu, \"max\": %llu, \"residentBytesAfterLap\": %s, \"liveChunksAfterLap\": %s } }, \"ratio\": %s }",
-                    hash, static_cast<unsigned long long>(percentileOrZero(resident, 50.0)), static_cast<unsigned long long>(residentP99), static_cast<unsigned long long>(percentileOrZero(resident, 100.0)),
+      std::snprintf(text, sizeof(text), "{ \"worldHash\": \"%s\", \"chunkSource\": \"%s\", \"segments\": { \"resident\": { \"p50\": %llu, \"p99\": %llu, \"max\": %llu }, \"streaming\": { \"p50\": %llu, \"p99\": %llu, \"max\": %llu, \"residentBytesAfterLap\": %s, \"liveChunksAfterLap\": %s } }, \"ratio\": %s }",
+                    hash, chunkSource, static_cast<unsigned long long>(percentileOrZero(resident, 50.0)), static_cast<unsigned long long>(residentP99), static_cast<unsigned long long>(percentileOrZero(resident, 100.0)),
                     static_cast<unsigned long long>(percentileOrZero(streaming, 50.0)), static_cast<unsigned long long>(percentileOrZero(streaming, 99.0)), static_cast<unsigned long long>(percentileOrZero(streaming, 100.0)),
                     bytesAfterLap.c_str(), chunksAfterLap.c_str(), ratio);
 
@@ -243,7 +245,7 @@ namespace enxame {
       }
 
       if (scenario == ScenarioId::S7) {
-        return s7SegmentsJson(measurements, hash);
+        return s7SegmentsJson(measurements, hash, world.tryResource<NaiveChunkStore>() != nullptr ? "naive" : "assets");
       }
 
       if (scenario == ScenarioId::S3) {
@@ -354,19 +356,16 @@ namespace enxame {
       return 0;
     }
 
-    // The live chunks of the store S7 runs: the naive store's, or the asset server's live assets but the tileset and the
-    // atlas, which every chunk holds.
     size_t liveChunks(oly::ecs::World& world, const oly::app::Engine& engine) {
       if (const NaiveChunkStore* store = world.tryResource<NaiveChunkStore>()) {
         return store->liveChunks();
       }
 
-      const uint32_t live = engine.assets().liveAssetCount();
-
-      return live < 2 ? 0 : live - 2;
+      return liveChunkCount(engine.assets());
     }
 
-    // Before the clock, so the resident segment loads nothing while it is measured.
+    // Before the clock, so the resident segment loads nothing while it is measured. The asset run also keeps a lease on the
+    // tileset for the whole run, so the streaming segment reads chunks only, as the naive store does.
     void loadTheResidentSegment(oly::ecs::World& world, oly::app::Engine& engine) {
       if (NaiveChunkStore* store = world.tryResource<NaiveChunkStore>()) {
         store->setReleasing(false);
@@ -377,12 +376,13 @@ namespace enxame {
 
       ChunkLeases& leases = world.resource<ChunkLeases>();
       leases.setReleasing(false);
+      engine.assets().load<game::Tileset>(TilesetPath);
       loadEveryChunkOfThePath(engine.assets(), leases);
     }
 
-    // The naive store forgets every chunk, so its first streaming step reads its 7 x 7 chunks again. The leases are released
-    // by the streaming steps instead: a chunk still under the camera keeps its lease and is not read again.
-    void startTheStreamingSegment(oly::ecs::World& world) {
+    // Outside the clock, both stores drop every chunk, so the first streaming step loads its 7 x 7 chunks from an empty
+    // set. The asset server frees them at an apply point run here, not inside the next measured step.
+    void startTheStreamingSegment(oly::ecs::World& world, oly::app::Engine& engine) {
       if (NaiveChunkStore* store = world.tryResource<NaiveChunkStore>()) {
         store->clear();
         store->setReleasing(true);
@@ -390,18 +390,21 @@ namespace enxame {
         return;
       }
 
-      world.resource<ChunkLeases>().setReleasing(true);
+      ChunkLeases& leases = world.resource<ChunkLeases>();
+      leases.releaseAll(engine.assets());
+      leases.setReleasing(true);
+      engine.assets().update();
     }
 
     // The first lap is the resident segment; its end is the only moment the store changes mode, outside the clock.
-    void recordStreamingStep(oly::ecs::World& world, const oly::app::Engine& engine, uint32_t step, uint64_t nanoseconds, Measurements& measurements) {
+    void recordStreamingStep(oly::ecs::World& world, oly::app::Engine& engine, uint32_t step, uint64_t nanoseconds, Measurements& measurements) {
       const uint32_t residentSteps = workloads::S7ResidentLaps * workloads::S7StepsPerLap;
 
       if (step < residentSteps) {
         measurements.residentStepNanoseconds.push_back(nanoseconds);
 
         if (step + 1 == residentSteps) {
-          startTheStreamingSegment(world);
+          startTheStreamingSegment(world, engine);
         }
 
         return;

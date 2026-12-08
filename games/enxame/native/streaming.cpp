@@ -7,6 +7,8 @@
 
 #include "chunk_streaming.hpp"
 #include "oly/core/assert.hpp"
+#include "oly/core/identity.hpp"
+#include "oly/core/stable_id.hpp"
 #include "s7_streaming.hpp"
 
 namespace enxame {
@@ -98,8 +100,23 @@ namespace enxame {
     });
   }
 
+  void ChunkLeases::releaseAll(oly::assets::AssetServer& server) {
+    for (const auto& [key, handle] : handles_) {
+      server.release(handle.untyped);
+    }
+
+    handles_.clear();
+  }
+
   std::string chunkPath(ChunkCoordinate coordinate) {
     return regionPath(coordinate) + "#" + std::to_string(regionEntry(coordinate));
+  }
+
+  size_t liveChunkCount(const oly::assets::AssetServer& server) {
+    const oly::core::StableId chunkType = oly::core::stableIdOf(oly::core::Identity<game::Chunk>::qualifiedName);
+    const std::vector<oly::assets::LiveAsset> live = server.liveAssets();
+
+    return static_cast<size_t>(std::count_if(live.begin(), live.end(), [&](const oly::assets::LiveAsset& asset) { return asset.type == chunkType; }));
   }
 
   void loadEveryChunkOfThePath(NaiveChunkStore& store) {

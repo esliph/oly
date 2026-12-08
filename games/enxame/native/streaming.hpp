@@ -65,6 +65,8 @@ namespace enxame {
     bool contains(ChunkCoordinate coordinate) const;
     void add(ChunkCoordinate coordinate, oly::assets::Handle<game::Chunk> handle);
     void releaseOutside(std::span<const ChunkCoordinate> sortedKept, oly::app::Commands& commands);
+    // Between frames: the chunks are freed at the server's next apply point.
+    void releaseAll(oly::assets::AssetServer& server);
 
     // The resident segment holds every chunk of the path and releases none.
     void setReleasing(bool releasing) {
@@ -78,6 +80,9 @@ namespace enxame {
 
   // "<region file>#<entry>": the loader reads only that entry's bytes of the region file.
   std::string chunkPath(ChunkCoordinate coordinate);
+
+  // The live game::Chunk assets, counting the leases staged since the last apply point.
+  size_t liveChunkCount(const oly::assets::AssetServer& server);
 
   struct CameraPathCursor {
     uint32_t step = 0;
