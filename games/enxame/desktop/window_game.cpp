@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
+#include <utility>
 
 #include "oly/app/system_parameters.hpp"
 #include "oly/camera2d/plugin.hpp"
@@ -29,6 +31,7 @@ namespace enxame {
 
     ScenarioId windowScenario = ScenarioId::Playable;
     uint32_t windowSize = 0;
+    std::string windowAssetDirectory;
 
     float screenX(const oly::camera2d::Camera& camera, float worldX) {
       return (worldX - camera.x) * camera.zoom + LogicalWidth / 2.0f;
@@ -99,9 +102,10 @@ namespace enxame {
     }
   }
 
-  void setWindowScenario(ScenarioId scenario, uint32_t size) {
+  void setWindowScenario(ScenarioId scenario, uint32_t size, std::string assetDirectory) {
     windowScenario = scenario;
     windowSize = size;
+    windowAssetDirectory = std::move(assetDirectory);
   }
 
   EnxameGame::EnxameGame()
@@ -117,7 +121,7 @@ namespace enxame {
     actionMap.bind(railgun::fire, Key::Space);
 
     SDL_SetRenderLogicalPresentation(window.renderer(), LogicalWidth, LogicalHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-    configureScenario(windowScenario, windowSize, engine);
+    configureScenario(windowScenario, windowSize, engine, windowAssetDirectory);
     createWorld(windowScenario, windowSize, engine);
 
     if (engine.world().tryResource<TileMap>() != nullptr) {

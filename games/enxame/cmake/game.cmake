@@ -15,16 +15,19 @@ add_subdirectory(plugins/railgun)
 set(enxameS5Hash 0x21c16d888746fd84)
 
 if(enxameEnvironment STREQUAL "web")
+  # The asset loaders read the atlas with SDL's BMP loader, which the web build does not link: its S7 takes the naive store.
   file(GLOB simulationSources CONFIGURE_DEPENDS native/*.cpp web/*.cpp)
+  list(REMOVE_ITEM simulationSources ${CMAKE_CURRENT_SOURCE_DIR}/native/assets.cpp)
 
   oly_add_game(enxame_s5
     ENVIRONMENT web
     DIMENSION 2d
     SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/enxame.oly
     SOURCES ${simulationSources}
-    DEPENDS ecs app input capi
+    DEPENDS ecs assets app input capi
     PLUGINS physics2d camera2d waves railgun)
   target_include_directories(enxame_s5 PRIVATE native native/workloads)
+  target_compile_definitions(enxame_s5 PRIVATE ENXAME_HAS_ASSET_LOADERS=0)
   target_link_libraries(enxame_s5 PRIVATE enxame_core)
   # The run reads its arguments and writes its JSON on the real file system, and its exit code reaches Node.
   # oly_add_game exports only _malloc and _free, so without _main the module never calls main.
@@ -49,10 +52,11 @@ else()
     DIMENSION 2d
     SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/enxame.oly
     SOURCES ${gameSources}
-    DEPENDS ecs app input native_host
+    DEPENDS ecs assets app input native_host
     PLUGINS physics2d camera2d waves railgun inspector_imgui)
   target_include_directories(enxame PRIVATE native native/workloads desktop)
   target_link_libraries(enxame PRIVATE enxame_core)
+  target_compile_definitions(enxame PRIVATE ENXAME_HAS_ASSET_LOADERS=1)
 
   # S7 and the game read these files from <executable folder>/assets. The stamp depends on the binary, which holds the writer and everything the terrain draws from (random.hpp, S1's obstacle rate).
   set(enxameAssetDirectory $<TARGET_FILE_DIR:enxame>/assets)
@@ -65,8 +69,15 @@ else()
   add_custom_target(enxame_assets ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/assets.stamp)
   add_dependencies(enxame_assets enxame)
 
-  add_executable(enxame_unit tests/unit.cpp)
-  target_link_libraries(enxame_unit PRIVATE enxame_core)
+  # The asset tests need the game's schema header and the libraries it names, so they borrow the game's include folders and
+  # libraries, and build after it.
+  get_target_property(enxameIncludeDirectories enxame INCLUDE_DIRECTORIES)
+  get_target_property(enxameLibraries enxame LINK_LIBRARIES)
+  add_executable(enxame_unit tests/unit.cpp native/assets.cpp native/asset_writer.cpp native/streaming.cpp)
+  target_include_directories(enxame_unit PRIVATE ${enxameIncludeDirectories})
+  target_link_libraries(enxame_unit PRIVATE ${enxameLibraries})
+  target_compile_definitions(enxame_unit PRIVATE ENXAME_HAS_ASSET_LOADERS=1)
+  add_dependencies(enxame_unit enxame)
   oly_warnings(enxame_unit)
 
   add_test(NAME enxame.unit COMMAND enxame_unit)
@@ -152,6 +163,7 @@ else()
 
   enxame_check_laps(S7_3072 --headless --scenario S7 --size 10000 --steps 3072 --commit test)
   enxame_check_laps(S7_full --headless --scenario S7 --size 10000 --commit test)
+  enxame_check_laps(S7_naive_full --headless --scenario S7 --size 10000 --naive-chunks --commit test)
 
   enxame_check_hash(S1 S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 1 --commit test)
   enxame_check_hash(S2 S2 0xf66e1e60dd9ed320 --headless --scenario S2 --size 50000 --steps 120 --threads 1 --commit test)
@@ -169,6 +181,10 @@ else()
   # 100 steps, not 120: at step 120 the wave is cleared and the world is empty.
   enxame_check_hash(S8w S8w 0x8add7feb85392009 --headless --scenario S8w --size 2000 --steps 100 --threads 1 --commit test)
   enxame_check_hash(S8w_threads8 S8w 0x8add7feb85392009 --headless --scenario S8w --size 2000 --steps 100 --threads 8 --commit test)
+  # S7's hash is the same through the asset server and the naive store: the chunks never touch the World.
+  enxame_check_hash(S7 S7 0xf4ab584491db9b32 --headless --scenario S7 --size 10000 --steps 120 --threads 1 --commit test)
+  enxame_check_hash(S7_threads8 S7 0xf4ab584491db9b32 --headless --scenario S7 --size 10000 --steps 120 --threads 8 --commit test)
+  enxame_check_hash(S7_naive S7 0xf4ab584491db9b32 --headless --scenario S7 --size 10000 --steps 120 --threads 1 --naive-chunks --commit test)
   enxame_check_hash(S5 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --steps 10000 --threads 1 --commit test)
   enxame_check_hash(S5_threads8 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --steps 10000 --threads 8 --commit test)
 

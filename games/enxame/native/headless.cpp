@@ -6,7 +6,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <filesystem>
 #include <memory>
 #include <optional>
 #include <span>
@@ -355,24 +354,54 @@ namespace enxame {
       return 0;
     }
 
-    std::string assetDirectoryOf(const LaunchOptions& options) {
-      if (!options.assets.empty()) {
-        return options.assets;
+    // The live chunks of the store S7 runs: the naive store's, or the asset server's live assets but the tileset and the
+    // atlas, which every chunk holds.
+    size_t liveChunks(oly::ecs::World& world, const oly::app::Engine& engine) {
+      if (const NaiveChunkStore* store = world.tryResource<NaiveChunkStore>()) {
+        return store->liveChunks();
       }
 
-      return (std::filesystem::path(options.passThrough[0]).parent_path() / "assets").string();
+      const uint32_t live = engine.assets().liveAssetCount();
+
+      return live < 2 ? 0 : live - 2;
+    }
+
+    // Before the clock, so the resident segment loads nothing while it is measured.
+    void loadTheResidentSegment(oly::ecs::World& world, oly::app::Engine& engine) {
+      if (NaiveChunkStore* store = world.tryResource<NaiveChunkStore>()) {
+        store->setReleasing(false);
+        loadEveryChunkOfThePath(*store);
+
+        return;
+      }
+
+      ChunkLeases& leases = world.resource<ChunkLeases>();
+      leases.setReleasing(false);
+      loadEveryChunkOfThePath(engine.assets(), leases);
+    }
+
+    // The naive store forgets every chunk, so its first streaming step reads its 7 x 7 chunks again. The leases are released
+    // by the streaming steps instead: a chunk still under the camera keeps its lease and is not read again.
+    void startTheStreamingSegment(oly::ecs::World& world) {
+      if (NaiveChunkStore* store = world.tryResource<NaiveChunkStore>()) {
+        store->clear();
+        store->setReleasing(true);
+
+        return;
+      }
+
+      world.resource<ChunkLeases>().setReleasing(true);
     }
 
     // The first lap is the resident segment; its end is the only moment the store changes mode, outside the clock.
-    void recordStreamingStep(NaiveChunkStore& store, uint32_t step, uint64_t nanoseconds, Measurements& measurements) {
+    void recordStreamingStep(oly::ecs::World& world, const oly::app::Engine& engine, uint32_t step, uint64_t nanoseconds, Measurements& measurements) {
       const uint32_t residentSteps = workloads::S7ResidentLaps * workloads::S7StepsPerLap;
 
       if (step < residentSteps) {
         measurements.residentStepNanoseconds.push_back(nanoseconds);
 
         if (step + 1 == residentSteps) {
-          store.clear();
-          store.setReleasing(true);
+          startTheStreamingSegment(world);
         }
 
         return;
@@ -381,7 +410,7 @@ namespace enxame {
       measurements.streamingStepNanoseconds.push_back(nanoseconds);
 
       if (measurements.streamingStepNanoseconds.size() % workloads::S7StepsPerLap == 0) {
-        measurements.lapSamples.push_back({residentBytes(), store.liveChunks()});
+        measurements.lapSamples.push_back({residentBytes(), liveChunks(world, engine)});
       }
     }
 
@@ -540,7 +569,7 @@ namespace enxame {
     oly::ecs::World& world = instance.world;
     oly::app::Engine& engine = instance.engine;
     const bool streaming = *options.scenario == ScenarioId::S7;
-    configureScenario(*options.scenario, *options.size, engine, assetDirectoryOf(options));
+    configureScenario(*options.scenario, *options.size, engine, assetDirectoryOf(options), options.naiveChunks ? ChunkSource::NaiveStore : ChunkSource::AssetServer);
     uint32_t restoredFrame = 0;
 
     if (saved) {
@@ -567,9 +596,7 @@ namespace enxame {
     Measurements measurements;
 
     if (streaming) {
-      NaiveChunkStore& store = world.resource<NaiveChunkStore>();
-      store.setReleasing(false);
-      loadEveryChunkOfThePath(store);
+      loadTheResidentSegment(world, engine);
     }
 
     // A restored engine has no previous time, so this call only takes the time of the frame it resumes from.
@@ -602,7 +629,7 @@ namespace enxame {
         measurements.allocationsPerStep.push_back(allocated);
 
         if (streaming) {
-          recordStreamingStep(world.resource<NaiveChunkStore>(), frame - 1, elapsed, measurements);
+          recordStreamingStep(world, engine, frame - 1, elapsed, measurements);
         }
 
         if (*options.scenario == ScenarioId::S3) {
@@ -639,7 +666,7 @@ namespace enxame {
     }
 
     if (streaming && !measurements.streamingStepNanoseconds.empty() && measurements.lapSamples.size() < workloads::S7StreamingLaps) {
-      measurements.lapSamples.push_back({residentBytes(), world.resource<NaiveChunkStore>().liveChunks()});
+      measurements.lapSamples.push_back({residentBytes(), liveChunks(world, engine)});
     }
 
     writeJson(file.get(), options, info, run, engine, measurements, measuresOf(*options.scenario, world, engine, measurements));

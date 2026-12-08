@@ -24,11 +24,15 @@ namespace enxame {
     std::string commit;
     std::string out;
     std::string writeAssets; // writes the asset files of S7 into this folder, then stops
-    std::string assets; // where S7 reads them; <executable folder>/assets when empty
+    std::string assets; // where S7 and the playable game read them; <executable folder>/assets when empty
+    bool naiveChunks = false; // S7 reads its chunks with the naive store of its baseline, not the asset server
     std::optional<std::string> hashTrace; // where headless writes "<frame> <worldHash>" after every frame, warmup included (S4 refuses it)
     std::vector<char*> passThrough; // argv[0] and the arguments Enxame does not know, for runGame
   };
 
   // std::nullopt after printing the reason and the usage to stderr (exit 64).
   std::optional<LaunchOptions> parseCommandLine(int argumentCount, char** arguments);
+
+  // --assets, or the assets folder beside the executable.
+  std::string assetDirectoryOf(const LaunchOptions& options);
 }

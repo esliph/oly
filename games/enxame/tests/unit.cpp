@@ -1,20 +1,33 @@
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <optional>
 #include <span>
+#include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
+#include "asset_writer.hpp"
+#include "assets.hpp"
 #include "chunk_format.hpp"
 #include "chunk_streaming.hpp"
 #include "flow_field.hpp"
 #include "hashing.hpp"
+#include "oly/assets/file_source.hpp"
+#include "oly/assets/server.hpp"
+#include "oly/assets/store.hpp"
+#include "oly/ecs/world.hpp"
 #include "random.hpp"
 #include "s7_streaming.hpp"
 #include "spatial_hash.hpp"
 #include "statistics.hpp"
+#include "streaming.hpp"
 #include "tile_map.hpp"
 
 namespace {
@@ -39,6 +52,201 @@ namespace {
     });
 
     return count;
+  }
+
+  std::vector<std::byte> readFile(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    std::vector<char> characters{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+    std::vector<std::byte> bytes(characters.size());
+    std::transform(characters.begin(), characters.end(), bytes.begin(), [](char character) { return static_cast<std::byte>(character); });
+
+    return bytes;
+  }
+
+  void writeFile(const std::filesystem::path& path, std::span<const std::byte> bytes) {
+    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+  }
+
+  // Writing the 16 region files takes seconds, so the tests write them once and each fixture copies them.
+  const std::filesystem::path& writtenAssets() {
+    static const std::filesystem::path directory = [] {
+      const std::filesystem::path written = std::filesystem::temp_directory_path() / ("enxame_unit_assets_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+      check(enxame::writeAssets(written, enxame::workloads::S7Seed), "writeAssets: the test assets are written");
+
+      return written;
+    }();
+
+    return directory;
+  }
+
+  std::filesystem::path copyOfWrittenAssets() {
+    const std::filesystem::path copy = writtenAssets().string() + "_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    std::filesystem::copy(writtenAssets(), copy);
+
+    return copy;
+  }
+
+  class TemporaryDirectory {
+   private:
+    std::filesystem::path path_;
+
+   public:
+    explicit TemporaryDirectory(std::filesystem::path path)
+      : path_(std::move(path)) {}
+    TemporaryDirectory(const TemporaryDirectory&) = delete;
+    TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
+
+    ~TemporaryDirectory() {
+      std::error_code ignored;
+      std::filesystem::remove_all(path_, ignored);
+    }
+
+    const std::filesystem::path& path() const {
+      return path_;
+    }
+  };
+
+  // A copy of the written assets, read by a deterministic server with the Enxame's loaders that polls every millisecond.
+  class EnxameAssetFixture {
+   private:
+    // Declared first, so the folder outlives the server's loader threads.
+    TemporaryDirectory directory_;
+    oly::ecs::World world_;
+    oly::assets::FileSource source_;
+    oly::assets::AssetServer server_;
+
+   public:
+    EnxameAssetFixture()
+      : directory_(copyOfWrittenAssets()),
+        source_(directory_.path()),
+        server_(world_, {1, true, 1}, [this] { return &source_; }) {
+      enxame::registerAssetLoaders(server_);
+    }
+
+    oly::assets::AssetServer& server() {
+      return server_;
+    }
+
+    const std::filesystem::path& directory() const {
+      return directory_.path();
+    }
+
+    template <class T>
+    oly::assets::Handle<T> loadReady(std::string_view path) {
+      const oly::assets::Handle<T> handle = server_.load<T>(path);
+      server_.waitForLoads();
+
+      return handle;
+    }
+
+    // The stamp moves a second ahead, so the poll sees the change on any file system's clock.
+    void rewriteAtlasWithFirstSprite(enxame::SpriteRectangle sprite) {
+      const std::filesystem::path path = directory_.path() / enxame::AtlasPath;
+      std::optional<enxame::AtlasData> atlas = enxame::decodeAtlas(readFile(path));
+      atlas->sprites[0] = sprite;
+      const std::filesystem::file_time_type stamp = std::filesystem::last_write_time(path);
+
+      writeFile(path, enxame::encodeAtlas(*atlas));
+      std::filesystem::last_write_time(path, stamp + std::chrono::seconds(1));
+    }
+
+    // The steps until an update lists the event, `limit` when none does; each step waits 5 ms, so the poll can run.
+    uint32_t stepUntilEvent(oly::assets::UntypedHandle handle, oly::assets::AssetEventKind kind, uint32_t limit) {
+      for (uint32_t step = 0; step < limit; ++step) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        server_.update();
+
+        for (const oly::assets::AssetEvent& event : server_.events()) {
+          if (event.handle == handle && event.kind == kind) {
+            return step;
+          }
+        }
+      }
+
+      return limit;
+    }
+
+    const oly::assets::Assets<game::Atlas>& atlases() {
+      return world_.resource<oly::assets::Assets<game::Atlas>>();
+    }
+
+    const oly::assets::Assets<game::Chunk>& chunks() {
+      return world_.resource<oly::assets::Assets<game::Chunk>>();
+    }
+  };
+
+  // The entry of the region file, read with plain file calls.
+  std::optional<enxame::ChunkData> decodeEntry(const std::filesystem::path& directory, enxame::ChunkCoordinate coordinate) {
+    const std::vector<std::byte> region = readFile(directory / enxame::regionPath(coordinate));
+    const uint32_t position = enxame::regionEntryPosition(enxame::regionEntry(coordinate));
+    const std::optional<enxame::RegionEntry> entry = enxame::decodeRegionEntry(std::span(region).subspan(position, 8));
+
+    return enxame::decodeChunk(std::span(region).subspan(entry->offset, entry->size));
+  }
+
+  void theAtlasReloadsWithoutARestart() {
+    EnxameAssetFixture fixture;
+    const oly::assets::Handle<game::Atlas> atlas = fixture.loadReady<game::Atlas>(enxame::AtlasPath);
+
+    fixture.rewriteAtlasWithFirstSprite({8, 8, 16, 16});
+    const uint32_t steps = fixture.stepUntilEvent(atlas.untyped, oly::assets::AssetEventKind::Modified, 200);
+
+    check(steps < 200, "atlas: a changed atlas file reloads within 200 steps");
+    check(fixture.atlases().get(atlas) != nullptr && fixture.atlases().get(atlas)->sprites[0].x == 8, "atlas: the same handle reads the new first sprite");
+  }
+
+  void theAtlasHoldsRgbaPixels() {
+    EnxameAssetFixture fixture;
+
+    const oly::assets::Handle<game::Atlas> handle = fixture.loadReady<game::Atlas>(enxame::AtlasPath);
+
+    const game::Atlas* atlas = fixture.atlases().get(handle);
+    check(atlas != nullptr && atlas->sprites.size() == 4, "atlas: the four sprites of the written atlas load");
+    check(atlas != nullptr && atlas->width == 32 && atlas->height == 32 && atlas->pixels.size() == 32u * 32u * 4u, "atlas: 32 x 32 pixels of four bytes");
+    check(atlas != nullptr && atlas->pixels.size() > 3 && atlas->pixels[3] == 255, "atlas: an opaque bitmap converts with alpha 255");
+  }
+
+  void aChunkIsLoadedWithItsDependenciesOnlyOnceTheTilesetAndTheAtlasAre() {
+    EnxameAssetFixture fixture;
+    oly::assets::AssetServer& server = fixture.server();
+    const oly::assets::Handle<game::Chunk> chunk = server.load<game::Chunk>(enxame::chunkPath({12, 5}));
+    bool chunkLoadedBeforeItsDependencies = false;
+    bool dependenciesLoaded = false;
+
+    for (uint32_t step = 0; step < 10 && server.stateWithDependencies(chunk.untyped) != oly::assets::LoadState::Loaded; ++step) {
+      server.update();
+      chunkLoadedBeforeItsDependencies = chunkLoadedBeforeItsDependencies || (server.state(chunk.untyped) == oly::assets::LoadState::Loaded && server.stateWithDependencies(chunk.untyped) == oly::assets::LoadState::Loading);
+    }
+
+    if (server.stateWithDependencies(chunk.untyped) == oly::assets::LoadState::Loaded) {
+      const oly::assets::Handle<game::Tileset> tileset = server.dependency<game::Tileset>(chunk, 0);
+      const oly::assets::Handle<game::Atlas> atlas = server.dependency<game::Atlas>(tileset, 0);
+      dependenciesLoaded = server.state(tileset.untyped) == oly::assets::LoadState::Loaded && server.state(atlas.untyped) == oly::assets::LoadState::Loaded;
+    }
+
+    check(chunkLoadedBeforeItsDependencies, "chunk: the chunk alone is Loaded while its dependencies still load");
+    check(dependenciesLoaded, "chunk: stateWithDependencies is Loaded once the tileset and the atlas are");
+  }
+
+  void aChunkThroughTheServerEqualsDecodeChunk() {
+    EnxameAssetFixture fixture;
+    const enxame::ChunkCoordinate coordinate{37, 21};
+
+    const oly::assets::Handle<game::Chunk> handle = fixture.loadReady<game::Chunk>(enxame::chunkPath(coordinate));
+
+    const game::Chunk* chunk = fixture.chunks().get(handle);
+    const std::optional<enxame::ChunkData> expected = decodeEntry(fixture.directory(), coordinate);
+    check(chunk != nullptr && expected.has_value(), "chunk: the chunk and the region entry decode");
+    check(chunk != nullptr && expected && chunk->layers == expected->layers && chunk->deposits == expected->deposits && chunk->openness == expected->openness, "chunk: the server's chunk is decodeChunk of the same entry");
+  }
+
+  void aChunkPathOutsideTheRegionFails() {
+    EnxameAssetFixture fixture;
+
+    const oly::assets::Handle<game::Chunk> handle = fixture.loadReady<game::Chunk>("r.0.0.region#256");
+
+    check(fixture.server().state(handle.untyped) == oly::assets::LoadState::Failed, "chunk: an entry past the region's last fails");
   }
 
   void chunksNearClipsToTheMapAndKeepsRowOrder() {
@@ -303,6 +511,14 @@ int main() {
   theTerrainLayerIsTheSeedsMap();
   theCameraPathClosesAfterOneLap();
   aRegionEntryNamesItsFile();
+  theAtlasHoldsRgbaPixels();
+  aChunkIsLoadedWithItsDependenciesOnlyOnceTheTilesetAndTheAtlasAre();
+  aChunkThroughTheServerEqualsDecodeChunk();
+  aChunkPathOutsideTheRegionFails();
+  theAtlasReloadsWithoutARestart();
+
+  std::error_code ignored;
+  std::filesystem::remove_all(writtenAssets(), ignored);
 
   return failures == 0 ? 0 : 1;
 }

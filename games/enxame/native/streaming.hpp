@@ -10,7 +10,9 @@
 
 #include "chunk_format.hpp"
 #include "oly/app/system_parameters.hpp"
+#include "oly/assets/server.hpp"
 #include "oly/camera2d/plugin.hpp"
+#include "schema.generated.hpp"
 
 namespace enxame {
   struct FileCloser {
@@ -51,13 +53,43 @@ namespace enxame {
     }
   };
 
+  // The owner lease of each chunk streamChunks keeps, by coordinate.
+  class ChunkLeases {
+   private:
+    using Key = std::pair<int32_t, int32_t>; // (y, x): the order of chunksNear
+
+    std::map<Key, oly::assets::Handle<game::Chunk>> handles_;
+    bool releasing_ = true;
+
+   public:
+    bool contains(ChunkCoordinate coordinate) const;
+    void add(ChunkCoordinate coordinate, oly::assets::Handle<game::Chunk> handle);
+    void releaseOutside(std::span<const ChunkCoordinate> sortedKept, oly::app::Commands& commands);
+
+    // The resident segment holds every chunk of the path and releases none.
+    void setReleasing(bool releasing) {
+      releasing_ = releasing;
+    }
+
+    bool releasing() const {
+      return releasing_;
+    }
+  };
+
+  // "<region file>#<entry>": the loader reads only that entry's bytes of the region file.
+  std::string chunkPath(ChunkCoordinate coordinate);
+
   struct CameraPathCursor {
     uint32_t step = 0;
   };
 
   // Loads, before the clock, every chunk within the radius of any point of the path.
   void loadEveryChunkOfThePath(NaiveChunkStore& store);
+  // The same through the server, waiting for every load and its dependencies.
+  void loadEveryChunkOfThePath(oly::assets::AssetServer& server, ChunkLeases& leases);
 
   void moveCameraOnPath(oly::app::Res<oly::camera2d::Camera> camera, oly::app::Res<CameraPathCursor> cursor);
   void streamChunksNaive(oly::app::Res<const oly::camera2d::Camera> camera, oly::app::Res<NaiveChunkStore> store);
+  // Loads the chunks of chunksNear the camera that it holds no lease of, in row order, and releases those that left.
+  void streamChunks(oly::app::Res<const oly::camera2d::Camera> camera, oly::app::Res<oly::assets::AssetServer> server, oly::app::Res<ChunkLeases> leases, oly::app::Commands commands);
 }

@@ -66,6 +66,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [Keep the hot path fast](how-to/keep-the-hot-path-fast.md) | How do I keep a system that runs over many entities cheap? |
 | [Run systems in parallel](how-to/run-systems-in-parallel.md) | How do I use every core for the systems of a phase and for one large query? |
 | [Save and restore](how-to/save-and-restore.md) | How do I write a game to bytes and load it into a new one? |
+| [Load assets](how-to/load-assets.md) | How do I read an atlas or the chunks of a map from files, free what left, and see an edited file without a restart? |
 | [Use a plugin](how-to/use-a-plugin.md) | How do I turn on a plugin that already exists? |
 | [Write a plugin](how-to/write-a-plugin.md) | How do I move components, events and systems into a plugin and share it between games? |
 | [Upgrade the engine](how-to/upgrade-the-engine.md) | How do I move a game to another engine release? |

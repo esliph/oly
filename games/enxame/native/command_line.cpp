@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <string_view>
 
 namespace enxame {
@@ -9,7 +10,7 @@ namespace enxame {
     constexpr const char* Usage =
       "usage: enxame [--scenario <name>] [--size <n>] [--frames <n>]\n"
       "       enxame --headless --scenario <name> --size <n> --commit <sha> --out <file.json> [--timing on|off] [--steps <n>] [--threads <n>] [--archetype-idle <n>] [--hash-trace <file>]\n"
-      "                [--assets <folder>] [--save-at <frame> --save <file>] [--restore <file> [--resave <file>]]\n"
+      "                [--assets <folder>] [--naive-chunks] [--save-at <frame> --save <file>] [--restore <file> [--resave <file>]]\n"
       "       enxame --write-assets <folder>\n"
       "       enxame --list\n";
 
@@ -135,6 +136,8 @@ namespace enxame {
         options.writeAssets = arguments[++index];
       } else if (argument == "--assets" && hasValue) {
         options.assets = arguments[++index];
+      } else if (argument == "--naive-chunks") {
+        options.naiveChunks = true;
       } else if (argument == "--hash-trace") {
         if (!hasValue) {
           return refuse("--hash-trace needs a file");
@@ -185,5 +188,13 @@ namespace enxame {
     }
 
     return options;
+  }
+
+  std::string assetDirectoryOf(const LaunchOptions& options) {
+    if (!options.assets.empty()) {
+      return options.assets;
+    }
+
+    return (std::filesystem::path(options.passThrough[0]).parent_path() / "assets").string();
   }
 }

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <string>
 #include <vector>
 
 #include "chunk_streaming.hpp"
@@ -12,6 +13,19 @@ namespace enxame {
   namespace {
     bool coordinateLess(const ChunkCoordinate& left, const ChunkCoordinate& right) {
       return left.y != right.y ? left.y < right.y : left.x < right.x;
+    }
+
+    template <class Visit>
+    void forEachChunkOfThePath(Visit&& visit) {
+      const CameraPath path;
+
+      for (uint32_t step = 0; step < workloads::S7StepsPerLap; ++step) {
+        const auto [cameraX, cameraY] = path.positionAt(step);
+
+        for (const ChunkCoordinate coordinate : chunksNear(cameraX, cameraY, workloads::S7Horde.tileSize, workloads::S7Radius)) {
+          visit(coordinate);
+        }
+      }
     }
 
     bool readAt(std::FILE* file, uint32_t position, std::span<std::byte> destination) {
@@ -64,18 +78,46 @@ namespace enxame {
     chunks_.clear();
   }
 
-  void loadEveryChunkOfThePath(NaiveChunkStore& store) {
-    const CameraPath path;
+  bool ChunkLeases::contains(ChunkCoordinate coordinate) const {
+    return handles_.contains({coordinate.y, coordinate.x});
+  }
 
-    for (uint32_t step = 0; step < workloads::S7StepsPerLap; ++step) {
-      const auto [cameraX, cameraY] = path.positionAt(step);
+  void ChunkLeases::add(ChunkCoordinate coordinate, oly::assets::Handle<game::Chunk> handle) {
+    handles_.emplace(Key{coordinate.y, coordinate.x}, handle);
+  }
 
-      for (const ChunkCoordinate coordinate : chunksNear(cameraX, cameraY, workloads::S7Horde.tileSize, workloads::S7Radius)) {
-        if (!store.contains(coordinate)) {
-          store.load(coordinate);
-        }
+  void ChunkLeases::releaseOutside(std::span<const ChunkCoordinate> sortedKept, oly::app::Commands& commands) {
+    std::erase_if(handles_, [&](const auto& item) {
+      const bool left = !std::binary_search(sortedKept.begin(), sortedKept.end(), ChunkCoordinate{item.first.second, item.first.first}, coordinateLess);
+
+      if (left) {
+        commands.release(item.second);
       }
-    }
+
+      return left;
+    });
+  }
+
+  std::string chunkPath(ChunkCoordinate coordinate) {
+    return regionPath(coordinate) + "#" + std::to_string(regionEntry(coordinate));
+  }
+
+  void loadEveryChunkOfThePath(NaiveChunkStore& store) {
+    forEachChunkOfThePath([&](ChunkCoordinate coordinate) {
+      if (!store.contains(coordinate)) {
+        store.load(coordinate);
+      }
+    });
+  }
+
+  void loadEveryChunkOfThePath(oly::assets::AssetServer& server, ChunkLeases& leases) {
+    forEachChunkOfThePath([&](ChunkCoordinate coordinate) {
+      if (!leases.contains(coordinate)) {
+        leases.add(coordinate, server.load<game::Chunk>(chunkPath(coordinate)));
+      }
+    });
+
+    server.waitForLoads();
   }
 
   void moveCameraOnPath(oly::app::Res<oly::camera2d::Camera> camera, oly::app::Res<CameraPathCursor> cursor) {
@@ -95,6 +137,20 @@ namespace enxame {
 
     if (store->releasing()) {
       store->retainOnly(wanted);
+    }
+  }
+
+  void streamChunks(oly::app::Res<const oly::camera2d::Camera> camera, oly::app::Res<oly::assets::AssetServer> server, oly::app::Res<ChunkLeases> leases, oly::app::Commands commands) {
+    const std::vector<ChunkCoordinate> wanted = chunksNear(camera->x, camera->y, workloads::S7Horde.tileSize, workloads::S7Radius);
+
+    for (const ChunkCoordinate coordinate : wanted) {
+      if (!leases->contains(coordinate)) {
+        leases->add(coordinate, server->load<game::Chunk>(chunkPath(coordinate)));
+      }
+    }
+
+    if (leases->releasing()) {
+      leases->releaseOutside(wanted, commands);
     }
   }
 }

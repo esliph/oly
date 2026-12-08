@@ -2,9 +2,12 @@
 
 #include <array>
 #include <cstdio>
+#include <memory>
 #include <string>
 #include <utility>
 
+#include "assets.hpp"
+#include "oly/assets/file_source.hpp"
 #include "oly/camera2d/plugin.hpp"
 #include "oly/core/assert.hpp"
 #include "oly/input/physical_button.hpp"
@@ -114,13 +117,34 @@ namespace enxame {
       engine.addSystem<&toggleStatus>(oly::app::UpdateAfter{}, "toggleStatus");
     }
 
+#if ENXAME_HAS_ASSET_LOADERS
+    // The Engine's own "file" source reads under EngineConfig::assetRoot; the region files are under assetDirectory.
+    void readChunksThroughTheAssetServer(oly::app::Engine& engine, const std::string& assetDirectory) {
+      engine.provideService<oly::assets::AssetSource>("enxame", std::make_unique<oly::assets::FileSource>(assetDirectory));
+      engine.chooseService<oly::assets::AssetSource>("enxame");
+      registerAssetLoaders(engine.assets());
+      engine.world().insertResource(ChunkLeases());
+    }
+#endif
+
     // S7 is S1's horde beside the camera's walk; the simulation never reads the chunks.
-    void configureStreaming(oly::app::Engine& engine, const std::string& assetDirectory) {
+    void configureStreaming(oly::app::Engine& engine, const std::string& assetDirectory, ChunkSource chunkSource) {
       configureHorde(engine, workloads::S7Horde);
-      engine.world().insertResource(NaiveChunkStore(assetDirectory));
       engine.world().insertResource(CameraPathCursor());
       addHordeSystems(engine);
       engine.addSystem<&moveCameraOnPath>(oly::app::UpdateBefore{}, "moveCameraOnPath");
+
+#if ENXAME_HAS_ASSET_LOADERS
+      if (chunkSource == ChunkSource::AssetServer) {
+        readChunksThroughTheAssetServer(engine, assetDirectory);
+        engine.addSystem<&streamChunks>(oly::app::UpdateBefore{}, "streamChunks").after<&moveCameraOnPath>();
+
+        return;
+      }
+#endif
+
+      static_cast<void>(chunkSource);
+      engine.world().insertResource(NaiveChunkStore(assetDirectory));
       engine.addSystem<&streamChunksNaive>(oly::app::UpdateBefore{}, "streamChunksNaive").after<&moveCameraOnPath>();
     }
 
@@ -205,6 +229,18 @@ namespace enxame {
       engine.addSystem<&fireTurrets>(oly::app::UpdateAfter{}, "fireTurrets");
       engine.addSystem<&moveProjectiles>(oly::app::UpdateAfter{}, "moveProjectiles").after<&fireTurrets>().before<railgun::Railgun>();
     }
+
+    // S5's world, with the chunks around the camera streamed as S7 streams them; nothing reads them until phase 6 draws them.
+    void configurePlayableGame(oly::app::Engine& engine, const std::string& assetDirectory) {
+      configurePlayableWorld(engine);
+
+#if ENXAME_HAS_ASSET_LOADERS
+      readChunksThroughTheAssetServer(engine, assetDirectory);
+      engine.addSystem<&streamChunks>(oly::app::UpdateBefore{}, "streamChunks");
+#else
+      static_cast<void>(assetDirectory);
+#endif
+    }
   }
 
   std::optional<ScenarioId> parseScenario(std::string_view name) {
@@ -251,7 +287,7 @@ namespace enxame {
     return true;
   }
 
-  void configureScenario(ScenarioId scenario, uint32_t size, oly::app::Engine& engine, const std::string& assetDirectory) {
+  void configureScenario(ScenarioId scenario, uint32_t size, oly::app::Engine& engine, const std::string& assetDirectory, ChunkSource chunkSource) {
     OLY_ASSERT(scenarioInfo(scenario).blockedReason.empty() && scenario != ScenarioId::S4, "configureScenario: scenario %u is blocked or is the measurement of S1 and S2", static_cast<unsigned>(scenario));
 
     engine.actions().bind(game::place, oly::input::MouseButton::Left);
@@ -270,13 +306,16 @@ namespace enxame {
         configureHierarchy(engine);
         break;
       case ScenarioId::S7:
-        configureStreaming(engine, assetDirectory);
+        configureStreaming(engine, assetDirectory, chunkSource);
         break;
       case ScenarioId::S8:
         configureWaves<&spawnWave>(workloads::S8Waves, size, engine);
         break;
       case ScenarioId::S8w:
         configureWaves<&spawnMutatingWave>(workloads::S8wWaves, size, engine);
+        break;
+      case ScenarioId::Playable:
+        configurePlayableGame(engine, assetDirectory);
         break;
       default:
         configurePlayableWorld(engine);
