@@ -13,6 +13,10 @@ namespace oly::assets {
                                    Loaded,
                                    Failed };
 
+  // Whether the file part of `path` (before any '#') names a file under a source's root, read lexically: it is not absolute,
+  // has no drive or root, and no ".." component. A path from data, such as a save or a dependency, is checked with it.
+  bool staysUnderRoot(std::string_view path) noexcept;
+
   // Loader threads call a source, so an implementation is thread-safe.
   class AssetSource {
    public:

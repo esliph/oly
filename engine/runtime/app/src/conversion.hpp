@@ -50,6 +50,8 @@ namespace oly::app::detail {
       uint32_t destinationElementSize;
       std::vector<uint32_t> enumMap; // by saved value: the value of the same name here, or InvalidValue
       std::string enumName;
+      std::string handlePath; // "<type>.<field>", for the refusal of a handle
+      core::StableId assetType; // Handle: the asset type its saved entry must have
       std::unique_ptr<TypeConversion> nested;
     };
 
@@ -57,7 +59,7 @@ namespace oly::app::detail {
 
     uint32_t sourceSize_ = 0;
     uint32_t destinationSize_ = 0;
-    uint32_t assetCount_ = 0; // of the save, which bounds the index a handle holds
+    std::span<const SavedAsset> savedAssets_; // what a saved handle indexes
     bool holdsHandle_ = false;
     std::vector<Field> fields_;
 

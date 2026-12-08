@@ -63,7 +63,7 @@ The game configures the `Engine` first (`setUpGame`, resources, systems, binding
 - A machine the save lacks starts in its first state: a root machine, and a machine bound under a state a root machine starts in, in the first `frame` call with its `onEnter` hooks; a machine bound under a state a restored machine is in, at once, with no hook. The report lists it in `startedMachines`.
 - No observer runs. A query taken before the restore sees the restored rows.
 - Every held button is released.
-- Each saved asset is loaded again from its path, with its owner lease count, and the restore waits for those loads and for the dependencies they name, as deterministic mode does. A dependency comes back shared by its parents, with the counts it had. Every handle field is rewritten to the restored handle, a null one stays null. A path that fails to load still restores: the asset reads `Failed`, and the report lists it in `failedAssets` as `<path>: <error>`, as it does a path for which this build has no loader of its asset type (the field is then null).
+- Each saved asset is loaded again from its path, with its owner lease count, and the restore waits for those loads and for the dependencies they name, as deterministic mode does. A dependency comes back shared by its parents, with the counts it had. Every handle field is rewritten to the restored handle, a null one stays null. A path that fails to load still restores: the asset reads `Failed`, and the report lists it in `failedAssets` as `<path>: <error>`. A path this build cannot load at all (no loader for its asset type, or for its extension) is listed there too, by cause, and the handles to it are null.
 - The first `frame` call then runs as for a new game ([The loop](loop.md#the-first-frame)): the rebuild phases run, the root machines the save lacks start, and the time is recorded with no step.
 
 ## A save from another build
@@ -88,7 +88,7 @@ When every type of the save is the same in this build (fields, types, offsets an
 
 A save this build cannot read is a refusal: the report holds the reason, and the `World` and the `Engine` are unchanged. `restore` refuses a save when:
 
-- it is not a save, its format version is not 1, 2 or 3, it ends early, or it contradicts itself (a handle that names no asset of the save, an asset listed twice);
+- it is not a save, its format version is not 1, 2 or 3, it ends early, or it contradicts itself (a handle that names no asset of the save, or an asset of another type than its field's, an asset listed twice, an asset path that is absolute or has a `..` component);
 - a type is a component in one build and a resource in the other, or any other change of kind;
 - a field changed its type, its array length or the struct, enum or asset type it names;
 - a saved enum value has no name in this build;

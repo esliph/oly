@@ -214,7 +214,8 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 | `the component <Type> is not trivially copyable in this build`, `the component <Type> does not have the size of its schema type in this build`, `the resource <Type> cannot be loaded from bytes in this build` | the C++ type registered under the schema name is not the generated one | use the generated type |
 | `the saved state <state> of the machine <machine> no longer exists` | a state was renamed or removed from the `.oly` | keep the state, or start without the save |
 | `the saved machine <machine> is bound under a state that its parent machine is not in` | the sub-machine bindings changed since the save | restore the binding, or start without the save |
-| `a saved handle holds the asset <slot>:<generation>, which is not an index into the <n> assets of the save`, `the save names the asset <path> twice` | the handles or the assets of the save are damaged | load another save |
+| `the field <Type>.<field> holds the handle <slot>:<generation>, which is not an index into the <n> assets of the save`, `the field <Type>.<field> holds a handle to the saved asset <path>, which is of another asset type`, `the save names the asset <path> twice` | the handles or the assets of the save are damaged | load another save |
+| `the save names the asset path <path>, which leaves the asset root` | a saved path is absolute or has a `..` component | load another save |
 | any other text | the save is damaged | load another save |
 
 #### `input`

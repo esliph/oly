@@ -118,6 +118,28 @@ namespace {
     }
   }
 
+  // Where the asset type of the saved entry of `path` sits: just before its path, a u32 length and the characters.
+  size_t assetTypeOffset(const std::vector<std::byte>& bytes, std::string_view path) {
+    std::vector<std::byte> entry(sizeof(uint32_t));
+    const uint32_t length = static_cast<uint32_t>(path.size());
+    std::memcpy(entry.data(), &length, sizeof length);
+    const std::vector<std::byte> characters = bytesOf(path);
+    entry.insert(entry.end(), characters.begin(), characters.end());
+    const auto found = std::search(bytes.begin(), bytes.end(), entry.begin(), entry.end());
+    REQUIRE(found != bytes.end());
+
+    return static_cast<size_t>(found - bytes.begin()) - sizeof(oly::core::StableId);
+  }
+
+  void setAssetType(std::vector<std::byte>& bytes, std::string_view path, oly::core::StableId type) {
+    std::memcpy(bytes.data() + assetTypeOffset(bytes, path), &type, sizeof type);
+  }
+
+  void renameAsset(std::vector<std::byte>& bytes, std::string_view path, std::string_view renamed) {
+    REQUIRE(path.size() == renamed.size());
+    std::memcpy(bytes.data() + assetTypeOffset(bytes, path) + sizeof(oly::core::StableId) + sizeof(uint32_t), renamed.data(), renamed.size());
+  }
+
   // The smallest save a build reads: no type, no entity, the empty archetype only.
   std::vector<std::byte> emptySave(uint32_t version) {
     oly::app::detail::ByteWriter writer;
@@ -305,5 +327,62 @@ TEST_CASE("saving a restored world with handles gives the same bytes") {
   REQUIRE(restored.engine.restore(bytes).loaded());
 
   CHECK(restored.engine.save() == bytes);
+  checkWorld(restored.world);
+}
+
+TEST_CASE("a saved handle that names an asset of another type refuses the load before any asset loads") {
+  SavedAssetsFixture original;
+  original.spawnHolder(original.loadReady("a.txt"));
+  std::vector<std::byte> bytes = original.engine.save();
+  setAssetType(bytes, "a.txt", oly::core::stableIdOf("game::Note"));
+
+  SavedAssetsFixture restored;
+  const LoadReport report = restored.engine.restore(bytes);
+
+  CHECK_FALSE(report.loaded());
+  CHECK_MESSAGE(report.refusal.find("game::Holder.text") != std::string::npos, report.refusal);
+  CHECK_MESSAGE(report.refusal.find("another asset type") != std::string::npos, report.refusal);
+  CHECK(restored.server().liveAssetCount() == 0);
+  CHECK(restored.world.slotCount() == 0);
+}
+
+TEST_CASE("a saved asset path that leaves the asset root refuses the load, absolute or through ..") {
+  SavedAssetsFixture original;
+  original.loadReady("a.txt");
+  const std::vector<std::byte> bytes = original.engine.save();
+  std::vector<std::byte> absolute = bytes;
+  std::vector<std::byte> climbing = bytes;
+  renameAsset(absolute, "a.txt", "/a.tx");
+  renameAsset(climbing, "a.txt", "../ab");
+
+  SavedAssetsFixture fromAbsolute;
+  SavedAssetsFixture fromClimbing;
+  const LoadReport absoluteReport = fromAbsolute.engine.restore(absolute);
+  const LoadReport climbingReport = fromClimbing.engine.restore(climbing);
+
+  CHECK_FALSE(absoluteReport.loaded());
+  CHECK_MESSAGE(absoluteReport.refusal.find("the save names the asset path /a.tx, which leaves the asset root") != std::string::npos, absoluteReport.refusal);
+  CHECK_FALSE(climbingReport.loaded());
+  CHECK_MESSAGE(climbingReport.refusal.find("../ab") != std::string::npos, climbingReport.refusal);
+  CHECK(fromAbsolute.server().liveAssetCount() == 0);
+  CHECK(fromClimbing.server().liveAssetCount() == 0);
+}
+
+TEST_CASE("a saved asset this build cannot load is reported by cause: its asset type, or its extension") {
+  SavedAssetsFixture original;
+  original.loadReady("a.txt");
+  original.loadReady("b.txt");
+  std::vector<std::byte> bytes = original.engine.save();
+  setAssetType(bytes, "a.txt", oly::core::stableIdOf("game::Note"));
+  renameAsset(bytes, "b.txt", "b.png");
+
+  SavedAssetsFixture restored;
+  const LoadReport report = restored.engine.restore(bytes);
+
+  REQUIRE(report.loaded());
+  REQUIRE(report.failedAssets.size() == 2);
+  CHECK(report.failedAssets[0] == "a.txt: this build has no loader for its asset type");
+  CHECK_MESSAGE(report.failedAssets[1].rfind("b.png: this build has no loader for the extension \".png\"", 0) == 0, report.failedAssets[1]);
+  CHECK(restored.server().liveAssetCount() == 0);
   checkWorld(restored.world);
 }

@@ -78,25 +78,32 @@ namespace oly::assets {
     }
   }
 
-  UntypedHandle AssetServer::restoreAsset(core::StableId type, std::string_view path, uint32_t ownerLeases) {
+  UntypedHandle AssetServer::restoreAsset(core::StableId type, std::string_view path, uint32_t ownerLeases, std::string& error) {
     const auto knownType = std::find_if(types_.begin(), types_.end(), [type](const AssetType& candidate) { return candidate.stableId == type; });
 
     if (knownType == types_.end()) {
+      error = "this build has no loader for its asset type";
       return {};
     }
 
+    const std::string_view typeName = knownType->name;
     UntypedHandle handle = knownHandle(path);
 
     if (handle.isNull()) {
-      const LoaderEntry* loader = findLoader(path, knownType->name);
+      const LoaderEntry* loader = findLoader(path, typeName);
 
       if (loader == nullptr) {
+        error = "this build has no loader for the extension \"" + std::string(extensionOf(path)) + "\" and the asset type " + std::string(typeName);
         return {};
       }
 
-      resolveSource("restoreAsset", path, knownType->name);
+      resolveSource("restoreAsset", path, typeName);
       handle = startLoad(path, *loader);
     } else if (types_[slots_[handle.slot].typeIndex].stableId != type) {
+      error = "the path is loaded as the asset type " + std::string(types_[slots_[handle.slot].typeIndex].name);
+      return {};
+    } else if (ownerLeases > UINT32_MAX - slots_[handle.slot].ownerCount) {
+      error = "its owner leases would pass UINT32_MAX (" + std::to_string(slots_[handle.slot].ownerCount) + " held, " + std::to_string(ownerLeases) + " saved)";
       return {};
     }
 

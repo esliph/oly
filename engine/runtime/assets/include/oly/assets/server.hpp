@@ -169,9 +169,10 @@ namespace oly::assets {
     std::vector<LiveAsset> liveAssets() const;
 
     // A save's asset: loads `path` as the asset type `type` (a known path keeps its handle) and gives it `ownerLeases` at
-    // once, so an asset only a parent holds waits, unfreed, for that parent's load to name it. Null when this build has no
-    // loader for the type and the path's extension, or the path is loaded as another type.
-    UntypedHandle restoreAsset(core::StableId type, std::string_view path, uint32_t ownerLeases);
+    // once, so an asset only a parent holds waits, unfreed, for that parent's load to name it. Null, with `error` saying why
+    // and nothing changed, when this build has no loader for the type or for the path's extension, the path is loaded as
+    // another type, or the owner leases would pass UINT32_MAX.
+    UntypedHandle restoreAsset(core::StableId type, std::string_view path, uint32_t ownerLeases, std::string& error);
 
     // One poll pass now, on the calling thread, instead of waiting for the interval (tests and tools). A changed file
     // reloads from the next update; in deterministic mode that update waits for the reload.

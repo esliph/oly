@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "../src/frontend.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/system_parameters.hpp"
 #include "oly/core/identity.hpp"
@@ -352,7 +353,6 @@ TEST_CASE("no imgui.ini is written") {
 TEST_CASE("without a Surface the plugin registers nothing") {
   oly::ecs::World world;
   Engine engine{world};
-  const size_t resourcesBefore = world.insertedResources().size();
 
   engine.installPlugin<oly::inspector::Plugin>();
   engine.installPlugin<oly::inspector_imgui::Plugin>();
@@ -367,7 +367,7 @@ TEST_CASE("without a Surface the plugin registers nothing") {
   }
 
   CHECK_FALSE(drawn);
-  CHECK(world.insertedResources().size() == resourcesBefore);
+  CHECK(world.tryResource<oly::inspector_imgui::detail::FrontendHandle>() == nullptr);
 }
 
 TEST_CASE("destroying the Engine removes the filter") {

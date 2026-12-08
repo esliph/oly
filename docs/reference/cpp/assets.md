@@ -2,7 +2,7 @@
 
 [Reference](../../README.md#reference) · Glossary: [Assets](../glossary.md#assets)
 
-Headers: `oly/assets/handle.hpp` for `UntypedHandle`, `Handle<T>` and `typed`, `oly/assets/source.hpp` for `AssetSource` and `LoadState`, `oly/assets/memory_source.hpp` for `MemorySource` and, on a desktop build, `oly/assets/file_source.hpp` for `FileSource`; `oly/assets/server.hpp` for `AssetServer`, `AssetServerConfig`, `AssetEvent`, `AssetEventKind` and `LiveAsset`, `oly/assets/store.hpp` for `Assets<T>`, `oly/assets/loader.hpp` for `Loader<T>` and `LoadContext`, `oly/assets/lease.hpp` for `LeaseChange`. The module knows paths, bytes, types and dependencies only. Why handles are plain values and leases explicit: [Assets](../../explanation/assets.md).
+Headers: `oly/assets/handle.hpp` for `UntypedHandle`, `Handle<T>` and `typed`, `oly/assets/source.hpp` for `AssetSource`, `LoadState` and `staysUnderRoot`, `oly/assets/memory_source.hpp` for `MemorySource` and, on a desktop build, `oly/assets/file_source.hpp` for `FileSource`; `oly/assets/server.hpp` for `AssetServer`, `AssetServerConfig`, `AssetEvent`, `AssetEventKind` and `LiveAsset`, `oly/assets/store.hpp` for `Assets<T>`, `oly/assets/loader.hpp` for `Loader<T>` and `LoadContext`, `oly/assets/lease.hpp` for `LeaseChange`. The module knows paths, bytes, types and dependencies only. Why handles are plain values and leases explicit: [Assets](../../explanation/assets.md).
 
 ## Handles
 
@@ -51,6 +51,14 @@ class AssetSource {
 
 The role that gives bytes to the assets. `read` replaces `bytes` with `size` bytes from `offset` (`WholeFile` reads to the end) and returns `true`; a missing path or a range past the end returns `false` and sets `error` to a message that names the path. `modificationStamp` is a value that changes whenever the content of the path changes, and is empty when the path does not exist. Loader threads call a source, so an implementation is thread-safe.
 
+### `staysUnderRoot`
+
+```cpp
+bool staysUnderRoot(std::string_view path) noexcept;
+```
+
+Whether the file part of `path` (before any `#`) names a file under a source's root, read lexically, without touching the disk: `false` for a path that starts with `/` or `\`, has a drive (`C:`), or has a `..` component. `FileSource` refuses such a path, and `Engine::restore` refuses a save that names one, since a path from a file must not reach outside the asset root.
+
 ### `MemorySource`
 
 ```cpp
@@ -72,7 +80,7 @@ class FileSource final : public AssetSource {
 };
 ```
 
-A source that reads the files under `root`. The stamp of a path is the last write time of its file. It is built on the desktop; a web build does not compile it.
+A source that reads the files under `root`. The stamp of a path is the last write time of its file. A path that does not [stay under the root](#staysunderroot), a dependency's included, fails with `read path=<path>: the path leaves the asset root <root>` and has no stamp, so its asset reads `Failed`. It is built on the desktop; a web build does not compile it.
 
 ## Server
 
@@ -163,12 +171,12 @@ struct LiveAsset {
 };
 
 std::vector<LiveAsset> liveAssets() const;
-UntypedHandle restoreAsset(core::StableId type, std::string_view path, uint32_t ownerLeases);
+UntypedHandle restoreAsset(core::StableId type, std::string_view path, uint32_t ownerLeases, std::string& error);
 ```
 
 What `Engine::save` and `Engine::restore` use to keep the assets in a save ([Save and restore](../../how-to/save-and-restore.md#6-keep-asset-handles-in-saved-data)). `liveAssets` lists the slots in use in slot order, with the stable id of their asset type and their owner leases, the staged changes counted; the leases that parents hold are not listed, since a parent's load takes them again. An asset that no lease holds any more is left out. `path` is valid until the next apply point.
 
-`restoreAsset` loads `path` as the asset type whose stable id is `type`, like a `load` (a known path keeps its handle), and adds `ownerLeases` to its owner count at once rather than at the next apply point. An asset restored with no owner lease is freed at the end of the next apply point unless a parent's load names it before, which is how a dependency comes back shared. It returns the null handle, with no `OLY_ASSERT`, when no loader of this build matches the type and the extension, or when the path is known as another type. A first load with no asset source stops with `OLY_ASSERT`, as `load` does.
+`restoreAsset` loads `path` as the asset type whose stable id is `type`, like a `load` (a known path keeps its handle), and adds `ownerLeases` to its owner count at once rather than at the next apply point. An asset restored with no owner lease is freed at the end of the next apply point unless a parent's load names it before, which is how a dependency comes back shared. It returns the null handle and changes nothing, with no `OLY_ASSERT`, setting `error` to the cause: `this build has no loader for its asset type`, `this build has no loader for the extension "<extension>" and the asset type <type>`, `the path is loaded as the asset type <type>`, or `its owner leases would pass UINT32_MAX (<held> held, <saved> saved)`. A first load with no asset source stops with `OLY_ASSERT`, as `load` does.
 
 ### Queries
 

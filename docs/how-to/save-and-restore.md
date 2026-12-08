@@ -95,7 +95,7 @@ A save from an older or newer build loads when its types can be matched by name.
 
 ## 6. Keep asset handles in saved data
 
-A handle in a component or a `.oly` resource survives a save: the save lists the live assets with their paths and owner leases, and `restore` loads them again and rewrites every handle field before it returns. Check `failedAssets` in the report: a file missing on this machine still restores, its handle reads `Failed`.
+A handle in a component or a `.oly` resource survives a save: the save lists the live assets with their paths and owner leases, and `restore` loads them again and rewrites every handle field before it returns. Check `failedAssets` in the report, one `<path>: <error>` per saved asset that did not come back: a file missing on this machine still restores and its handle reads `Failed`; an asset this build has no loader for (its asset type or its extension) leaves its handles null.
 
 A lease is a count, not a holder. A lease held by state that is not saved, such as a handle in a C++ resource, comes back as a count that nothing will release. Keep the handles you release in saved data, or load them again after `restore` in a `RebuildDerived` system and release the restored count there.
 

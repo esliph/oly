@@ -9,6 +9,11 @@ namespace oly::assets {
     : root_(std::move(root)) {}
 
   bool FileSource::read(std::string_view path, uint64_t offset, uint64_t size, std::vector<std::byte>& bytes, std::string& error) {
+    if (!staysUnderRoot(path)) {
+      error = "read path=" + std::string(path) + ": the path leaves the asset root " + root_.string();
+      return false;
+    }
+
     const std::filesystem::path file = root_ / std::filesystem::path(path);
     std::error_code code;
     const bool exists = std::filesystem::is_regular_file(file, code);
@@ -36,6 +41,10 @@ namespace oly::assets {
   }
 
   std::optional<uint64_t> FileSource::modificationStamp(std::string_view path) {
+    if (!staysUnderRoot(path)) {
+      return std::nullopt;
+    }
+
     std::error_code code;
     const auto time = std::filesystem::last_write_time(root_ / std::filesystem::path(path), code);
     if (code) {

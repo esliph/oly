@@ -107,7 +107,7 @@ namespace oly::app::detail {
     std::unique_ptr<TypeConversion> conversion(new TypeConversion());
     conversion->sourceSize_ = saved.size;
     conversion->destinationSize_ = local.size;
-    conversion->assetCount_ = static_cast<uint32_t>(reader.assets().size());
+    conversion->savedAssets_ = reader.assets();
 
     for (const SavedField& savedField : saved.fields) {
       bool kept = false;
@@ -199,6 +199,8 @@ namespace oly::app::detail {
       } else if (localField.type == core::FieldType::Handle) {
         field.action = Field::Action::Handle;
         field.elementSize = sizeof(assets::UntypedHandle);
+        field.handlePath = fieldPath;
+        field.assetType = localField.typeId;
         conversion->holdsHandle_ = true;
       } else {
         field.action = Field::Action::Copy;
@@ -269,8 +271,13 @@ namespace oly::app::detail {
             assets::UntypedHandle saved;
             std::memcpy(&saved, source + field.sourceOffset + static_cast<size_t>(element) * field.elementSize, sizeof saved);
 
-            if (saved.generation != 0 || saved.slot > assetCount_) {
-              error = "a saved handle holds the asset " + std::to_string(saved.slot) + ":" + std::to_string(saved.generation) + ", which is not an index into the " + std::to_string(assetCount_) + " assets of the save";
+            if (saved.generation != 0 || saved.slot > savedAssets_.size()) {
+              error = "the field " + field.handlePath + " holds the handle " + std::to_string(saved.slot) + ":" + std::to_string(saved.generation) + ", which is not an index into the " + std::to_string(savedAssets_.size()) + " assets of the save";
+              return false;
+            }
+
+            if (saved.slot != 0 && savedAssets_[saved.slot - 1].type != field.assetType) {
+              error = "the field " + field.handlePath + " holds a handle to the saved asset " + savedAssets_[saved.slot - 1].path + ", which is of another asset type";
               return false;
             }
 

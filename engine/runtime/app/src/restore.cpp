@@ -322,8 +322,11 @@ namespace oly::app {
       std::vector<assets::UntypedHandle> handles;
       handles.reserve(reader.assets().size());
 
-      for (const detail::SavedAsset& asset : reader.assets()) {
-        handles.push_back(server.restoreAsset(asset.type, asset.path, asset.ownerLeases));
+      std::vector<std::string> errors(reader.assets().size());
+
+      for (size_t index = 0; index < reader.assets().size(); ++index) {
+        const detail::SavedAsset& asset = reader.assets()[index];
+        handles.push_back(server.restoreAsset(asset.type, asset.path, asset.ownerLeases, errors[index]));
       }
 
       server.waitForLoads();
@@ -332,7 +335,7 @@ namespace oly::app {
         const std::string& path = reader.assets()[index].path;
 
         if (handles[index].isNull()) {
-          failedAssets.push_back(path + ": this build has no loader for its asset type and extension");
+          failedAssets.push_back(path + ": " + errors[index]);
         } else if (server.state(handles[index]) == assets::LoadState::Failed) {
           failedAssets.push_back(path + ": " + std::string(server.error(handles[index])));
         }

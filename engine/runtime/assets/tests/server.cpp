@@ -370,3 +370,47 @@ TEST_CASE("destroying the server with 100 loads in flight joins its threads and 
 
   CHECK(Text::alive == 0);
 }
+
+TEST_CASE("restoreAsset gives a saved path its owner leases at once and loads it") {
+  ServerFixture fixture;
+  fixture.source.write("a.txt", bytesOf("alpha"));
+  std::string error;
+
+  const oly::assets::UntypedHandle handle = fixture.server.restoreAsset(oly::core::stableIdOf("assets_test::Text"), "a.txt", 3, error);
+  fixture.server.waitForLoads();
+
+  CHECK(error.empty());
+  CHECK(fixture.server.leaseCount(handle) == 3);
+  CHECK(fixture.get(oly::assets::typed<Text>(handle))->value == "alpha");
+}
+
+TEST_CASE("restoreAsset names why it gives no handle: an unknown asset type, no loader for the extension, another type") {
+  ServerFixture fixture;
+  std::string unknownType;
+  std::string noLoader;
+
+  const oly::assets::UntypedHandle unknown = fixture.server.restoreAsset(oly::core::stableIdOf("assets_test::Gone"), "a.txt", 1, unknownType);
+  const oly::assets::UntypedHandle wrongExtension = fixture.server.restoreAsset(oly::core::stableIdOf("assets_test::Text"), "a.png", 1, noLoader);
+
+  CHECK(unknown.isNull());
+  CHECK_MESSAGE(unknownType.find("no loader for its asset type") != std::string::npos, unknownType);
+  CHECK(wrongExtension.isNull());
+  CHECK_MESSAGE(noLoader.find("\".png\"") != std::string::npos, noLoader);
+  CHECK(fixture.server.liveAssetCount() == 0);
+}
+
+TEST_CASE("restoreAsset refuses owner leases that would pass UINT32_MAX and keeps the count") {
+  ServerFixture fixture;
+  fixture.source.write("a.txt", bytesOf("alpha"));
+  const oly::core::StableId text = oly::core::stableIdOf("assets_test::Text");
+  std::string firstError;
+  std::string overflowError;
+
+  const oly::assets::UntypedHandle handle = fixture.server.restoreAsset(text, "a.txt", UINT32_MAX - 1, firstError);
+  const oly::assets::UntypedHandle overflow = fixture.server.restoreAsset(text, "a.txt", 2, overflowError);
+
+  CHECK(firstError.empty());
+  CHECK(overflow.isNull());
+  CHECK_MESSAGE(overflowError.find("UINT32_MAX") != std::string::npos, overflowError);
+  CHECK(fixture.server.leaseCount(handle) == UINT32_MAX - 1);
+}

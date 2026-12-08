@@ -4,6 +4,7 @@
 
 #include "conversion.hpp"
 #include "oly/app/detail/save_format.hpp"
+#include "oly/assets/source.hpp"
 
 namespace oly::app::detail {
   namespace {
@@ -306,6 +307,12 @@ namespace oly::app::detail {
 
       if (reader.failed()) {
         refuse("the save is truncated: it ends inside the assets");
+        return;
+      }
+
+      // An asset source reads under its root, and a path from a file must not reach outside it.
+      if (!assets::staysUnderRoot(asset.path)) {
+        refuse("the save names the asset path " + asset.path + ", which leaves the asset root");
         return;
       }
 

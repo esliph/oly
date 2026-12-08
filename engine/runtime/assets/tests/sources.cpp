@@ -192,4 +192,26 @@ TEST_CASE("the file source's stamp changes when the file is rewritten with a lat
   CHECK(before.has_value());
   CHECK(source.modificationStamp("a.txt") != before);
 }
+TEST_CASE("the file source refuses a path that leaves its root, absolute or through ..") {
+  TemporaryRoot root;
+  std::filesystem::create_directories(root.path / "inner");
+  writeFile(root.path / "outside.txt", "secret");
+  oly::assets::FileSource source(root.path / "inner");
+  const std::string absolute = (root.path / "outside.txt").string();
+  std::vector<std::byte> bytes;
+  std::string climbError;
+  std::string absoluteError;
+
+  const bool climbed = source.read("../outside.txt", 0, oly::assets::AssetSource::WholeFile, bytes, climbError);
+  const bool absoluteRead = source.read(absolute, 0, oly::assets::AssetSource::WholeFile, bytes, absoluteError);
+
+  CHECK_FALSE(climbed);
+  CHECK_MESSAGE(climbError.find("read path=../outside.txt") != std::string::npos, climbError);
+  CHECK_MESSAGE(climbError.find("leaves the asset root") != std::string::npos, climbError);
+  CHECK_FALSE(absoluteRead);
+  CHECK_MESSAGE(absoluteError.find("read path=" + absolute) != std::string::npos, absoluteError);
+  CHECK(bytes.empty());
+  CHECK_FALSE(source.modificationStamp("../outside.txt").has_value());
+  CHECK_FALSE(source.modificationStamp(absolute).has_value());
+}
 #endif
