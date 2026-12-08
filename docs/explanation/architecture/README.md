@@ -10,7 +10,7 @@ Oly is a game engine in C++20 for indie 2D games, with 3D transforms in `essenti
 
 The pieces:
 
-- **Core**: the C++ engine (`core`, `ecs`, `input`, `app`) and its C API `oly*` (`capi`). The archetype ECS and every engine rule: the fixed-step loop, phases, pause, events, input actions, the schedule, states, declared access and the job pool, save and restore. It knows no environment. `core` (`engine/runtime/core/`) holds what every module uses and nothing game-facing: `OLY_ASSERT`, alignment, `SmallMap`, type names, stable ids, the reflection descriptors and `JobPool`.
+- **Core**: the C++ engine (`core`, `ecs`, `input`, `assets`, `app`) and its C API `oly*` (`capi`). The archetype ECS and every engine rule: the fixed-step loop, phases, pause, events, input actions, the schedule, states, declared access and the job pool, assets and their loader threads, save and restore. It knows no environment. `core` (`engine/runtime/core/`) holds what every module uses and nothing game-facing: `OLY_ASSERT`, alignment, `SmallMap`, type names, stable ids, the reflection descriptors and `JobPool`.
 - **Environment**: how the core is loaded and who drives the loop. Each environment has one **host** and zero or more **clients**.
   - `web`: the core compiled to WASM, in a browser or Node. Host in TypeScript (`@oly/web-host`). Client: TypeScript (`@oly/core`).
   - `native`: the core compiled for the machine. Host in C++ (`oly::native_host`: window, loop, input, on SDL3). No client: the game is C++.
@@ -36,6 +36,7 @@ Three rules guide the design:
  core (C++): app: Engine (loop, phases, declared access, dispatch on the pool,
                   events, schedule, machines, save and restore)
              input: ActionMap
+             assets: AssetServer (loader threads, leases, hot reload), Assets<T>
              capi: C API oly* + per-engine script invoker (web: WASM exports)
  ECS: component → entity → table → archetype → query / command_buffer → world
  base (core): assert, align, small_map, type_name, stable_id, reflection, job_pool

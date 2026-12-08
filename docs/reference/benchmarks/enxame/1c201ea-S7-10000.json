@@ -1,0 +1,3700 @@
+{
+  "scenario": "S7",
+  "size": 10000,
+  "a": {
+    "commit": "1c201ead5f4520c2b7a42c7e7b74e0b2ea6d14bb",
+    "label": "S7",
+    "runs": [
+      {
+        "commit": "1c201ead5f4520c2b7a42c7e7b74e0b2ea6d14bb",
+        "scenario": "S7",
+        "size": 10000,
+        "seed": 7,
+        "warmup": 0,
+        "steps": 4608,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 917129,
+          "p99": 6845399,
+          "max": 23631373
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 942,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 1300209,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 51216553,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 205,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCameraOnPath",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 256,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "streamChunks",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 5457,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 153,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 420,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 407153,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 241681,
+            "blocks": 10,
+            "busy": [
+              146624,
+              141833,
+              141905,
+              141270,
+              141393,
+              141895,
+              140830,
+              140452,
+              141884,
+              141239,
+              141188,
+              140994
+            ]
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 4608,
+            "median": 123,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 4608,
+            "median": 27315,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 123,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 174,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 2437
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 368
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 420
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 72
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 307
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 62
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 61
+          }
+        ],
+        "measures": {
+          "worldHash": "0xdd7a170a32c81bee",
+          "chunkSource": "assets",
+          "segments": {
+            "resident": {
+              "p50": 840536,
+              "p99": 2923811,
+              "max": 6199103
+            },
+            "streaming": {
+              "p50": 967473,
+              "p99": 7856772,
+              "max": 23631373,
+              "residentBytesAfterLap": [
+                29421568,
+                30339072
+              ],
+              "liveChunksAfterLap": [
+                49,
+                49
+              ]
+            }
+          },
+          "ratio": 8.082
+        }
+      },
+      {
+        "commit": "1c201ead5f4520c2b7a42c7e7b74e0b2ea6d14bb",
+        "scenario": "S7",
+        "size": 10000,
+        "seed": 7,
+        "warmup": 0,
+        "steps": 4608,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 954823,
+          "p99": 5233149,
+          "max": 29263762
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 758,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 1256279,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 56228815,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 225,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCameraOnPath",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 266,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "streamChunks",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 6005,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 164,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 420,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 410991,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 252041,
+            "blocks": 10,
+            "busy": [
+              146048,
+              142641,
+              143327,
+              143491,
+              142027,
+              142508,
+              142478,
+              141700,
+              142304,
+              141680,
+              142753,
+              142048
+            ]
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 4608,
+            "median": 133,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 4608,
+            "median": 27603,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 123,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 184,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 2190
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 369
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 440
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 72
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 307
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 62
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 62
+          }
+        ],
+        "measures": {
+          "worldHash": "0xdd7a170a32c81bee",
+          "chunkSource": "assets",
+          "segments": {
+            "resident": {
+              "p50": 869099,
+              "p99": 3690595,
+              "max": 10417703
+            },
+            "streaming": {
+              "p50": 996545,
+              "p99": 5851551,
+              "max": 29263762,
+              "residentBytesAfterLap": [
+                29409280,
+                30347264
+              ],
+              "liveChunksAfterLap": [
+                49,
+                49
+              ]
+            }
+          },
+          "ratio": 7.929
+        }
+      },
+      {
+        "commit": "1c201ead5f4520c2b7a42c7e7b74e0b2ea6d14bb",
+        "scenario": "S7",
+        "size": 10000,
+        "seed": 7,
+        "warmup": 0,
+        "steps": 4608,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 969801,
+          "p99": 5809957,
+          "max": 15571516
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 757,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 1957573,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 54400674,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 214,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCameraOnPath",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 265,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "streamChunks",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 5719,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 144,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 450,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 403903,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 259859,
+            "blocks": 10,
+            "busy": [
+              147954,
+              143177,
+              144084,
+              144155,
+              144389,
+              144195,
+              143401,
+              144104,
+              144664,
+              144053,
+              143910,
+              144995
+            ]
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 4608,
+            "median": 133,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 4608,
+            "median": 27460,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 122,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 193,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 2199
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 358
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 430
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 72
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 306
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 62
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 61
+          }
+        ],
+        "measures": {
+          "worldHash": "0xdd7a170a32c81bee",
+          "chunkSource": "assets",
+          "segments": {
+            "resident": {
+              "p50": 918513,
+              "p99": 5020262,
+              "max": 10177652
+            },
+            "streaming": {
+              "p50": 1003809,
+              "p99": 6448087,
+              "max": 15571516,
+              "residentBytesAfterLap": [
+                29020160,
+                29995008
+              ],
+              "liveChunksAfterLap": [
+                49,
+                49
+              ]
+            }
+          },
+          "ratio": 3.102
+        }
+      },
+      {
+        "commit": "1c201ead5f4520c2b7a42c7e7b74e0b2ea6d14bb",
+        "scenario": "S7",
+        "size": 10000,
+        "seed": 7,
+        "warmup": 0,
+        "steps": 4608,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 1031555,
+          "p99": 4145229,
+          "max": 33776016
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 948,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 1299604,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 57025076,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 214,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCameraOnPath",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 265,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "streamChunks",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 6967,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 163,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 448,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 420689,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 284714,
+            "blocks": 10,
+            "busy": [
+              148351,
+              148729,
+              148575,
+              147995,
+              148800,
+              148403,
+              148902,
+              148331,
+              148239,
+              148769,
+              148504,
+              148117
+            ]
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 4608,
+            "median": 173,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 4608,
+            "median": 28144,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 184,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 173,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 2007
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 367
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 499
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 82
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 295
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 61
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 61
+          }
+        ],
+        "measures": {
+          "worldHash": "0xdd7a170a32c81bee",
+          "chunkSource": "assets",
+          "segments": {
+            "resident": {
+              "p50": 1004267,
+              "p99": 6624522,
+              "max": 33776016
+            },
+            "streaming": {
+              "p50": 1042511,
+              "p99": 3635925,
+              "max": 7337351,
+              "residentBytesAfterLap": [
+                29560832,
+                30502912
+              ],
+              "liveChunksAfterLap": [
+                49,
+                49
+              ]
+            }
+          },
+          "ratio": 1.108
+        }
+      },
+      {
+        "commit": "1c201ead5f4520c2b7a42c7e7b74e0b2ea6d14bb",
+        "scenario": "S7",
+        "size": 10000,
+        "seed": 7,
+        "warmup": 0,
+        "steps": 4608,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 795477,
+          "p99": 4162647,
+          "max": 13249235
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 820,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 1268107,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 77437645,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 215,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCameraOnPath",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 256,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "streamChunks",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 4438,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 133,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 389,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 382635,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 167722,
+            "blocks": 10,
+            "busy": [
+              140139,
+              136193,
+              136798,
+              136552,
+              136911,
+              136879,
+              136469,
+              137084,
+              136264,
+              137074,
+              135608,
+              136992
+            ]
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 4608,
+            "median": 113,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 4608,
+            "median": 27183,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 82,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 164,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 1968
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 349
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 359
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 72
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 308
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 61
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 61
+          }
+        ],
+        "measures": {
+          "worldHash": "0xdd7a170a32c81bee",
+          "chunkSource": "assets",
+          "segments": {
+            "resident": {
+              "p50": 789521,
+              "p99": 6950983,
+              "max": 13249235
+            },
+            "streaming": {
+              "p50": 796501,
+              "p99": 2199161,
+              "max": 4746850,
+              "residentBytesAfterLap": [
+                29569024,
+                30584832
+              ],
+              "liveChunksAfterLap": [
+                49,
+                49
+              ]
+            }
+          },
+          "ratio": 0.683
+        }
+      },
+      {
+        "commit": "1c201ead5f4520c2b7a42c7e7b74e0b2ea6d14bb",
+        "scenario": "S7",
+        "size": 10000,
+        "seed": 7,
+        "warmup": 0,
+        "steps": 4608,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 797127,
+          "p99": 5979527,
+          "max": 25689827
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 1045,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 1252824,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 47605289,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 205,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCameraOnPath",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 256,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "streamChunks",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 4613,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 154,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 390,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 388006,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 167250,
+            "blocks": 10,
+            "busy": [
+              142097,
+              135454,
+              136498,
+              135977,
+              135535,
+              134635,
+              135362,
+              135536,
+              136232,
+              135209,
+              134870,
+              135740
+            ]
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 4608,
+            "median": 103,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 4608,
+            "median": 27296,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 82,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 164,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 2020
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 349
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 359
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 72
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 318
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 61
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 61
+          }
+        ],
+        "measures": {
+          "worldHash": "0xdd7a170a32c81bee",
+          "chunkSource": "assets",
+          "segments": {
+            "resident": {
+              "p50": 764096,
+              "p99": 5979527,
+              "max": 20461163
+            },
+            "streaming": {
+              "p50": 817894,
+              "p99": 6190889,
+              "max": 25689827,
+              "residentBytesAfterLap": [
+                29523968,
+                30416896
+              ],
+              "liveChunksAfterLap": [
+                49,
+                49
+              ]
+            }
+          },
+          "ratio": 4.296
+        }
+      },
+      {
+        "commit": "1c201ead5f4520c2b7a42c7e7b74e0b2ea6d14bb",
+        "scenario": "S7",
+        "size": 10000,
+        "seed": 7,
+        "warmup": 0,
+        "steps": 4608,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 834232,
+          "p99": 6817960,
+          "max": 22166159
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 1107,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 1298480,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 80640532,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 205,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCameraOnPath",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 266,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "streamChunks",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 4921,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 134,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 400,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 390864,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 179165,
+            "blocks": 10,
+            "busy": [
+              144600,
+              139031,
+              139575,
+              139421,
+              138283,
+              139052,
+              139975,
+              138672,
+              139842,
+              139247,
+              140457,
+              140446
+            ]
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 4608,
+            "median": 103,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 4608,
+            "median": 27131,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 92,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 175,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 2635
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 349
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 369
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 72
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 297
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 62
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 61
+          }
+        ],
+        "measures": {
+          "worldHash": "0xdd7a170a32c81bee",
+          "chunkSource": "assets",
+          "segments": {
+            "resident": {
+              "p50": 795603,
+              "p99": 5784925,
+              "max": 16946854
+            },
+            "streaming": {
+              "p50": 861392,
+              "p99": 7246358,
+              "max": 22166159,
+              "residentBytesAfterLap": [
+                29052928,
+                29990912
+              ],
+              "liveChunksAfterLap": [
+                49,
+                49
+              ]
+            }
+          },
+          "ratio": 3.832
+        }
+      },
+      {
+        "commit": "1c201ead5f4520c2b7a42c7e7b74e0b2ea6d14bb",
+        "scenario": "S7",
+        "size": 10000,
+        "seed": 7,
+        "warmup": 0,
+        "steps": 4608,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 807875,
+          "p99": 5973878,
+          "max": 19563958
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 736,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 1365412,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 74273505,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 204,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCameraOnPath",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 256,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "streamChunks",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 4705,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 143,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 389,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 385366,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 170748,
+            "blocks": 10,
+            "busy": [
+              140703,
+              138023,
+              137717,
+              138402,
+              136797,
+              137390,
+              137379,
+              137145,
+              138331,
+              137850,
+              137451,
+              137512
+            ]
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 4608,
+            "median": 112,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 4608,
+            "median": 27120,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 92,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 164,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 2669
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 358
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 358
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 71
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 307
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 61
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 61
+          }
+        ],
+        "measures": {
+          "worldHash": "0xdd7a170a32c81bee",
+          "chunkSource": "assets",
+          "segments": {
+            "resident": {
+              "p50": 841912,
+              "p99": 10013196,
+              "max": 19563958
+            },
+            "streaming": {
+              "p50": 798620,
+              "p99": 3972008,
+              "max": 9474634,
+              "residentBytesAfterLap": [
+                29024256,
+                30068736
+              ],
+              "liveChunksAfterLap": [
+                49,
+                49
+              ]
+            }
+          },
+          "ratio": 0.946
+        }
+      },
+      {
+        "commit": "1c201ead5f4520c2b7a42c7e7b74e0b2ea6d14bb",
+        "scenario": "S7",
+        "size": 10000,
+        "seed": 7,
+        "warmup": 0,
+        "steps": 4608,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 806981,
+          "p99": 5937426,
+          "max": 39800686
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 941,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 1248187,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 61064657,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 212,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCameraOnPath",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 253,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "streamChunks",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 4670,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 131,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 389,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 380811,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 170455,
+            "blocks": 10,
+            "busy": [
+              140190,
+              137289,
+              136398,
+              136995,
+              137046,
+              136995,
+              137278,
+              137248,
+              136975,
+              137288,
+              136894,
+              136915
+            ]
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 4608,
+            "median": 121,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 4608,
+            "median": 27000,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 81,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 152,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 2117
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 354
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 384
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 71
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 313
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 61
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 61
+          }
+        ],
+        "measures": {
+          "worldHash": "0xdd7a170a32c81bee",
+          "chunkSource": "assets",
+          "segments": {
+            "resident": {
+              "p50": 845906,
+              "p99": 8097846,
+              "max": 15699755
+            },
+            "streaming": {
+              "p50": 793162,
+              "p99": 3505264,
+              "max": 39800686,
+              "residentBytesAfterLap": [
+                29581312,
+                30494720
+              ],
+              "liveChunksAfterLap": [
+                49,
+                49
+              ]
+            }
+          },
+          "ratio": 4.915
+        }
+      },
+      {
+        "commit": "1c201ead5f4520c2b7a42c7e7b74e0b2ea6d14bb",
+        "scenario": "S7",
+        "size": 10000,
+        "seed": 7,
+        "warmup": 0,
+        "steps": 4608,
+        "stepsOverridden": false,
+        "timing": true,
+        "step": {
+          "p50": 970320,
+          "p99": 13150735,
+          "max": 36082530
+        },
+        "systems": [
+          {
+            "name": "rebuildHierarchy",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 717,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildMap",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 1202257,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildFlowField",
+            "phase": "oly::app::RebuildDerived",
+            "ran": 4608,
+            "median": 45869809,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "advanceWaves",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 204,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCameraOnPath",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 266,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "streamChunks",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 5859,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "updateFlowField",
+            "phase": "oly::app::UpdateBefore",
+            "ran": 4608,
+            "median": 161,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveCamera",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 419,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "rebuildSpatialHash",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 405138,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "moveHorde",
+            "phase": "oly::app::Update",
+            "ran": 4608,
+            "median": 253982,
+            "blocks": 10,
+            "busy": [
+              150000,
+              145542,
+              145276,
+              145521,
+              145411,
+              145542,
+              145350,
+              145297,
+              145563,
+              145981,
+              145094,
+              145981
+            ]
+          },
+          {
+            "name": "physics2d.integrate",
+            "phase": "oly::physics2d::Physics",
+            "ran": 4608,
+            "median": 133,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "propagateTransforms",
+            "phase": "oly::essentials2d::Propagation",
+            "ran": 4608,
+            "median": 27870,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "expireSlugs",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 123,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "name": "fireRailgun",
+            "phase": "oly::app::UpdateAfter",
+            "ran": 4608,
+            "median": 172,
+            "blocks": 0,
+            "busy": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "flushes": [
+          {
+            "phase": "oly::app::RebuildDerived",
+            "median": 2053
+          },
+          {
+            "phase": "oly::app::UpdateBefore",
+            "median": 358
+          },
+          {
+            "phase": "oly::app::Update",
+            "median": 420
+          },
+          {
+            "phase": "oly::physics2d::Physics",
+            "median": 72
+          },
+          {
+            "phase": "oly::essentials2d::Propagation",
+            "median": 304
+          },
+          {
+            "phase": "oly::app::UpdateAfter",
+            "median": 62
+          },
+          {
+            "phase": "oly::app::Render",
+            "median": 61
+          }
+        ],
+        "measures": {
+          "worldHash": "0xdd7a170a32c81bee",
+          "chunkSource": "assets",
+          "segments": {
+            "resident": {
+              "p50": 838116,
+              "p99": 16116425,
+              "max": 36082530
+            },
+            "streaming": {
+              "p50": 1021268,
+              "p99": 9715740,
+              "max": 21896856,
+              "residentBytesAfterLap": [
+                29011968,
+                30035968
+              ],
+              "liveChunksAfterLap": [
+                49,
+                49
+              ]
+            }
+          },
+          "ratio": 1.359
+        }
+      }
+    ],
+    "median": {
+      "p50": 875680.5,
+      "p99": 5955652.0,
+      "max": 24660600.0,
+      "systems": {
+        "rebuildHierarchy": 880.5,
+        "rebuildMap": 1283293.5,
+        "rebuildFlowField": 56626945.5,
+        "advanceWaves": 208.5,
+        "moveCameraOnPath": 260.5,
+        "streamChunks": 5189.0,
+        "updateFlowField": 148.5,
+        "moveCamera": 409.5,
+        "rebuildSpatialHash": 397383.5,
+        "moveHorde": 210423.0,
+        "physics2d.integrate": 122.0,
+        "propagateTransforms": 27305.5,
+        "expireSlugs": 107.0,
+        "fireRailgun": 172.5
+      },
+      "measures": {
+        "segments.resident.p50": 841224.0,
+        "segments.resident.p99": 6302024.5,
+        "segments.resident.max": 16323304.5,
+        "segments.streaming.p50": 914432.5,
+        "segments.streaming.p99": 6021220.0,
+        "segments.streaming.max": 22031507.5,
+        "ratio": 3.4669999999999996
+      }
+    }
+  }
+}

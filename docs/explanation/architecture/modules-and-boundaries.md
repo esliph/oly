@@ -10,8 +10,11 @@ Code in `cmake/OlyModule.cmake`, `cmake/OlyPlugin.cmake`, `tools/check_boundarie
 graph BT
   ecs --> core
   input --> core
+  assets --> ecs
+  assets --> core
   app --> ecs
   app --> input
+  app --> assets
   capi --> app
   webHost_native["web_host (C++, web only)"] --> capi
   nativeHost["native_host (C++, native only, SDL3)"] --> app
@@ -31,7 +34,8 @@ graph BT
 | `core` | `oly::core` | none | `STATIC` |
 | `ecs` | `oly::ecs` | `core` | `STATIC` |
 | `input` | `oly::input` | `core` | `STATIC` |
-| `app` | `oly::app` | `input ecs core` | `STATIC` |
+| `assets` | `oly::assets` | `ecs core` | `STATIC`; a web build leaves `FileSource` out and loads with no thread |
+| `app` | `oly::app` | `input ecs assets core` | `STATIC` |
 | `capi` | `oly::capi` | `app input ecs core` | `OBJECT` |
 | `web_host` | `oly::web_host` | `capi` | `OBJECT`, built only with Emscripten |
 | `native_host` | `oly::native_host` | `app input ecs core`, and SDL3 | `STATIC`, built only with `OLY_BUILD_NATIVE_HOST` |
@@ -41,6 +45,8 @@ graph BT
 `schema` and `schema_typescript` make `oly-schema`, which runs at build time, so they are built for the machine that builds; a WASM build runs the `oly-schema` of the `schema-tool` preset ([schema-and-codegen.md](schema-and-codegen.md)).
 
 `capi`, `web_host` and `schema_typescript` are `OBJECT`. A static library would drop what nothing references: the `EMSCRIPTEN_KEEPALIVE` exports of `capi` and `web_host`, and the namespace-scope initializer with which the TypeScript emitter registers itself in `oly-schema`.
+
+`assets` sits under `app`, not inside it: the asset server keeps its loaded assets in `World` resources (`Assets<T>`), so it needs `ecs`, and nothing in it needs the `Engine`. `app` owns the server and runs its apply point once per fixed step ([Assets](../assets.md)).
 
 `native_host` depends on `app`, never on `capi`: a C++ game and a C++ host use `oly::app::Engine` directly. It links SDL3 statically and `PUBLIC`, so a game's drawing code can include `<SDL3/SDL.h>`.
 
@@ -54,10 +60,10 @@ A plugin is a `STATIC` target (an `INTERFACE` target for a public plugin with no
 | `essentials3d` | `oly::essentials3d` | `ecs app core` | none |
 | `physics2d` | `oly::physics2d` | `ecs app` | `essentials2d` |
 | `camera2d` | `oly::camera2d` | `core ecs app input` | none |
-| `inspector` | `oly::inspector` | `core ecs app` | none; not built with Emscripten |
-| `inspector_imgui` | `oly::inspector_imgui` | `core ecs app input native_host` | `inspector`; built only with `OLY_BUILD_NATIVE_HOST` |
+| `inspector` | `oly::inspector` | `core ecs assets app` | none; not built with Emscripten |
+| `inspector_imgui` | `oly::inspector_imgui` | `core ecs assets app input native_host` | `inspector`; built only with `OLY_BUILD_NATIVE_HOST` |
 | `counting` (test) | `oly::counting` | `ecs app` | none |
-| `doubling` (test) | `oly::doubling` | `ecs app` | `counting` |
+| `doubling` (test) | `oly::doubling` | `ecs assets app` | `counting` |
 | `kinematics` (test) | `oly::kinematics` | `ecs app` | none |
 | `lights`, `bells` (test) | `oly::lights`, `oly::bells` | `ecs app input` | none |
 | `thruster` (test, public) | `thruster` | `ecs` | none |

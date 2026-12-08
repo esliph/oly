@@ -270,7 +270,7 @@ S3 at the default K, frozen run length, commit `fdb2fb6`: `measures.archetypeRem
 
 ## S7 (streaming)
 
-S7 is runnable since phase 5; its baseline and ratios are recorded there, and its workload is frozen at its first commit.
+S7 is runnable since phase 5; its baseline is below and its ratios are in [Phase 5](#phase-5-assets). Its workload is frozen since `5b9609f`, which raised the chunk weight.
 
 - **Shape**: seed 7, size 10 000 (S1's horde, map and parameters, which never read the chunks), headless. The camera walks the closed square (256, 256), (1792, 256), (1792, 1792), (256, 1792) of a 2048 x 2048 map at 4 tiles per step: 1536 steps per lap. The chunk set is the 7 x 7 square (radius 3) around the camera's chunk of 32 x 32 tiles.
 - **Run**: `{0, 4608}`, three laps in one process. The resident segment is lap 1: every chunk within the radius of any point of the path is loaded before the clock starts and none is released. The streaming segment is laps 2 and 3, from a store with no chunk, with the radius releasing chunks.
@@ -301,6 +301,30 @@ S7 is runnable since phase 5; its baseline and ratios are recorded there, and it
   - 4.5 is above the largest no-spike value measured (3.76, the resident segment's `max / p99` on default threads), so a run whose loads cost nothing does not fail on noise, and well below the naive medians (6.892 and 15.408), so a loader that still blocks the step does.
   - The naive default-thread range reaches down to 3.507, below 4.5: a single repetition is not a gate, the median of the 10 is. The bound is not loosened later.
   - 5 % stands above the measured naive growth (at most 1.80 %) and the count test is exact.
+
+## Phase 5 (assets)
+
+### S7 through the asset server
+
+- Command: `sh games/enxame/compare/compare.sh --single 1c201ea S7`, then the same with `ENXAME_THREADS=8` and with `ENXAME_THREADS=1`, 10 repetitions each after a warm-up run, one run at a time, release build, default CPU quota. `1c201ea` is the end of the code of phase 5. The summaries are `1c201ea-S7-10000.json`, `1c201ea-threads8-S7-10000.json` and `1c201ea-threads1-S7-10000.json`; every run's `chunkSource` is `"assets"`.
+- Naive runs of the same session: the same binary with `--naive-chunks`, on the machine's cores and on 8 threads (`ENXAME_THREADS="0 --naive-chunks"` and `ENXAME_THREADS="8 --naive-chunks"`, which `inside.sh` passes on unquoted). The summaries are `1c201ea-naive-S7-10000.json` and `1c201ea-naive-threads8-S7-10000.json`. The session was noisier than the baseline's: the naive resident p99 on the machine's cores was 3721655 ns against 2099970 ns at `5b9609f`.
+- **Row 10, no step spike: the `ratio` median of 10 is 3.467 on the machine's cores, 4.065 on 8 threads and 3.049 on one thread, each at most 4.5.**
+- **Row 10, stable memory: `liveChunksAfterLap` is 49 and 49 in every repetition, and `residentBytesAfterLap` grows from lap 1 to lap 2 by 3.02 % to 3.60 % (machine's cores), 3.54 % to 4.07 % (8 threads) and 3.26 % to 3.51 % (one thread), each within 5 %.**
+
+| | assets, machine's cores | naive, machine's cores | assets, 8 threads | naive, 8 threads | assets, one thread |
+|---|---|---|---|---|---|
+| `ratio`, median of 10 | 3.467 | 6.130 | 4.065 | 8.349 | 3.049 |
+| `ratio`, range | 0.683 to 8.082 | 1.852 to 15.898 | 1.606 to 12.067 | 3.078 to 31.410 | 1.630 to 8.757 |
+| resident step p50, p99, max (ns), medians | 841224, 6302025, 16323305 | 778596, 3721655, 13137786 | 704544, 1307679, 4048571 | 756666, 4039938, 14679025 | 899011, 1332366, 2217846 |
+| streaming step p50, p99, max (ns), medians | 914433, 6021220, 22031508 | 857648, 7130595, 20221573 | 785605, 1616494, 6561893 | 848863, 11324991, 24842094 | 1213410, 2215476, 5394213 |
+| `residentBytesAfterLap`, median, lap 1 and lap 2 | 29415424, 30343168 | 29589504, 29925376 | 29401088, 30482432 | 28801024, 29009920 | 28446720, 29423616 |
+| growth from lap 1 to lap 2, range | 3.02 % to 3.60 % | 0.22 % to 1.96 % | 3.54 % to 4.07 % | 0.23 % to 1.27 % | 3.26 % to 3.51 % |
+| `resident.max / resident.p99`, range | 1.91 to 5.10 | 1.73 to 4.73 | 1.85 to 6.41 | 1.60 to 6.64 | 1.28 to 6.23 |
+
+- On 8 threads the worst streaming step fell from 24.8 ms (naive) to 6.6 ms, the median over repetitions; the asset run's resident p99 was lower too (1.3 ms against 4.0 ms), so the ratio understates the drop. On the machine's cores it did not: the asset run's worst streaming step, 22.0 ms, is no lower than the naive run's, 20.2 ms, and its ratio passes because its resident p99 is higher (6.3 ms against 3.7 ms). Twelve job threads and the loader thread share 12 cores there, and the session's noise is of the same size; the cause was not isolated.
+- On one thread the streaming segment's p50 is 35 % above the resident segment's (1213410 ns against 899011 ns): the chunk system and the apply point cost something every step the camera crosses a chunk row, even with the decode on the loader thread.
+- The asset run grows about 1 MB from lap 1 to lap 2, three to four times the naive run's growth, and within the 5 % bound. Its live chunk count does not grow, so the growth is not chunks kept alive; the cause (allocator arenas of the loader thread, the server's own tables) was not measured.
+- The world hash, `0xdd7a170a32c81bee`, is equal in every run of both sources.
 
 ## Limits
 
