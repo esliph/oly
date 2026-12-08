@@ -44,6 +44,9 @@ namespace {
   using hot_reload_test::Chain;
   using hot_reload_test::Text;
 
+  // Without loader threads a load runs inside update on this thread, and the poll interval is off: see docs/reference/limits.md.
+  constexpr bool NoLoaderThreads = OLY_HAS_THREADS == 0;
+
   // Holds a ".gate" loader on its loader thread, after it read its bytes, while closed, so a load stays in flight.
   std::atomic<bool> gateOpen = true;
   std::atomic<bool> gateReached = false;
@@ -309,7 +312,7 @@ TEST_CASE("a change of the file part reloads every label of that file") {
   CHECK(fixture.sawEvent(second.untyped, oly::assets::AssetEventKind::Modified));
 }
 
-TEST_CASE("a label whose load read the file before a change that reloaded the other labels reloads too") {
+TEST_CASE("a label whose load read the file before a change that reloaded the other labels reloads too" * doctest::skip(NoLoaderThreads)) {
   ServerFixture fixture({.loaderThreads = 1, .deterministic = false, .pollMilliseconds = 0});
   fixture.write("a.gate", "alpha");
   const oly::assets::Handle<Text> first = fixture.loadReady("a.gate#1");
@@ -353,7 +356,7 @@ TEST_CASE("a freed asset is no longer polled") {
   CHECK(fixture.get(kept)->value == "beta");
 }
 
-TEST_CASE("a reload in flight when its asset is released is dropped and does not bring the asset back") {
+TEST_CASE("a reload in flight when its asset is released is dropped and does not bring the asset back" * doctest::skip(NoLoaderThreads)) {
   ServerFixture fixture({.loaderThreads = 1, .deterministic = false, .pollMilliseconds = 0});
   fixture.write("a.gate", "alpha");
   const oly::assets::Handle<Text> handle = fixture.loadReady("a.gate");
@@ -379,7 +382,7 @@ TEST_CASE("a reload in flight when its asset is released is dropped and does not
   CHECK(fixture.server.liveAssetCount() == 1);
 }
 
-TEST_CASE("with pollMilliseconds = 1 and no pollNow a change arrives within 200 steps") {
+TEST_CASE("with pollMilliseconds = 1 and no pollNow a change arrives within 200 steps" * doctest::skip(NoLoaderThreads)) {
   for (const uint32_t loaderThreads : {0u, 1u}) {
     CAPTURE(loaderThreads);
     ServerFixture fixture({.loaderThreads = loaderThreads, .deterministic = true, .pollMilliseconds = 1});
