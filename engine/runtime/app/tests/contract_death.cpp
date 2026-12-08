@@ -16,8 +16,21 @@
 #include "oly/app/system_descriptor.hpp"
 #include "oly/app/system_parameters.hpp"
 #include "oly/app/task_context.hpp"
+#include "oly/assets/loader.hpp"
+#include "oly/assets/memory_source.hpp"
+#include "oly/assets/server.hpp"
+#include "oly/assets/source.hpp"
 #include "oly/core/assert.hpp"
 #include "oly/input/action_map.hpp"
+
+namespace {
+  struct DeathText {};
+}
+
+template <>
+struct oly::core::Identity<DeathText> {
+  static constexpr std::string_view qualifiedName = "app_death::DeathText";
+};
 
 namespace {
   using oly::app::Engine;
@@ -893,6 +906,41 @@ namespace {
     engine.chooseService<Greeter>("plain");
   }
 
+  bool loadDeathText(oly::assets::LoadContext&, DeathText&) {
+    return true;
+  }
+
+  void twoAssetSourcesWithoutChoice() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.provideService<oly::assets::AssetSource>("memory", std::make_unique<oly::assets::MemorySource>());
+    engine.assets().registerLoader<DeathText>(".txt", loadDeathText);
+
+    engine.assets().load<DeathText>("a.txt");
+  }
+
+  void provideAssetSourceAfterLoad() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.provideService<oly::assets::AssetSource>("memory", std::make_unique<oly::assets::MemorySource>());
+    engine.chooseService<oly::assets::AssetSource>("memory");
+    engine.assets().registerLoader<DeathText>(".txt", loadDeathText);
+    engine.assets().load<DeathText>("a.txt");
+
+    engine.provideService<oly::assets::AssetSource>("other", std::make_unique<oly::assets::MemorySource>());
+  }
+
+  void loadWithServer(Res<oly::assets::AssetServer>) {}
+
+  void assetServerUnordered() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.addSystem<&loadWithServer>(Update{}, "loadA");
+    engine.addSystem<&loadWithServer>(Update{}, "loadB");
+
+    engine.frame(0.0);
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -974,6 +1022,9 @@ int main(int argumentCount, char** arguments) {
     {"provide_service_twice", provideServiceTwice, {"provideService", "Greeter", "plain", "already provided"}},
     {"provide_service_after_resolution", provideServiceAfterResolution, {"provideService", "Greeter", "loud", "resolved"}},
     {"choose_service_after_resolution", chooseServiceAfterResolution, {"chooseService", "Greeter", "plain", "resolved"}},
+    {"two_asset_sources_without_choice", twoAssetSourcesWithoutChoice, {"service", "AssetSource", "file", "memory", "chose none"}},
+    {"provide_asset_source_after_load", provideAssetSourceAfterLoad, {"provideService", "AssetSource", "other", "resolved"}},
+    {"asset_server_unordered", assetServerUnordered, {"loadA", "loadB", "have no order", "resource", "AssetServer"}},
   };
 
   if (argumentCount != 2) {

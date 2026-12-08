@@ -94,6 +94,8 @@ class AssetServer {
 
 The server owns the loads, the leases and the loader threads of one `World`; the `World` outlives it. `resolveSource` is called once, at the first `load`, and gives the asset source every load reads through. `loaderThreads` is the number of threads that read and run the loaders; they start at the first `load`, so a server that loads nothing starts none. With 0, and on a web build, every load runs on the calling thread inside `update`. `deterministic`: see [`update`](#assetserverupdate). `pollMilliseconds` is the interval of hot reload. The destructor stops and joins the loader threads before anything else is destroyed; a load in flight is dropped.
 
+A game does not build one: the `Engine` owns a server, configured by the `asset` fields of `EngineConfig`, whose `resolveSource` resolves the `assets::AssetSource` service, and runs its apply point once per fixed step and its `applyLeases` at each phase's flush. Systems reach it as `Res<AssetServer>` and `Res<const AssetServer>`, and stage leases through `Commands::acquire` and `release` ([`Engine::assets`](engine-and-systems.md#engineassets)).
+
 ### `AssetServer::registerLoader`
 
 ```cpp

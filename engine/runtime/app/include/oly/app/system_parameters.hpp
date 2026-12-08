@@ -21,6 +21,8 @@
 #include "oly/app/state.hpp"
 #include "oly/app/system.hpp"
 #include "oly/app/timing.hpp"
+#include "oly/assets/handle.hpp"
+#include "oly/assets/lease.hpp"
 #include "oly/core/assert.hpp"
 #include "oly/core/job_pool.hpp"
 #include "oly/core/type_name.hpp"
@@ -222,16 +224,18 @@ namespace oly::app {
     }
   };
 
-  // Structural changes deferred to the phase's flush.
+  // Structural changes and asset leases deferred to the phase's flush.
   class Commands {
    private:
     ecs::CommandBuffer* commands_;
+    std::vector<assets::LeaseChange>* leases_;
     const ecs::World* world_;
     const StepInfo* step_;
 
    public:
-    Commands(ecs::CommandBuffer& commands, const ecs::World& world, const StepInfo& step) noexcept
+    Commands(ecs::CommandBuffer& commands, std::vector<assets::LeaseChange>* leases, const ecs::World& world, const StepInfo& step) noexcept
       : commands_(&commands),
+        leases_(leases),
         world_(&world),
         step_(&step) {}
 
@@ -267,6 +271,24 @@ namespace oly::app {
     }
     void removeById(ecs::Entity entity, ecs::ComponentId componentId) {
       commands_->removeById(entity, componentId);
+    }
+    // One owner lease more or less, applied at the flush after the structural changes; a count that reaches 0 frees the asset at
+    // the next apply point. A stale handle stops the flush (OLY_ASSERT).
+    void acquire(assets::UntypedHandle handle) {
+      OLY_ASSERT(leases_ != nullptr, "acquire handle=%u:%u: Commands outside an Engine's system run", handle.slot, handle.generation);
+      leases_->push_back(assets::LeaseChange{handle, +1});
+    }
+    void release(assets::UntypedHandle handle) {
+      OLY_ASSERT(leases_ != nullptr, "release handle=%u:%u: Commands outside an Engine's system run", handle.slot, handle.generation);
+      leases_->push_back(assets::LeaseChange{handle, -1});
+    }
+    template <class T>
+    void acquire(assets::Handle<T> handle) {
+      acquire(handle.untyped);
+    }
+    template <class T>
+    void release(assets::Handle<T> handle) {
+      release(handle.untyped);
     }
     // Reading liveness declares nothing: a system with Commands runs alone, so no spawn grows the entity store while
     // another system reads it, and the store changes otherwise only at the phase's flush.
@@ -321,7 +343,7 @@ namespace oly::app {
     inline constexpr uint32_t MaxSystemParameters = 16;
     using SystemSlots = std::array<void*, MaxSystemParameters>;
 
-    // The Engine's own resources (PauseRequest, ActionMap, Scheduler), looked up before the World's. An entry
+    // The Engine's own resources (PauseRequest, ActionMap, Scheduler, AssetServer), looked up before the World's. An entry
     // with a null pointer is empty.
     struct EngineControls {
       std::array<std::pair<ecs::ResourceId, void*>, 4> entries;
@@ -347,8 +369,8 @@ namespace oly::app {
       std::vector<std::string>& errors;
     };
 
-    // What a system run sees. commands and events are the system's own, which the Engine appends to the phase's in dispatch
-    // order; pool is null in the frame schedule, which stays on the calling thread; blockTimings is null while timing is off.
+    // What a system run sees. commands, events and leases are the system's own, which the Engine appends to the phase's in
+    // dispatch order; pool is null in the frame schedule, which stays on the calling thread; blockTimings is null while timing is off.
     // timingOrigin is where the nanoseconds of a BlockTiming start.
     struct RunContext {
       ecs::World& world;
@@ -362,6 +384,7 @@ namespace oly::app {
       std::vector<BlockTiming>* blockTimings;
       std::chrono::steady_clock::time_point timingOrigin;
       ecs::ChangeTicks ticks; // the system's own tick, and the tick of its last run (0 before the first)
+      std::vector<assets::LeaseChange>* leases = nullptr; // null outside an Engine's run: Commands then takes no lease
     };
 
     template <class Output, class F, class EcsQuery, class... Components>
@@ -534,7 +557,7 @@ namespace oly::app {
         return nullptr;
       }
       static Commands fetch(void*, RunContext& context) {
-        return Commands(context.commands, context.world, context.step);
+        return Commands(context.commands, context.leases, context.world, context.step);
       }
     };
 

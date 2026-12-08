@@ -18,9 +18,10 @@ Drawing does not need a fixed step, so the frame's phases (`Render`) run once pe
 
 ## The parts of a step
 
-A fixed step runs the same parts in the same order every time: input capture, the scheduled tasks that are due, the fixed-step phases, event dispatch, then the pending state change. The order gives each part a stable view of the others:
+A fixed step runs the same parts in the same order every time: input capture, the scheduled tasks that are due, the asset apply point, the fixed-step phases, event dispatch, then the pending state change. The order gives each part a stable view of the others:
 
 - Input is captured once, at the start, so every system of the step reads the same actions ([Input](input.md)).
+- The asset apply point runs after the due tasks and before the first phase, paused steps included. It is the one place where finished loads enter the `World`'s asset stores and where assets with no lease are freed, so every system of the step sees the same assets, and a load requested in one step is ready, in deterministic mode, for the systems of the next ([Assets](assets.md)). The leases systems stage are applied at the flush of their phase, with the structural changes.
 - Phases run systems, which read the `World` through queries and record structural changes for later.
 - Events are dispatched after every phase, outside any iteration, so a handler can change the `World` directly and react to everything the step's systems reported ([Events](events.md)).
 - The state change runs last, so a request made anywhere in the step is applied once, after the step's work ([States and scope](states-and-scope.md)).

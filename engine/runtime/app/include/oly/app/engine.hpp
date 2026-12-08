@@ -29,6 +29,8 @@
 #include "oly/app/system_descriptor.hpp"
 #include "oly/app/system_parameters.hpp"
 #include "oly/app/timing.hpp"
+#include "oly/assets/lease.hpp"
+#include "oly/assets/server.hpp"
 #include "oly/core/assert.hpp"
 #include "oly/core/job_pool.hpp"
 #include "oly/core/reflection.hpp"
@@ -51,6 +53,15 @@ namespace oly::app {
     uint32_t threadCount = 1;
     // Fixed steps an archetype stays empty before the World removes it; 0 never removes.
     uint32_t archetypeIdleCollections = 60;
+    // Threads that read and decode assets, outside the systems' threads; 0 loads inside the apply point. A web build without
+    // threads always uses 0. Threads start on the first load.
+    uint32_t assetLoaderThreads = 1;
+    // The apply point of step N + 1 waits for every load requested up to the end of step N: replay and tests.
+    bool deterministicAssets = false;
+    // How often hot reload polls the files of loaded assets; 0 turns it off.
+    uint32_t assetPollMilliseconds = 250;
+    // The folder the "file" asset source reads under, on native builds.
+    std::string assetRoot = "assets";
   };
 
   class Engine {
@@ -121,6 +132,8 @@ namespace oly::app {
     // Each system records into its own buffer and staging; the phase appends them to commands_ and queues_ in dispatch order.
     std::vector<ecs::CommandBuffer> systemCommands_; // [SystemId], built when registration closes
     std::vector<detail::EventStaging> systemEvents_; // [SystemId]
+    std::vector<std::vector<assets::LeaseChange>> systemLeases_; // [SystemId]
+    std::vector<assets::LeaseChange> leases_; // the phase's, in dispatch order, handed to the asset server at the flush
     std::vector<detail::ParallelScratch> systemScratch_; // [SystemId]
     std::unique_ptr<detail::PhaseRuns> runs_; // the segments of each phase, built when registration closes
     bool registrationFailed_ = false; // with asserts off a conflicting pair still runs, and only one thread keeps it deterministic
@@ -176,6 +189,9 @@ namespace oly::app {
     // Declared before plugins_: the plugins are destroyed first and may still reach a service.
     detail::ServiceRegistry services_;
     std::vector<std::pair<PluginKey, std::unique_ptr<Plugin>>> plugins_; // install order
+    // Declared after services_, whose asset source its loader threads read, and reset in ~Engine before the plugins, so the
+    // threads are joined before a plugin or a source dies.
+    std::unique_ptr<assets::AssetServer> assets_;
 
     // Slot i is the i-th system in dispatch order; each runPhase overwrites the slots of its phase in place.
     std::vector<SystemTiming> systemTimings_;
@@ -197,11 +213,23 @@ namespace oly::app {
     explicit Engine(ecs::World& world, EngineConfig config = {});
     Engine(const Engine&) = delete;
     Engine& operator=(const Engine&) = delete;
-    // Destroys the plugins in reverse install order, while the World and the registrations still exist.
+    // Joins the asset loader threads, then destroys the plugins in reverse install order, while the World and the registrations
+    // still exist.
     ~Engine();
 
     ecs::World& world() noexcept {
       return world_;
+    }
+
+    // Reachable from a system as Res<assets::AssetServer> (load, acquire, release) or Res<const assets::AssetServer>. Outside
+    // systems, only on the thread that calls frame and never while a phase runs: load, acquire and release are not
+    // synchronized. The first load resolves the "assets::AssetSource" role, as the first frame does. A native build provides
+    // "file", rooted at EngineConfig::assetRoot.
+    assets::AssetServer& assets() noexcept {
+      return *assets_;
+    }
+    const assets::AssetServer& assets() const noexcept {
+      return *assets_;
     }
 
     // The resolved EngineConfig::threadCount: never 0.
@@ -489,6 +517,7 @@ namespace oly::app {
     // blockTimings is null while timing is off.
     void runSystem(SystemEntry& entry, const StepInfo& step, bool frameSchedule, std::vector<BlockTiming>* blockTimings, ecs::Tick tick);
     void appendPhaseOutput(uint32_t phase);
+    void flushPhase();
     void rebuildTimingSlots();
 
     void requireOpenRegistration(const char* operation, std::string_view name) const;

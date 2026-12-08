@@ -76,7 +76,10 @@ namespace oly::app {
       }
 
       role.implementation = picked->implementation.get();
-      world.insertResource(Service<Role>{static_cast<Role*>(role.implementation), picked->name});
+      // A second Engine over the same World (each native Engine provides the "file" asset source) keeps the first one's resource.
+      if (world.tryResource<Service<Role>>() == nullptr) {
+        world.insertResource(Service<Role>{static_cast<Role*>(role.implementation), picked->name});
+      }
     }
   }
 }

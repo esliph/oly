@@ -15,6 +15,10 @@ struct EngineConfig {
   uint32_t maxEventRounds = 16;
   uint32_t threadCount = 1;
   uint32_t archetypeIdleCollections = 60;
+  uint32_t assetLoaderThreads = 1;
+  bool deterministicAssets = false;
+  uint32_t assetPollMilliseconds = 250;
+  std::string assetRoot = "assets";
 };
 
 explicit Engine(ecs::World& world, EngineConfig config = {});
@@ -24,9 +28,13 @@ Engine& operator=(const Engine&) = delete;
 
 ecs::World& world() noexcept;
 uint32_t threadCount() const noexcept;
+assets::AssetServer& assets() noexcept;
+const assets::AssetServer& assets() const noexcept;
 ```
 
-`archetypeIdleCollections` is the number of fixed steps an archetype stays empty before the `World` removes it, 0 never removing ([Loop](../contract/loop.md#the-fixed-step)). `fixedHz` is the number of fixed steps per second, `maxStepsPerFrame` the most steps one `frame` runs, `maxEventRounds` the most event rounds per step, and `threadCount` the threads that run a phase, the calling one included, with 0 for the machine's cores ([Threads](../contract/parallel.md#threads)). The first three must be positive: the constructor stops with `OLY_ASSERT` (`Engine: fixedHz=<value> must be positive`, `Engine: maxStepsPerFrame must be positive`, `Engine: maxEventRounds must be positive`). A `threadCount` above 1 in a web build stops with `JobPool: threadCount=<n> needs threads, which this web build lacks`. The `Engine` keeps a reference to `world`, which `world()` returns: declare the `World` first, so it outlives the `Engine`. `threadCount()` is the count in use, never 0. The destructor discards the pending tasks, then destroys the plugins in reverse install order.
+`archetypeIdleCollections` is the number of fixed steps an archetype stays empty before the `World` removes it, 0 never removing ([Loop](../contract/loop.md#the-fixed-step)). `fixedHz` is the number of fixed steps per second, `maxStepsPerFrame` the most steps one `frame` runs, `maxEventRounds` the most event rounds per step, and `threadCount` the threads that run a phase, the calling one included, with 0 for the machine's cores ([Threads](../contract/parallel.md#threads)). The first three must be positive: the constructor stops with `OLY_ASSERT` (`Engine: fixedHz=<value> must be positive`, `Engine: maxStepsPerFrame must be positive`, `Engine: maxEventRounds must be positive`). A `threadCount` above 1 in a web build stops with `JobPool: threadCount=<n> needs threads, which this web build lacks`. The `Engine` keeps a reference to `world`, which `world()` returns: declare the `World` first, so it outlives the `Engine`. `threadCount()` is the count in use, never 0. The destructor discards the pending tasks, then destroys the asset server (joining its loader threads), then the plugins in reverse install order.
+
+The four `asset` fields configure the `Engine`'s [asset server](#engineassets): `assetLoaderThreads` is the number of loader threads, outside the threads of the systems, with 0 loading inside the apply point (a web build always uses 0); `deterministicAssets` makes the apply point of step N + 1 wait for every load requested up to the end of step N, for replay and tests; `assetPollMilliseconds` is the interval of hot reload, 0 turning it off; `assetRoot` is the folder the `"file"` source reads under. The C API's `olyEngineCreate` keeps the defaults.
 
 ```cpp
 oly::ecs::World world;
@@ -36,6 +44,22 @@ oly::app::setUpGame(engine);
 ```
 
 [`setUpGame`](schema.md#olyappsetupgame) declares the schema and installs the plugins. Register systems, handlers and hooks after it and before the first `frame`. On the desktop, `runGame` creates both ([Native host](../native-host.md)); on the web, the host does ([TypeScript](../typescript/engine-and-systems.md)).
+
+### `Engine::assets`
+
+The `Engine` owns one `assets::AssetServer` over its `World` ([Assets in C++](assets.md#server)). Register loaders through `assets()` before the first `load`. A system reaches the server as `Res<assets::AssetServer>` (`load`, `acquire`, `release`), a write, so two systems that take it in one phase need an order between them, and the slots follow the dispatch order; `Res<const assets::AssetServer>` reads the states and the events. Outside systems, call `load`, `acquire` and `release` only on the thread that calls `frame`, and not while a phase runs: they are not synchronized.
+
+The apply point (`AssetServer::update`) runs once per fixed step, paused steps included, after the due tasks and before the first fixed-step phase ([The loop](../../explanation/the-loop.md#the-parts-of-a-step)). A load requested in step N is `Loaded` (or `Failed`) for the systems of step N + 1 in deterministic mode; otherwise at the first apply point after it finished. The leases a phase's systems stage through [`Commands`](#commands) are applied at the phase's flush, after its structural changes.
+
+The source every load reads through is the role `assets::AssetSource` ([Services](#services)). A native build provides `"file"`, a `FileSource` rooted at `assetRoot`; a web build provides none. A test or a game provides another (`MemorySource` under `"memory"`, for instance) and, on native, chooses one. The role resolves at the first `load` or at the first `frame`, whichever is first, and a `load` with two providers and no choice stops with `OLY_ASSERT` (`service: role "oly::assets::AssetSource" has several providers (file, memory) and the game chose none`).
+
+```cpp
+oly::ecs::World world;
+oly::app::Engine engine(world, oly::app::EngineConfig{.deterministicAssets = true});
+engine.provideService<oly::assets::AssetSource>("memory", std::make_unique<oly::assets::MemorySource>());
+engine.chooseService<oly::assets::AssetSource>("memory");
+engine.assets().registerLoader<game::Text>(".txt", loadText);
+```
 
 ### `Engine::declareReflection` and `Engine::reflection`
 
@@ -284,7 +308,7 @@ A system takes up to 16 parameters, each of one of the types below (`addSystem: 
 | `Query<Ts...>` | `each`, `eachBlock`, `single`, `trySingle`, `eachParallel`, `eachBlockParallel` ([Queries in C++](queries.md)) |
 | `Lookup<const T>`, `Lookup<T>` | `get(entity)`, `tryGet(entity)`, `has(entity)`, `changed(entity)` |
 | `Res<const T>`, `Res<T>` | `get()`, `operator*`, `operator->` |
-| `Commands` | deferred `spawn`, `destroy`, `add`, `remove`, `addById`, `removeById`, `scopeTo`; `isAlive` |
+| `Commands` | deferred `spawn`, `destroy`, `add`, `remove`, `addById`, `removeById`, `scopeTo`, `acquire`, `release`; `isAlive` |
 | `Events<E>` | `emit(event)` |
 | `Tasks` | `schedule`, `after`, `every` |
 | `StateRequest<M>` | `request(state)` |
@@ -330,7 +354,7 @@ class Res {
 };
 ```
 
-A resource of the `World` ([Resources](world-and-entities.md#resources)), or one of the `Engine`'s own controls, which a system reaches the same way: `Res<PauseRequest>`, `Res<const input::ActionMap>` and `Res<Scheduler>`. A control is the one of the `Engine` that runs the system.
+A resource of the `World` ([Resources](world-and-entities.md#resources)), or one of the `Engine`'s own controls, which a system reaches the same way: `Res<PauseRequest>`, `Res<const input::ActionMap>`, `Res<Scheduler>` and `Res<assets::AssetServer>` ([`Engine::assets`](#engineassets)). A control is the one of the `Engine` that runs the system.
 
 ### `Commands`
 
@@ -346,8 +370,16 @@ void remove(ecs::Entity entity);
 void addById(ecs::Entity entity, ecs::ComponentId componentId, void* value);
 void removeById(ecs::Entity entity, ecs::ComponentId componentId);
 void scopeTo(ecs::Entity entity, Machine machine);
+void acquire(assets::UntypedHandle handle);
+void release(assets::UntypedHandle handle);
+template <class T>
+void acquire(assets::Handle<T> handle);
+template <class T>
+void release(assets::Handle<T> handle);
 bool isAlive(ecs::Entity entity) const noexcept;
 ```
+
+`acquire` and `release` stage one owner lease more or less on an asset ([Leases](assets.md#leasechange-and-assetserverapplyleases)). They do not enter the command buffer: the phase appends the systems' leases in dispatch order and hands them to the asset server at its flush, after the structural changes, every `+1` before every `-1`, so an `acquire` and a `release` of one handle in a phase keep the asset. An asset whose count reaches 0 is freed at the next apply point. A stale handle stops the flush with `OLY_ASSERT` (`applyLeases handle=<slot>:<generation> ...: stale handle`).
 
 Records structural changes for the flush that ends the phase ([Direct and deferred changes](../contract/changes.md#direct-and-deferred-changes)). `spawn` returns the handle at once. `scopeTo` adds the machine's scope tag at the flush; the machine must be active when the system runs (`OLY_ASSERT`: `scopeTo e=<index>:<generation> machine="<name>": the machine is not active`). `isAlive` reads the `World`, so it stays `true` after a `destroy` until the flush. A system with `Commands` runs alone ([Systems that run alone](../contract/parallel.md#systems-that-run-alone)).
 
@@ -560,7 +592,7 @@ struct Service {
 
 `provideService` registers the `implementation` under the name `provider`; the `Engine` owns it and destroys it after the plugins. `chooseService` names the provider the role uses, whatever the order the plugins installed in, and may be called before or after the providers are provided.
 
-A role resolves once, at the first `service<Role>()` call or at the first `frame`, which resolves every role. It resolves to the chosen provider, or to the only one when none was chosen, and inserts a `Service<Role>` resource in the `World`: a system reads it as `Res<const Service<Role>>`. A role with no provider resolves to `nullptr` and inserts no resource, so a system that takes `Res<Service<Role>>` for it stops the first `frame` (`system "<name>" needs resource`).
+A role resolves once, at the first `service<Role>()` call or at the first `frame`, which resolves every role. It resolves to the chosen provider, or to the only one when none was chosen, and inserts a `Service<Role>` resource in the `World`: a system reads it as `Res<const Service<Role>>`. A second `Engine` over the same `World` leaves the resource the first one inserted; its own provider stays reachable through its `service<Role>()`. A role with no provider resolves to `nullptr` and inserts no resource, so a system that takes `Res<Service<Role>>` for it stops the first `frame` (`system "<name>" needs resource`).
 
 `OLY_ASSERT`: `provideService: role "<Role>" already provided by "<provider>"`; `provideService` and `chooseService` after the role resolved (`... after the role was resolved`); at resolution, several providers and no choice (`service: role "<Role>" has several providers (<names>) and the game chose none`) and a choice no one provided (`service: role "<Role>" has no provider "<name>" to use as the choice`).
 

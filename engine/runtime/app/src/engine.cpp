@@ -6,9 +6,14 @@
 #include <optional>
 
 #include "oly/app/task_context.hpp"
+#include "oly/assets/source.hpp"
 #include "oly/core/assert.hpp"
 #include "oly/ecs/resource.hpp"
 #include "phase_job.hpp"
+
+#if OLY_ASSETS_FILE_SOURCE
+#include "oly/assets/file_source.hpp"
+#endif
 
 namespace oly::app {
   namespace {
@@ -37,12 +42,21 @@ namespace oly::app {
     phaseConstraints_.emplace_back(scheduleKey<UpdateBefore>(), scheduleKey<Update>());
     phaseConstraints_.emplace_back(scheduleKey<Update>(), scheduleKey<UpdateAfter>());
 
-    controls_.entries = {{{ecs::resourceId<PauseRequest>(), &pauseRequest_}, {ecs::resourceId<input::ActionMap>(), &actions_}, {ecs::resourceId<Scheduler>(), &scheduler_}}};
+    const assets::AssetServerConfig assetConfig{config.assetLoaderThreads, config.deterministicAssets, config.assetPollMilliseconds};
+    assets_ = std::make_unique<assets::AssetServer>(world_, assetConfig, [this] { return service<assets::AssetSource>(); });
+#if OLY_ASSETS_FILE_SOURCE
+    provideService<assets::AssetSource>("file", std::make_unique<assets::FileSource>(config.assetRoot));
+#endif
+
+    controls_.entries = {{{ecs::resourceId<PauseRequest>(), &pauseRequest_}, {ecs::resourceId<input::ActionMap>(), &actions_}, {ecs::resourceId<Scheduler>(), &scheduler_}, {ecs::resourceId<assets::AssetServer>(), assets_.get()}}};
   }
 
   Engine::~Engine() {
-    // A task's discard may reach a plugin through its payload, so it runs while every plugin is still alive.
+    // A task's discard may reach a plugin or the asset server through its payload, so it runs while both are still alive.
     scheduler_.queue_.discardAll();
+
+    // Joins the loader threads, which read the asset source (a service) and run loaders a plugin may own.
+    assets_.reset();
 
     while (!plugins_.empty()) {
       plugins_.pop_back();
@@ -300,6 +314,7 @@ namespace oly::app {
     }
 
     systemEvents_.assign(systems_.size(), detail::EventStaging());
+    systemLeases_.assign(systems_.size(), std::vector<assets::LeaseChange>());
     systemScratch_.clear();
     systemScratch_.resize(systems_.size());
     buildSegments(plan);
@@ -375,6 +390,12 @@ namespace oly::app {
     for (detail::EventStaging& staging : systemEvents_) {
       staging.clear();
     }
+
+    for (std::vector<assets::LeaseChange>& leases : systemLeases_) {
+      leases.clear();
+    }
+
+    leases_.clear();
 
     for (detail::ParallelScratch& scratch : systemScratch_) {
       scratch = detail::ParallelScratch();
@@ -461,6 +482,9 @@ namespace oly::app {
     if (!pausedThisStep_) {
       runDueSchedule();
     }
+
+    // The apply point: once per step, paused ones included, before the first phase's systems.
+    assets_->update();
 
     for (const uint32_t phase : fixedStepPhases_) {
       runPhase(phase);
@@ -576,7 +600,7 @@ namespace oly::app {
   }
 
   void Engine::runSystem(SystemEntry& entry, const StepInfo& step, bool frameSchedule, std::vector<BlockTiming>* blockTimings, ecs::Tick tick) {
-    detail::RunContext context{world_, systemCommands_[entry.id], systemEvents_[entry.id], queues_, step, entry.info, frameSchedule ? nullptr : &pool_, systemScratch_[entry.id], blockTimings, timingOrigin_, ecs::ChangeTicks{tick, entry.lastRunTick}};
+    detail::RunContext context{world_, systemCommands_[entry.id], systemEvents_[entry.id], queues_, step, entry.info, frameSchedule ? nullptr : &pool_, systemScratch_[entry.id], blockTimings, timingOrigin_, ecs::ChangeTicks{tick, entry.lastRunTick}, &systemLeases_[entry.id]};
     entry.descriptor->run(entry.slots, context);
     entry.lastRunTick = tick;
   }
@@ -639,7 +663,15 @@ namespace oly::app {
     for (const SystemId id : dispatch_[phase]) {
       commands_.append(systemCommands_[id]);
       queues_.append(systemEvents_[id]);
+      leases_.insert(leases_.end(), systemLeases_[id].begin(), systemLeases_[id].end());
+      systemLeases_[id].clear();
     }
+  }
+
+  void Engine::flushPhase() {
+    world_.flush(commands_);
+    assets_->applyLeases(leases_);
+    leases_.clear();
   }
 
   template <bool Timed>
@@ -668,10 +700,10 @@ namespace oly::app {
 
     if constexpr (Timed) {
       const auto start = std::chrono::steady_clock::now();
-      world_.flush(commands_);
+      flushPhase();
       flushTimings_[flushSlot_[phase]].nanoseconds = elapsedNanoseconds(start);
     } else {
-      world_.flush(commands_);
+      flushPhase();
     }
   }
 
