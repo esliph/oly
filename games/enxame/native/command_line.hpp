@@ -23,6 +23,8 @@ namespace enxame {
     bool timing = true;
     std::string commit;
     std::string out;
+    std::string writeAssets; // writes the asset files of S7 into this folder, then stops
+    std::string assets; // where S7 reads them; <executable folder>/assets when empty
     std::optional<std::string> hashTrace; // where headless writes "<frame> <worldHash>" after every frame, warmup included (S4 refuses it)
     std::vector<char*> passThrough; // argv[0] and the arguments Enxame does not know, for runGame
   };

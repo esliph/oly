@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <span>
@@ -26,9 +27,11 @@
 #include "scenario.hpp"
 #include "schema.generated.hpp"
 #include "statistics.hpp"
+#include "streaming.hpp"
 #include "waves/plugin.hpp"
 #include "workloads/s4_save.hpp"
 #include "workloads/s5_replay.hpp"
+#include "workloads/s7_streaming.hpp"
 #include "world_hash.hpp"
 
 namespace enxame {
@@ -59,8 +62,17 @@ namespace enxame {
       uint64_t archetypeRemovals; // since the World was created
     };
 
+    // S7: one sample at the end of a streaming lap.
+    struct LapSample {
+      int64_t residentBytes; // -1 where unknown
+      size_t liveChunks;
+    };
+
     struct Measurements {
       std::vector<uint64_t> stepNanoseconds;
+      std::vector<uint64_t> residentStepNanoseconds; // S7: the steps of the resident segment
+      std::vector<uint64_t> streamingStepNanoseconds; // S7: the steps of the streaming segment
+      std::vector<LapSample> lapSamples; // S7: after each streaming lap, and at the end of a run that stops short of two
       std::vector<uint64_t> allocationsPerStep; // operator new calls inside one frame
       std::vector<uint64_t> transitionsPerStep; // S3: status toggles of the last step of each frame
       std::vector<WaveRecord> waves; // S8 and S8w: one per completed wave
@@ -186,6 +198,40 @@ namespace enxame {
       return json + "\n  ]";
     }
 
+    uint64_t percentileOrZero(std::vector<uint64_t> values, double rank) {
+      return values.empty() ? 0 : percentile(values, rank);
+    }
+
+    std::string s7SegmentsJson(const Measurements& measurements, const char* hash) {
+      const std::vector<uint64_t>& resident = measurements.residentStepNanoseconds;
+      const std::vector<uint64_t>& streaming = measurements.streamingStepNanoseconds;
+      std::string bytesAfterLap = "[";
+      std::string chunksAfterLap = "[";
+
+      for (size_t index = 0; index < measurements.lapSamples.size(); ++index) {
+        const LapSample& sample = measurements.lapSamples[index];
+        bytesAfterLap += (index == 0 ? "" : ", ") + (sample.residentBytes < 0 ? std::string("null") : std::to_string(sample.residentBytes));
+        chunksAfterLap += (index == 0 ? "" : ", ") + std::to_string(sample.liveChunks);
+      }
+
+      bytesAfterLap += "]";
+      chunksAfterLap += "]";
+      char ratio[32] = "null";
+      const uint64_t residentP99 = percentileOrZero(resident, 99.0);
+
+      if (!streaming.empty() && residentP99 > 0) {
+        std::snprintf(ratio, sizeof(ratio), "%.3f", static_cast<double>(percentileOrZero(streaming, 100.0)) / static_cast<double>(residentP99));
+      }
+
+      char text[900];
+      std::snprintf(text, sizeof(text), "{ \"worldHash\": \"%s\", \"segments\": { \"resident\": { \"p50\": %llu, \"p99\": %llu, \"max\": %llu }, \"streaming\": { \"p50\": %llu, \"p99\": %llu, \"max\": %llu, \"residentBytesAfterLap\": %s, \"liveChunksAfterLap\": %s } }, \"ratio\": %s }",
+                    hash, static_cast<unsigned long long>(percentileOrZero(resident, 50.0)), static_cast<unsigned long long>(residentP99), static_cast<unsigned long long>(percentileOrZero(resident, 100.0)),
+                    static_cast<unsigned long long>(percentileOrZero(streaming, 50.0)), static_cast<unsigned long long>(percentileOrZero(streaming, 99.0)), static_cast<unsigned long long>(percentileOrZero(streaming, 100.0)),
+                    bytesAfterLap.c_str(), chunksAfterLap.c_str(), ratio);
+
+      return text;
+    }
+
     std::string measuresOf(ScenarioId scenario, oly::ecs::World& world, const oly::app::Engine& engine, const Measurements& measurements) {
       char hash[32];
       std::snprintf(hash, sizeof(hash), "0x%016llx", static_cast<unsigned long long>(worldHash(world)));
@@ -195,6 +241,10 @@ namespace enxame {
         std::snprintf(text, sizeof(text), "{ \"worldHash\": \"%s\", \"enemiesLeft\": %zu, \"turrets\": %zu }", hash, countOf<game::Enemy>(world), countOf<game::Turret>(world));
 
         return text;
+      }
+
+      if (scenario == ScenarioId::S7) {
+        return s7SegmentsJson(measurements, hash);
       }
 
       if (scenario == ScenarioId::S3) {
@@ -303,6 +353,36 @@ namespace enxame {
       std::printf("wrote %s\n", options.out.c_str());
 
       return 0;
+    }
+
+    std::string assetDirectoryOf(const LaunchOptions& options) {
+      if (!options.assets.empty()) {
+        return options.assets;
+      }
+
+      return (std::filesystem::path(options.passThrough[0]).parent_path() / "assets").string();
+    }
+
+    // The first lap is the resident segment; its end is the only moment the store changes mode, outside the clock.
+    void recordStreamingStep(NaiveChunkStore& store, uint32_t step, uint64_t nanoseconds, Measurements& measurements) {
+      const uint32_t residentSteps = workloads::S7ResidentLaps * workloads::S7StepsPerLap;
+
+      if (step < residentSteps) {
+        measurements.residentStepNanoseconds.push_back(nanoseconds);
+
+        if (step + 1 == residentSteps) {
+          store.clear();
+          store.setReleasing(true);
+        }
+
+        return;
+      }
+
+      measurements.streamingStepNanoseconds.push_back(nanoseconds);
+
+      if (measurements.streamingStepNanoseconds.size() % workloads::S7StepsPerLap == 0) {
+        measurements.lapSamples.push_back({residentBytes(), store.liveChunks()});
+      }
     }
 
     oly::app::EngineConfig engineConfigOf(const LaunchOptions& options) {
@@ -459,7 +539,8 @@ namespace enxame {
     Instance instance(options);
     oly::ecs::World& world = instance.world;
     oly::app::Engine& engine = instance.engine;
-    configureScenario(*options.scenario, *options.size, engine);
+    const bool streaming = *options.scenario == ScenarioId::S7;
+    configureScenario(*options.scenario, *options.size, engine, assetDirectoryOf(options));
     uint32_t restoredFrame = 0;
 
     if (saved) {
@@ -484,6 +565,13 @@ namespace enxame {
 
     engine.setTimingEnabled(options.timing);
     Measurements measurements;
+
+    if (streaming) {
+      NaiveChunkStore& store = world.resource<NaiveChunkStore>();
+      store.setReleasing(false);
+      loadEveryChunkOfThePath(store);
+    }
+
     // A restored engine has no previous time, so this call only takes the time of the frame it resumes from.
     engine.frame(static_cast<double>(restoredFrame) / 60.0);
 
@@ -512,6 +600,10 @@ namespace enxame {
       if (frame > run.warmup) {
         measurements.stepNanoseconds.push_back(elapsed);
         measurements.allocationsPerStep.push_back(allocated);
+
+        if (streaming) {
+          recordStreamingStep(world.resource<NaiveChunkStore>(), frame - 1, elapsed, measurements);
+        }
 
         if (*options.scenario == ScenarioId::S3) {
           measurements.transitionsPerStep.push_back(world.resource<StatusToggles>().lastStep);
@@ -544,6 +636,10 @@ namespace enxame {
 
         break;
       }
+    }
+
+    if (streaming && !measurements.streamingStepNanoseconds.empty() && measurements.lapSamples.size() < workloads::S7StreamingLaps) {
+      measurements.lapSamples.push_back({residentBytes(), world.resource<NaiveChunkStore>().liveChunks()});
     }
 
     writeJson(file.get(), options, info, run, engine, measurements, measuresOf(*options.scenario, world, engine, measurements));

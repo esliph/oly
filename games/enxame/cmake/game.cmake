@@ -3,7 +3,8 @@ oly_environment(enxameEnvironment)
 file(GLOB coreSources CONFIGURE_DEPENDS core/*.cpp)
 
 add_library(enxame_core STATIC ${coreSources})
-target_include_directories(enxame_core PUBLIC core)
+# The core names S7's frozen constants, and those include the workload types of the native sources.
+target_include_directories(enxame_core PUBLIC core native native/workloads)
 target_link_libraries(enxame_core PUBLIC oly::ecs)
 oly_warnings(enxame_core)
 
@@ -53,6 +54,17 @@ else()
   target_include_directories(enxame PRIVATE native native/workloads desktop)
   target_link_libraries(enxame PRIVATE enxame_core)
 
+  # S7 and the game read these files from <executable folder>/assets. The stamp makes the writer run only when it changes.
+  set(enxameAssetDirectory $<TARGET_FILE_DIR:enxame>/assets)
+  add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/assets.stamp
+    COMMAND enxame --write-assets ${enxameAssetDirectory}
+    COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/assets.stamp
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/native/asset_writer.cpp ${CMAKE_CURRENT_SOURCE_DIR}/core/chunk_format.cpp ${CMAKE_CURRENT_SOURCE_DIR}/core/chunk_format.hpp ${CMAKE_CURRENT_SOURCE_DIR}/native/workloads/s7_streaming.hpp
+    COMMENT "Writing the asset files of the Enxame")
+  add_custom_target(enxame_assets ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/assets.stamp)
+  add_dependencies(enxame_assets enxame)
+
   add_executable(enxame_unit tests/unit.cpp)
   target_link_libraries(enxame_unit PRIVATE enxame_core)
   oly_warnings(enxame_unit)
@@ -93,7 +105,7 @@ else()
   enxame_expect_exit(save_needs_save_at 64 "--save needs --save-at" --headless --scenario S1 --size 1000 --save a.bin --commit test --out @OUT@)
   enxame_expect_exit(restore_with_save_at 64 "--restore and --save-at exclude each other" --headless --scenario S1 --size 1000 --restore a.bin --save-at 5 --commit test --out @OUT@)
   enxame_expect_exit(restore_missing_file 1 "cannot read" --headless --scenario S1 --size 1000 --restore missing/save.bin --commit test --out @OUT@)
-  enxame_expect_exit(blocked_s7 64 "blocked: needs assets" --headless --scenario S7 --size 1 --commit test --out @OUT@)
+  enxame_expect_exit(size_not_frozen_s7 64 "is not one of S7's" --headless --scenario S7 --size 1 --commit test --out @OUT@)
   enxame_expect_exit(unwritable_out 1 "cannot write" --headless --scenario S1 --size 1000 --steps 3 --commit test --out missing/folder/x.json)
   enxame_expect_exit(zero_steps 64 "--steps must be at least 1" --headless --scenario S1 --size 1000 --steps 0 --commit test --out @OUT@)
   enxame_expect_exit(full_disk 1 "cannot write /dev/full" --headless --scenario S1 --size 1000 --steps 3 --commit test --out /dev/full)
@@ -120,6 +132,7 @@ else()
   enxame_check_run(S6 S6 on --headless --scenario S6 --size 1000 --steps 5 --commit test)
   enxame_check_run(S8 S8 on --headless --scenario S8 --size 2000 --steps 120 --commit test)
   enxame_check_run(S8w S8w on --headless --scenario S8w --size 2000 --steps 120 --commit test)
+  enxame_check_run(S7 S7 on --headless --scenario S7 --size 10000 --steps 120 --commit test)
   enxame_check_run(S4 S4 on --headless --scenario S4 --size 1000 --commit test)
 
   # enxame_check_hash(<name> <scenario> <hash> <arguments...>), the test enxame.hash.<name>
@@ -129,6 +142,16 @@ else()
       COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -DSCENARIO=${scenario} -DHASH=${hash}
               -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hash.cmake)
   endfunction()
+
+  # enxame_check_laps(<name> <arguments...>): the live chunk count after the first and the second streaming lap are equal.
+  function(enxame_check_laps name)
+    set(out ${CMAKE_CURRENT_BINARY_DIR}/laps_${name}.json)
+    add_test(NAME enxame.streaming.${name}
+      COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_laps.cmake)
+  endfunction()
+
+  enxame_check_laps(S7_3072 --headless --scenario S7 --size 10000 --steps 3072 --commit test)
+  enxame_check_laps(S7_full --headless --scenario S7 --size 10000 --commit test)
 
   enxame_check_hash(S1 S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 1 --commit test)
   enxame_check_hash(S2 S2 0xf66e1e60dd9ed320 --headless --scenario S2 --size 50000 --steps 120 --threads 1 --commit test)

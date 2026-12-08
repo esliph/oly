@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "oly/app/engine.hpp"
@@ -39,7 +40,8 @@ namespace enxame {
 
   // Binds game::place to the left mouse button, inserts the scenario's resources from its configuration and registers its systems, with the
   // rebuild systems of what it derives. The Engine already ran setUpGame. A restored game calls it, then Engine::restore.
-  void configureScenario(ScenarioId scenario, uint32_t size, oly::app::Engine& engine);
+  // Only S7 reads assetDirectory: the folder of its region files.
+  void configureScenario(ScenarioId scenario, uint32_t size, oly::app::Engine& engine, const std::string& assetDirectory = {});
 
   // Draws the true state of a new game: the seeds, the camera and the entities. Call it after configureScenario.
   void createWorld(ScenarioId scenario, uint32_t size, oly::app::Engine& engine);

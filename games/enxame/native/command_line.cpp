@@ -9,7 +9,8 @@ namespace enxame {
     constexpr const char* Usage =
       "usage: enxame [--scenario <name>] [--size <n>] [--frames <n>]\n"
       "       enxame --headless --scenario <name> --size <n> --commit <sha> --out <file.json> [--timing on|off] [--steps <n>] [--threads <n>] [--archetype-idle <n>] [--hash-trace <file>]\n"
-      "                [--save-at <frame> --save <file>] [--restore <file> [--resave <file>]]\n"
+      "                [--assets <folder>] [--save-at <frame> --save <file>] [--restore <file> [--resave <file>]]\n"
+      "       enxame --write-assets <folder>\n"
       "       enxame --list\n";
 
     std::nullopt_t refuse(const char* message, std::string_view detail = {}) {
@@ -130,6 +131,10 @@ namespace enxame {
         }
       } else if (argument == "--out" && hasValue) {
         options.out = arguments[++index];
+      } else if (argument == "--write-assets" && hasValue) {
+        options.writeAssets = arguments[++index];
+      } else if (argument == "--assets" && hasValue) {
+        options.assets = arguments[++index];
       } else if (argument == "--hash-trace") {
         if (!hasValue) {
           return refuse("--hash-trace needs a file");

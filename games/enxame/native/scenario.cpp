@@ -10,6 +10,7 @@
 #include "oly/input/physical_button.hpp"
 #include "railgun/plugin.hpp"
 #include "schema.generated.hpp"
+#include "streaming.hpp"
 #include "systems.hpp"
 #include "waves/plugin.hpp"
 #include "workloads/s1_horde.hpp"
@@ -18,6 +19,7 @@
 #include "workloads/s4_save.hpp"
 #include "workloads/s5_replay.hpp"
 #include "workloads/s6_hierarchy.hpp"
+#include "workloads/s7_streaming.hpp"
 #include "workloads/s8_waves.hpp"
 #include "workloads/s8w_waves.hpp"
 
@@ -32,7 +34,7 @@ namespace enxame {
       {"S4", workloads::S4Sizes, workloads::S4Seed, workloads::S4Run, ""},
       {"S5", workloads::S5Sizes, workloads::S5Seed, workloads::S5Run, ""},
       {"S6", workloads::S6Sizes, workloads::S6Seed, workloads::S6Run, ""},
-      {"S7", {}, 0, {0, 0}, "needs assets"},
+      {"S7", workloads::S7Sizes, workloads::S7Seed, workloads::S7Run, ""},
       {"S8", workloads::S8Sizes, workloads::S8Seed, workloads::S8Run, ""},
       {"S8w", workloads::S8wSizes, workloads::S8wSeed, workloads::S8wRun, ""},
     }};
@@ -110,6 +112,16 @@ namespace enxame {
       engine.world().insertResource(StatusToggles{workloads::S3ToggleProbability, 0});
       addHordeSystems(engine);
       engine.addSystem<&toggleStatus>(oly::app::UpdateAfter{}, "toggleStatus");
+    }
+
+    // S7 is S1's horde beside the camera's walk; the simulation never reads the chunks.
+    void configureStreaming(oly::app::Engine& engine, const std::string& assetDirectory) {
+      configureHorde(engine, workloads::S7Horde);
+      engine.world().insertResource(NaiveChunkStore(assetDirectory));
+      engine.world().insertResource(CameraPathCursor());
+      addHordeSystems(engine);
+      engine.addSystem<&moveCameraOnPath>(oly::app::UpdateBefore{}, "moveCameraOnPath");
+      engine.addSystem<&streamChunksNaive>(oly::app::UpdateBefore{}, "streamChunksNaive").after<&moveCameraOnPath>();
     }
 
     void configureHierarchy(oly::app::Engine& engine) {
@@ -239,7 +251,7 @@ namespace enxame {
     return true;
   }
 
-  void configureScenario(ScenarioId scenario, uint32_t size, oly::app::Engine& engine) {
+  void configureScenario(ScenarioId scenario, uint32_t size, oly::app::Engine& engine, const std::string& assetDirectory) {
     OLY_ASSERT(scenarioInfo(scenario).blockedReason.empty() && scenario != ScenarioId::S4, "configureScenario: scenario %u is blocked or is the measurement of S1 and S2", static_cast<unsigned>(scenario));
 
     engine.actions().bind(game::place, oly::input::MouseButton::Left);
@@ -256,6 +268,9 @@ namespace enxame {
         break;
       case ScenarioId::S6:
         configureHierarchy(engine);
+        break;
+      case ScenarioId::S7:
+        configureStreaming(engine, assetDirectory);
         break;
       case ScenarioId::S8:
         configureWaves<&spawnWave>(workloads::S8Waves, size, engine);
@@ -285,6 +300,7 @@ namespace enxame {
         break;
       case ScenarioId::S1:
       case ScenarioId::S3:
+      case ScenarioId::S7:
         createHorde(scenarioInfo(scenario), size, engine);
         break;
       default:

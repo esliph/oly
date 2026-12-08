@@ -1,5 +1,5 @@
 # Runs COMMAND (a ; list), requires exit 0 and checks the JSON in OUT: scenario is SCENARIO, step.p50 exists and, when
-# TIMING is on, systems has at least one entry with a blocks count; and the measures of S2, S3, S4, S6 and S8 exist (S8: two waves).
+# TIMING is on, systems has at least one entry with a blocks count; and the measures of S2, S3, S4, S6, S7 and S8 exist (S8: two waves).
 execute_process(
   COMMAND ${COMMAND}
   RESULT_VARIABLE exitCode
@@ -39,6 +39,12 @@ endif()
 
 if(SCENARIO STREQUAL S6)
   string(JSON visitedEntities GET "${json}" measures visitedEntities)
+endif()
+
+if(SCENARIO STREQUAL S7)
+  string(JSON residentP99 GET "${json}" measures segments resident p99)
+  string(JSON streamingMax GET "${json}" measures segments streaming max)
+  string(JSON ratio GET "${json}" measures ratio)
 endif()
 
 if(SCENARIO STREQUAL S4)

@@ -268,9 +268,15 @@ S3 at the default K, frozen run length, commit `fdb2fb6`: `measures.archetypeRem
 
 `enxame.hash.*`, `enxame.waves.S8_*` and `enxame.save.*` pass with their phase 3 values at the default K, on 1 and 8 threads. No hash changed, so row 3 keeps its value and the web run was not repeated.
 
-## Blocked scenarios
+## S7 (streaming)
 
-- **S7**: blocked, the engine has no assets. The baseline is taken in phase 5.
+S7 is runnable since phase 5; its baseline and ratios are recorded there, and its workload is frozen at its first commit.
+
+- **Shape**: seed 7, size 10 000 (S1's horde, map and parameters, which never read the chunks), headless. The camera walks the closed square (256, 256), (1792, 256), (1792, 1792), (256, 1792) of a 2048 x 2048 map at 4 tiles per step: 1536 steps per lap. The chunk set is the 7 x 7 square (radius 3) around the camera's chunk of 32 x 32 tiles.
+- **Run**: `{0, 4608}`, three laps in one process. The resident segment is lap 1: every chunk within the radius of any point of the path is loaded before the clock starts and none is released. The streaming segment is laps 2 and 3, from a store with no chunk, with the radius releasing chunks.
+- **Files**: `enxame --write-assets <folder>` writes 16 region files (`r.<rx>.<ry>.region`, 16 x 16 chunks each), `enxame.tileset` and `enxame.atlas`; the build runs it once into `<executable folder>/assets`, which `--assets <folder>` overrides. The region files hold the map the seed draws, at 2048 x 2048.
+- **Records** (`measures` of the JSON): `segments.resident` and `segments.streaming` with step `p50`, `p99` and `max` in nanoseconds; for the streaming segment, `residentBytesAfterLap` and `liveChunksAfterLap` (one value after each lap; a run that stops short of two laps adds one at its end); and `ratio`, `streaming.max / resident.p99`.
+- **Baseline loader**: the chunk system reads each new chunk's index entry and payload with `fseek` and `fread` inside its step, so the first streaming step shows the spike.
 
 ## Limits
 

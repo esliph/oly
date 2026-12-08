@@ -1,10 +1,12 @@
 #include <cstdio>
 
+#include "asset_writer.hpp"
 #include "command_line.hpp"
 #include "headless.hpp"
 #include "oly/native_host/game.hpp"
 #include "scenario.hpp"
 #include "window_game.hpp"
+#include "workloads/s7_streaming.hpp"
 
 int main(int argumentCount, char** arguments) {
   std::optional<enxame::LaunchOptions> options = enxame::parseCommandLine(argumentCount, arguments);
@@ -21,6 +23,16 @@ int main(int argumentCount, char** arguments) {
         std::printf("%.*s %u\n", static_cast<int>(info.name.size()), info.name.data(), size);
       }
     }
+
+    return 0;
+  }
+
+  if (!options->writeAssets.empty()) {
+    if (!enxame::writeAssets(options->writeAssets, enxame::workloads::S7Seed)) {
+      return 1;
+    }
+
+    std::printf("wrote %s\n", options->writeAssets.c_str());
 
     return 0;
   }

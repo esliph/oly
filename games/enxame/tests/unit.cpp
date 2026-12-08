@@ -1,10 +1,17 @@
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <optional>
+#include <span>
+#include <utility>
 #include <vector>
 
+#include "chunk_format.hpp"
+#include "chunk_streaming.hpp"
 #include "flow_field.hpp"
 #include "hashing.hpp"
 #include "random.hpp"
+#include "s7_streaming.hpp"
 #include "spatial_hash.hpp"
 #include "statistics.hpp"
 #include "tile_map.hpp"
@@ -31,6 +38,79 @@ namespace {
     });
 
     return count;
+  }
+
+  void chunksNearClipsToTheMapAndKeepsRowOrder() {
+    const std::vector<enxame::ChunkCoordinate> chunks = enxame::chunksNear(0.0f, 0.0f, 1.0f, 3);
+
+    check(chunks.size() == 16, "chunksNear: the corner keeps 4 x 4 chunks");
+    check(chunks.front().x == 0 && chunks.front().y == 0, "chunksNear: the first chunk is the map's origin");
+    check(chunks.back().x == 3 && chunks.back().y == 3, "chunksNear: the last chunk is the farthest corner");
+    check(chunks[1].x == 1 && chunks[4].y == 1, "chunksNear: sorted by y, then x");
+  }
+
+  void chunksNearInsideTheMapHasTheWholeSquare() {
+    const float tileSize = enxame::workloads::S7Horde.tileSize;
+    const float middle = 1024.0f * tileSize;
+
+    const std::vector<enxame::ChunkCoordinate> chunks = enxame::chunksNear(middle, middle, tileSize, enxame::workloads::S7Radius);
+
+    check(chunks.size() == 49, "chunksNear: radius 3 is the 7 x 7 square");
+  }
+
+  void aChunkSurvivesEncodeAndDecode() {
+    const enxame::ChunkData chunk = enxame::generateChunk(7, {12, 5});
+
+    const std::optional<enxame::ChunkData> decoded = enxame::decodeChunk(enxame::encodeChunk(chunk));
+
+    check(decoded.has_value(), "decodeChunk: a whole payload decodes");
+    check(decoded && decoded->layers == chunk.layers, "decodeChunk: the layers survive");
+    check(decoded && decoded->deposits == chunk.deposits, "decodeChunk: the deposits survive");
+  }
+
+  void decodeChunkRefusesATruncatedPayload() {
+    const std::vector<std::byte> bytes = enxame::encodeChunk(enxame::generateChunk(7, {12, 5}));
+
+    const std::optional<enxame::ChunkData> cut = enxame::decodeChunk(std::span<const std::byte>(bytes).first(bytes.size() - 1));
+    const std::optional<enxame::ChunkData> empty = enxame::decodeChunk({});
+
+    check(!cut.has_value(), "decodeChunk: a payload one byte short is refused");
+    check(!empty.has_value(), "decodeChunk: an empty payload is refused");
+  }
+
+  void theTerrainLayerIsTheSeedsMap() {
+    constexpr uint64_t seed = 7;
+    uint64_t state = seed;
+    const enxame::TileMap map = enxame::TileMap::generate(enxame::workloads::S7MapTiles, enxame::workloads::S7MapTiles, enxame::workloads::S7Horde.tileSize, enxame::workloads::S7Horde.obstacleRate, state);
+    bool same = true;
+
+    for (const enxame::ChunkCoordinate coordinate : {enxame::ChunkCoordinate{0, 0}, {12, 5}, {32, 32}, {31, 32}, {63, 63}}) {
+      const enxame::ChunkData chunk = enxame::generateChunk(seed, coordinate);
+
+      for (uint32_t row = 0; row < enxame::workloads::S7ChunkTiles; ++row) {
+        for (uint32_t column = 0; column < enxame::workloads::S7ChunkTiles; ++column) {
+          const enxame::TilePosition tile{coordinate.x * 32 + static_cast<int32_t>(column), coordinate.y * 32 + static_cast<int32_t>(row)};
+          const uint16_t terrain = chunk.layers[(row * enxame::workloads::S7ChunkTiles + column) * 4];
+          same = same && (terrain == 1) == map.blocked(tile);
+        }
+      }
+    }
+
+    check(same, "generateChunk: the terrain layer is TileMap::generate's blocked flag");
+  }
+
+  void theCameraPathClosesAfterOneLap() {
+    const enxame::CameraPath path;
+
+    check(path.positionAt(0) == path.positionAt(enxame::workloads::S7StepsPerLap), "CameraPath: a lap closes the path");
+    check(path.positionAt(0) != path.positionAt(1), "CameraPath: the camera moves every step");
+    check(path.positionAt(enxame::workloads::S7StepsPerLap / 4) == std::make_pair(1792.0f * 8.0f, 256.0f * 8.0f), "CameraPath: the first corner");
+  }
+
+  void aRegionEntryNamesItsFile() {
+    check(enxame::regionPath({12, 5}) == "r.0.0.region", "regionPath: chunk (12, 5) is in region (0, 0)");
+    check(enxame::regionPath({17, 40}) == "r.1.2.region", "regionPath: chunk (17, 40) is in region (1, 2)");
+    check(enxame::regionEntry({17, 40}) == 8 * 16 + 1, "regionEntry: row-major in the region");
   }
 
   void randomFollowsSplitMix64() {
@@ -190,6 +270,13 @@ int main() {
   percentileIsNearestRank();
   fnv1aMatchesTheReference();
   generateKeepsTheBaseFree();
+  chunksNearClipsToTheMapAndKeepsRowOrder();
+  chunksNearInsideTheMapHasTheWholeSquare();
+  aChunkSurvivesEncodeAndDecode();
+  decodeChunkRefusesATruncatedPayload();
+  theTerrainLayerIsTheSeedsMap();
+  theCameraPathClosesAfterOneLap();
+  aRegionEntryNamesItsFile();
 
   return failures == 0 ? 0 : 1;
 }
