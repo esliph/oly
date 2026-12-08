@@ -2,8 +2,6 @@
 
 #include <utility>
 
-#include "oly/core/assert.hpp"
-
 namespace oly::assets {
   LoadContext::LoadContext(AssetSource& source, std::string_view path)
     : source_(source),
@@ -27,7 +25,7 @@ namespace oly::assets {
   }
 
   uint32_t LoadContext::dependOnUntyped(std::string_view path, std::string_view typeName) {
-    OLY_ASSERT(false, "dependOn path=%.*s type=%.*s from \"%.*s\": dependencies are not supported yet", int(path.size()), path.data(), int(typeName.size()), typeName.data(), int(path_.size()), path_.data());
-    return 0;
+    dependencies_.push_back(detail::DependencyRequest{std::string(path), typeName});
+    return static_cast<uint32_t>(dependencies_.size() - 1);
   }
 }

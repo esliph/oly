@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "oly/assets/handle.hpp"
+#include "oly/assets/loader.hpp"
 #include "oly/assets/server.hpp"
 #include "oly/assets/source.hpp"
 
@@ -28,6 +29,7 @@ namespace oly::assets::detail {
     UntypedHandle handle;
     ErasedAsset asset;
     std::string error;
+    std::vector<DependencyRequest> dependencies;
     bool succeeded = false;
   };
 

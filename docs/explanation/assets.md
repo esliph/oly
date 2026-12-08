@@ -26,7 +26,7 @@ The price is the one of any manual count: a missing `release` keeps an asset ali
 
 Loader threads read bytes and run loaders while the systems run. Their results do not reach the `World` then: they wait in a queue, and the **apply point** takes them once per step, on the main thread, before the first phase's systems. There a finished load enters `Assets<T>`, its state becomes `Loaded` or `Failed`, its event is listed, and every asset with no lease left is freed.
 
-So a system never sees an asset appear or vanish while it runs, `Assets<T>` is written by one thread at one time like any resource, and the slots and generations a game gets depend only on its sequence of loads and releases, not on the number of loader threads. Slots are assigned on the calling thread at `load`, and a freed slot is reused lowest first, so 0, 1 or 4 loader threads give the same handles.
+So a system never sees an asset appear or vanish while it runs, `Assets<T>` is written by one thread at one time like any resource, and the slots and generations a game gets depend only on its sequence of loads and releases, not on the number of loader threads. Slots are assigned on the calling thread at `load`, and a freed slot is reused lowest first, so 0, 1 or 4 loader threads give the same handles. A dependency is not given a handle on the loader thread for the same reason: the loader only names it, and the apply point gives the dependencies their slots in (parent slot, index) order.
 
 ## What deterministic mode buys
 

@@ -17,11 +17,20 @@ namespace assets_death {
   struct Note {
     int value = 0;
   };
+
+  struct Other {
+    int value = 0;
+  };
 }
 
 template <>
 struct oly::core::Identity<assets_death::Note> {
   static constexpr std::string_view qualifiedName = "assets_death::Note";
+};
+
+template <>
+struct oly::core::Identity<assets_death::Other> {
+  static constexpr std::string_view qualifiedName = "assets_death::Other";
 };
 
 namespace {
@@ -50,6 +59,11 @@ namespace {
     return true;
   }
 
+  bool loadNoteWithDependency(LoadContext& context, assets_death::Note&) {
+    context.dependOn<assets_death::Note>("a.txt");
+    return true;
+  }
+
   struct Fixture {
     oly::ecs::World world;
     MemorySource source;
@@ -58,7 +72,9 @@ namespace {
     Fixture()
       : server(world, {.loaderThreads = 0, .deterministic = true}, [this] { return &source; }) {
       source.write("a.txt", {std::byte{1}});
+      source.write("b.note", {std::byte{2}});
       server.registerLoader<assets_death::Note>(".txt", loadNote);
+      server.registerLoader<assets_death::Note>(".note", loadNoteWithDependency);
     }
 
     void step() {
@@ -104,7 +120,21 @@ namespace {
   void registerAfterLoad() {
     Fixture fixture;
     fixture.server.load<assets_death::Note>("a.txt");
-    fixture.server.registerLoader<assets_death::Note>(".note", loadNote);
+    fixture.server.registerLoader<assets_death::Note>(".other", loadNote);
+  }
+
+  void dependencyOutOfRange() {
+    Fixture fixture;
+    const Handle<assets_death::Note> parent = fixture.server.load<assets_death::Note>("b.note");
+    fixture.step();
+    fixture.server.dependency<assets_death::Note>(parent, 1);
+  }
+
+  void dependencyWrongType() {
+    Fixture fixture;
+    const Handle<assets_death::Note> parent = fixture.server.load<assets_death::Note>("b.note");
+    fixture.step();
+    fixture.server.dependency<assets_death::Other>(parent, 0);
   }
 
   struct Case {
@@ -126,7 +156,9 @@ int main(int argumentCount, char** arguments) {
     {"release_below_zero", releaseBelowZero, {"applyLeases", "0:1", "a.txt", "below 0"}},
     {"release_stale_handle", releaseStaleHandle, {"release", "0:1", "stale"}},
     {"register_extension_twice", registerExtensionTwice, {"registerLoader", ".txt", "assets_death::Note", "already registered"}},
-    {"register_after_load", registerAfterLoad, {"registerLoader", ".note", "assets_death::Note", "after the first load"}},
+    {"register_after_load", registerAfterLoad, {"registerLoader", ".other", "assets_death::Note", "after the first load"}},
+    {"dependency_out_of_range", dependencyOutOfRange, {"dependency", "0:1", "b.note", "index=1", "assets_death::Note", "has 1 dependencies"}},
+    {"dependency_wrong_type", dependencyWrongType, {"dependency", "0:1", "b.note", "index=0", "assets_death::Other", "of type assets_death::Note"}},
   };
 
   for (const Case& deathCase : cases) {

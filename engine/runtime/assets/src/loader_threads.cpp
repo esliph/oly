@@ -70,12 +70,14 @@ namespace oly::assets::detail {
   }
 
   LoadResult LoaderThreads::run(const LoadRequest& request) {
-    LoadResult result{request.sequence, request.handle, ErasedAsset(request.job.create(), request.job.destroy), {}, false};
+    LoadResult result{request.sequence, request.handle, ErasedAsset(request.job.create(), request.job.destroy), {}, {}, false};
     LoadContext context(source_, request.path);
 
     result.succeeded = request.job.run(request.job.loader, context, result.asset.get());
 
-    if (!result.succeeded) {
+    if (result.succeeded) {
+      result.dependencies = context.takeDependencies();
+    } else {
       result.asset.reset();
       result.error = context.error().empty() ? "the loader of \"" + request.path + "\" returned false without calling fail" : context.error();
     }

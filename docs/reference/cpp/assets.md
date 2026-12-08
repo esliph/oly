@@ -2,7 +2,7 @@
 
 [Reference](../../README.md#reference) · Glossary: [Assets](../glossary.md#assets)
 
-Headers: `oly/assets/handle.hpp` for `UntypedHandle`, `Handle<T>` and `typed`, `oly/assets/source.hpp` for `AssetSource` and `LoadState`, `oly/assets/memory_source.hpp` for `MemorySource` and, on a desktop build, `oly/assets/file_source.hpp` for `FileSource`; `oly/assets/server.hpp` for `AssetServer`, `AssetServerConfig`, `AssetEvent` and `AssetEventKind`, `oly/assets/store.hpp` for `Assets<T>`, `oly/assets/loader.hpp` for `Loader<T>` and `LoadContext`, `oly/assets/lease.hpp` for `LeaseChange`. The module knows paths, bytes and types only. Why handles are plain values and leases explicit: [Assets](../../explanation/assets.md).
+Headers: `oly/assets/handle.hpp` for `UntypedHandle`, `Handle<T>` and `typed`, `oly/assets/source.hpp` for `AssetSource` and `LoadState`, `oly/assets/memory_source.hpp` for `MemorySource` and, on a desktop build, `oly/assets/file_source.hpp` for `FileSource`; `oly/assets/server.hpp` for `AssetServer`, `AssetServerConfig`, `AssetEvent` and `AssetEventKind`, `oly/assets/store.hpp` for `Assets<T>`, `oly/assets/loader.hpp` for `Loader<T>` and `LoadContext`, `oly/assets/lease.hpp` for `LeaseChange`. The module knows paths, bytes, types and dependencies only. Why handles are plain values and leases explicit: [Assets](../../explanation/assets.md).
 
 ## Handles
 
@@ -157,7 +157,7 @@ uint64_t loadsInFlight() const noexcept;
 std::span<const AssetEvent> events() const noexcept;
 ```
 
-A stale or null handle reads `NotLoaded`, an empty path and error, and 0 leases. `stateWithDependencies` is `Failed` if the asset or a dependency, taken recursively, failed, then `Loading` if one is loading, else `Loaded`; a cycle reads as its members' own states. `leaseCount` counts owner and dependency leases. `liveAssetCount` counts the slots in use, loaded or not. `loadsInFlight` counts the loads requested whose result no apply point has taken yet, dropped ones included. `events()` holds the events of the last apply point until the next.
+A stale or null handle reads `NotLoaded`, an empty path and error, and 0 leases. `state` is the asset's own state: a parent is `Loaded` at the apply point that takes its own result, whatever its dependencies. `stateWithDependencies` walks the asset and its [dependencies](#dependencies), taken recursively: `Failed` if one of them failed, then `Loading` if one is loading, else `Loaded`; a cycle reads as its members' own states, and the walk returns. `leaseCount` counts owner and dependency leases. `liveAssetCount` counts the slots in use, loaded or not. `loadsInFlight` counts the loads requested whose result no apply point has taken yet, dropped ones included. `events()` holds the events of the last apply point until the next.
 
 ### `AssetEvent` and `AssetEventKind`
 
@@ -207,4 +207,17 @@ class LoadContext {
 };
 ```
 
-A loader fills a default-constructed `T` and returns `true`, or returns `false` to fail. It runs on a loader thread, so it touches only `context` and `asset`. `path()` is the whole path, `label()` the part after `#` (empty without one). `read` and `readAll` read the file part through the source; a failed read sets `error()` to the source's message, which becomes the load's error when the loader returns `false`. `fail(message)` sets the error instead. A loader that returns `false` with no error fails with a message that says so. `dependOn` is not supported yet and stops with `OLY_ASSERT`. A test can build a `LoadContext` over a `MemorySource` to run a loader alone.
+A loader fills a default-constructed `T` and returns `true`, or returns `false` to fail. It runs on a loader thread, so it touches only `context` and `asset`. `path()` is the whole path, `label()` the part after `#` (empty without one). `read` and `readAll` read the file part through the source; a failed read sets `error()` to the source's message, which becomes the load's error when the loader returns `false`. `fail(message)` sets the error instead. A loader that returns `false` with no error fails with a message that says so. A loader must not throw: it reports every failure through its return value. `dependOn<D>(path)` names a dependency of type `D` and returns its index, from 0 in call order; see [Dependencies](#dependencies). A test can build a `LoadContext` over a `MemorySource` to run a loader alone.
+
+## Dependencies
+
+### `AssetServer::dependency`
+
+```cpp
+template <class D, class T>
+Handle<D> dependency(Handle<T> parent, uint32_t index) const;
+```
+
+A loader names what its asset depends on with `context.dependOn<D>(path)`; it never gets a handle on the loader thread. The apply point that takes a successful load turns its dependency paths into loads, in (parent slot, index) order, so the slots they get depend only on which results that apply point takes, never on the threads. Each one is a *dependency lease* on the dependency, held by the parent: a path already known returns its handle and adds the lease, so two parents of one dependency share its handle and give it 2 leases, and a dependency the game also loaded keeps its owner lease. A failed load requests none of its dependencies. Freeing a parent drops its dependency leases at the same apply point, so releasing the head of a chain frees the whole chain, except a dependency someone else still holds. A cycle holds itself: its members are never freed.
+
+`dependency<D>(parent, index)` returns the handle of the parent's dependency `index`, the value `dependOn` returned. The dependencies exist from the apply point that loads the parent. A stale parent, an index the parent does not have (also before it is loaded) and a dependency that is not a `D` stop with `OLY_ASSERT` naming the parent as `slot:generation`, the index and the type. A dependency path with no loader for its extension and `D`, or already loaded as another type, stops the apply point with `OLY_ASSERT` (`dependOn path=<path> type=<type>: ...`). In deterministic mode the dependencies an apply point requests are waited for by the next one, not by itself.

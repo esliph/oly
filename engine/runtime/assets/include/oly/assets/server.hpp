@@ -70,6 +70,7 @@ namespace oly::assets {
     struct Slot {
       std::string path;
       std::string error;
+      // Each one holds a dependency lease, dropped when this slot is freed.
       std::vector<UntypedHandle> dependencies;
       uint32_t generation = 1;
       uint32_t ownerCount = 0;
@@ -123,6 +124,13 @@ namespace oly::assets {
       return typed<T>(loadUntyped(path, core::Identity<T>::qualifiedName));
     }
 
+    // The handle of the dependency a loader named with LoadContext::dependOn, once the parent is loaded.
+    template <class D, class T>
+    Handle<D> dependency(Handle<T> parent, uint32_t index) const {
+      static_assert(core::HasIdentity<D>, "dependency: an asset type needs a core::Identity");
+      return typed<D>(dependencyUntyped(parent.untyped, index, core::Identity<D>::qualifiedName));
+    }
+
     void acquire(UntypedHandle handle);
     void release(UntypedHandle handle);
 
@@ -154,6 +162,10 @@ namespace oly::assets {
    private:
     void addLoader(std::string_view extension, const AssetType& type, const detail::LoadJob& job);
     UntypedHandle loadUntyped(std::string_view path, std::string_view typeName);
+    // The handle of `path`, a new slot with its load queued if the path is unknown; no lease.
+    UntypedHandle slotOf(std::string_view path, std::string_view typeName, const char* operation);
+    void loadDependencies(uint32_t parentSlot, std::span<const detail::DependencyRequest> requests);
+    UntypedHandle dependencyUntyped(UntypedHandle parent, uint32_t index, std::string_view typeName) const;
     bool isCurrent(UntypedHandle handle) const noexcept;
     void stage(UntypedHandle handle, int32_t delta, const char* operation);
     void applyLeaseChange(const LeaseChange& change);
