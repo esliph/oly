@@ -35,8 +35,9 @@ namespace oly::inspector_imgui {
     frontend_ = std::make_unique<detail::Frontend>(engine, *surface, engine.plugin<inspector::Plugin>());
     engine.insertFrameResource(detail::FrontendHandle{frontend_.get()});
 
+    engine.addPhase<Panel>(app::Extraction{}).after<app::Extract>();
     engine.addPhase<Overlay>(app::Frame{}).after<app::Render>();
-    engine.addSystem<&buildPanel>(app::Extract{}, "inspector_imgui.buildPanel");
+    engine.addSystem<&buildPanel>(Panel{}, "inspector_imgui.buildPanel");
     engine.addSystem<&drawOverlay>(Overlay{}, "inspector_imgui.drawOverlay");
   }
 }

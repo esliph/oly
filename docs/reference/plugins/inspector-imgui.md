@@ -28,6 +28,10 @@ The plugin has no schema. It needs the [`Surface`](../native-host.md) that `runG
 
 ## Phases
 
+### `oly::inspector_imgui::Panel`
+
+An extraction phase, after `oly::app::Extract`. It holds the system that builds the panel: that system takes the whole `World`, so it runs alone, after every system of `Extract`, and a game needs no order against it.
+
 ### `oly::inspector_imgui::Overlay`
 
 A render phase, after `oly::app::Render`. It holds the system that draws what the panel built.
@@ -36,7 +40,7 @@ A render phase, after `oly::app::Render`. It holds the system that draws what th
 
 | Name | Runs in | What it does |
 |---|---|---|
-| `inspector_imgui.buildPanel` | `Extract` | runs the frame of ImGui, reads the `World` and applies the edits; exclusive, so it needs an order against the other systems of `Extract` |
+| `inspector_imgui.buildPanel` | `Panel` | runs the frame of ImGui, reads the `World` and applies the edits; exclusive, so `Panel` runs after `Extract` |
 | `inspector_imgui.drawOverlay` | `Overlay` | draws the panel with the renderer |
 
 The plugin also registers an event filter on the `Surface` ([Native host](../native-host.md)).

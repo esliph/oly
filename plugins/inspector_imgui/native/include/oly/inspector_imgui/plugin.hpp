@@ -9,7 +9,11 @@ namespace oly::inspector_imgui {
     class Frontend;
   }
 
-  // The render phase that draws the panel, after Render. The panel is built in app::Extract.
+  // The extraction phase that builds the panel, after app::Extract: buildPanel reads and edits the World, so it takes the whole
+  // World and no other extraction system may run beside it.
+  struct Panel {};
+
+  // The render phase that draws the panel, after Render.
   struct Overlay {};
 
   // A Dear ImGui panel over the game, drawn in window pixels, for the desktop host. Without a native_host::Surface frame

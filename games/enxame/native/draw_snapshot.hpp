@@ -1,11 +1,9 @@
 #pragma once
 
 #include <cstdint>
-#include <string_view>
 #include <vector>
 
 #include "oly/app/engine.hpp"
-#include "oly/camera2d/plugin.hpp"
 #include "tile_map.hpp"
 
 namespace enxame {
@@ -31,10 +29,8 @@ namespace enxame {
     float tileSize = 0.0f;
     bool mapFilled = false;
     uint32_t mapVersion = 0;
-    oly::camera2d::Camera camera{}; // until the late camera replaces it
   };
 
-  // Adds the DrawSnapshot and the systems extractSprites and, when the World holds a TileMap, extractMap, in app::Extract. A
-  // non-empty before names a system of Extract that must run after them, such as an exclusive one that reads the World.
-  void addDrawExtraction(oly::app::Engine& engine, std::string_view before = {});
+  // Adds the DrawSnapshot and the systems extractSprites and, when the World holds a TileMap, extractMap, in app::Extract.
+  void addDrawExtraction(oly::app::Engine& engine);
 }

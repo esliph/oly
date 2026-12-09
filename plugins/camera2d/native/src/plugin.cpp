@@ -14,23 +14,50 @@ namespace oly::camera2d {
     constexpr float MinimumZoom = 0.05f;
     constexpr float MaximumZoom = 8.0f;
 
-    void moveCamera(app::Res<Camera> camera, app::Res<const input::ActionMap> actionMap, const app::StepInfo& step) {
-      const float deltaTime = step.fixedDeltaTime;
-      const input::Vector2 panDirection = actionMap->axis2d(pan);
-
-      camera->x += panDirection.x * PanSpeed / camera->zoom * deltaTime;
-      camera->y += panDirection.y * PanSpeed / camera->zoom * deltaTime;
-
-      if (actionMap->button(zoomIn).held) {
-        camera->zoom *= 1.0f + ZoomRate * deltaTime;
-      }
-
-      if (actionMap->button(zoomOut).held) {
-        camera->zoom /= 1.0f + ZoomRate * deltaTime;
-      }
-
-      camera->zoom = std::clamp(camera->zoom, MinimumZoom, MaximumZoom);
+    CameraInput inputOf(const input::ActionMap& actionMap) {
+      return CameraInput{actionMap.axis2d(pan), actionMap.button(zoomIn).held, actionMap.button(zoomOut).held};
     }
+
+    void moveCamera(app::Res<Camera> camera, app::Res<const input::ActionMap> actionMap, const app::StepInfo& step) {
+      *camera = advanceCamera(*camera, inputOf(*actionMap), step.fixedDeltaTime);
+    }
+
+    void extractCamera(app::Res<const Camera> camera, app::ExtractInto<ExtractedCamera> extracted) {
+      extracted->camera = *camera;
+    }
+
+    // The steps the frame launched read the same action state (the queued input is applied before them), so repeating the step
+    // launchedSteps times gives the camera the simulation will extract next frame. A pause stops the steps, and the late camera.
+    void advanceLateCamera(app::Extracted<ExtractedCamera> extracted, app::LateActions lateActions, const app::StepInfo& step, app::FrameRes<LateCamera> late) {
+      Camera camera = extracted->camera;
+
+      if (!step.paused) {
+        const CameraInput input = inputOf(*lateActions);
+
+        for (uint32_t launched = 0; launched < step.launchedSteps; ++launched) {
+          camera = advanceCamera(camera, input, step.fixedDeltaTime);
+        }
+      }
+
+      late->camera = camera;
+    }
+  }
+
+  Camera advanceCamera(Camera camera, CameraInput input, float deltaTime) {
+    camera.x += input.pan.x * PanSpeed / camera.zoom * deltaTime;
+    camera.y += input.pan.y * PanSpeed / camera.zoom * deltaTime;
+
+    if (input.zoomIn) {
+      camera.zoom *= 1.0f + ZoomRate * deltaTime;
+    }
+
+    if (input.zoomOut) {
+      camera.zoom /= 1.0f + ZoomRate * deltaTime;
+    }
+
+    camera.zoom = std::clamp(camera.zoom, MinimumZoom, MaximumZoom);
+
+    return camera;
   }
 
   void Plugin::install(app::Engine& engine) {
@@ -39,5 +66,10 @@ namespace oly::camera2d {
     }
 
     engine.addSystem<&moveCamera>(app::Update{}, "moveCamera");
+    engine.addSnapshot<ExtractedCamera>();
+    engine.insertFrameResource(LateCamera{*engine.world().tryResource<Camera>()});
+    engine.addPhase<LateView>(app::Frame{}).before<app::Render>();
+    engine.addSystem<&extractCamera>(app::Extract{}, "extractCamera");
+    engine.addSystem<&advanceLateCamera>(LateView{}, "advanceLateCamera");
   }
 }

@@ -41,8 +41,7 @@ namespace enxame {
     }
 
     // At least one pixel wide.
-    void drawSprites(SDL_Renderer* renderer, const DrawSnapshot& snapshot) {
-      const oly::camera2d::Camera& camera = snapshot.camera;
+    void drawSprites(SDL_Renderer* renderer, const DrawSnapshot& snapshot, const oly::camera2d::Camera& camera) {
       Color current{0, 0, 0};
       float currentSize = -1.0f;
       float side = 0.0f;
@@ -64,8 +63,8 @@ namespace enxame {
       }
     }
 
-    void drawMap(oly::app::FrameRes<const oly::native_host::Surface> surface, oly::app::Extracted<DrawSnapshot> snapshot) {
-      const oly::camera2d::Camera& camera = snapshot->camera;
+    void drawMap(oly::app::FrameRes<const oly::native_host::Surface> surface, oly::app::Extracted<DrawSnapshot> snapshot, oly::app::FrameRes<const oly::camera2d::LateCamera> late) {
+      const oly::camera2d::Camera& camera = late->camera;
       const float tileSize = snapshot->tileSize;
       const float halfWidth = LogicalWidth / 2.0f / camera.zoom;
       const float halfHeight = LogicalHeight / 2.0f / camera.zoom;
@@ -87,8 +86,8 @@ namespace enxame {
       fillSquare(surface->renderer(), screenX(camera, centerOf(snapshot->base.x)), screenY(camera, centerOf(snapshot->base.y)), side);
     }
 
-    void drawEntities(oly::app::FrameRes<const oly::native_host::Surface> surface, oly::app::Extracted<DrawSnapshot> snapshot) {
-      drawSprites(surface->renderer(), *snapshot);
+    void drawEntities(oly::app::FrameRes<const oly::native_host::Surface> surface, oly::app::Extracted<DrawSnapshot> snapshot, oly::app::FrameRes<const oly::camera2d::LateCamera> late) {
+      drawSprites(surface->renderer(), *snapshot, late->camera);
     }
   }
 
@@ -99,7 +98,7 @@ namespace enxame {
   }
 
   EnxameGame::EnxameGame()
-    : Game({"enxame", WindowWidth, WindowHeight}) {}
+    : Game({"enxame", WindowWidth, WindowHeight}, {.threadCount = 0, .pipelined = true}) {}
 
   void EnxameGame::onStart(oly::app::Engine& engine, oly::native_host::Window& window) {
     using oly::input::Key;
@@ -114,7 +113,7 @@ namespace enxame {
     configureScenario(windowScenario, windowSize, engine, windowAssetDirectory);
     createWorld(windowScenario, windowSize, engine);
 
-    addDrawExtraction(engine, "inspector_imgui.buildPanel");
+    addDrawExtraction(engine);
 
     if (engine.world().tryResource<TileMap>() != nullptr) {
       engine.addSystem<&drawMap>(oly::app::Render{}, "drawMap");

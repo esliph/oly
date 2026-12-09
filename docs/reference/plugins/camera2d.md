@@ -66,6 +66,21 @@ In each step, with `dt` the length of the step:
 
 The system reads the action map and writes `Camera`. A game system of `Update` that reads or writes `Camera` needs an order against `moveCamera` ([Declared access and parallel systems](../contract/parallel.md)). A game that names a system `moveCamera` collides with it.
 
+## The late camera
+
+A render system cannot read `Camera`, a `World` resource. With the pipelined mode ([The pipelined mode](../cpp/engine-and-systems.md#the-pipelined-mode)) it also cannot wait for the steps of the frame, so the plugin publishes the camera the render phases draw with:
+
+| Name | Runs in | What it does |
+|---|---|---|
+| `extractCamera` | `oly::app::Extract` | copies `Camera` into the snapshot `ExtractedCamera` |
+| `advanceLateCamera` | `oly::camera2d::LateView`, a render phase before `oly::app::Render` | writes the frame resource `LateCamera`: the extracted camera advanced by the fixed steps the frame launched, with the action state those steps read (`LateActions`), unless the game is paused |
+
+```cpp
+void draw(oly::app::FrameRes<const oly::camera2d::LateCamera> late, /* ... */);
+```
+
+`moveCamera` and the late camera call one function, `advanceCamera(camera, input, deltaTime)`, with the same input, so `LateCamera` equals the `Camera` that the next extraction reads, bit for bit, and the view does not jump. With the pipeline off no step is launched after the extraction: `LateCamera` equals the extracted `Camera`. `Camera` in the `World` stays the simulation's, so a replay and a hash do not change. A pause that a system requests inside the launched steps shows one frame late.
+
 ## In TypeScript
 
 The game imports `camera2d.generated.js` to bind the actions, and passes its namespace to `loadRuntime` or `GameOptions.namespaces`:

@@ -48,9 +48,8 @@ namespace enxame {
       snapshot->mapFilled = true;
     }
 
-    void extractSprites(Tagged<game::Enemy> enemies, Tagged<game::Turret> turrets, Tagged<game::Projectile> projectiles, Tagged<game::BeltItem> beltItems, Tagged<game::Assembler> assemblers, Tagged<game::Vehicle> vehicles, Tagged<game::VehicleTurret> vehicleTurrets, Tagged<railgun::Body> slugs, oly::app::Res<const oly::camera2d::Camera> camera, oly::app::ExtractInto<DrawSnapshot> snapshot) {
+    void extractSprites(Tagged<game::Enemy> enemies, Tagged<game::Turret> turrets, Tagged<game::Projectile> projectiles, Tagged<game::BeltItem> beltItems, Tagged<game::Assembler> assemblers, Tagged<game::Vehicle> vehicles, Tagged<game::VehicleTurret> vehicleTurrets, Tagged<railgun::Body> slugs, oly::app::ExtractInto<DrawSnapshot> snapshot) {
       snapshot->sprites.clear();
-      snapshot->camera = *camera;
 
       appendTagged(enemies, snapshot->sprites, {220, 60, 60}, EnemySize);
       appendTagged(turrets, snapshot->sprites, {80, 140, 255}, TurretSize);
@@ -63,7 +62,7 @@ namespace enxame {
     }
   }
 
-  void addDrawExtraction(oly::app::Engine& engine, std::string_view before) {
+  void addDrawExtraction(oly::app::Engine& engine) {
     const bool hasMap = engine.world().tryResource<TileMap>() != nullptr;
     engine.addSnapshot<DrawSnapshot>();
 
@@ -75,10 +74,6 @@ namespace enxame {
 
     if (hasMap) {
       sprites.after<&extractMap>();
-    }
-
-    if (!before.empty()) {
-      sprites.before(before);
     }
   }
 }

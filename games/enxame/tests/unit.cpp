@@ -525,7 +525,6 @@ namespace {
 
   void theDrawSnapshotHoldsOneSpritePerDrawnEntity() {
     oly::ecs::World world;
-    world.insertResource(oly::camera2d::Camera{0.0f, 0.0f, 1.0f});
     oly::app::Engine engine(world);
     enxame::addDrawExtraction(engine);
     DrawnSprites& drawn = engine.insertFrameResource(DrawnSprites{});
