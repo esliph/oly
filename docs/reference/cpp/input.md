@@ -160,6 +160,14 @@ void releaseAll();
 
 Releases every held button, as one `buttonUp` per button. `Engine::setHidden(true)` and `Engine::restore` call it.
 
+### `Engine::hostInput`
+
+```cpp
+input::InputQueue& hostInput() noexcept;
+```
+
+A queue that records `buttonDown`, `buttonUp`, `pointerMove` and `releaseAll` (`oly::input::InputQueue`) in arrival order and never waits. The `Engine` replays it into `actions()` at the start of the next `frame` (also when the `Engine` is hidden), then reads the action state for the steps of that frame. A host feeds this queue instead of `actions()`: each step gets the same input with the pipelined mode on or off, and the events overlap the steps that run. `Engine::setHidden(true)` replays the queue before it releases the buttons. `actions()` still works for bindings, tests and a game that does not run pipelined ([`Engine::waitForSimulation`](engine-and-systems.md#enginewaitforsimulation)).
+
 ## Read actions in systems
 
 Each call returns the value captured at the start of the step ([When a button action is true](../contract/input.md#when-a-button-action-is-true)). An action of another kind stops with `OLY_ASSERT` (`button: action "<name>" has kind <n>, expected <n>`, and the same with `axis2d` and `pointer`).

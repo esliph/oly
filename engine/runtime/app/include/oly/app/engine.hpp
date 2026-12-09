@@ -38,6 +38,7 @@
 #include "oly/core/type_name.hpp"
 #include "oly/ecs/world.hpp"
 #include "oly/input/action_map.hpp"
+#include "oly/input/input_queue.hpp"
 
 namespace oly::app {
   namespace detail {
@@ -147,6 +148,8 @@ namespace oly::app {
     uint32_t eventRoundsThisStep_ = 0;
 
     input::ActionMap actions_;
+    input::InputQueue hostInput_;
+    input::ActionMap lateActions_; // the action state the steps launched this frame read; a render or extraction system reads it as LateActions
     Scheduler scheduler_{*this};
     PauseRequest pauseRequest_;
     detail::EngineControls controls_{}; // the Engine's own resources, looked up before the World's
@@ -228,17 +231,27 @@ namespace oly::app {
     ~Engine();
 
     ecs::World& world() noexcept {
+      waitForSimulation();
+
       return world_;
     }
+
+    // Returns when no fixed step is running; at once on the simulation thread and when none was launched. It never throws: an
+    // exception the steps threw stays for the next frame.
+    void waitForSimulation() const noexcept {}
 
     // Reachable from a system as Res<assets::AssetServer> (load, acquire, release) or Res<const assets::AssetServer>. Outside
     // systems, only on the thread that calls frame and never while a phase runs: load, acquire and release are not
     // synchronized. The first load resolves the "assets::AssetSource" role, as the first frame does. A native build provides
     // "file", rooted at EngineConfig::assetRoot.
     assets::AssetServer& assets() noexcept {
+      waitForSimulation();
+
       return *assets_;
     }
     const assets::AssetServer& assets() const noexcept {
+      waitForSimulation();
+
       return *assets_;
     }
 
@@ -356,6 +369,8 @@ namespace oly::app {
     // role has no provider. The first frame call resolves every role the same way.
     template <class Role>
     Role* service() {
+      waitForSimulation();
+
       detail::ServiceRole& role = services_.role(serviceKey<Role>(), oly::core::typeName<Role>(), &detail::resolveRole<Role>);
 
       if (!role.resolved) {
@@ -440,6 +455,8 @@ namespace oly::app {
     // Valid inside and outside frame; outside, the event is dispatched in the next fixed step.
     template <class T>
     void emit(const T& event) {
+      waitForSimulation();
+
       const EventTypeId type = eventTypeOf(eventKey<T>());
       [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<T>();
       OLY_ASSERT(type != InvalidEventType, "emit: event \"%.*s\" not declared", static_cast<int>(typeName.size()), typeName.data());
@@ -461,12 +478,23 @@ namespace oly::app {
     void declareAction(input::ActionId action) {
       actions_.declare(action);
     }
-    // Declarations are locked during frame; bindings and host input are not.
+    // Declarations are locked during frame; bindings and direct input are not. A host feeds hostInput instead, so its events
+    // overlap the running steps.
     input::ActionMap& actions() noexcept {
+      waitForSimulation();
+
       return actions_;
     }
     const input::ActionMap& actions() const noexcept {
+      waitForSimulation();
+
       return actions_;
+    }
+
+    // Recorded on the calling thread and replayed into actions() at the start of the next frame: each step of a frame reads the same
+    // input with the pipeline on or off. It never waits.
+    input::InputQueue& hostInput() noexcept {
+      return hostInput_;
     }
 
     // The Engine uses the machines it declares: requesting, reading or conditioning on one it did not declare is an OLY_ASSERT.
@@ -500,25 +528,35 @@ namespace oly::app {
 
     // Valid inside and outside frame; tasks survive exception recovery.
     Scheduler& schedule() noexcept {
+      waitForSimulation();
+
       return scheduler_;
     }
     const Scheduler& schedule() const noexcept {
+      waitForSimulation();
+
       return scheduler_;
     }
 
     // Requests in the middle of a step take effect from the next fixed step on.
     void pause() noexcept {
+      waitForSimulation();
       pauseRequest_.pause();
     }
     void resume() noexcept {
+      waitForSimulation();
       pauseRequest_.resume();
     }
     bool paused() const noexcept {
+      waitForSimulation();
+
       return pauseRequest_.requested();
     }
 
     // Inside a system, it is the start of the current step; it does not advance in paused steps.
     double time() const noexcept {
+      waitForSimulation();
+
       return static_cast<double>(steps_) * fixedDeltaTime_;
     }
     double fixedDeltaTime() const noexcept {

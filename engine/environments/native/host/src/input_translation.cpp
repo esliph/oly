@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "oly/app/engine.hpp"
+#include "oly/input/input_queue.hpp"
 #include "oly/native_host/keys.hpp"
 
 namespace oly::native_host::detail {
@@ -35,7 +36,7 @@ namespace oly::native_host::detail {
   }
 
   bool InputTranslation::apply(oly::app::Engine& engine, SDL_Renderer* renderer, SDL_Event& event) {
-    oly::input::ActionMap& actions = engine.actions();
+    oly::input::InputQueue& input = engine.hostInput();
 
     switch (event.type) {
       case SDL_EVENT_QUIT:
@@ -43,19 +44,19 @@ namespace oly::native_host::detail {
         return false;
       case SDL_EVENT_KEY_DOWN:
         if (std::optional<oly::input::PhysicalButton> button = keyButtonOf(event.key.scancode); button && !event.key.repeat) {
-          actions.buttonDown(*button);
+          input.buttonDown(*button);
         }
 
         break;
       case SDL_EVENT_KEY_UP:
         if (std::optional<oly::input::PhysicalButton> button = keyButtonOf(event.key.scancode)) {
-          actions.buttonUp(*button);
+          input.buttonUp(*button);
         }
 
         break;
       case SDL_EVENT_MOUSE_MOTION:
         SDL_ConvertEventToRenderCoordinates(renderer, &event);
-        actions.pointerMove(event.motion.x, event.motion.y);
+        input.pointerMove(event.motion.x, event.motion.y);
         break;
       case SDL_EVENT_MOUSE_BUTTON_DOWN:
         pressMouse(engine, renderer, event);
@@ -64,7 +65,7 @@ namespace oly::native_host::detail {
         releaseMouse(engine, event);
         break;
       case SDL_EVENT_WINDOW_FOCUS_LOST:
-        actions.releaseAll();
+        input.releaseAll();
         pressedMouseButtons_.clear();
         break;
       case SDL_EVENT_WINDOW_MINIMIZED:
@@ -99,7 +100,7 @@ namespace oly::native_host::detail {
 
   void InputTranslation::pressMouse(oly::app::Engine& engine, SDL_Renderer* renderer, SDL_Event& event) {
     SDL_ConvertEventToRenderCoordinates(renderer, &event);
-    engine.actions().pointerMove(event.button.x, event.button.y);
+    engine.hostInput().pointerMove(event.button.x, event.button.y);
 
     std::optional<MouseButton> button = mouseButtonOf(event.button.button);
 
@@ -107,7 +108,7 @@ namespace oly::native_host::detail {
       return;
     }
 
-    engine.actions().buttonDown(*button);
+    engine.hostInput().buttonDown(*button);
     pressedMouseButtons_.push_back(*button);
   }
 
@@ -125,6 +126,6 @@ namespace oly::native_host::detail {
     }
 
     pressedMouseButtons_.erase(pressed);
-    engine.actions().buttonUp(*button);
+    engine.hostInput().buttonUp(*button);
   }
 }

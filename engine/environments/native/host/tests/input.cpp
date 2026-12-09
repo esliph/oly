@@ -73,11 +73,13 @@ namespace {
     }
 
     oly::input::ButtonState state(ButtonAction action) {
+      engine.hostInput().applyTo(engine.actions());
       engine.actions().capture();
       return engine.actions().button(action);
     }
 
     oly::input::PointerState pointer(oly::input::PointerAction action) {
+      engine.hostInput().applyTo(engine.actions());
       engine.actions().capture();
       return engine.actions().pointer(action);
     }

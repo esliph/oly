@@ -100,6 +100,14 @@ void frame(double nowSeconds);
 
 Runs one frame: the steps the elapsed time holds, then the extraction phases and the render phases ([The order of a frame](../contract/loop.md#the-order-of-a-frame)). The first call closes registration and reports every problem at once, as one `OLY_ASSERT` with one line per problem, each starting with `frame: ` ([Errors](../errors.md)). A time below the previous one stops with `OLY_ASSERT` (`frame: time <now> less than the previous <previous>`). A host calls it; to call it yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md).
 
+### `Engine::waitForSimulation`
+
+```cpp
+void waitForSimulation() const noexcept;
+```
+
+Returns when no fixed step is running. It returns at once on the simulation thread and when none was launched, and it never throws: an exception that the steps threw waits for the next `frame`. These calls wait first: `world`, `assets`, `service`, `save`, `setHidden`, `actions`, `schedule`, `pause`, `resume`, `paused`, `time`, `requestState`, `state`, `emit` and `setTimingEnabled`. `hostInput` never waits. Until the pipelined mode, no step runs after `frame` returns, so every wait returns at once.
+
 ### `Engine::setHidden`
 
 ```cpp
@@ -507,6 +515,18 @@ void startOnConfirm(oly::app::Res<const oly::input::ActionMap> actions, oly::app
 
 OLY_SYSTEM(startOnConfirm);
 ```
+
+### `LateActions`
+
+```cpp
+class LateActions {
+ public:
+  const input::ActionMap& operator*() const noexcept;
+  const input::ActionMap* operator->() const noexcept;
+};
+```
+
+The action state that the steps launched in this frame read: the host input queued by `hostInput()` is already in it. Only a system of an extraction or a render phase takes it; a fixed-step system that does stops the first `frame`, like `FrameRes<T>`. The simulation never reads it.
 
 ### `StepInfo`
 

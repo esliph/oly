@@ -41,12 +41,14 @@ namespace oly::app {
   }
 
   void Engine::requestState(State state) {
+    waitForSimulation();
     checkState("requestState", state);
 
     requestedStates_[state.machine] = state.index;
   }
 
   State Engine::state(Machine machine) const {
+    waitForSimulation();
     checkMachine("state", machine);
 
     return State{machine.id, machineStates_.current[machine.id]};

@@ -302,6 +302,23 @@ namespace oly::app {
     }
   };
 
+  // The action state the steps launched this frame read, for a system of an extraction or a render phase. The simulation never reads it.
+  class LateActions {
+   private:
+    const input::ActionMap* actions_;
+
+   public:
+    explicit LateActions(const input::ActionMap* actions) noexcept
+      : actions_(actions) {}
+
+    const input::ActionMap& operator*() const noexcept {
+      return *actions_;
+    }
+    const input::ActionMap* operator->() const noexcept {
+      return actions_;
+    }
+  };
+
   // Structural changes and asset leases deferred to the phase's flush.
   class Commands {
    private:
@@ -466,6 +483,7 @@ namespace oly::app {
       ecs::ChangeTicks ticks; // the system's own tick, and the tick of its last run (0 before the first)
       std::vector<assets::LeaseChange>* leases = nullptr; // null outside an Engine's run: Commands then takes no lease
       uint32_t frontBuffer = 0; // which instance of every snapshot is the front; the other one is the back
+      const input::ActionMap* lateActions = nullptr;
     };
 
     template <class Output, class F, class EcsQuery, class... Components>
@@ -744,6 +762,19 @@ namespace oly::app {
       }
       static Tasks fetch(void* slot, RunContext&) {
         return Tasks(*static_cast<Scheduler*>(slot));
+      }
+    };
+
+    template <>
+    struct SystemParameter<LateActions> {
+      static void declare(Access& access) {
+        access.noteFrameParameter(core::typeName<LateActions>());
+      }
+      static void* resolve(ResolveContext&) {
+        return nullptr;
+      }
+      static LateActions fetch(void*, RunContext& context) {
+        return LateActions(context.lateActions);
       }
     };
 

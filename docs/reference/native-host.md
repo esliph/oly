@@ -178,7 +178,7 @@ What `run` does with each SDL event that the `Surface` does not withhold:
 
 | Window event | Effect on the `Engine` |
 |---|---|
-| key press | `buttonDown` of the `Key` button; repeats and keys that `Key` does not declare are ignored |
+| key press | `hostInput().buttonDown` of the `Key` button; repeats and keys that `Key` does not declare are ignored |
 | key release | `buttonUp` of the `Key` button |
 | mouse motion | `pointerMove`, in logical coordinates |
 | mouse button press | `pointerMove`, then `buttonDown` of `MouseButton::Left`, `Right` or `Middle` when the press is inside the logical area, not in the letterbox bars |

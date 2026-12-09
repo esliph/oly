@@ -9,8 +9,11 @@
 
 using oly::app::Engine;
 using oly::app::Events;
+using oly::app::FrameRes;
 using oly::app::HandlerContext;
+using oly::app::LateActions;
 using oly::app::PauseRequest;
+using oly::app::Render;
 using oly::app::Res;
 using oly::app::Update;
 using oly::input::ActionMap;
@@ -60,6 +63,33 @@ namespace {
       recorder->rebound = true;
       actionMap->bind(recorder->action, Key::Q);
     }
+  }
+
+  struct PanRecord {
+    oly::input::Axis2dAction pan{};
+    std::vector<oly::input::Vector2> samples;
+  };
+
+  struct FireCopy {
+    ButtonAction action;
+    ButtonState state{};
+  };
+
+  struct LateCopy {
+    ButtonAction action;
+    ButtonState state{};
+  };
+
+  void recordPan(Res<PanRecord> record, Res<const ActionMap> actionMap) {
+    record->samples.push_back(actionMap->axis2d(record->pan));
+  }
+
+  void copyStepButton(Res<FireCopy> copy, Res<const ActionMap> actionMap) {
+    copy->state = actionMap->button(copy->action);
+  }
+
+  void copyLateButton(FrameRes<LateCopy> copy, LateActions late) {
+    copy->state = late->button(copy->action);
   }
 
   struct Fixture {
@@ -220,4 +250,55 @@ TEST_CASE("two Engines declare different actions") {
   CHECK(second.actions().declared(secondOnly.id));
   CHECK_FALSE(second.actions().declared(firstOnly.id));
   CHECK(first.actions().actionCount() == 1);
+}
+
+TEST_CASE("host input reaches the step as direct input does") {
+  std::vector<oly::input::Vector2> records[2];
+
+  for (int variant = 0; variant < 2; ++variant) {
+    oly::ecs::World world;
+    Engine engine{world};
+    PanRecord& record = world.insertResource(PanRecord());
+    record.pan = engine.actions().declareAxis2d("pan");
+    engine.actions().bind(record.pan, {Key::W, Key::S, Key::A, Key::D});
+    engine.addSystem<&recordPan>(Update{}, "recordPan");
+
+    engine.frame(0.0);
+
+    if (variant == 0) {
+      engine.actions().buttonDown(Key::D);
+    } else {
+      engine.hostInput().buttonDown(Key::D);
+    }
+
+    engine.frame(1.0 / 60);
+    engine.frame(2.0 / 60);
+    records[variant] = record.samples;
+  }
+
+  REQUIRE(records[0].size() == 2);
+  CHECK(records[0][0].x == 1.0f);
+  REQUIRE(records[1].size() == records[0].size());
+
+  for (size_t index = 0; index < records[0].size(); ++index) {
+    CHECK(records[1][index].x == records[0][index].x);
+    CHECK(records[1][index].y == records[0][index].y);
+  }
+}
+
+TEST_CASE("LateActions holds what the launched steps read") {
+  Fixture fixture;
+  FireCopy& stepCopy = fixture.world.insertResource(FireCopy{fixture.recorder.action});
+  LateCopy& lateCopy = fixture.engine.insertFrameResource(LateCopy{fixture.recorder.action});
+  fixture.engine.addSystem<&copyStepButton>(Update{}, "copyStep");
+  fixture.engine.addSystem<&copyLateButton>(Render{}, "copyLate");
+
+  fixture.engine.frame(0.0);
+  fixture.started = true;
+  fixture.engine.hostInput().buttonDown(Key::Space);
+  fixture.step();
+
+  CHECK(stepCopy.state == pressedHeld);
+  CHECK(lateCopy.state == stepCopy.state);
+  CHECK_INVARIANTS(fixture.world);
 }

@@ -404,15 +404,18 @@ namespace oly::app {
   }
 
   void Engine::emitById(EventTypeId type, const void* event) {
+    waitForSimulation();
     OLY_ASSERT(type < queues_.typeCount(), "emit: event type %u not declared", type);
 
     queues_.push(type, event);
   }
 
   void Engine::setHidden(bool hidden) {
+    waitForSimulation();
     hidden_ = hidden;
 
     if (hidden) {
+      hostInput_.applyTo(actions_);
       actions_.releaseAll();
     }
 
@@ -468,10 +471,14 @@ namespace oly::app {
       startRootMachines();
     }
 
+    hostInput_.applyTo(actions_);
+
     if (hidden_) {
       return;
     }
 
+    lateActions_ = actions_;
+    lateActions_.capture();
     inFrame_ = true;
     actions_.setDeclarationsLocked(true);
 
@@ -667,7 +674,7 @@ namespace oly::app {
   void Engine::runSystem(SystemEntry& entry, const StepInfo& step, bool frameSchedule, std::vector<BlockTiming>* blockTimings, ecs::Tick tick) {
     // An extraction system fills the back instance, which it last filled two extractions ago: its change ticks are per instance.
     ecs::Tick& lastRunTick = entry.info.schedule == ScheduleKind::Extraction ? entry.lastRunTickByBuffer[1 - front_] : entry.lastRunTick;
-    detail::RunContext context{world_, systemCommands_[entry.id], systemEvents_[entry.id], queues_, step, entry.info, frameSchedule ? nullptr : &pool_, systemScratch_[entry.id], blockTimings, timingOrigin_, ecs::ChangeTicks{tick, lastRunTick}, &systemLeases_[entry.id], front_};
+    detail::RunContext context{world_, systemCommands_[entry.id], systemEvents_[entry.id], queues_, step, entry.info, frameSchedule ? nullptr : &pool_, systemScratch_[entry.id], blockTimings, timingOrigin_, ecs::ChangeTicks{tick, lastRunTick}, &systemLeases_[entry.id], front_, &lateActions_};
     entry.descriptor->run(entry.slots, context);
     lastRunTick = tick;
   }
@@ -817,6 +824,7 @@ namespace oly::app {
   }
 
   void Engine::setTimingEnabled(bool enabled) {
+    waitForSimulation();
     OLY_ASSERT(!inFrame_, "setTimingEnabled: called during frame");
 
     timingEnabled_ = enabled;
