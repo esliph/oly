@@ -256,8 +256,6 @@ TEST_CASE("event emitted in Render is dispatched in the next step") {
   fixture.engine.addSystem<&renderEmitsOnce>(Render{}, "render");
   fixture.engine.on<Ping>("ping", recordPingInLog, &fixture.log);
   fixture.start();
-
-  fixture.step();
   CHECK(fixture.log.calls == std::vector<std::string>{"render"});
 
   fixture.step();

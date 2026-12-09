@@ -10,18 +10,22 @@ namespace oly::app {
 
   enum class ScheduleKind : uint8_t { FixedStep,
                                       Frame,
-                                      Rebuild };
+                                      Rebuild,
+                                      Extraction };
 
-  // Schedule tags: a phase runs in the fixed step, in the frame or in the rebuild, which runs once, on the first frame call.
+  // Schedule tags: a phase runs in the fixed step, in the frame (the render phases), in the rebuild, which runs once, on the first
+  // frame call, or in the extraction, which fills the snapshots the render phases read, once per frame before them.
   // The built-in phases are marker types like the ones a plugin adds.
   struct FixedStep {};
   struct Frame {};
   struct Rebuild {};
+  struct Extraction {};
   struct UpdateBefore {};
   struct Update {};
   struct UpdateAfter {};
   struct Render {};
   struct RebuildDerived {};
+  struct Extract {};
 
   using ScheduleKey = uint32_t;
 

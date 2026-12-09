@@ -46,5 +46,5 @@ TEST_CASE("a Render system reads and writes a frame resource") {
   engine.frame(2.0 / 60);
   engine.frame(3.0 / 60);
 
-  CHECK(counter.value == 3);
+  CHECK(counter.value == 4);
 }

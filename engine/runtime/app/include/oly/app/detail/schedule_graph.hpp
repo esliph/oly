@@ -55,6 +55,7 @@ namespace oly::app::detail {
     std::vector<uint32_t> fixedStepPhases; // indices into ScheduleInput::phases, in run order
     std::vector<uint32_t> framePhases;
     std::vector<uint32_t> rebuildPhases;
+    std::vector<uint32_t> extractionPhases;
     std::vector<std::vector<SystemId>> systemsByPhase; // [phase index], dispatch order
     // [phase index][dispatch slot]: the slots, ascending, of the systems with a constraint edge to this one, set expansion done.
     // Every predecessor has a lower slot, so a cycle's back edges are left out and the slots stay a topological order.

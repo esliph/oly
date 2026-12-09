@@ -277,7 +277,7 @@ TEST_CASE("inState applies in the render phase") {
 
   fixture.step();
 
-  CHECK(fixture.probe.log.count("menuRender") == 1);
+  CHECK(fixture.probe.log.count("menuRender") == 2);
   CHECK(fixture.probe.log.count("playingRender") == 0);
   CHECK_INVARIANTS(fixture.world);
 }

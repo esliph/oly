@@ -13,6 +13,7 @@
 #include "oly/app/controls.hpp"
 #include "oly/app/detail/event_queues.hpp"
 #include "oly/app/detail/parallel_scratch.hpp"
+#include "oly/app/detail/snapshot_store.hpp"
 #include "oly/app/event.hpp"
 #include "oly/app/machine.hpp"
 #include "oly/app/parallel.hpp"
@@ -95,6 +96,12 @@ namespace oly::app {
     // The conflict id of a frame resource, apart from the World resource of the same type.
     template <class T>
     struct FrameResourceKey {};
+
+    // The conflict ids of a snapshot's two instances: a write of the back one never conflicts with a read of the front one.
+    template <class T>
+    struct SnapshotBack {};
+    template <class T>
+    struct SnapshotFront {};
 
     template <class T>
     inline constexpr bool IsTag = std::is_empty_v<std::remove_cv_t<T>>;
@@ -250,6 +257,49 @@ namespace oly::app {
     }
   };
 
+  // The back instance of a snapshot, which an extraction phase fills: two extractions old, so a system that fills it every
+  // frame clears what it does not overwrite. Only an extraction phase takes it.
+  template <class T>
+  class ExtractInto {
+   private:
+    T* object_;
+
+   public:
+    explicit ExtractInto(T* object) noexcept
+      : object_(object) {}
+
+    T& get() const noexcept {
+      return *object_;
+    }
+    T& operator*() const noexcept {
+      return *object_;
+    }
+    T* operator->() const noexcept {
+      return object_;
+    }
+  };
+
+  // The front instance of a snapshot: what the last extraction filled, which the render phases read.
+  template <class T>
+  class Extracted {
+   private:
+    const T* object_;
+
+   public:
+    explicit Extracted(const T* object) noexcept
+      : object_(object) {}
+
+    const T& get() const noexcept {
+      return *object_;
+    }
+    const T& operator*() const noexcept {
+      return *object_;
+    }
+    const T* operator->() const noexcept {
+      return object_;
+    }
+  };
+
   // Structural changes and asset leases deferred to the phase's flush.
   class Commands {
    private:
@@ -388,6 +438,7 @@ namespace oly::app {
     struct ResolveContext {
       ecs::World& world;
       ecs::detail::ResourceStore& frameResources;
+      const SnapshotStore& snapshots;
       const EngineControls& controls;
       EventQueues& queues;
       Scheduler& scheduler;
@@ -412,6 +463,7 @@ namespace oly::app {
       std::chrono::steady_clock::time_point timingOrigin;
       ecs::ChangeTicks ticks; // the system's own tick, and the tick of its last run (0 before the first)
       std::vector<assets::LeaseChange>* leases = nullptr; // null outside an Engine's run: Commands then takes no lease
+      uint32_t frontBuffer = 0; // which instance of every snapshot is the front; the other one is the back
     };
 
     template <class Output, class F, class EcsQuery, class... Components>
@@ -457,6 +509,18 @@ namespace oly::app {
   namespace detail {
     template <class>
     inline constexpr bool AlwaysFalse = false;
+
+    template <class T>
+    void* resolveSnapshot(ResolveContext& context) {
+      const ecs::ResourceId id = ecs::resourceId<T>();
+      SnapshotEntry* entry = context.snapshots.find(id);
+
+      if (entry == nullptr) {
+        context.errors.push_back("system \"" + std::string(context.systemName) + "\" needs snapshot \"" + std::string(ecs::resourceName(id)) + "\", which is not added");
+      }
+
+      return entry;
+    }
 
     // One specialization per parameter kind: declare(Access&), resolve(ResolveContext&) -> void*, fetch(void* slot, RunContext&) -> P.
     template <class P>
@@ -602,6 +666,35 @@ namespace oly::app {
       }
       static FrameRes<T> fetch(void* slot, RunContext&) {
         return FrameRes<T>(static_cast<T*>(slot));
+      }
+    };
+
+    template <class T>
+    struct SystemParameter<ExtractInto<T>> {
+      static void declare(Access& access) {
+        access.noteFrameParameter(core::typeName<ExtractInto<T>>());
+        access.noteBackSnapshotParameter(core::typeName<ExtractInto<T>>());
+        access.writeResource(ecs::resourceId<SnapshotBack<T>>());
+      }
+      static void* resolve(ResolveContext& context) {
+        return resolveSnapshot<T>(context);
+      }
+      static ExtractInto<T> fetch(void* slot, RunContext& context) {
+        return ExtractInto<T>(static_cast<T*>(static_cast<SnapshotEntry*>(slot)->instances[1 - context.frontBuffer]));
+      }
+    };
+
+    template <class T>
+    struct SystemParameter<Extracted<T>> {
+      static void declare(Access& access) {
+        access.noteFrameParameter(core::typeName<Extracted<T>>());
+        access.readResource(ecs::resourceId<SnapshotFront<T>>());
+      }
+      static void* resolve(ResolveContext& context) {
+        return resolveSnapshot<T>(context);
+      }
+      static Extracted<T> fetch(void* slot, RunContext& context) {
+        return Extracted<T>(static_cast<const T*>(static_cast<SnapshotEntry*>(slot)->instances[context.frontBuffer]));
       }
     };
 

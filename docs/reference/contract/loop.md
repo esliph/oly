@@ -13,9 +13,10 @@ A host calls `frame` once per display frame, with the time in seconds. One call 
 | 1 | recovery from an exception ([A system that throws](#a-system-that-throws)) | the previous `frame` ended with an exception |
 | 2 | [the first frame](#the-first-frame): registration closes, the rebuild phases run, the root machines start | the first call only |
 | 3 | nothing more | while the `Engine` is hidden |
-| 4 | the time is recorded and the call ends: no step and no frame phase | the first call, and the first call after showing, after a recovery or after a restore |
+| 4 | the time is recorded and no step runs | the first call, and the first call after showing, after a recovery or after a restore |
 | 5 | [fixed steps](#the-fixed-step), as many as the elapsed time holds, at most `maxStepsPerFrame` | every other call |
-| 6 | the frame phases (`Render`), once, in phase order | every call that reached 5, even with no step |
+| 6 | the extraction phases (`Extract`), once, in phase order, each ending with its flush; then the snapshots swap | every call that did not stop at 3, even with no step |
+| 7 | the render phases (`Render`), once, in phase order | the same calls as 6 |
 
 `nowSeconds` never goes backwards: a time below the previous one is a contract error.
 
@@ -27,7 +28,7 @@ The first `frame` call, before anything else:
 2. The phases of the `Rebuild` schedule run, in phase order, each ending with its flush.
 3. The root machines start in their first state, with their `onEnter` hooks ([States](states.md#when-a-change-applies)). A machine that a restore set keeps its state.
 
-Then the call goes on with row 3 of [the order of a frame](#the-order-of-a-frame): it records the time, so the first call runs no step and no frame phase. Steps 1 to 3 run even while the `Engine` is hidden.
+Then the call goes on with row 3 of [the order of a frame](#the-order-of-a-frame): it records the time, so the first call runs no step, and still extracts and renders. Steps 1 to 3 run even while the `Engine` is hidden.
 
 ## The fixed step
 
@@ -48,7 +49,7 @@ A step is paused when the pause is requested at its start ([Pause](#pause)).
 - One step is `1 / fixedHz` seconds of game time.
 - `frame` adds the time since the previous call to an accumulator and runs one step per whole step it holds, at most `maxStepsPerFrame` steps per call.
 - When the limit stops the steps, the whole steps left are discarded and only the fraction of a step stays.
-- A call whose time holds no whole step runs no step and still runs the frame phases.
+- A call whose time holds no whole step runs no step and still runs the extraction and the render phases.
 - A paused step counts against `maxStepsPerFrame`.
 
 ## Phases and their order
@@ -61,8 +62,10 @@ A phase is a group of systems that runs together and ends with one flush of thei
 | `UpdateBefore` | `FixedStep` | in stage 3 of each step, first |
 | `Update` | `FixedStep` | after `UpdateBefore` |
 | `UpdateAfter` | `FixedStep` | after `Update` |
-| `Render` | `Frame` | once per frame, after the steps |
+| `Extract` | `Extraction` | once per frame, after the steps and before the render phases |
+| `Render` | `Frame` | once per frame, after the extraction |
 
+- **Extraction phases** fill the snapshots, and the **render phases** (the phases of the `Frame` schedule) read them ([Snapshots](../cpp/engine-and-systems.md#snapshots)). Both run on the calling thread, once per frame, in this order: the extraction phases, the swap of the snapshots, the render phases. A constraint between an extraction phase and a render phase is an error, because the extraction always runs first.
 - **Phases** of one schedule run in the order of their constraints. Every two phases of one schedule need a path of constraints between them; two that have none, a cycle, and a constraint between phases of two schedules are first-frame errors. A phase a plugin adds takes its place from its constraints (`after<Update>().before<UpdateAfter>()`).
 - **Systems** of one phase run in the order of their constraints. Two systems that no path of constraints orders run in the order of their names (byte order). Registration order and plugin install order never change the order.
 - A constraint names a phase, a set (each member, in every phase it is in), a function (each registration of it) or one system (by name or `SystemId`). A set or a function never orders a system against itself; a system ordered against its own name is a cycle.

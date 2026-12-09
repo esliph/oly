@@ -94,7 +94,7 @@ TEST_CASE("run drives frames and draws after each one") {
 
   CHECK(exitCode == 0);
   CHECK(engine.time() == doctest::Approx(10.0 / 60));
-  CHECK(draws.count == 10);
+  CHECK(draws.count == 11);
 }
 
 TEST_CASE("a quit event ends run before the next frame") {

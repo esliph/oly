@@ -222,6 +222,8 @@ namespace oly::app::detail {
           return "the frame";
         case ScheduleKind::Rebuild:
           return "the rebuild";
+        case ScheduleKind::Extraction:
+          return "the extraction";
       }
 
       return {};
@@ -391,11 +393,12 @@ namespace oly::app::detail {
     plan.fixedStepPhases = orderPhases(input, ScheduleKind::FixedStep, phaseEdges, errors);
     plan.framePhases = orderPhases(input, ScheduleKind::Frame, phaseEdges, errors);
     plan.rebuildPhases = orderPhases(input, ScheduleKind::Rebuild, phaseEdges, errors);
+    plan.extractionPhases = orderPhases(input, ScheduleKind::Extraction, phaseEdges, errors);
 
     std::vector<uint32_t> position(input.phases.size(), Missing);
     uint32_t next = 0;
 
-    for (const auto* phases : {&plan.rebuildPhases, &plan.fixedStepPhases, &plan.framePhases}) {
+    for (const auto* phases : {&plan.rebuildPhases, &plan.fixedStepPhases, &plan.extractionPhases, &plan.framePhases}) {
       for (const uint32_t phase : *phases) {
         position[phase] = next++;
       }

@@ -16,6 +16,7 @@
 #include "oly/app/controls.hpp"
 #include "oly/app/detail/event_queues.hpp"
 #include "oly/app/detail/schedule_graph.hpp"
+#include "oly/app/detail/snapshot_store.hpp"
 #include "oly/app/event.hpp"
 #include "oly/app/handler.hpp"
 #include "oly/app/order.hpp"
@@ -101,6 +102,7 @@ namespace oly::app {
       std::vector<StateCondition> conditions;
       bool runsAlone = false; // filled when registration closes: the system declares `allocates` or `exclusive`
       ecs::Tick lastRunTick = 0; // the tick of the system's last run, 0 until it runs; a system that did not run keeps it
+      std::array<ecs::Tick, 2> lastRunTickByBuffer{0, 0}; // an extraction system's last run into each instance of the snapshots
     };
 
     struct PhaseRun;
@@ -127,6 +129,7 @@ namespace oly::app {
     std::vector<uint32_t> fixedStepPhases_; // run order
     std::vector<uint32_t> framePhases_;
     std::vector<uint32_t> rebuildPhases_;
+    std::vector<uint32_t> extractionPhases_;
     std::vector<std::vector<SystemId>> dispatch_; // [PhaseId], dispatch order
     ecs::CommandBuffer commands_;
     // Each system records into its own buffer and staging; the phase appends them to commands_ and queues_ in dispatch order.
@@ -188,6 +191,8 @@ namespace oly::app {
 
     // Declared before plugins_, like services_: a plugin's destructor may still reach a frame resource.
     ecs::detail::ResourceStore frameResources_;
+    detail::SnapshotStore snapshots_;
+    uint32_t front_ = 0; // the index of the front instance of every snapshot; the back one is 1 - front_
     // Declared before plugins_: the plugins are destroyed first and may still reach a service.
     detail::ServiceRegistry services_;
     std::vector<std::pair<PluginKey, std::unique_ptr<Plugin>>> plugins_; // install order
@@ -265,6 +270,20 @@ namespace oly::app {
       OLY_ASSERT(found != nullptr, "frameResource: frame resource \"%.*s\" not inserted", static_cast<int>(typeName.size()), typeName.data());
 
       return *found;
+    }
+
+    // Two default-constructed instances of T, the front one that render phases read as Extracted<T> and the back one that an
+    // extraction phase fills as ExtractInto<T>; they swap after the extraction phases of each frame. Before the first frame, once per
+    // type (OLY_ASSERT naming the type).
+    template <class T>
+    void addSnapshot() {
+      static_assert(std::is_default_constructible_v<T>, "addSnapshot: the snapshot type must be default constructible");
+      static_assert(!std::is_const_v<T> && !std::is_reference_v<T>, "addSnapshot: the type must not be const or a reference");
+      [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<T>();
+      OLY_ASSERT(!registrationClosed_, "addSnapshot: snapshot \"%.*s\" added after the first frame", static_cast<int>(typeName.size()), typeName.data());
+
+      [[maybe_unused]] const bool added = snapshots_.add<T>(ecs::resourceId<T>());
+      OLY_ASSERT(added, "addSnapshot: snapshot \"%.*s\" already added", static_cast<int>(typeName.size()), typeName.data());
     }
 
     // The resolved EngineConfig::threadCount: never 0.
@@ -353,9 +372,10 @@ namespace oly::app {
     // built then (order and conflicts are checked, every parameter is resolved once).
     template <class P, class Schedule>
     PhaseBuilder addPhase(Schedule) {
-      static_assert(std::is_same_v<Schedule, FixedStep> || std::is_same_v<Schedule, Frame> || std::is_same_v<Schedule, Rebuild>, "addPhase: the schedule is FixedStep, Frame or Rebuild");
+      static_assert(std::is_same_v<Schedule, FixedStep> || std::is_same_v<Schedule, Frame> || std::is_same_v<Schedule, Rebuild> || std::is_same_v<Schedule, Extraction>, "addPhase: the schedule is FixedStep, Frame, Rebuild or Extraction");
       constexpr ScheduleKind kind = std::is_same_v<Schedule, FixedStep> ? ScheduleKind::FixedStep : std::is_same_v<Schedule, Frame> ? ScheduleKind::Frame :
-                                                                                                                                      ScheduleKind::Rebuild;
+        std::is_same_v<Schedule, Rebuild>                                                                                           ? ScheduleKind::Rebuild :
+                                                                                                                                      ScheduleKind::Extraction;
 
       return declarePhase(scheduleKey<P>(), kind);
     }
@@ -542,6 +562,8 @@ namespace oly::app {
     void runFixedStep();
     void runPhase(uint32_t phase);
     void runRebuild();
+    void advanceClock(double nowSeconds);
+    void runExtraction();
     template <bool Timed>
     void runSystems(uint32_t phase);
     template <bool Timed>

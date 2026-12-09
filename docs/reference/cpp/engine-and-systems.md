@@ -98,7 +98,7 @@ The `Engine` behind a C API handle, for C++ code a client calls ([Export your ow
 void frame(double nowSeconds);
 ```
 
-Runs one frame: the steps the elapsed time holds, then the frame phases ([The order of a frame](../contract/loop.md#the-order-of-a-frame)). The first call closes registration and reports every problem at once, as one `OLY_ASSERT` with one line per problem, each starting with `frame: ` ([Errors](../errors.md)). A time below the previous one stops with `OLY_ASSERT` (`frame: time <now> less than the previous <previous>`). A host calls it; to call it yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md).
+Runs one frame: the steps the elapsed time holds, then the extraction phases and the render phases ([The order of a frame](../contract/loop.md#the-order-of-a-frame)). The first call closes registration and reports every problem at once, as one `OLY_ASSERT` with one line per problem, each starting with `frame: ` ([Errors](../errors.md)). A time below the previous one stops with `OLY_ASSERT` (`frame: time <now> less than the previous <previous>`). A host calls it; to call it yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md).
 
 ### `Engine::setHidden`
 
@@ -197,6 +197,33 @@ const oly::app::StateMask menuOrGameOver = (oly::app::StateMask{1} << game::menu
 engine.setSystemStateMask(spinId, game::game, menuOrGameOver);
 ```
 
+## Snapshots
+
+### `Engine::addSnapshot`
+
+```cpp
+template <class T> void addSnapshot();
+```
+
+Two default-constructed instances of `T` that the `Engine` owns: the front, which the render phases read as `Extracted<T>`, and the back, which an `Extract` system fills as `ExtractInto<T>`. They swap after the extraction phases of each frame, so the back instance is two extractions old when a system fills it: a system that fills it every frame clears what it does not overwrite (`std::vector::clear` keeps the capacity). `T` is default constructible. Before the first frame, once per type (`OLY_ASSERT` naming `addSnapshot` and the type).
+
+An extraction phase runs on the calling thread, with a change tick and a flush like any phase. A system of it with `Changed<T>` sees the changes since the last fill of the same instance, not since its last run: its change ticks are per instance. An extraction system is never `whilePaused` (`extraction system "<name>" cannot be whilePaused`), and it runs in every frame that is not hidden, a paused one included.
+
+```cpp
+struct Positions { std::vector<Position> list; };
+
+void extractPositions(oly::app::Query<const Position> rows, oly::app::ExtractInto<Positions> positions) {
+  positions->list.clear();
+  rows.each([&](oly::ecs::Entity, const Position& position) { positions->list.push_back(position); });
+}
+
+void draw(oly::app::Extracted<Positions> positions, oly::app::FrameRes<Renderer> renderer);
+
+engine.addSnapshot<Positions>();
+engine.addSystem<&extractPositions>(oly::app::Extract{}, "extractPositions");
+engine.addSystem<&draw>(oly::app::Render{}, "draw");
+```
+
 ## Phases and constraints
 
 The built-in phases and the schedules are tags in `oly/app/phase.hpp`:
@@ -205,14 +232,16 @@ The built-in phases and the schedules are tags in `oly/app/phase.hpp`:
 struct FixedStep {};
 struct Frame {};
 struct Rebuild {};
+struct Extraction {};
 struct UpdateBefore {};
 struct Update {};
 struct UpdateAfter {};
 struct Render {};
 struct RebuildDerived {};
+struct Extract {};
 
 using PhaseId = uint32_t;
-enum class ScheduleKind : uint8_t { FixedStep, Frame, Rebuild };
+enum class ScheduleKind : uint8_t { FixedStep, Frame, Rebuild, Extraction };
 using ScheduleKey = uint32_t;
 ```
 
@@ -318,6 +347,8 @@ A system takes up to 16 parameters, each of one of the types below (`addSystem: 
 | `Query<Ts...>` | `each`, `eachBlock`, `single`, `trySingle`, `eachParallel`, `eachBlockParallel` ([Queries in C++](queries.md)) |
 | `Lookup<const T>`, `Lookup<T>` | `get(entity)`, `tryGet(entity)`, `has(entity)`, `changed(entity)` |
 | `Res<const T>`, `Res<T>` | `get()`, `operator*`, `operator->` |
+| `ExtractInto<T>` | `get()`, `operator*`, `operator->`; the back instance of a snapshot, mutable |
+| `Extracted<T>` | `get()`, `operator*`, `operator->`; the front instance of a snapshot, `const` |
 | `FrameRes<const T>`, `FrameRes<T>` | `get()`, `operator*`, `operator->`; a frame resource, outside the `World` |
 | `Commands` | deferred `spawn`, `destroy`, `add`, `remove`, `addById`, `removeById`, `scopeTo`, `acquire`, `release`; `isAlive` |
 | `Events<E>` | `emit(event)` |
@@ -380,6 +411,15 @@ class FrameRes {
 ```
 
 A frame resource, `T` or `const T`: an object of the `Engine`'s frame side, outside the `World`, inserted with [`Engine::insertFrameResource`](#engineinsertframeresource). Only an extraction phase or a render phase takes it. A system of a fixed-step or rebuild phase that takes one stops the first `frame` (`system "<name>" of phase "<P>" of the fixed step takes "<parameter>", which only extraction and render phases may take`). A `FrameRes<T>` whose frame resource is not inserted stops the first `frame` with the system's name. Two systems of one phase that take the same frame resource, one of them as a write, need an order between them, as for `Res<T>`.
+
+### `ExtractInto` and `Extracted`
+
+```cpp
+template <class T> class ExtractInto { public: T& get() const noexcept; T& operator*() const noexcept; T* operator->() const noexcept; };
+template <class T> class Extracted { public: const T& get() const noexcept; const T& operator*() const noexcept; const T* operator->() const noexcept; };
+```
+
+The two instances of a snapshot added with [`Engine::addSnapshot`](#snapshots). `ExtractInto<T>` is the back instance, which a system of an extraction phase fills; `Extracted<T>` is the front instance, which the extraction phases and the render phases read. A system that takes `ExtractInto<T>` in any other phase stops the first `frame`. Two extraction systems that take the same `ExtractInto<T>` need an order between them. A snapshot that was not added stops the first `frame` (`system "<name>" needs snapshot "<Type>", which is not added`).
 
 ### `Commands`
 

@@ -93,7 +93,7 @@ TEST_CASE("phases in order and, within a phase, constraint order") {
 
   engine.frame(1.0 / 60);
 
-  CHECK(log.calls == std::vector<std::string>{"b", "u1", "u2", "a", "r"});
+  CHECK(log.calls == std::vector<std::string>{"r", "b", "u1", "u2", "a", "r"});
   CHECK_INVARIANTS(world);
 }
 

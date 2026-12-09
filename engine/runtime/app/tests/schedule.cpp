@@ -229,16 +229,15 @@ TEST_CASE("after(0) scheduled in the render phase runs in the next step") {
   Fixture fixture;
   fixture.world.insertResource(SchedulingSystem{&fixture.log});
   fixture.engine.addSystem<&scheduleOnceFromSystem>(Render{}, "scheduler");
-  fixture.engine.frame(0.0);
 
-  fixture.step();
+  fixture.engine.frame(0.0);
 
   CHECK(fixture.log.times.empty());
 
   fixture.step();
 
   REQUIRE(fixture.log.times.size() == 1);
-  CHECK(fixture.log.times[0] == Approx(1.0 / 60));
+  CHECK(fixture.log.times[0] == Approx(0.0));
   CHECK_INVARIANTS(fixture.world);
 }
 

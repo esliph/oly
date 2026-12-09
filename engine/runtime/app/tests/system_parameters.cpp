@@ -104,6 +104,7 @@ namespace {
     oly::app::detail::ParallelScratch scratch;
     oly::app::detail::EngineControls controls{};
     oly::ecs::detail::ResourceStore frameResources;
+    oly::app::detail::SnapshotStore snapshots;
     std::vector<std::string> errors;
     oly::ecs::CommandBuffer commands = world.commands();
     StepInfo step{2.5, 0.01f, 0.0f, false, nullptr};
@@ -112,7 +113,7 @@ namespace {
 
     template <auto Function>
     void resolve(std::string_view name) {
-      oly::app::detail::ResolveContext context{world, frameResources, controls, queues, engine.schedule(), engine, name, errors};
+      oly::app::detail::ResolveContext context{world, frameResources, snapshots, controls, queues, engine.schedule(), engine, name, errors};
       oly::app::systemDescriptor<Function>().resolve(context, slots);
     }
 

@@ -972,6 +972,35 @@ namespace {
     engine.frame(0.0);
   }
 
+  struct DeathSnapshot {
+    int value = 0;
+  };
+
+  void fillSnapshot(oly::app::ExtractInto<DeathSnapshot> snapshot) {
+    ++snapshot->value;
+  }
+
+  void snapshotAddedTwice() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.addSnapshot<DeathSnapshot>();
+    engine.addSnapshot<DeathSnapshot>();
+  }
+
+  void snapshotNotAdded() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.addSystem<&fillSnapshot>(oly::app::Extract{}, "fill");
+
+    engine.frame(0.0);
+  }
+
+  void extractWhilePaused() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.addSystem<&idle>(oly::app::Extract{}, "extractIdle").whilePaused();
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -1056,6 +1085,9 @@ int main(int argumentCount, char** arguments) {
     {"two_asset_sources_without_choice", twoAssetSourcesWithoutChoice, {"service", "AssetSource", "file", "memory", "chose none"}},
     {"provide_asset_source_after_load", provideAssetSourceAfterLoad, {"provideService", "AssetSource", "other", "resolved"}},
     {"asset_server_unordered", assetServerUnordered, {"loadA", "loadB", "have no order", "resource", "AssetServer"}},
+    {"snapshot_added_twice", snapshotAddedTwice, {"addSnapshot", "DeathSnapshot", "already added"}},
+    {"snapshot_not_added", snapshotNotAdded, {"system \"fill\"", "needs snapshot", "DeathSnapshot"}},
+    {"extract_while_paused", extractWhilePaused, {"extraction system \"extractIdle\"", "cannot be whilePaused"}},
     {"frame_resource_conflict", frameResourceConflict, {"bumpA", "bumpB", "have no order", "FrameResourceKey"}},
     {"frame_resource_in_fixed_step", frameResourceInFixedStep, {"system \"readSurface\"", "FrameRes", "fixed step"}},
   };

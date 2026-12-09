@@ -18,13 +18,15 @@ frame(now):
     runRebuild()               the Rebuild phases, in order, each with its flush
     startRootMachines()
   hidden → return
-  first call after start, hidden or recovery → record the time, return
-  accumulator += now − previous
-  while a step fits (within StepTolerance) and steps < maxStepsPerFrame:
-    runFixedStep()
-  drop what is left beyond a step
+  first call after start, hidden or recovery → record the time, no step
+  otherwise advanceClock(now):
+    accumulator += now − previous
+    while a step fits (within StepTolerance) and steps < maxStepsPerFrame:
+      runFixedStep()
+    drop what is left beyond a step
   interpolation = accumulator / step
-  the Frame phases, in order, each with its flush
+  runExtraction()              the Extraction phases, in order, each with its flush; then front_ = 1 − front_
+  the Frame phases (the render phases), in order, each with its flush
 
 runFixedStep():
   pausedThisStep_ = the pause request at the start of the step
@@ -37,6 +39,7 @@ runFixedStep():
   world.collectArchetypes(K)   always, paused or not; K = archetypeIdleCollections
 ```
 
+- A snapshot is two instances behind one index, `front_`. An extraction system fills the instance `1 − front_`, and the swap after the extraction phases makes it the front. An extraction system keeps one last-run tick per instance (`lastRunTickByBuffer`), because the instance it fills was last filled two extractions ago.
 - `time()` is `steps_ × fixedDeltaTime`: no accumulated floating-point sum. `StepTolerance` (1e-9 of a step) keeps the accumulator's rounding from losing or duplicating a step.
 - The rebuild phases run in the first `frame` call whether or not the `Engine` is hidden, after registration closes and before the root machines start. A new game and a restored one reach them the same way.
 - The pause is a resource (`PauseRequest`) a system writes; `runFixedStep` reads it once at the start, so a pause requested during a step applies from the next one. `setHidden(true)` releases every action; `setHidden` in either direction restarts the clock, so the hidden time is discarded.

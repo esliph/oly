@@ -36,7 +36,7 @@ A system declares what it reads and writes through the types of its parameters. 
 - `threadCount` is the number of threads that run the systems of a phase, the thread that calls `frame` included. 1, the default, runs everything on the calling thread. 0 is the number of cores the machine reports, or 1 when it reports none.
 - The `Engine` starts its `threadCount - 1` worker threads when it is created and joins them when it is destroyed.
 - A web build has one thread: a `threadCount` above 1 is a contract error there, and 0 means 1.
-- Only the fixed-step and rebuild phases use the threads. The frame phases (`Render`), the flushes, the observers, the scheduled tasks, the handlers and the state hooks run on the calling thread.
+- Only the fixed-step and rebuild phases use the threads. The extraction and render phases (`Extract`, `Render`), the flushes, the observers, the scheduled tasks, the handlers and the state hooks run on the calling thread.
 - In a fixed-step or rebuild phase, a system starts as soon as every system that a constraint puts before it has finished. Two systems that no path of constraints orders may run at the same time, on any thread.
 
 ## Systems that run alone

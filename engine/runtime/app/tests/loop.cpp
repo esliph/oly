@@ -19,7 +19,7 @@ using oly::app::StepInfo;
 using oly::app::Update;
 using oly::app::UpdateAfter;
 
-TEST_CASE("first frame only records the time") {
+TEST_CASE("first frame records the time, runs no step and still renders") {
   oly::ecs::World world;
   Engine engine(world);
   Log& log = world.insertResource(Log());
@@ -29,7 +29,7 @@ TEST_CASE("first frame only records the time") {
   engine.frame(10.0);
   engine.frame(10.0 + 1.0 / 60);
 
-  CHECK(log.calls == std::vector<std::string>{"u", "r"});
+  CHECK(log.calls == std::vector<std::string>{"r", "u", "r"});
   CHECK_INVARIANTS(world);
 }
 
@@ -45,7 +45,7 @@ TEST_CASE("frame at exact multiples of 1/60 runs one step per frame") {
   }
 
   CHECK(log.count("u") == 120);
-  CHECK(log.count("r") == 120);
+  CHECK(log.count("r") == 121);
   CHECK_INVARIANTS(world);
 }
 
@@ -60,7 +60,7 @@ TEST_CASE("fractions accumulate across frames") {
   engine.frame(0.5 / 60);
   engine.frame(1.0 / 60);
 
-  CHECK(log.calls == std::vector<std::string>{"r", "u", "r"});
+  CHECK(log.calls == std::vector<std::string>{"r", "r", "u", "r"});
   CHECK_INVARIANTS(world);
 }
 

@@ -22,6 +22,28 @@ namespace oly::app {
     }
 
     constexpr uint32_t MissingIndex = 0xFFFFFFFFu;
+
+    const char* scheduleWord(ScheduleKind schedule) {
+      switch (schedule) {
+        case ScheduleKind::Rebuild:
+          return "rebuild";
+        case ScheduleKind::Extraction:
+          return "extraction";
+        default:
+          return "frame";
+      }
+    }
+
+    std::string scheduleLabel(ScheduleKind schedule) {
+      switch (schedule) {
+        case ScheduleKind::Rebuild:
+          return "the rebuild";
+        case ScheduleKind::Extraction:
+          return "the extraction";
+        default:
+          return "the frame";
+      }
+    }
   }
 
   Engine::Engine(ecs::World& world, EngineConfig config)
@@ -39,6 +61,7 @@ namespace oly::app {
     declarePhase(scheduleKey<UpdateAfter>(), ScheduleKind::FixedStep);
     declarePhase(scheduleKey<Render>(), ScheduleKind::Frame);
     declarePhase(scheduleKey<RebuildDerived>(), ScheduleKind::Rebuild);
+    declarePhase(scheduleKey<Extract>(), ScheduleKind::Extraction);
     phaseConstraints_.emplace_back(scheduleKey<UpdateBefore>(), scheduleKey<Update>());
     phaseConstraints_.emplace_back(scheduleKey<Update>(), scheduleKey<UpdateAfter>());
 
@@ -197,7 +220,7 @@ namespace oly::app {
     SystemEntry& entry = systemEntry(system);
 
     for ([[maybe_unused]] const PhaseEntry& phase : phases_) {
-      OLY_ASSERT(phase.key != entry.phaseKey || phase.schedule == ScheduleKind::FixedStep, "setWhilePaused: %s system \"%s\" cannot be whilePaused", phase.schedule == ScheduleKind::Rebuild ? "rebuild" : "frame", entry.name.c_str());
+      OLY_ASSERT(phase.key != entry.phaseKey || phase.schedule == ScheduleKind::FixedStep, "setWhilePaused: %s system \"%s\" cannot be whilePaused", scheduleWord(phase.schedule), entry.name.c_str());
     }
 
     entry.whilePaused = whilePaused;
@@ -287,7 +310,7 @@ namespace oly::app {
     // setWhilePaused checks only a phase declared by then; a phase that addPhase declared later is checked here.
     for (const SystemEntry& entry : systems_) {
       if (entry.whilePaused && entry.info.schedule != ScheduleKind::FixedStep) {
-        errors.push_back("system \"" + entry.name + "\" of phase \"" + phases_[entry.info.phase].name + "\" of " + (entry.info.schedule == ScheduleKind::Rebuild ? "the rebuild" : "the frame") + " cannot be whilePaused");
+        errors.push_back("system \"" + entry.name + "\" of phase \"" + phases_[entry.info.phase].name + "\" of " + scheduleLabel(entry.info.schedule) + " cannot be whilePaused");
       }
     }
 
@@ -304,7 +327,7 @@ namespace oly::app {
     services_.resolveAll(world_);
 
     for (SystemEntry& entry : systems_) {
-      detail::ResolveContext context{world_, frameResources_, controls_, queues_, scheduler_, *this, entry.name, errors};
+      detail::ResolveContext context{world_, frameResources_, snapshots_, controls_, queues_, scheduler_, *this, entry.name, errors};
       entry.descriptor->resolve(context, entry.slots);
     }
 
@@ -314,6 +337,7 @@ namespace oly::app {
     fixedStepPhases_ = plan.fixedStepPhases;
     framePhases_ = plan.framePhases;
     rebuildPhases_ = plan.rebuildPhases;
+    extractionPhases_ = plan.extractionPhases;
     dispatch_ = plan.systemsByPhase;
 
     systemCommands_.clear();
@@ -437,16 +461,30 @@ namespace oly::app {
       return;
     }
 
-    if (!hasLastTime_) {
-      lastTime_ = nowSeconds;
-      hasLastTime_ = true;
-      return;
-    }
-
-    OLY_ASSERT(nowSeconds >= lastTime_, "frame: time %f less than the previous %f", nowSeconds, lastTime_);
-
     inFrame_ = true;
     actions_.setDeclarationsLocked(true);
+
+    if (hasLastTime_) {
+      advanceClock(nowSeconds);
+    } else {
+      lastTime_ = nowSeconds;
+      hasLastTime_ = true;
+    }
+
+    interpolation_ = accumulator_ / fixedDeltaTime_;
+    runExtraction();
+
+    for (const uint32_t phase : framePhases_) {
+      runPhase(phase);
+    }
+
+    inFrame_ = false;
+    actions_.setDeclarationsLocked(false);
+  }
+
+  void Engine::advanceClock(double nowSeconds) {
+    OLY_ASSERT(nowSeconds >= lastTime_, "frame: time %f less than the previous %f", nowSeconds, lastTime_);
+
     accumulator_ += nowSeconds - lastTime_;
     lastTime_ = nowSeconds;
 
@@ -472,14 +510,14 @@ namespace oly::app {
         accumulator_ = 0.0;
       }
     }
+  }
 
-    interpolation_ = accumulator_ / fixedDeltaTime_;
-    for (const uint32_t phase : framePhases_) {
+  void Engine::runExtraction() {
+    for (const uint32_t phase : extractionPhases_) {
       runPhase(phase);
     }
 
-    inFrame_ = false;
-    actions_.setDeclarationsLocked(false);
+    front_ = 1 - front_;
   }
 
   void Engine::runFixedStep() {
@@ -610,9 +648,11 @@ namespace oly::app {
   }
 
   void Engine::runSystem(SystemEntry& entry, const StepInfo& step, bool frameSchedule, std::vector<BlockTiming>* blockTimings, ecs::Tick tick) {
-    detail::RunContext context{world_, systemCommands_[entry.id], systemEvents_[entry.id], queues_, step, entry.info, frameSchedule ? nullptr : &pool_, systemScratch_[entry.id], blockTimings, timingOrigin_, ecs::ChangeTicks{tick, entry.lastRunTick}, &systemLeases_[entry.id]};
+    // An extraction system fills the back instance, which it last filled two extractions ago: its change ticks are per instance.
+    ecs::Tick& lastRunTick = entry.info.schedule == ScheduleKind::Extraction ? entry.lastRunTickByBuffer[1 - front_] : entry.lastRunTick;
+    detail::RunContext context{world_, systemCommands_[entry.id], systemEvents_[entry.id], queues_, step, entry.info, frameSchedule ? nullptr : &pool_, systemScratch_[entry.id], blockTimings, timingOrigin_, ecs::ChangeTicks{tick, lastRunTick}, &systemLeases_[entry.id], front_};
     entry.descriptor->run(entry.slots, context);
-    entry.lastRunTick = tick;
+    lastRunTick = tick;
   }
 
   template <bool Timed>
@@ -687,7 +727,7 @@ namespace oly::app {
   template <bool Timed>
   void Engine::runSystems(uint32_t phase) {
     const ScheduleKind schedule = phases_[phase].schedule;
-    PhaseRun run{*this, phase, StepInfo{time(), static_cast<float>(fixedDeltaTime_), static_cast<float>(interpolation_), pauseRequest_.requested(), &machineStates_}, schedule == ScheduleKind::FixedStep, schedule == ScheduleKind::Frame};
+    PhaseRun run{*this, phase, StepInfo{time(), static_cast<float>(fixedDeltaTime_), static_cast<float>(interpolation_), pauseRequest_.requested(), &machineStates_}, schedule == ScheduleKind::FixedStep, schedule == ScheduleKind::Frame || schedule == ScheduleKind::Extraction};
     const bool sideBySide = !run.frameSchedule && !registrationFailed_ && pool_.threadCount() > 1;
 
     for (detail::PhaseSegment& segment : runs_->segments[phase]) {
@@ -765,7 +805,7 @@ namespace oly::app {
       return;
     }
 
-    for (const std::vector<uint32_t>* order : {&rebuildPhases_, &fixedStepPhases_, &framePhases_}) {
+    for (const std::vector<uint32_t>* order : {&rebuildPhases_, &fixedStepPhases_, &extractionPhases_, &framePhases_}) {
       for (const uint32_t phase : *order) {
         firstTimingSlot_[phase] = static_cast<uint32_t>(systemTimings_.size());
 
