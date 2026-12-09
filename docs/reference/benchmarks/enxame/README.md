@@ -326,6 +326,31 @@ S7 is runnable since phase 5; its baseline is below and its ratios are in [Phase
 - The asset run grows about 1 MB from lap 1 to lap 2, three to four times the naive run's growth, and within the 5 % bound. Its live chunk count does not grow, so the growth is not chunks kept alive; the cause (allocator arenas of the loader thread, the server's own tables) was not measured.
 - The world hash, `0xdd7a170a32c81bee`, is equal in every run of both sources.
 
+### Cost on the other scenarios
+
+Not gated (design §6.7): the ratios are recorded, with no target. A is phase 4 (`c1f6100`) and B is `1c201ea`, 10 repetitions each, alternating, release build, default CPU quota.
+
+- Machine's cores (12): `sh games/enxame/compare/compare.sh c1f6100 1c201ea`. The summaries are the `c1f6100-1c201ea-<scenario>-<size>.json` files.
+- 8 threads: `ENXAME_THREADS=8 sh games/enxame/compare/compare.sh c1f6100 1c201ea`, with `inside.sh` edited for the run so that A takes `--threads 8` too; unedited, only B takes it, and the ratio would compare 12 threads with 8. The summaries are the `c1f6100-1c201ea-threads8-<scenario>-<size>.json` files.
+
+| scenario | size | ratio p50, cores | pairs p50 | ratio p99 | ratio p50, 8 threads | pairs p50 | ratio p99 |
+|---|---|---|---|---|---|---|---|
+| S1 | 1000 | 1.018 | 0.996 to 1.146 | 1.526 | 1.041 | 0.875 to 1.221 | 0.986 |
+| S1 | 10000 | 0.899 | 0.750 to 1.126 | 0.767 | 1.011 | 0.814 to 1.133 | 1.069 |
+| S1 | 100000 | 1.029 | 0.908 to 1.204 | 1.020 | 1.163 | 0.912 to 1.405 | 1.041 |
+| S2 | 50000 | 1.004 | 0.824 to 1.069 | 1.015 | 1.029 | 0.933 to 1.150 | 1.079 |
+| S3 | 10000 | 1.025 | 0.945 to 1.101 | 1.047 | 0.996 | 0.895 to 1.231 | 1.238 |
+| S4 | 1000 | 0.997 | 0.908 to 1.057 | 1.212 | 0.996 | 0.878 to 1.275 | 1.359 |
+| S4 | 10000 | 0.955 | 0.875 to 1.042 | 0.878 | 1.045 | 0.884 to 2.406 | 0.885 |
+| S4 | 100000 | 0.970 | 0.576 to 1.267 | 0.916 | 1.026 | 0.821 to 1.210 | 0.895 |
+| S5 | 2000 | 1.000 | 0.940 to 1.059 | 0.830 | 1.096 | 0.831 to 1.559 | 1.074 |
+| S6 | 1000 | 0.996 | 0.919 to 1.061 | 0.888 | 0.997 | 0.930 to 1.063 | 1.057 |
+| S8 | 2000 | 1.006 | 0.994 to 1.012 | 1.004 | 1.025 | 0.978 to 1.048 | 1.002 |
+| S8w | 2000 | 1.005 | 0.990 to 1.040 | 1.006 | 1.010 | 0.990 to 1.105 | 1.011 |
+
+- On the machine's cores every p50 ratio is between 0.899 and 1.029.
+- On 8 threads every p50 ratio but two is between 0.996 and 1.045. S5 reads 1.096 and S1 at 100000 reads 1.163, with pairs on both sides of 1 (0.831 to 1.559 and 0.912 to 1.405); on the machine's cores the same two read 1.000 and 1.029. The A/A noise was not measured again in this session, so neither is called a change, nor ruled out.
+
 ## Limits
 
 - Absolute numbers are context; compare ratios measured in the same session.
