@@ -57,6 +57,7 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | rebuild phase: the phase that builds derived state from the saved state, once, on the first frame, before the root machines start | `RebuildDerived`, schedule `Rebuild` | phase `4` | `Phase.RebuildDerived` |
 | thread count: the threads that run the systems of a phase side by side, the calling one included; `0` is the machine's cores | `EngineConfig::threadCount`, `Engine::threadCount()` | the `threadCount` argument of `olyEngineCreate` | — |
 | job pool: the `threadCount − 1` worker threads that run jobs; the calling thread is the remaining one and always takes part | — | — | — |
+| frame resource: an object of the engine's frame side, outside the `World`, that only extraction and render phases reach | `Engine::insertFrameResource`, `frameResource`, `tryFrameResource`; `FrameRes<T>` | — | — |
 | stage: one numbered part of a fixed step: input capture, due tasks, phases, event dispatch, state changes | — | — | — |
 | recovery: what the next `frame` does after an exception left the previous frame unfinished | `Engine::inFrame()` | — | — |
 | interrupted frame: a frame that an exception ended; until the next `frame`, registrations throw | — | — | `ContractError` |

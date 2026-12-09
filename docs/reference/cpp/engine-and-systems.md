@@ -61,6 +61,16 @@ engine.chooseService<oly::assets::AssetSource>("memory");
 engine.assets().registerLoader<game::Text>(".txt", loadText);
 ```
 
+### `Engine::insertFrameResource`
+
+```cpp
+template <class T> T& insertFrameResource(T value);
+template <class T> T* tryFrameResource() noexcept;
+template <class T> T& frameResource();
+```
+
+The frame side of the `Engine`: objects that live outside the `World`, found by type, which a render system reads as [`FrameRes<T>`](#frameres). A window, a renderer or a vertex buffer belong here, and a game state does not. Call them before the first `frame` or between frames, on the thread that calls `frame`. A frame resource is never saved and never hashed, and the `World` does not hold it: `world.tryResource<T>()` is `nullptr` for it. `insertFrameResource` of a type already inserted, and `frameResource<T>()` of one that is not, stop with `OLY_ASSERT` naming the type; `tryFrameResource<T>()` gives `nullptr` for it.
+
 ### `Engine::declareReflection` and `Engine::reflection`
 
 ```cpp
@@ -308,6 +318,7 @@ A system takes up to 16 parameters, each of one of the types below (`addSystem: 
 | `Query<Ts...>` | `each`, `eachBlock`, `single`, `trySingle`, `eachParallel`, `eachBlockParallel` ([Queries in C++](queries.md)) |
 | `Lookup<const T>`, `Lookup<T>` | `get(entity)`, `tryGet(entity)`, `has(entity)`, `changed(entity)` |
 | `Res<const T>`, `Res<T>` | `get()`, `operator*`, `operator->` |
+| `FrameRes<const T>`, `FrameRes<T>` | `get()`, `operator*`, `operator->`; a frame resource, outside the `World` |
 | `Commands` | deferred `spawn`, `destroy`, `add`, `remove`, `addById`, `removeById`, `scopeTo`, `acquire`, `release`; `isAlive` |
 | `Events<E>` | `emit(event)` |
 | `Tasks` | `schedule`, `after`, `every` |
@@ -355,6 +366,20 @@ class Res {
 ```
 
 A resource of the `World` ([Resources](world-and-entities.md#resources)), or one of the `Engine`'s own controls, which a system reaches the same way: `Res<PauseRequest>`, `Res<const input::ActionMap>`, `Res<Scheduler>` and `Res<assets::AssetServer>` ([`Engine::assets`](#engineassets)). A control is the one of the `Engine` that runs the system.
+
+### `FrameRes`
+
+```cpp
+template <class T>
+class FrameRes {
+ public:
+  T& get() const noexcept;
+  T& operator*() const noexcept;
+  T* operator->() const noexcept;
+};
+```
+
+A frame resource, `T` or `const T`: an object of the `Engine`'s frame side, outside the `World`, inserted with [`Engine::insertFrameResource`](#engineinsertframeresource). Only an extraction phase or a render phase takes it. A system of a fixed-step or rebuild phase that takes one stops the first `frame` (`system "<name>" of phase "<P>" of the fixed step takes "<parameter>", which only extraction and render phases may take`). A `FrameRes<T>` whose frame resource is not inserted stops the first `frame` with the system's name. Two systems of one phase that take the same frame resource, one of them as a write, need an order between them, as for `Res<T>`.
 
 ### `Commands`
 

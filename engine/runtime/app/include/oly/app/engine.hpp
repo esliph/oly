@@ -186,6 +186,8 @@ namespace oly::app {
     bool reflectionDeclared_ = false;
     bool restored_ = false;
 
+    // Declared before plugins_, like services_: a plugin's destructor may still reach a frame resource.
+    ecs::detail::ResourceStore frameResources_;
     // Declared before plugins_: the plugins are destroyed first and may still reach a service.
     detail::ServiceRegistry services_;
     std::vector<std::pair<PluginKey, std::unique_ptr<Plugin>>> plugins_; // install order
@@ -230,6 +232,39 @@ namespace oly::app {
     }
     const assets::AssetServer& assets() const noexcept {
       return *assets_;
+    }
+
+    // The frame side: objects outside the World that only extraction and render phases reach, as FrameRes<T>. Before the first frame
+    // or between frames, on the thread that calls frame; never saved and never hashed. Inserting a type twice is an OLY_ASSERT
+    // naming the type.
+    template <class T>
+    T& insertFrameResource(T value) {
+      static_assert(!std::is_const_v<T> && !std::is_reference_v<T>, "insertFrameResource: the type must not be const or a reference");
+      const ecs::ResourceId id = ecs::resourceId<T>();
+      [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<T>();
+      OLY_ASSERT(!inFrame_, "insertFrameResource: frame resource \"%.*s\" inserted during frame", static_cast<int>(typeName.size()), typeName.data());
+      OLY_ASSERT(frameResources_.find(id) == nullptr, "insertFrameResource: frame resource \"%.*s\" already inserted", static_cast<int>(typeName.size()), typeName.data());
+
+      std::unique_ptr<T> object = std::make_unique<T>(std::move(value));
+
+      if (frameResources_.adopt(id, object.get(), [](void* pointer) noexcept { delete static_cast<T*>(pointer); })) {
+        return *object.release();
+      }
+
+      return *static_cast<T*>(frameResources_.find(id));
+    }
+    template <class T>
+    T* tryFrameResource() noexcept {
+      return static_cast<T*>(frameResources_.find(ecs::resourceId<T>()));
+    }
+    // The frame resource must be inserted (OLY_ASSERT naming the type).
+    template <class T>
+    T& frameResource() {
+      T* found = tryFrameResource<T>();
+      [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<T>();
+      OLY_ASSERT(found != nullptr, "frameResource: frame resource \"%.*s\" not inserted", static_cast<int>(typeName.size()), typeName.data());
+
+      return *found;
     }
 
     // The resolved EngineConfig::threadCount: never 0.

@@ -92,6 +92,10 @@ namespace oly::app {
 
     struct RunContext;
 
+    // The conflict id of a frame resource, apart from the World resource of the same type.
+    template <class T>
+    struct FrameResourceKey {};
+
     template <class T>
     inline constexpr bool IsTag = std::is_empty_v<std::remove_cv_t<T>>;
   }
@@ -211,6 +215,28 @@ namespace oly::app {
 
    public:
     explicit Res(T* object) noexcept
+      : object_(object) {}
+
+    T& get() const noexcept {
+      return *object_;
+    }
+    T& operator*() const noexcept {
+      return *object_;
+    }
+    T* operator->() const noexcept {
+      return object_;
+    }
+  };
+
+  // A frame resource, T or const T: an object of the Engine's frame side, outside the World. Only extraction and render phases
+  // take it.
+  template <class T>
+  class FrameRes {
+   private:
+    T* object_;
+
+   public:
+    explicit FrameRes(T* object) noexcept
       : object_(object) {}
 
     T& get() const noexcept {
@@ -361,6 +387,7 @@ namespace oly::app {
 
     struct ResolveContext {
       ecs::World& world;
+      ecs::detail::ResourceStore& frameResources;
       const EngineControls& controls;
       EventQueues& queues;
       Scheduler& scheduler;
@@ -480,6 +507,7 @@ namespace oly::app {
 
       static void declare(Access& access) {
         declareComponents(access, typename Split::ComponentList{});
+        access.noteWorldParameter(core::typeName<Query<Ts...>>());
         declareChanged(access, typename Split::FilterList{});
       }
       static void* resolve(ResolveContext& context) {
@@ -493,6 +521,7 @@ namespace oly::app {
     template <class T>
     struct SystemParameter<Lookup<T>> {
       static void declare(Access& access) {
+        access.noteWorldParameter(core::typeName<Lookup<T>>());
         if constexpr (std::is_const_v<T>) {
           access.readComponent(ecs::componentId<T>());
         } else {
@@ -510,6 +539,7 @@ namespace oly::app {
     template <class T>
     struct SystemParameter<Res<T>> {
       static void declare(Access& access) {
+        access.noteWorldParameter(core::typeName<Res<T>>());
         if constexpr (std::is_const_v<T>) {
           access.readResource(ecs::resourceId<T>());
         } else {
@@ -538,6 +568,7 @@ namespace oly::app {
     template <class M>
     struct SystemParameter<StateRequest<M>> {
       static void declare(Access& access) {
+        access.noteWorldParameter(core::typeName<StateRequest<M>>());
         access.writeResource(ecs::resourceId<StateRequest<M>>());
       }
       static void* resolve(ResolveContext& context) {
@@ -548,9 +579,36 @@ namespace oly::app {
       }
     };
 
+    template <class T>
+    struct SystemParameter<FrameRes<T>> {
+      static void declare(Access& access) {
+        access.noteFrameParameter(core::typeName<FrameRes<T>>());
+
+        if constexpr (std::is_const_v<T>) {
+          access.readResource(ecs::resourceId<FrameResourceKey<std::remove_const_t<T>>>());
+        } else {
+          access.writeResource(ecs::resourceId<FrameResourceKey<T>>());
+        }
+      }
+      static void* resolve(ResolveContext& context) {
+        const ecs::ResourceId id = ecs::resourceId<T>();
+        void* object = context.frameResources.find(id);
+
+        if (object == nullptr) {
+          context.errors.push_back("system \"" + std::string(context.systemName) + "\" needs frame resource \"" + std::string(ecs::resourceName(id)) + "\", which is not inserted");
+        }
+
+        return object;
+      }
+      static FrameRes<T> fetch(void* slot, RunContext&) {
+        return FrameRes<T>(static_cast<T*>(slot));
+      }
+    };
+
     template <>
     struct SystemParameter<Commands> {
       static void declare(Access& access) {
+        access.noteWorldParameter(core::typeName<Commands>());
         access.allocates = true;
       }
       static void* resolve(ResolveContext&) {
@@ -563,7 +621,9 @@ namespace oly::app {
 
     template <class E>
     struct SystemParameter<Events<E>> {
-      static void declare(Access&) {}
+      static void declare(Access& access) {
+        access.noteWorldParameter(core::typeName<Events<E>>());
+      }
       static void* resolve(ResolveContext& context) {
         const EventTypeId type = context.queues.typeOf(eventKey<E>());
 
@@ -581,6 +641,7 @@ namespace oly::app {
     template <>
     struct SystemParameter<Tasks> {
       static void declare(Access& access) {
+        access.noteWorldParameter(core::typeName<Tasks>());
         access.allocates = true;
       }
       static void* resolve(ResolveContext& context) {
@@ -616,6 +677,7 @@ namespace oly::app {
     template <>
     struct SystemParameter<ecs::World&> {
       static void declare(Access& access) {
+        access.noteWorldParameter(core::typeName<ecs::World&>());
         access.exclusive = true;
       }
       static void* resolve(ResolveContext& context) {

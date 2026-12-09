@@ -941,6 +941,37 @@ namespace {
     engine.frame(0.0);
   }
 
+  struct DeathCounter {
+    int value = 0;
+  };
+
+  void bumpCounter(oly::app::FrameRes<DeathCounter> counter) {
+    ++counter->value;
+  }
+
+  void readSurface(oly::app::FrameRes<const DeathCounter> counter) {
+    [[maybe_unused]] const int value = counter->value;
+  }
+
+  void frameResourceConflict() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.insertFrameResource(DeathCounter{});
+    engine.addSystem<&bumpCounter>(oly::app::Render{}, "bumpA");
+    engine.addSystem<&bumpCounter>(oly::app::Render{}, "bumpB");
+
+    engine.frame(0.0);
+  }
+
+  void frameResourceInFixedStep() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.insertFrameResource(DeathCounter{});
+    engine.addSystem<&readSurface>(Update{}, "readSurface");
+
+    engine.frame(0.0);
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -1025,6 +1056,8 @@ int main(int argumentCount, char** arguments) {
     {"two_asset_sources_without_choice", twoAssetSourcesWithoutChoice, {"service", "AssetSource", "file", "memory", "chose none"}},
     {"provide_asset_source_after_load", provideAssetSourceAfterLoad, {"provideService", "AssetSource", "other", "resolved"}},
     {"asset_server_unordered", assetServerUnordered, {"loadA", "loadB", "have no order", "resource", "AssetServer"}},
+    {"frame_resource_conflict", frameResourceConflict, {"bumpA", "bumpB", "have no order", "FrameResourceKey"}},
+    {"frame_resource_in_fixed_step", frameResourceInFixedStep, {"system \"readSurface\"", "FrameRes", "fixed step"}},
   };
 
   if (argumentCount != 2) {

@@ -291,10 +291,20 @@ namespace oly::app {
       }
     }
 
+    for (uint32_t index = 0; index < systems_.size(); ++index) {
+      const SystemEntry& entry = systems_[index];
+      const std::string_view frameParameter = input.systems[index].access.frameParameter;
+      const bool inFixedStep = entry.info.schedule == ScheduleKind::FixedStep || entry.info.schedule == ScheduleKind::Rebuild;
+
+      if (inFixedStep && !frameParameter.empty()) {
+        errors.push_back("system \"" + entry.name + "\" of phase \"" + phases_[entry.info.phase].name + "\" of " + (entry.info.schedule == ScheduleKind::Rebuild ? "the rebuild" : "the fixed step") + " takes \"" + std::string(frameParameter) + "\", which only extraction and render phases may take");
+      }
+    }
+
     services_.resolveAll(world_);
 
     for (SystemEntry& entry : systems_) {
-      detail::ResolveContext context{world_, controls_, queues_, scheduler_, *this, entry.name, errors};
+      detail::ResolveContext context{world_, frameResources_, controls_, queues_, scheduler_, *this, entry.name, errors};
       entry.descriptor->resolve(context, entry.slots);
     }
 

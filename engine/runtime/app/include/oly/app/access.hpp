@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <iterator>
+#include <string_view>
 #include <vector>
 
 #include "oly/ecs/component.hpp"
@@ -66,6 +67,29 @@ namespace oly::app {
     bool exclusive = false;
     // Set by a parameter that allocates entity ids or task handles: the system runs alone in its phase. Conflicts ignore it.
     bool allocates = false;
+    // The first parameter of each kind, by type name, for the checks of a phase's schedule: one that reaches the World or an
+    // engine control, one that only extraction and render phases take, and one that only an extraction phase may write.
+    std::string_view worldParameter;
+    std::string_view frameParameter;
+    std::string_view backSnapshotParameter;
+
+    void noteWorldParameter(std::string_view parameter) {
+      if (worldParameter.empty()) {
+        worldParameter = parameter;
+      }
+    }
+
+    void noteFrameParameter(std::string_view parameter) {
+      if (frameParameter.empty()) {
+        frameParameter = parameter;
+      }
+    }
+
+    void noteBackSnapshotParameter(std::string_view parameter) {
+      if (backSnapshotParameter.empty()) {
+        backSnapshotParameter = parameter;
+      }
+    }
 
     void readComponent(ecs::ComponentId id) {
       if (!detail::containsSorted(componentWrites, id)) {
