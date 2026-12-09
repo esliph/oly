@@ -9,7 +9,7 @@
 # Results go to games/enxame/build/compare-results/<stamp>-<a7>-<b7>/ (<stamp>-<c7>-single/ with --single). ENXAME_REPETITIONS (default 10) and ENXAME_STEPS
 # exist for a short check of this script: the baseline uses 10 repetitions and the frozen run length. ENXAME_THREADS adds --threads <n> to
 # commit B (compare) or to the runs (single); commit A never gets it. ENXAME_BUILD_COMPOSE_FILE and ENXAME_RUN_COMPOSE_FILE give the build and
-# the runs their own CPU quota.
+# the runs their own CPU quota. ENXAME_RUN_ARGUMENTS adds options to the runs of --single.
 set -eu
 
 fail() {
@@ -99,9 +99,9 @@ insideBuild() {
 
 insideRun() {
   if [ -n "${ENXAME_RUN_COMPOSE_FILE:-}" ]; then
-    COMPOSE_FILE="$ENXAME_RUN_COMPOSE_FILE" ./spur dev env ENXAME_REPETITIONS="${ENXAME_REPETITIONS:-10}" ENXAME_STEPS="${ENXAME_STEPS:-}" ENXAME_THREADS="${ENXAME_THREADS:-}" sh games/enxame/compare/inside.sh "$@"
+    COMPOSE_FILE="$ENXAME_RUN_COMPOSE_FILE" ./spur dev env ENXAME_REPETITIONS="${ENXAME_REPETITIONS:-10}" ENXAME_STEPS="${ENXAME_STEPS:-}" ENXAME_THREADS="${ENXAME_THREADS:-}" ENXAME_RUN_ARGUMENTS="${ENXAME_RUN_ARGUMENTS:-}" sh games/enxame/compare/inside.sh "$@"
   else
-    ./spur dev env ENXAME_REPETITIONS="${ENXAME_REPETITIONS:-10}" ENXAME_STEPS="${ENXAME_STEPS:-}" ENXAME_THREADS="${ENXAME_THREADS:-}" sh games/enxame/compare/inside.sh "$@"
+    ./spur dev env ENXAME_REPETITIONS="${ENXAME_REPETITIONS:-10}" ENXAME_STEPS="${ENXAME_STEPS:-}" ENXAME_THREADS="${ENXAME_THREADS:-}" ENXAME_RUN_ARGUMENTS="${ENXAME_RUN_ARGUMENTS:-}" sh games/enxame/compare/inside.sh "$@"
   fi
 }
 

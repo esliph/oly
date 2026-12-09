@@ -7,13 +7,15 @@
 #   inside.sh single <dir> <commit> <scenario> <results>
 #
 # <dir-*> are checkouts of the two commits and <results> a folder, all relative to /app. The environment holds
-# ENXAME_REPETITIONS (default 10), ENXAME_STEPS (empty: the frozen run length) and ENXAME_THREADS (empty: no --threads).
+# ENXAME_REPETITIONS (default 10), ENXAME_STEPS (empty: the frozen run length), ENXAME_THREADS (empty: no --threads) and
+# ENXAME_RUN_ARGUMENTS (empty: none; options added to the runs of `single`, such as "--render-workload --pipelined").
 set -eu
 
 repetitions="${ENXAME_REPETITIONS:-10}"
 warmUpFolder="${TMPDIR:-/tmp}"
 stepArguments=""
 threadArguments=""
+runArguments="${ENXAME_RUN_ARGUMENTS:-}"
 
 if [ -n "${ENXAME_STEPS:-}" ]; then
   stepArguments="--steps $ENXAME_STEPS"
@@ -138,12 +140,14 @@ single() {
   mkdir -p "$results/a"
 
   echo "$runs" | while read -r scenario size; do
-    runB "$binary" "$commit" "$scenario" "$size" warmup "$warmUpFolder"
+  # shellcheck disable=SC2086
+    runB "$binary" "$commit" "$scenario" "$size" warmup "$warmUpFolder" $runArguments
     discardWarmUp "$scenario" "$size"
     repetition=1
 
     while [ "$repetition" -le "$repetitions" ]; do
-      runB "$binary" "$commit" "$scenario" "$size" "$repetition" "$results/a"
+      # shellcheck disable=SC2086
+      runB "$binary" "$commit" "$scenario" "$size" "$repetition" "$results/a" $runArguments
       repetition=$((repetition + 1))
     done
   done
