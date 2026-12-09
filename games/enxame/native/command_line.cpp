@@ -136,6 +136,10 @@ namespace enxame {
         options.writeAssets = arguments[++index];
       } else if (argument == "--assets" && hasValue) {
         options.assets = arguments[++index];
+      } else if (argument == "--pipelined") {
+        options.pipelined = true;
+      } else if (argument == "--render-workload") {
+        options.renderWorkload = true;
       } else if (argument == "--naive-chunks") {
         options.naiveChunks = true;
       } else if (argument == "--hash-trace") {

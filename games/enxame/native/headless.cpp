@@ -24,6 +24,7 @@
 #include "oly/ecs/diagnostics.hpp"
 #include "oly/ecs/world.hpp"
 #include "oly/input/physical_button.hpp"
+#include "render_workload.hpp"
 #include "scenario.hpp"
 #include "schema.generated.hpp"
 #include "statistics.hpp"
@@ -52,6 +53,10 @@ namespace enxame {
       return values.empty() ? 0 : percentile(values, 50.0);
     }
 
+    uint64_t percentileOrZero(std::vector<uint64_t> values, double rank) {
+      return values.empty() ? 0 : percentile(values, rank);
+    }
+
     // What one run of a scenario measured: wall time per step, and per system and per flush when timing is on.
     struct WaveRecord {
       uint32_t wave;
@@ -77,6 +82,8 @@ namespace enxame {
       std::vector<uint64_t> transitionsPerStep; // S3: status toggles of the last step of each frame
       std::vector<WaveRecord> waves; // S8 and S8w: one per completed wave
       uint64_t removalsWhileSettling = 0; // S3: archetype removals of the first 2 × K steps, every removal when K = 0
+      std::vector<oly::app::FrameTiming> frameTimings; // one per measured frame, with timing on
+      std::vector<uint64_t> framePeriods; // nanoseconds from one frame call to the next
       std::vector<std::vector<uint64_t>> systemNanoseconds; // [system slot]: only the steps where it ran
       std::vector<std::vector<uint64_t>> systemBlocks; // [system slot]: blocks of its parallel queries, only the steps where it ran
       std::vector<std::vector<std::vector<uint64_t>>> systemBusy; // [system slot][thread]: busy nanoseconds, only the steps where the thread took blocks
@@ -110,10 +117,50 @@ namespace enxame {
       }
     }
 
+    // Frame k overlaps when its render phases ran while the steps it launched did: those steps are the ones frame k + 1 reports.
+    struct FrameSummary {
+      size_t count = 0;
+      size_t overlapping = 0;
+      uint64_t periodP50 = 0;
+      uint64_t periodP99 = 0;
+      uint64_t extractP50 = 0;
+      uint64_t renderP50 = 0;
+    };
+
+    FrameSummary summarizeFrames(const Measurements& measurements) {
+      FrameSummary summary;
+      const std::vector<oly::app::FrameTiming>& frames = measurements.frameTimings;
+      std::vector<uint64_t> extract;
+      std::vector<uint64_t> render;
+      summary.count = frames.size();
+
+      for (size_t index = 0; index < frames.size(); ++index) {
+        extract.push_back(frames[index].extractEndNanoseconds - frames[index].extractStartNanoseconds);
+        render.push_back(frames[index].renderEndNanoseconds - frames[index].renderStartNanoseconds);
+
+        if (index + 1 < frames.size()) {
+          const oly::app::FrameTiming& next = frames[index + 1];
+
+          if (next.steps > 0 && next.stepsStartNanoseconds < frames[index].renderEndNanoseconds && frames[index].renderStartNanoseconds < next.stepsEndNanoseconds) {
+            ++summary.overlapping;
+          }
+        }
+      }
+
+      summary.periodP50 = percentileOrZero(measurements.framePeriods, 50.0);
+      summary.periodP99 = percentileOrZero(measurements.framePeriods, 99.0);
+      summary.extractP50 = medianOf(extract);
+      summary.renderP50 = medianOf(render);
+
+      return summary;
+    }
+
     void writeJson(std::FILE* file, const LaunchOptions& options, const ScenarioInfo& info, RunLength run, const oly::app::Engine& engine, Measurements& measurements, const std::string& measuresJson) {
       std::fprintf(file, "{\n  \"commit\": \"%s\", \"scenario\": \"%.*s\", \"size\": %u, \"seed\": %llu,\n", options.commit.c_str(), static_cast<int>(info.name.size()), info.name.data(), *options.size, static_cast<unsigned long long>(info.seed));
       std::fprintf(file, "  \"warmup\": %u, \"steps\": %u, \"stepsOverridden\": %s, \"timing\": %s,\n", run.warmup, run.steps, options.steps ? "true" : "false", options.timing ? "true" : "false");
       std::fprintf(file, "  \"step\": { \"p50\": %llu, \"p99\": %llu, \"max\": %llu },\n", static_cast<unsigned long long>(percentile(measurements.stepNanoseconds, 50.0)), static_cast<unsigned long long>(percentile(measurements.stepNanoseconds, 99.0)), static_cast<unsigned long long>(percentile(measurements.stepNanoseconds, 100.0)));
+      const FrameSummary frames = summarizeFrames(measurements);
+      std::fprintf(file, "  \"frames\": { \"count\": %zu, \"overlapping\": %zu, \"periodP50\": %llu, \"periodP99\": %llu, \"extractP50\": %llu, \"renderP50\": %llu },\n", frames.count, frames.overlapping, static_cast<unsigned long long>(frames.periodP50), static_cast<unsigned long long>(frames.periodP99), static_cast<unsigned long long>(frames.extractP50), static_cast<unsigned long long>(frames.renderP50));
       std::fprintf(file, "  \"systems\": [");
 
       const auto systems = engine.systemTimings();
@@ -196,10 +243,6 @@ namespace enxame {
       }
 
       return json + "\n  ]";
-    }
-
-    uint64_t percentileOrZero(std::vector<uint64_t> values, double rank) {
-      return values.empty() ? 0 : percentile(values, rank);
     }
 
     // chunkSource is "assets" or "naive": the loader the run measured.
@@ -421,6 +464,7 @@ namespace enxame {
       oly::app::EngineConfig config;
       config.threadCount = options.threads;
       config.archetypeIdleCollections = options.archetypeIdle.value_or(config.archetypeIdleCollections);
+      config.pipelined = options.pipelined;
 
       return config;
     }
@@ -573,6 +617,11 @@ namespace enxame {
     oly::app::Engine& engine = instance.engine;
     const bool streaming = *options.scenario == ScenarioId::S7;
     configureScenario(*options.scenario, *options.size, engine, assetDirectoryOf(options), options.naiveChunks ? ChunkSource::NaiveStore : ChunkSource::AssetServer);
+
+    if (options.renderWorkload) {
+      addRenderWorkload(engine, *options.size);
+    }
+
     uint32_t restoredFrame = 0;
 
     if (saved) {
@@ -606,15 +655,18 @@ namespace enxame {
     engine.frame(static_cast<double>(restoredFrame) / 60.0);
 
     const uint64_t settlingSteps = 2ull * engineConfigOf(options).archetypeIdleCollections;
+    // These read the World after every frame, so the pipelined run waits for the steps first. The others read it once, at the end.
+    const bool readsWorldEachFrame = streaming || hashTrace || *options.scenario == ScenarioId::S3 || *options.scenario == ScenarioId::S8 || *options.scenario == ScenarioId::S8w;
     uint32_t nextClick = 0;
+    std::optional<std::chrono::steady_clock::time_point> previousStart;
 
     for (uint32_t frame = restoredFrame + 1; frame <= run.warmup + run.steps; ++frame) {
       const bool clicking = *options.scenario == ScenarioId::S5 && nextClick < workloads::S5ClickCount && workloads::s5ClickAt(nextClick).step + 1 == frame;
 
       if (clicking) {
         const workloads::Click click = workloads::s5ClickAt(nextClick++);
-        engine.actions().pointerMove(click.screenX, click.screenY);
-        engine.actions().buttonDown(oly::input::MouseButton::Left);
+        engine.hostInput().pointerMove(click.screenX, click.screenY);
+        engine.hostInput().buttonDown(oly::input::MouseButton::Left);
       }
 
       const uint64_t allocationsBefore = allocationCount();
@@ -624,12 +676,24 @@ namespace enxame {
       const uint64_t allocated = allocationCount() - allocationsBefore;
 
       if (clicking) {
-        engine.actions().buttonUp(oly::input::MouseButton::Left);
+        engine.hostInput().buttonUp(oly::input::MouseButton::Left);
+      }
+
+      if (readsWorldEachFrame) {
+        engine.waitForSimulation();
       }
 
       if (frame > run.warmup) {
         measurements.stepNanoseconds.push_back(elapsed);
         measurements.allocationsPerStep.push_back(allocated);
+
+        if (options.timing) {
+          measurements.frameTimings.push_back(engine.frameTiming());
+
+          if (previousStart) {
+            measurements.framePeriods.push_back(static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(start - *previousStart).count()));
+          }
+        }
 
         if (streaming) {
           recordStreamingStep(world, engine, frame - 1, elapsed, measurements);
@@ -657,6 +721,8 @@ namespace enxame {
         std::fprintf(hashTrace.get(), "%u 0x%016llx\n", frame, static_cast<unsigned long long>(worldHash(world)));
       }
 
+      previousStart = start;
+
       if (options.saveAt && frame == *options.saveAt) {
         if (!writeFileBytes(options.save, engine.save())) {
           std::fprintf(stderr, "enxame: cannot write %s\n", options.save.c_str());
@@ -667,6 +733,8 @@ namespace enxame {
         break;
       }
     }
+
+    engine.waitForSimulation();
 
     if (streaming && !measurements.streamingStepNanoseconds.empty() && measurements.lapSamples.size() < workloads::S7StreamingLaps) {
       measurements.lapSamples.push_back({residentBytes(), liveChunks(world, engine)});

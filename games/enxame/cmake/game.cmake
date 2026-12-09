@@ -192,6 +192,11 @@ else()
   enxame_check_hash(S7_streaming_naive S7 0x9c12fb1aec1a9e28 --headless --scenario S7 --size 10000 --steps 1700 --threads 1 --naive-chunks --commit test)
   enxame_check_hash(S5 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --steps 10000 --threads 1 --commit test)
   enxame_check_hash(S5_threads8 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --steps 10000 --threads 8 --commit test)
+  # The pipeline never changes a replay: the same hash with the steps on the simulation thread, and with the CPU render workload.
+  enxame_check_hash(S5_pipelined S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --steps 10000 --threads 1 --pipelined --commit test)
+  enxame_check_hash(S5_pipelined_threads8 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --steps 10000 --threads 8 --pipelined --commit test)
+  enxame_check_hash(S1_pipelined S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 1 --render-workload --pipelined --commit test)
+  enxame_check_hash(S1_pipelined_threads8 S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 8 --render-workload --pipelined --commit test)
 
   # enxame_check_waves(<name> <arguments...>): the waves of S8 at the size and steps below are those the phase 2 code recorded.
   function(enxame_check_waves name)
@@ -223,9 +228,14 @@ else()
             -DTRACE=${CMAKE_CURRENT_BINARY_DIR}/trace_threads8.txt -DOUT=${CMAKE_CURRENT_BINARY_DIR}/trace_threads8.json -DSTEPS=300
             -DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/trace_threads1.txt
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hash_trace.cmake)
-  # The 1-thread run writes the reference the 8-thread run compares with, also when only the latter is selected.
+  add_test(NAME enxame.hash_trace_pipelined
+    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S5;--size;2000;--steps;300;--threads;8;--pipelined;--commit;test"
+            -DTRACE=${CMAKE_CURRENT_BINARY_DIR}/trace_pipelined.txt -DOUT=${CMAKE_CURRENT_BINARY_DIR}/trace_pipelined.json -DSTEPS=300
+            -DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/trace_threads1.txt
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hash_trace.cmake)
+  # The 1-thread run writes the reference the 8-thread and the pipelined runs compare with, also when only one of them is selected.
   set_tests_properties(enxame.hash_trace PROPERTIES FIXTURES_SETUP enxameTraceReference)
-  set_tests_properties(enxame.hash_trace_threads8 PROPERTIES FIXTURES_REQUIRED enxameTraceReference)
+  set_tests_properties(enxame.hash_trace_threads8 enxame.hash_trace_pipelined PROPERTIES FIXTURES_REQUIRED enxameTraceReference)
 
   add_test(NAME enxame.phase_order
     COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S5;--size;2000;--steps;3;--commit;test;--out;${CMAKE_CURRENT_BINARY_DIR}/phase_order.json"

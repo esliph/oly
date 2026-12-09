@@ -25,6 +25,8 @@ namespace enxame {
     std::string out;
     std::string writeAssets; // writes the asset files of S7 into this folder, then stops
     std::string assets; // where S7 and the playable game read them; <executable folder>/assets when empty
+    bool pipelined = false; // the Engine's EngineConfig::pipelined: the steps run on the simulation thread
+    bool renderWorkload = false; // adds the CPU render workload: the sprite snapshot and writeVertices in Render
     bool naiveChunks = false; // S7 reads its chunks with the naive store of its baseline, not the asset server
     std::optional<std::string> hashTrace; // where headless writes "<frame> <worldHash>" after every frame, warmup included (S4 refuses it)
     std::vector<char*> passThrough; // argv[0] and the arguments Enxame does not know, for runGame

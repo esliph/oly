@@ -620,8 +620,9 @@ namespace oly::app {
     return detail::nanosecondsSince(timingOrigin_, std::chrono::steady_clock::now());
   }
 
+  // A system of a step runs on the simulation thread or on a worker of the pool it fills: neither can wait for the steps it is inside.
   void Engine::joinSimulation() const noexcept {
-    if (simulation_.onThisThread()) {
+    if (simulation_.onThisThread() || pool_.currentThread() != 0) {
       return;
     }
 

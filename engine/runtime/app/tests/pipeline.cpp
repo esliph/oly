@@ -20,6 +20,7 @@ using oly::app::HandlerContext;
 using oly::app::Query;
 using oly::app::Render;
 using oly::app::Res;
+using oly::app::StateRequest;
 using oly::app::StepInfo;
 using oly::app::Update;
 using oly::app::UpdateBefore;
@@ -156,6 +157,18 @@ namespace {
     pings.emit(Ping{1});
   }
 
+  void requestStateFromSystem(StateRequest<machines::Game> request) {
+    request.request(oly::app::State{machines::game.id, 1});
+  }
+
+  void idleSystemA() {}
+
+  void idleSystemB() {}
+
+  void idleSystemC() {}
+
+  void idleSystemD() {}
+
   void callEngineFromHandler(HandlerContext& context) {
     Engine& engine = *static_cast<Engine*>(context.userData());
     ++engine.world().tryResource<Counts>()->handled;
@@ -265,6 +278,32 @@ TEST_CASE("engine calls from inside a step do not wait for themselves") {
   engine.waitForSimulation();
 
   CHECK(counts.handled > 0);
+}
+
+// A system may run on a pool worker, which is not the simulation thread: waiting for the simulation there waits for the job it runs in.
+TEST_CASE("engine calls from a system on a pool worker do not wait for the simulation") {
+  oly::ecs::World world;
+  EngineConfig config;
+  config.pipelined = true;
+  config.threadCount = 4;
+  Engine engine(world, config);
+  engine.declareMachine(machines::game);
+  engine.addSystem<&idleSystemA>(Update{}, "idleA");
+  engine.addSystem<&idleSystemB>(Update{}, "idleB");
+  engine.addSystem<&idleSystemC>(Update{}, "idleC");
+  engine.addSystem<&idleSystemD>(Update{}, "idleD");
+  engine.addSystem<&requestStateFromSystem>(Update{}, "requestState");
+
+  double now = 0.0;
+
+  for (int frameIndex = 0; frameIndex < 200; ++frameIndex) {
+    now += 1.0 / 60;
+    engine.frame(now);
+  }
+
+  engine.waitForSimulation();
+
+  CHECK(engine.time() > 0.0);
 }
 
 TEST_CASE("setHidden while steps run waits, then releases the buttons") {

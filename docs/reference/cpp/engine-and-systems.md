@@ -117,7 +117,7 @@ Runs one frame: the steps the elapsed time holds, then the extraction phases and
 void waitForSimulation() const noexcept;
 ```
 
-Returns when no fixed step is running. It returns at once on the simulation thread, when none was launched and with the pipelined mode off, and it never throws: an exception that the steps threw waits for the next `frame`. These calls wait first: `world`, `assets`, `service`, `save`, `setHidden`, `actions`, `schedule`, `pause`, `resume`, `paused`, `time`, `requestState`, `state`, `emit` and `setTimingEnabled`. `hostInput` never waits.
+Returns when no fixed step is running. It returns at once on the simulation thread and on a worker of the pool that runs its systems, when none was launched and with the pipelined mode off, and it never throws: an exception that the steps threw waits for the next `frame`. These calls wait first: `world`, `assets`, `service`, `save`, `setHidden`, `actions`, `schedule`, `pause`, `resume`, `paused`, `time`, `requestState`, `state`, `emit` and `setTimingEnabled`. `hostInput` never waits.
 
 ### `Engine::setHidden`
 
