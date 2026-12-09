@@ -26,7 +26,7 @@ frame(now):
     drop what is left beyond a step
   interpolation = accumulator / step
   runExtraction()              the Extraction phases, in order, each with its flush; then front_ = 1 − front_
-  the Frame phases (the render phases), in order, each with its flush
+  the Frame phases (the render phases), in order, no flush
 
 runFixedStep():
   pausedThisStep_ = the pause request at the start of the step
@@ -39,6 +39,7 @@ runFixedStep():
   world.collectArchetypes(K)   always, paused or not; K = archetypeIdleCollections
 ```
 
+- With `EngineConfig::pipelined`, `frame` runs `joinSimulation()` first (the steps of the previous frame; an exception they threw is rethrown here), then the queued host input, the extraction and the swap, `planSteps(now)` (the same accumulator arithmetic as `advanceClock`, without running the steps), and launches `runLaunchedSteps()` on the `SimulationThread` before the render phases. The frame thread owns `accumulator_`, `lastTime_`, the snapshots and the render copies; the simulation thread owns the `World` and everything a step touches. `Engine` calls that reach those first call `waitForSimulation()`, and `onThisThread()` keeps a call from inside a step from waiting for itself. The timings are copied at the two hand-over points.
 - A snapshot is two instances behind one index, `front_`. An extraction system fills the instance `1 − front_`, and the swap after the extraction phases makes it the front. An extraction system keeps one last-run tick per instance (`lastRunTickByBuffer`), because the instance it fills was last filled two extractions ago.
 - `time()` is `steps_ × fixedDeltaTime`: no accumulated floating-point sum. `StepTolerance` (1e-9 of a step) keeps the accumulator's rounding from losing or duplicating a step.
 - The rebuild phases run in the first `frame` call whether or not the `Engine` is hidden, after registration closes and before the root machines start. A new game and a restored one reach them the same way.

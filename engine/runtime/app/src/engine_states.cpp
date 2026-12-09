@@ -9,7 +9,7 @@
 namespace oly::app {
   void Engine::declareMachine(Machine machine) {
     [[maybe_unused]] const std::string_view name = machineName(machine);
-    OLY_ASSERT(!inFrame_, "declareMachine: machine \"%.*s\" declared during frame", static_cast<int>(name.size()), name.data());
+    OLY_ASSERT(!inFrame(), "declareMachine: machine \"%.*s\" declared during frame", static_cast<int>(name.size()), name.data());
     OLY_ASSERT(!registrationClosed_, "declareMachine: machine \"%.*s\" declared after the first frame", static_cast<int>(name.size()), name.data());
 
     const uint32_t count = machineStateCount(machine);
@@ -63,14 +63,14 @@ namespace oly::app {
   }
 
   void Engine::setSystemStates(SystemId system, std::initializer_list<State> states) {
-    OLY_ASSERT(!inFrame_, "setSystemStates: state restriction during frame");
+    OLY_ASSERT(!inFrame(), "setSystemStates: state restriction during frame");
     OLY_ASSERT(system < systems_.size(), "setSystemStates: system=%u out of range (%zu systems)", system, systems_.size());
 
     systemEntry(system).conditions = conditionsOf("setSystemStates", states);
   }
 
   void Engine::setSystemStateMask(SystemId system, Machine machine, StateMask mask) {
-    OLY_ASSERT(!inFrame_, "setSystemStates: state restriction during frame");
+    OLY_ASSERT(!inFrame(), "setSystemStates: state restriction during frame");
     OLY_ASSERT(system < systems_.size(), "setSystemStates: system=%u out of range (%zu systems)", system, systems_.size());
     checkStateMask("setSystemStates", machine, mask);
 
@@ -78,7 +78,7 @@ namespace oly::app {
   }
 
   void Engine::setHandlerStates(HandlerId handler, std::initializer_list<State> states) {
-    OLY_ASSERT(!inFrame_, "setHandlerStates: state restriction during frame");
+    OLY_ASSERT(!inFrame(), "setHandlerStates: state restriction during frame");
     OLY_ASSERT(handler < handlerLocations_.size(), "setHandlerStates: handler=%u out of range (%zu handlers)", handler, handlerLocations_.size());
 
     const auto [type, position] = handlerLocations_[handler];
@@ -86,7 +86,7 @@ namespace oly::app {
   }
 
   void Engine::setHandlerStateMask(HandlerId handler, Machine machine, StateMask mask) {
-    OLY_ASSERT(!inFrame_, "setHandlerStates: state restriction during frame");
+    OLY_ASSERT(!inFrame(), "setHandlerStates: state restriction during frame");
     OLY_ASSERT(handler < handlerLocations_.size(), "setHandlerStates: handler=%u out of range (%zu handlers)", handler, handlerLocations_.size());
     checkStateMask("setHandlerStates", machine, mask);
 
@@ -336,7 +336,7 @@ namespace oly::app {
   }
 
   StateHookId Engine::addStateHook(const char* operation, bool entering, State state, std::string_view name, StateHookFunction function, void* userData) {
-    OLY_ASSERT(!inFrame_, "%s: hook \"%.*s\" registered during frame", operation, static_cast<int>(name.size()), name.data());
+    OLY_ASSERT(!inFrame(), "%s: hook \"%.*s\" registered during frame", operation, static_cast<int>(name.size()), name.data());
     checkState(operation, state);
 
     const StateHookId id = stateHookCount_++;

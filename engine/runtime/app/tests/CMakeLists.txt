@@ -3,6 +3,7 @@ oly_add_test(MODULE app NAME task_queue SOURCES task_queue.cpp)
 # A web build has no threads: the simulation thread exists on native only.
 if(NOT EMSCRIPTEN)
   oly_add_test(MODULE app NAME simulation_thread SOURCES simulation_thread.cpp)
+  oly_add_test(MODULE app NAME pipeline SOURCES pipeline.cpp SUPPORT engine/runtime/ecs/tests/support)
 endif()
 oly_add_test(MODULE app NAME frame_resources SOURCES frame_resources.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME extraction SOURCES extraction.cpp SUPPORT engine/runtime/ecs/tests/support)

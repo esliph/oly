@@ -164,7 +164,7 @@ namespace oly::app {
 
   std::vector<std::byte> Engine::save() const {
     waitForSimulation();
-    OLY_ASSERT(!inFrame_, "save: called inside a frame");
+    OLY_ASSERT(!inFrame(), "save: called inside a frame");
     OLY_ASSERT(reflectionDeclared_, "save: no reflection table declared; setUpGame declares it, or call declareReflection");
     OLY_ASSERT(queues_.pendingNames().empty(), "save: events pending: %s", queues_.pendingNames().c_str());
     OLY_ASSERT(scheduler_.pendingCount() == 0, "save: %u scheduled tasks pending; tasks are not saved", scheduler_.pendingCount());

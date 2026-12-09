@@ -294,3 +294,30 @@ TEST_CASE("timing off: there are no block records") {
 }
 
 #endif
+
+namespace {
+  void idleStep(const oly::app::StepInfo&) {}
+}
+
+TEST_CASE("frameTiming holds the bounds of the last frame, and zeros while timing is off") {
+  Fixture fixture;
+  fixture.engine.addSystem<&idleStep>(Update{}, "idle");
+  fixture.engine.setTimingEnabled(true);
+
+  fixture.step();
+  fixture.step();
+
+  const oly::app::FrameTiming timing = fixture.engine.frameTiming();
+
+  CHECK(timing.steps == 1);
+  CHECK(timing.stepsEndNanoseconds >= timing.stepsStartNanoseconds);
+  CHECK(timing.extractStartNanoseconds >= timing.stepsEndNanoseconds);
+  CHECK(timing.extractEndNanoseconds >= timing.extractStartNanoseconds);
+  CHECK(timing.renderStartNanoseconds >= timing.extractEndNanoseconds);
+  CHECK(timing.renderEndNanoseconds >= timing.renderStartNanoseconds);
+
+  fixture.engine.setTimingEnabled(false);
+
+  CHECK(fixture.engine.frameTiming().steps == 0);
+  CHECK(fixture.engine.frameTiming().renderEndNanoseconds == 0);
+}

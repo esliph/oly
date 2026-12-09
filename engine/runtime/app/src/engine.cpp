@@ -55,6 +55,7 @@ namespace oly::app {
     OLY_ASSERT(config.fixedHz > 0.0, "Engine: fixedHz=%f must be positive", config.fixedHz);
     OLY_ASSERT(config.maxStepsPerFrame > 0, "Engine: maxStepsPerFrame must be positive");
     OLY_ASSERT(config.maxEventRounds > 0, "Engine: maxEventRounds must be positive");
+    OLY_ASSERT(!config.pipelined || OLY_HAS_THREADS == 1, "Engine: pipelined needs threads, which this build lacks");
 
     declarePhase(scheduleKey<UpdateBefore>(), ScheduleKind::FixedStep);
     declarePhase(scheduleKey<Update>(), ScheduleKind::FixedStep);
@@ -75,6 +76,9 @@ namespace oly::app {
   }
 
   Engine::~Engine() {
+    waitForSimulation();
+    simulationError_ = nullptr;
+
     // A task's discard may reach a plugin or the asset server through its payload, so it runs while both are still alive.
     scheduler_.queue_.discardAll();
 
@@ -105,7 +109,7 @@ namespace oly::app {
   }
 
   void Engine::declareReflection(std::span<const core::TypeDescriptor> table) {
-    OLY_ASSERT(!inFrame_ && !started_, "declareReflection: declared after the first frame call");
+    OLY_ASSERT(!inFrame() && !started_, "declareReflection: declared after the first frame call");
     OLY_ASSERT(!reflectionDeclared_, "declareReflection: the reflection table is already declared");
 
     reflection_ = table;
@@ -186,7 +190,7 @@ namespace oly::app {
   }
 
   SystemId Engine::addSystemEntry(ScheduleKey phaseKey, std::string_view name, SystemEntry entry) {
-    OLY_ASSERT(!inFrame_, "addSystem: system \"%.*s\" registered during frame", static_cast<int>(name.size()), name.data());
+    OLY_ASSERT(!inFrame(), "addSystem: system \"%.*s\" registered during frame", static_cast<int>(name.size()), name.data());
     requireOpenRegistration("addSystem", name);
 
     for ([[maybe_unused]] const SystemEntry& registered : systems_) {
@@ -383,7 +387,7 @@ namespace oly::app {
   }
 
   EventTypeId Engine::declareEventType(EventKey key, std::string_view name, uint32_t size) {
-    OLY_ASSERT(!inFrame_, "declareEvent: event \"%.*s\" declared during frame", static_cast<int>(name.size()), name.data());
+    OLY_ASSERT(!inFrame(), "declareEvent: event \"%.*s\" declared during frame", static_cast<int>(name.size()), name.data());
     OLY_ASSERT(queues_.typeOf(key) == InvalidEventType, "declareEvent: event \"%.*s\" already declared", static_cast<int>(name.size()), name.data());
 
     const EventTypeId type = queues_.declare(key, name, size);
@@ -393,7 +397,7 @@ namespace oly::app {
   }
 
   HandlerId Engine::onById(EventTypeId type, std::string_view name, HandlerFunction function, void* userData) {
-    OLY_ASSERT(!inFrame_, "on: handler \"%.*s\" registered during frame", static_cast<int>(name.size()), name.data());
+    OLY_ASSERT(!inFrame(), "on: handler \"%.*s\" registered during frame", static_cast<int>(name.size()), name.data());
     OLY_ASSERT(type < queues_.typeCount(), "on: handler \"%.*s\" for event type %u not declared", static_cast<int>(name.size()), name.data(), type);
 
     const HandlerId id = static_cast<HandlerId>(handlerLocations_.size());
@@ -452,12 +456,23 @@ namespace oly::app {
     queues_.clear();
     std::fill(requestedStates_.begin(), requestedStates_.end(), NoStateIndex);
     scheduler_.queue_.recoverFromInterruptedRun();
+    launchedSteps_ = 0;
     inFrame_ = false;
     actions_.setDeclarationsLocked(false);
     restartClock();
   }
 
   void Engine::frame(double nowSeconds) {
+    if (config_.pipelined) {
+      // The steps frame k - 1 launched. An exception they threw reaches this frame, and the next one recovers.
+      joinSimulation();
+
+      if (simulationError_) {
+        inFrame_ = true;
+        std::rethrow_exception(std::exchange(simulationError_, nullptr));
+      }
+    }
+
     if (inFrame_) {
       recoverFromInterruptedFrame();
     }
@@ -469,6 +484,7 @@ namespace oly::app {
 
       runRebuild();
       startRootMachines();
+      publishTimings(rebuildPhases_);
     }
 
     hostInput_.applyTo(actions_);
@@ -482,25 +498,186 @@ namespace oly::app {
     inFrame_ = true;
     actions_.setDeclarationsLocked(true);
 
-    if (hasLastTime_) {
-      advanceClock(nowSeconds);
+    FrameTiming timing{};
+
+    if (config_.pipelined) {
+      runPipelinedFrame(nowSeconds, timing);
     } else {
-      lastTime_ = nowSeconds;
-      hasLastTime_ = true;
+      runSequentialFrame(nowSeconds, timing);
     }
 
-    interpolation_ = accumulator_ / fixedDeltaTime_;
-    runExtraction();
-
-    for (const uint32_t phase : framePhases_) {
-      runPhase(phase);
+    if (timingEnabled_) {
+      frameTiming_ = timing;
     }
 
     inFrame_ = false;
     actions_.setDeclarationsLocked(false);
   }
 
-  void Engine::advanceClock(double nowSeconds) {
+  void Engine::runSequentialFrame(double nowSeconds, FrameTiming& timing) {
+    if (hasLastTime_) {
+      const uint32_t steps = planSteps(nowSeconds);
+
+      if (timingEnabled_ && steps > 0) {
+        timing.steps = steps;
+        timing.stepsStartNanoseconds = clockNanoseconds();
+      }
+
+      for (uint32_t step = 0; step < steps; ++step) {
+        runFixedStep();
+      }
+
+      if (timingEnabled_ && steps > 0) {
+        timing.stepsEndNanoseconds = clockNanoseconds();
+      }
+    } else {
+      lastTime_ = nowSeconds;
+      hasLastTime_ = true;
+    }
+
+    interpolation_ = accumulator_ / fixedDeltaTime_;
+    runExtractionAndRender(timing);
+  }
+
+  // The steps frame k - 1 launched were joined; this frame extracts what they produced, launches the steps of its own time, and
+  // renders while they run.
+  void Engine::runPipelinedFrame(double nowSeconds, FrameTiming& timing) {
+    if (timingEnabled_ && launchedSteps_ > 0) {
+      timing.steps = launchedSteps_;
+      timing.stepsStartNanoseconds = stepsStartNanoseconds_;
+      timing.stepsEndNanoseconds = stepsEndNanoseconds_;
+    }
+
+    publishTimings(fixedStepPhases_);
+
+    uint32_t launched = 0;
+
+    if (timingEnabled_) {
+      timing.extractStartNanoseconds = clockNanoseconds();
+    }
+
+    runExtraction();
+
+    if (timingEnabled_) {
+      timing.extractEndNanoseconds = clockNanoseconds();
+    }
+
+    if (hasLastTime_) {
+      launched = planSteps(nowSeconds);
+    } else {
+      lastTime_ = nowSeconds;
+      hasLastTime_ = true;
+    }
+
+    // The render of this frame already took the interpolation of the previous launch; this one is for the next frame.
+    interpolation_ = accumulator_ / fixedDeltaTime_;
+    renderStep_.launchedSteps = launched;
+    launchedSteps_ = launched;
+
+    if (launched > 0) {
+      stepsRunning_ = true;
+      simulation_.launch(&runLaunchedStepsOf, this);
+    }
+
+    if (timingEnabled_) {
+      timing.renderStartNanoseconds = clockNanoseconds();
+    }
+
+    for (const uint32_t phase : framePhases_) {
+      runPhase(phase);
+    }
+
+    if (timingEnabled_) {
+      timing.renderEndNanoseconds = clockNanoseconds();
+    }
+
+    publishTimings(extractionPhases_);
+    publishTimings(framePhases_);
+  }
+
+  void Engine::runExtractionAndRender(FrameTiming& timing) {
+    if (timingEnabled_) {
+      timing.extractStartNanoseconds = clockNanoseconds();
+    }
+
+    runExtraction();
+
+    if (timingEnabled_) {
+      timing.extractEndNanoseconds = clockNanoseconds();
+      timing.renderStartNanoseconds = timing.extractEndNanoseconds;
+    }
+
+    for (const uint32_t phase : framePhases_) {
+      runPhase(phase);
+    }
+
+    if (timingEnabled_) {
+      timing.renderEndNanoseconds = clockNanoseconds();
+    }
+  }
+
+  uint64_t Engine::clockNanoseconds() const {
+    return detail::nanosecondsSince(timingOrigin_, std::chrono::steady_clock::now());
+  }
+
+  void Engine::joinSimulation() const noexcept {
+    if (simulation_.onThisThread()) {
+      return;
+    }
+
+    if (std::exception_ptr error = simulation_.wait()) {
+      if (!simulationError_) {
+        simulationError_ = error;
+      }
+    }
+  }
+
+  void Engine::runLaunchedSteps() {
+    struct Finish {
+      std::atomic<bool>& running;
+
+      ~Finish() {
+        running = false;
+      }
+    } finish{stepsRunning_};
+
+    if (timingEnabled_) {
+      stepsStartNanoseconds_ = clockNanoseconds();
+    }
+
+    for (uint32_t step = 0; step < launchedSteps_; ++step) {
+      runFixedStep();
+    }
+
+    if (timingEnabled_) {
+      stepsEndNanoseconds_ = clockNanoseconds();
+    }
+  }
+
+  void Engine::runLaunchedStepsOf(void* engine) {
+    static_cast<Engine*>(engine)->runLaunchedSteps();
+  }
+
+  // With the pipeline on, a caller reads the timings while the simulation thread rewrites the live slots of the fixed step, so the
+  // accessors return copies: the slots of the phases a thread finished are copied when it hands over.
+  void Engine::publishTimings(const std::vector<uint32_t>& phases) {
+    if (!config_.pipelined || !timingEnabled_) {
+      return;
+    }
+
+    for (const uint32_t phase : phases) {
+      const uint32_t first = firstTimingSlot_[phase];
+
+      for (uint32_t slot = 0; slot < dispatch_[phase].size(); ++slot) {
+        publishedSystemTimings_[first + slot] = systemTimings_[first + slot];
+        publishedBlockTimings_[dispatch_[phase][slot]] = systemBlockTimings_[dispatch_[phase][slot]];
+      }
+
+      publishedFlushTimings_[flushSlot_[phase]] = flushTimings_[flushSlot_[phase]];
+    }
+  }
+
+  uint32_t Engine::planSteps(double nowSeconds) {
     OLY_ASSERT(nowSeconds >= lastTime_, "frame: time %f less than the previous %f", nowSeconds, lastTime_);
 
     accumulator_ += nowSeconds - lastTime_;
@@ -510,7 +687,6 @@ namespace oly::app {
     uint32_t stepsRun = 0;
 
     while (accumulator_ >= threshold && stepsRun < config_.maxStepsPerFrame) {
-      runFixedStep();
       accumulator_ -= fixedDeltaTime_;
 
       if (accumulator_ < 0.0) {
@@ -528,6 +704,8 @@ namespace oly::app {
         accumulator_ = 0.0;
       }
     }
+
+    return stepsRun;
   }
 
   void Engine::runExtraction() {
@@ -825,7 +1003,7 @@ namespace oly::app {
 
   void Engine::setTimingEnabled(bool enabled) {
     waitForSimulation();
-    OLY_ASSERT(!inFrame_, "setTimingEnabled: called during frame");
+    OLY_ASSERT(!inFrame(), "setTimingEnabled: called during frame");
 
     timingEnabled_ = enabled;
 
@@ -836,11 +1014,17 @@ namespace oly::app {
       systemTimings_.clear();
       flushTimings_.clear();
       systemBlockTimings_.clear();
+      publishedSystemTimings_.clear();
+      publishedFlushTimings_.clear();
+      publishedBlockTimings_.clear();
+      frameTiming_ = FrameTiming{};
     }
   }
 
   std::span<const BlockTiming> Engine::blockTimings(SystemId system) const {
-    return system < systemBlockTimings_.size() ? std::span<const BlockTiming>(systemBlockTimings_[system]) : std::span<const BlockTiming>();
+    const std::vector<std::vector<BlockTiming>>& source = config_.pipelined ? publishedBlockTimings_ : systemBlockTimings_;
+
+    return system < source.size() ? std::span<const BlockTiming>(source[system]) : std::span<const BlockTiming>();
   }
 
   void Engine::rebuildTimingSlots() {
@@ -851,6 +1035,10 @@ namespace oly::app {
     systemBlockTimings_.assign(systems_.size(), std::vector<BlockTiming>());
 
     if (!registrationClosed_) {
+      publishedSystemTimings_.clear();
+      publishedFlushTimings_.clear();
+      publishedBlockTimings_ = systemBlockTimings_;
+
       return;
     }
 
@@ -866,5 +1054,9 @@ namespace oly::app {
         flushTimings_.push_back(FlushTiming{phase, phases_[phase].name, 0});
       }
     }
+
+    publishedSystemTimings_ = systemTimings_;
+    publishedFlushTimings_ = flushTimings_;
+    publishedBlockTimings_ = systemBlockTimings_;
   }
 }

@@ -354,7 +354,7 @@ namespace oly::app {
   }
 
   LoadReport Engine::restore(std::span<const std::byte> bytes) {
-    OLY_ASSERT(!inFrame_ && !started_, "restore: called after the first frame call");
+    OLY_ASSERT(!inFrame() && !started_, "restore: called after the first frame call");
     OLY_ASSERT(!restored_, "restore: the Engine was already restored");
     OLY_ASSERT(reflectionDeclared_, "restore: no reflection table declared; setUpGame declares it, or call declareReflection");
     OLY_ASSERT(world_.slotCount() == 0, "restore: the World already held an entity");

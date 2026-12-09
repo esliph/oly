@@ -19,6 +19,7 @@ struct EngineConfig {
   bool deterministicAssets = false;
   uint32_t assetPollMilliseconds = 250;
   std::string assetRoot = "assets";
+  bool pipelined = false;
 };
 
 explicit Engine(ecs::World& world, EngineConfig config = {});
@@ -100,13 +101,23 @@ void frame(double nowSeconds);
 
 Runs one frame: the steps the elapsed time holds, then the extraction phases and the render phases ([The order of a frame](../contract/loop.md#the-order-of-a-frame)). The first call closes registration and reports every problem at once, as one `OLY_ASSERT` with one line per problem, each starting with `frame: ` ([Errors](../errors.md)). A time below the previous one stops with `OLY_ASSERT` (`frame: time <now> less than the previous <previous>`). A host calls it; to call it yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md).
 
+### The pipelined mode
+
+`EngineConfig::pipelined` (off by default) runs the fixed steps of a frame on one simulation thread, which the `Engine` starts on the first launch and joins in its destructor, while the render phases of the same frame run on the calling thread. A frame then runs, in this order: it joins the steps of the previous frame, replays the host input, runs the extraction phases and the swap, launches the steps its time holds, and runs the render phases while they run ([The order of a frame](../contract/loop.md#the-order-of-a-frame)). The screen shows the state after the steps launched one frame earlier. Replays are equal in both modes: the same input gives the same `World` ([Pipeline](../contract/loop.md#the-pipelined-mode)).
+
+- **The `World` between two frames.** After `frame` returns, the simulation thread owns the `World`. A caller reads or writes it, a resource or a component, only after `waitForSimulation()`; `world()` makes the wait itself, and so do the other calls of [`Engine::waitForSimulation`](#enginewaitforsimulation). Without the wait it is a data race, and the `Engine` does not check it.
+- **An exception in the steps.** The next `frame` rethrows it before it runs anything, once. The `frame` after that recovers as after any exception ([When a system throws](#when-a-system-throws)). `waitForSimulation` never throws: it keeps the exception for that `frame`.
+- **Timings.** `systemTimings`, `flushTimings` and `blockTimings` return a copy that the `Engine` publishes: the slots of the fixed step and the rebuild when `frame` joins the steps, the others when its render phases end. After frame k + 1 returns, the fixed-step entries hold the last step that frame k launched. `Engine::frameTiming()` returns the bounds of the last frame (`FrameTiming`: the steps joined at its start, the extraction and the render), and zeros while timing is off. `SystemTiming::thread` 0 is the thread that called into the pool: the simulation thread.
+- **Builds without threads.** `pipelined` on a build without threads, such as `web`, stops the `Engine` constructor with `OLY_ASSERT`.
+- **Calls from inside a step** (a system, a handler, a task or a hook) never wait for themselves.
+
 ### `Engine::waitForSimulation`
 
 ```cpp
 void waitForSimulation() const noexcept;
 ```
 
-Returns when no fixed step is running. It returns at once on the simulation thread and when none was launched, and it never throws: an exception that the steps threw waits for the next `frame`. These calls wait first: `world`, `assets`, `service`, `save`, `setHidden`, `actions`, `schedule`, `pause`, `resume`, `paused`, `time`, `requestState`, `state`, `emit` and `setTimingEnabled`. `hostInput` never waits. Until the pipelined mode, no step runs after `frame` returns, so every wait returns at once.
+Returns when no fixed step is running. It returns at once on the simulation thread, when none was launched and with the pipelined mode off, and it never throws: an exception that the steps threw waits for the next `frame`. These calls wait first: `world`, `assets`, `service`, `save`, `setHidden`, `actions`, `schedule`, `pause`, `resume`, `paused`, `time`, `requestState`, `state`, `emit` and `setTimingEnabled`. `hostInput` never waits.
 
 ### `Engine::setHidden`
 
@@ -122,7 +133,7 @@ While hidden, `frame` runs nothing. Hiding releases every held button; showing m
 bool inFrame() const noexcept;
 ```
 
-`true` while `frame` runs.
+`true` while `frame` runs, and while the simulation thread runs steps.
 
 ## Register systems
 

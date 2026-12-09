@@ -1,9 +1,11 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <initializer_list>
 #include <memory>
 #include <span>
@@ -16,6 +18,7 @@
 #include "oly/app/controls.hpp"
 #include "oly/app/detail/event_queues.hpp"
 #include "oly/app/detail/schedule_graph.hpp"
+#include "oly/app/detail/simulation_thread.hpp"
 #include "oly/app/detail/snapshot_store.hpp"
 #include "oly/app/event.hpp"
 #include "oly/app/handler.hpp"
@@ -64,6 +67,10 @@ namespace oly::app {
     uint32_t assetPollMilliseconds = 250;
     // The folder the "file" asset source reads under, on native builds.
     std::string assetRoot = "assets";
+    // Runs the fixed steps of a frame on a simulation thread while that frame's render phases run: one frame of latency, and a
+    // caller reads its World between two frames only after Engine::waitForSimulation. Needs threads (OLY_ASSERT on a build
+    // without them).
+    bool pipelined = false;
   };
 
   class Engine {
@@ -216,9 +223,23 @@ namespace oly::app {
     std::vector<std::vector<BlockTiming>> systemBlockTimings_; // [SystemId], while timing is on
 
     bool pausedThisStep_ = false;
-    bool inFrame_ = false;
+    // Set while the frame thread runs a frame, or after an exception interrupted one. Read by the asserts of both threads.
+    std::atomic<bool> inFrame_{false};
+    // Set from the launch of the steps until the simulation thread finishes them.
+    std::atomic<bool> stepsRunning_{false};
+    uint32_t launchedSteps_ = 0;
+    uint64_t stepsStartNanoseconds_ = 0; // written by the simulation thread, read after the join
+    uint64_t stepsEndNanoseconds_ = 0;
+    FrameTiming frameTiming_{};
+    // What the accessors return with the pipeline on: the simulation thread writes the live vectors above while a caller reads.
+    std::vector<SystemTiming> publishedSystemTimings_;
+    std::vector<FlushTiming> publishedFlushTimings_;
+    std::vector<std::vector<BlockTiming>> publishedBlockTimings_;
     bool started_ = false; // set by the first frame call
     bool hidden_ = false;
+    mutable std::exception_ptr simulationError_; // an exception the steps threw, kept for the next frame
+    // Declared last: destroyed first, after ~Engine joined it.
+    mutable detail::SimulationThread simulation_;
 
    public:
     // fixedHz, maxStepsPerFrame and maxEventRounds must be positive (OLY_ASSERT). Two Engines over the same World
@@ -238,7 +259,11 @@ namespace oly::app {
 
     // Returns when no fixed step is running; at once on the simulation thread and when none was launched. It never throws: an
     // exception the steps threw stays for the next frame.
-    void waitForSimulation() const noexcept {}
+    void waitForSimulation() const noexcept {
+      if (config_.pipelined) {
+        joinSimulation();
+      }
+    }
 
     // Reachable from a system as Res<assets::AssetServer> (load, acquire, release) or Res<const assets::AssetServer>. Outside
     // systems, only on the thread that calls frame and never while a phase runs: load, acquire and release are not
@@ -263,7 +288,7 @@ namespace oly::app {
       static_assert(!std::is_const_v<T> && !std::is_reference_v<T>, "insertFrameResource: the type must not be const or a reference");
       const ecs::ResourceId id = ecs::resourceId<T>();
       [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<T>();
-      OLY_ASSERT(!inFrame_, "insertFrameResource: frame resource \"%.*s\" inserted during frame", static_cast<int>(typeName.size()), typeName.data());
+      OLY_ASSERT(!inFrame(), "insertFrameResource: frame resource \"%.*s\" inserted during frame", static_cast<int>(typeName.size()), typeName.data());
       OLY_ASSERT(frameResources_.find(id) == nullptr, "insertFrameResource: frame resource \"%.*s\" already inserted", static_cast<int>(typeName.size()), typeName.data());
 
       std::unique_ptr<T> object = std::make_unique<T>(std::move(value));
@@ -332,7 +357,7 @@ namespace oly::app {
       static_assert(std::is_base_of_v<Plugin, P>, "installPlugin: the plugin must derive from oly::app::Plugin");
       static_assert(std::is_default_constructible_v<P>, "installPlugin: the plugin must be default constructible");
       [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<P>();
-      OLY_ASSERT(!inFrame_ && !started_, "installPlugin: plugin \"%.*s\" installed after the first frame call", static_cast<int>(typeName.size()), typeName.data());
+      OLY_ASSERT(!inFrame() && !started_, "installPlugin: plugin \"%.*s\" installed after the first frame call", static_cast<int>(typeName.size()), typeName.data());
       OLY_ASSERT(findPlugin(pluginKey<P>()) == nullptr, "installPlugin: plugin \"%.*s\" already installed", static_cast<int>(typeName.size()), typeName.data());
 
       return static_cast<P&>(addPlugin(pluginKey<P>(), std::make_unique<P>()));
@@ -566,7 +591,7 @@ namespace oly::app {
       return interpolation_;
     }
     bool inFrame() const noexcept {
-      return inFrame_;
+      return inFrame_ || stepsRunning_;
     }
 
     // Off by default. Cannot be called during frame (OLY_ASSERT). On, each fixed step and each Render records the time of
@@ -582,12 +607,16 @@ namespace oly::app {
     // Empty while timing is off and until registration closes. The span, and the names in it, stay valid until the next
     // setTimingEnabled.
     std::span<const SystemTiming> systemTimings() const noexcept {
-      return systemTimings_;
+      return config_.pipelined ? std::span<const SystemTiming>(publishedSystemTimings_) : std::span<const SystemTiming>(systemTimings_);
     }
     // One entry per phase, in the same order, while timing is on and registration is closed; empty otherwise. Same validity as
     // systemTimings.
     std::span<const FlushTiming> flushTimings() const noexcept {
-      return flushTimings_;
+      return config_.pipelined ? std::span<const FlushTiming>(publishedFlushTimings_) : std::span<const FlushTiming>(flushTimings_);
+    }
+    // The bounds of the last frame; zeros while timing is off.
+    const FrameTiming& frameTiming() const noexcept {
+      return frameTiming_;
     }
     // The records of the system's last run, one per thread that took blocks of its parallel queries; empty while timing is off, for
     // a system with no parallel query, and for one that did not run. Same validity as systemTimings.
@@ -603,7 +632,15 @@ namespace oly::app {
     void runFixedStep();
     void runPhase(uint32_t phase);
     void runRebuild();
-    void advanceClock(double nowSeconds);
+    uint32_t planSteps(double nowSeconds);
+    void runSequentialFrame(double nowSeconds, FrameTiming& timing);
+    void runPipelinedFrame(double nowSeconds, FrameTiming& timing);
+    void runExtractionAndRender(FrameTiming& timing);
+    void runLaunchedSteps();
+    static void runLaunchedStepsOf(void* engine);
+    void joinSimulation() const noexcept;
+    void publishTimings(const std::vector<uint32_t>& phases);
+    uint64_t clockNanoseconds() const;
     void runExtraction();
     void synchronizeRender();
     template <bool Timed>

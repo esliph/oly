@@ -101,6 +101,14 @@ A phase is a group of systems that runs together and ends with one flush of thei
 - `setHidden(true)` releases every held button ([Input](input.md#when-a-button-action-is-true)).
 - After `setHidden(false)`, the next `frame` only records the time: the time spent hidden is discarded and the game goes on from the step where it stopped.
 
+## The pipelined mode
+
+With `EngineConfig::pipelined` the order of a frame changes: frame k joins the steps that frame k − 1 launched, replays the host input, runs the extraction phases and the swap, launches the steps its time holds on the simulation thread, and runs the render phases while they run, on the extracted state. The screen shows the state after the steps of frame k − 1: one frame of latency, and a render phase sees `StepInfo::launchedSteps`, the number of steps launched. The first call still records the time and extracts the first `World`; it launches no step.
+
+- The steps, and the host input they read, are the same as with the mode off, so a replay gives the same `World` and the same hash in both modes.
+- An exception in the steps reaches the next `frame` call, which rethrows it before it runs anything; the call after that recovers ([A system that throws](#a-system-that-throws)).
+- After `frame` returns, the simulation thread owns the `World` until `Engine::waitForSimulation()` ([The pipelined mode](../cpp/engine-and-systems.md#the-pipelined-mode)).
+
 ## A system that throws
 
 - An exception from a system, a handler, a task, a state hook or an observer leaves `frame` and reaches its caller. Every change applied before it stays.

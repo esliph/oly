@@ -22,7 +22,7 @@ When registration closes, `buildSegments` cuts each phase's dispatch order into 
 
 A segment of several systems runs as one `PhaseJob`: a ready queue over the segment's slice of the constraint graph (`SchedulePlan::predecessorSlots`). A system is ready when every system with a constraint edge to it in the segment has finished; a free thread takes the ready system with the smallest dispatch index. The dispatch order is a topological order of the same graph, so on one thread that rule reproduces the dispatch order exactly. Two systems of a segment that the graph leaves unordered are, by the conflict check, systems that do not conflict.
 
-The frame schedule (`Render` and every other frame phase) never uses the pool: its systems call SDL, the GPU and Dear ImGui. A parallel query in a frame phase runs its blocks on the calling thread, in block order.
+The pool has one outside caller at a time: the frame thread, or the simulation thread when `EngineConfig::pipelined` is on, because only the fixed steps and the rebuild use it. The frame schedule (`Render` and every other frame phase) never uses the pool: its systems call SDL, the GPU and Dear ImGui. A parallel query in a frame phase runs its blocks on the calling thread, in block order.
 
 ## Parallel queries
 
