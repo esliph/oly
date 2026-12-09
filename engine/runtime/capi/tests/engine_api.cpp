@@ -76,8 +76,8 @@ namespace {
     double now = 0.0;
     bool primed = false;
 
-    explicit EngineFixture(uint32_t threadCount = 1, uint32_t archetypeIdleCollections = 60)
-      : engine(olyEngineCreate(60.0, 5, 16, threadCount, archetypeIdleCollections)) {
+    explicit EngineFixture(uint32_t threadCount = 1, uint32_t archetypeIdleCollections = 60, int32_t pipelined = 0)
+      : engine(olyEngineCreate(60.0, 5, 16, threadCount, archetypeIdleCollections, pipelined)) {
       g_order.clear();
       g_invocations.clear();
       g_kinds.clear();
@@ -281,6 +281,41 @@ TEST_CASE("a script system in Extract reads the World") {
   CHECK(g_observedAlive == 1);
   CHECK(fixture.invariantsHold());
 }
+
+#if !defined(__EMSCRIPTEN__)
+namespace {
+  uint32_t aliveFirstEntities(OlyWorld* world) {
+    uint32_t alive = 0;
+
+    for (uint32_t index = 0; index < 16; ++index) {
+      alive += static_cast<uint32_t>(olyEntityIsAlive(world, index, 0) == 1);
+    }
+
+    return alive;
+  }
+
+  uint32_t spawnedAfterFrames(int32_t pipelined) {
+    EngineFixture fixture(1, 60, pipelined);
+    olyEngineAddScriptSystem(fixture.engine, 1, "spawner");
+    g_action = spawnWithA;
+
+    for (int frameIndex = 0; frameIndex < 10; ++frameIndex) {
+      fixture.next();
+    }
+
+    olyEngineWaitForSimulation(fixture.engine);
+
+    return aliveFirstEntities(olyEngineWorld(fixture.engine));
+  }
+}
+
+TEST_CASE("a pipelined engine created through the C API runs and waits") {
+  const uint32_t sequential = spawnedAfterFrames(0);
+
+  CHECK(sequential > 0);
+  CHECK(spawnedAfterFrames(1) == sequential);
+}
+#endif
 
 TEST_CASE("two engines in the same process: each calls its own invoker with its own userData") {
   EngineFixture fixture;

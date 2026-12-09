@@ -151,6 +151,8 @@ namespace {
   }
 }
 
+// A web build has no threads, so it cannot run the pipelined mode.
+#if !defined(__EMSCRIPTEN__)
 TEST_CASE("the late camera equals the camera the next frame extracts, bit for bit") {
   const Recorded recorded = runWithInput(true);
 
@@ -163,6 +165,8 @@ TEST_CASE("the late camera equals the camera the next frame extracts, bit for bi
 
   CHECK(recorded.extracted.back().x > 0.0f);
 }
+
+#endif
 
 TEST_CASE("without the pipeline the late camera is the extracted one") {
   const Recorded recorded = runWithInput(false);

@@ -259,10 +259,18 @@ The contract of the loop, the pause and a hidden game is that of `oly::app::Engi
 
 ```c
 OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds, uint32_t threadCount,
-                            uint32_t archetypeIdleCollections);
+                            uint32_t archetypeIdleCollections, int32_t pipelined);
 ```
 
-Creates an engine with its own world, then calls the game's `oly::app::setUpGame`, which the build of the game generates ([CMake](cmake.md)): it declares the schema (events, actions and machines in schema order, and the reflection table) and installs the game's plugins. After it, the index of an event in the schema is its event type, the id of an action is what `olyResolveAction` returns, and every machine of the schema is declared. `fixedHz`, `maxStepsPerFrame` and `maxEventRounds` must be positive; otherwise it is a contract violation. `threadCount` is the number of threads that run the systems of a phase side by side, the calling thread included: 1 runs everything on the calling thread, and 0 is the number of cores the machine reports (1 when it reports none). A `web` build has no threads: it accepts only 0 and 1, 0 means 1 there, and any other value is a contract violation. The result of a frame never depends on `threadCount` ([Parallel systems](contract/parallel.md)). `archetypeIdleCollections` is the number of fixed steps an archetype stays empty before the world removes it; 0 never removes, and 60 is the default of `EngineConfig`. The caller owns the engine and ends it with `olyEngineDestroy`.
+Creates an engine with its own world, then calls the game's `oly::app::setUpGame`, which the build of the game generates ([CMake](cmake.md)): it declares the schema (events, actions and machines in schema order, and the reflection table) and installs the game's plugins. After it, the index of an event in the schema is its event type, the id of an action is what `olyResolveAction` returns, and every machine of the schema is declared. `fixedHz`, `maxStepsPerFrame` and `maxEventRounds` must be positive; otherwise it is a contract violation. `threadCount` is the number of threads that run the systems of a phase side by side, the calling thread included: 1 runs everything on the calling thread, and 0 is the number of cores the machine reports (1 when it reports none). A `web` build has no threads: it accepts only 0 and 1, 0 means 1 there, and any other value is a contract violation. The result of a frame never depends on `threadCount` ([Parallel systems](contract/parallel.md)). `archetypeIdleCollections` is the number of fixed steps an archetype stays empty before the world removes it; 0 never removes, and 60 is the default of `EngineConfig`. `pipelined` non-zero runs the fixed steps of a frame on a simulation thread while its render phases run ([The pipelined mode](cpp/engine-and-systems.md#the-pipelined-mode)); 0 is the sequential mode. A `web` build has no threads, so a non-zero value there is a contract violation. In the pipelined mode, a script system of `Render` is refused like any system that reaches the world, and the caller calls `olyEngineWaitForSimulation` before it reads or writes the world between two frames. The caller owns the engine and ends it with `olyEngineDestroy`.
+
+### `olyEngineWaitForSimulation`
+
+```c
+void olyEngineWaitForSimulation(OlyEngine* engine);
+```
+
+Returns when no fixed step runs. A pipelined engine owns its world on the simulation thread after `olyEngineFrame` returns: call this before any call that reads or writes the world, a resource, a component or a query, between two frames. It returns at once on an engine that is not pipelined, and it never throws: an exception that the steps threw reaches the next `olyEngineFrame` ([The pipelined mode](contract/loop.md#the-pipelined-mode)).
 
 ### `olyEngineDestroy`
 

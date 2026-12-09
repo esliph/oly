@@ -51,10 +51,12 @@ extern "C" {
 typedef void (*OlyScriptInvoker)(void* userData, OlyEngine* engine, uint32_t kind, uint32_t id, const void* events, uint32_t eventCount);
 
 // fixedHz, maxStepsPerFrame and maxEventRounds must be positive (OLY_ASSERT). archetypeIdleCollections is the number of fixed
-// steps an archetype stays empty before the world removes it (0 never removes). Declares the schema with
+// steps an archetype stays empty before the world removes it (0 never removes). pipelined non-zero runs the fixed steps on a
+// simulation thread while the render phases run (OLY_ASSERT on a build without threads); the world is then read or written
+// between two olyEngineFrame calls only after olyEngineWaitForSimulation. Declares the schema with
 // oly::app::declareSchema: the event's index in the schema is its event type, its action ids come from olyResolveAction and
 // its machines from olyResolveMachine.
-OLY_API OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds, uint32_t threadCount, uint32_t archetypeIdleCollections);
+OLY_API OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds, uint32_t threadCount, uint32_t archetypeIdleCollections, int32_t pipelined);
 OLY_API void olyEngineDestroy(OlyEngine* engine);
 // Owned by the engine: valid until olyEngineDestroy and never passed to olyWorldDestroy.
 OLY_API OlyWorld* olyEngineWorld(OlyEngine* engine);
@@ -66,6 +68,9 @@ OLY_API void olyEngineSetScriptInvoker(OlyEngine* engine, OlyScriptInvoker invok
 
 // Contract of the loop, pause and hidden tab: that of oly::app::Engine (oly/app/engine.hpp).
 OLY_API void olyEngineFrame(OlyEngine* engine, double nowSeconds);
+// Returns when no fixed step runs. Call it before any read or write of the world of a pipelined engine between two frames; it
+// returns at once on an engine that is not pipelined.
+OLY_API void olyEngineWaitForSimulation(OlyEngine* engine);
 OLY_API void olyEngineSetHidden(OlyEngine* engine, int32_t hidden);
 OLY_API void olyEnginePause(OlyEngine* engine);
 OLY_API void olyEngineResume(OlyEngine* engine);

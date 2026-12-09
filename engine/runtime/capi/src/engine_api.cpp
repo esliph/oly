@@ -161,8 +161,8 @@ namespace oly::capi {
 }
 
 extern "C" {
-OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds, uint32_t threadCount, uint32_t archetypeIdleCollections) {
-  OlyEngine* engine = new OlyEngine(oly::app::EngineConfig{fixedHz, maxStepsPerFrame, maxEventRounds, threadCount, archetypeIdleCollections});
+OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds, uint32_t threadCount, uint32_t archetypeIdleCollections, int32_t pipelined) {
+  OlyEngine* engine = new OlyEngine(oly::app::EngineConfig{.fixedHz = fixedHz, .maxStepsPerFrame = maxStepsPerFrame, .maxEventRounds = maxEventRounds, .threadCount = threadCount, .archetypeIdleCollections = archetypeIdleCollections, .pipelined = pipelined != 0});
   engine->world.world.insertResource(oly::capi::ScriptHost{engine});
 
   oly::app::setUpGame(engine->engine);
@@ -185,7 +185,13 @@ void olyEngineSetScriptInvoker(OlyEngine* engine, OlyScriptInvoker invoker, void
   engine->scriptUserData = userData;
 }
 
+void olyEngineWaitForSimulation(OlyEngine* engine) {
+  engine->engine.waitForSimulation();
+}
+
 void olyEngineFrame(OlyEngine* engine, double nowSeconds) {
+  // The steps of the previous frame may still hold these pointers.
+  engine->engine.waitForSimulation();
   // After an exception from script code the pointer was left pointing to a stack that no longer exists.
   engine->currentCommands = nullptr;
   engine->directContext = nullptr;

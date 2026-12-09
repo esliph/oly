@@ -84,81 +84,88 @@ namespace {
   }
 
   void systemSpawnOutsideSystem() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
     OlyEntity entity{};
 
     olySystemSpawn(engine, &entity);
   }
 
   void enginePhaseOutOfRange() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
 
     olyEngineAddScriptSystem(engine, 6, "x");
   }
 
+  void scriptSystemInRender() {
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
+
+    olyEngineAddScriptSystem(engine, 3, "draw");
+    olyEngineFrame(engine, 0.0);
+  }
+
   void loadReportListOutOfRange() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
 
     olyEngineLoadReportCount(engine, 5);
   }
 
   void engineEmitOutOfRange() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
     uint32_t value = 0;
 
     olyEngineEmit(engine, 5, &value);
   }
 
   void scheduleScriptTaskNegativeInterval() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
     OlyTaskHandle task{};
 
     olyEngineScheduleScriptTask(engine, 0.0, -1.0, 1, &task);
   }
 
   void bindButtonWrongKind() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
     olyEngineBindButton(engine, oly::input::axis2dAction("move").id, 0x0007002Cu);
   }
 
   void actionUndeclared() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
     olyEngineClearBindings(engine, 9);
   }
 
   void directSpawnOutsideContext() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
     OlyEntity entity{};
 
     olyDirectSpawn(engine, &entity);
   }
 
   void contextScopeOutsideContext() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
 
     olyContextScopeTo(engine, 0, 0, 1);
   }
 
   void stateHookInvalidWhen() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
 
     olyEngineAddScriptStateHook(engine, 2, capiGame().id, 0, "x");
   }
 
   void requestStateOutOfRangeC() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
 
     olyEngineRequestState(engine, capiGame().id, 9);
   }
 
   void setScriptInvokerNull() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
 
     olyEngineSetScriptInvoker(engine, nullptr, nullptr);
   }
 
   void scriptWithoutInvoker() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
     olyEngineAddScriptSystem(engine, 1, "x");
 
     olyEngineFrame(engine, 0.0);
@@ -166,7 +173,7 @@ namespace {
   }
 
   void orderSystemsCycle() {
-    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60);
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
     const uint32_t first = olyEngineAddScriptSystem(engine, 1, "first");
     const uint32_t second = olyEngineAddScriptSystem(engine, 1, "second");
 
@@ -191,6 +198,7 @@ int main(int argumentCount, char** arguments) {
     {"request_state_out_of_range_c", requestStateOutOfRangeC, {"requestState", "out of range"}},
     {"system_spawn_outside_system", systemSpawnOutsideSystem, {"olySystemSpawn", "outside a system"}},
     {"engine_phase_out_of_range", enginePhaseOutOfRange, {"phase"}},
+    {"script_system_in_render", scriptSystemInRender, {"Render", "reaches the World"}},
     {"load_report_list_out_of_range", loadReportListOutOfRange, {"olyEngineLoadReportCount", "list=5"}},
     {"bind_button_wrong_kind", bindButtonWrongKind, {"olyEngineBindButton", "kind"}},
     {"action_undeclared", actionUndeclared, {"olyEngineClearBindings", "is not declared in this Engine"}},
