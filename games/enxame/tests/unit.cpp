@@ -17,14 +17,17 @@
 #include "assets.hpp"
 #include "chunk_format.hpp"
 #include "chunk_streaming.hpp"
+#include "draw_snapshot.hpp"
 #include "flow_field.hpp"
 #include "hashing.hpp"
+#include "oly/app/engine.hpp"
 #include "oly/assets/file_source.hpp"
 #include "oly/assets/server.hpp"
 #include "oly/assets/store.hpp"
 #include "oly/ecs/world.hpp"
 #include "random.hpp"
 #include "s7_streaming.hpp"
+#include "schema.generated.hpp"
 #include "spatial_hash.hpp"
 #include "statistics.hpp"
 #include "streaming.hpp"
@@ -511,7 +514,42 @@ namespace {
   }
 }
 
+namespace {
+  struct DrawnSprites {
+    std::vector<enxame::Sprite> sprites;
+  };
+
+  void copyDrawnSprites(oly::app::Extracted<enxame::DrawSnapshot> snapshot, oly::app::FrameRes<DrawnSprites> drawn) {
+    drawn->sprites = snapshot->sprites;
+  }
+
+  void theDrawSnapshotHoldsOneSpritePerDrawnEntity() {
+    oly::ecs::World world;
+    world.insertResource(oly::camera2d::Camera{0.0f, 0.0f, 1.0f});
+    oly::app::Engine engine(world);
+    enxame::addDrawExtraction(engine);
+    DrawnSprites& drawn = engine.insertFrameResource(DrawnSprites{});
+    engine.addSystem<&copyDrawnSprites>(oly::app::Render{}, "copyDrawnSprites");
+
+    for (float index = 0.0f; index < 3.0f; ++index) {
+      world.spawn(game::Enemy{}, oly::essentials2d::WorldTransform{index, 2.0f, 0.0f, 1.0f, 1.0f});
+    }
+
+    for (float index = 0.0f; index < 2.0f; ++index) {
+      world.spawn(game::Turret{}, oly::essentials2d::WorldTransform{index, 5.0f, 0.0f, 1.0f, 1.0f});
+    }
+
+    engine.frame(0.0);
+    engine.frame(1.0 / 60);
+
+    check(drawn.sprites.size() == 5, "the draw snapshot holds one sprite per enemy and turret");
+    check(drawn.sprites[0].size == 4.0f && drawn.sprites[0].color.red == 220 && drawn.sprites[0].color.green == 60 && drawn.sprites[0].color.blue == 60, "the first sprite is an enemy, 4 wide and red");
+    check(drawn.sprites[3].size == 8.0f && drawn.sprites[3].x == 0.0f && drawn.sprites[3].y == 5.0f, "the turrets follow the enemies, 8 wide, at their transform");
+  }
+}
+
 int main() {
+  theDrawSnapshotHoldsOneSpritePerDrawnEntity();
   randomFollowsSplitMix64();
   blockRefusesOutsideBaseAndBlockedTiles();
   flowFieldOnAnOpenMapGoesDiagonally();

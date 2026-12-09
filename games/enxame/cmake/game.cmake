@@ -73,7 +73,7 @@ else()
   # libraries, and build after it.
   get_target_property(enxameIncludeDirectories enxame INCLUDE_DIRECTORIES)
   get_target_property(enxameLibraries enxame LINK_LIBRARIES)
-  add_executable(enxame_unit tests/unit.cpp native/assets.cpp native/asset_writer.cpp native/streaming.cpp)
+  add_executable(enxame_unit tests/unit.cpp native/assets.cpp native/asset_writer.cpp native/streaming.cpp native/draw_snapshot.cpp)
   target_include_directories(enxame_unit PRIVATE ${enxameIncludeDirectories})
   target_link_libraries(enxame_unit PRIVATE ${enxameLibraries})
   target_compile_definitions(enxame_unit PRIVATE ENXAME_HAS_ASSET_LOADERS=1)
