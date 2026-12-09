@@ -1,5 +1,6 @@
 oly_add_test(MODULE app NAME loop SOURCES loop.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME task_queue SOURCES task_queue.cpp)
+oly_add_test(MODULE app NAME simulation_thread SOURCES simulation_thread.cpp)
 oly_add_test(MODULE app NAME states SOURCES states.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME state_scope SOURCES state_scope.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME machines SOURCES machines.cpp SUPPORT engine/runtime/ecs/tests/support)
