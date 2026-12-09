@@ -44,14 +44,14 @@ test("paused: only whilePaused runs, time freezes, render continues", () => {
     const calls: string[] = [];
     engine.addSystem(Phase.Update, "u", () => calls.push("u"));
     engine.addSystem(Phase.Update, "p", () => calls.push("p")).whilePaused();
-    engine.addSystem(Phase.Render, "r", () => calls.push("r"));
+    engine.addSystem(Phase.Extract, "r", () => calls.push("r"));
     const step = stepper(engine);
 
     engine.pause();
     step();
     step();
 
-    assert.deepEqual(calls, ["p", "r", "p", "r"]);
+    assert.deepEqual(calls, ["r", "p", "r", "p", "r"]);
     assert.equal(engine.time, 0);
     assert.equal(engine.paused, true);
 
@@ -85,6 +85,14 @@ test("whilePaused system calls context.resume() and the next step runs gameplay"
   });
 });
 
+test("whilePaused() on an Extract system is ContractError", () => {
+  withEngine((engine) => {
+    const registration = engine.addSystem(Phase.Extract, "x", () => {});
+
+    assert.throws(() => registration.whilePaused(), ContractError);
+  });
+});
+
 test("whilePaused() on a Render system is ContractError", () => {
   withEngine((engine) => {
     const registration = engine.addSystem(Phase.Render, "r", () => {});
@@ -93,11 +101,11 @@ test("whilePaused() on a Render system is ContractError", () => {
   });
 });
 
-test("setHidden(true) ignores frames; after setHidden(false) the 1st frame only records the time", () => {
+test("setHidden(true) ignores frames; after setHidden(false) the 1st frame runs no step", () => {
   withEngine((engine) => {
     const calls: string[] = [];
     engine.addSystem(Phase.Update, "u", () => calls.push("u"));
-    engine.addSystem(Phase.Render, "r", () => calls.push("r"));
+    engine.addSystem(Phase.Extract, "r", () => calls.push("r"));
 
     engine.setHidden(true);
     engine.frame(1);
@@ -105,10 +113,10 @@ test("setHidden(true) ignores frames; after setHidden(false) the 1st frame only 
 
     engine.setHidden(false);
     engine.frame(2);
-    assert.deepEqual(calls, []);
+    assert.deepEqual(calls, ["r"]);
 
     engine.frame(2 + StepSeconds);
-    assert.deepEqual(calls, ["u", "r"]);
+    assert.deepEqual(calls, ["r", "u", "r"]);
   });
 });
 

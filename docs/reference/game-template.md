@@ -65,7 +65,7 @@ The overlay `web/` runs the game as WASM with a TypeScript client.
 | `web/web/tsconfig.json` | `web/tsconfig.json` | `web/schema/` and `web/src/` without `main.ts` and `game.ts`, with no DOM types |
 | `web/web/tsconfig.browser.json` | `web/tsconfig.browser.json` | `web/src/main.ts` and `web/src/game.ts`, with the DOM types |
 | `web/web/tests/tsconfig.json` | `web/tests/tsconfig.json` | the tests, with the Node.js types; emits to `web/dist/tests/` |
-| `web/web/src/gameplay.ts` | `web/src/gameplay.ts` | `startGameplay(engine, drawer)`: binds `move` to `KeyW`, `KeyS`, `KeyA` and `KeyD`, spawns the player at (320, 180), adds `movePlayer` with `addNativeSystem` and a `draw` system in `Render` |
+| `web/web/src/gameplay.ts` | `web/src/gameplay.ts` | `startGameplay(engine, drawer)`: binds `move` to `KeyW`, `KeyS`, `KeyA` and `KeyD`, spawns the player at (320, 180), adds `movePlayer` with `addNativeSystem` and a `draw` system in `Extract` |
 | `web/web/src/game.ts` | `web/src/game.ts` | `MyGame`, which derives `Game` with a 640 × 360 canvas `game`, the module `./<target>.mjs` and the namespaces `essentials2d` and `game`; its `onStart` passes `startGameplay` a `Drawer` over the canvas's 2D context |
 | `web/web/src/main.ts` | `web/src/main.ts` | `void runGame(new MyGame());` |
 | `web/web/index.html` | `web/index.html` | the page, with `<canvas id="game">` and `./main.js` |

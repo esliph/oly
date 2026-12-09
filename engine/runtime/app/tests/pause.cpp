@@ -9,6 +9,7 @@
 #include "oly/app/engine.hpp"
 
 using oly::app::Engine;
+using oly::app::Extract;
 using oly::app::PauseRequest;
 using oly::app::Render;
 using oly::app::Res;
@@ -45,7 +46,7 @@ TEST_CASE("paused: only whilePaused runs, the clock freezes, render continues") 
   Fixture fixture;
   fixture.engine.addSystem<&recordName>(Update{}, "u");
   fixture.engine.addSystem<&recordName>(Update{}, "p").after("u").whilePaused();
-  fixture.engine.addSystem<&recordName>(Render{}, "r");
+  fixture.engine.addSystem<&recordName>(Extract{}, "r");
   fixture.engine.frame(0.0);
   fixture.engine.pause();
 
@@ -61,7 +62,7 @@ TEST_CASE("resume runs the gameplay systems again instead of the whilePaused one
   Fixture fixture;
   fixture.engine.addSystem<&recordName>(Update{}, "u");
   fixture.engine.addSystem<&recordName>(Update{}, "p").after("u").whilePaused();
-  fixture.engine.addSystem<&recordName>(Render{}, "r");
+  fixture.engine.addSystem<&recordName>(Extract{}, "r");
   fixture.engine.frame(0.0);
   fixture.engine.pause();
   fixture.step();
@@ -118,7 +119,7 @@ TEST_CASE("whilePaused system resumes through the PauseRequest") {
 TEST_CASE("hidden tab ignores frames") {
   Fixture fixture;
   fixture.engine.addSystem<&recordName>(Update{}, "u");
-  fixture.engine.addSystem<&recordName>(Render{}, "r");
+  fixture.engine.addSystem<&recordName>(Extract{}, "r");
   fixture.engine.frame(0.0);
   fixture.engine.setHidden(true);
 
@@ -131,7 +132,7 @@ TEST_CASE("hidden tab ignores frames") {
 TEST_CASE("first frame after the hidden tab only records the time") {
   Fixture fixture;
   fixture.engine.addSystem<&recordName>(Update{}, "u");
-  fixture.engine.addSystem<&recordName>(Render{}, "r");
+  fixture.engine.addSystem<&recordName>(Extract{}, "r");
   fixture.engine.frame(0.0);
   fixture.engine.setHidden(true);
   fixture.engine.frame(1.0);

@@ -75,8 +75,9 @@ OLY_API double olyEngineFixedDeltaTime(OlyEngine* engine);
 OLY_API double olyEngineInterpolation(OlyEngine* engine);
 
 // `phase` numbers a built-in phase: 0 UpdateBefore, 1 Update, 2 UpdateAfter, 3 Render, 4 RebuildDerived (which runs
-// once, on the first frame); a phase a plugin declares has no number. Any other value is a contract violation (OLY_ASSERT,
-// "phase=<phase> out of range (0..4)"), and so is registering
+// once, on the first frame), 5 Extract (which runs once per frame, before Render, and may read the World); a phase a plugin
+// declares has no number. Any other value is a contract violation (OLY_ASSERT,
+// "phase=<phase> out of range (0..5)"), and so is registering
 // during olyEngineFrame. OLY_INVALID_SYSTEM if there is no native system with that name (registered by OLY_SYSTEM). The
 // system carries the access its parameters declare, so it must be ordered against the systems of its phase that conflict
 // with it.

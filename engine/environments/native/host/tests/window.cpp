@@ -16,7 +16,7 @@
 #include "oly/native_host/run.hpp"
 
 using oly::app::Engine;
-using oly::app::Render;
+using oly::app::Extract;
 using oly::app::Update;
 using oly::native_host::run;
 using oly::native_host::RunOptions;
@@ -88,7 +88,7 @@ TEST_CASE("run drives frames and draws after each one") {
   Engine engine(world);
   Window window({"test", 320, 200});
   Draws& draws = engine.world().insertResource(Draws{});
-  engine.addSystem<&countCall>(Render{}, "draw");
+  engine.addSystem<&countCall>(Extract{}, "draw");
 
   int exitCode = run(engine, window, {.maxFrames = 11, .frameSeconds = 1.0 / 60});
 
@@ -102,7 +102,7 @@ TEST_CASE("a quit event ends run before the next frame") {
   Engine engine(world);
   Window window({"test", 320, 200});
   Draws& draws = engine.world().insertResource(Draws{});
-  engine.addSystem<&countCall>(Render{}, "draw");
+  engine.addSystem<&countCall>(Extract{}, "draw");
   SDL_Event quit{};
   quit.type = SDL_EVENT_QUIT;
   SDL_PushEvent(&quit);

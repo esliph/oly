@@ -50,8 +50,8 @@ namespace {
   struct Session {
     Window window{{"test", 320, 200}};
     oly::ecs::World world;
-    Surface& surface = world.insertResource(Surface(window.window(), window.renderer()));
     Engine engine{world};
+    Surface& surface = engine.insertFrameResource(Surface(window.window(), window.renderer()));
     ButtonAction fire = engine.actions().declareButton("fire");
 
     Session() {

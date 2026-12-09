@@ -11,6 +11,7 @@
 #include "oly/app/parallel.hpp"
 
 using oly::app::Engine;
+using oly::app::Extract;
 using oly::app::FlushTiming;
 using oly::app::Render;
 using oly::app::SystemTiming;
@@ -75,7 +76,7 @@ TEST_CASE("timing on: one entry per system, in dispatch order, with its id and p
   const auto last = fixture.engine.addSystem<&recordName>(Update{}, "last").after("update").id();
   const auto update = fixture.engine.addSystem<&recordName>(Update{}, "update").id();
   const auto before = fixture.engine.addSystem<&recordName>(UpdateBefore{}, "before").id();
-  const auto render = fixture.engine.addSystem<&recordName>(Render{}, "render").id();
+  const auto extract = fixture.engine.addSystem<&recordName>(Extract{}, "extract").id();
   fixture.engine.setTimingEnabled(true);
   fixture.engine.frame(0.0);
 
@@ -83,14 +84,14 @@ TEST_CASE("timing on: one entry per system, in dispatch order, with its id and p
 
   const std::span<const SystemTiming> timings = fixture.engine.systemTimings();
   REQUIRE(timings.size() == 4);
-  CHECK(namesOf(timings) == std::vector<std::string>{"before", "update", "last", "render"});
+  CHECK(namesOf(timings) == std::vector<std::string>{"before", "update", "last", "extract"});
   CHECK(timings[0].system == before);
   CHECK(timings[0].phase == fixture.engine.phaseId<oly::app::UpdateBefore>());
   CHECK(timings[1].system == update);
   CHECK(timings[2].system == last);
   CHECK(timings[2].phase == fixture.engine.phaseId<oly::app::Update>());
-  CHECK(timings[3].system == render);
-  CHECK(timings[3].phase == fixture.engine.phaseId<oly::app::Render>());
+  CHECK(timings[3].system == extract);
+  CHECK(timings[3].phase == fixture.engine.phaseId<oly::app::Extract>());
   CHECK(timings[0].ran);
   CHECK(timings[1].ran);
   CHECK(timings[2].ran);

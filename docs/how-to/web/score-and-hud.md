@@ -50,7 +50,7 @@ export function startGameplay(engine: Engine, drawer: Drawer): Score {
     score.kills += batch.count;
   });
 
-  engine.addSystem(Phase.Render, "draw", (context) => {
+  engine.addSystem(Phase.Extract, "draw", (context) => {
     drawer.clear();
     context.query({ read: [Position], with: [Player] }).eachBlock((block) => {
       const position = block.read(Position);
@@ -61,7 +61,7 @@ export function startGameplay(engine: Engine, drawer: Drawer): Score {
     });
   });
 
-  engine.addSystem(Phase.Render, "hud", (context) => {
+  engine.addSystem(Phase.Extract, "hud", (context) => {
     drawer.text(16, 24, `Score ${score.kills}`);
 
     const player = context.query({ read: [Health], with: [Player] }).trySingle();

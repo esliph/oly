@@ -93,14 +93,14 @@ export function startGameplay(engine: Engine, drawer: Drawer): void {
   engine.addNativeHandler(Hit, "applyDamage");
   engine.addNativeOnEnter(playing, "startRound");
 
-  engine.addSystem(Phase.Render, "draw", (context) => {
+  engine.addSystem(Phase.Extract, "draw", (context) => {
     drawer.clear();
     drawSquares(drawer, context.query({ read: [Position], with: [Pickup] }), PickupSize, "#f0c83c");
     drawSquares(drawer, context.query({ read: [Position], with: [Enemy] }), EnemySize, "#e64646");
     drawSquares(drawer, context.query({ read: [Position], with: [Player] }), PlayerSize, "#ffffff");
   });
 
-  engine.addSystem(Phase.Render, "drawHud", (context) => {
+  engine.addSystem(Phase.Extract, "drawHud", (context) => {
     const player = context.query({ read: [Health, Score], with: [Player] }).trySingle();
 
     if (player !== null) {
@@ -108,8 +108,8 @@ export function startGameplay(engine: Engine, drawer: Drawer): void {
     }
   });
 
-  engine.addSystem(Phase.Render, "drawMenu", () => drawer.text(Width / 2, Height / 2, "PRESS ENTER TO PLAY")).inState(menu);
-  engine.addSystem(Phase.Render, "drawGameOver", () => drawer.text(Width / 2, Height / 2, "GAME OVER - PRESS ENTER")).inState(gameOver);
+  engine.addSystem(Phase.Extract, "drawMenu", () => drawer.text(Width / 2, Height / 2, "PRESS ENTER TO PLAY")).inState(menu);
+  engine.addSystem(Phase.Extract, "drawGameOver", () => drawer.text(Width / 2, Height / 2, "GAME OVER - PRESS ENTER")).inState(gameOver);
 }
 ```
 
@@ -118,7 +118,7 @@ export function startGameplay(engine: Engine, drawer: Drawer): void {
 - `engine.actions.bind` binds the keys by the names of the browser, such as `KeyW` and `Enter`.
 - `addNativeSystem` adds a C++ system by its name. `.after` takes the registration of the other system, and `.inState` the states, as `.after` and `.inStates` do in C++.
 - `addNativeHandler` and `addNativeOnEnter` add the handler and the hook by name.
-- The `Render` systems are TypeScript functions. A query in TypeScript visits the rows in blocks: `block.read(Position)` gives the columns of the block, and `position.x.get(row)` one value. `trySingle()` returns the one row, or `null` when there is none.
+- The `Extract` systems are TypeScript functions. A query in TypeScript visits the rows in blocks: `block.read(Position)` gives the columns of the block, and `position.x.get(row)` one value. `trySingle()` returns the one row, or `null` when there is none.
 - The game draws through a `Drawer`, an interface we pass in, so the test can record what the game draws without a canvas.
 
 `web/src/game.ts` gives `startGameplay` a `Drawer` that draws on the canvas of the page. Its `onStart` becomes:

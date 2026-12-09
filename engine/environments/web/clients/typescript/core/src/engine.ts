@@ -13,7 +13,7 @@ import { stateMaskOf } from "./state_mask.js";
 import { SystemContext, type SystemFunction } from "./system_context.js";
 import { releaseOwnedWorld, setStructureLocked, type World } from "./world.js";
 
-export const Phase = { UpdateBefore: 0, Update: 1, UpdateAfter: 2, Render: 3, RebuildDerived: 4 } as const;
+export const Phase = { UpdateBefore: 0, Update: 1, UpdateAfter: 2, Render: 3, RebuildDerived: 4, Extract: 5 } as const;
 export type Phase = (typeof Phase)[keyof typeof Phase];
 
 export interface EngineConfig {
@@ -394,6 +394,10 @@ export class Engine {
 
         if (phase === Phase.RebuildDerived) {
           throw new ContractError(`whilePaused system=${name}: not valid for a system in the rebuild phase`);
+        }
+
+        if (phase === Phase.Extract) {
+          throw new ContractError(`whilePaused system=${name}: not valid for a system in the extraction phase`);
         }
 
         this.#bridge.setWhilePaused(this.#handle, id, true);

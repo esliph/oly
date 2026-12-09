@@ -106,8 +106,8 @@ namespace oly::capi {
       OLY_ASSERT(oly::input::actionKind(action) == expected, "%s: action=%u (%.*s) has a kind other than the expected one (%u)", operation, action, static_cast<int>(oly::input::actionName(action).size()), oly::input::actionName(action).data(), static_cast<unsigned>(expected));
     }
 
-    // The phase numbers of the C API: the five built-in phases, in the order of olyEngineAddNativeSystem.
-    constexpr uint32_t BuiltInPhaseCount = 5;
+    // The phase numbers of the C API: the six built-in phases, in the order of olyEngineAddNativeSystem.
+    constexpr uint32_t BuiltInPhaseCount = 6;
 
     oly::app::ScheduleKey builtInPhase(uint32_t phase, [[maybe_unused]] const char* operation) {
       OLY_ASSERT(phase < BuiltInPhaseCount, "%s: phase=%u out of range (0..%u)", operation, phase, BuiltInPhaseCount - 1);
@@ -121,8 +121,10 @@ namespace oly::capi {
           return oly::app::scheduleKey<oly::app::UpdateAfter>();
         case 3:
           return oly::app::scheduleKey<oly::app::Render>();
-        default:
+        case 4:
           return oly::app::scheduleKey<oly::app::RebuildDerived>();
+        default:
+          return oly::app::scheduleKey<oly::app::Extract>();
       }
     }
 

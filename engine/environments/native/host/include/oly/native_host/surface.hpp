@@ -12,7 +12,8 @@ namespace oly::native_host {
   using EventFilter = bool (*)(void* userData, const SDL_Event& event);
   using EventFilterId = uint32_t;
 
-  // A World resource that runGame inserts before setUpGame, so a plugin finds it at install. It does not own the window.
+  // A frame resource that runGame inserts before setUpGame, so a plugin finds it at install: render systems take it as
+  // FrameRes<const Surface>. It does not own the window.
   class Surface {
    private:
     struct Registration {

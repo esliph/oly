@@ -20,6 +20,7 @@ using oly::app::Commands;
 using oly::app::Engine;
 using oly::app::EngineConfig;
 using oly::app::Events;
+using oly::app::Extract;
 using oly::app::HandlerContext;
 using oly::app::ParallelBlockRows;
 using oly::app::Query;
@@ -419,7 +420,7 @@ TEST_CASE("a parallel query in the frame schedule runs its blocks on the calling
     world.spawn(A{index});
   }
 
-  engine.addSystem<&recordThreadsPerBlock>(Render{}, "threads");
+  engine.addSystem<&recordThreadsPerBlock>(Extract{}, "threads");
 
   runSteps(engine, 2);
 

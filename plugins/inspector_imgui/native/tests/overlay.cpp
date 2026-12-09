@@ -146,7 +146,7 @@ namespace {
 
   struct CapturePhase {};
 
-  void readPixels(oly::app::Res<const Surface> surface, oly::app::Res<Pixels> pixels) {
+  void readPixels(oly::app::FrameRes<const Surface> surface, oly::app::FrameRes<Pixels> pixels) {
     SDL_Renderer* renderer = surface->renderer();
     int width = 0;
     int height = 0;
@@ -205,21 +205,30 @@ namespace {
   struct Session {
     Window window{{"overlay", WindowWidth, WindowHeight}};
     oly::ecs::World world;
-    Surface& surface = world.insertResource(Surface(window.window(), window.renderer()));
     std::optional<Engine> holder;
     ButtonAction fire;
 
     Session() {
       SDL_SetRenderLogicalPresentation(window.renderer(), LogicalSize, LogicalSize, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-      holder.emplace(world);
+      startEngine();
       fire = engine().actions().declareButton("fire");
       engine().actions().bind(fire, MouseButton::Left);
       engine().installPlugin<oly::inspector::Plugin>();
       engine().installPlugin<oly::inspector_imgui::Plugin>();
     }
 
+    // The Surface belongs to its Engine, as runGame makes it.
+    void startEngine() {
+      holder.emplace(world);
+      holder->insertFrameResource(Surface(window.window(), window.renderer()));
+    }
+
     Engine& engine() {
       return *holder;
+    }
+
+    Surface& surface() {
+      return engine().frameResource<Surface>();
     }
 
     SDL_Event mouseEvent(SDL_EventType type, float x, float y) {
@@ -265,13 +274,13 @@ namespace {
       event.type = SDL_EVENT_TEXT_INPUT;
       event.text.windowID = SDL_GetWindowID(window.window());
       event.text.text = text;
-      surface.offer(event);
+      surface().offer(event);
     }
 
     void pressEnter() {
-      surface.offer(keyEvent(SDL_EVENT_KEY_DOWN, SDLK_RETURN, SDL_SCANCODE_RETURN));
+      surface().offer(keyEvent(SDL_EVENT_KEY_DOWN, SDLK_RETURN, SDL_SCANCODE_RETURN));
       frames(1);
-      surface.offer(keyEvent(SDL_EVENT_KEY_UP, SDLK_RETURN, SDL_SCANCODE_RETURN));
+      surface().offer(keyEvent(SDL_EVENT_KEY_UP, SDLK_RETURN, SDL_SCANCODE_RETURN));
     }
 
     void recordText(PanelText& text) {
@@ -348,7 +357,7 @@ TEST_CASE("a press outside released over the panel leaves nothing held") {
 
 TEST_CASE("the panel draws in window pixels") {
   Session session;
-  Pixels& pixels = session.world.insertResource(Pixels{});
+  Pixels& pixels = session.engine().insertFrameResource(Pixels{});
   session.engine().addPhase<CapturePhase>(oly::app::Frame{}).after<oly::inspector_imgui::Overlay>();
   session.engine().addSystem<&readPixels>(CapturePhase{}, "readPixels");
 
@@ -401,17 +410,15 @@ TEST_CASE("without a Surface the plugin registers nothing") {
   }
 
   CHECK_FALSE(drawn);
-  CHECK(world.tryResource<oly::inspector_imgui::detail::FrontendHandle>() == nullptr);
+  CHECK(engine.tryFrameResource<oly::inspector_imgui::detail::FrontendHandle>() == nullptr);
 }
 
-TEST_CASE("destroying the Engine removes the filter") {
+TEST_CASE("destroying the Engine takes the filter down with its Surface") {
   Session session;
   session.frames(3);
 
-  session.holder.reset();
-  SDL_Event event = session.mouseEvent(SDL_EVENT_MOUSE_MOTION, InsidePanelX, InsidePanelY);
-
-  CHECK_FALSE(session.surface.offer(event));
+  CHECK_NOTHROW(session.holder.reset());
+  CHECK_FALSE(session.holder.has_value());
 }
 
 TEST_CASE("a second Engine on the same World draws the panel and takes its clicks") {
@@ -419,13 +426,13 @@ TEST_CASE("a second Engine on the same World draws the panel and takes its click
   session.frames(3);
   session.holder.reset();
 
-  session.holder.emplace(session.world);
+  session.startEngine();
   session.engine().installPlugin<oly::inspector::Plugin>();
   session.engine().installPlugin<oly::inspector_imgui::Plugin>();
   session.frames(3);
 
   SDL_Event event = session.mouseEvent(SDL_EVENT_MOUSE_MOTION, InsidePanelX, InsidePanelY);
-  CHECK(session.surface.offer(event));
+  CHECK(session.surface().offer(event));
 }
 
 TEST_CASE("the panel leaves the SDL mouse hints and the cursor as the game set them") {
@@ -455,11 +462,11 @@ TEST_CASE("a resource with a field of every type is drawn without a write") {
 TEST_CASE("losing the focus during a press on the panel lets the next motion reach the game") {
   Session session;
   session.frames(3);
-  REQUIRE(session.surface.offer(session.mouseEvent(SDL_EVENT_MOUSE_BUTTON_DOWN, InsidePanelX, InsidePanelY)));
+  REQUIRE(session.surface().offer(session.mouseEvent(SDL_EVENT_MOUSE_BUTTON_DOWN, InsidePanelX, InsidePanelY)));
 
-  session.surface.offer(session.windowEvent(SDL_EVENT_WINDOW_FOCUS_LOST));
+  session.surface().offer(session.windowEvent(SDL_EVENT_WINDOW_FOCUS_LOST));
 
-  CHECK_FALSE(session.surface.offer(session.mouseEvent(SDL_EVENT_MOUSE_MOTION, BesidePanelX, BesidePanelY)));
+  CHECK_FALSE(session.surface().offer(session.mouseEvent(SDL_EVENT_MOUSE_MOTION, BesidePanelX, BesidePanelY)));
 }
 
 TEST_CASE("a press on the resize border just outside the panel does not reach the action map") {
@@ -562,12 +569,12 @@ TEST_CASE("a key press reaches the game unless a field of the panel has the keyb
   Session session;
   session.frames(3);
   const SDL_Event press = session.keyEvent(SDL_EVENT_KEY_DOWN, SDLK_W, SDL_SCANCODE_W);
-  const bool takenWithoutField = session.surface.offer(press);
-  session.surface.offer(session.keyEvent(SDL_EVENT_KEY_UP, SDLK_W, SDL_SCANCODE_W));
+  const bool takenWithoutField = session.surface().offer(press);
+  session.surface().offer(session.keyEvent(SDL_EVENT_KEY_UP, SDLK_W, SDL_SCANCODE_W));
   activate(scopedId(panelWindowId(), "entity"));
   session.frames(2);
 
-  const bool takenByField = session.surface.offer(press);
+  const bool takenByField = session.surface().offer(press);
 
   CHECK_FALSE(takenWithoutField);
   CHECK(takenByField);

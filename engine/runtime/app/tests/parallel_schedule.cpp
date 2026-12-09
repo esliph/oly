@@ -19,6 +19,7 @@ using oly::app::Commands;
 using oly::app::Engine;
 using oly::app::EngineConfig;
 using oly::app::Events;
+using oly::app::Extract;
 using oly::app::HandlerContext;
 using oly::app::Query;
 using oly::app::Render;
@@ -439,11 +440,11 @@ TEST_CASE("two Engines at 4 threads, destroyed right after their frames") {
   CHECK(firstOtherMet.value);
 }
 
-TEST_CASE("the frame schedule stays on the calling thread") {
+TEST_CASE("the extraction schedule stays on the calling thread") {
   oly::ecs::World world;
   Engine engine(world, threads(8));
   Where& where = world.insertResource(Where());
-  engine.addSystem<&recordThread>(Render{}, "where");
+  engine.addSystem<&recordThread>(Extract{}, "where");
 
   runSteps(engine, 3);
 

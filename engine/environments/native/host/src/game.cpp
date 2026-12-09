@@ -59,8 +59,8 @@ namespace oly::native_host {
   int runGame(Game& game, RunOptions options) {
     Window window(game.windowConfig());
     oly::ecs::World world;
-    world.insertResource(Surface(window.window(), window.renderer()));
     oly::app::Engine engine(world, game.engineConfig());
+    engine.insertFrameResource(Surface(window.window(), window.renderer()));
     oly::app::setUpGame(engine);
     game.onStart(engine, window);
 

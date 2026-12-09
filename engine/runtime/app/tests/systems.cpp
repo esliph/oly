@@ -11,6 +11,7 @@
 
 using oly::app::Commands;
 using oly::app::Engine;
+using oly::app::Extract;
 using oly::app::Lookup;
 using oly::app::Render;
 using oly::app::Res;
@@ -40,7 +41,7 @@ namespace {
     shared->x = positions.get(shared->entity).x;
   }
 
-  void spawnInRender(Res<Shared> shared, Commands commands) {
+  void spawnInExtract(Res<Shared> shared, Commands commands) {
     shared->entity = commands.spawn();
   }
 
@@ -84,7 +85,7 @@ TEST_CASE("phases in order and, within a phase, constraint order") {
   oly::ecs::World world;
   Engine engine(world);
   Log& log = world.insertResource(Log());
-  engine.addSystem<&recordName>(Render{}, "r");
+  engine.addSystem<&recordName>(Extract{}, "r");
   engine.addSystem<&recordName>(Update{}, "u1");
   engine.addSystem<&recordName>(UpdateBefore{}, "b");
   engine.addSystem<&recordName>(UpdateAfter{}, "a");
@@ -118,11 +119,11 @@ TEST_CASE("deferred spawn: alive only in the next phase") {
   CHECK_INVARIANTS(world);
 }
 
-TEST_CASE("render commands applied at the end of the frame") {
+TEST_CASE("extraction commands applied at the end of the frame") {
   oly::ecs::World world;
   Engine engine(world);
   Shared& shared = world.insertResource(Shared());
-  engine.addSystem<&spawnInRender>(Render{}, "spawn");
+  engine.addSystem<&spawnInExtract>(Extract{}, "spawn");
   engine.frame(0.0);
 
   engine.frame(1.0 / 60);

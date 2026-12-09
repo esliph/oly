@@ -28,6 +28,7 @@ namespace {
     static inline int startCalls = 0;
     static inline int updateSteps = 0;
     static inline bool surfaceAtSetUp = false;
+    static inline bool surfaceInWorldAtSetUp = false;
     static inline std::string titleAtStart;
     static inline bool engineDestroyed = false;
     static inline bool engineDestroyedWhenGameDestroyed = false;
@@ -42,6 +43,7 @@ namespace {
       startCalls = 0;
       updateSteps = 0;
       surfaceAtSetUp = false;
+      surfaceInWorldAtSetUp = false;
       titleAtStart.clear();
       engineDestroyed = false;
       engineDestroyedWhenGameDestroyed = false;
@@ -65,7 +67,7 @@ namespace {
 
    public:
     ~SurfaceProbePlugin() override {
-      const oly::native_host::Surface& surface = engine_->world().resource<oly::native_host::Surface>();
+      const oly::native_host::Surface& surface = engine_->frameResource<oly::native_host::Surface>();
       Probe::windowAliveAtPluginDestruction = SDL_GetWindowID(surface.window()) != 0;
       Probe::rendererAliveAtPluginDestruction = SDL_GetRendererName(surface.renderer()) != nullptr;
     }
@@ -149,8 +151,9 @@ namespace {
 namespace oly::app {
   void setUpGame(Engine& engine) {
     ++Probe::setUpCalls;
-    const native_host::Surface* surface = engine.world().tryResource<native_host::Surface>();
+    const native_host::Surface* surface = engine.tryFrameResource<native_host::Surface>();
     Probe::surfaceAtSetUp = surface != nullptr && surface->window() != nullptr;
+    Probe::surfaceInWorldAtSetUp = engine.world().tryResource<native_host::Surface>() != nullptr;
   }
 }
 
@@ -162,6 +165,7 @@ TEST_CASE("runGame with --frames 3 starts the game once after setUpGame and step
   CHECK(Probe::setUpCallsAtStart == 1);
   CHECK(Probe::startCalls == 1);
   CHECK(Probe::surfaceAtSetUp);
+  CHECK_FALSE(Probe::surfaceInWorldAtSetUp);
   CHECK(Probe::titleAtStart == "probe");
   CHECK(Probe::updateSteps == 2); // 3 frames, the first only records the time; 1.0 / 60 would give 1 step at 30 Hz
 }

@@ -151,6 +151,17 @@ namespace {
 
     return alive;
   }
+
+  uint32_t g_spawnerId = 0;
+  size_t g_observedAlive = 0;
+
+  void spawnOrObserve(OlyEngine* engine, uint32_t id) {
+    if (id == g_spawnerId) {
+      spawnWithA(engine, id);
+    } else {
+      g_observedAlive = aliveEntities(olyEngineWorld(engine)).size();
+    }
+  }
 }
 
 void capiTestNative() {
@@ -255,6 +266,19 @@ TEST_CASE("olySystemSpawn and olySystemAdd inside the script are applied at the 
   const A* value = static_cast<const A*>(olyComponentGet(world, alive[0].index, alive[0].generation, oly::ecs::componentId<A>()));
   REQUIRE(value != nullptr);
   CHECK(value->value == 7);
+  CHECK(fixture.invariantsHold());
+}
+
+TEST_CASE("a script system in Extract reads the World") {
+  EngineFixture fixture;
+  g_spawnerId = olyEngineAddScriptSystem(fixture.engine, 1, "spawner");
+  olyEngineAddScriptSystem(fixture.engine, 5, "observer");
+  g_observedAlive = 0;
+  g_action = spawnOrObserve;
+
+  fixture.step();
+
+  CHECK(g_observedAlive == 1);
   CHECK(fixture.invariantsHold());
 }
 

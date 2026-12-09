@@ -24,19 +24,20 @@ oly_add_game(<target>
 | C++ namespace and header | `oly::inspector_imgui`, `oly/inspector_imgui/plugin.hpp` |
 | environments | `native`, in a build with `OLY_BUILD_NATIVE_HOST`; elsewhere `PLUGINS inspector_imgui` stops configure with `unknown plugin inspector_imgui` |
 
-The plugin has no schema. It needs the [`Surface`](../native-host.md) that `runGame` inserts before `setUpGame`. Without a `Surface` (a headless run, or a test with no window), installing it registers nothing: no phase, no system, no resource and no ImGui context.
+The plugin has no schema. It needs the [`Surface`](../native-host.md) that `runGame` inserts as a frame resource before `setUpGame`. Without a `Surface` (a headless run, or a test with no window), installing it registers nothing: no phase, no system, no frame resource and no ImGui context.
 
 ## Phases
 
 ### `oly::inspector_imgui::Overlay`
 
-A phase of the frame, after `oly::app::Render`. It holds the system that draws the panel.
+A render phase, after `oly::app::Render`. It holds the system that draws what the panel built.
 
 ## Systems
 
 | Name | Runs in | What it does |
 |---|---|---|
-| `inspector_imgui.drawOverlay` | `Overlay` | draws the panel |
+| `inspector_imgui.buildPanel` | `Extract` | runs the frame of ImGui, reads the `World` and applies the edits; exclusive, so it needs an order against the other systems of `Extract` |
+| `inspector_imgui.drawOverlay` | `Overlay` | draws the panel with the renderer |
 
 The plugin also registers an event filter on the `Surface` ([Native host](../native-host.md)).
 

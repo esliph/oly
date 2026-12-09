@@ -26,7 +26,7 @@ struct Log {
 inline void recordName(oly::app::Res<Log> log, const oly::app::SystemInfo& self, const oly::app::StepInfo& step) {
   log->calls.push_back(std::string(self.name));
 
-  if (self.schedule == oly::app::ScheduleKind::Frame) {
+  if (self.schedule == oly::app::ScheduleKind::Frame || self.schedule == oly::app::ScheduleKind::Extraction) {
     log->interpolations.push_back(step.interpolation);
   } else {
     log->times.push_back(step.time);

@@ -65,7 +65,7 @@ namespace enxame {
       });
     }
 
-    void drawMap(oly::app::Res<const oly::native_host::Surface> surface, oly::app::Res<const oly::camera2d::Camera> camera, oly::app::Res<const TileMap> map) {
+    void drawMap(oly::app::FrameRes<const oly::native_host::Surface> surface, oly::app::Res<const oly::camera2d::Camera> camera, oly::app::Res<const TileMap> map) {
       const float halfWidth = LogicalWidth / 2.0f / camera->zoom;
       const float halfHeight = LogicalHeight / 2.0f / camera->zoom;
       const TilePosition first = map->tileAt(camera->x - halfWidth, camera->y - halfHeight);
@@ -90,7 +90,7 @@ namespace enxame {
       fillSquare(surface->renderer(), screenX(*camera, map->centerX(map->base())), screenY(*camera, map->centerY(map->base())), side);
     }
 
-    void drawEntities(oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Enemy>> enemies, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Turret>> turrets, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Projectile>> projectiles, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::BeltItem>> beltItems, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Assembler>> assemblers, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Vehicle>> vehicles, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::VehicleTurret>> vehicleTurrets, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<railgun::Body>> slugs, oly::app::Res<const oly::native_host::Surface> surface, oly::app::Res<const oly::camera2d::Camera> camera) {
+    void drawEntities(oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Enemy>> enemies, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Turret>> turrets, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Projectile>> projectiles, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::BeltItem>> beltItems, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Assembler>> assemblers, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Vehicle>> vehicles, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::VehicleTurret>> vehicleTurrets, oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<railgun::Body>> slugs, oly::app::FrameRes<const oly::native_host::Surface> surface, oly::app::Res<const oly::camera2d::Camera> camera) {
       drawTagged(enemies, surface->renderer(), *camera, {220, 60, 60}, EnemySize);
       drawTagged(turrets, surface->renderer(), *camera, {80, 140, 255}, TurretSize);
       drawTagged(projectiles, surface->renderer(), *camera, {255, 220, 80}, ProjectileSize);

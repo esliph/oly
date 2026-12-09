@@ -11,6 +11,7 @@
 
 using oly::app::Engine;
 using oly::app::EngineConfig;
+using oly::app::Extract;
 using oly::app::Rebuild;
 using oly::app::RebuildDerived;
 using oly::app::Render;
@@ -24,7 +25,7 @@ TEST_CASE("first frame records the time, runs no step and still renders") {
   Engine engine(world);
   Log& log = world.insertResource(Log());
   engine.addSystem<&recordName>(Update{}, "u");
-  engine.addSystem<&recordName>(Render{}, "r");
+  engine.addSystem<&recordName>(Extract{}, "r");
 
   engine.frame(10.0);
   engine.frame(10.0 + 1.0 / 60);
@@ -38,7 +39,7 @@ TEST_CASE("frame at exact multiples of 1/60 runs one step per frame") {
   Engine engine(world);
   Log& log = world.insertResource(Log());
   engine.addSystem<&recordName>(Update{}, "u");
-  engine.addSystem<&recordName>(Render{}, "r");
+  engine.addSystem<&recordName>(Extract{}, "r");
 
   for (int frameIndex = 0; frameIndex <= 120; ++frameIndex) {
     engine.frame(frameIndex / 60.0);
@@ -54,7 +55,7 @@ TEST_CASE("fractions accumulate across frames") {
   Engine engine(world);
   Log& log = world.insertResource(Log());
   engine.addSystem<&recordName>(Update{}, "u");
-  engine.addSystem<&recordName>(Render{}, "r");
+  engine.addSystem<&recordName>(Extract{}, "r");
   engine.frame(0.0);
 
   engine.frame(0.5 / 60);
@@ -95,7 +96,7 @@ TEST_CASE("render receives the interpolation") {
   oly::ecs::World world;
   Engine engine(world);
   Log& log = world.insertResource(Log());
-  engine.addSystem<&recordName>(Render{}, "r");
+  engine.addSystem<&recordName>(Extract{}, "r");
   engine.frame(0.0);
 
   engine.frame(1.5 / 60);

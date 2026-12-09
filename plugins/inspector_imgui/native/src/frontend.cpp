@@ -122,7 +122,7 @@ namespace oly::inspector_imgui::detail {
   }
 
   Frontend::~Frontend() {
-    FrontendHandle* handle = engine_.world().tryResource<FrontendHandle>();
+    FrontendHandle* handle = engine_.tryFrameResource<FrontendHandle>();
     if (handle != nullptr && handle->frontend == this) {
       handle->frontend = nullptr;
     }
@@ -171,13 +171,17 @@ namespace oly::inspector_imgui::detail {
     }
   }
 
-  void Frontend::draw(const app::StepInfo& step) {
+  void Frontend::build(const app::StepInfo& step) {
     ImGui::SetCurrentContext(context_);
     ImGui_ImplSDLRenderer3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
     drawPanel(step);
     ImGui::Render();
+  }
+
+  void Frontend::submit() {
+    ImGui::SetCurrentContext(context_);
 
     SDL_Renderer* renderer = surface_.renderer();
     int width = 0;

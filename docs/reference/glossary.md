@@ -191,7 +191,7 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | client: a language that calls the core through the C API; C++ is not a client | — | `oly*` | `@oly/core` |
 | the game: the class a game derives, and the call that runs it | `oly::native_host::Game`, `runGame` | — | `Game`, `runGame` (`@oly/web-host`) |
 | desktop window and loop | `oly::native_host::Window`, `WindowConfig`, `run`, `RunOptions` | — | `runInBrowser`, `attachBrowserInput` (`@oly/web-host`) |
-| surface: the `World` resource that holds the desktop window, its renderer and the event filters | `oly::native_host::Surface` | — | — |
+| surface: the frame resource that holds the desktop window, its renderer and the event filters | `oly::native_host::Surface` | — | — |
 | event filter: a function that sees every SDL event before the action map and may withhold a key press, a mouse motion or a mouse press | `Surface::addEventFilter`, `removeEventFilter`, `EventFilter` | — | — |
 | script invoker: the function a client installs to run its script systems, handlers, tasks and hooks | — | `olyEngineSetScriptInvoker` | installed by `Runtime.createEngine` |
 | game template: the files `oly new` copies into a new game | `templates/game/` | — | — |

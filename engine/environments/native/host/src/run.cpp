@@ -39,7 +39,7 @@ namespace oly::native_host {
     uint64_t frames = 0;
 
     while (options.maxFrames == 0 || frames < options.maxFrames) {
-      Surface* surface = engine.world().tryResource<Surface>();
+      Surface* surface = engine.tryFrameResource<Surface>();
 
       if (!applyPendingEvents(translation, engine, renderer, surface)) {
         break;

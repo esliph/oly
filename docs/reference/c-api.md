@@ -312,7 +312,7 @@ The engine calls the invoker on the thread that made the call it runs in: `olyEn
 void olyEngineFrame(OlyEngine* engine, double nowSeconds);
 ```
 
-Runs one frame at the real time `nowSeconds`: the fixed steps that are due, then the `Render` phase ([Loop](contract/loop.md)). The first call closes registration, runs the `RebuildDerived` phase and starts the root machines; it runs no fixed step. A `nowSeconds` lower than the previous one is a contract violation.
+Runs one frame at the real time `nowSeconds`: the fixed steps that are due, then the `Extract` and `Render` phases ([Loop](contract/loop.md)). The first call closes registration, runs the `RebuildDerived` phase and starts the root machines; it runs no fixed step, and still runs `Extract` and `Render`. A `nowSeconds` lower than the previous one is a contract violation.
 
 ### `olyEngineSetHidden`
 
@@ -372,7 +372,7 @@ Returns how far the real time is between the last fixed step and the next one, f
 
 ## Systems
 
-`phase` numbers a built-in phase: `0` `UpdateBefore`, `1` `Update`, `2` `UpdateAfter`, `3` `Render`, `4` `RebuildDerived`. A phase a plugin declares has no number and is not reachable from the C API. Any other value is a contract violation (`<call>: phase=<phase> out of range (0..4)`). A system name is unique in the engine, across native and script systems. Registering a system during `olyEngineFrame` or after the first `olyEngineFrame`, or with a name already registered, is a contract violation.
+`phase` numbers a built-in phase: `0` `UpdateBefore`, `1` `Update`, `2` `UpdateAfter`, `3` `Render`, `4` `RebuildDerived`, `5` `Extract`. A phase a plugin declares has no number and is not reachable from the C API. Any other value is a contract violation (`<call>: phase=<phase> out of range (0..5)`). A script system takes the `World`, so it belongs in `Extract`, never in `Render`. A system name is unique in the engine, across native and script systems. Registering a system during `olyEngineFrame` or after the first `olyEngineFrame`, or with a name already registered, is a contract violation.
 
 ### `olyEngineAddNativeSystem`
 
@@ -404,7 +404,7 @@ Makes `firstSystemId` run before `secondSystemId`: in the same phase, or in phas
 void olyEngineSetWhilePaused(OlyEngine* engine, uint32_t systemId, int32_t whilePaused);
 ```
 
-Makes a system of a fixed-step phase run only in paused steps (non-zero), or only in unpaused steps (0, the default). A system of `Render` or `RebuildDerived` is a contract violation. `systemId` is unchecked.
+Makes a system of a fixed-step phase run only in paused steps (non-zero), or only in unpaused steps (0, the default). A system of `Render`, `Extract` or `RebuildDerived` is a contract violation. `systemId` is unchecked.
 
 ### `olySystemSpawn`
 

@@ -61,7 +61,10 @@ namespace oly::inspector_imgui::detail {
     // A press or a motion over the panel (or while it holds a popup or a drag) and a key press while a field has the
     // keyboard. A release is offered here too, but Surface never withholds one.
     bool consume(const SDL_Event& event);
-    void draw(const app::StepInfo& step);
+    // Runs the frame of ImGui up to ImGui::Render, and the panel's reads and edits of the World.
+    void build(const app::StepInfo& step);
+    // Draws what build produced. Touches the renderer only.
+    void submit();
 
    private:
     bool insidePanel(float x, float y) const;
@@ -75,8 +78,7 @@ namespace oly::inspector_imgui::detail {
     void select(ecs::Entity entity);
   };
 
-  // Lives in the World, which outlives an Engine, so a later Engine on the same World reuses it and a dying Frontend
-  // clears it.
+  // A frame resource of the Engine; a dying Frontend clears it.
   struct FrontendHandle {
     Frontend* frontend;
   };

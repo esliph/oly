@@ -40,13 +40,12 @@ class MyGame : public oly::native_host::Game {
     : Game({"<game>", 640, 360}) {}
 
   void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
-    engine.world().insertResource(Renderer{window.renderer()});
     engine.addSystem<&draw>(oly::app::Render{}, "draw");
   }
 };
 ```
 
-`Renderer` is the game's own struct around the `SDL_Renderer*`, as in [The game template](game-template.md#native).
+`draw` takes `FrameRes<const oly::native_host::Surface>`, which holds the `SDL_Renderer*`, and the snapshots it draws ([The game template](game-template.md#native)).
 
 ### `runGame`
 
@@ -72,7 +71,7 @@ int runGame(Game& game, RunOptions options = {});
 
 A thrown value that is not a `std::exception` ends the process.
 
-`runGame(Game&, RunOptions)` catches nothing. In order, it opens a `Window` with `game.windowConfig()`, creates the `World`, inserts a [`Surface`](#surface), creates the `Engine` with `game.engineConfig()`, calls `oly::app::setUpGame`, calls `game.onStart(engine, window)`, and returns `run(engine, window, options)`. When it returns or throws, the `Engine` is destroyed first, then the `World`, then the `Window`. `runGame<G>` destroys the `Game` after them.
+`runGame(Game&, RunOptions)` catches nothing. In order, it opens a `Window` with `game.windowConfig()`, creates the `World`, creates the `Engine` with `game.engineConfig()`, inserts a [`Surface`](#surface) as a frame resource, calls `oly::app::setUpGame`, calls `game.onStart(engine, window)`, and returns `run(engine, window, options)`. When it returns or throws, the `Engine` is destroyed first, then the `World`, then the `Window`. `runGame<G>` destroys the `Game` after them.
 
 ## The window
 
@@ -100,7 +99,7 @@ SDL_Renderer* renderer() const noexcept;
 
 Opens a resizable window with an SDL renderer, sets the logical size, and turns vsync on. The constructor throws `std::runtime_error` when SDL cannot start its video subsystem (`SDL_InitSubSystem(video): <SDL error>`) or create the window (`SDL window: <SDL error>`). A `Window` cannot be copied. The destructor destroys the renderer and the window.
 
-The engine does not draw. A `Render` system draws through the `SDL_Renderer*`, which it reads from a resource.
+The engine does not draw. A `Render` system draws through the `SDL_Renderer*`, which it reads from the [`Surface`](#surface) frame resource.
 
 ## The loop
 
@@ -126,7 +125,7 @@ int run(oly::app::Engine& engine, Window& window, RunOptions options = {});
 
 Drives the engine until the window closes or `maxFrames` frames ran, and returns `0`. Each iteration:
 
-1. Offers each pending SDL event to the [`Surface`](#surface) of the `World`, when there is one, and translates the events it does not withhold ([Window events](#window-events)).
+1. Offers each pending SDL event to the [`Surface`](#surface) frame resource of the `Engine`, when there is one, and translates the events it does not withhold ([Window events](#window-events)).
 2. Clears the renderer to black.
 3. Calls `engine.frame(now)`.
 4. Presents the renderer.
@@ -156,7 +155,7 @@ class Surface {
 };
 ```
 
-A `World` resource that `runGame` inserts before `setUpGame`. It does not own the window. A system reads the renderer with `Res<const Surface>`; a plugin reads the `Surface` with `engine.world().tryResource<Surface>()` at install, and a headless run that has no `Surface` gets `nullptr`.
+A [frame resource](cpp/engine-and-systems.md#engineinsertframeresource) that `runGame` inserts before `setUpGame`, never a `World` resource. It does not own the window. A render system reads the renderer with `FrameRes<const Surface>`; a plugin reads the `Surface` with `engine.tryFrameResource<Surface>()` at install, and a headless run that has no `Surface` gets `nullptr`.
 
 - `offer` calls every filter, in registration order, with the event, whatever the other filters return. It returns true when a filter returned true and the event is a key press, a mouse motion or a mouse button press; `run` then withholds the event from the action map. A key or button release, a quit, a close, a focus change and a visibility change always reach the action map.
 - A filter receives mouse events in window pixels, not in logical coordinates.

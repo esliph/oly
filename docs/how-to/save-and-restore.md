@@ -65,7 +65,7 @@ void onStart(oly::app::Engine& engine, oly::native_host::Window& window) overrid
   engine.world().insertResource(Renderer{window.renderer()});
   engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
   engine.addSystem<&draw>(oly::app::Render{}, "draw");
-  engine.world().resource<oly::native_host::Surface>().addEventFilter(saveOnClose, &engine);
+  engine.frameResource<oly::native_host::Surface>().addEventFilter(saveOnClose, &engine);
 
   const std::vector<std::byte> bytes = readSave();
 

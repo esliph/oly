@@ -9,7 +9,7 @@ Show the number of enemies, the game time and the pause on the canvas while you 
 In `web/src/gameplay.ts`, inside `startGameplay`, after the other render systems:
 
 ```ts
-engine.addSystem(Phase.Render, "debugOverlay", (context) => {
+engine.addSystem(Phase.Extract, "debugOverlay", (context) => {
   let enemies = 0;
 
   context.query({ with: [Enemy] }).eachBlock((block) => {

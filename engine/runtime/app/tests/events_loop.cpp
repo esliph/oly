@@ -11,6 +11,7 @@
 
 using oly::app::Engine;
 using oly::app::Events;
+using oly::app::Extract;
 using oly::app::HandlerContext;
 using oly::app::Query;
 using oly::app::Render;
@@ -251,9 +252,9 @@ TEST_CASE("handlers run in a paused step") {
   CHECK_INVARIANTS(fixture.world);
 }
 
-TEST_CASE("event emitted in Render is dispatched in the next step") {
+TEST_CASE("event emitted in Extract is dispatched in the next step") {
   Fixture fixture;
-  fixture.engine.addSystem<&renderEmitsOnce>(Render{}, "render");
+  fixture.engine.addSystem<&renderEmitsOnce>(Extract{}, "render");
   fixture.engine.on<Ping>("ping", recordPingInLog, &fixture.log);
   fixture.start();
   CHECK(fixture.log.calls == std::vector<std::string>{"render"});

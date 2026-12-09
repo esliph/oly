@@ -64,7 +64,7 @@ engine.actions().bind(game::jump, oly::input::Key::Space);
 engine.actions().bind(game::rebindJump, oly::input::Key::F1);
 
 JumpRebinding& rebinding = engine.world().insertResource(JumpRebinding{&engine.actions()});
-engine.world().resource<oly::native_host::Surface>().addEventFilter(takeJumpKey, &rebinding);
+engine.frameResource<oly::native_host::Surface>().addEventFilter(takeJumpKey, &rebinding);
 engine.addSystem<&startRebinding>(oly::app::UpdateBefore{}, "startRebinding");
 ```
 

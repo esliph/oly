@@ -13,6 +13,7 @@
 using doctest::Approx;
 using oly::app::Engine;
 using oly::app::EngineConfig;
+using oly::app::Extract;
 using oly::app::HandlerContext;
 using oly::app::Render;
 using oly::app::Res;
@@ -225,10 +226,10 @@ TEST_CASE("after(0) scheduled by a system runs in the step after its own") {
   CHECK_INVARIANTS(fixture.world);
 }
 
-TEST_CASE("after(0) scheduled in the render phase runs in the next step") {
+TEST_CASE("after(0) scheduled in the extraction phase runs in the next step") {
   Fixture fixture;
   fixture.world.insertResource(SchedulingSystem{&fixture.log});
-  fixture.engine.addSystem<&scheduleOnceFromSystem>(Render{}, "scheduler");
+  fixture.engine.addSystem<&scheduleOnceFromSystem>(Extract{}, "scheduler");
 
   fixture.engine.frame(0.0);
 

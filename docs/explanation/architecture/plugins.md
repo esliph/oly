@@ -43,7 +43,7 @@ Plugins install before the game registers its systems, so the engine never order
 |---|---|---|---|
 | `essentials2d`, `essentials3d` | `Propagation` | fixed step | after `Update`, before `UpdateAfter` |
 | `physics2d` | `Physics` | fixed step | after `Update`, before `essentials2d::Propagation` |
-| `inspector_imgui` | `Overlay` | frame | after `Render`; only with a `native_host::Surface` in the `World` |
+| `inspector_imgui` | `Overlay` | frame | after `Render`; only with a `native_host::Surface` frame resource |
 
 - The C API and the TS client order script systems with `olyEngineOrderSystems`; a script system is exclusive ([capi.md](capi.md)).
 
@@ -108,7 +108,7 @@ The measured cost of propagation is in [Transforms](../transforms.md#what-it-cos
 
 ## inspector_imgui
 
-`plugins/inspector_imgui/` draws the panel of `inspector` with Dear ImGui over the `SDL_Renderer` of the native host, and is built only with `OLY_BUILD_NATIVE_HOST`. With no `native_host::Surface` in the `World` (a headless run), `install` returns at once, so no phase, system or resource changes the order of a headless run. With one, it adds an event filter to the `Surface`, declares `Overlay` and registers `inspector_imgui.drawOverlay` in it ([The panel](../../reference/plugins/inspector-imgui.md#the-panel)). Dear ImGui is a dependency of this plugin alone: the boundary lint refuses its headers under `engine/` ([Modules and boundaries](modules-and-boundaries.md)).
+`plugins/inspector_imgui/` draws the panel of `inspector` with Dear ImGui over the `SDL_Renderer` of the native host, and is built only with `OLY_BUILD_NATIVE_HOST`. With no `native_host::Surface` frame resource (a headless run), `install` returns at once, so no phase, system or resource changes the order of a headless run. With one, it adds an event filter to the `Surface`, declares `Overlay`, registers `inspector_imgui.buildPanel` in `Extract` and `inspector_imgui.drawOverlay` in `Overlay` ([The panel](../../reference/plugins/inspector-imgui.md#the-panel)). Dear ImGui is a dependency of this plugin alone: the boundary lint refuses its headers under `engine/` ([Modules and boundaries](modules-and-boundaries.md)).
 
 ## Test plugins
 

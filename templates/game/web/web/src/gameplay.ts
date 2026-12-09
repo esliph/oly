@@ -17,7 +17,7 @@ export function startGameplay(engine: Engine, drawer: Drawer): void {
 
   engine.addNativeSystem(Phase.Update, "movePlayer");
 
-  engine.addSystem(Phase.Render, "draw", (context) => {
+  engine.addSystem(Phase.Extract, "draw", (context) => {
     drawer.clear();
     context.query({ read: [Position], with: [Player] }).eachBlock((block) => {
       const position = block.read(Position);

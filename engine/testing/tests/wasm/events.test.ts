@@ -162,20 +162,20 @@ test("TS handler destroys directly; repeated event does not break", () => {
   });
 });
 
-test("event emitted in Render is dispatched in the next step", () => {
+test("event emitted in Extract is dispatched in the next step", () => {
   withEngine((engine) => {
     let calls = 0;
-    engine.addSystem(Phase.Render, "emit", (context) => context.emit(Ping, { value: 1 }));
+    engine.addSystem(Phase.Extract, "emit", (context) => context.emit(Ping, { value: 1 }));
     engine.on(Ping, "count", () => {
       ++calls;
     });
     const step = stepper(engine);
 
     step();
-    assert.equal(calls, 0);
+    assert.equal(calls, 1);
 
     step();
-    assert.equal(calls, 1);
+    assert.equal(calls, 2);
   });
 });
 

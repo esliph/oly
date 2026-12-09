@@ -14,6 +14,7 @@
 using oly::app::Engine;
 using oly::app::EngineConfig;
 using oly::app::Events;
+using oly::app::Extract;
 using oly::app::HandlerContext;
 using oly::app::NoStateIndex;
 using oly::app::Render;
@@ -268,17 +269,17 @@ TEST_CASE("inState combines with whilePaused") {
   CHECK_INVARIANTS(fixture.world);
 }
 
-TEST_CASE("inState applies in the render phase") {
+TEST_CASE("inState applies in the extraction phase") {
   Fixture fixture;
-  fixture.engine.addSystem<&recordProbeName>(Render{}, "menuRender").inStates({fixture.menu});
-  fixture.engine.addSystem<&recordProbeName>(Render{}, "playingRender").after("menuRender").inStates({fixture.playing});
+  fixture.engine.addSystem<&recordProbeName>(Extract{}, "menuExtract").inStates({fixture.menu});
+  fixture.engine.addSystem<&recordProbeName>(Extract{}, "playingExtract").after("menuExtract").inStates({fixture.playing});
   fixture.engine.requestState(fixture.menu);
   fixture.start();
 
   fixture.step();
 
-  CHECK(fixture.probe.log.count("menuRender") == 2);
-  CHECK(fixture.probe.log.count("playingRender") == 0);
+  CHECK(fixture.probe.log.count("menuExtract") == 2);
+  CHECK(fixture.probe.log.count("playingExtract") == 0);
   CHECK_INVARIANTS(fixture.world);
 }
 

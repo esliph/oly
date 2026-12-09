@@ -126,7 +126,7 @@ engine.addSystem(Phase.UpdateBefore, "resumeOnPress", resumeOnPress).whilePaused
 whilePaused(): SystemRegistration;
 ```
 
-Makes the system run only while the game is paused ([The loop](../contract/loop.md)). It throws `ContractError` for a system of `Phase.Render` (`whilePaused system=<name>: not valid for a system in the render phase`) and of `Phase.RebuildDerived` (`whilePaused system=<name>: not valid for a system in the rebuild phase`).
+Makes the system run only while the game is paused ([The loop](../contract/loop.md)). It throws `ContractError` for a system of `Phase.Render` (`whilePaused system=<name>: not valid for a system in the render phase`), of `Phase.Extract` (`whilePaused system=<name>: not valid for a system in the extraction phase`) and of `Phase.RebuildDerived` (`whilePaused system=<name>: not valid for a system in the rebuild phase`).
 
 ### `SystemRegistration.inState`
 
@@ -141,7 +141,7 @@ Makes the system run only in the given states, in every phase ([States](../contr
 ### `Phase`
 
 ```ts
-const Phase = { UpdateBefore: 0, Update: 1, UpdateAfter: 2, Render: 3, RebuildDerived: 4 } as const;
+const Phase = { UpdateBefore: 0, Update: 1, UpdateAfter: 2, Render: 3, RebuildDerived: 4, Extract: 5 } as const;
 type Phase = (typeof Phase)[keyof typeof Phase];
 ```
 
@@ -242,7 +242,7 @@ On `Engine` and on every context. `time` is the game time in seconds ([The loop]
 get interpolation(): number;
 ```
 
-In `Phase.Render`, how far, from 0 to 1, the real time is between the last fixed step and the next ([The loop](../contract/loop.md)).
+In `Phase.Extract`, how far, from 0 to 1, the real time is between the last fixed step and the next ([The loop](../contract/loop.md)).
 
 ## Pause
 
