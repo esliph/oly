@@ -61,6 +61,10 @@ namespace oly::assets {
     if (handle.isNull()) {
       const LoaderEntry* loader = findLoader(path, typeName);
       OLY_ASSERT(loader != nullptr, "load path=%.*s type=%.*s: no loader for the extension \"%.*s\" and this type", int(path.size()), path.data(), int(typeName.size()), typeName.data(), int(extensionOf(path).size()), extensionOf(path).data());
+      if (loader == nullptr) {
+        return {};
+      }
+
       resolveSource("load", path, typeName);
       handle = startLoad(path, *loader);
     } else {
@@ -271,9 +275,17 @@ namespace oly::assets {
   void AssetServer::applyLeaseChange(const LeaseChange& change) {
     const UntypedHandle handle = change.handle;
     OLY_ASSERT(isCurrent(handle), "applyLeases handle=%u:%u delta=%d: stale handle, its asset was freed", handle.slot, handle.generation, change.delta);
+    if (!isCurrent(handle)) {
+      return;
+    }
+
     Slot& slot = slots_[handle.slot];
     const int64_t count = int64_t(slot.ownerCount) + change.delta;
     OLY_ASSERT(count >= 0, "applyLeases handle=%u:%u path=%s type=%.*s: release below 0 (count %u, delta %d)", handle.slot, handle.generation, slot.path.c_str(), int(types_[slot.typeIndex].name.size()), types_[slot.typeIndex].name.data(), slot.ownerCount, change.delta);
+
+    if (count < 0) {
+      return;
+    }
 
     slot.ownerCount = static_cast<uint32_t>(count);
     if (slot.ownerCount == 0 && slot.dependencyCount == 0) {

@@ -7,6 +7,7 @@
 #include "oly/app/engine.hpp"
 #include "oly/app/plugin.hpp"
 #include "oly/app/service.hpp"
+#include "oly/core/assert.hpp"
 
 using oly::app::Engine;
 using oly::app::Plugin;
@@ -128,3 +129,16 @@ TEST_CASE("a system reads the service resource of its role") {
   CHECK(world.resource<Heard>().provider == "loud");
   CHECK_INVARIANTS(world);
 }
+
+#if !OLY_ENABLE_ASSERTS
+TEST_CASE("with several providers and no choice the role stays unresolved, whatever the install order") {
+  oly::ecs::World world;
+  Engine engine(world);
+  engine.provideService<Greeter>("loud", std::make_unique<LoudGreeter>());
+  engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
+
+  Greeter* greeter = engine.service<Greeter>();
+
+  CHECK(greeter == nullptr);
+}
+#endif

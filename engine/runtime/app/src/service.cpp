@@ -75,6 +75,8 @@ namespace oly::app::detail {
       }
 
       OLY_ASSERT(false, "service: role \"%s\" has several providers (%s) and the game chose none", role.name.c_str(), names.c_str());
+
+      return nullptr;
     }
 
     return role.providers.empty() ? nullptr : &role.providers.front();

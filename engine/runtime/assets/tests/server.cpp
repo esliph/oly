@@ -14,6 +14,7 @@
 #include "oly/assets/loader.hpp"
 #include "oly/assets/memory_source.hpp"
 #include "oly/assets/store.hpp"
+#include "oly/core/assert.hpp"
 #include "oly/ecs/world.hpp"
 
 namespace {
@@ -414,3 +415,47 @@ TEST_CASE("restoreAsset refuses owner leases that would pass UINT32_MAX and keep
   CHECK_MESSAGE(overflowError.find("UINT32_MAX") != std::string::npos, overflowError);
   CHECK(fixture.server.leaseCount(handle) == UINT32_MAX - 1);
 }
+
+#if !OLY_ENABLE_ASSERTS
+// A contract violation is an assert in a build with asserts; without them it must not touch another asset.
+TEST_CASE("a second release of a freed handle leaves the asset that reuses its slot alone") {
+  ServerFixture fixture;
+  fixture.source.write("a.txt", bytesOf("alpha"));
+  fixture.source.write("b.txt", bytesOf("beta"));
+  const oly::assets::Handle<Text> first = fixture.loadReady("a.txt");
+  fixture.server.release(first.untyped);
+  fixture.step();
+  const oly::assets::Handle<Text> second = fixture.loadReady("b.txt");
+
+  fixture.server.release(first.untyped);
+  fixture.step();
+  fixture.step();
+
+  CHECK(second.untyped.slot == first.untyped.slot);
+  CHECK(fixture.server.leaseCount(second.untyped) == 1);
+  CHECK(fixture.server.state(second.untyped) == oly::assets::LoadState::Loaded);
+  CHECK(fixture.get(second)->value == "beta");
+}
+
+TEST_CASE("a release below zero keeps the count at zero instead of wrapping it") {
+  ServerFixture fixture;
+  fixture.source.write("a.txt", bytesOf("alpha"));
+  const oly::assets::Handle<Text> handle = fixture.loadReady("a.txt");
+  const std::vector<oly::assets::LeaseChange> twoReleases{{handle.untyped, -1}, {handle.untyped, -1}};
+
+  fixture.server.applyLeases(twoReleases);
+
+  CHECK(fixture.server.leaseCount(handle.untyped) == 0);
+}
+
+TEST_CASE("a load of a path with no loader returns the null handle") {
+  ServerFixture fixture;
+  fixture.source.write("a.unknown", bytesOf("alpha"));
+
+  const oly::assets::Handle<Text> handle = fixture.server.load<Text>("a.unknown");
+  fixture.step();
+
+  CHECK(handle.untyped.isNull());
+  CHECK(fixture.server.liveAssetCount() == 0);
+}
+#endif
