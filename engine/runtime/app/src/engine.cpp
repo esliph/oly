@@ -318,9 +318,20 @@ namespace oly::app {
       const SystemEntry& entry = systems_[index];
       const std::string_view frameParameter = input.systems[index].access.frameParameter;
       const bool inFixedStep = entry.info.schedule == ScheduleKind::FixedStep || entry.info.schedule == ScheduleKind::Rebuild;
+      const Access& access = input.systems[index].access;
 
       if (inFixedStep && !frameParameter.empty()) {
         errors.push_back("system \"" + entry.name + "\" of phase \"" + phases_[entry.info.phase].name + "\" of " + (entry.info.schedule == ScheduleKind::Rebuild ? "the rebuild" : "the fixed step") + " takes \"" + std::string(frameParameter) + "\", which only extraction and render phases may take");
+      }
+
+      if (entry.info.schedule == ScheduleKind::Frame) {
+        const std::string prefix = "system \"" + entry.name + "\" of phase \"" + phases_[entry.info.phase].name + "\" of the frame takes \"";
+
+        if (!access.worldParameter.empty()) {
+          errors.push_back(prefix + std::string(access.worldParameter) + "\", which reaches the World; a render phase takes snapshots, frame resources, StepInfo and LateActions");
+        } else if (!access.backSnapshotParameter.empty()) {
+          errors.push_back(prefix + std::string(access.backSnapshotParameter) + "\", which only an extraction phase may write");
+        }
       }
     }
 
@@ -518,6 +529,12 @@ namespace oly::app {
     }
 
     front_ = 1 - front_;
+    synchronizeRender();
+  }
+
+  void Engine::synchronizeRender() {
+    renderStep_ = StepInfo{time(), static_cast<float>(fixedDeltaTime_), static_cast<float>(interpolation_), pauseRequest_.requested(), &renderMachineStates_};
+    renderMachineStates_ = machineStates_;
   }
 
   void Engine::runFixedStep() {
@@ -572,7 +589,7 @@ namespace oly::app {
         const std::byte* data = queues_.batchData(type);
 
         for (HandlerEntry& entry : handlers_[type]) {
-          if (!runsIn(entry.conditions)) {
+          if (!runsIn(entry.conditions, machineStates_)) {
             continue;
           }
 
@@ -675,7 +692,7 @@ namespace oly::app {
       return;
     }
 
-    if (!runsIn(entry.conditions)) {
+    if (!runsIn(entry.conditions, *run.step.machines)) {
       return;
     }
 
@@ -724,11 +741,35 @@ namespace oly::app {
     leases_.clear();
   }
 
+  // A render system holds no World parameter, so it reads no change tick, records no command or event and leaves nothing to flush.
+  template <bool Timed>
+  void Engine::runRenderPhase(PhaseRun& run) {
+    for (detail::PhaseSegment& segment : runs_->segments[run.phase]) {
+      run.firstTick = 0;
+      run.firstSlot = segment.firstSlot;
+
+      for (uint32_t slot = segment.firstSlot; slot < segment.firstSlot + segment.count; ++slot) {
+        runSlot<Timed>(run, slot, 0);
+      }
+    }
+
+    if constexpr (Timed) {
+      flushTimings_[flushSlot_[run.phase]].nanoseconds = 0;
+    }
+  }
+
   template <bool Timed>
   void Engine::runSystems(uint32_t phase) {
     const ScheduleKind schedule = phases_[phase].schedule;
-    PhaseRun run{*this, phase, StepInfo{time(), static_cast<float>(fixedDeltaTime_), static_cast<float>(interpolation_), pauseRequest_.requested(), &machineStates_}, schedule == ScheduleKind::FixedStep, schedule == ScheduleKind::Frame || schedule == ScheduleKind::Extraction};
+    const bool rendering = schedule == ScheduleKind::Frame;
+    PhaseRun run{*this, phase, rendering ? renderStep_ : StepInfo{time(), static_cast<float>(fixedDeltaTime_), static_cast<float>(interpolation_), pauseRequest_.requested(), &machineStates_}, schedule == ScheduleKind::FixedStep, rendering || schedule == ScheduleKind::Extraction};
     const bool sideBySide = !run.frameSchedule && !registrationFailed_ && pool_.threadCount() > 1;
+
+    if (rendering) {
+      runRenderPhase<Timed>(run);
+
+      return;
+    }
 
     for (detail::PhaseSegment& segment : runs_->segments[phase]) {
       run.firstTick = world_.advanceChangeTick(segment.count);

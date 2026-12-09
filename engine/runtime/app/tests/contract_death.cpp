@@ -1001,6 +1001,67 @@ namespace {
     engine.addSystem<&idle>(oly::app::Extract{}, "extractIdle").whilePaused();
   }
 
+  void drawFromWorld(oly::app::Query<const DeathCounter> counters) {
+    counters.each([](const DeathCounter&) {});
+  }
+
+  void drawFromResource(oly::app::Res<const oly::input::ActionMap> actions) {
+    [[maybe_unused]] const oly::input::ActionMap* map = &*actions;
+  }
+
+  void drawWithCommands(oly::app::Commands commands) {
+    commands.spawn(DeathCounter{});
+  }
+
+  void drawIntoBack(oly::app::ExtractInto<DeathSnapshot> snapshot) {
+    ++snapshot->value;
+  }
+
+  struct LatePhase {};
+
+  void queryInRender() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.addSystem<&drawFromWorld>(oly::app::Render{}, "draw");
+
+    engine.frame(0.0);
+  }
+
+  void resourceInRender() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.addSystem<&drawFromResource>(oly::app::Render{}, "draw");
+
+    engine.frame(0.0);
+  }
+
+  void commandsInRender() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.addSystem<&drawWithCommands>(oly::app::Render{}, "draw");
+
+    engine.frame(0.0);
+  }
+
+  void backSnapshotInRender() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.addSnapshot<DeathSnapshot>();
+    engine.addSystem<&drawIntoBack>(oly::app::Render{}, "draw");
+
+    engine.frame(0.0);
+  }
+
+  void frameParameterInPluginFixedPhase() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.insertFrameResource(DeathCounter{});
+    engine.addSystem<&bumpCounter>(LatePhase{}, "bumpLate");
+    engine.addPhase<LatePhase>(oly::app::FixedStep{});
+
+    engine.frame(0.0);
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -1089,6 +1150,11 @@ int main(int argumentCount, char** arguments) {
     {"snapshot_not_added", snapshotNotAdded, {"system \"fill\"", "needs snapshot", "DeathSnapshot"}},
     {"extract_while_paused", extractWhilePaused, {"extraction system \"extractIdle\"", "cannot be whilePaused"}},
     {"frame_resource_conflict", frameResourceConflict, {"bumpA", "bumpB", "have no order", "FrameResourceKey"}},
+    {"query_in_render", queryInRender, {"system \"draw\"", "Query", "reaches the World"}},
+    {"resource_in_render", resourceInRender, {"system \"draw\"", "ActionMap", "reaches the World"}},
+    {"commands_in_render", commandsInRender, {"system \"draw\"", "Commands", "reaches the World"}},
+    {"back_snapshot_in_render", backSnapshotInRender, {"system \"draw\"", "ExtractInto", "only an extraction phase may write"}},
+    {"frame_parameter_in_plugin_fixed_phase", frameParameterInPluginFixedPhase, {"LatePhase", "FrameRes"}},
     {"frame_resource_in_fixed_step", frameResourceInFixedStep, {"system \"readSurface\"", "FrameRes", "fixed step"}},
   };
 

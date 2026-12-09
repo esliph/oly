@@ -224,6 +224,10 @@ engine.addSystem<&extractPositions>(oly::app::Extract{}, "extractPositions");
 engine.addSystem<&draw>(oly::app::Render{}, "draw");
 ```
 
+### A render phase
+
+A system of a render phase (a phase of the `Frame` schedule) takes `Extracted<T>`, `FrameRes<T>`, `StepInfo` and `SystemInfo`, and nothing that reaches the `World`: `Query`, `Lookup`, `Res`, `Commands`, `Events`, `Tasks`, `StateRequest`, `ecs::World&` and `ExtractInto<T>` stop the first `frame` ([Errors](../errors.md)). A render phase runs on copies that the `Engine` takes after the swap of the snapshots: the `StepInfo` (`time`, `fixedDeltaTime`, `interpolation`, `paused`) and the current states of the machines. So `inStates` of a render system tests the states at the synchronization point, and `StepInfo::state` returns them. A render phase records no command and no event and flushes nothing, so its `FlushTiming` is 0 ns. `StepInfo::launchedSteps` is the number of fixed steps launched for the frame; it is 0 until the pipelined mode ([Parallel](../contract/parallel.md)) and in a frame that launched none.
+
 ## Phases and constraints
 
 The built-in phases and the schedules are tags in `oly/app/phase.hpp`:
@@ -410,7 +414,7 @@ class FrameRes {
 };
 ```
 
-A frame resource, `T` or `const T`: an object of the `Engine`'s frame side, outside the `World`, inserted with [`Engine::insertFrameResource`](#engineinsertframeresource). Only an extraction phase or a render phase takes it. A system of a fixed-step or rebuild phase that takes one stops the first `frame` (`system "<name>" of phase "<P>" of the fixed step takes "<parameter>", which only extraction and render phases may take`). A `FrameRes<T>` whose frame resource is not inserted stops the first `frame` with the system's name. Two systems of one phase that take the same frame resource, one of them as a write, need an order between them, as for `Res<T>`.
+A frame resource, `T` or `const T`: an object of the `Engine`'s frame side, outside the `World`, inserted with [`Engine::insertFrameResource`](#engineinsertframeresource). Only an extraction phase or a render phase takes it. A system of a fixed-step or rebuild phase that takes one stops the first `frame` (`system "<name>" of phase "<P>" of the fixed step takes "<parameter>", which only extraction and render phases may take`). A render phase takes frame resources, `Extracted<T>`, `StepInfo` and `SystemInfo`, and nothing that reaches the `World` ([A render phase](#a-render-phase)). A `FrameRes<T>` whose frame resource is not inserted stops the first `frame` with the system's name. Two systems of one phase that take the same frame resource, one of them as a write, need an order between them, as for `Res<T>`.
 
 ### `ExtractInto` and `Extracted`
 
@@ -419,7 +423,7 @@ template <class T> class ExtractInto { public: T& get() const noexcept; T& opera
 template <class T> class Extracted { public: const T& get() const noexcept; const T& operator*() const noexcept; const T* operator->() const noexcept; };
 ```
 
-The two instances of a snapshot added with [`Engine::addSnapshot`](#snapshots). `ExtractInto<T>` is the back instance, which a system of an extraction phase fills; `Extracted<T>` is the front instance, which the extraction phases and the render phases read. A system that takes `ExtractInto<T>` in any other phase stops the first `frame`. Two extraction systems that take the same `ExtractInto<T>` need an order between them. A snapshot that was not added stops the first `frame` (`system "<name>" needs snapshot "<Type>", which is not added`).
+The two instances of a snapshot added with [`Engine::addSnapshot`](#snapshots). `ExtractInto<T>` is the back instance, which a system of an extraction phase fills; `Extracted<T>` is the front instance, which the extraction phases and the render phases read. A system that takes `ExtractInto<T>` in any other phase stops the first `frame` (in a render phase: `... takes "<parameter>", which only an extraction phase may write`). Two extraction systems that take the same `ExtractInto<T>` need an order between them. A snapshot that was not added stops the first `frame` (`system "<name>" needs snapshot "<Type>", which is not added`).
 
 ### `Commands`
 

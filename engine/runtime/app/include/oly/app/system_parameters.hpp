@@ -44,6 +44,8 @@ namespace oly::app {
     float interpolation;
     bool paused;
     const detail::MachineStates* machines;
+    // The fixed steps the simulation launched for this frame; the first render of a frame reads it to tell a frame that stepped from one that did not.
+    uint32_t launchedSteps = 0;
 
     // index is NoStateIndex when the machine is not active.
     State state(Machine machine) const noexcept {

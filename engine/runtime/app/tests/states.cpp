@@ -15,6 +15,7 @@ using oly::app::Engine;
 using oly::app::EngineConfig;
 using oly::app::Events;
 using oly::app::Extract;
+using oly::app::FrameRes;
 using oly::app::HandlerContext;
 using oly::app::NoStateIndex;
 using oly::app::Render;
@@ -280,6 +281,46 @@ TEST_CASE("inState applies in the extraction phase") {
 
   CHECK(fixture.probe.log.count("menuExtract") == 2);
   CHECK(fixture.probe.log.count("playingExtract") == 0);
+  CHECK_INVARIANTS(fixture.world);
+}
+
+struct RenderSeen {
+  int extractedInMenu = 0;
+  int renderedInMenu = 0;
+};
+
+void countExtractInMenu(oly::app::FrameRes<RenderSeen> seen) {
+  ++seen->extractedInMenu;
+}
+
+void countRenderInMenu(oly::app::FrameRes<RenderSeen> seen) {
+  ++seen->renderedInMenu;
+}
+
+void closeMenuOnSecondStep(Res<Probe> probe, StateRequest<machines::Game> stateRequest) {
+  probe->log.calls.push_back("step");
+
+  if (probe->log.calls.size() == 2) {
+    stateRequest.request(machines::playing);
+  }
+}
+
+TEST_CASE("a render phase sees the state conditions of the synchronization point") {
+  Fixture fixture;
+  RenderSeen& seen = fixture.engine.insertFrameResource(RenderSeen{});
+  fixture.engine.addSystem<&closeMenuOnSecondStep>(Update{}, "closeMenu");
+  fixture.engine.addSystem<&countExtractInMenu>(Extract{}, "extractInMenu").inStates({fixture.menu});
+  fixture.engine.addSystem<&countRenderInMenu>(Render{}, "renderInMenu").inStates({fixture.menu});
+  fixture.engine.requestState(fixture.menu);
+  fixture.start();
+
+  for (int frameIndex = 0; frameIndex < 5; ++frameIndex) {
+    fixture.step();
+  }
+
+  CHECK(seen.extractedInMenu > 0);
+  CHECK(seen.extractedInMenu < 6);
+  CHECK(seen.renderedInMenu == seen.extractedInMenu);
   CHECK_INVARIANTS(fixture.world);
 }
 

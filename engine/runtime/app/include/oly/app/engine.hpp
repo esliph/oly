@@ -175,6 +175,9 @@ namespace oly::app {
     std::vector<uint32_t> requestedStates_; // [MachineId]: NoStateIndex when none
     std::vector<uint32_t> appliedRequests_; // [MachineId]: the requests taken at stage 5
     detail::MachineStates machineStates_;
+    // What a render phase reads, copied at the synchronization point, after the swap: a render system never reaches the Engine's own state.
+    StepInfo renderStep_{0.0, 0.0f, 0.0f, false, nullptr};
+    detail::MachineStates renderMachineStates_;
     StateHookId stateHookCount_ = 0;
     std::vector<ecs::QueryById*> scopedQueries_; // [MachineId], created on the first cleanup of each machine: creating them in the constructor would change the World's query count
     std::vector<ecs::Entity> scopedEntities_;
@@ -564,6 +567,9 @@ namespace oly::app {
     void runRebuild();
     void advanceClock(double nowSeconds);
     void runExtraction();
+    void synchronizeRender();
+    template <bool Timed>
+    void runRenderPhase(PhaseRun& run);
     template <bool Timed>
     void runSystems(uint32_t phase);
     template <bool Timed>
@@ -605,9 +611,9 @@ namespace oly::app {
     void stopMachine(MachineId machine);
     void transitionMachine(MachineId machine, uint32_t to);
 
-    bool runsIn(const std::vector<StateCondition>& conditions) const noexcept {
+    static bool runsIn(const std::vector<StateCondition>& conditions, const detail::MachineStates& states) noexcept {
       for (const StateCondition& condition : conditions) {
-        const uint32_t current = machineStates_.current[condition.machine];
+        const uint32_t current = states.current[condition.machine];
 
         if (current == NoStateIndex || ((condition.mask >> current) & 1u) == 0) {
           return false;
