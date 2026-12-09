@@ -20,6 +20,7 @@ namespace oly::app::detail {
     std::atomic<std::thread::id> workerId_{};
     bool pending_ = false;
     bool busy_ = false;
+    bool started_ = false;
     bool stopping_ = false;
 
    public:
@@ -34,6 +35,10 @@ namespace oly::app::detail {
     // Returns once the launched work is done, with the exception it threw (null when none); never throws. Called from
     // inside the work it returns null at once, because waiting for itself would never end.
     std::exception_ptr wait() noexcept;
+    // The launched work calls it once it has begun; waitUntilStarted returns then, or when the work ends without calling it.
+    // The frame thread waits so that what it does next, its render, cannot come before the steps it launched.
+    void signalStarted() noexcept;
+    void waitUntilStarted() noexcept;
     bool running() const noexcept;
     bool onThisThread() const noexcept;
 

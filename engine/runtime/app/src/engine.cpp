@@ -23,7 +23,7 @@ namespace oly::app {
 
     constexpr uint32_t MissingIndex = 0xFFFFFFFFu;
 
-    const char* scheduleWord(ScheduleKind schedule) {
+    [[maybe_unused]] const char* scheduleWord(ScheduleKind schedule) {
       switch (schedule) {
         case ScheduleKind::Rebuild:
           return "rebuild";
@@ -577,6 +577,8 @@ namespace oly::app {
     if (launched > 0) {
       stepsRunning_ = true;
       simulation_.launch(&runLaunchedStepsOf, this);
+      // Waking the thread takes an unbounded time; a render that ended before the steps began would not overlap them.
+      simulation_.waitUntilStarted();
     }
 
     if (timingEnabled_) {
@@ -645,6 +647,8 @@ namespace oly::app {
     if (timingEnabled_) {
       stepsStartNanoseconds_ = clockNanoseconds();
     }
+
+    simulation_.signalStarted();
 
     for (uint32_t step = 0; step < launchedSteps_; ++step) {
       runFixedStep();

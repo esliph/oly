@@ -26,6 +26,7 @@ namespace oly::app::detail {
       context_ = context;
       pending_ = true;
       busy_ = true;
+      started_ = false;
     }
 
     if (!thread_.joinable()) {
@@ -44,6 +45,20 @@ namespace oly::app::detail {
     changed_.wait(lock, [this] { return !busy_; });
 
     return std::exchange(error_, nullptr);
+  }
+
+  void SimulationThread::signalStarted() noexcept {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      started_ = true;
+    }
+
+    changed_.notify_all();
+  }
+
+  void SimulationThread::waitUntilStarted() noexcept {
+    std::unique_lock<std::mutex> lock(mutex_);
+    changed_.wait(lock, [this] { return started_ || !busy_; });
   }
 
   bool SimulationThread::running() const noexcept {

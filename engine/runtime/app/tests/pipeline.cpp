@@ -280,6 +280,39 @@ TEST_CASE("engine calls from inside a step do not wait for themselves") {
   CHECK(counts.handled > 0);
 }
 
+// A frame renders after the simulation thread started the steps it launched, so the two intervals intersect whenever the steps outlast
+// the render: waking a thread takes an unbounded time, and without the wait a short render could end before the steps began.
+TEST_CASE("the render of a frame starts after the steps it launched began") {
+  oly::ecs::World world;
+  EngineConfig config;
+  config.pipelined = true;
+  Engine engine(world, config);
+  engine.addSystem<&idleSystemA>(Update{}, "idle");
+  engine.setTimingEnabled(true);
+
+  double now = 0.0;
+  engine.frame(now);
+  uint64_t previousRenderStart = 0;
+  int checked = 0;
+
+  for (int frameIndex = 0; frameIndex < 300; ++frameIndex) {
+    now += 1.0 / 60;
+    engine.frame(now);
+    const oly::app::FrameTiming timing = engine.frameTiming();
+
+    if (timing.steps > 0 && previousRenderStart > 0) {
+      CHECK(timing.stepsStartNanoseconds <= previousRenderStart);
+      ++checked;
+    }
+
+    previousRenderStart = timing.renderStartNanoseconds;
+  }
+
+  engine.waitForSimulation();
+
+  CHECK(checked > 200);
+}
+
 // A system may run on a pool worker, which is not the simulation thread: waiting for the simulation there waits for the job it runs in.
 TEST_CASE("engine calls from a system on a pool worker do not wait for the simulation") {
   oly::ecs::World world;
