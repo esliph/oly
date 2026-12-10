@@ -354,6 +354,41 @@ Not gated (design §6.7): the ratios are recorded, with no target. A is phase 4 
 - On the machine's cores every p50 ratio is between 0.899 and 1.029.
 - On 8 threads every p50 ratio but two is between 0.996 and 1.045. S5 reads 1.096 and S1 at 100000 reads 1.163, with pairs on both sides of 1 (0.831 to 1.559 and 0.912 to 1.405); on the machine's cores the same two read 1.000 and 1.029. The A/A noise was not measured again in this session, so neither is called a change, nor ruled out.
 
+## Phase 6a (extraction and pipeline)
+
+### Overlap
+
+- Command: `ENXAME_RUN_ARGUMENTS="--render-workload --pipelined" sh games/enxame/compare/compare.sh --single ba06756 S1`, then the same with `--render-workload` alone, 10 repetitions each after a warm-up run, release build, timing on (the harness default), on the machine's cores (12 job threads), the runs under 8 CPUs (`.superpowers/cpu-measure.yaml`). `ba06756` is the end of the code of phase 6a. The summaries are `ba06756-pipelined-S1-100000.json` and `ba06756-sequential-S1-100000.json`.
+- **Row 15, overlap: in every pipelined repetition at 100 000, 599 of the 600 measured frames overlap: the render phases of frame k intersect the steps that frame k + 1 joins. The one that does not is the last frame, which no measured frame follows.** The sequential runs report 0. S1 at 1000 and 10000 overlap the same way.
+- The frame period is the time from one `frame` call to the next; the headless loop has no vsync. Its ratio is recorded, with no target (rule 4).
+
+| median of 10 (ns) | pipelined | sequential | ratio |
+|---|---|---|---|
+| period p50 | 4883160 | 5745863 | 0.850 |
+| period p99 | 23149957 | 18914898 | 1.224 |
+| extraction p50 | 176480 | 195575 | |
+| render phases p50 | 588748 | 509790 | |
+
+- The p99 period is higher pipelined; its cause was not measured.
+- The extraction (the sprite snapshot of 100 000 entities) costs about 0.18 ms per frame, on the frame thread.
+
+### Cost against phase 0
+
+- Command: `ENXAME_SCENARIOS=S1 sh games/enxame/compare/compare.sh 5eec212 ba06756`, A is phase 0 and B is `ba06756` with the pipeline off and no render workload, 10 repetitions each, alternating, release build; the build ran under 4 CPUs and the runs under 8. `ENXAME_SCENARIOS` keeps only the named scenarios of a compare. B runs on the machine's cores (12 job threads). The summaries are the `5eec212-ba06756-S1-<size>.json` files.
+
+| scenario | size | ratio p50, cores | pairs p50 | ratio p99 |
+|---|---|---|---|---|
+| S1 | 1000 | 2.712 | 1.745 to 3.236 | 12.069 |
+| S1 | 10000 | 1.001 | 0.826 to 1.145 | 6.281 |
+| S1 | 100000 | 0.428 | 0.300 to 0.506 | 1.009 |
+
+- The ratio in force for S1 is on 8 threads (row 2, at most 0.35; 0.305 in phase 4); no earlier phase recorded S1 against phase 0 on the machine's cores, so these ratios are context. Twelve job threads ran under an 8-CPU quota, and the pairs are wide (IQR 0.120 at 100 000).
+- **Not recorded: the same comparison on 8 threads.** Its run was stopped twice by the host running out of memory during the build.
+
+### Hashes
+
+**Row 3: S5's `World` hash is `0x21c16d888746fd84` with the pipeline off and on, on 1 and 8 threads (`enxame.hash.S5`, `S5_threads8`, `S5_pipelined`, `S5_pipelined_threads8`), and on `web` (`enxame.web.hash.S5`).** The per-step hash trace of S5 over 300 steps is equal with and without `--pipelined` (`enxame.hash_trace_pipelined`), and S1 with the render workload keeps its hash pipelined (`enxame.hash.S1_pipelined`, `S1_pipelined_threads8`).
+
 ## Limits
 
 - Absolute numbers are context; compare ratios measured in the same session.
