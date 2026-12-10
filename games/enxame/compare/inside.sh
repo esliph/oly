@@ -7,8 +7,9 @@
 #   inside.sh single <dir> <commit> <scenario> <results>
 #
 # <dir-*> are checkouts of the two commits and <results> a folder, all relative to /app. The environment holds
-# ENXAME_REPETITIONS (default 10), ENXAME_STEPS (empty: the frozen run length), ENXAME_THREADS (empty: no --threads) and
-# ENXAME_RUN_ARGUMENTS (empty: none; options added to the runs of `single`, such as "--render-workload --pipelined").
+# ENXAME_REPETITIONS (default 10), ENXAME_STEPS (empty: the frozen run length), ENXAME_THREADS (empty: no --threads),
+# ENXAME_RUN_ARGUMENTS (empty: none; options added to the runs of `single`, such as "--render-workload --pipelined") and
+# ENXAME_SCENARIOS (empty: every run both commits list; else the scenarios `compare` keeps, separated by spaces, such as "S1").
 set -eu
 
 repetitions="${ENXAME_REPETITIONS:-10}"
@@ -16,6 +17,7 @@ warmUpFolder="${TMPDIR:-/tmp}"
 stepArguments=""
 threadArguments=""
 runArguments="${ENXAME_RUN_ARGUMENTS:-}"
+scenarios="${ENXAME_SCENARIOS:-}"
 
 if [ -n "${ENXAME_STEPS:-}" ]; then
   stepArguments="--steps $ENXAME_STEPS"
@@ -85,6 +87,11 @@ compare() {
   # grep exits 1 when it selects nothing, which is a valid answer here.
   runs="$(grep -Fx -f "$listB" "$listA" || true)"
   [ -n "$runs" ] || fail "the two commits list no run in common"
+
+  if [ -n "$scenarios" ]; then
+    runs="$(echo "$runs" | awk -v keep=" $scenarios " 'index(keep, " " $1 " ")')"
+    [ -n "$runs" ] || fail "the two commits list no run of $scenarios"
+  fi
 
   {
     grep -vFx -f "$listB" "$listA" || true
