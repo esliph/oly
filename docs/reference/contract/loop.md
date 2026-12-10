@@ -105,7 +105,9 @@ A phase is a group of systems that runs together and ends with one flush of thei
 
 With `EngineConfig::pipelined` the order of a frame changes: frame k joins the steps that frame k − 1 launched, replays the host input, runs the extraction phases and the swap, launches the steps its time holds on the simulation thread, and runs the render phases while they run, on the extracted state. The screen shows the state after the steps of frame k − 1: one frame of latency, and a render phase sees `StepInfo::launchedSteps`, the number of steps launched. The first call still records the time and extracts the first `World`; it launches no step.
 
-- The steps, and the host input they read, are the same as with the mode off, so a replay gives the same `World` and the same hash in both modes.
+- The steps, the host input and the interpolation they read are the same as with the mode off, so a replay gives the same `World` and the same hash in both modes, as long as no extraction system writes what the steps read: the first steps follow two extractions instead of one.
+- `interpolation` between frames and in the render phases of frame k is the one frame k − 1 left when it launched its steps, the fraction of the state the render draws.
+- A frame that launches steps runs its render phases once the simulation thread has begun them, so the render overlaps the steps however short it is.
 - An exception in the steps reaches the next `frame` call, which rethrows it before it runs anything; the call after that recovers ([A system that throws](#a-system-that-throws)).
 - After `frame` returns, the simulation thread owns the `World` until `Engine::waitForSimulation()` ([The pipelined mode](../cpp/engine-and-systems.md#the-pipelined-mode)).
 

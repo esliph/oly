@@ -48,8 +48,20 @@ namespace {
     int stepsAfterFailure = 0;
   };
 
+  struct Pong {
+    int value;
+  };
+
   struct Observed {
     std::vector<bool> sawRender;
+  };
+
+  struct Tally {
+    int value;
+  };
+
+  struct Interpolations {
+    std::vector<float> seen;
   };
 
   std::atomic<bool> g_renderRan{false};
@@ -168,6 +180,35 @@ namespace {
   void idleSystemC() {}
 
   void idleSystemD() {}
+
+  void idleHandler(HandlerContext&) {}
+
+  void idleHook(oly::app::StateContext&) {}
+
+  void recordInterpolation(Res<Interpolations> interpolations, const StepInfo& step) {
+    interpolations->seen.push_back(step.interpolation);
+  }
+
+  std::vector<float> interpolationsOf(bool pipelined) {
+    oly::ecs::World world;
+    EngineConfig config;
+    config.pipelined = pipelined;
+    Engine engine(world, config);
+    Interpolations& interpolations = world.insertResource(Interpolations{});
+    engine.addSystem<&recordInterpolation>(Update{}, "record");
+
+    const double deltas[] = {1.5 / 60, 0.004, 1.0 / 30 + 0.003};
+    double now = 0.0;
+
+    for (int frameIndex = 0; frameIndex < 60; ++frameIndex) {
+      now += deltas[frameIndex % 3];
+      engine.frame(now);
+    }
+
+    engine.waitForSimulation();
+
+    return interpolations.seen;
+  }
 
   void callEngineFromHandler(HandlerContext& context) {
     Engine& engine = *static_cast<Engine*>(context.userData());
@@ -361,6 +402,72 @@ TEST_CASE("setHidden while steps run waits, then releases the buttons") {
   engine.actions().capture();
 
   CHECK_FALSE(engine.actions().button(fire).held);
+}
+
+TEST_CASE("calls between frames that change the simulation wait for the launched steps") {
+  oly::ecs::World world;
+  EngineConfig config;
+  config.pipelined = true;
+  Engine engine(world, config);
+  engine.declareMachine(machines::game);
+  engine.declareEvent<Ping>();
+  const oly::app::HandlerId handler = engine.on<Ping>("idle", idleHandler);
+  const oly::app::SystemId sleeper = engine.addSystem<&sleepThenFinish>(Update{}, "sleep").id();
+  engine.frame(0.0);
+  g_stepFinished.store(false);
+  engine.frame(1.0 / 60);
+
+  SUBCASE("setWhilePaused") {
+    engine.setWhilePaused(sleeper, true);
+  }
+
+  SUBCASE("declareAction") {
+    engine.declareAction(oly::input::buttonAction("pipeline_test::late").id);
+  }
+
+  SUBCASE("declareEvent") {
+    engine.declareEvent<Pong>();
+  }
+
+  SUBCASE("on") {
+    engine.on<Ping>("late", idleHandler);
+  }
+
+  SUBCASE("setSystemStates") {
+    engine.setSystemStates(sleeper, {machines::menu});
+  }
+
+  SUBCASE("setHandlerStates") {
+    engine.setHandlerStates(handler, {machines::menu});
+  }
+
+  SUBCASE("onEnter") {
+    engine.onEnter(machines::playing, "late", idleHook);
+  }
+
+  CHECK(g_stepFinished.load());
+}
+
+TEST_CASE("a frame resource inserted while the steps run is found") {
+  oly::ecs::World world;
+  EngineConfig config;
+  config.pipelined = true;
+  Engine engine(world, config);
+  engine.addSystem<&sleepThenFinish>(Update{}, "sleep");
+  engine.frame(0.0);
+  engine.frame(1.0 / 60);
+
+  engine.insertFrameResource(Tally{3});
+
+  CHECK(engine.frameResource<Tally>().value == 3);
+}
+
+TEST_CASE("a fixed step sees the same interpolation with the pipeline on and off") {
+  const std::vector<float> sequential = interpolationsOf(false);
+
+  const std::vector<float> pipelined = interpolationsOf(true);
+
+  CHECK(pipelined == sequential);
 }
 
 TEST_CASE("the timings read between frames are the steps the previous frame launched") {

@@ -221,6 +221,8 @@ namespace oly::app {
   }
 
   void Engine::setWhilePaused(SystemId system, bool whilePaused) {
+    waitForSimulation();
+
     SystemEntry& entry = systemEntry(system);
 
     for ([[maybe_unused]] const PhaseEntry& phase : phases_) {
@@ -387,6 +389,7 @@ namespace oly::app {
   }
 
   EventTypeId Engine::declareEventType(EventKey key, std::string_view name, uint32_t size) {
+    waitForSimulation();
     OLY_ASSERT(!inFrame(), "declareEvent: event \"%.*s\" declared during frame", static_cast<int>(name.size()), name.data());
     OLY_ASSERT(queues_.typeOf(key) == InvalidEventType, "declareEvent: event \"%.*s\" already declared", static_cast<int>(name.size()), name.data());
 
@@ -397,6 +400,7 @@ namespace oly::app {
   }
 
   HandlerId Engine::onById(EventTypeId type, std::string_view name, HandlerFunction function, void* userData) {
+    waitForSimulation();
     OLY_ASSERT(!inFrame(), "on: handler \"%.*s\" registered during frame", static_cast<int>(name.size()), name.data());
     OLY_ASSERT(type < queues_.typeCount(), "on: handler \"%.*s\" for event type %u not declared", static_cast<int>(name.size()), name.data(), type);
 
@@ -542,6 +546,8 @@ namespace oly::app {
   // The steps frame k - 1 launched were joined; this frame extracts what they produced, launches the steps of its own time, and
   // renders while they run.
   void Engine::runPipelinedFrame(double nowSeconds, FrameTiming& timing) {
+    interpolation_ = launchInterpolation_;
+
     if (timingEnabled_ && launchedSteps_ > 0) {
       timing.steps = launchedSteps_;
       timing.stepsStartNanoseconds = stepsStartNanoseconds_;
@@ -569,8 +575,8 @@ namespace oly::app {
       hasLastTime_ = true;
     }
 
-    // The render of this frame already took the interpolation of the previous launch; this one is for the next frame.
-    interpolation_ = accumulator_ / fixedDeltaTime_;
+    // The steps launched below read interpolation_ too, so it changes only at the next frame, after the join.
+    launchInterpolation_ = accumulator_ / fixedDeltaTime_;
     renderStep_.launchedSteps = launched;
     launchedSteps_ = launched;
 
@@ -623,8 +629,12 @@ namespace oly::app {
   }
 
   // A system of a step runs on the simulation thread or on a worker of the pool it fills: neither can wait for the steps it is inside.
+  bool Engine::onSimulationSide() const noexcept {
+    return simulation_.onThisThread() || pool_.currentThread() != 0;
+  }
+
   void Engine::joinSimulation() const noexcept {
-    if (simulation_.onThisThread() || pool_.currentThread() != 0) {
+    if (onSimulationSide()) {
       return;
     }
 

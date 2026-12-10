@@ -197,6 +197,9 @@ namespace oly::app {
     bool hasLastTime_ = false;
     uint64_t steps_ = 0;
     double interpolation_ = 0.0;
+    // Pipelined: the interpolation of the latest launch. The next frame extracts, renders and launches its steps with it, as the
+    // sequential mode gives each frame's steps the interpolation of the frame before.
+    double launchInterpolation_ = 0.0;
 
     std::span<const core::TypeDescriptor> reflection_;
     bool reflectionDeclared_ = false;
@@ -288,7 +291,7 @@ namespace oly::app {
       static_assert(!std::is_const_v<T> && !std::is_reference_v<T>, "insertFrameResource: the type must not be const or a reference");
       const ecs::ResourceId id = ecs::resourceId<T>();
       [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<T>();
-      OLY_ASSERT(!inFrame(), "insertFrameResource: frame resource \"%.*s\" inserted during frame", static_cast<int>(typeName.size()), typeName.data());
+      OLY_ASSERT(!inFrame_ && !onSimulationSide(), "insertFrameResource: frame resource \"%.*s\" inserted during frame", static_cast<int>(typeName.size()), typeName.data());
       OLY_ASSERT(frameResources_.find(id) == nullptr, "insertFrameResource: frame resource \"%.*s\" already inserted", static_cast<int>(typeName.size()), typeName.data());
 
       std::unique_ptr<T> object = std::make_unique<T>(std::move(value));
@@ -501,6 +504,8 @@ namespace oly::app {
 
     // Forwards to actions().declare: the action is resolved already; twice, or during frame, is an OLY_ASSERT.
     void declareAction(input::ActionId action) {
+      waitForSimulation();
+
       actions_.declare(action);
     }
     // Declarations are locked during frame; bindings and direct input are not. A host feeds hostInput instead, so its events
@@ -639,6 +644,7 @@ namespace oly::app {
     void runLaunchedSteps();
     static void runLaunchedStepsOf(void* engine);
     void joinSimulation() const noexcept;
+    bool onSimulationSide() const noexcept;
     void publishTimings(const std::vector<uint32_t>& phases);
     uint64_t clockNanoseconds() const;
     void runExtraction();
