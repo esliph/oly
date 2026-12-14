@@ -114,9 +114,14 @@ bool overlaps(const WorldCircle& circle, const Aabb& box);
 bool overlaps(const WorldCircle& circle, const Obb& box);
 bool overlaps(const WorldCircle& circle, const WorldCapsule& capsule);
 bool overlaps(const WorldCapsule& first, const WorldCapsule& second);
+constexpr bool overlaps(const Aabb& first, const Aabb& second);
+bool overlaps(const Aabb& first, const Obb& second);
+bool overlaps(const Obb& first, const Obb& second);
+bool overlaps(const WorldCapsule& capsule, const Aabb& box);
+bool overlaps(const WorldCapsule& capsule, const Obb& box);
 ```
 
-Each pair also takes its arguments in the other order. Two shapes whose borders touch overlap. Every test is exact: distances between points and segments, with no iteration and no tolerance.
+The 10 pairs of `WorldCircle`, `Aabb`, `Obb` and `WorldCapsule` are covered, and each takes its arguments in either order. Two shapes whose borders touch overlap. Every test is exact: distances between points and segments, and the separating axis test for two boxes, with no iteration and no tolerance.
 
 ## In TypeScript
 

@@ -125,6 +125,34 @@ namespace oly::shapes2d {
                       std::min(pointSegmentDistanceSquared(otherStartX, otherStartY, startX, startY, endX, endY),
                                pointSegmentDistanceSquared(otherEndX, otherEndY, startX, startY, endX, endY)));
     }
+
+    inline Obb toObb(const Aabb& box) {
+      return Obb{(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2, (box.maxX - box.minX) / 2, (box.maxY - box.minY) / 2, 1.0f,
+                 0.0f};
+    }
+
+    inline bool separatedOnAxis(const Obb& first, const Obb& second, float axisX, float axisY) {
+      const float firstReach = first.halfWidth * std::abs(first.cosine * axisX + first.sine * axisY) + first.halfHeight * std::abs(-first.sine * axisX + first.cosine * axisY);
+      const float secondReach = second.halfWidth * std::abs(second.cosine * axisX + second.sine * axisY) + second.halfHeight * std::abs(-second.sine * axisX + second.cosine * axisY);
+      const float distance = std::abs((second.centerX - first.centerX) * axisX + (second.centerY - first.centerY) * axisY);
+
+      return distance > firstReach + secondReach;
+    }
+
+    // When the segment is outside the box, its distance to the box is its distance to the boundary.
+    inline float segmentAabbDistanceSquared(float startX, float startY, float endX, float endY, const Aabb& box) {
+      const bool startInside = startX >= box.minX && startX <= box.maxX && startY >= box.minY && startY <= box.maxY;
+      const bool endInside = endX >= box.minX && endX <= box.maxX && endY >= box.minY && endY <= box.maxY;
+
+      if (startInside || endInside) {
+        return 0.0f;
+      }
+
+      return std::min(std::min(segmentSegmentDistanceSquared(startX, startY, endX, endY, box.minX, box.minY, box.maxX, box.minY),
+                               segmentSegmentDistanceSquared(startX, startY, endX, endY, box.maxX, box.minY, box.maxX, box.maxY)),
+                      std::min(segmentSegmentDistanceSquared(startX, startY, endX, endY, box.maxX, box.maxY, box.minX, box.maxY),
+                               segmentSegmentDistanceSquared(startX, startY, endX, endY, box.minX, box.maxY, box.minX, box.minY)));
+    }
   }
 
   constexpr bool contains(const WorldCircle& circle, float x, float y) {
@@ -197,5 +225,41 @@ namespace oly::shapes2d {
 
   inline bool overlaps(const WorldCapsule& capsule, const WorldCircle& circle) {
     return overlaps(circle, capsule);
+  }
+
+  constexpr bool overlaps(const Aabb& first, const Aabb& second) {
+    return first.minX <= second.maxX && second.minX <= first.maxX && first.minY <= second.maxY && second.minY <= first.maxY;
+  }
+
+  inline bool overlaps(const Obb& first, const Obb& second) {
+    return !detail::separatedOnAxis(first, second, first.cosine, first.sine) && !detail::separatedOnAxis(first, second, -first.sine, first.cosine) && !detail::separatedOnAxis(first, second, second.cosine, second.sine) && !detail::separatedOnAxis(first, second, -second.sine, second.cosine);
+  }
+
+  inline bool overlaps(const Aabb& first, const Obb& second) {
+    return overlaps(detail::toObb(first), second);
+  }
+
+  inline bool overlaps(const WorldCapsule& capsule, const Aabb& box) {
+    return detail::segmentAabbDistanceSquared(capsule.startX, capsule.startY, capsule.endX, capsule.endY, box) <= capsule.radius * capsule.radius;
+  }
+
+  inline bool overlaps(const WorldCapsule& capsule, const Obb& box) {
+    const detail::LocalPoint start = detail::toObbLocal(box, capsule.startX, capsule.startY);
+    const detail::LocalPoint end = detail::toObbLocal(box, capsule.endX, capsule.endY);
+
+    return overlaps(WorldCapsule{start.x, start.y, end.x, end.y, capsule.radius},
+                    Aabb{-box.halfWidth, -box.halfHeight, box.halfWidth, box.halfHeight});
+  }
+
+  inline bool overlaps(const Obb& first, const Aabb& second) {
+    return overlaps(second, first);
+  }
+
+  inline bool overlaps(const Aabb& box, const WorldCapsule& capsule) {
+    return overlaps(capsule, box);
+  }
+
+  inline bool overlaps(const Obb& box, const WorldCapsule& capsule) {
+    return overlaps(capsule, box);
   }
 }
