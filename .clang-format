@@ -3,7 +3,7 @@ TabWidth: 2
 IndentWidth: 2
 UseTab: Never
 Language: Cpp
-Standard: c++20
+Standard: Latest
 PointerAlignment: Left
 AccessModifierOffset: -1
 AlignAfterOpenBracket: Align

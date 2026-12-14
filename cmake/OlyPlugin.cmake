@@ -130,7 +130,7 @@ function(_oly_add_plugin_target isEngine)
   endif()
 
   target_include_directories(${target} ${scope} ${CMAKE_CURRENT_SOURCE_DIR}/include)
-  target_compile_features(${target} ${scope} cxx_std_20)
+  target_compile_features(${target} ${scope} cxx_std_23)
 
   if(pluginSources)
     oly_warnings(${target})

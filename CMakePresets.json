@@ -5,7 +5,7 @@
     {
       "name": "base", "hidden": true,
       "binaryDir": "${sourceDir}/build/${presetName}",
-      "cacheVariables": { "CMAKE_CXX_STANDARD": "20", "OLY_WERROR": "ON" }
+      "cacheVariables": { "CMAKE_CXX_STANDARD": "23", "OLY_WERROR": "ON" }
     },
     {
       "name": "debug-asan", "inherits": "base",
