@@ -342,6 +342,7 @@ namespace oly::app {
     }
 
     services_.resolveAll(world_);
+    frameServices_.resolveAll();
 
     for (SystemEntry& entry : systems_) {
       detail::ResolveContext context{world_, frameResources_, snapshots_, controls_, queues_, scheduler_, *this, entry.name, errors};

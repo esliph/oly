@@ -9,7 +9,9 @@
 
 #include "machines.hpp"
 #include "oly/app/engine.hpp"
+#include "oly/app/frame_service.hpp"
 #include "oly/app/handler.hpp"
+#include "oly/app/host_devices.hpp"
 #include "oly/app/plugin.hpp"
 #include "oly/app/service.hpp"
 #include "oly/app/state_context.hpp"
@@ -862,6 +864,86 @@ namespace {
 
   struct LoudGreeter : Greeter {};
 
+  struct DeathWindow : oly::app::HostWindow {
+    void* nativeHandle() const noexcept override {
+      return nullptr;
+    }
+
+    oly::app::Extent pixelSize() const noexcept override {
+      return {1, 1};
+    }
+
+    oly::app::Extent logicalSize() const noexcept override {
+      return {1, 1};
+    }
+
+    void setLogicalSize(oly::app::Extent) override {}
+  };
+
+  struct DeathDevice : oly::app::GpuDevice {
+    bool beginFrame() override {
+      return true;
+    }
+
+    void present() override {}
+  };
+
+  void provideDeathDevice(Engine& engine, std::string_view provider) {
+    engine.provideFrameService<oly::app::GpuDevice, DeathDevice>(provider, [](Engine&) { return std::make_unique<DeathDevice>(); });
+  }
+
+  void twoFrameProvidersWithoutChoice() {
+    oly::ecs::World world;
+    Engine engine(world);
+    provideDeathDevice(engine, "first");
+    provideDeathDevice(engine, "second");
+
+    engine.frame(0.0);
+  }
+
+  void chooseAbsentFrameProvider() {
+    oly::ecs::World world;
+    Engine engine(world);
+    provideDeathDevice(engine, "first");
+    engine.chooseFrameService<oly::app::GpuDevice>("ghost");
+
+    engine.frame(0.0);
+  }
+
+  void provideFrameServiceTwice() {
+    oly::ecs::World world;
+    Engine engine(world);
+    provideDeathDevice(engine, "first");
+
+    provideDeathDevice(engine, "first");
+  }
+
+  void provideFrameServiceAfterResolution() {
+    oly::ecs::World world;
+    Engine engine(world);
+    provideDeathDevice(engine, "first");
+    engine.frameService<oly::app::GpuDevice>();
+
+    provideDeathDevice(engine, "second");
+  }
+
+  void frameServiceCycle() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.provideFrameService<oly::app::GpuDevice, DeathDevice>("device", [](Engine& owner) {
+      owner.frameService<oly::app::HostWindow>();
+
+      return std::make_unique<DeathDevice>();
+    });
+    engine.provideFrameService<oly::app::HostWindow, DeathWindow>("window", [](Engine& owner) {
+      owner.frameService<oly::app::GpuDevice>();
+
+      return std::make_unique<DeathWindow>();
+    });
+
+    engine.frame(0.0);
+  }
+
   void twoProvidersWithoutChoice() {
     oly::ecs::World world;
     Engine engine(world);
@@ -1139,6 +1221,11 @@ int main(int argumentCount, char** arguments) {
     {"restore_on_used_world", restoreOnUsedWorld, {"restore", "already held an entity"}},
     {"restore_twice", restoreTwice, {"restore", "already restored"}},
     {"two_providers_without_choice", twoProvidersWithoutChoice, {"service", "Greeter", "loud", "plain"}},
+    {"two_frame_providers_without_choice", twoFrameProvidersWithoutChoice, {"frameService", "GpuDevice", "first", "second", "chose none"}},
+    {"choose_absent_frame_provider", chooseAbsentFrameProvider, {"frameService", "GpuDevice", "ghost", "no provider"}},
+    {"provide_frame_service_twice", provideFrameServiceTwice, {"provideFrameService", "GpuDevice", "already provided"}},
+    {"provide_frame_service_after_resolution", provideFrameServiceAfterResolution, {"provideFrameService", "after the role was resolved"}},
+    {"frame_service_cycle", frameServiceCycle, {"frameService", "cycle", "GpuDevice", "HostWindow"}},
     {"choose_absent_provider", chooseAbsentProvider, {"service", "Greeter", "ghost", "no provider"}},
     {"provide_service_twice", provideServiceTwice, {"provideService", "Greeter", "plain", "already provided"}},
     {"provide_service_after_resolution", provideServiceAfterResolution, {"provideService", "Greeter", "loud", "resolved"}},

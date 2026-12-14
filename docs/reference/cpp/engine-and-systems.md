@@ -896,3 +896,40 @@ A host device is a role that the host or a plugin fills. Two roles exist: `HostW
 - If the logical aspect is greater than the window's, the width is the window's and the height is `floor(logical.height * scale)`.
 - Otherwise the height is the window's and the width is `floor(logical.width * scale)`.
 - The offset on the free axis is half of what is left, and it is not rounded.
+
+## Frame services
+
+Header: `oly/app/frame_service.hpp` for `FrameService` and `FrameServiceFactory`, `oly/app/engine.hpp` for the calls.
+
+A frame service is a role whose chosen provider lives on the frame side: the `World` never sees it. A role is a class others use through its interface (`GpuDevice`, `HostWindow`); a provider is a named implementation of it.
+
+### `Engine::provideFrameService`, `Engine::chooseFrameService` and `Engine::frameService`
+
+```cpp
+template <class Role, class Provider>
+void provideFrameService(std::string_view provider, FrameServiceFactory<Provider> factory);
+template <class Role>
+void chooseFrameService(std::string_view provider);
+template <class Role>
+Role* frameService();
+
+template <class Role>
+struct FrameService {
+  Role* implementation;
+  std::string_view provider;
+};
+
+template <class Provider>
+using FrameServiceFactory = std::function<std::unique_ptr<Provider>(Engine& engine)>;
+```
+
+The choice rules are those of [Services](#services): a provider name once per role, a choice before the role resolves, one provider resolves with no choice, and several with no choice stop with `OLY_ASSERT` naming the role and the providers. The choice never depends on the install order. `Provider` must derive from `Role`.
+
+- **Only the chosen factory runs.** The others are dropped unrun, so an unchosen provider never opens a device.
+- A role resolves at the first `frameService<Role>()` call or at the first `frame`, which resolves every role, before the systems' parameters resolve.
+- A factory may call `engine.frameService<OtherRole>()`, which resolves that role on demand. A cycle between factories stops with `OLY_ASSERT` naming both roles.
+- A factory may return null (no window to draw on, a headless run): the role then resolves to no provider, `frameService<Role>()` returns `nullptr` and no frame resource is inserted.
+- The resolved provider is inserted twice as a frame resource: as `FrameService<Role>`, for code that needs only the role, and under its own type `Provider`, for the systems of the plugin that provided it. A render system draws through `FrameRes<Provider>`, never by casting the role. A system that takes `FrameRes<Provider>` of an unchosen provider gets the error `needs frame resource "<Type>", which is not inserted`.
+- Teardown: the `Engine` destroys the plugins first, then the frame services in reverse resolution order (a `GpuDevice` before the `HostWindow` its factory read), then the frame resources.
+
+All three calls are for the thread that calls `frame`. A plugin or the host calls `provideFrameService` and `chooseFrameService` before the role resolves.

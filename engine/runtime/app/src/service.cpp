@@ -53,32 +53,44 @@ namespace oly::app::detail {
     sealed_ = true;
   }
 
-  ServiceProvider* pickProvider(ServiceRole& role) {
-    if (!role.chosen.empty()) {
-      for (ServiceProvider& provider : role.providers) {
-        if (provider.name == role.chosen) {
-          return &provider;
+  size_t pickProviderIndex(std::string_view operation, const std::string& roleName, const std::string& chosen, const std::vector<std::string_view>& names) {
+    if (!chosen.empty()) {
+      for (size_t index = 0; index < names.size(); ++index) {
+        if (names[index] == chosen) {
+          return index;
         }
       }
 
-      OLY_ASSERT(false, "service: role \"%s\" has no provider \"%s\" to use as the choice", role.name.c_str(), role.chosen.c_str());
+      OLY_ASSERT(false, "%.*s: role \"%s\" has no provider \"%s\" to use as the choice", static_cast<int>(operation.size()), operation.data(), roleName.c_str(), chosen.c_str());
 
-      return nullptr;
+      return NoProvider;
     }
 
-    if (role.providers.size() > 1) {
-      [[maybe_unused]] std::string names;
+    if (names.size() > 1) {
+      [[maybe_unused]] std::string joined;
 
-      for (const ServiceProvider& provider : role.providers) {
-        names += names.empty() ? "" : ", ";
-        names += provider.name;
+      for (const std::string_view name : names) {
+        joined += joined.empty() ? "" : ", ";
+        joined += name;
       }
 
-      OLY_ASSERT(false, "service: role \"%s\" has several providers (%s) and the game chose none", role.name.c_str(), names.c_str());
+      OLY_ASSERT(false, "%.*s: role \"%s\" has several providers (%s) and the game chose none", static_cast<int>(operation.size()), operation.data(), roleName.c_str(), joined.c_str());
 
-      return nullptr;
+      return NoProvider;
     }
 
-    return role.providers.empty() ? nullptr : &role.providers.front();
+    return names.empty() ? NoProvider : 0;
+  }
+
+  ServiceProvider* pickProvider(ServiceRole& role) {
+    std::vector<std::string_view> names;
+
+    for (const ServiceProvider& provider : role.providers) {
+      names.push_back(provider.name);
+    }
+
+    const size_t index = pickProviderIndex("service", role.name, role.chosen, names);
+
+    return index == NoProvider ? nullptr : &role.providers[index];
   }
 }

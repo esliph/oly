@@ -21,6 +21,7 @@
 #include "oly/app/detail/simulation_thread.hpp"
 #include "oly/app/detail/snapshot_store.hpp"
 #include "oly/app/event.hpp"
+#include "oly/app/frame_service.hpp"
 #include "oly/app/handler.hpp"
 #include "oly/app/order.hpp"
 #include "oly/app/phase.hpp"
@@ -209,6 +210,10 @@ namespace oly::app {
     ecs::detail::ResourceStore frameResources_;
     detail::SnapshotStore snapshots_;
     uint32_t front_ = 0; // the index of the front instance of every snapshot; the back one is 1 - front_
+    // Declared after frameResources_, which holds what the factories inserted, and before plugins_: the plugins are destroyed
+    // first, then the frame services in reverse resolution order (a GpuDevice before the HostWindow its factory read), then
+    // the frame resources.
+    detail::FrameServiceRegistry frameServices_;
     // Declared before plugins_: the plugins are destroyed first and may still reach a service.
     detail::ServiceRegistry services_;
     std::vector<std::pair<PluginKey, std::unique_ptr<Plugin>>> plugins_; // install order
@@ -403,6 +408,67 @@ namespace oly::app {
 
       if (!role.resolved) {
         role.resolver(role, world_);
+      }
+
+      return static_cast<Role*>(role.implementation);
+    }
+
+    // A frame service is a role whose chosen provider lives on the frame side: the World never sees it. Like provideService, but
+    // the provider is built by `factory`, and only the chosen provider's factory runs. Before the role resolves (the first
+    // frameService<Role>() or frame call), and a name once per role (OLY_ASSERT naming the role and the provider). A plugin or the
+    // host calls it, on the thread that calls frame.
+    template <class Role, class Provider>
+    void provideFrameService(std::string_view provider, FrameServiceFactory<Provider> factory) {
+      static_assert(std::is_base_of_v<Role, Provider>, "provideFrameService: the provider must derive from the role");
+      OLY_ASSERT(!onSimulationSide(), "provideFrameService: role \"%.*s\" provided on the simulation thread", static_cast<int>(oly::core::typeName<Role>().size()), oly::core::typeName<Role>().data());
+
+      detail::FrameServiceRole& role = frameServices_.role(serviceKey<Role>(), oly::core::typeName<Role>());
+
+      frameServices_.provide(role, provider, [this, factory = std::move(factory)](detail::FrameServiceRole& resolving) {
+        std::unique_ptr<Provider> object = factory(*this);
+
+        if (object == nullptr) {
+          return;
+        }
+
+        [[maybe_unused]] constexpr std::string_view roleName = oly::core::typeName<Role>();
+        [[maybe_unused]] constexpr std::string_view providerName = oly::core::typeName<Provider>();
+        Provider* provided = object.get();
+        [[maybe_unused]] const bool adopted = frameResources_.adopt(ecs::resourceId<Provider>(), provided, [](void*) noexcept {});
+        OLY_ASSERT(adopted, "frameService: role \"%.*s\" provider type \"%.*s\" already inserted as a frame resource", static_cast<int>(roleName.size()), roleName.data(), static_cast<int>(providerName.size()), providerName.data());
+
+        std::unique_ptr<FrameService<Role>> service = std::make_unique<FrameService<Role>>(FrameService<Role>{provided, resolving.resolvedProvider});
+
+        if (frameResources_.adopt(ecs::resourceId<FrameService<Role>>(), service.get(), [](void* pointer) noexcept { delete static_cast<FrameService<Role>*>(pointer); })) {
+          static_cast<void>(service.release());
+        }
+
+        frameServices_.own(object.release(), [](void* pointer) { delete static_cast<Provider*>(pointer); });
+        resolving.implementation = static_cast<Role*>(provided);
+      });
+    }
+    // The game's choice among the providers of the role, whatever the order of the plugins' install; before the role resolves
+    // (OLY_ASSERT). With several providers and no choice, the first frameService<Role>() or frame call stops (OLY_ASSERT naming
+    // the role and the providers), and so does a choice no one provided.
+    template <class Role>
+    void chooseFrameService(std::string_view provider) {
+      OLY_ASSERT(!onSimulationSide(), "chooseFrameService: role \"%.*s\" chosen on the simulation thread", static_cast<int>(oly::core::typeName<Role>().size()), oly::core::typeName<Role>().data());
+
+      detail::FrameServiceRole& role = frameServices_.role(serviceKey<Role>(), oly::core::typeName<Role>());
+
+      frameServices_.choose(role, provider);
+    }
+    // Resolves the role on the first call: runs the chosen factory and inserts FrameService<Role> and the provider under its own
+    // type as frame resources. A factory may call it for another role; a cycle is an OLY_ASSERT naming both roles. nullptr when
+    // the role has no provider or the chosen factory returned null. The first frame call resolves every role the same way.
+    template <class Role>
+    Role* frameService() {
+      OLY_ASSERT(!onSimulationSide(), "frameService: role \"%.*s\" asked on the simulation thread", static_cast<int>(oly::core::typeName<Role>().size()), oly::core::typeName<Role>().data());
+
+      detail::FrameServiceRole& role = frameServices_.role(serviceKey<Role>(), oly::core::typeName<Role>());
+
+      if (!role.resolved) {
+        frameServices_.resolve(role);
       }
 
       return static_cast<Role*>(role.implementation);

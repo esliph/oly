@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -62,6 +63,12 @@ namespace oly::app {
       void choose(ServiceRole& role, std::string_view provider);
       void resolveAll(ecs::World& world);
     };
+
+    constexpr size_t NoProvider = static_cast<size_t>(-1);
+
+    // The index in `names` of the provider a role resolves to: the chosen one, or the only one when none was chosen; NoProvider when
+    // the role has none. Asserts when the choice is missing or absent. `operation` prefixes the message, so both registries share the rule.
+    size_t pickProviderIndex(std::string_view operation, const std::string& roleName, const std::string& chosen, const std::vector<std::string_view>& names);
 
     // The provider the role resolves to; null when it has none. Asserts when the choice is missing or absent.
     ServiceProvider* pickProvider(ServiceRole& role);
