@@ -45,17 +45,18 @@ namespace oly::physics2d {
       });
     }
 
+    // matchedCount counts archetypes, and an archetype that lost its last entity stays matched, so only a visited row is an offender.
     template <class InvalidQuery>
     void rejectInvalidColliders(InvalidQuery& invalid) {
-      if (invalid.matchedCount() == 0) {
-        return;
-      }
-
       ecs::Entity offender = ecs::NullEntity;
 
       invalid.each([&offender](ecs::Entity entity, const Collider&) {
         offender = offender == ecs::NullEntity ? entity : offender;
       });
+
+      if (offender == ecs::NullEntity) {
+        return;
+      }
 
       [[maybe_unused]] constexpr std::string_view typeName = core::typeName<Collider>();
       OLY_ASSERT(false, "detectContacts e=%u:%u type=%.*s: needs exactly one of CircleShape, BoxShape, CapsuleShape", offender.index, offender.generation, static_cast<int>(typeName.size()), typeName.data());

@@ -6,6 +6,7 @@
 #include <numbers>
 #include <random>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "alloc_counter.hpp"
@@ -13,6 +14,7 @@
 #include "components.hpp"
 #include "oly/app/system_parameters.hpp"
 #include "oly/ecs/diagnostics.hpp"
+#include "oly/shapes2d/geometry.hpp"
 
 namespace {
   using oly::physics2d::Body;
@@ -168,6 +170,70 @@ namespace {
     return pairs;
   }
 
+  using Posed = std::variant<oly::shapes2d::WorldCircle, oly::shapes2d::Obb, oly::shapes2d::WorldCapsule>;
+
+  struct PosedCollider {
+    oly::ecs::Entity entity;
+    Posed shape;
+  };
+
+  std::vector<PosedCollider> poseAll(oly::ecs::World& world) {
+    std::vector<PosedCollider> posed;
+
+    world.query<const oly::essentials2d::WorldTransform, const oly::shapes2d::CircleShape, const oly::physics2d::Collider>().each([&](oly::ecs::Entity entity, const oly::essentials2d::WorldTransform& transform, const oly::shapes2d::CircleShape& shape, const oly::physics2d::Collider&) {
+      posed.push_back({entity, oly::shapes2d::pose(shape.circle, transform)});
+    });
+    world.query<const oly::essentials2d::WorldTransform, const oly::shapes2d::BoxShape, const oly::physics2d::Collider>().each([&](oly::ecs::Entity entity, const oly::essentials2d::WorldTransform& transform, const oly::shapes2d::BoxShape& shape, const oly::physics2d::Collider&) {
+      posed.push_back({entity, oly::shapes2d::pose(shape.box, transform)});
+    });
+    world.query<const oly::essentials2d::WorldTransform, const oly::shapes2d::CapsuleShape, const oly::physics2d::Collider>().each([&](oly::ecs::Entity entity, const oly::essentials2d::WorldTransform& transform, const oly::shapes2d::CapsuleShape& shape, const oly::physics2d::Collider&) {
+      posed.push_back({entity, oly::shapes2d::pose(shape.capsule, transform)});
+    });
+
+    return posed;
+  }
+
+  oly::shapes2d::Aabb boundsOf(const Posed& shape) {
+    return std::visit([](const auto& posed) { return oly::shapes2d::bounds(posed); }, shape);
+  }
+
+  // The bounds test is part of the reference: the grid only offers pairs whose AABBs touch.
+  std::vector<std::pair<uint64_t, uint64_t>> allPairs(const std::vector<PosedCollider>& posed) {
+    std::vector<std::pair<uint64_t, uint64_t>> pairs;
+    std::vector<oly::shapes2d::Aabb> bounds;
+
+    for (const PosedCollider& collider : posed) {
+      bounds.push_back(boundsOf(collider.shape));
+    }
+
+    for (size_t first = 0; first < posed.size(); ++first) {
+      for (size_t second = first + 1; second < posed.size(); ++second) {
+        const bool touching = oly::shapes2d::overlaps(bounds[first], bounds[second]) && std::visit([](const auto& firstShape, const auto& secondShape) { return oly::shapes2d::overlaps(firstShape, secondShape); }, posed[first].shape, posed[second].shape);
+
+        if (touching) {
+          const uint64_t firstKey = (uint64_t(posed[first].entity.index) << 32) | posed[first].entity.generation;
+          const uint64_t secondKey = (uint64_t(posed[second].entity.index) << 32) | posed[second].entity.generation;
+
+          pairs.emplace_back(std::min(firstKey, secondKey), std::max(firstKey, secondKey));
+        }
+      }
+    }
+
+    std::sort(pairs.begin(), pairs.end());
+
+    return pairs;
+  }
+
+  std::vector<std::pair<uint64_t, uint64_t>> keysOf(const oly::physics2d::Contacts& contacts) {
+    std::vector<std::pair<uint64_t, uint64_t>> pairs;
+
+    for (const oly::physics2d::ContactPair& pair : contacts.pairs()) {
+      pairs.emplace_back((uint64_t(pair.first.index) << 32) | pair.first.generation, (uint64_t(pair.second.index) << 32) | pair.second.generation);
+    }
+
+    return pairs;
+  }
+
   void beginProbe(oly::app::Res<AllocationProbe> probe) {
     probe->before = allocationCount();
   }
@@ -226,6 +292,32 @@ TEST_CASE("contacts do not depend on the spawn order") {
 
   CHECK_FALSE(inOrder.empty());
   CHECK(reversed == inOrder);
+}
+
+TEST_CASE("the contacts equal the pairs of an all-pairs test at every cell size") {
+  const std::vector<Spec> scene = makeScene(true);
+  std::vector<std::pair<uint64_t, uint64_t>> expected;
+
+  for (const float cellSize : {0.5f, 32.0f, 1000.0f}) {
+    CAPTURE(cellSize);
+    CollisionFixture fixture;
+
+    fixture.world.resource<oly::physics2d::ColliderSettings>().cellSize = cellSize;
+
+    for (uint32_t index = 0; index < scene.size(); ++index) {
+      spawnSpec(fixture.world, scene[index], index);
+    }
+
+    fixture.step();
+
+    if (expected.empty()) {
+      expected = allPairs(poseAll(fixture.world));
+    }
+
+    CHECK_FALSE(expected.empty());
+    CHECK(keysOf(fixture.contacts()) == expected);
+    CHECK_INVARIANTS(fixture.world);
+  }
 }
 
 TEST_CASE("a warm step allocates nothing") {

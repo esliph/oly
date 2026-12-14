@@ -215,3 +215,28 @@ TEST_CASE("an entity with a shape and no Collider is not a collider") {
   CHECK(fixture.contacts().pairs().empty());
   CHECK_INVARIANTS(fixture.world);
 }
+
+TEST_CASE("a collider whose shape is added after the Collider is valid at the step") {
+  CollisionFixture fixture;
+  const oly::ecs::Entity late = fixture.world.spawn(oly::essentials2d::Position{0.0f, 0.0f}, oly::essentials2d::Rotation{0.0f}, AcceptAll);
+  fixture.world.add(late, oly::shapes2d::CircleShape{oly::shapes2d::Circle{1.0f}});
+  const oly::ecs::Entity other = fixture.spawnCircle(0.5f, 0.0f, 1.0f);
+
+  fixture.step();
+
+  CHECK(fixture.contacts().touching(late, other));
+  CHECK_INVARIANTS(fixture.world);
+}
+
+TEST_CASE("a collider that swaps its shape kind is valid at the step") {
+  CollisionFixture fixture;
+  const oly::ecs::Entity swapped = fixture.spawnCircle(0.0f, 0.0f, 1.0f);
+  const oly::ecs::Entity other = fixture.spawnCircle(0.5f, 0.0f, 1.0f);
+
+  fixture.world.add(swapped, oly::shapes2d::BoxShape{oly::shapes2d::Box{1.0f, 1.0f}});
+  fixture.world.remove<oly::shapes2d::CircleShape>(swapped);
+  fixture.step();
+
+  CHECK(fixture.contacts().touching(swapped, other));
+  CHECK_INVARIANTS(fixture.world);
+}
