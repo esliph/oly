@@ -21,5 +21,8 @@ namespace oly::physics2d {
   void Plugin::install(app::Engine& engine) {
     engine.addPhase<Physics>(app::FixedStep{}).after<app::Update>().before<essentials2d::Propagation>();
     engine.addSystem<&integrate>(Physics{}, "physics2d.integrate");
+    engine.addPhase<Collision>(app::FixedStep{}).after<essentials2d::Propagation>().before<app::UpdateAfter>();
+    engine.world().insertResource(ColliderSettings{DefaultCellSize});
+    engine.world().insertResource(Contacts{});
   }
 }
