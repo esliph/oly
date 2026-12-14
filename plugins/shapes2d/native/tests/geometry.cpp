@@ -134,3 +134,55 @@ TEST_CASE("bounds of a box holds its corners at any angle") {
     }
   }
 }
+
+static_assert(oly::shapes2d::contains(oly::shapes2d::Aabb{0.0f, 0.0f, 1.0f, 1.0f}, 1.0f, 0.5f));
+
+TEST_CASE("contains a point in a circle") {
+  const WorldCircle circle{0.0f, 0.0f, 2.0f};
+
+  CHECK(oly::shapes2d::contains(circle, 1.0f, 1.0f));
+  CHECK(oly::shapes2d::contains(circle, 2.0f, 0.0f));
+  CHECK(oly::shapes2d::contains(circle, 0.0f, -2.0f));
+  CHECK_FALSE(oly::shapes2d::contains(circle, 1.5f, 1.5f));
+}
+
+TEST_CASE("contains a point in an aabb") {
+  const Aabb box{-1.0f, -2.0f, 3.0f, 4.0f};
+
+  CHECK(oly::shapes2d::contains(box, 0.0f, 0.0f));
+  CHECK(oly::shapes2d::contains(box, 3.0f, 4.0f));
+  CHECK(oly::shapes2d::contains(box, -1.0f, 0.0f));
+  CHECK_FALSE(oly::shapes2d::contains(box, 3.5f, 0.0f));
+}
+
+TEST_CASE("contains a point in an obb at an exact quarter turn") {
+  const Obb box{1.0f, 1.0f, 2.0f, 1.0f, 0.0f, 1.0f};
+
+  CHECK(oly::shapes2d::contains(box, 1.0f, 2.5f));
+  CHECK(oly::shapes2d::contains(box, 1.0f, 3.0f));
+  CHECK(oly::shapes2d::contains(box, 2.0f, 1.0f));
+  CHECK_FALSE(oly::shapes2d::contains(box, 2.5f, 1.0f));
+  CHECK_FALSE(oly::shapes2d::contains(box, 1.0f, 3.5f));
+}
+
+TEST_CASE("contains a point in a capsule") {
+  const WorldCapsule capsule{-2.0f, 0.0f, 2.0f, 0.0f, 1.0f};
+
+  CHECK(oly::shapes2d::contains(capsule, 0.0f, 0.5f));
+  CHECK(oly::shapes2d::contains(capsule, 3.0f, 0.0f));
+  CHECK(oly::shapes2d::contains(capsule, 0.0f, 1.0f));
+  CHECK_FALSE(oly::shapes2d::contains(capsule, 2.8f, 0.8f));
+}
+
+TEST_CASE("contains only its own point when a shape is degenerate") {
+  const WorldCircle circle{1.0f, 1.0f, 0.0f};
+  const WorldCapsule capsule{1.0f, 1.0f, 1.0f, 1.0f, 0.0f};
+  const Obb box{1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+
+  CHECK(oly::shapes2d::contains(circle, 1.0f, 1.0f));
+  CHECK(oly::shapes2d::contains(capsule, 1.0f, 1.0f));
+  CHECK(oly::shapes2d::contains(box, 1.0f, 1.0f));
+  CHECK_FALSE(oly::shapes2d::contains(circle, 1.0f, 1.5f));
+  CHECK_FALSE(oly::shapes2d::contains(capsule, 1.0f, 1.5f));
+  CHECK_FALSE(oly::shapes2d::contains(box, 1.0f, 1.5f));
+}

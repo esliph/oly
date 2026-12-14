@@ -70,4 +70,55 @@ namespace oly::shapes2d {
     return Aabb{std::min(capsule.startX, capsule.endX) - capsule.radius, std::min(capsule.startY, capsule.endY) - capsule.radius,
                 std::max(capsule.startX, capsule.endX) + capsule.radius, std::max(capsule.startY, capsule.endY) + capsule.radius};
   }
+
+  namespace detail {
+    struct LocalPoint {
+      float x;
+      float y;
+    };
+
+    inline LocalPoint toObbLocal(const Obb& box, float x, float y) {
+      const float deltaX = x - box.centerX;
+      const float deltaY = y - box.centerY;
+
+      return LocalPoint{deltaX * box.cosine + deltaY * box.sine, -deltaX * box.sine + deltaY * box.cosine};
+    }
+
+    inline float pointSegmentDistanceSquared(float x, float y, float startX, float startY, float endX, float endY) {
+      const float segmentX = endX - startX;
+      const float segmentY = endY - startY;
+      const float lengthSquared = segmentX * segmentX + segmentY * segmentY;
+      float along = 0.0f;
+
+      if (lengthSquared > 0.0f) {
+        along = std::clamp(((x - startX) * segmentX + (y - startY) * segmentY) / lengthSquared, 0.0f, 1.0f);
+      }
+
+      const float deltaX = x - (startX + along * segmentX);
+      const float deltaY = y - (startY + along * segmentY);
+
+      return deltaX * deltaX + deltaY * deltaY;
+    }
+  }
+
+  constexpr bool contains(const WorldCircle& circle, float x, float y) {
+    const float deltaX = x - circle.centerX;
+    const float deltaY = y - circle.centerY;
+
+    return deltaX * deltaX + deltaY * deltaY <= circle.radius * circle.radius;
+  }
+
+  constexpr bool contains(const Aabb& box, float x, float y) {
+    return x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY;
+  }
+
+  inline bool contains(const Obb& box, float x, float y) {
+    const detail::LocalPoint local = detail::toObbLocal(box, x, y);
+
+    return std::abs(local.x) <= box.halfWidth && std::abs(local.y) <= box.halfHeight;
+  }
+
+  inline bool contains(const WorldCapsule& capsule, float x, float y) {
+    return detail::pointSegmentDistanceSquared(x, y, capsule.startX, capsule.startY, capsule.endX, capsule.endY) <= capsule.radius * capsule.radius;
+  }
 }

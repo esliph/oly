@@ -95,6 +95,17 @@ constexpr Aabb bounds(const WorldCapsule& capsule);
 
 The smallest `Aabb` that holds the world shape, for any angle of an `Obb`.
 
+### Point containment
+
+```cpp
+constexpr bool contains(const WorldCircle& circle, float x, float y);
+constexpr bool contains(const Aabb& box, float x, float y);
+bool contains(const Obb& box, float x, float y);
+bool contains(const WorldCapsule& capsule, float x, float y);
+```
+
+A shape is a closed set: a point on its border is contained.
+
 ## In TypeScript
 
 The game imports `shapes2d.generated.js` and gets the types and the components. The geometry functions are C++ only.
