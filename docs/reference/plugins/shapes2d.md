@@ -106,6 +106,18 @@ bool contains(const WorldCapsule& capsule, float x, float y);
 
 A shape is a closed set: a point on its border is contained.
 
+### Overlap
+
+```cpp
+constexpr bool overlaps(const WorldCircle& first, const WorldCircle& second);
+bool overlaps(const WorldCircle& circle, const Aabb& box);
+bool overlaps(const WorldCircle& circle, const Obb& box);
+bool overlaps(const WorldCircle& circle, const WorldCapsule& capsule);
+bool overlaps(const WorldCapsule& first, const WorldCapsule& second);
+```
+
+Each pair also takes its arguments in the other order. Two shapes whose borders touch overlap. Every test is exact: distances between points and segments, with no iteration and no tolerance.
+
 ## In TypeScript
 
 The game imports `shapes2d.generated.js` and gets the types and the components. The geometry functions are C++ only.

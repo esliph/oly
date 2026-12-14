@@ -99,6 +99,32 @@ namespace oly::shapes2d {
 
       return deltaX * deltaX + deltaY * deltaY;
     }
+
+    inline float orientation(float originX, float originY, float firstX, float firstY, float secondX, float secondY) {
+      return (firstX - originX) * (secondY - originY) - (firstY - originY) * (secondX - originX);
+    }
+
+    inline bool segmentsCross(float startX, float startY, float endX, float endY, float otherStartX, float otherStartY, float otherEndX, float otherEndY) {
+      const float otherStartSide = orientation(startX, startY, endX, endY, otherStartX, otherStartY);
+      const float otherEndSide = orientation(startX, startY, endX, endY, otherEndX, otherEndY);
+      const float startSide = orientation(otherStartX, otherStartY, otherEndX, otherEndY, startX, startY);
+      const float endSide = orientation(otherStartX, otherStartY, otherEndX, otherEndY, endX, endY);
+
+      return ((otherStartSide > 0.0f && otherEndSide < 0.0f) || (otherStartSide < 0.0f && otherEndSide > 0.0f)) && ((startSide > 0.0f && endSide < 0.0f) || (startSide < 0.0f && endSide > 0.0f));
+    }
+
+    // Zero when the segments properly cross, else the closest pair has an end of one segment: four point-segment
+    // distances. The parametric closest-points formula divides by zero for parallel and zero-length segments.
+    inline float segmentSegmentDistanceSquared(float startX, float startY, float endX, float endY, float otherStartX, float otherStartY, float otherEndX, float otherEndY) {
+      if (segmentsCross(startX, startY, endX, endY, otherStartX, otherStartY, otherEndX, otherEndY)) {
+        return 0.0f;
+      }
+
+      return std::min(std::min(pointSegmentDistanceSquared(startX, startY, otherStartX, otherStartY, otherEndX, otherEndY),
+                               pointSegmentDistanceSquared(endX, endY, otherStartX, otherStartY, otherEndX, otherEndY)),
+                      std::min(pointSegmentDistanceSquared(otherStartX, otherStartY, startX, startY, endX, endY),
+                               pointSegmentDistanceSquared(otherEndX, otherEndY, startX, startY, endX, endY)));
+    }
   }
 
   constexpr bool contains(const WorldCircle& circle, float x, float y) {
@@ -120,5 +146,56 @@ namespace oly::shapes2d {
 
   inline bool contains(const WorldCapsule& capsule, float x, float y) {
     return detail::pointSegmentDistanceSquared(x, y, capsule.startX, capsule.startY, capsule.endX, capsule.endY) <= capsule.radius * capsule.radius;
+  }
+
+  constexpr bool overlaps(const WorldCircle& first, const WorldCircle& second) {
+    const float deltaX = second.centerX - first.centerX;
+    const float deltaY = second.centerY - first.centerY;
+    const float radiusSum = first.radius + second.radius;
+
+    return deltaX * deltaX + deltaY * deltaY <= radiusSum * radiusSum;
+  }
+
+  constexpr bool overlaps(const WorldCircle& circle, const Aabb& box) {
+    const float nearestX = circle.centerX < box.minX ? box.minX : (circle.centerX > box.maxX ? box.maxX : circle.centerX);
+    const float nearestY = circle.centerY < box.minY ? box.minY : (circle.centerY > box.maxY ? box.maxY : circle.centerY);
+    const float deltaX = circle.centerX - nearestX;
+    const float deltaY = circle.centerY - nearestY;
+
+    return deltaX * deltaX + deltaY * deltaY <= circle.radius * circle.radius;
+  }
+
+  inline bool overlaps(const WorldCircle& circle, const Obb& box) {
+    const detail::LocalPoint local = detail::toObbLocal(box, circle.centerX, circle.centerY);
+
+    return overlaps(WorldCircle{local.x, local.y, circle.radius}, Aabb{-box.halfWidth, -box.halfHeight, box.halfWidth, box.halfHeight});
+  }
+
+  inline bool overlaps(const WorldCircle& circle, const WorldCapsule& capsule) {
+    const float radiusSum = circle.radius + capsule.radius;
+
+    return detail::pointSegmentDistanceSquared(circle.centerX, circle.centerY, capsule.startX, capsule.startY, capsule.endX,
+                                               capsule.endY)
+      <= radiusSum * radiusSum;
+  }
+
+  inline bool overlaps(const WorldCapsule& first, const WorldCapsule& second) {
+    const float radiusSum = first.radius + second.radius;
+
+    return detail::segmentSegmentDistanceSquared(first.startX, first.startY, first.endX, first.endY, second.startX, second.startY,
+                                                 second.endX, second.endY)
+      <= radiusSum * radiusSum;
+  }
+
+  constexpr bool overlaps(const Aabb& box, const WorldCircle& circle) {
+    return overlaps(circle, box);
+  }
+
+  inline bool overlaps(const Obb& box, const WorldCircle& circle) {
+    return overlaps(circle, box);
+  }
+
+  inline bool overlaps(const WorldCapsule& capsule, const WorldCircle& circle) {
+    return overlaps(circle, capsule);
   }
 }
