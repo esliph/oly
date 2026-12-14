@@ -343,6 +343,7 @@ namespace oly::app {
 
     services_.resolveAll(world_);
     frameServices_.resolveAll();
+    gpuDevice_ = frameService<GpuDevice>();
 
     for (SystemEntry& entry : systems_) {
       detail::ResolveContext context{world_, frameResources_, snapshots_, controls_, queues_, scheduler_, *this, entry.name, errors};
@@ -588,17 +589,7 @@ namespace oly::app {
       simulation_.waitUntilStarted();
     }
 
-    if (timingEnabled_) {
-      timing.renderStartNanoseconds = clockNanoseconds();
-    }
-
-    for (const uint32_t phase : framePhases_) {
-      runPhase(phase);
-    }
-
-    if (timingEnabled_) {
-      timing.renderEndNanoseconds = clockNanoseconds();
-    }
+    runFramePhases(timing);
 
     publishTimings(extractionPhases_);
     publishTimings(framePhases_);
@@ -613,7 +604,23 @@ namespace oly::app {
 
     if (timingEnabled_) {
       timing.extractEndNanoseconds = clockNanoseconds();
-      timing.renderStartNanoseconds = timing.extractEndNanoseconds;
+    }
+
+    runFramePhases(timing);
+  }
+
+  // beginFrame and present stay outside the render timing: it measures the phases, as it did when the host presented.
+  void Engine::runFramePhases(FrameTiming& timing) {
+    if (gpuDevice_ != nullptr && !gpuDevice_->beginFrame()) {
+      if (timingEnabled_) {
+        timing.renderStartNanoseconds = timing.renderEndNanoseconds = clockNanoseconds();
+      }
+
+      return;
+    }
+
+    if (timingEnabled_) {
+      timing.renderStartNanoseconds = clockNanoseconds();
     }
 
     for (const uint32_t phase : framePhases_) {
@@ -622,6 +629,10 @@ namespace oly::app {
 
     if (timingEnabled_) {
       timing.renderEndNanoseconds = clockNanoseconds();
+    }
+
+    if (gpuDevice_ != nullptr) {
+      gpuDevice_->present();
     }
   }
 

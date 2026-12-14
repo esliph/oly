@@ -23,6 +23,7 @@
 #include "oly/app/event.hpp"
 #include "oly/app/frame_service.hpp"
 #include "oly/app/handler.hpp"
+#include "oly/app/host_devices.hpp"
 #include "oly/app/order.hpp"
 #include "oly/app/phase.hpp"
 #include "oly/app/plugin.hpp"
@@ -214,6 +215,7 @@ namespace oly::app {
     // first, then the frame services in reverse resolution order (a GpuDevice before the HostWindow its factory read), then
     // the frame resources.
     detail::FrameServiceRegistry frameServices_;
+    GpuDevice* gpuDevice_ = nullptr; // the chosen device, set when registration closes; null when the role has no provider
     // Declared before plugins_: the plugins are destroyed first and may still reach a service.
     detail::ServiceRegistry services_;
     std::vector<std::pair<PluginKey, std::unique_ptr<Plugin>>> plugins_; // install order
@@ -707,6 +709,7 @@ namespace oly::app {
     void runSequentialFrame(double nowSeconds, FrameTiming& timing);
     void runPipelinedFrame(double nowSeconds, FrameTiming& timing);
     void runExtractionAndRender(FrameTiming& timing);
+    void runFramePhases(FrameTiming& timing);
     void runLaunchedSteps();
     static void runLaunchedStepsOf(void* engine);
     void joinSimulation() const noexcept;

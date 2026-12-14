@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -177,4 +178,142 @@ TEST_CASE("an Engine destroyed before its first frame runs no factory") {
 
   CHECK_FALSE(ran);
   CHECK(log.empty());
+}
+
+namespace {
+  struct Overlay {};
+
+  struct Counts {
+    int steps = 0;
+    int extractions = 0;
+  };
+
+  Log bracketLog;
+  bool bracketBegins = true;
+  bool bracketThrowsOnce = false;
+
+  struct BracketDevice : GpuDevice {
+    bool beginFrame() override {
+      if (bracketThrowsOnce) {
+        bracketThrowsOnce = false;
+
+        throw std::runtime_error("beginFrame failed");
+      }
+
+      bracketLog.push_back("begin");
+
+      return bracketBegins;
+    }
+
+    void present() override {
+      bracketLog.push_back("present");
+    }
+  };
+
+  void countStep(oly::app::Res<Counts> counts) {
+    ++counts->steps;
+  }
+
+  void countExtraction(oly::app::Res<Counts> counts) {
+    ++counts->extractions;
+  }
+
+  void renderBracketed() {
+    bracketLog.push_back("render");
+  }
+
+  void overlayBracketed() {
+    bracketLog.push_back("overlay");
+  }
+
+  struct Bracketed {
+    oly::ecs::World world;
+    std::unique_ptr<Engine> engine;
+    Counts* counts;
+
+    Bracketed(bool pipelined, bool withDevice) {
+      bracketLog.clear();
+      bracketBegins = true;
+      bracketThrowsOnce = false;
+
+      oly::app::EngineConfig config;
+      config.pipelined = pipelined;
+      engine = std::make_unique<Engine>(world, config);
+      counts = &world.insertResource(Counts{});
+
+      if (withDevice) {
+        engine->provideFrameService<GpuDevice, BracketDevice>("bracket", [](Engine&) { return std::make_unique<BracketDevice>(); });
+      }
+
+      engine->addPhase<Overlay>(oly::app::Frame{}).after<Render>();
+      engine->addSystem<&countStep>(oly::app::Update{}, "countStep");
+      engine->addSystem<&countExtraction>(oly::app::Extract{}, "countExtraction");
+      engine->addSystem<&renderBracketed>(Render{}, "renderBracketed");
+      engine->addSystem<&overlayBracketed>(Overlay{}, "overlayBracketed");
+    }
+  };
+
+  std::vector<bool> bracketModes() {
+#ifdef __EMSCRIPTEN__
+    return {false};
+#else
+    return {false, true};
+#endif
+  }
+}
+
+TEST_CASE("beginFrame runs before the first frame phase and present after the last one") {
+  for (const bool pipelined : bracketModes()) {
+    CAPTURE(pipelined);
+    Bracketed bracketed(pipelined, true);
+
+    bracketed.engine->frame(0.0);
+    bracketed.engine->waitForSimulation();
+
+    CHECK(bracketLog == std::vector<std::string>{"begin", "render", "overlay", "present"});
+  }
+}
+
+TEST_CASE("a beginFrame that returns false skips the frame phases but not the steps or the extraction") {
+  for (const bool pipelined : bracketModes()) {
+    CAPTURE(pipelined);
+    Bracketed bracketed(pipelined, true);
+    bracketBegins = false;
+
+    bracketed.engine->frame(0.0);
+    bracketed.engine->frame(3.0 / 60);
+    bracketed.engine->waitForSimulation();
+
+    CHECK(bracketed.counts->steps > 0);
+    CHECK(bracketed.counts->extractions == 2);
+    CHECK(bracketLog == std::vector<std::string>{"begin", "begin"});
+  }
+}
+
+TEST_CASE("with no GpuDevice the frame phases run unbracketed") {
+  for (const bool pipelined : bracketModes()) {
+    CAPTURE(pipelined);
+    Bracketed bracketed(pipelined, false);
+
+    bracketed.engine->frame(0.0);
+    bracketed.engine->waitForSimulation();
+
+    CHECK(bracketLog == std::vector<std::string>{"render", "overlay"});
+  }
+}
+
+TEST_CASE("an exception from beginFrame leaves the frame and the next frame brackets again") {
+  for (const bool pipelined : bracketModes()) {
+    CAPTURE(pipelined);
+    Bracketed bracketed(pipelined, true);
+    bracketThrowsOnce = true;
+
+    CHECK_THROWS_AS(bracketed.engine->frame(0.0), std::runtime_error);
+
+    bracketed.engine->frame(1.0 / 60);
+    bracketed.engine->waitForSimulation();
+
+    REQUIRE(bracketLog.size() >= 4);
+    CHECK(std::vector<std::string>(bracketLog.end() - 4, bracketLog.end()) == std::vector<std::string>{"begin", "render", "overlay", "present"});
+  }
 }
