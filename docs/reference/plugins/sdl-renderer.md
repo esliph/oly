@@ -1,0 +1,39 @@
+# sdl_renderer
+
+[Reference](../../README.md#reference) · [Plugins](README.md)
+
+The GPU device of the native host: it provides the `GpuDevice` role over an `SDL_Renderer` on the host window. The `Engine` calls its `beginFrame` before the render phases and its `present` after them ([The order of a frame](../contract/loop.md#the-order-of-a-frame)). A game that draws with SDL turns it on.
+
+## Turn it on
+
+`PLUGINS sdl_renderer` in `oly_add_game` ([CMake](../cmake.md)).
+
+| | |
+|---|---|
+| CMake target | `oly::sdl_renderer` |
+| C++ namespace and headers | `oly::sdl_renderer`, `oly/sdl_renderer/plugin.hpp`, `oly/sdl_renderer/device.hpp` |
+| environments | `native`, with the native host |
+
+## What it provides
+
+Installing the plugin provides the `GpuDevice` role as `"sdl_renderer"` ([Frame services](../cpp/engine-and-systems.md#frame-services)). When the role resolves, the factory reads the `HostWindow` role: with a window it opens a `Device` on it, with none (a headless run, a test) it returns null, the role has no provider and the frames run with no bracket.
+
+### `Device`
+
+```cpp
+class Device final : public app::GpuDevice {
+ public:
+  explicit Device(app::HostWindow& window); // throws std::runtime_error with SDL's message
+  SDL_Renderer* renderer() const noexcept;
+  bool beginFrame() override;
+  void present() override;
+};
+```
+
+A draw system takes `FrameRes<oly::sdl_renderer::Device>` and draws on `renderer()`. The parameter is mutable, so two draw systems of one phase need an order (`.after<&drawMap>()`).
+
+- `beginFrame` returns `false`, and the frame phases do not run, when the window is minimized or has no pixels. Otherwise it applies the logical size of the window if it changed (`SDL_LOGICAL_PRESENTATION_LETTERBOX`), clears to black and returns `true`.
+- The logical size comes from `HostWindow::logicalSize()`; a game changes it with `setLogicalSize` and the next frame uses it.
+- `present` calls `SDL_RenderPresent`. The renderer asks for vsync; the dummy video driver has none.
+
+The device dies after the plugins and before the window it draws on ([Frame services](../cpp/engine-and-systems.md#frame-services)).

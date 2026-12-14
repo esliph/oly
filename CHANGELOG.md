@@ -50,6 +50,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - Every target built with `oly_warnings` (engine, plugins, games) compiles with `-ffp-contract=off`: a build with FMA instructions no longer fuses `a * b + c`, so its floating-point results can change by the last bit ([Publishing](docs/explanation/architecture/publishing.md)).
 
 ### Added
+- The plugin `sdl_renderer` provides the `GpuDevice` role over an `SDL_Renderer` on the `HostWindow`; a draw system takes `FrameRes<sdl_renderer::Device>` ([sdl_renderer](docs/reference/plugins/sdl-renderer.md)).
 - `Engine::frame` brackets the render phases with the chosen `GpuDevice`: `beginFrame()` before the first, `present()` after the last; a `beginFrame` that returns `false` skips the phases, not the steps or the extraction ([The order of a frame](docs/reference/contract/loop.md#the-order-of-a-frame)).
 - `Engine::provideFrameService<Role, Provider>`, `chooseFrameService<Role>` and `frameService<Role>`: frame services, roles whose chosen provider is built by a factory and lives on the frame side as `FrameService<Role>` and under its own type ([Frame services](docs/reference/cpp/engine-and-systems.md#frame-services)).
 - `oly/app/host_devices.hpp` adds the roles `HostWindow` and `GpuDevice` and `letterbox(Extent, Extent)`, the viewport that SDL3's letterbox gives ([Host devices](docs/reference/cpp/engine-and-systems.md#host-devices)).

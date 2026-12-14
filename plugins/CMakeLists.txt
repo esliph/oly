@@ -8,5 +8,6 @@ if(NOT EMSCRIPTEN)
 endif()
 
 if(OLY_BUILD_NATIVE_HOST)
+  add_subdirectory(sdl_renderer/native)
   add_subdirectory(inspector_imgui/native)
 endif()

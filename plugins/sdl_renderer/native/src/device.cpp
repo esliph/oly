@@ -1,0 +1,55 @@
+#include "oly/sdl_renderer/device.hpp"
+
+#include <SDL3/SDL.h>
+
+#include <stdexcept>
+#include <string>
+
+namespace oly::sdl_renderer {
+  Device::Device(app::HostWindow& window)
+    : window_(window),
+      renderer_(SDL_CreateRenderer(static_cast<SDL_Window*>(window.nativeHandle()), nullptr)) {
+    if (renderer_ == nullptr) {
+      throw std::runtime_error(std::string("SDL renderer: ") + SDL_GetError());
+    }
+
+    // The dummy driver has no vsync; the loop then runs unpaced, which headless tests want anyway.
+    SDL_SetRenderVSync(renderer_, 1);
+  }
+
+  Device::~Device() {
+    SDL_DestroyRenderer(renderer_);
+  }
+
+  SDL_Renderer* Device::renderer() const noexcept {
+    return renderer_;
+  }
+
+  bool Device::beginFrame() {
+    const app::Extent pixels = window_.pixelSize();
+    const bool minimized = (SDL_GetWindowFlags(static_cast<SDL_Window*>(window_.nativeHandle())) & SDL_WINDOW_MINIMIZED) != 0;
+
+    if (minimized || pixels.width == 0 || pixels.height == 0) {
+      return false;
+    }
+
+    const app::Extent logical = window_.logicalSize();
+
+    if (logical.width != appliedLogicalSize_.width || logical.height != appliedLogicalSize_.height) {
+      if (!SDL_SetRenderLogicalPresentation(renderer_, static_cast<int>(logical.width), static_cast<int>(logical.height), SDL_LOGICAL_PRESENTATION_LETTERBOX)) {
+        throw std::runtime_error(std::string("SDL logical presentation: ") + SDL_GetError());
+      }
+
+      appliedLogicalSize_ = logical;
+    }
+
+    SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
+    SDL_RenderClear(renderer_);
+
+    return true;
+  }
+
+  void Device::present() {
+    SDL_RenderPresent(renderer_);
+  }
+}
