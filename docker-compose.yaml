@@ -11,6 +11,7 @@ x-wasm-build: &wasm-build
   args:
     EMSDK_VERSION: ${EMSDK_VERSION:?set in toolchain.env; build with ./spur images}
     CMAKE_VERSION: ${CMAKE_VERSION:?set in toolchain.env; build with ./spur images}
+    GCC_VERSION: ${GCC_VERSION:?set in toolchain.env; build with ./spur images}
 
 x-windows-build: &windows-build
   context: .

@@ -2,11 +2,17 @@ ARG EMSDK_VERSION
 FROM emscripten/emsdk:${EMSDK_VERSION}
 
 ARG CMAKE_VERSION
+ARG GCC_VERSION
 
-# g++-multilib: i386 libstdc++ for the native-clang-32* presets (V2, V2S). CMake via pip because the image ships 3.22
-# and the project requires 3.25+. ccache: as in the dev image.
+# libstdc++ of GCC_VERSION (and its i386 build, for the native-clang-32* presets (V2, V2S)) comes from the toolchain
+# PPA: Ubuntu 22.04 stops at 12, and C++23's <expected> needs 12 or newer with the full C++23 library of 14. g++ and
+# g++-multilib stay for the crt files and the default GCC installation. CMake via pip because the image ships 3.22 and
+# the project requires 3.25+. ccache: as in the dev image.
 RUN apt-get update \
+  && apt-get install -y --no-install-recommends software-properties-common gpg-agent \
+  && add-apt-repository -y ppa:ubuntu-toolchain-r/test \
   && apt-get install -y --no-install-recommends make g++ g++-multilib binutils python3-pip ccache \
+    libstdc++-${GCC_VERSION}-dev lib32stdc++-${GCC_VERSION}-dev \
   && rm -rf /var/lib/apt/lists/* \
   && pip install --no-cache-dir cmake==${CMAKE_VERSION}
 
@@ -18,8 +24,9 @@ RUN /emsdk/upstream/bin/clang++ --print-targets | grep -q x86-64 \
   && ln -s /emsdk/upstream/bin/clang++ /usr/local/bin/clang++ \
   && ln -s /emsdk/upstream/bin/clang /usr/local/bin/clang
 
-# The host compiler of oly-schema (the schema-tool preset): Ubuntu's default GCC 11 is below GCC_MINIMUM of
-# toolchain.env, and the configure check would stop it.
+# The emsdk clang is the compiler of the native presets and of oly-schema (the schema-tool preset): Ubuntu's default
+# GCC 11 is below GCC_MINIMUM of toolchain.env, and the configure check would stop it. Its libstdc++ comes from
+# GCC_VERSION.
 ENV CC=clang CXX=clang++
 
 # The emsdk entrypoint puts /emsdk/upstream/emscripten on the PATH, and there is a "cmake" directory there that make
