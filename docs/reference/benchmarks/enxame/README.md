@@ -358,7 +358,7 @@ Not gated (design §6.7): the ratios are recorded, with no target. A is phase 4 
 
 ### Overlap
 
-- Command: `ENXAME_RUN_ARGUMENTS="--render-workload --pipelined" sh games/enxame/compare/compare.sh --single ba06756 S1`, then the same with `--render-workload` alone, 10 repetitions each after a warm-up run, release build, timing on (the harness default), on the machine's cores (12 job threads), the runs under 8 CPUs (`.superpowers/cpu-measure.yaml`). `ba06756` is the end of the code of phase 6a. The summaries are `ba06756-pipelined-S1-100000.json` and `ba06756-sequential-S1-100000.json`.
+- Command: `ENXAME_RUN_ARGUMENTS="--render-workload --pipelined" sh games/enxame/compare/compare.sh --single ba06756 S1`, then the same with `--render-workload` alone, 10 repetitions each after a warm-up run, release build, timing on (the harness default), on the machine's cores (12 job threads), the runs under 8 CPUs (`.superpowers/cpu-measure.yaml`). `ba06756` was the end of the code of phase 6a when these were measured; `2c2e09c` changed the interpolation the launched steps read and the waits of the between-frame calls afterwards, and the runs were not repeated. The summaries are `ba06756-pipelined-S1-100000.json` and `ba06756-sequential-S1-100000.json`.
 - **Row 15, overlap: in every pipelined repetition at 100 000, 599 of the 600 measured frames overlap: the render phases of frame k intersect the steps that frame k + 1 joins. The one that does not is the last frame, which no measured frame follows.** The sequential runs report 0. S1 at 1000 and 10000 overlap the same way.
 - The frame period is the time from one `frame` call to the next; the headless loop has no vsync. Its ratio is recorded, with no target (rule 4).
 
