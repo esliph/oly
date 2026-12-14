@@ -28,7 +28,7 @@ The C API and TS parts get build support with the first plugin that needs them. 
 
 ## Engine plugins and public plugins
 
-- An **engine plugin** (`oly_add_engine_plugin`) lives in `plugins/` or `engine/testing/fixture/plugins/`. Its C++ namespace is `oly::<name>`, its target `oly_<name>` with the alias `oly::<name>`, and it must have `src/*.cpp` defining `oly::<name>::Plugin`.
+- An **engine plugin** (`oly_add_engine_plugin`) lives in `plugins/` or `engine/testing/fixture/plugins/`. Its C++ namespace is `oly::<name>`, its target `oly_<name>` with the alias `oly::<name>`, and with a `plugin.hpp` it must have `src/*.cpp` defining `oly::<name>::Plugin`; with neither it is an `INTERFACE` library, like `shapes2d`.
 - A **public plugin** (`oly_add_plugin`) is a game's own or a third party's, in the namespace `<name>`. With no `src/*.cpp` it is an `INTERFACE` library: a schema and headers, nothing to install.
 - A plugin's name matches `[a-z][a-z0-9_]*` and is not `game`, `app` or `oly`. The schema's qualified names never carry `oly::`, so a plugin's stable ids do not depend on its kind.
 

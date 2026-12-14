@@ -170,6 +170,19 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | field path: a qualified name followed by `.<field>` and `[<index>]`, which names one value of a component or resource | `inspector::Plugin::write(entity, path, text)`, `writeResource(path, text)` | — | — |
 | inspector panel: the Dear ImGui window over a desktop game that shows and edits the inspector's rows | `oly::inspector_imgui::Plugin`, the phase `oly::inspector_imgui::Overlay` | — | — |
 
+## Shapes
+
+| Term: meaning | C++ (`oly::shapes2d`) | C API | TypeScript |
+|---|---|---|---|
+| shape: a circle, a box or a capsule | `Circle`, `Box`, `Capsule`; the components `CircleShape`, `BoxShape`, `CapsuleShape` | the same names in the schema | the same names |
+| local shape: a shape measured in the space of its entity, before `WorldTransform` | `Circle`, `Box`, `Capsule` | the same names in the schema | the same names |
+| world shape: a local shape placed in the world | `WorldCircle`, `Aabb`, `Obb`, `WorldCapsule` | the same names in the schema | the same names |
+| AABB: a box whose sides are parallel to the axes, by its minimum and maximum | `Aabb` | the same name in the schema | the same name |
+| OBB: a box turned by an angle, by its center, half extents, cosine and sine | `Obb` | the same name in the schema | the same name |
+| capsule: the points within a radius of a segment | `Capsule`, `WorldCapsule` | the same names in the schema | the same names |
+| pose: place a local shape in the world with a `WorldTransform` | `pose`, `poseAxisAligned` | — | — |
+| bounds: the smallest `Aabb` that holds a world shape | `bounds` | — | — |
+
 ## Assets
 
 | Term: meaning | C++ (`oly::assets`) | C API | TypeScript |
