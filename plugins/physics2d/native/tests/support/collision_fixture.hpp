@@ -24,6 +24,7 @@ struct CollisionFixture {
   oly::app::Engine engine;
   std::vector<oly::physics2d::ContactBegan> began;
   std::vector<oly::physics2d::ContactEnded> ended;
+  std::vector<bool> touchingWhenBegan;
 
   explicit CollisionFixture(uint32_t threadCount = 1)
     : engine(world, makeConfig(threadCount)) {
@@ -73,6 +74,7 @@ struct CollisionFixture {
 
     for (const oly::physics2d::ContactBegan& event : context.events<oly::physics2d::ContactBegan>()) {
       fixture.began.push_back(event);
+      fixture.touchingWhenBegan.push_back(fixture.contacts().touching(event.first, event.second));
     }
   }
 

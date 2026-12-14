@@ -10,6 +10,7 @@
 #include "oly/ecs/world.hpp"
 #include "oly/essentials2d/plugin.hpp"
 #include "oly/physics2d/plugin.hpp"
+#include "oly/physics2d/schema.generated.hpp"
 
 namespace {
   std::vector<std::string> phaseNames(std::span<const oly::app::FlushTiming> flushes) {
@@ -28,6 +29,8 @@ namespace {
 TEST_CASE("Physics runs after Update and before the propagation") {
   oly::ecs::World world;
   oly::app::Engine engine(world);
+  engine.declareEvent<oly::physics2d::ContactBegan>();
+  engine.declareEvent<oly::physics2d::ContactEnded>();
   engine.installPlugin<oly::essentials2d::Plugin>();
   engine.installPlugin<oly::physics2d::Plugin>();
   engine.setTimingEnabled(true);
@@ -41,6 +44,8 @@ TEST_CASE("Physics runs after Update and before the propagation") {
 TEST_CASE("install order does not change the phase order") {
   oly::ecs::World world;
   oly::app::Engine engine(world);
+  engine.declareEvent<oly::physics2d::ContactBegan>();
+  engine.declareEvent<oly::physics2d::ContactEnded>();
   engine.installPlugin<oly::physics2d::Plugin>();
   engine.installPlugin<oly::essentials2d::Plugin>();
   engine.setTimingEnabled(true);

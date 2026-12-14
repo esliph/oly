@@ -91,7 +91,9 @@ namespace oly::physics2d {
       app::Query<const Collider, ecs::Without<shapes2d::CircleShape, shapes2d::BoxShape, shapes2d::CapsuleShape>> noShape,
       app::Res<const ColliderSettings> settings,
       app::Res<Contacts> contacts,
-      app::Res<DetectionScratch> scratch) {
+      app::Res<DetectionScratch> scratch,
+      app::Events<ContactBegan> began,
+      app::Events<ContactEnded> ended) {
       const float cellSize = settings->cellSize;
 
       OLY_ASSERT(std::isfinite(cellSize) && cellSize > 0.0f, "detectContacts: ColliderSettings cellSize=%g must be finite and greater than 0", static_cast<double>(cellSize));
@@ -111,12 +113,9 @@ namespace oly::physics2d {
       scratch->touching.clear();
       collectTouching(scratch->colliders, scratch->candidates, scratch->touching);
 
-      std::sort(scratch->touching.begin(), scratch->touching.end(), [](const ContactPair& pair, const ContactPair& other) {
-        const uint64_t firstKey = entityKey(pair.first);
-        const uint64_t otherFirstKey = entityKey(other.first);
+      std::sort(scratch->touching.begin(), scratch->touching.end(), pairKeyLess);
 
-        return firstKey != otherFirstKey ? firstKey < otherFirstKey : entityKey(pair.second) < entityKey(other.second);
-      });
+      emitChanges(contacts->pairs(), scratch->touching, began, ended);
 
       std::swap(scratch->touching, detail::ContactsAccess::pairs(*contacts));
     }

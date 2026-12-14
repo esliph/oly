@@ -17,6 +17,8 @@ namespace {
     oly::app::Engine engine{world};
 
     Fixture() {
+      engine.declareEvent<oly::physics2d::ContactBegan>();
+      engine.declareEvent<oly::physics2d::ContactEnded>();
       engine.installPlugin<oly::essentials2d::Plugin>();
       engine.installPlugin<oly::physics2d::Plugin>();
       engine.frame(0.0);

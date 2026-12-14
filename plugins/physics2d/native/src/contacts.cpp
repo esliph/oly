@@ -1,19 +1,9 @@
 #include <algorithm>
 #include <cstdint>
 
-#include "collider_set.hpp"
-#include "oly/physics2d/plugin.hpp"
+#include "detection.hpp"
 
 namespace oly::physics2d {
-  namespace {
-    bool keyLess(const ContactPair& pair, const ContactPair& other) noexcept {
-      const uint64_t firstKey = entityKey(pair.first);
-      const uint64_t otherFirstKey = entityKey(other.first);
-
-      return firstKey != otherFirstKey ? firstKey < otherFirstKey : entityKey(pair.second) < entityKey(other.second);
-    }
-  }
-
   std::span<const ContactPair> Contacts::pairs() const noexcept {
     return pairs_;
   }
@@ -22,6 +12,24 @@ namespace oly::physics2d {
     const bool ordered = entityKey(first) < entityKey(second);
     const ContactPair wanted{ordered ? first : second, ordered ? second : first};
 
-    return std::binary_search(pairs_.begin(), pairs_.end(), wanted, keyLess);
+    return std::binary_search(pairs_.begin(), pairs_.end(), wanted, pairKeyLess);
+  }
+
+  void emitChanges(std::span<const ContactPair> previous, std::span<const ContactPair> current, app::Events<ContactBegan>& began, app::Events<ContactEnded>& ended) {
+    size_t previousIndex = 0;
+    size_t currentIndex = 0;
+
+    while (previousIndex < previous.size() || currentIndex < current.size()) {
+      if (currentIndex == current.size() || (previousIndex < previous.size() && pairKeyLess(previous[previousIndex], current[currentIndex]))) {
+        ended.emit(ContactEnded{previous[previousIndex].first, previous[previousIndex].second});
+        ++previousIndex;
+      } else if (previousIndex == previous.size() || pairKeyLess(current[currentIndex], previous[previousIndex])) {
+        began.emit(ContactBegan{current[currentIndex].first, current[currentIndex].second});
+        ++currentIndex;
+      } else {
+        ++previousIndex;
+        ++currentIndex;
+      }
+    }
   }
 }
