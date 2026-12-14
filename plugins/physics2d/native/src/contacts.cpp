@@ -1,14 +1,11 @@
 #include <algorithm>
 #include <cstdint>
 
+#include "collider_set.hpp"
 #include "oly/physics2d/plugin.hpp"
 
 namespace oly::physics2d {
   namespace {
-    uint64_t entityKey(ecs::Entity entity) noexcept {
-      return (uint64_t(entity.index) << 32) | entity.generation;
-    }
-
     bool keyLess(const ContactPair& pair, const ContactPair& other) noexcept {
       const uint64_t firstKey = entityKey(pair.first);
       const uint64_t otherFirstKey = entityKey(other.first);
