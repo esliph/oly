@@ -43,6 +43,7 @@ Plugins install before the game registers its systems, so the engine never order
 |---|---|---|---|
 | `essentials2d`, `essentials3d` | `Propagation` | fixed step | after `Update`, before `UpdateAfter` |
 | `physics2d` | `Physics` | fixed step | after `Update`, before `essentials2d::Propagation` |
+| `physics2d` | `Collision` | fixed step | after `essentials2d::Propagation`, before `UpdateAfter` |
 | `inspector_imgui` | `Overlay` | frame | after `Render`; only with a `native_host::Surface` frame resource |
 
 - The C API and the TS client order script systems with `olyEngineOrderSystems`; a script system is exclusive ([capi.md](capi.md)).
@@ -96,7 +97,7 @@ The measured cost of propagation is in [Transforms](../transforms.md#what-it-cos
 
 ## physics2d
 
-`plugins/physics2d/` declares the component `physics2d::Body { velocityX, velocityY }` and the `Physics` phase. Its system `physics2d.integrate` adds the `Body` velocity times the fixed step to `essentials2d::Position` for every entity with both. Collision and separation are not built: rule 7 of the roadmap measures them first. Its `CMakeLists.txt` declares `PLUGINS essentials2d`.
+`plugins/physics2d/` declares the component `physics2d::Body { velocityX, velocityY }` and the `Physics` phase. Its system `physics2d.integrate` adds the `Body` velocity times the fixed step to `essentials2d::Position` for every entity with both. It also declares the component `Collider { layer, mask }`, the resource `ColliderSettings { cellSize }`, the events `ContactBegan` and `ContactEnded` and the `Collision` phase, whose system `physics2d.detectContacts` finds every pair of colliders that touch with a hashed uniform grid and `shapes2d::overlaps`, keeps them in the C++ resource `Contacts` and emits the events when a pair starts or stops touching. Separation is not built: rule 7 of the roadmap measures it first. Its `CMakeLists.txt` declares `PLUGINS essentials2d shapes2d`.
 
 ## camera2d
 
