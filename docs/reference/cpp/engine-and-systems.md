@@ -883,3 +883,16 @@ struct FlushTiming {
 ```
 
 `ran` is `false` when the pause or the system's states skipped it. `startNanoseconds` and `endNanoseconds` count from the `setTimingEnabled(true)` call, and `nanoseconds` is their difference. `thread` is the thread that ran the system, 0 for the one that calls `frame`. `blocks` is the number of blocks of its parallel queries in that run, 0 for a system with none. A `BlockTiming` spans from the thread's first block's start to its last block's end. The types are in `oly/app/timing.hpp`.
+
+## Host devices
+
+A host device is a role that the host or a plugin fills. Two roles exist: `HostWindow` (the window and its logical size) and `GpuDevice` (`beginFrame`, `present`). Both are in `oly/app/host_devices.hpp`. They hold nothing from SDL, so `app` serves `web` too.
+
+### `letterbox`
+
+`letterbox(Extent pixels, Extent logical)` returns the `Viewport` (in window pixels) where the logical area lands. The area keeps its aspect ratio and is centered. The rule matches SDL3's `SDL_LOGICAL_PRESENTATION_LETTERBOX`:
+
+- A side of zero in either extent gives `{0, 0, 0, 0}`.
+- If the logical aspect is greater than the window's, the width is the window's and the height is `floor(logical.height * scale)`.
+- Otherwise the height is the window's and the width is `floor(logical.width * scale)`.
+- The offset on the free axis is half of what is left, and it is not rounded.

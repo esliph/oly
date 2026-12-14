@@ -20,6 +20,7 @@ oly_add_test(MODULE app NAME events_loop SOURCES events_loop.cpp SUPPORT engine/
 oly_add_test(MODULE app NAME actions SOURCES actions.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME plugins SOURCES plugins.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME services SOURCES services.cpp SUPPORT engine/runtime/ecs/tests/support)
+oly_add_test(MODULE app NAME host_devices SOURCES host_devices.cpp)
 oly_add_test(MODULE app NAME assets SOURCES assets.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME timing SOURCES timing.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME system_parameters SOURCES system_parameters.cpp SUPPORT engine/runtime/ecs/tests/support)

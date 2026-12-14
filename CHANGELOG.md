@@ -50,6 +50,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - Every target built with `oly_warnings` (engine, plugins, games) compiles with `-ffp-contract=off`: a build with FMA instructions no longer fuses `a * b + c`, so its floating-point results can change by the last bit ([Publishing](docs/explanation/architecture/publishing.md)).
 
 ### Added
+- `oly/app/host_devices.hpp` adds the roles `HostWindow` and `GpuDevice` and `letterbox(Extent, Extent)`, the viewport that SDL3's letterbox gives ([Host devices](docs/reference/cpp/engine-and-systems.md#host-devices)).
 - `Engine::addSnapshot<T>`, the `Extract` phase of the new `Extraction` schedule, and the `ExtractInto<T>` and `Extracted<T>` system parameters: two instances of a type that an extraction phase fills and the render phases read ([Snapshots](docs/reference/cpp/engine-and-systems.md#snapshots)).
 - `Engine::insertFrameResource<T>`, `tryFrameResource<T>`, `frameResource<T>` and the `FrameRes<T>` system parameter: objects outside the `World` that only extraction and render phases take; a fixed-step or rebuild system that takes one stops the first `frame` ([`FrameRes`](docs/reference/cpp/engine-and-systems.md#frameres)).
 - The `assets` module (`oly::assets`): `Handle<T>`, a trivially copyable 8-byte handle of a slot and a generation whose `{0, 0}` is null, the `AssetSource` role that gives the bytes and the stamp of a path, and the sources `MemorySource` and, on a desktop build, `FileSource` ([Assets in C++](docs/reference/cpp/assets.md)).
