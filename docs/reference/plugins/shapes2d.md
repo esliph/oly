@@ -59,6 +59,42 @@ component CapsuleShape { capsule: Capsule }
 
 An entity carries at most one shape component: the plugin does not check it. A shape has no offset and is centered on its entity; a shape away from the origin of an entity goes on a child entity with `Parent`.
 
+## Functions
+
+The functions are in `oly/shapes2d/geometry.hpp`, in `oly::shapes2d`, and are `inline`. They take plain values and need no `World`.
+
+### Posing
+
+```cpp
+WorldCircle pose(const Circle& circle, const essentials2d::WorldTransform& transform);
+Obb pose(const Box& box, const essentials2d::WorldTransform& transform);
+WorldCapsule pose(const Capsule& capsule, const essentials2d::WorldTransform& transform);
+Aabb poseAxisAligned(const Box& box, const essentials2d::WorldTransform& transform);
+```
+
+`pose` places a local shape in the world. `poseAxisAligned` ignores `transform.angle`.
+
+| Shape | Scale |
+|---|---|
+| `Box` | `halfWidth · abs(scaleX)`, `halfHeight · abs(scaleY)` |
+| `Circle` | `radius · max(abs(scaleX), abs(scaleY))` |
+| `Capsule` | `halfLength · abs(scaleX)`, `radius · abs(scaleY)` |
+
+- A negative scale mirrors the shape, and a mirrored shape is the same set of points: only the absolute value counts.
+- A zero size is valid: a point, a segment or a circle. A negative size triggers `OLY_ASSERT` in `pose` and `poseAxisAligned`.
+- The rotation turns local `(lx, ly)` to the world point `center + lx · (cosine, sine) + ly · (-sine, cosine)`. The capsule's segment lies on local X.
+
+### Bounds
+
+```cpp
+constexpr Aabb bounds(const WorldCircle& circle);
+constexpr Aabb bounds(const Aabb& box);
+Aabb bounds(const Obb& box);
+constexpr Aabb bounds(const WorldCapsule& capsule);
+```
+
+The smallest `Aabb` that holds the world shape, for any angle of an `Obb`.
+
 ## In TypeScript
 
 The game imports `shapes2d.generated.js` and gets the types and the components. The geometry functions are C++ only.

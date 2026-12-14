@@ -50,7 +50,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - Every target built with `oly_warnings` (engine, plugins, games) compiles with `-ffp-contract=off`: a build with FMA instructions no longer fuses `a * b + c`, so its floating-point results can change by the last bit ([Publishing](docs/explanation/architecture/publishing.md)).
 
 ### Added
-- The `shapes2d` plugin: the shapes circle, box and capsule, their world forms `WorldCircle`, `Aabb`, `Obb` and `WorldCapsule`, and the components `CircleShape`, `BoxShape` and `CapsuleShape` ([shapes2d](docs/reference/plugins/shapes2d.md)).
+- The `shapes2d` plugin: the shapes circle, box and capsule, their world forms `WorldCircle`, `Aabb`, `Obb` and `WorldCapsule`, the components `CircleShape`, `BoxShape` and `CapsuleShape`, and the functions `pose`, `poseAxisAligned` and `bounds` ([shapes2d](docs/reference/plugins/shapes2d.md)).
 - `oly_add_engine_plugin` accepts a plugin with no `src/*.cpp` and no `plugin.hpp` as an `INTERFACE` library; the error stays for a plugin that has a `plugin.hpp` and no sources ([CMake](docs/reference/cmake.md)).
 - `Engine::addSnapshot<T>`, the `Extract` phase of the new `Extraction` schedule, and the `ExtractInto<T>` and `Extracted<T>` system parameters: two instances of a type that an extraction phase fills and the render phases read ([Snapshots](docs/reference/cpp/engine-and-systems.md#snapshots)).
 - `Engine::insertFrameResource<T>`, `tryFrameResource<T>`, `frameResource<T>` and the `FrameRes<T>` system parameter: objects outside the `World` that only extraction and render phases take; a fixed-step or rebuild system that takes one stops the first `frame` ([`FrameRes`](docs/reference/cpp/engine-and-systems.md#frameres)).
