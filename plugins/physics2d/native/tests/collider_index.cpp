@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "collision_fixture.hpp"
@@ -10,6 +11,7 @@ namespace {
   using oly::ecs::Entity;
   using oly::physics2d::ColliderIndex;
   using oly::physics2d::ColliderSettings;
+  using oly::physics2d::RaycastHit;
 
   struct Sightings {
     std::vector<Entity> updateAtFar;
@@ -33,6 +35,10 @@ namespace {
     fixture.index().overlapping(shape, mask, found);
 
     return sortedByKey(found);
+  }
+
+  std::optional<RaycastHit> castRay(CollisionFixture& fixture, float originX, float originY, float directionX, float directionY, float maxDistance = 100.0f, uint32_t mask = UINT32_MAX) {
+    return fixture.index().raycast(oly::shapes2d::Ray{originX, originY, directionX, directionY}, maxDistance, mask);
   }
 
   void sightInUpdate(oly::app::Res<const ColliderIndex> index, oly::app::Res<Sightings> sightings) {
@@ -220,4 +226,182 @@ TEST_CASE("an overlap far outside the scene does not walk the grid") {
   fixture.step();
 
   CHECK(overlappingShape(fixture, oly::shapes2d::Aabb{1e12f, 1e12f, 1e12f + 1.0f, 1e12f + 1.0f}).empty());
+}
+
+TEST_CASE("raycast returns the nearest collider") {
+  CollisionFixture fixture;
+
+  fixture.world.resource<ColliderSettings>().cellSize = 4.0f;
+
+  const Entity first = fixture.spawnCircle(10.0f, 0.0f, 1.0f);
+
+  fixture.spawnCircle(20.0f, 0.0f, 1.0f);
+
+  const Entity last = fixture.spawnCircle(30.0f, 0.0f, 1.0f);
+
+  fixture.step();
+
+  const std::optional<RaycastHit> rightward = castRay(fixture, 0.0f, 0.0f, 1.0f, 0.0f);
+  const std::optional<RaycastHit> leftward = castRay(fixture, 40.0f, 0.0f, -1.0f, 0.0f);
+  const std::optional<RaycastHit> upward = castRay(fixture, 10.0f, -40.0f, 0.0f, 1.0f);
+
+  REQUIRE(rightward);
+  CHECK(rightward->entity == first);
+  CHECK(rightward->distance == doctest::Approx(9.0f));
+  CHECK(rightward->normalX == doctest::Approx(-1.0f));
+  CHECK(rightward->normalY == doctest::Approx(0.0f));
+  REQUIRE(leftward);
+  CHECK(leftward->entity == last);
+  CHECK(leftward->distance == doctest::Approx(9.0f));
+  CHECK(leftward->normalX == doctest::Approx(1.0f));
+  CHECK(leftward->normalY == doctest::Approx(0.0f));
+  REQUIRE(upward);
+  CHECK(upward->entity == first);
+  CHECK(upward->distance == doctest::Approx(39.0f));
+  CHECK(upward->normalX == doctest::Approx(0.0f));
+  CHECK(upward->normalY == doctest::Approx(-1.0f));
+}
+
+TEST_CASE("raycast skips a collider the mask does not see") {
+  CollisionFixture fixture;
+
+  fixture.world.resource<ColliderSettings>().cellSize = 4.0f;
+  fixture.spawnCircle(10.0f, 0.0f, 1.0f, oly::physics2d::Collider{2, UINT32_MAX});
+
+  const Entity seen = fixture.spawnCircle(20.0f, 0.0f, 1.0f, oly::physics2d::Collider{1, UINT32_MAX});
+
+  fixture.step();
+
+  const std::optional<RaycastHit> hit = castRay(fixture, 0.0f, 0.0f, 1.0f, 0.0f, 100.0f, 1);
+
+  REQUIRE(hit);
+  CHECK(hit->entity == seen);
+  CHECK(hit->distance == doctest::Approx(19.0f));
+}
+
+TEST_CASE("raycast hits a collider in many cells and a large collider") {
+  SUBCASE("a collider binned in many cells") {
+    CollisionFixture fixture;
+
+    fixture.world.resource<ColliderSettings>().cellSize = 4.0f;
+
+    const Entity box = fixture.spawnBox(50.0f, 0.0f, 10.0f, 10.0f);
+
+    fixture.step();
+
+    const std::optional<RaycastHit> hit = castRay(fixture, 0.0f, 0.0f, 1.0f, 0.0f);
+
+    REQUIRE(hit);
+    CHECK(hit->entity == box);
+    CHECK(hit->distance == doctest::Approx(40.0f));
+  }
+
+  SUBCASE("a large collider behind a binned one, then alone") {
+    CollisionFixture fixture;
+
+    fixture.world.resource<ColliderSettings>().cellSize = 1.0f;
+
+    const Entity box = fixture.spawnBox(300.0f, 0.0f, 100.0f, 100.0f);
+    const Entity circle = fixture.spawnCircle(150.0f, 0.0f, 1.0f);
+
+    fixture.step();
+
+    const std::optional<RaycastHit> beforeRemoval = castRay(fixture, 0.0f, 0.0f, 1.0f, 0.0f, 1000.0f);
+
+    fixture.world.destroy(circle);
+    fixture.step();
+
+    const std::optional<RaycastHit> afterRemoval = castRay(fixture, 0.0f, 0.0f, 1.0f, 0.0f, 1000.0f);
+
+    REQUIRE(beforeRemoval);
+    CHECK(beforeRemoval->entity == circle);
+    CHECK(beforeRemoval->distance == doctest::Approx(149.0f));
+    REQUIRE(afterRemoval);
+    CHECK(afterRemoval->entity == box);
+    CHECK(afterRemoval->distance == doctest::Approx(200.0f));
+  }
+}
+
+TEST_CASE("a ray that starts inside a collider passes it") {
+  CollisionFixture fixture;
+
+  fixture.world.resource<ColliderSettings>().cellSize = 4.0f;
+  fixture.spawnCircle(0.0f, 0.0f, 2.0f);
+
+  const Entity second = fixture.spawnCircle(10.0f, 0.0f, 1.0f);
+
+  fixture.step();
+
+  const std::optional<RaycastHit> hit = castRay(fixture, 0.0f, 0.0f, 1.0f, 0.0f);
+
+  REQUIRE(hit);
+  CHECK(hit->entity == second);
+  CHECK(hit->distance == doctest::Approx(9.0f));
+}
+
+TEST_CASE("a ray in empty space hits nothing, even a very long one") {
+  CollisionFixture fixture;
+
+  fixture.world.resource<ColliderSettings>().cellSize = 4.0f;
+  fixture.spawnCircle(10.0f, 0.0f, 1.0f);
+  fixture.spawnCircle(20.0f, 0.0f, 1.0f);
+  fixture.spawnCircle(30.0f, 0.0f, 1.0f);
+  fixture.step();
+
+  CHECK_FALSE(castRay(fixture, 0.0f, 1000.0f, 1.0f, 0.0f, 1e30f));
+}
+
+TEST_CASE("a ray along a grid line hits the colliders that touch it") {
+  CollisionFixture fixture;
+
+  fixture.world.resource<ColliderSettings>().cellSize = 4.0f;
+
+  const Entity above = fixture.spawnBox(10.0f, 5.0f, 1.0f, 1.0f);
+  const Entity below = fixture.spawnBox(20.0f, 3.0f, 1.0f, 1.0f);
+
+  fixture.step();
+
+  const std::optional<RaycastHit> fromStart = castRay(fixture, 0.0f, 4.0f, 1.0f, 0.0f);
+  const std::optional<RaycastHit> fromBetween = castRay(fixture, 15.0f, 4.0f, 1.0f, 0.0f);
+
+  REQUIRE(fromStart);
+  CHECK(fromStart->entity == above);
+  CHECK(fromStart->distance == doctest::Approx(9.0f));
+  REQUIRE(fromBetween);
+  CHECK(fromBetween->entity == below);
+  CHECK(fromBetween->distance == doctest::Approx(4.0f));
+}
+
+TEST_CASE("two hits at the same distance resolve to the lower entity key") {
+  CollisionFixture fixture;
+
+  fixture.world.resource<ColliderSettings>().cellSize = 4.0f;
+
+  const Entity upper = fixture.spawnCircle(10.0f, 0.5f, 1.0f);
+  const Entity lower = fixture.spawnCircle(10.0f, -0.5f, 1.0f);
+
+  fixture.step();
+
+  const std::optional<RaycastHit> hit = castRay(fixture, 0.0f, 0.0f, 1.0f, 0.0f);
+
+  REQUIRE(hit);
+  CHECK(hit->entity == sortedByKey({upper, lower}).front());
+}
+
+TEST_CASE("a tie at the exit of a cell is resolved in the next cell") {
+  CollisionFixture fixture;
+
+  fixture.world.resource<ColliderSettings>().cellSize = 4.0f;
+
+  const Entity box = fixture.spawnBox(5.0f, 2.0f, 1.0f, 1.0f);
+  const Entity circle = fixture.spawnCircle(4.0f, 3.0f, 1.0f);
+
+  fixture.step();
+
+  const std::optional<RaycastHit> hit = castRay(fixture, 0.5f, 2.0f, 1.0f, 0.0f);
+
+  REQUIRE(hit);
+  REQUIRE(sortedByKey({box, circle}).front() == box);
+  CHECK(hit->entity == box);
+  CHECK(hit->distance == doctest::Approx(3.5f));
 }
