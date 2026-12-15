@@ -46,6 +46,15 @@ struct Obb { centerX: f32, centerY: f32, halfWidth: f32, halfHeight: f32, cosine
 struct WorldCapsule { startX: f32, startY: f32, endX: f32, endY: f32, radius: f32 }
 ```
 
+A ray and the result of a raycast are values too.
+
+```
+struct Ray { originX: f32, originY: f32, directionX: f32, directionY: f32 }
+struct RayHit { distance: f32, normalX: f32, normalY: f32 }
+```
+
+`Ray` is an origin and a unit direction. `RayHit` is how far along the ray the hit is and the outward unit normal of the shape there.
+
 - An `Obb` keeps the cosine and the sine of its world angle, not the angle.
 - A capsule's segment lies on the local X axis, from `-halfLength` to `+halfLength`. `WorldCapsule` keeps its two ends.
 
@@ -123,6 +132,23 @@ bool overlaps(const WorldCapsule& capsule, const Obb& box);
 
 The 10 pairs of `WorldCircle`, `Aabb`, `Obb` and `WorldCapsule` are covered, and each takes its arguments in either order. Two shapes whose borders touch overlap. Every test is exact: distances between points and segments, and the separating axis test for two boxes, with no iteration and no tolerance.
 
+### Raycast
+
+```cpp
+std::optional<RayHit> raycast(const Ray& ray, float maxDistance, const WorldCircle& circle);
+std::optional<RayHit> raycast(const Ray& ray, float maxDistance, const Aabb& box);
+std::optional<RayHit> raycast(const Ray& ray, float maxDistance, const Obb& box);
+std::optional<RayHit> raycast(const Ray& ray, float maxDistance, const WorldCapsule& capsule);
+```
+
+The first point where the ray meets the shape's border within `maxDistance`, or no value.
+
+- `ray.direction` must have length 1 (the squared length within `1e-4` of 1, which any vector normalized in `float` meets), and `maxDistance` must be finite and `>= 0`. Otherwise `OLY_ASSERT` triggers.
+- The hit point is `origin + direction × distance`, and `normal` is the outward unit normal of the shape at that point. A corner of a box picks the x axis.
+- A ray whose origin is inside the shape or on its border does not hit, so a shooter does not hit its own collider. Use `contains` to ask "inside?".
+- A tangent ray hits, and a hit at exactly `maxDistance` counts.
+- Every test is exact, with no iteration: a quadratic for a circle, slabs for a box (an `Obb` in its local space) and, for a capsule, the nearer of its two end circles and the sides of its box.
+
 ## In TypeScript
 
-The game imports `shapes2d.generated.js` and gets the types and the components. The geometry functions are C++ only.
+The game imports `shapes2d.generated.js` and gets the types and the components. `Ray` and `RayHit` are generated types too. The geometry functions, `raycast` included, are C++ only.

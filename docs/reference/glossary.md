@@ -186,6 +186,8 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | capsule: the points within a radius of a segment | `Capsule`, `WorldCapsule` | the same names in the schema | the same names |
 | pose: place a local shape in the world with a `WorldTransform` | `pose`, `poseAxisAligned` | — | — |
 | bounds: the smallest `Aabb` that holds a world shape | `bounds` | — | — |
+| ray: an origin and a unit direction | `Ray` | the same name in the schema | the same name |
+| raycast: the first point where a ray meets a shape's boundary within a maximum distance | `raycast`, `RayHit` | `RayHit` in the schema | `RayHit` |
 
 ## Assets
 

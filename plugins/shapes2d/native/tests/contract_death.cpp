@@ -1,5 +1,6 @@
-// Each case poses a shape with one negative size and must trigger OLY_ASSERT with the required substrings; it only exists
+// Each case poses a shape with one negative size or invalid argument and must trigger OLY_ASSERT with the required substrings; it only exists
 // with asserts enabled. Same protocol as the ecs contract_death.
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -49,6 +50,18 @@ namespace {
     oly::shapes2d::pose(oly::shapes2d::Capsule{-1.0f, 1.0f}, Identity);
   }
 
+  void raycastDirectionNotUnit() {
+    oly::shapes2d::raycast(oly::shapes2d::Ray{0.0f, 0.0f, 2.0f, 0.0f}, 1.0f, oly::shapes2d::WorldCircle{5.0f, 0.0f, 1.0f});
+  }
+
+  void raycastMaxDistanceNegative() {
+    oly::shapes2d::raycast(oly::shapes2d::Ray{0.0f, 0.0f, 1.0f, 0.0f}, -1.0f, oly::shapes2d::WorldCircle{5.0f, 0.0f, 1.0f});
+  }
+
+  void raycastMaxDistanceNotFinite() {
+    oly::shapes2d::raycast(oly::shapes2d::Ray{0.0f, 0.0f, 1.0f, 0.0f}, INFINITY, oly::shapes2d::WorldCircle{5.0f, 0.0f, 1.0f});
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -62,6 +75,9 @@ int main(int argumentCount, char** arguments) {
     {"pose_box_negative_half_width", poseBoxNegativeHalfWidth, {"pose", "shapes2d::Box", "negative"}},
     {"pose_axis_aligned_negative_half_height", poseAxisAlignedNegativeHalfHeight, {"poseAxisAligned", "shapes2d::Box", "negative"}},
     {"pose_capsule_negative_half_length", poseCapsuleNegativeHalfLength, {"pose", "shapes2d::Capsule", "negative"}},
+    {"raycast_direction_not_unit", raycastDirectionNotUnit, {"raycast", "shapes2d::Ray", "direction"}},
+    {"raycast_max_distance_negative", raycastMaxDistanceNegative, {"raycast", "maxDistance"}},
+    {"raycast_max_distance_not_finite", raycastMaxDistanceNotFinite, {"raycast", "maxDistance"}},
   };
 
   if (argumentCount != 2) {

@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
+#include <optional>
 
 #include "oly/core/assert.hpp"
 #include "oly/essentials2d/schema.generated.hpp"
@@ -153,6 +155,102 @@ namespace oly::shapes2d {
                       std::min(segmentSegmentDistanceSquared(startX, startY, endX, endY, box.maxX, box.maxY, box.minX, box.maxY),
                                segmentSegmentDistanceSquared(startX, startY, endX, endY, box.minX, box.maxY, box.minX, box.minY)));
     }
+
+    inline void checkRayArguments([[maybe_unused]] const Ray& ray, [[maybe_unused]] float maxDistance) {
+      [[maybe_unused]] const float lengthSquared = ray.directionX * ray.directionX + ray.directionY * ray.directionY;
+
+      OLY_ASSERT(std::abs(lengthSquared - 1.0f) <= 1.0e-4f, "raycast: shapes2d::Ray direction length=%g is not 1",
+                 static_cast<double>(std::sqrt(lengthSquared)));
+      OLY_ASSERT(std::isfinite(maxDistance) && maxDistance >= 0.0f, "raycast: maxDistance=%g must be finite and >= 0",
+                 static_cast<double>(maxDistance));
+    }
+
+    inline std::optional<RayHit> raycastCircle(const Ray& ray, float maxDistance, const WorldCircle& circle) {
+      const float offsetX = ray.originX - circle.centerX;
+      const float offsetY = ray.originY - circle.centerY;
+      const float along = offsetX * ray.directionX + offsetY * ray.directionY;
+      const float discriminant = along * along - (offsetX * offsetX + offsetY * offsetY - circle.radius * circle.radius);
+
+      if (along > 0.0f || discriminant < 0.0f) {
+        return std::nullopt;
+      }
+
+      const float distance = -along - std::sqrt(discriminant);
+
+      if (distance > maxDistance) {
+        return std::nullopt;
+      }
+
+      if (circle.radius == 0.0f) {
+        return RayHit{distance, -ray.directionX, -ray.directionY};
+      }
+
+      const float hitX = ray.originX + ray.directionX * distance;
+      const float hitY = ray.originY + ray.directionY * distance;
+
+      return RayHit{distance, (hitX - circle.centerX) / circle.radius, (hitY - circle.centerY) / circle.radius};
+    }
+
+    struct SlabHit {
+      float distance;
+      float normalX;
+      float normalY;
+      bool alongX;
+    };
+
+    // An axis with no direction is unbounded inside its slab and a miss outside it, so no division by zero.
+    inline bool slabInterval(float origin, float direction, float minimum, float maximum, float& entry, float& exit) {
+      if (direction == 0.0f) {
+        entry = -std::numeric_limits<float>::infinity();
+        exit = std::numeric_limits<float>::infinity();
+
+        return origin >= minimum && origin <= maximum;
+      }
+
+      const float first = (minimum - origin) / direction;
+      const float second = (maximum - origin) / direction;
+      entry = std::min(first, second);
+      exit = std::max(first, second);
+
+      return true;
+    }
+
+    inline std::optional<SlabHit> raycastSlabs(float originX, float originY, float directionX, float directionY, const Aabb& box, float maxDistance) {
+      float entryX = 0.0f;
+      float exitX = 0.0f;
+      float entryY = 0.0f;
+      float exitY = 0.0f;
+
+      if (!slabInterval(originX, directionX, box.minX, box.maxX, entryX, exitX) || !slabInterval(originY, directionY, box.minY, box.maxY, entryY, exitY)) {
+        return std::nullopt;
+      }
+
+      const bool alongX = entryX >= entryY;
+      const float entry = alongX ? entryX : entryY;
+
+      if (entry < 0.0f || entry > std::min(exitX, exitY) || entry > maxDistance) {
+        return std::nullopt;
+      }
+
+      if (alongX) {
+        return SlabHit{entry, directionX > 0.0f ? -1.0f : 1.0f, 0.0f, true};
+      }
+
+      return SlabHit{entry, 0.0f, directionY > 0.0f ? -1.0f : 1.0f, false};
+    }
+
+    inline std::optional<SlabHit> raycastObb(const Ray& ray, float maxDistance, const Obb& box) {
+      const LocalPoint origin = toObbLocal(box, ray.originX, ray.originY);
+      const float directionX = ray.directionX * box.cosine + ray.directionY * box.sine;
+      const float directionY = -ray.directionX * box.sine + ray.directionY * box.cosine;
+      const std::optional<SlabHit> hit = raycastSlabs(origin.x, origin.y, directionX, directionY, Aabb{-box.halfWidth, -box.halfHeight, box.halfWidth, box.halfHeight}, maxDistance);
+
+      if (!hit) {
+        return std::nullopt;
+      }
+
+      return SlabHit{hit->distance, hit->normalX * box.cosine - hit->normalY * box.sine, hit->normalX * box.sine + hit->normalY * box.cosine, hit->alongX};
+    }
   }
 
   constexpr bool contains(const WorldCircle& circle, float x, float y) {
@@ -261,5 +359,77 @@ namespace oly::shapes2d {
 
   inline bool overlaps(const Obb& box, const WorldCapsule& capsule) {
     return overlaps(capsule, box);
+  }
+
+  inline std::optional<RayHit> raycast(const Ray& ray, float maxDistance, const WorldCircle& circle) {
+    detail::checkRayArguments(ray, maxDistance);
+
+    if (contains(circle, ray.originX, ray.originY)) {
+      return std::nullopt;
+    }
+
+    return detail::raycastCircle(ray, maxDistance, circle);
+  }
+
+  inline std::optional<RayHit> raycast(const Ray& ray, float maxDistance, const Aabb& box) {
+    detail::checkRayArguments(ray, maxDistance);
+
+    if (contains(box, ray.originX, ray.originY)) {
+      return std::nullopt;
+    }
+
+    const std::optional<detail::SlabHit> hit = detail::raycastSlabs(ray.originX, ray.originY, ray.directionX, ray.directionY, box, maxDistance);
+
+    if (!hit) {
+      return std::nullopt;
+    }
+
+    return RayHit{hit->distance, hit->normalX, hit->normalY};
+  }
+
+  inline std::optional<RayHit> raycast(const Ray& ray, float maxDistance, const Obb& box) {
+    detail::checkRayArguments(ray, maxDistance);
+
+    if (contains(box, ray.originX, ray.originY)) {
+      return std::nullopt;
+    }
+
+    const std::optional<detail::SlabHit> hit = detail::raycastObb(ray, maxDistance, box);
+
+    if (!hit) {
+      return std::nullopt;
+    }
+
+    return RayHit{hit->distance, hit->normalX, hit->normalY};
+  }
+
+  inline std::optional<RayHit> raycast(const Ray& ray, float maxDistance, const WorldCapsule& capsule) {
+    detail::checkRayArguments(ray, maxDistance);
+
+    if (contains(capsule, ray.originX, ray.originY)) {
+      return std::nullopt;
+    }
+
+    std::optional<RayHit> nearest = detail::raycastCircle(ray, maxDistance, WorldCircle{capsule.startX, capsule.startY, capsule.radius});
+    const std::optional<RayHit> endHit = detail::raycastCircle(ray, maxDistance, WorldCircle{capsule.endX, capsule.endY, capsule.radius});
+
+    if (endHit && (!nearest || endHit->distance < nearest->distance)) {
+      nearest = endHit;
+    }
+
+    const float segmentX = capsule.endX - capsule.startX;
+    const float segmentY = capsule.endY - capsule.startY;
+    const float length = std::sqrt(segmentX * segmentX + segmentY * segmentY);
+
+    if (length > 0.0f) {
+      const Obb body{(capsule.startX + capsule.endX) / 2, (capsule.startY + capsule.endY) / 2, length / 2, capsule.radius, segmentX / length, segmentY / length};
+      const std::optional<detail::SlabHit> sideHit = detail::raycastObb(ray, maxDistance, body);
+
+      if (sideHit && !sideHit->alongX && (!nearest || sideHit->distance < nearest->distance)) {
+        nearest = RayHit{sideHit->distance, sideHit->normalX, sideHit->normalY};
+      }
+    }
+
+    return nearest;
   }
 }
