@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <numbers>
@@ -479,4 +480,98 @@ TEST_CASE("incremental propagation equals a full recompute over random changes")
   CHECK_MESSAGE(incremental.plugin.checkHierarchy(incremental.world, &why), why);
   CHECK_INVARIANTS(incremental.world);
   CHECK_INVARIANTS(full.world);
+}
+
+TEST_CASE("propagateFrom updates a root, its child and its grandchild and leaves the others alone") {
+  Fixture fixture;
+  const Entity root = fixture.world.spawn(oly::essentials2d::Position{10, 0}, oly::essentials2d::Rotation{HalfTurn}, oly::essentials2d::Scale{2, 2});
+  const Entity child = fixture.world.spawn(oly::essentials2d::Position{1, 0}, oly::essentials2d::Parent{root});
+  const Entity grandchild = fixture.world.spawn(oly::essentials2d::Position{1, 0}, oly::essentials2d::Parent{child});
+  const Entity other = fixture.world.spawn(oly::essentials2d::Position{3, 3});
+  const Entity otherChild = fixture.world.spawn(oly::essentials2d::Position{1, 0}, oly::essentials2d::Parent{other});
+  fixture.step();
+  const oly::essentials2d::WorldTransform otherBefore = fixture.world.get<const oly::essentials2d::WorldTransform>(other);
+  const oly::essentials2d::WorldTransform otherChildBefore = fixture.world.get<const oly::essentials2d::WorldTransform>(otherChild);
+  const auto otherTick = fixture.world.changeTickOf<oly::essentials2d::WorldTransform>(other);
+  const auto otherChildTick = fixture.world.changeTickOf<oly::essentials2d::WorldTransform>(otherChild);
+  fixture.world.get<oly::essentials2d::Position>(root) = oly::essentials2d::Position{20, 5};
+  fixture.world.get<oly::essentials2d::Position>(other) = oly::essentials2d::Position{7, 7};
+  const std::array<Entity, 1> roots{root};
+
+  oly::essentials2d::propagateFrom(fixture.world, roots);
+
+  const auto& rootWorld = fixture.world.get<const oly::essentials2d::WorldTransform>(root);
+  const auto& childWorld = fixture.world.get<const oly::essentials2d::WorldTransform>(child);
+  const auto& grandchildWorld = fixture.world.get<const oly::essentials2d::WorldTransform>(grandchild);
+  CHECK(rootWorld.x == doctest::Approx(20));
+  CHECK(rootWorld.y == doctest::Approx(5));
+  CHECK(childWorld.x == doctest::Approx(20));
+  CHECK(childWorld.y == doctest::Approx(7));
+  CHECK(grandchildWorld.x == doctest::Approx(20));
+  CHECK(grandchildWorld.y == doctest::Approx(9));
+  CHECK(std::memcmp(&otherBefore, &fixture.world.get<const oly::essentials2d::WorldTransform>(other), sizeof(oly::essentials2d::WorldTransform)) == 0);
+  CHECK(std::memcmp(&otherChildBefore, &fixture.world.get<const oly::essentials2d::WorldTransform>(otherChild), sizeof(oly::essentials2d::WorldTransform)) == 0);
+  CHECK(fixture.world.changeTickOf<oly::essentials2d::WorldTransform>(other) == otherTick);
+  CHECK(fixture.world.changeTickOf<oly::essentials2d::WorldTransform>(otherChild) == otherChildTick);
+  CHECK_INVARIANTS(fixture.world);
+}
+
+TEST_CASE("propagateFrom agrees with the propagation") {
+  Fixture fixture;
+  std::vector<Entity> all;
+  const Entity root = fixture.world.spawn(oly::essentials2d::Position{1, 2}, oly::essentials2d::Rotation{0.4f}, oly::essentials2d::Scale{1.5f, 0.5f});
+  std::vector<Entity> level{root};
+  float seed = 0.0f;
+  all.push_back(root);
+
+  for (int depth = 0; depth < 3; ++depth) {
+    std::vector<Entity> next;
+
+    for (const Entity parent : level) {
+      for (int index = 0; index < 3; ++index) {
+        seed += 1.0f;
+        const Entity child = fixture.world.spawn(oly::essentials2d::Position{seed, -seed / 3}, oly::essentials2d::Rotation{seed / 7}, oly::essentials2d::Scale{1 + seed / 50, 1 - seed / 90}, oly::essentials2d::Parent{parent});
+        next.push_back(child);
+        all.push_back(child);
+      }
+    }
+
+    level = next;
+  }
+
+  fixture.step();
+  fixture.world.get<oly::essentials2d::Position>(root) = oly::essentials2d::Position{-6, 4};
+  const std::array<Entity, 1> roots{root};
+  oly::essentials2d::propagateFrom(fixture.world, roots);
+  std::vector<oly::essentials2d::WorldTransform> direct;
+
+  for (const Entity entity : all) {
+    direct.push_back(fixture.world.get<const oly::essentials2d::WorldTransform>(entity));
+  }
+
+  fixture.step();
+
+  for (size_t index = 0; index < all.size(); ++index) {
+    const oly::essentials2d::WorldTransform& stepped = fixture.world.get<const oly::essentials2d::WorldTransform>(all[index]);
+    CHECK_MESSAGE(std::memcmp(&direct[index], &stepped, sizeof(oly::essentials2d::WorldTransform)) == 0, "entity ", all[index].index);
+  }
+
+  CHECK_INVARIANTS(fixture.world);
+}
+
+TEST_CASE("propagateFrom keeps the WorldTransform of an entity without Position") {
+  Fixture fixture;
+  const Entity root = fixture.world.spawn(oly::essentials2d::WorldTransform{3, 4, 0, 1, 1});
+  const Entity child = fixture.world.spawn(oly::essentials2d::Position{1, 0}, oly::essentials2d::Parent{root});
+  const std::array<Entity, 1> roots{root};
+
+  oly::essentials2d::propagateFrom(fixture.world, roots);
+
+  const auto& rootWorld = fixture.world.get<const oly::essentials2d::WorldTransform>(root);
+  const auto& childWorld = fixture.world.get<const oly::essentials2d::WorldTransform>(child);
+  CHECK(rootWorld.x == doctest::Approx(3));
+  CHECK(rootWorld.y == doctest::Approx(4));
+  CHECK(childWorld.x == doctest::Approx(4));
+  CHECK(childWorld.y == doctest::Approx(4));
+  CHECK_INVARIANTS(fixture.world);
 }

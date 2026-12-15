@@ -99,6 +99,7 @@ A parent with no `WorldTransform` counts as the identity. An entity with a `Worl
 
 - once per fixed step, in the `Propagation` phase, for every entity with a `Position`;
 - at once, when the component is added or the entity gains a `Parent`.
+- at once, for the roots given to `propagateFrom` and their descendants.
 
 A change of a local value after `Propagation` reaches `WorldTransform` in the next step.
 
@@ -126,6 +127,20 @@ A phase of the fixed step, after `oly::app::Update` and before `oly::app::Update
 The plugin also registers observers on the `World`: on add and on remove of `Parent`, on add of `WorldTransform` and on remove of `HasChildren`. A game that names a system `propagateTransforms` or `rebuildHierarchy` collides with these ([Engine, loop and systems in C++](../cpp/engine-and-systems.md)).
 
 After a restore, `rebuildHierarchy` rebuilds the children index on the first frame, before the fixed steps of that frame.
+
+## Functions
+
+### `propagateFrom`
+
+```cpp
+void propagateFrom(ecs::World& world, std::span<const ecs::Entity> roots);
+```
+
+Recomputes at once the `WorldTransform` of each root and of its descendants, each parent before its children, with the same result as `propagateTransforms`. An entity with no `Position` or no `WorldTransform` is not written, and its children are still visited. Only the entities it writes are marked as changed.
+
+Use it from an exclusive system, or where you own the `World`: it takes the `World` so that the index of children stays inside the plugin. It is for a system that moves roots after `Propagation` and wants the new `WorldTransform` in the same step. `propagateTransforms` recomputes those entities once more in the next step.
+
+Two contract errors stop with `OLY_ASSERT`: a root that is dead (`propagateFrom e=<index>:<generation>: the root is dead`) and a root that has a `Parent` (`propagateFrom e=<index>:<generation>: the entity has a Parent, so it is not a root`). The header is `oly/essentials2d/plugin.hpp`.
 
 ## Limits
 

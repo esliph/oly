@@ -164,6 +164,7 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | dimension: `2d` or `3d`, which turns on `essentials2d` or `essentials3d` | `oly_add_game(... DIMENSION 2d\|3d ...)` | — | — |
 | transform: the components that place an entity and nest it | `Position`, `Rotation`, `Scale`, `Parent`, `WorldTransform`, `HasChildren` | the same names in the schema | the same names |
 | propagation phase: the phase where `essentials` derives `WorldTransform` | `essentials2d::Propagation`, `essentials3d::Propagation` | — | — |
+| propagate from: recompute the `WorldTransform` of given roots and their descendants at once | `essentials2d::propagateFrom` | — | — |
 | body: the velocity that `physics2d` integrates into `Position` in its phase `Physics` | `oly::physics2d::Body`, `oly::physics2d::Physics` | the same names in the schema | the same names |
 | collider: an entity with a `Collider` (layer and mask) and one shape that `physics2d` tests for contact | `oly::physics2d::Collider` | the same names in the schema | the same names |
 | contact: a pair of colliders that touch in the current fixed step | `oly::physics2d::ContactPair`, `oly::physics2d::Contacts`, `oly::physics2d::ContactBegan`, `oly::physics2d::ContactEnded` | the events in the schema; `Contacts` is C++ only | the events; not `Contacts` |
