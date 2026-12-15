@@ -37,8 +37,8 @@ OLY_SYSTEM(followPlayer);
 The engine does not draw, so the camera reaches the screen through the drawing code. In `desktop/main.cpp`, the template's `draw` with the camera applied:
 
 ```cpp
-void draw(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Res<const Renderer> target, oly::app::Res<const oly::camera2d::Camera> camera) {
-  SDL_Renderer* renderer = target->renderer;
+void draw(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::FrameRes<oly::sdl_renderer::Device> device, oly::app::Res<const oly::camera2d::Camera> camera) {
+  SDL_Renderer* renderer = device->renderer();
   const float zoom = camera->zoom;
   const float originX = LogicalWidth / 2.0f - camera->x * zoom;
   const float originY = LogicalHeight / 2.0f - camera->y * zoom;

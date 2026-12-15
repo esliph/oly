@@ -5,7 +5,8 @@ oly_add_game(@GAME_TARGET@
   DIMENSION 2d
   SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/@GAME_NAME@.oly
   SOURCES ${gameSources}
-  DEPENDS ecs app input native_host)
+  DEPENDS ecs app input native_host
+  PLUGINS sdl_renderer)
 target_include_directories(@GAME_TARGET@ PRIVATE native)
 
 add_test(NAME @GAME_TARGET@.headless COMMAND @GAME_TARGET@ --frames 120)

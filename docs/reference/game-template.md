@@ -99,7 +99,7 @@ The overlay `native/` runs the game in a desktop window, in C++ only.
 | Template file | In `<game>/` | What it holds |
 |---|---|---|
 | `native/cmake/game.cmake` | `cmake/game.cmake` | `oly_add_game` for the desktop, and the CTest test `<target>.headless` |
-| `native/desktop/main.cpp` | `desktop/main.cpp` | `MyGame`, which derives `oly::native_host::Game` with a 640 × 360 window; its `onStart` binds `move` to `W`, `S`, `A` and `D`, adds the `PlayerSnapshot`, `movePlayer` in `Update`, `extractPlayers` in `Extract` and a `draw` system in `Render` that reads the snapshot and the `Surface`, and spawns the player at the center. `main` returns `oly::native_host::runGame<MyGame>(argumentCount, arguments)` |
+| `native/desktop/main.cpp` | `desktop/main.cpp` | `MyGame`, which derives `oly::native_host::Game` with a 640 × 360 window; its `onStart` binds `move` to `W`, `S`, `A` and `D`, adds the `PlayerSnapshot`, `movePlayer` in `Update`, `extractPlayers` in `Extract` and a `draw` system in `Render` that reads the snapshot and draws on the `sdl_renderer::Device`, and spawns the player at the center. `main` returns `oly::native_host::runGame<MyGame>(argumentCount, arguments)` |
 
 A desktop game has no TypeScript and no `.mjs`: the target is an executable in `<build folder>/games/` ([The `oly` command](cli.md#oly-build-oly-test-and-oly-run)).
 
@@ -113,7 +113,8 @@ oly_add_game(<target>
   DIMENSION 2d
   SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/<game>.oly
   SOURCES ${gameSources}
-  DEPENDS ecs app input native_host)
+  DEPENDS ecs app input native_host
+  PLUGINS sdl_renderer)
 target_include_directories(<target> PRIVATE native)
 
 add_test(NAME <target>.headless COMMAND <target> --frames 120)

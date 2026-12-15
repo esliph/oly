@@ -53,7 +53,7 @@ else()
     SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/enxame.oly
     SOURCES ${gameSources}
     DEPENDS ecs assets app input native_host
-    PLUGINS physics2d camera2d waves railgun inspector_imgui)
+    PLUGINS physics2d camera2d waves railgun sdl_renderer inspector_imgui)
   target_include_directories(enxame PRIVATE native native/workloads desktop)
   target_link_libraries(enxame PRIVATE enxame_core)
   target_compile_definitions(enxame PRIVATE ENXAME_HAS_ASSET_LOADERS=1)

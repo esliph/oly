@@ -136,12 +136,12 @@ void startRound(oly::app::StateContext& context);
 In `desktop/main.cpp`, two new `Render` systems write the text of the menu and of the game over screen, after `drawHud`:
 
 ```cpp
-  void drawMenu(oly::app::Res<const Renderer> target) {
-    drawCenteredText(target->renderer, ArenaHeight / 2, "PRESS ENTER TO PLAY");
+  void drawMenu(oly::app::FrameRes<oly::sdl_renderer::Device> device) {
+    drawCenteredText(device->renderer(), ArenaHeight / 2, "PRESS ENTER TO PLAY");
   }
 
-  void drawGameOver(oly::app::Res<const Renderer> target) {
-    drawCenteredText(target->renderer, ArenaHeight / 2, "GAME OVER - PRESS ENTER");
+  void drawGameOver(oly::app::FrameRes<oly::sdl_renderer::Device> device) {
+    drawCenteredText(device->renderer(), ArenaHeight / 2, "GAME OVER - PRESS ENTER");
   }
 ```
 
@@ -151,7 +151,6 @@ In `desktop/main.cpp`, two new `Render` systems write the text of the menu and o
     void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
       engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
       engine.actions().bind(game::start, oly::input::Key::Enter);
-      engine.world().insertResource(Renderer{window.renderer()});
 
       engine.addSystem<&startPlaying>(oly::app::Update{}, "startPlaying").inStates({game::menu, game::gameOver});
       engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer").inStates({game::playing});

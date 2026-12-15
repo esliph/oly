@@ -121,14 +121,11 @@ We replace `desktop/main.cpp` with:
 #include "oly/ecs/query.hpp"
 #include "oly/ecs/world.hpp"
 #include "oly/native_host/game.hpp"
+#include "oly/sdl_renderer/device.hpp"
 #include "schema.generated.hpp"
 #include "systems.hpp"
 
 namespace {
-  struct Renderer {
-    SDL_Renderer* renderer;
-  };
-
   template <class Kind>
   void fillSquares(SDL_Renderer* renderer, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<Kind>>& squares, float size) {
     squares.each([renderer, size](const oly::essentials2d::Position& position) {
@@ -137,8 +134,8 @@ namespace {
     });
   }
 
-  void draw(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Res<const Renderer> target) {
-    SDL_Renderer* renderer = target->renderer;
+  void draw(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
+    SDL_Renderer* renderer = device->renderer();
 
     SDL_SetRenderDrawColor(renderer, 230, 70, 70, 255);
     fillSquares(renderer, enemies, EnemySize);
@@ -154,7 +151,6 @@ namespace {
 
     void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
       engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
-      engine.world().insertResource(Renderer{window.renderer()});
       engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
       engine.addSystem<&moveEnemies>(oly::app::Update{}, "moveEnemies").after("movePlayer");
       engine.addSystem<&draw>(oly::app::Render{}, "draw");

@@ -32,8 +32,8 @@ Draw the child from `WorldTransform`, not from `Position`. In `desktop/main.cpp`
 ```cpp
 constexpr float ShieldSize = 6.0f;
 
-void drawShields(oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Shield>> shields, oly::app::Res<const Renderer> target) {
-  SDL_Renderer* renderer = target->renderer;
+void drawShields(oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Shield>> shields, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
+  SDL_Renderer* renderer = device->renderer();
 
   SDL_SetRenderDrawColor(renderer, 64, 160, 255, 255);
   shields.each([renderer](const oly::essentials2d::WorldTransform& transform) {

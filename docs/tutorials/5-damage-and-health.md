@@ -179,14 +179,11 @@ We replace `desktop/main.cpp` with:
 #include "oly/ecs/query.hpp"
 #include "oly/ecs/world.hpp"
 #include "oly/native_host/game.hpp"
+#include "oly/sdl_renderer/device.hpp"
 #include "schema.generated.hpp"
 #include "systems.hpp"
 
 namespace {
-  struct Renderer {
-    SDL_Renderer* renderer;
-  };
-
   template <class Kind>
   void fillSquares(SDL_Renderer* renderer, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<Kind>>& squares, float size) {
     squares.each([renderer, size](const oly::essentials2d::Position& position) {
@@ -195,8 +192,8 @@ namespace {
     });
   }
 
-  void draw(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Pickup>> pickups, oly::app::Res<const Renderer> target) {
-    SDL_Renderer* renderer = target->renderer;
+  void draw(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Pickup>> pickups, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
+    SDL_Renderer* renderer = device->renderer();
 
     SDL_SetRenderDrawColor(renderer, 240, 200, 60, 255);
     fillSquares(renderer, pickups, PickupSize);
@@ -215,9 +212,9 @@ namespace {
     SDL_RenderDebugText(renderer, (ArenaWidth - width) / 2, y, text.c_str());
   }
 
-  void drawHud(oly::app::Query<const game::Health, const game::Score, oly::ecs::With<game::Player>> players, oly::app::Res<const Renderer> target) {
+  void drawHud(oly::app::Query<const game::Health, const game::Score, oly::ecs::With<game::Player>> players, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
     players.each([&](const game::Health& health, const game::Score& score) {
-      drawCenteredText(target->renderer, 8.0f, std::format("HEALTH {}   SCORE {}", health.points, score.points));
+      drawCenteredText(device->renderer(), 8.0f, std::format("HEALTH {}   SCORE {}", health.points, score.points));
     });
   }
 
@@ -228,7 +225,6 @@ namespace {
 
     void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
       engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
-      engine.world().insertResource(Renderer{window.renderer()});
       engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
       engine.addSystem<&chasePlayer>(oly::app::Update{}, "chasePlayer").after("movePlayer");
       engine.addSystem<&moveEnemies>(oly::app::Update{}, "moveEnemies").after("chasePlayer");

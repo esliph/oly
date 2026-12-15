@@ -13,7 +13,7 @@
 #include "oly/ecs/query.hpp"
 #include "oly/input/action_map.hpp"
 #include "oly/input/physical_button.hpp"
-#include "oly/native_host/surface.hpp"
+#include "oly/sdl_renderer/device.hpp"
 #include "railgun/schema.generated.hpp"
 #include "schema.generated.hpp"
 
@@ -63,7 +63,7 @@ namespace enxame {
       }
     }
 
-    void drawMap(oly::app::FrameRes<const oly::native_host::Surface> surface, oly::app::Extracted<DrawSnapshot> snapshot, oly::app::FrameRes<const oly::camera2d::LateCamera> late) {
+    void drawMap(oly::app::FrameRes<oly::sdl_renderer::Device> device, oly::app::Extracted<DrawSnapshot> snapshot, oly::app::FrameRes<const oly::camera2d::LateCamera> late) {
       const oly::camera2d::Camera& camera = late->camera;
       const float tileSize = snapshot->tileSize;
       const float halfWidth = LogicalWidth / 2.0f / camera.zoom;
@@ -71,23 +71,23 @@ namespace enxame {
       const float side = tileSize * camera.zoom;
       const auto centerOf = [tileSize](int32_t tile) { return (static_cast<float>(tile) + 0.5f) * tileSize; };
 
-      SDL_SetRenderDrawColor(surface->renderer(), 60, 60, 70, 255);
+      SDL_SetRenderDrawColor(device->renderer(), 60, 60, 70, 255);
 
       for (const TilePosition tile : snapshot->blockedTiles) {
         const float centerX = centerOf(tile.x);
         const float centerY = centerOf(tile.y);
 
         if (std::abs(centerX - camera.x) <= halfWidth + tileSize && std::abs(centerY - camera.y) <= halfHeight + tileSize) {
-          fillSquare(surface->renderer(), screenX(camera, centerX), screenY(camera, centerY), side);
+          fillSquare(device->renderer(), screenX(camera, centerX), screenY(camera, centerY), side);
         }
       }
 
-      SDL_SetRenderDrawColor(surface->renderer(), 255, 255, 255, 255);
-      fillSquare(surface->renderer(), screenX(camera, centerOf(snapshot->base.x)), screenY(camera, centerOf(snapshot->base.y)), side);
+      SDL_SetRenderDrawColor(device->renderer(), 255, 255, 255, 255);
+      fillSquare(device->renderer(), screenX(camera, centerOf(snapshot->base.x)), screenY(camera, centerOf(snapshot->base.y)), side);
     }
 
-    void drawEntities(oly::app::FrameRes<const oly::native_host::Surface> surface, oly::app::Extracted<DrawSnapshot> snapshot, oly::app::FrameRes<const oly::camera2d::LateCamera> late) {
-      drawSprites(surface->renderer(), *snapshot, late->camera);
+    void drawEntities(oly::app::FrameRes<oly::sdl_renderer::Device> device, oly::app::Extracted<DrawSnapshot> snapshot, oly::app::FrameRes<const oly::camera2d::LateCamera> late) {
+      drawSprites(device->renderer(), *snapshot, late->camera);
     }
   }
 
@@ -109,7 +109,7 @@ namespace enxame {
     actionMap.bind(oly::camera2d::zoomOut, Key::Q);
     actionMap.bind(railgun::fire, Key::Space);
 
-    SDL_SetRenderLogicalPresentation(window.renderer(), LogicalWidth, LogicalHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    window.setLogicalSize({LogicalWidth, LogicalHeight});
     configureScenario(windowScenario, windowSize, engine, windowAssetDirectory);
     createWorld(windowScenario, windowSize, engine);
 

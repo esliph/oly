@@ -27,8 +27,8 @@ void drawSquares(oly::app::Query<const oly::essentials2d::Position, const game::
   });
 }
 
-void drawShapes(oly::app::Query<const oly::essentials2d::Position, const game::Collider, oly::ecs::With<game::Enemy>> enemies, oly::app::Query<const oly::essentials2d::Position, const game::Collider, oly::ecs::With<game::Player>, oly::ecs::Without<game::Invulnerable>> players, oly::app::Res<const Renderer> target) {
-  SDL_Renderer* renderer = target->renderer;
+void drawShapes(oly::app::Query<const oly::essentials2d::Position, const game::Collider, oly::ecs::With<game::Enemy>> enemies, oly::app::Query<const oly::essentials2d::Position, const game::Collider, oly::ecs::With<game::Player>, oly::ecs::Without<game::Invulnerable>> players, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
+  SDL_Renderer* renderer = device->renderer();
 
   SDL_SetRenderDrawColor(renderer, 255, 64, 64, 255);
   drawSquares(enemies, renderer);

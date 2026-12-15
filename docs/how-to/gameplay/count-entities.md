@@ -28,12 +28,12 @@ size_t countEnemies(oly::app::Query<const game::Health, oly::ecs::With<game::Ene
   return total;
 }
 
-void drawEnemyCount(oly::app::Query<const game::Health, oly::ecs::With<game::Enemy>> enemies, oly::app::Res<const Renderer> target) {
+void drawEnemyCount(oly::app::Query<const game::Health, oly::ecs::With<game::Enemy>> enemies, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
   char text[32];
 
   std::snprintf(text, sizeof(text), "enemies %zu", countEnemies(enemies));
-  SDL_SetRenderDrawColor(target->renderer, 255, 255, 255, 255);
-  SDL_RenderDebugText(target->renderer, 8.0f, 8.0f, text);
+  SDL_SetRenderDrawColor(device->renderer(), 255, 255, 255, 255);
+  SDL_RenderDebugText(device->renderer(), 8.0f, 8.0f, text);
 }
 ```
 
