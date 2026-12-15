@@ -168,7 +168,8 @@ namespace oly::shapes2d {
     inline std::optional<RayHit> raycastCircle(const Ray& ray, float maxDistance, const WorldCircle& circle) {
       const float offsetX = ray.originX - circle.centerX;
       const float offsetY = ray.originY - circle.centerY;
-      const float ahead = -(offsetX * ray.directionX + offsetY * ray.directionY);
+      const float directionSquared = ray.directionX * ray.directionX + ray.directionY * ray.directionY;
+      const float ahead = -(offsetX * ray.directionX + offsetY * ray.directionY) / directionSquared;
       const float perpendicularX = offsetX + ahead * ray.directionX;
       const float perpendicularY = offsetY + ahead * ray.directionY;
       const float discriminant = circle.radius * circle.radius - (perpendicularX * perpendicularX + perpendicularY * perpendicularY);
@@ -177,7 +178,9 @@ namespace oly::shapes2d {
         return std::nullopt;
       }
 
-      const float distance = std::max(0.0f, ahead - std::sqrt(discriminant));
+      const float root = std::sqrt(discriminant / directionSquared);
+      // The caps of a capsule skip the circle's contains guard, so rounding may put an origin on their boundary below 0.
+      const float distance = std::max(0.0f, ahead - root);
 
       if (distance > maxDistance) {
         return std::nullopt;
@@ -187,10 +190,7 @@ namespace oly::shapes2d {
         return RayHit{distance, -ray.directionX, -ray.directionY};
       }
 
-      const float hitX = ray.originX + ray.directionX * distance;
-      const float hitY = ray.originY + ray.directionY * distance;
-
-      return RayHit{distance, (hitX - circle.centerX) / circle.radius, (hitY - circle.centerY) / circle.radius};
+      return RayHit{distance, (perpendicularX - root * ray.directionX) / circle.radius, (perpendicularY - root * ray.directionY) / circle.radius};
     }
 
     struct SlabHit {

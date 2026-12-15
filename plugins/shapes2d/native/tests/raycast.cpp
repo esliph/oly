@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <cmath>
 #include <numbers>
 #include <optional>
 
@@ -106,7 +107,7 @@ TEST_CASE("raycast hits a circle far from the origin where it starts") {
 
   REQUIRE(hit.has_value());
   CHECK(hit->distance == doctest::Approx(1000.0f).epsilon(1.0e-6));
-  CHECK(hit->normalX == doctest::Approx(-1.0f).epsilon(1.0e-3));
+  CHECK(hit->normalX == doctest::Approx(-1.0f).epsilon(1.0e-6));
   CHECK(hit->normalY == doctest::Approx(0.0f));
 }
 
@@ -120,6 +121,35 @@ TEST_CASE("raycast hits a capsule end cap far from the origin where it starts") 
 
   REQUIRE(hit.has_value());
   CHECK(hit->distance == doctest::Approx(1000.0f).epsilon(1.0e-6));
-  CHECK(hit->normalX == doctest::Approx(-1.0f).epsilon(1.0e-3));
+  CHECK(hit->normalX == doctest::Approx(-1.0f).epsilon(1.0e-6));
   CHECK(hit->normalY == doctest::Approx(0.0f));
+}
+
+TEST_CASE("the distance and the normal hold for a direction near the edge of the length tolerance") {
+  const float directionX = 1.0000495f;
+  const double trueDistance = (1000.0 - 0.33) / static_cast<double>(directionX);
+
+  const auto checkFarHit = [&](const std::optional<RayHit>& hit) {
+    REQUIRE(hit.has_value());
+    CHECK(hit->distance == doctest::Approx(trueDistance).epsilon(1.0e-6));
+    CHECK(std::hypot(hit->normalX, hit->normalY) == doctest::Approx(1.0f).epsilon(1.0e-4));
+    CHECK(hit->normalX == doctest::Approx(-1.0f).epsilon(1.0e-4));
+  };
+
+  const Ray ray{0.0f, 0.0f, directionX, 0.0f};
+
+  checkFarHit(oly::shapes2d::raycast(ray, 2000.0f, WorldCircle{1000.0f, 0.0f, 0.33f}));
+  checkFarHit(oly::shapes2d::raycast(ray, 2000.0f, WorldCapsule{1000.0f, 0.0f, 1010.0f, 0.0f, 0.33f}));
+  checkFarHit(oly::shapes2d::raycast(ray, 2000.0f, Aabb{999.67f, -1.0f, 1001.0f, 1.0f}));
+  checkFarHit(oly::shapes2d::raycast(ray, 2000.0f, Obb{1000.0f, 0.0f, 0.33f, 1.0f, 1.0f, 0.0f}));
+}
+
+TEST_CASE("a side hit of a tilted capsule keeps a unit normal for a direction near the edge of the length tolerance") {
+  const Ray ray{0.0f, 0.0f, Diagonal * 1.0000495f, Diagonal * 1.0000495f};
+  const std::optional<RayHit> hit = oly::shapes2d::raycast(ray, 2000.0f, WorldCapsule{705.0f, 709.0f, 709.0f, 705.0f, 0.33f});
+
+  REQUIRE(hit.has_value());
+  CHECK(std::hypot(hit->normalX, hit->normalY) == doctest::Approx(1.0f).epsilon(1.0e-6));
+  CHECK(hit->normalX == doctest::Approx(-Diagonal));
+  CHECK(hit->normalY == doctest::Approx(-Diagonal));
 }
