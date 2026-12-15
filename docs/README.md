@@ -127,6 +127,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [essentials2d](reference/plugins/essentials2d.md) | Which components place and nest entities in 2D? |
 | [essentials3d](reference/plugins/essentials3d.md) | Which components place and nest entities in 3D? |
 | [physics2d](reference/plugins/physics2d.md) | What does `Body` do, and in which phase? |
+| [shapes2d](reference/plugins/shapes2d.md) | Which shapes and shape components does `shapes2d` add? |
 | [camera2d](reference/plugins/camera2d.md) | Which resource, actions and system make the 2D camera? |
 | [inspector](reference/plugins/inspector.md) | Which calls list the `World` and read or write a field by path? |
 | [inspector_imgui](reference/plugins/inspector-imgui.md) | What does the inspector panel show, and how does it take input? |

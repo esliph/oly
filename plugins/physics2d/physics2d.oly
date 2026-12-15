@@ -1,1 +1,5 @@
 component Body { velocityX: f32, velocityY: f32 }
+component Collider { layer: u32, mask: u32 }
+resource ColliderSettings { cellSize: f32 }
+event ContactBegan { first: entity, second: entity }
+event ContactEnded { first: entity, second: entity }

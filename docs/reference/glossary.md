@@ -166,10 +166,27 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | transform: the components that place an entity and nest it | `Position`, `Rotation`, `Scale`, `Parent`, `WorldTransform`, `HasChildren` | the same names in the schema | the same names |
 | propagation phase: the phase where `essentials` derives `WorldTransform` | `essentials2d::Propagation`, `essentials3d::Propagation` | — | — |
 | body: the velocity that `physics2d` integrates into `Position` in its phase `Physics` | `oly::physics2d::Body`, `oly::physics2d::Physics` | the same names in the schema | the same names |
+| collider: an entity with a `Collider` (layer and mask) and one shape that `physics2d` tests for contact | `oly::physics2d::Collider` | the same names in the schema | the same names |
+| contact: a pair of colliders that touch in the current fixed step | `oly::physics2d::ContactPair`, `oly::physics2d::Contacts`, `oly::physics2d::ContactBegan`, `oly::physics2d::ContactEnded` | the events in the schema; `Contacts` is C++ only | the events; not `Contacts` |
+| broadphase and narrowphase: the two internal steps of `physics2d.detectContacts`, the grid that finds the candidate pairs and the exact test of each; they have no public name | — | — | — |
+| collision phase: the phase where `physics2d` finds the contacts | `oly::physics2d::Collision` | — | — |
 | camera: the 2D view resource that `camera2d` pans and zooms from its actions | `oly::camera2d::Camera`; actions `pan`, `zoomIn`, `zoomOut` | — | — |
 | inspector: lists the archetypes and resources of a `World` and reads and writes reflected fields by path | `oly::inspector::Plugin` | — | — |
 | field path: a qualified name followed by `.<field>` and `[<index>]`, which names one value of a component or resource | `inspector::Plugin::write(entity, path, text)`, `writeResource(path, text)` | — | — |
 | inspector panel: the Dear ImGui window over a desktop game that shows and edits the inspector's rows | `oly::inspector_imgui::Plugin`, the phase `oly::inspector_imgui::Overlay` | — | — |
+
+## Shapes
+
+| Term: meaning | C++ (`oly::shapes2d`) | C API | TypeScript |
+|---|---|---|---|
+| shape: a circle, a box or a capsule | `Circle`, `Box`, `Capsule`; the components `CircleShape`, `BoxShape`, `CapsuleShape` | the same names in the schema | the same names |
+| local shape: a shape measured in the space of its entity, before `WorldTransform` | `Circle`, `Box`, `Capsule` | the same names in the schema | the same names |
+| world shape: a local shape placed in the world | `WorldCircle`, `Aabb`, `Obb`, `WorldCapsule` | the same names in the schema | the same names |
+| AABB: a box whose sides are parallel to the axes, by its minimum and maximum | `Aabb` | the same name in the schema | the same name |
+| OBB: a box turned by an angle, by its center, half extents, cosine and sine | `Obb` | the same name in the schema | the same name |
+| capsule: the points within a radius of a segment | `Capsule`, `WorldCapsule` | the same names in the schema | the same names |
+| pose: place a local shape in the world with a `WorldTransform` | `pose`, `poseAxisAligned` | — | — |
+| bounds: the smallest `Aabb` that holds a world shape | `bounds` | — | — |
 
 ## Assets
 

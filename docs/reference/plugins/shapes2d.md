@@ -1,0 +1,128 @@
+# shapes2d
+
+[Reference](../../README.md#reference) · [Plugins](README.md)
+
+Shapes in 2D: a circle, a box and a capsule, the world forms that posing them gives (a circle, an `Aabb`, an `Obb` and a capsule), and one component per shape kind that an entity carries. The geometry functions are C++ and work on plain values, with no `World`.
+
+## Turn it on
+
+`PLUGINS shapes2d` in `oly_add_game` ([CMake](../cmake.md)). It depends on [essentials2d](essentials2d.md): turning it on also turns `essentials2d` on, installed before it.
+
+```cmake
+oly_add_game(<target>
+  ENVIRONMENT native
+  DIMENSION 2d
+  SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/<game>.oly
+  SOURCES ${gameSources}
+  DEPENDS ecs app input native_host
+  PLUGINS shapes2d)
+```
+
+| | |
+|---|---|
+| CMake target | `oly::shapes2d`, an `INTERFACE` library |
+| C++ namespace and headers | `oly::shapes2d`, `oly/shapes2d/geometry.hpp`, `oly/shapes2d/schema.generated.hpp` |
+| install | none: the plugin has no `plugin.hpp`, so `setUpGame` installs nothing |
+| qualified names | `shapes2d::<Name>` |
+| TypeScript module | `shapes2d.generated.ts` |
+| environments | `native` and `web` |
+
+## Shapes
+
+A local shape is measured in the space of its entity, before `WorldTransform`.
+
+```
+struct Circle { radius: f32 }
+struct Box { halfWidth: f32, halfHeight: f32 }
+struct Capsule { halfLength: f32, radius: f32 }
+```
+
+A world shape is the result of posing a local shape with a `WorldTransform`.
+
+```
+struct WorldCircle { centerX: f32, centerY: f32, radius: f32 }
+struct Aabb { minX: f32, minY: f32, maxX: f32, maxY: f32 }
+struct Obb { centerX: f32, centerY: f32, halfWidth: f32, halfHeight: f32, cosine: f32, sine: f32 }
+struct WorldCapsule { startX: f32, startY: f32, endX: f32, endY: f32, radius: f32 }
+```
+
+- An `Obb` keeps the cosine and the sine of its world angle, not the angle.
+- A capsule's segment lies on the local X axis, from `-halfLength` to `+halfLength`. `WorldCapsule` keeps its two ends.
+
+## Components
+
+```
+component CircleShape { circle: Circle }
+component BoxShape { box: Box }
+component CapsuleShape { capsule: Capsule }
+```
+
+An entity carries at most one shape component: the plugin does not check it. A shape has no offset and is centered on its entity; a shape away from the origin of an entity goes on a child entity with `Parent`.
+
+## Functions
+
+The functions are in `oly/shapes2d/geometry.hpp`, in `oly::shapes2d`, and are `inline`. They take plain values and need no `World`.
+
+### Posing
+
+```cpp
+WorldCircle pose(const Circle& circle, const essentials2d::WorldTransform& transform);
+Obb pose(const Box& box, const essentials2d::WorldTransform& transform);
+WorldCapsule pose(const Capsule& capsule, const essentials2d::WorldTransform& transform);
+Aabb poseAxisAligned(const Box& box, const essentials2d::WorldTransform& transform);
+```
+
+`pose` places a local shape in the world. `poseAxisAligned` ignores `transform.angle`.
+
+| Shape | Scale |
+|---|---|
+| `Box` | `halfWidth · abs(scaleX)`, `halfHeight · abs(scaleY)` |
+| `Circle` | `radius · max(abs(scaleX), abs(scaleY))` |
+| `Capsule` | `halfLength · abs(scaleX)`, `radius · abs(scaleY)` |
+
+- A negative scale mirrors the shape, and a mirrored shape is the same set of points: only the absolute value counts.
+- A zero size is valid: a point, a segment or a circle. A negative size triggers `OLY_ASSERT` in `pose` and `poseAxisAligned`.
+- The rotation turns local `(lx, ly)` to the world point `center + lx · (cosine, sine) + ly · (-sine, cosine)`. The capsule's segment lies on local X.
+
+### Bounds
+
+```cpp
+constexpr Aabb bounds(const WorldCircle& circle);
+constexpr Aabb bounds(const Aabb& box);
+Aabb bounds(const Obb& box);
+constexpr Aabb bounds(const WorldCapsule& capsule);
+```
+
+The smallest `Aabb` that holds the world shape, for any angle of an `Obb`.
+
+### Point containment
+
+```cpp
+constexpr bool contains(const WorldCircle& circle, float x, float y);
+constexpr bool contains(const Aabb& box, float x, float y);
+bool contains(const Obb& box, float x, float y);
+bool contains(const WorldCapsule& capsule, float x, float y);
+```
+
+A shape is a closed set: a point on its border is contained.
+
+### Overlap
+
+```cpp
+constexpr bool overlaps(const WorldCircle& first, const WorldCircle& second);
+bool overlaps(const WorldCircle& circle, const Aabb& box);
+bool overlaps(const WorldCircle& circle, const Obb& box);
+bool overlaps(const WorldCircle& circle, const WorldCapsule& capsule);
+bool overlaps(const WorldCapsule& first, const WorldCapsule& second);
+constexpr bool overlaps(const Aabb& first, const Aabb& second);
+bool overlaps(const Aabb& first, const Obb& second);
+bool overlaps(const Obb& first, const Obb& second);
+bool overlaps(const WorldCapsule& capsule, const Aabb& box);
+bool overlaps(const WorldCapsule& capsule, const Obb& box);
+```
+
+The 10 pairs of `WorldCircle`, `Aabb`, `Obb` and `WorldCapsule` are covered, and each takes its arguments in either order. Two shapes whose borders touch overlap. Every test is exact: distances between points and segments, and the separating axis test for two boxes, with no iteration and no tolerance.
+
+## In TypeScript
+
+The game imports `shapes2d.generated.js` and gets the types and the components. The geometry functions are C++ only.

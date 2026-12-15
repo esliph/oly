@@ -96,7 +96,7 @@ endfunction()
 
 # _oly_add_plugin_target(<isEngine> NAME <p> [SCHEMA <file.oly>] DEPENDS <modules...> [PLUGINS <plugins...>])
 # An engine plugin is target oly_<p> (alias oly::<p>), namespace oly::<p>, header include/oly/<p>/plugin.hpp and generated
-# oly/<p>/schema.generated.hpp, and has src/*.cpp. A public plugin is target <p>, namespace <p>, include/<p>/plugin.hpp and
+# oly/<p>/schema.generated.hpp. It has src/*.cpp when it has a plugin.hpp; with neither it is an INTERFACE library. A public plugin is target <p>, namespace <p>, include/<p>/plugin.hpp and
 # <p>/schema.generated.hpp; with no src/*.cpp it is an INTERFACE library, and with no plugin.hpp it has no install.
 function(_oly_add_plugin_target isEngine)
   cmake_parse_arguments(PLUGIN "" "NAME;SCHEMA" "DEPENDS;PLUGINS" ${ARGN})
@@ -114,12 +114,17 @@ function(_oly_add_plugin_target isEngine)
   endif()
 
   file(GLOB pluginSources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
+  set(installInclude "")
+
+  if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/include/${headerDirectory}/plugin.hpp)
+    set(installInclude ${headerDirectory}/plugin.hpp)
+  endif()
 
   if(pluginSources)
     add_library(${target} STATIC ${pluginSources})
     set(scope PUBLIC)
-  elseif(isEngine)
-    message(FATAL_ERROR "plugin ${name}: no src/*.cpp; an engine plugin defines oly::${name}::Plugin")
+  elseif(isEngine AND installInclude)
+    message(FATAL_ERROR "plugin ${name}: has plugin.hpp but no src/*.cpp; an engine plugin with an install defines oly::${name}::Plugin")
   else()
     add_library(${target} INTERFACE)
     set(scope INTERFACE)
@@ -182,12 +187,6 @@ function(_oly_add_plugin_target isEngine)
       add_dependencies(${target} ${target}_schema)
     endif()
     target_include_directories(${target} ${scope} ${generatedRoot})
-  endif()
-
-  set(installInclude "")
-
-  if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/include/${headerDirectory}/plugin.hpp)
-    set(installInclude ${headerDirectory}/plugin.hpp)
   endif()
 
   set_property(GLOBAL PROPERTY OLY_PLUGIN_SCHEMA_${name} "${schemaFile}")
