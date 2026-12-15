@@ -42,6 +42,7 @@ namespace {
     float angle;
     float velocityX;
     float velocityY;
+    bool sensor = false;
   };
 
   struct AllocationProbe {
@@ -76,17 +77,31 @@ namespace {
     return scene;
   }
 
+  std::vector<Spec> asSensors(std::vector<Spec> scene) {
+    for (Spec& spec : scene) {
+      spec.sensor = true;
+    }
+
+    return scene;
+  }
+
   void spawnSpec(oly::ecs::World& world, const Spec& spec, uint32_t label) {
     const oly::essentials2d::Position position{spec.x, spec.y};
     const oly::essentials2d::Rotation rotation{spec.angle};
     const Body body{spec.velocityX, spec.velocityY};
 
+    oly::ecs::Entity entity;
+
     if (spec.kind == 0) {
-      world.spawn(position, rotation, oly::shapes2d::CircleShape{oly::shapes2d::Circle{spec.sizeA}}, AcceptAll, body, Label{label});
+      entity = world.spawn(position, rotation, oly::shapes2d::CircleShape{oly::shapes2d::Circle{spec.sizeA}}, AcceptAll, body, Label{label});
     } else if (spec.kind == 1) {
-      world.spawn(position, rotation, oly::shapes2d::BoxShape{oly::shapes2d::Box{spec.sizeA, spec.sizeB}}, AcceptAll, body, Label{label});
+      entity = world.spawn(position, rotation, oly::shapes2d::BoxShape{oly::shapes2d::Box{spec.sizeA, spec.sizeB}}, AcceptAll, body, Label{label});
     } else {
-      world.spawn(position, rotation, oly::shapes2d::CapsuleShape{oly::shapes2d::Capsule{spec.sizeA, spec.sizeB}}, AcceptAll, body, Label{label});
+      entity = world.spawn(position, rotation, oly::shapes2d::CapsuleShape{oly::shapes2d::Capsule{spec.sizeA, spec.sizeB}}, AcceptAll, body, Label{label});
+    }
+
+    if (spec.sensor) {
+      world.add(entity, oly::physics2d::Sensor{});
     }
   }
 
@@ -267,7 +282,7 @@ namespace {
     engine.addSystem<&endProbe>(oly::app::UpdateAfter{}, "test.endProbe");
     engine.frame(0.0);
 
-    const std::vector<Spec> scene = makeScene(false);
+    const std::vector<Spec> scene = asSensors(makeScene(false));
 
     for (uint32_t index = 0; index < scene.size(); ++index) {
       spawnSpec(world, scene[index], index);
@@ -628,7 +643,7 @@ TEST_CASE("contacts do not depend on the spawn order") {
 }
 
 TEST_CASE("the contacts equal the pairs of an all-pairs test at every cell size") {
-  const std::vector<Spec> scene = makeScene(true);
+  const std::vector<Spec> scene = asSensors(makeScene(true));
   std::vector<std::pair<uint64_t, uint64_t>> expected;
 
   for (const float cellSize : {0.5f, 32.0f, 1000.0f}) {
@@ -664,7 +679,7 @@ TEST_CASE("a warm step allocates nothing") {
 }
 
 TEST_CASE("queries equal a brute-force scan at every cell size") {
-  const std::vector<Spec> scene = makeScene(false);
+  const std::vector<Spec> scene = asSensors(makeScene(false));
   const std::vector<ProbeSpec> probes = makeProbes();
   std::vector<PosedCollider> posed;
   std::vector<ExpectedAnswer> expected;
@@ -689,7 +704,7 @@ TEST_CASE("queries equal a brute-force scan in negative cells far from the origi
   const std::vector<ProbeSpec> probes = makeProbes(500, FarOffsetX, FarOffsetY);
   CollisionFixture fixture;
 
-  stepScene(fixture, makeScene(false, FarOffsetX, FarOffsetY), 4.0f);
+  stepScene(fixture, asSensors(makeScene(false, FarOffsetX, FarOffsetY)), 4.0f);
   checkAnswers(fixture.index(), probes, bruteForceAnswers(poseAll(fixture.world), probes));
 }
 

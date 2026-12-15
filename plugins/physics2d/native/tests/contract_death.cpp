@@ -61,6 +61,14 @@ namespace {
     fixture.step(2);
   }
 
+  void penetrationSlopInvalid() {
+    CollisionFixture fixture;
+
+    fixture.world.resource<oly::physics2d::ColliderSettings>().penetrationSlop = -1.0f;
+
+    fixture.step(2);
+  }
+
   void indexContainingPointNotFinite() {
     CollisionFixture fixture;
     std::vector<oly::ecs::Entity> found;
@@ -112,6 +120,7 @@ int main(int argumentCount, char** arguments) {
     {"collider_no_shape", colliderNoShape, {"detectContacts", "e=", "physics2d::Collider"}},
     {"collider_non_finite_bounds", colliderNonFiniteBounds, {"detectContacts", "e=", "not finite"}},
     {"cell_size_not_positive", cellSizeNotPositive, {"detectContacts", "ColliderSettings", "cellSize"}},
+    {"penetration_slop_invalid", penetrationSlopInvalid, {"resolveContacts", "ColliderSettings", "penetrationSlop"}},
     {"index_containing_point_not_finite", indexContainingPointNotFinite, {"ColliderIndex::containing", "not finite"}},
     {"index_overlapping_shape_not_finite", indexOverlappingShapeNotFinite, {"ColliderIndex::overlapping", "not finite"}},
     {"index_overlapping_capsule_end_not_finite", indexOverlappingCapsuleEndNotFinite, {"ColliderIndex::overlapping", "WorldCapsule", "not finite"}},

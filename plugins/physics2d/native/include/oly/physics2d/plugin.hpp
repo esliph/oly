@@ -18,6 +18,7 @@ namespace oly::physics2d {
   struct Collision {};
 
   inline constexpr float DefaultCellSize = 32.0f;
+  inline constexpr float DefaultPenetrationSlop = 0.01f;
 
   struct ContactPair {
     ecs::Entity first;

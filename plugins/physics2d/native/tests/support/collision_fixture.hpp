@@ -65,6 +65,18 @@ struct CollisionFixture {
     return world.spawn(oly::essentials2d::Position{x, y}, oly::essentials2d::Rotation{angle}, oly::shapes2d::CapsuleShape{oly::shapes2d::Capsule{halfLength, radius}}, collider);
   }
 
+  void addBody(oly::ecs::Entity entity, float velocityX, float velocityY) {
+    world.add(entity, oly::physics2d::Body{velocityX, velocityY});
+  }
+
+  oly::essentials2d::Position position(oly::ecs::Entity entity) {
+    return world.get<const oly::essentials2d::Position>(entity);
+  }
+
+  oly::physics2d::Body velocity(oly::ecs::Entity entity) {
+    return world.get<const oly::physics2d::Body>(entity);
+  }
+
   void step(uint32_t count = 1) {
     for (uint32_t index = 0; index < count; ++index) {
       ++stepCount_;

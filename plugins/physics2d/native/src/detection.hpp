@@ -19,9 +19,16 @@ namespace oly::physics2d {
     };
   }
 
+  struct TouchingPair {
+    ContactPair pair;
+    uint32_t first; // collider index of pair.first
+    uint32_t second; // collider index of pair.second
+  };
+
   struct DetectionScratch {
     CandidateLists candidates;
-    std::vector<ContactPair> touching;
+    std::vector<TouchingPair> touching;
+    std::vector<ContactPair> pairs;
   };
 
   inline bool pairKeyLess(const ContactPair& pair, const ContactPair& other) noexcept {

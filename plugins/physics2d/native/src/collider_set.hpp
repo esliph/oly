@@ -75,4 +75,21 @@ namespace oly::physics2d {
       shapeIndices.push_back(shapeIndex);
     }
   };
+
+  template <class Visit>
+  void shapeOf(const ColliderSet& colliders, uint32_t collider, Visit&& visit) {
+    const uint32_t shapeIndex = colliders.shapeIndices[collider];
+
+    switch (colliders.kinds[collider]) {
+      case ShapeKind::Circle:
+        visit(colliders.circles[shapeIndex]);
+        break;
+      case ShapeKind::Box:
+        visit(colliders.boxes[shapeIndex]);
+        break;
+      case ShapeKind::Capsule:
+        visit(colliders.capsules[shapeIndex]);
+        break;
+    }
+  }
 }
