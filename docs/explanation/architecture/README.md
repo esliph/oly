@@ -29,9 +29,9 @@ Three rules guide the design:
  ──────────────────────────────────       ─────────────────────────────
  game: TS systems, C++ systems            game: C++ main and systems
  TS client (@oly/core)                    native host (oly::native_host:
- web host (@oly/web-host: rAF,              SDL window, loop, input, Surface)
+ web host (@oly/web-host: rAF,              SDL window, loop, input)
    visibility, keyboard, mouse)
- plugins (essentials2d, physics2d, camera2d; inspector and inspector_imgui on native)
+ plugins (essentials2d, physics2d, camera2d; sdl_renderer, inspector and inspector_imgui on native)
  ─────────────────────────────────────────────────────────────────────────
  core (C++): app: Engine (loop, phases, declared access, dispatch on the pool,
                   events, schedule, machines, save and restore)
@@ -53,6 +53,7 @@ Three rules guide the design:
 | [`input`: actions](input.md) | the action map and the host input |
 | [`capi`: the C API](capi.md) | the C API's design and the script invoker |
 | [Schema, `oly-schema` and each game's WASM module](schema-and-codegen.md) | the generator, the merge of plugin schemas and the build flow |
+| [Host devices](host-devices.md) | the window and the GPU device as frame services, the frame bracket, the reserved audio and input devices |
 | [Plugins](plugins.md) | install and ownership, phases, the schema merge, the build, each engine plugin, the test plugins |
 | [TypeScript packages](ts-packages.md) | `@oly/core`, `@oly/web-host` and `@oly/testing` |
 | [Build, tests and tools](build-and-tests.md) | the path of a task, presets, tests and the consumer tests |

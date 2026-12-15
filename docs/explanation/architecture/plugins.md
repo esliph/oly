@@ -44,7 +44,7 @@ Plugins install before the game registers its systems, so the engine never order
 | `essentials2d`, `essentials3d` | `Propagation` | fixed step | after `Update`, before `UpdateAfter` |
 | `physics2d` | `Physics` | fixed step | after `Update`, before `essentials2d::Propagation` |
 | `physics2d` | `Collision` | fixed step | after `essentials2d::Propagation`, before `UpdateAfter` |
-| `inspector_imgui` | `Overlay` | frame | after `Render`; only with a `native_host::Surface` frame resource |
+| `inspector_imgui` | `Overlay` | frame | after `Render`; only with a `native_host::Window` frame resource |
 
 - The C API and the TS client order script systems with `olyEngineOrderSystems`; a script system is exclusive ([capi.md](capi.md)).
 
@@ -107,9 +107,13 @@ The measured cost of propagation is in [Transforms](../transforms.md#what-it-cos
 
 `plugins/inspector/` has no `.oly`, no phase and no system: `install` keeps the `Engine` and registers nothing, so a run with it steps exactly as one without. Its `Plugin` lists the archetypes, entities and `.oly` resources of a `World`, and reads and writes any reflected field by path through `Engine::reflection()` ([inspector](../../reference/plugins/inspector.md)). It is not built under Emscripten, whose libc++ deletes `std::from_chars` for floats (`plugins/CMakeLists.txt`).
 
+## sdl_renderer
+
+`plugins/sdl_renderer/` provides the `GpuDevice` role as `"sdl_renderer"`, over an `SDL_Renderer` on the `HostWindow`. It has no `.oly`, no phase and no system: `install` provides a frame service, and its factory returns null with no window. `sdl_renderer::Device::beginFrame` applies the window's logical size and clears; `present` calls `SDL_RenderPresent`. A draw system takes `FrameRes<sdl_renderer::Device>` ([Host devices](host-devices.md)).
+
 ## inspector_imgui
 
-`plugins/inspector_imgui/` draws the panel of `inspector` with Dear ImGui over the `SDL_Renderer` of the native host, and is built only with `OLY_BUILD_NATIVE_HOST`. With no `native_host::Surface` frame resource (a headless run), `install` returns at once, so no phase, system or resource changes the order of a headless run. With one, it adds an event filter to the `Surface`, declares `Overlay`, registers `inspector_imgui.buildPanel` in `Extract` and `inspector_imgui.drawOverlay` in `Overlay` ([The panel](../../reference/plugins/inspector-imgui.md#the-panel)). Dear ImGui is a dependency of this plugin alone: the boundary lint refuses its headers under `engine/` ([Modules and boundaries](modules-and-boundaries.md)).
+`plugins/inspector_imgui/` draws the panel of `inspector` with Dear ImGui over the `SDL_Renderer` of `sdl_renderer`, and is built only with `OLY_BUILD_NATIVE_HOST`. With no `native_host::Window` frame resource (a headless run), `install` returns at once, so no phase or system changes the order of a headless run. With one, it declares `Panel` and `Overlay` and registers `inspector_imgui.buildPanel` and `inspector_imgui.drawOverlay`; the first `buildPanel` creates the frontend and its event filter on the `Window`, when the device exists ([The panel](../../reference/plugins/inspector-imgui.md#the-panel)). Dear ImGui is a dependency of this plugin alone: the boundary lint refuses its headers under `engine/` ([Modules and boundaries](modules-and-boundaries.md)).
 
 ## Test plugins
 
