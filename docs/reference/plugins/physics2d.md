@@ -87,21 +87,27 @@ The read-only view of the colliders of the last `Collision`, in C++ only (it is 
 - **Order.** The append order of `overlapping` and `containing` is unspecified, and it is the same for the same scene on any thread count. Sort the vector when you need an order.
 - **Ties.** Two hits at the same distance resolve to the entity with the lower key.
 - **When it answers.** `Collision` rebuilds the index. A system in `oly::app::UpdateAfter` sees the colliders of this step, and a system in `oly::app::Update` or `Physics` sees those of the previous step. Before the first `Collision` it is empty. An entity in an answer may be destroyed after the index was built, so check `World::isAlive` before you read it.
+- **Errors.** A ray whose origin is not finite, a shape with a value that is not finite and a point that is not finite trigger `OLY_ASSERT`.
 - **Threads.** Every method is `const` and shares no mutable state, so any number of systems, and the blocks of an `eachParallel`, may query at once through `Res<const ColliderIndex>`.
 
-A sentry that looks along the x axis and destroys the first collider of layer 2 within 200 units:
+A sentry that looks along the x axis and remembers the first collider of layer 2 within 200 units, with `component Sentry { seen: entity }` in the game's `.oly`:
 
 ```cpp
-#include "oly/physics2d/plugin.hpp"
+#include <optional>
 
-void sentryLook(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Sentry>> sentries, oly::app::Res<const oly::physics2d::ColliderIndex> colliders, oly::app::Commands commands) {
-  sentries.each([&](oly::ecs::Entity, const oly::essentials2d::Position& position) {
+#include "oly/app/system.hpp"
+#include "oly/app/system_descriptor.hpp"
+#include "oly/app/system_parameters.hpp"
+#include "oly/essentials2d/schema.generated.hpp"
+#include "oly/physics2d/plugin.hpp"
+#include "schema.generated.hpp"
+
+void sentryLook(oly::app::Query<const oly::essentials2d::Position, game::Sentry> sentries, oly::app::Res<const oly::physics2d::ColliderIndex> colliders) {
+  sentries.each([&](const oly::essentials2d::Position& position, game::Sentry& sentry) {
     const oly::shapes2d::Ray ray{position.x, position.y, 1.0f, 0.0f};
     const std::optional<oly::physics2d::RaycastHit> hit = colliders->raycast(ray, 200.0f, 2u);
 
-    if (hit) {
-      commands.destroy(hit->entity);
-    }
+    sentry.seen = hit ? hit->entity : oly::ecs::NullEntity;
   });
 }
 
@@ -158,8 +164,8 @@ The system reads `WorldTransform`, `Collider` and the shapes, reads `ColliderSet
 - A collider that covers more than `MaxCellsPerCollider` (64) cells, or lies where a cell coordinate does not fit in 32 bits, is tested against every other collider instead of through the grid.
 - `ColliderIndex` has no shape cast and no "all hits" raycast: `raycast` returns the nearest hit only.
 - `ColliderIndex` holds only entities with a `Collider`.
-- A ray walks every cell it crosses, to the edge of the grid or `maxDistance`: a long ray through empty space costs more than a short one ([benchmark record](../benchmarks/physics2d/README.md#queries)).
-- A ray that meets a rotated box (`Obb`) at a grazing angle carries the rounding of the intersection itself, so an exact tie, or a hit at exactly `maxDistance`, on such a face is not guaranteed.
+- A ray walks the cells it crosses, to the edge of the grid or `maxDistance`, and tests every collider instead once it has walked as many cells as the colliders in the grid cover: a long ray through empty space costs more than a short one ([benchmark record](../benchmarks/physics2d/README.md#queries)).
+- A ray that meets a box (`Obb`) at a grazing angle carries the rounding of the intersection itself, so an exact tie, or a hit at exactly `maxDistance`, on such a face is not guaranteed.
 - On 100 000 colliders the step takes about 46 ms and extra threads do not help yet; the numbers are in the [benchmark record](../benchmarks/physics2d/README.md).
 
 ```cpp

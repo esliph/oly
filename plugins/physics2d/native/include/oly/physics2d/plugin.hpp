@@ -55,6 +55,9 @@ namespace oly::physics2d {
     class ColliderIndexAccess;
   }
 
+  // A collider is seen when (collider.layer & mask) != 0. overlapping and containing append to out and never clear it. The
+  // answers hold the colliders as of the last Collision, destroyed entities included. Raycast hits at the same distance
+  // resolve to the lower entity key.
   class ColliderIndex {
    private:
     friend class detail::ColliderIndexAccess;
@@ -72,7 +75,6 @@ namespace oly::physics2d {
     void overlapping(const shapes2d::Aabb& shape, uint32_t mask, std::vector<ecs::Entity>& out) const;
     void overlapping(const shapes2d::Obb& shape, uint32_t mask, std::vector<ecs::Entity>& out) const;
     void overlapping(const shapes2d::WorldCapsule& shape, uint32_t mask, std::vector<ecs::Entity>& out) const;
-    // Appends to out. Built by the last Collision, so it holds the colliders as of that step, destroyed entities included.
     void containing(float x, float y, uint32_t mask, std::vector<ecs::Entity>& out) const;
   };
 
