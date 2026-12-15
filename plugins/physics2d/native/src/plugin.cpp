@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "collider_index.hpp"
 #include "collider_set.hpp"
 #include "detection.hpp"
 #include "narrowphase.hpp"
@@ -92,6 +93,7 @@ namespace oly::physics2d {
       app::Query<const Collider, ecs::Without<shapes2d::CircleShape, shapes2d::BoxShape, shapes2d::CapsuleShape>> noShape,
       app::Res<const ColliderSettings> settings,
       app::Res<Contacts> contacts,
+      app::Res<ColliderIndex> index,
       app::Res<DetectionScratch> scratch,
       app::Events<ContactBegan> began,
       app::Events<ContactEnded> ended) {
@@ -104,15 +106,17 @@ namespace oly::physics2d {
       rejectInvalidColliders(boxAndCapsule);
       rejectInvalidColliders(noShape);
 
-      scratch->colliders.clear();
-      gather<shapes2d::CircleShape, shapes2d::WorldCircle>(circleColliders, scratch->colliders);
-      gather<shapes2d::BoxShape, shapes2d::Obb>(boxColliders, scratch->colliders);
-      gather<shapes2d::CapsuleShape, shapes2d::WorldCapsule>(capsuleColliders, scratch->colliders);
+      detail::ColliderIndexState& state = detail::ColliderIndexAccess::state(*index);
 
-      scratch->grid.findCandidates(scratch->colliders, cellSize, scratch->candidates);
+      state.colliders.clear();
+      gather<shapes2d::CircleShape, shapes2d::WorldCircle>(circleColliders, state.colliders);
+      gather<shapes2d::BoxShape, shapes2d::Obb>(boxColliders, state.colliders);
+      gather<shapes2d::CapsuleShape, shapes2d::WorldCapsule>(capsuleColliders, state.colliders);
+
+      state.grid.findCandidates(state.colliders, cellSize, scratch->candidates);
 
       scratch->touching.clear();
-      collectTouching(scratch->colliders, scratch->candidates, scratch->touching);
+      collectTouching(state.colliders, scratch->candidates, scratch->touching);
 
       std::sort(scratch->touching.begin(), scratch->touching.end(), pairKeyLess);
 
@@ -129,6 +133,7 @@ namespace oly::physics2d {
     engine.addSystem<&detectContacts>(Collision{}, "physics2d.detectContacts");
     engine.world().insertResource(ColliderSettings{DefaultCellSize});
     engine.world().insertResource(Contacts{});
+    engine.world().insertResource(ColliderIndex{});
     engine.world().insertResource(DetectionScratch{});
   }
 }

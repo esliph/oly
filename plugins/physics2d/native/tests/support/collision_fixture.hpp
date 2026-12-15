@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 #include "oly/app/engine.hpp"
@@ -12,6 +14,14 @@
 #include "oly/shapes2d/schema.generated.hpp"
 
 inline constexpr oly::physics2d::Collider AcceptAll{UINT32_MAX, UINT32_MAX};
+
+inline std::vector<oly::ecs::Entity> sortedByKey(std::vector<oly::ecs::Entity> entities) {
+  std::sort(entities.begin(), entities.end(), [](oly::ecs::Entity first, oly::ecs::Entity second) {
+    return first.index != second.index ? first.index < second.index : first.generation < second.generation;
+  });
+
+  return entities;
+}
 
 struct CollisionFixture {
  private:
@@ -26,7 +36,8 @@ struct CollisionFixture {
   std::vector<oly::physics2d::ContactEnded> ended;
   std::vector<bool> touchingWhenBegan;
 
-  explicit CollisionFixture(uint32_t threadCount = 1)
+  // beforeFirstFrame runs after the plugins are installed and before the first frame, where systems can still be added.
+  explicit CollisionFixture(uint32_t threadCount = 1, const std::function<void(oly::app::Engine&)>& beforeFirstFrame = nullptr)
     : engine(world, makeConfig(threadCount)) {
     engine.declareEvent<oly::physics2d::ContactBegan>();
     engine.declareEvent<oly::physics2d::ContactEnded>();
@@ -34,6 +45,11 @@ struct CollisionFixture {
     engine.on<oly::physics2d::ContactEnded>("test.ended", collectEnded, this);
     engine.installPlugin<oly::essentials2d::Plugin>();
     engine.installPlugin<oly::physics2d::Plugin>();
+
+    if (beforeFirstFrame) {
+      beforeFirstFrame(engine);
+    }
+
     engine.frame(0.0);
   }
 
@@ -58,6 +74,10 @@ struct CollisionFixture {
 
   const oly::physics2d::Contacts& contacts() {
     return world.resource<oly::physics2d::Contacts>();
+  }
+
+  const oly::physics2d::ColliderIndex& index() {
+    return world.resource<oly::physics2d::ColliderIndex>();
   }
 
  private:

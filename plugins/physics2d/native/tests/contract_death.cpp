@@ -61,6 +61,14 @@ namespace {
     fixture.step(2);
   }
 
+  void indexContainingPointNotFinite() {
+    CollisionFixture fixture;
+    std::vector<oly::ecs::Entity> found;
+
+    fixture.step();
+    fixture.index().containing(std::nanf(""), 0.0f, UINT32_MAX, found);
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -74,6 +82,7 @@ int main(int argumentCount, char** arguments) {
     {"collider_no_shape", colliderNoShape, {"detectContacts", "e=", "physics2d::Collider"}},
     {"collider_non_finite_bounds", colliderNonFiniteBounds, {"detectContacts", "e=", "not finite"}},
     {"cell_size_not_positive", cellSizeNotPositive, {"detectContacts", "ColliderSettings", "cellSize"}},
+    {"index_containing_point_not_finite", indexContainingPointNotFinite, {"ColliderIndex::containing", "not finite"}},
   };
 
   if (argumentCount != 2) {

@@ -20,8 +20,6 @@ namespace oly::physics2d {
   }
 
   struct DetectionScratch {
-    ColliderSet colliders;
-    UniformGrid grid;
     CandidateLists candidates;
     std::vector<ContactPair> touching;
   };
