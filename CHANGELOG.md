@@ -53,6 +53,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 
 ### Added
 - The plugin `render2d` provides the `GpuDevice` role over SDL3's GPU API (Vulkan, SPIR-V) on the `HostWindow`, as a second provider beside `sdl_renderer`; a draw system takes `FrameRes<render2d::Device>` ([render2d](docs/reference/plugins/render2d.md)).
+- The asset `render2d::Atlas` and its `.atlas` loader, registered whenever `render2d` is installed; the schema of `render2d` declares the components `Sprite` and `TileChunk` ([The atlas](docs/reference/plugins/render2d.md#the-atlas)).
 - The plugin `sdl_renderer` provides the `GpuDevice` role over an `SDL_Renderer` on the `HostWindow`; a draw system takes `FrameRes<sdl_renderer::Device>` ([sdl_renderer](docs/reference/plugins/sdl-renderer.md)).
 - `Engine::frame` brackets the render phases with the chosen `GpuDevice`: `beginFrame()` before the first, `present()` after the last; a `beginFrame` that returns `false` skips the phases, not the steps or the extraction ([The order of a frame](docs/reference/contract/loop.md#the-order-of-a-frame)).
 - `Engine::provideFrameService<Role, Provider>`, `chooseFrameService<Role>` and `frameService<Role>`: frame services, roles whose chosen provider is built by a factory and lives on the frame side as `FrameService<Role>` and under its own type ([Frame services](docs/reference/cpp/engine-and-systems.md#frame-services)).

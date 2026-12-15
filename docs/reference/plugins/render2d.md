@@ -40,3 +40,36 @@ A draw system takes `FrameRes<oly::render2d::Device>`. Every pass of a frame dra
 - `beginFrame` returns `false`, and the frame phases do not run, when the window is minimized, has no pixels or gives no swapchain texture. Otherwise it re-creates `target()` if the window's pixel size changed, clears it to black and returns `true`.
 - The device asks for vsync and for SPIR-V shaders only.
 - The device dies after the plugins and before the window it draws on.
+
+## The atlas
+
+`oly::render2d::Atlas` is the asset of one image and its rectangles. The plugin registers its loader for `.atlas` whenever it is installed, with or without a window, so a headless run loads atlases too. A tool or a test with its own `AssetServer` calls `registerAtlasLoader(server)`.
+
+```cpp
+struct Atlas {
+  std::vector<AtlasRectangle> rectangles; // x, y, width, height, in pixels
+  uint32_t width = 0;
+  uint32_t height = 0;
+  std::vector<uint8_t> pixels; // RGBA8, row-major, width * height * 4 bytes
+  uint64_t revision = 0;
+};
+```
+
+Each load, a hot reload included, takes a new `revision` from a process-wide counter, so a revision names one loaded content.
+
+### The `.atlas` file
+
+Little-endian.
+
+| Bytes | Content |
+|---|---|
+| 4 | magic `0x41584E45`, the bytes `45 4E 58 41` |
+| 4 | `count`, the number of rectangles |
+| `count` × 8 | `u16` x, y, width, height |
+| the rest | a BMP file (anything `SDL_LoadBMP_IO` reads), converted to `SDL_PIXELFORMAT_RGBA32` |
+
+| Error | When |
+|---|---|
+| `the atlas is truncated or malformed` | the magic is wrong or the header or the rectangles do not fit |
+| `the atlas bitmap does not load: <SDL error>` | the bitmap is not a BMP SDL reads |
+| `the atlas bitmap does not convert to RGBA8: <SDL error>` | SDL cannot convert it |

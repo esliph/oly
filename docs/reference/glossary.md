@@ -199,6 +199,7 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | loader: the function that turns the bytes of a path into an asset of one type, picked by the path's extension | `Loader<T>`, `LoadContext`, `AssetServer::registerLoader` | — | — |
 | apply point: the one moment of a step where finished loads enter the stores and unleased assets are freed | `AssetServer::update`, `AssetEvent` | — | — |
 | asset server: the owner of the loads, leases and loader threads | `AssetServer`, `AssetServerConfig`, `Assets<T>`; `Engine::assets`, `EngineConfig::assetLoaderThreads`, `deterministicAssets`, `assetPollMilliseconds`, `assetRoot` | — | — |
+| atlas: one image and the rectangles inside it that `render2d` draws; the asset `Atlas`, loaded from an `.atlas` file | `oly::render2d::Atlas`, `AtlasRectangle`, `registerAtlasLoader` | — | — |
 
 ## Environments, hosts and games
 
