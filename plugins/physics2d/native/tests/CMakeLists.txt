@@ -8,3 +8,4 @@ oly_add_contract_death(MODULE physics2d SOURCE contract_death.cpp
 oly_add_test(MODULE physics2d NAME events SOURCES events.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE physics2d NAME determinism SOURCES determinism.cpp ../../../../engine/runtime/ecs/tests/support/alloc_counter.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE physics2d NAME response SOURCES response.cpp SUPPORT engine/runtime/ecs/tests/support)
+oly_add_test(MODULE physics2d NAME response_steps SOURCES response_steps.cpp SUPPORT engine/runtime/ecs/tests/support)

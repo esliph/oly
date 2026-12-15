@@ -14,6 +14,7 @@
 #include "alloc_counter.hpp"
 #include "collision_fixture.hpp"
 #include "components.hpp"
+#include "drive.hpp"
 #include "oly/app/system_parameters.hpp"
 #include "oly/ecs/diagnostics.hpp"
 #include "oly/shapes2d/geometry.hpp"
@@ -117,12 +118,13 @@ namespace {
   struct RunResult {
     uint64_t hash;
     size_t contactCount;
+    size_t changedBodies;
   };
 
   RunResult runScene(uint32_t threadCount) {
     CollisionFixture fixture(threadCount);
     const std::vector<Spec> scene = makeScene(true);
-    RunResult result{FnvOffset, 0};
+    RunResult result{FnvOffset, 0, 0};
     size_t seenBegan = 0;
     size_t seenEnded = 0;
 
@@ -155,8 +157,23 @@ namespace {
         fold(result.hash, std::bit_cast<uint32_t>(position.y));
       });
 
+      fixture.world.query<const Body, const oly::essentials2d::WorldTransform>().each([&](const Body& body, const oly::essentials2d::WorldTransform& world) {
+        fold(result.hash, std::bit_cast<uint32_t>(body.velocityX));
+        fold(result.hash, std::bit_cast<uint32_t>(body.velocityY));
+        fold(result.hash, std::bit_cast<uint32_t>(world.x));
+        fold(result.hash, std::bit_cast<uint32_t>(world.y));
+      });
+
       result.contactCount += fixture.contacts().pairs().size();
     }
+
+    fixture.world.query<const Body, const Label>().each([&](const Body& body, const Label& label) {
+      const Spec& spec = scene[label.value];
+
+      if (body.velocityX != spec.velocityX || body.velocityY != spec.velocityY) {
+        ++result.changedBodies;
+      }
+    });
 
     CHECK_INVARIANTS(fixture.world);
 
@@ -295,6 +312,67 @@ namespace {
     CHECK_INVARIANTS(world);
 
     return std::vector<size_t>(probe.differences.end() - 10, probe.differences.end());
+  }
+
+  struct CorrectionRun {
+    std::vector<size_t> differences;
+    bool wallBodiesStopped = true;
+  };
+
+  CorrectionRun correctingRun(uint32_t threadCount) {
+    oly::ecs::World world;
+    oly::app::EngineConfig config;
+
+    config.threadCount = threadCount;
+
+    oly::app::Engine engine(world, config);
+    AllocationProbe& probe = world.insertResource(AllocationProbe{});
+
+    probe.differences.reserve(64);
+    engine.declareEvent<oly::physics2d::ContactBegan>();
+    engine.declareEvent<oly::physics2d::ContactEnded>();
+    engine.installPlugin<oly::essentials2d::Plugin>();
+    engine.installPlugin<oly::physics2d::Plugin>();
+    engine.addSystem<&applyDrive>(oly::app::Update{}, "test.applyDrive");
+    engine.addSystem<&beginProbe>(oly::app::Update{}, "test.beginProbe").after("test.applyDrive");
+    engine.addSystem<&endProbe>(oly::app::UpdateAfter{}, "test.endProbe");
+    engine.frame(0.0);
+
+    std::vector<oly::ecs::Entity> wallBodies;
+
+    const auto spawnCircle = [&](float x, float y, float velocityX) {
+      return world.spawn(oly::essentials2d::Position{x, y}, oly::essentials2d::Rotation{0.0f}, oly::shapes2d::CircleShape{oly::shapes2d::Circle{1.0f}}, AcceptAll, Body{0.0f, 0.0f}, Drive{velocityX, 0.0f});
+    };
+
+    for (uint32_t index = 0; index < 500; ++index) {
+      const float x = static_cast<float>(index) * 40.0f;
+
+      world.spawn(oly::essentials2d::Position{x, 0.0f}, oly::essentials2d::Rotation{0.0f}, oly::shapes2d::BoxShape{oly::shapes2d::Box{1.0f, 10.0f}}, AcceptAll);
+      wallBodies.push_back(spawnCircle(x + 2.5f, 0.0f, -60.0f));
+    }
+
+    for (uint32_t index = 0; index < 250; ++index) {
+      const float x = static_cast<float>(index) * 40.0f;
+
+      spawnCircle(x, 100.0f, 15.0f);
+      spawnCircle(x + 1.9f, 100.0f, -15.0f);
+    }
+
+    for (uint32_t step = 1; step <= 20; ++step) {
+      engine.frame(step / 60.0);
+    }
+
+    CorrectionRun run;
+
+    run.differences.assign(probe.differences.end() - 10, probe.differences.end());
+
+    for (const oly::ecs::Entity body : wallBodies) {
+      run.wallBodiesStopped = run.wallBodiesStopped && world.get<const Body>(body).velocityX == 0.0f;
+    }
+
+    CHECK_INVARIANTS(world);
+
+    return run;
   }
 
   constexpr uint32_t ProbeCount = 2000;
@@ -631,6 +709,7 @@ TEST_CASE("contacts and events do not depend on the thread count") {
   const RunResult parallel = runScene(8);
 
   CHECK(single.contactCount > 0);
+  CHECK(single.changedBodies > 0);
   CHECK(parallel.hash == single.hash);
 }
 
@@ -675,6 +754,19 @@ TEST_CASE("a warm step allocates nothing") {
     for (const size_t difference : restingAllocations(threadCount)) {
       CHECK(difference == 0);
     }
+  }
+}
+
+TEST_CASE("a warm step with corrections allocates nothing") {
+  for (const uint32_t threadCount : {1u, 8u}) {
+    CAPTURE(threadCount);
+    const CorrectionRun run = correctingRun(threadCount);
+
+    for (const size_t difference : run.differences) {
+      CHECK(difference == 0);
+    }
+
+    CHECK(run.wallBodiesStopped);
   }
 }
 

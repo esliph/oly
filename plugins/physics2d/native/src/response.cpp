@@ -7,8 +7,10 @@
 
 namespace oly::physics2d {
   namespace {
-    // Initial value, not measured; calibrate with the response benchmark (bench/response.cpp).
-    constexpr uint32_t PassCount = 4;
+    // 16 = response_steps "a crowd does not push a body into a wall it touches" (8 bodies driven into one pinned to a wall):
+    // 4 and 8 passes let a follower cross the centre of the pinned body and push it off the wall, 10 failed once, 12 passed
+    // (measured 2026-12-15). Each pass halves a pair's overlap, and a pass that corrects nothing ends the loop.
+    constexpr uint32_t PassCount = 16;
 
     shapes2d::WorldCircle translated(const shapes2d::WorldCircle& shape, float x, float y) {
       return shapes2d::WorldCircle{shape.centerX + x, shape.centerY + y, shape.radius};
