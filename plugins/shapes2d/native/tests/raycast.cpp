@@ -100,3 +100,26 @@ TEST_CASE("raycast hits a capsule on its side and on its end circles") {
   checkMiss(oly::shapes2d::raycast(Ray{0.0f, 5.0f, 1.0f, 0.0f}, 10.0f, horizontal));
   checkHit(oly::shapes2d::raycast(Ray{5.0f, 0.0f, -1.0f, 0.0f}, 10.0f, vertical), 4.0f, 1.0f, 0.0f);
 }
+
+TEST_CASE("raycast hits a circle far from the origin where it starts") {
+  const std::optional<RayHit> hit = oly::shapes2d::raycast(Ray{0.0f, 0.0f, 1.0f, 0.0f}, 2000.0f, WorldCircle{1000.33f, 0.0f, 0.33f});
+
+  REQUIRE(hit.has_value());
+  CHECK(hit->distance == doctest::Approx(1000.0f).epsilon(1.0e-6));
+  CHECK(hit->normalX == doctest::Approx(-1.0f).epsilon(1.0e-3));
+  CHECK(hit->normalY == doctest::Approx(0.0f));
+}
+
+TEST_CASE("raycast misses a circle far from the origin by a small margin") {
+  checkMiss(oly::shapes2d::raycast(Ray{0.0f, 0.0f, 1.0f, 0.0f}, 2000.0f, WorldCircle{1000.0f, 0.34f, 0.33f}));
+  checkMiss(oly::shapes2d::raycast(Ray{0.0f, 0.0f, 1.0f, 0.0f}, 2000.0f, WorldCircle{1000.0f, 0.35f, 0.33f}));
+}
+
+TEST_CASE("raycast hits a capsule end cap far from the origin where it starts") {
+  const std::optional<RayHit> hit = oly::shapes2d::raycast(Ray{0.0f, 0.0f, 1.0f, 0.0f}, 2000.0f, WorldCapsule{1000.33f, 0.0f, 1010.33f, 0.0f, 0.33f});
+
+  REQUIRE(hit.has_value());
+  CHECK(hit->distance == doctest::Approx(1000.0f).epsilon(1.0e-6));
+  CHECK(hit->normalX == doctest::Approx(-1.0f).epsilon(1.0e-3));
+  CHECK(hit->normalY == doctest::Approx(0.0f));
+}

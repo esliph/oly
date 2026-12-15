@@ -168,14 +168,16 @@ namespace oly::shapes2d {
     inline std::optional<RayHit> raycastCircle(const Ray& ray, float maxDistance, const WorldCircle& circle) {
       const float offsetX = ray.originX - circle.centerX;
       const float offsetY = ray.originY - circle.centerY;
-      const float along = offsetX * ray.directionX + offsetY * ray.directionY;
-      const float discriminant = along * along - (offsetX * offsetX + offsetY * offsetY - circle.radius * circle.radius);
+      const float ahead = -(offsetX * ray.directionX + offsetY * ray.directionY);
+      const float perpendicularX = offsetX + ahead * ray.directionX;
+      const float perpendicularY = offsetY + ahead * ray.directionY;
+      const float discriminant = circle.radius * circle.radius - (perpendicularX * perpendicularX + perpendicularY * perpendicularY);
 
-      if (along > 0.0f || discriminant < 0.0f) {
+      if (ahead < 0.0f || discriminant < 0.0f) {
         return std::nullopt;
       }
 
-      const float distance = -along - std::sqrt(discriminant);
+      const float distance = std::max(0.0f, ahead - std::sqrt(discriminant));
 
       if (distance > maxDistance) {
         return std::nullopt;
