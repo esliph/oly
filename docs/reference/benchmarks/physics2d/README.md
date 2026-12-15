@@ -44,44 +44,55 @@ The step on 8 threads is within 2 % of the step on 1 thread at every size, under
 
 The cost of `ColliderIndex::raycast` and `ColliderIndex::overlapping` per query, against a loop over every collider. There is no pass target: the numbers are the baseline of later changes.
 
-- Commit measured: `9e28013`, the commit before the benchmark was added (`PRESET=release ./spur build`).
-- Command: `./spur dev ./build/release/bench/physics2d_bench_queries --benchmark_repetitions=5 --benchmark_report_aggregates_only=true --benchmark_out=docs/reference/benchmarks/physics2d/queries.json`. The tables use the median of the 5 repetitions.
-- Machine: Docker container on WSL2/Windows 11, 12 CPUs at ~3.6 GHz. Threads: 1 and all (`EngineConfig::threadCount` 1 and 0).
+- Commit measured: `583e629`, which holds the benchmark (`PRESET=release ./spur build`); the JSON and this section were committed after it.
+- Command: `./spur dev ./build/release/bench/physics2d_bench_queries --benchmark_repetitions=5 --benchmark_report_aggregates_only=true --benchmark_out=docs/reference/benchmarks/physics2d/queries.json`. The tables use the median of the 5 repetitions and the real time (the manual time for `BM_QuerySystem*`).
+- Machine: Docker container on WSL2/Windows 11, 12 CPUs at ~3.6 GHz. Threads: 1 and all (`EngineConfig::threadCount` 1 and 0). The host was busy: the load average recorded at the start of the run is 7.97 (5.22, 3.52) on 12 CPUs, so every number is noisier and slower than an idle machine would give; the standard deviations below say by how much.
 - Scene: 100 000 circles of radius 2 on the lattice of the contact benchmark (spacing 3, jitter ±1.5, seed 7), `ColliderSettings::cellSize` 4 (about one collider), `Collider` accepting every layer. 10 000 probe entities with origin and direction from a fixed seed; a system in `UpdateAfter` runs them through `eachParallel`, with the mode in a resource.
-- `BM_StepWithoutQueries` is the same step with the probes idle, so with minus without, divided by 10 000, is the cost of one query. The step costs what `physics2d.detectContacts` costs, about 54 ms, and the query cost is a small difference of two large and noisy numbers (the coefficient of variation of the steps is 2 % to 10 %).
-- `BM_StepWithRaycasts`: 10 000 rays of `maxDistance` 12 (three cells). `BM_StepWithOverlaps`: 10 000 `WorldCircle` of radius 2 at the probe origin.
-- `BM_LongRaycasts`, `BM_WideOverlaps`: 1000 queries per iteration, on 1 thread, straight on the `ColliderIndex` outside the engine. The long rays have `maxDistance` equal to the scene's diagonal; the wide overlaps are an `Aabb` of 40×40 (10×10 cells).
-- `BM_BruteForceRaycasts` and `BM_BruteForceOverlaps`: 1000 queries each, by a loop over 10 000 posed circles. This is a smaller N than the scene above, on purpose: the loop at 100 000 is ten times slower and was not measured.
+- Direct benchmarks (`BM_ShortRaycasts`, `BM_NarrowOverlaps`, `BM_LongRaycasts`, `BM_FullWalkRaycasts`, `BM_WideOverlaps`): 1000 queries per iteration, 1 thread, straight on the `ColliderIndex` outside the engine. They are the source of the per-query and speedup figures.
+- `BM_QuerySystemRaycasts` and `BM_QuerySystemOverlaps`: 10 000 queries through the probe system, timing only its `eachParallel` call (manual time), on 1 thread and all threads.
+- `BM_StepWith*`: the whole fixed step with 10 000 queries, against `BM_StepWithoutQueries` with the probes idle. It is what a frame pays, not a per-query cost.
+- Brute force (`BM_BruteForce*`): 1000 queries by a loop over 10 000 posed circles, a smaller N than the 100 000 of the grid on purpose; the loop at 100 000 was not measured.
 
-### Cost of a query inside the step
+### Cost of a query
 
-Median of 5 repetitions, in milliseconds per step; per query is (with − without) / 10 000.
+Per query = time per iteration / queries per iteration.
 
-| query | threads | without (ms) | with (ms) | per query |
+| query | direct, 1 thread | in the system, 1 thread | in the system, all threads | parallel speedup |
 |---|---|---|---|---|
-| raycast, 12 long | 1 | 54.1 | 65.8 | 1.16 µs |
-| raycast, 12 long | all | 57.3 | 65.3 | 0.80 µs |
-| overlap, circle r 2 | 1 | 54.1 | 66.7 | 1.26 µs |
-| overlap, circle r 2 | all | 57.3 | 56.5 | -0.08 µs (not distinguishable from zero) |
+| raycast, `maxDistance` 12 | 0.666 µs | 1.67 µs | 0.311 µs | 5.4× |
+| overlap, circle of radius 2 | 1.29 µs | 2.35 µs | 0.334 µs | 7.1× |
 
-The runs on all threads do not show a gain: the standard deviation of the steps without queries is 2.9 ms to 3.8 ms, as large as the whole query work divided by the cores (10 000 queries at ~1.2 µs are ~12 ms on 1 thread). With this measurement the speedup of the parallel queries is not established, only that it is below the noise of the step. A measurement that isolates the system from the step is the next one to take.
+The system on 1 thread is slower than the direct loop (1.67 µs against 0.666 µs for rays, 2.35 µs against 1.29 µs for overlaps). The system also writes the result of each probe into its buffer and runs through the ECS query and `eachParallel`; the benchmarks do not separate those costs, and the host load adds noise (the standard deviation of the system on 1 thread is 5 % to 8 %, on all threads 16 % to 24 %). The direct column is the cost of the query; the system columns are what a game's probe system pays.
 
-### Long rays and wide overlaps
+### Cost of a frame
+
+Median of 5 repetitions, in milliseconds per fixed step, with the standard deviation.
+
+| threads | without queries | with 10 000 raycasts | with 10 000 overlaps |
+|---|---|---|---|
+| 1 | 76.4 (σ 9.5) | 90.7 (σ 33.3) | 103.4 (σ 10.1) |
+| all | 98.4 (σ 14.7) | 76.0 (σ 10.9) | 85.0 (σ 7.3) |
+
+The step is dominated by `physics2d.detectContacts` and its noise is larger than the work of the queries: the coefficient of variation of the steps is 8.7 % to 31 %, and the median with queries on all threads is below the one without. These rows do not give a per-query cost; use the table above.
+
+### Long rays, full walks and wide overlaps
 
 | case | per query | note |
 |---|---|---|
-| raycast, `maxDistance` the scene's diagonal | 0.488 µs | 991 of 1000 rays hit |
-| overlap, `Aabb` 40×40 | 30.3 µs | 202.5 colliders found per query |
+| raycast, `maxDistance` the scene's diagonal | 0.551 µs | 991 of 1000 rays hit |
+| raycast, the same rays, mask matching no collider | 19.6 µs | 0 hits: every ray walks its whole length |
+| overlap, `Aabb` 40×40 | 43.8 µs | 202.5 colliders found per query |
 
-The long rays cost the same as the short ones, because the walk ends at the first hit and the lattice has a collider every ~3 units: a ray crosses at most a few cells before it stops. The case does not exercise a long walk through empty cells, which this scene does not have.
+The long rays with the full mask stop within a few cells of the first hit, because the lattice has a collider every ~3 units, so that case measures nothing about long walks and no conclusion is drawn from it. The full-walk case visits every cell of the ray's path and skips every collider by layer: it is a lower bound of a long ray through an empty scene, since the box and shape tests of the colliders it passes are not run.
 
 ### Against brute force
 
-Brute force at N = 10 000 (a smaller N than the 100 000 of the grid; the loop's cost grows linearly with N, but that was not measured). The grid is measured at 100 000, on 1 thread.
+Brute force at N = 10 000 (a smaller N than the 100 000 of the grid; the loop's cost grows linearly with N, but that was not measured). The grid is measured at 100 000, direct, on 1 thread.
 
-| query | brute force, N = 10 000 | grid, N = 100 000, 1 thread | speedup |
+| query | brute force, N = 10 000 | grid, N = 100 000 | speedup |
 |---|---|---|---|
-| raycast, 12 long | 22.9 µs | 1.16 µs | ~20× |
-| overlap, circle r 2 | 8.14 µs | 1.26 µs | ~6.5× |
+| raycast, `maxDistance` 12 | 28.3 µs | 0.666 µs | ~43× |
+| overlap, circle of radius 2 | 9.24 µs | 1.29 µs | ~7.2× |
+| raycast, `maxDistance` the diagonal (full walk) | 27.9 µs | 19.6 µs | ~1.4× |
 
-The speedup is of the grid at ten times the colliders against the loop: at equal N it would be larger. The long ray (0.488 µs) is faster than the brute-force raycast at 10 000 (22.9 µs), so the condition of spec §4 for considering a BVH (a long ray slower than the brute force at 10 000) is not met in this scene.
+The condition of spec §4 for considering a BVH is a long ray slower than the brute force at 10 000. For this scene it is not met: the full walk, the worst case of the grid, costs 19.6 µs against 27.9 µs for the loop at 10 000, and the loop at 100 000 would cost more. The margin is small (1.4×) and the full walk is a lower bound, so a scene where long rays are common would show whether it holds. The speedups compare the grid at ten times the colliders against the loop.
