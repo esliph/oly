@@ -18,10 +18,6 @@ namespace {
     std::vector<Entity> afterAtNear;
   };
 
-  struct CellProbe {
-    std::vector<Entity> found;
-  };
-
   std::vector<Entity> containingPoint(CollisionFixture& fixture, float x, float y, uint32_t mask = UINT32_MAX) {
     std::vector<Entity> found;
 
@@ -44,11 +40,6 @@ namespace {
     index->containing(1.5f, 0.0f, UINT32_MAX, sightings->afterAtNear);
   }
 
-  void shrinkCellSizeAndQuery(oly::app::Res<ColliderSettings> settings, oly::app::Res<const ColliderIndex> index, oly::app::Res<CellProbe> probe) {
-    settings->cellSize = 1.0f;
-    probe->found.clear();
-    index->containing(100.0f, 100.0f, UINT32_MAX, probe->found);
-  }
 }
 
 TEST_CASE("the index is empty before the first Collision") {
@@ -123,21 +114,21 @@ TEST_CASE("a system in UpdateAfter sees this step's position, one in Update the 
   CHECK(sightings.afterAtFar == std::vector<Entity>{circle});
   CHECK(sightings.updateAtFar.empty());
   CHECK(sightings.updateAtNear == std::vector<Entity>{circle});
+  CHECK(sightings.afterAtNear == std::vector<Entity>{circle});
 }
 
 TEST_CASE("queries use the cell size the grid was built with") {
-  CollisionFixture fixture(1, [](oly::app::Engine& engine) {
-    engine.world().insertResource(CellProbe{});
-    engine.addSystem<&shrinkCellSizeAndQuery>(oly::app::Update{}, "test.shrinkCellSizeAndQuery");
-  });
+  CollisionFixture fixture;
+
+  fixture.world.resource<ColliderSettings>().cellSize = 32.0f;
 
   const Entity circle = fixture.spawnCircle(100.0f, 100.0f, 1.0f);
 
-  fixture.world.resource<ColliderSettings>().cellSize = 32.0f;
-  fixture.step();
   fixture.step();
 
-  CHECK(fixture.world.resource<CellProbe>().found == std::vector<Entity>{circle});
+  fixture.world.resource<ColliderSettings>().cellSize = 1.0f;
+
+  CHECK(containingPoint(fixture, 100.0f, 100.0f) == std::vector<Entity>{circle});
 }
 
 TEST_CASE("an entity destroyed after Collision is still in the answer") {

@@ -93,7 +93,7 @@ namespace oly::physics2d {
         return std::nullopt;
       }
 
-      return CellRange{cellOf(minX), cellOf(minY), cellOf(maxX), cellOf(maxY)};
+      return CellRange{static_cast<int32_t>(std::floor(minX / 1.0)), static_cast<int32_t>(std::floor(minY / 1.0)), static_cast<int32_t>(std::floor(maxX / 1.0)), static_cast<int32_t>(std::floor(maxY / 1.0))};
     }
 
     std::optional<shapes2d::Aabb> binnedBounds() const noexcept {
