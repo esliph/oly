@@ -12,6 +12,7 @@ The plugins in `plugins/`, one page each. A game turns a plugin on in its build;
 | [shapes2d](shapes2d.md) | the shapes circle, box and capsule, the components `CircleShape`, `BoxShape` and `CapsuleShape`, and the geometry functions | `PLUGINS shapes2d` (brings `essentials2d`) | `native`, `web` |
 | [camera2d](camera2d.md) | the resource `Camera` and the actions `pan`, `zoomIn`, `zoomOut` that move it | `PLUGINS camera2d` | `native`, `web` |
 | [sdl_renderer](sdl-renderer.md) | the `GpuDevice` over an `SDL_Renderer` on the host window; `FrameRes<sdl_renderer::Device>` | `PLUGINS sdl_renderer` | `native`, with the native host |
+| [render2d](render2d.md) | the `GpuDevice` over SDL3's GPU API on the host window; `FrameRes<render2d::Device>` | `PLUGINS render2d` (brings `essentials2d`) | `native`, with the native host |
 | [inspector](inspector.md) | calls that list a `World` and read and write its reflected fields by path | `PLUGINS inspector` | `native` |
 | [inspector_imgui](inspector-imgui.md) | the inspector panel over the game window; the phase `Overlay` | `PLUGINS inspector_imgui` (brings `inspector`) | `native`, with the native host |
 

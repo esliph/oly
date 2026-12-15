@@ -1,0 +1,46 @@
+#pragma once
+
+#include <SDL3/SDL_gpu.h>
+
+#include "oly/app/host_devices.hpp"
+
+struct SDL_Window;
+
+namespace oly::render2d {
+  // The GpuDevice over an SDL_GPUDevice on the window of the HostWindow. Every pass of a frame draws into target(), on
+  // commandBuffer(); present copies target() to the swapchain and submits. A draw system takes FrameRes<render2d::Device>.
+  class Device final : public app::GpuDevice {
+   private:
+    app::HostWindow& window_;
+    SDL_Window* sdlWindow_;
+    SDL_GPUDevice* gpu_;
+    SDL_GPUCommandBuffer* commandBuffer_ = nullptr;
+    SDL_GPUTexture* swapchain_ = nullptr;
+    SDL_GPUTexture* target_ = nullptr;
+    app::Extent targetSize_{0, 0};
+    app::Extent swapchainSize_{0, 0};
+
+   public:
+    // Throws std::runtime_error with SDL's message when SDL cannot create the device or claim the window.
+    explicit Device(app::HostWindow& window);
+    ~Device() override;
+    Device(const Device&) = delete;
+    Device& operator=(const Device&) = delete;
+
+    SDL_GPUDevice* gpu() const noexcept;
+    SDL_GPUCommandBuffer* commandBuffer() const noexcept;
+    SDL_GPUTexture* target() const noexcept;
+    SDL_GPUTextureFormat targetFormat() const noexcept;
+    app::Extent targetSize() const noexcept;
+    app::Extent logicalSize() const noexcept;
+
+    // False when no swapchain texture is acquired (minimized, swapchain recreated): the command buffer is cancelled.
+    // Otherwise re-creates the target if the window's pixel size changed and clears it to black.
+    bool beginFrame() override;
+    void present() override;
+
+   private:
+    void recreateTarget(app::Extent pixels);
+    void clearTarget();
+  };
+}

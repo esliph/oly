@@ -1,0 +1,9 @@
+# Vulkan does not run under Wine: the GPU tests are for the native build only.
+if(NOT CMAKE_CROSSCOMPILING)
+  # Leak detection is off for the GPU tests: lavapipe leaks from JIT-compiled code, which sits in no module a LeakSanitizer
+  # suppression can name (measured 2026-12-15 on Mesa from Debian trixie). AddressSanitizer stays on.
+  set(oly_gpu_test_environment "SDL_VIDEO_DRIVER=offscreen;ASAN_OPTIONS=detect_leaks=0")
+
+  oly_add_test(MODULE render2d NAME device SOURCES device.cpp support/target_capture.cpp SUPPORT engine/runtime/ecs/tests/support)
+  set_tests_properties(render2d.device PROPERTIES ENVIRONMENT "${oly_gpu_test_environment}")
+endif()

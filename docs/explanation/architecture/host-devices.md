@@ -11,7 +11,7 @@ A **host device** is a hardware resource the operating system hands to the progr
 | Role | Declared | Provided by | Code today |
 |---|---|---|---|
 | `HostWindow` | `oly/app/host_devices.hpp` | the host: `native_host::Window`, as `"sdl"` | yes |
-| `GpuDevice` | `oly/app/host_devices.hpp` | a plugin the game chooses: `sdl_renderer`, as `"sdl_renderer"` | yes |
+| `GpuDevice` | `oly/app/host_devices.hpp` | a plugin the game chooses: `sdl_renderer`, as `"sdl_renderer"`, or `render2d`, as `"render2d"` | yes |
 | `AudioDevice` | none | reserved | no |
 | `InputDevice` | none | reserved | no |
 

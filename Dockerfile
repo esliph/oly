@@ -9,7 +9,7 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends cmake git python3 linux-perf clang-format-22 ccache \
     pkg-config libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev \
     libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libegl-dev libgl-dev libdrm-dev \
-    libgbm-dev \
+    libgbm-dev libvulkan1 mesa-vulkan-drivers glslang-tools \
   && rm -rf /var/lib/apt/lists/* \
   && ln -s /usr/bin/clang-format-22 /usr/local/bin/clang-format
 
