@@ -6,3 +6,4 @@ oly_add_contract_death(MODULE shapes2d SOURCE contract_death.cpp
   raycast_direction_not_unit raycast_max_distance_negative raycast_max_distance_not_finite)
 oly_add_test(MODULE shapes2d NAME overlap SOURCES overlap.cpp)
 oly_add_test(MODULE shapes2d NAME raycast SOURCES raycast.cpp)
+oly_add_test(MODULE shapes2d NAME penetration SOURCES penetration.cpp)

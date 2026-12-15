@@ -189,6 +189,7 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | bounds: the smallest `Aabb` that holds a world shape | `bounds` | — | — |
 | ray: an origin and a unit direction | `Ray` | the same name in the schema | the same name |
 | raycast: the first point where a ray meets a shape's boundary within a maximum distance | `raycast`, `RayHit` | `RayHit` in the schema | `RayHit` |
+| penetration: how deep two world shapes overlap and the direction that separates them in the shortest way | `penetration`, `Penetration` | `Penetration` in the schema | `Penetration` |
 
 ## Assets
 

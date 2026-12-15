@@ -55,6 +55,14 @@ struct RayHit { distance: f32, normalX: f32, normalY: f32 }
 
 `Ray` is an origin and a unit direction. `RayHit` is how far along the ray the hit is and the outward unit normal of the shape there.
 
+How deep two world shapes overlap is a value too.
+
+```
+struct Penetration { depth: f32, normalX: f32, normalY: f32 }
+```
+
+`Penetration` is the depth and the unit normal that separate two world shapes in the shortest way.
+
 - An `Obb` keeps the cosine and the sine of its world angle, not the angle.
 - A capsule's segment lies on the local X axis, from `-halfLength` to `+halfLength`. `WorldCapsule` keeps its two ends.
 
@@ -149,6 +157,25 @@ The first point where the ray meets the shape's border within `maxDistance`, or 
 - A tangent ray hits, and a hit at exactly `maxDistance` counts.
 - Every test is exact, with no iteration: a quadratic for a circle, slabs for a box (an `Obb` in its local space) and, for a capsule, the nearer of its two end circles and the sides of its box.
 
+### Penetration
+
+```cpp
+std::optional<Penetration> penetration(const WorldCircle& first, const WorldCircle& second);
+std::optional<Penetration> penetration(const WorldCircle& circle, const Obb& box);
+std::optional<Penetration> penetration(const WorldCircle& circle, const WorldCapsule& capsule);
+std::optional<Penetration> penetration(const Obb& first, const Obb& second);
+std::optional<Penetration> penetration(const Obb& box, const WorldCapsule& capsule);
+std::optional<Penetration> penetration(const WorldCapsule& first, const WorldCapsule& second);
+```
+
+How deep two shapes overlap and the way out. The normal has length 1 and points from the first argument to the second: moving the second by `normal × depth` is the shortest translation that leaves the two touching.
+
+- It has a value exactly when `overlaps` is true for the pair, up to rounding at zero depth. `depth` is `>= 0`, and shapes that only touch give depth 0.
+- A shape fully inside the other, and capsule segments that cross, give the shortest way out, not a failure.
+- When several directions are equally short, the function picks a fixed one. Each shape is a core (a point, a segment or a box) grown by a radius. When the cores are apart, the normal is the direction of the closest points. When they touch or cross, the normal is the axis of least overlap: the axes of the first shape come before the ones of the second, a box gives its local x and then its local y, a segment gives only its perpendicular, and the first axis wins a tie. The normal takes the positive side of the axis when the centres are on it. With no axis at all (two circles with the same centre, for example) the normal is `(1, 0)`.
+- There is no `Aabb` overload: a box collider is always an `Obb`. The six pairs above are the ones `physics2d` uses.
+- The header is `oly/shapes2d/penetration.hpp`.
+
 ## In TypeScript
 
-The game imports `shapes2d.generated.js` and gets the types and the components. `Ray` and `RayHit` are generated types too. The geometry functions, `raycast` included, are C++ only.
+The game imports `shapes2d.generated.js` and gets the types and the components. `Ray`, `RayHit` and `Penetration` are generated types too. The geometry functions, `raycast` included, are C++ only.

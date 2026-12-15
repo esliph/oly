@@ -51,6 +51,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - Every target built with `oly_warnings` (engine, plugins, games) compiles with `-ffp-contract=off`: a build with FMA instructions no longer fuses `a * b + c`, so its floating-point results can change by the last bit ([Publishing](docs/explanation/architecture/publishing.md)).
 
 ### Added
+- `shapes2d::Penetration` and `penetration`: the depth and the unit normal that separate two world shapes in the shortest way, for each pair of circle, `Obb` and capsule that `physics2d` uses ([shapes2d](docs/reference/plugins/shapes2d.md#penetration)).
 - `shapes2d::Ray`, `RayHit` and `raycast`: the first point where a ray meets a world circle, `Aabb`, `Obb` or capsule within a maximum distance, with the outward normal ([shapes2d](docs/reference/plugins/shapes2d.md#raycast)).
 - `physics2d::ColliderIndex` (`raycast`, `overlapping`, `containing`) and `RaycastHit`: a C++ resource that answers raycast, overlap and point questions over the colliders of the last `Collision`, filtered by layer ([physics2d](docs/reference/plugins/physics2d.md#colliderindex)).
 - `physics2d` finds the colliders that touch: the component [`Collider`](docs/reference/plugins/physics2d.md#collider), the resource [`ColliderSettings`](docs/reference/plugins/physics2d.md#collidersettings), the C++ resource [`Contacts`](docs/reference/plugins/physics2d.md#contacts) and the events [`ContactBegan` and `ContactEnded`](docs/reference/plugins/physics2d.md#contactbegan-and-contactended).

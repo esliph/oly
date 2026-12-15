@@ -13,3 +13,4 @@ struct WorldCapsule { startX: f32, startY: f32, endX: f32, endY: f32, radius: f3
 
 struct Ray { originX: f32, originY: f32, directionX: f32, directionY: f32 }
 struct RayHit { distance: f32, normalX: f32, normalY: f32 }
+struct Penetration { depth: f32, normalX: f32, normalY: f32 }
