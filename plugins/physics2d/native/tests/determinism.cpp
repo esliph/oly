@@ -23,6 +23,9 @@ namespace {
 
   constexpr uint32_t ColliderCount = 5000;
   constexpr uint32_t StepCount = 30;
+  // The scene spans 400 units from its offset, so its centre is (-5000, 3000).
+  constexpr float FarOffsetX = -5200.0f;
+  constexpr float FarOffsetY = 2800.0f;
   constexpr uint64_t FnvOffset = 14695981039346656037ull;
   constexpr uint64_t FnvPrime = 1099511628211ull;
 
@@ -46,7 +49,7 @@ namespace {
     std::vector<size_t> differences;
   };
 
-  std::vector<Spec> makeScene(bool moving) {
+  std::vector<Spec> makeScene(bool moving, float offsetX = 0.0f, float offsetY = 0.0f) {
     std::mt19937 generator(7);
     std::vector<Spec> scene;
 
@@ -54,8 +57,8 @@ namespace {
       Spec spec;
 
       spec.kind = index % 3;
-      spec.x = static_cast<float>(generator() % 40001) / 100.0f;
-      spec.y = static_cast<float>(generator() % 40001) / 100.0f;
+      spec.x = offsetX + static_cast<float>(generator() % 40001) / 100.0f;
+      spec.y = offsetY + static_cast<float>(generator() % 40001) / 100.0f;
       spec.sizeA = 1.0f + static_cast<float>(generator() % 301) / 100.0f;
       spec.sizeB = 1.0f + static_cast<float>(generator() % 301) / 100.0f;
       spec.angle = static_cast<float>(generator() % 314) / 100.0f;
@@ -326,22 +329,22 @@ namespace {
     return (uint64_t(entity.index) << 32) | entity.generation;
   }
 
-  std::vector<ProbeSpec> makeProbes() {
+  std::vector<ProbeSpec> makeProbes(uint32_t count = ProbeCount, float offsetX = 0.0f, float offsetY = 0.0f) {
     std::mt19937 generator(11);
     std::vector<ProbeSpec> probes;
 
-    for (uint32_t index = 0; index < ProbeCount; ++index) {
-      const float originX = static_cast<float>(generator() % 40001) / 100.0f;
-      const float originY = static_cast<float>(generator() % 40001) / 100.0f;
+    for (uint32_t index = 0; index < count; ++index) {
+      const float originX = offsetX + static_cast<float>(generator() % 40001) / 100.0f;
+      const float originY = offsetY + static_cast<float>(generator() % 40001) / 100.0f;
       const float angle = static_cast<float>(generator() % 62832) / 10000.0f;
       const float maxDistance = static_cast<float>(generator() % 20001) / 100.0f;
-      const float centerX = static_cast<float>(generator() % 40001) / 100.0f;
-      const float centerY = static_cast<float>(generator() % 40001) / 100.0f;
+      const float centerX = offsetX + static_cast<float>(generator() % 40001) / 100.0f;
+      const float centerY = offsetY + static_cast<float>(generator() % 40001) / 100.0f;
       const float sizeA = 1.0f + static_cast<float>(generator() % 901) / 100.0f;
       const float sizeB = 1.0f + static_cast<float>(generator() % 901) / 100.0f;
       const float shapeAngle = static_cast<float>(generator() % 62832) / 10000.0f;
-      const float pointX = static_cast<float>(generator() % 40001) / 100.0f;
-      const float pointY = static_cast<float>(generator() % 40001) / 100.0f;
+      const float pointX = offsetX + static_cast<float>(generator() % 40001) / 100.0f;
+      const float pointY = offsetY + static_cast<float>(generator() % 40001) / 100.0f;
       const float cosine = std::cos(shapeAngle);
       const float sine = std::sin(shapeAngle);
       OverlapShape shape;
@@ -404,6 +407,79 @@ namespace {
     }
 
     return found;
+  }
+
+  struct ExpectedAnswer {
+    std::optional<oly::physics2d::RaycastHit> hit;
+    std::vector<oly::ecs::Entity> overlapping;
+    std::vector<oly::ecs::Entity> containing;
+  };
+
+  std::vector<ExpectedAnswer> bruteForceAnswers(const std::vector<PosedCollider>& posed, const std::vector<ProbeSpec>& probes) {
+    std::vector<ExpectedAnswer> expected;
+
+    for (const ProbeSpec& probe : probes) {
+      expected.push_back({bruteRaycast(posed, probe), sortedByKey(bruteOverlapping(posed, probe.shape)), sortedByKey(bruteContaining(posed, probe.pointX, probe.pointY))});
+    }
+
+    return expected;
+  }
+
+  void stepScene(CollisionFixture& fixture, const std::vector<Spec>& scene, float cellSize) {
+    fixture.world.resource<oly::physics2d::ColliderSettings>().cellSize = cellSize;
+
+    for (uint32_t index = 0; index < scene.size(); ++index) {
+      spawnSpec(fixture.world, scene[index], index);
+    }
+
+    fixture.step();
+    CHECK_INVARIANTS(fixture.world);
+  }
+
+  bool samePoses(const std::vector<PosedCollider>& first, const std::vector<PosedCollider>& second) {
+    return std::equal(first.begin(), first.end(), second.begin(), second.end(), [](const PosedCollider& firstCollider, const PosedCollider& secondCollider) {
+      const oly::shapes2d::Aabb firstBounds = boundsOf(firstCollider.shape);
+      const oly::shapes2d::Aabb secondBounds = boundsOf(secondCollider.shape);
+
+      return firstCollider.entity == secondCollider.entity && firstBounds.minX == secondBounds.minX && firstBounds.minY == secondBounds.minY && firstBounds.maxX == secondBounds.maxX && firstBounds.maxY == secondBounds.maxY;
+    });
+  }
+
+  void checkAnswers(const oly::physics2d::ColliderIndex& index, const std::vector<ProbeSpec>& probes, const std::vector<ExpectedAnswer>& expected) {
+    uint32_t hitCount = 0;
+    uint32_t overlappingCount = 0;
+    uint32_t containingCount = 0;
+
+    for (uint32_t probeIndex = 0; probeIndex < probes.size(); ++probeIndex) {
+      CAPTURE(probeIndex);
+      const ProbeSpec& probe = probes[probeIndex];
+      const ExpectedAnswer& answer = expected[probeIndex];
+      const std::optional<oly::physics2d::RaycastHit> hit = index.raycast(probe.ray, probe.maxDistance, UINT32_MAX);
+
+      REQUIRE(hit.has_value() == answer.hit.has_value());
+
+      if (hit) {
+        CHECK(hit->entity == answer.hit->entity);
+        CHECK(hit->distance == answer.hit->distance);
+        CHECK(hit->normalX == answer.hit->normalX);
+        CHECK(hit->normalY == answer.hit->normalY);
+        ++hitCount;
+      }
+
+      std::vector<oly::ecs::Entity> overlapping;
+      std::vector<oly::ecs::Entity> containing;
+
+      overlappingShape(index, probe.shape, overlapping);
+      index.containing(probe.pointX, probe.pointY, UINT32_MAX, containing);
+      CHECK(sortedByKey(overlapping) == answer.overlapping);
+      CHECK(sortedByKey(containing) == answer.containing);
+      overlappingCount += overlapping.empty() ? 0 : 1;
+      containingCount += containing.empty() ? 0 : 1;
+    }
+
+    CHECK(hitCount > 0);
+    CHECK(overlappingCount > 0);
+    CHECK(containingCount > 0);
   }
 
   uint64_t foldEntities(const std::vector<oly::ecs::Entity>& entities) {
@@ -485,6 +561,16 @@ namespace {
     return fixture.world.resource<ProbeHash>().value;
   }
 
+  void checkBuffersFilled(const ProbeBuffers& buffers) {
+    const auto isFilled = [](const std::vector<oly::ecs::Entity>& entities) {
+      return !entities.empty();
+    };
+
+    CHECK(std::any_of(buffers.distances.begin(), buffers.distances.end(), [](float distance) { return distance > 0.0f; }));
+    CHECK(std::any_of(buffers.overlapping.begin(), buffers.overlapping.end(), isFilled));
+    CHECK(std::any_of(buffers.containing.begin(), buffers.containing.end(), isFilled));
+  }
+
   std::vector<size_t> warmQueryAllocations(uint32_t threadCount) {
     CollisionFixture fixture(threadCount, [](oly::app::Engine& engine) {
       ProbeBuffers buffers;
@@ -517,6 +603,7 @@ namespace {
     spawnProbes(fixture.world);
     fixture.step(20);
     CHECK_INVARIANTS(fixture.world);
+    checkBuffersFilled(fixture.world.resource<ProbeBuffers>());
 
     const std::vector<size_t>& values = fixture.world.resource<AllocationDifferences>().values;
 
@@ -579,56 +666,31 @@ TEST_CASE("a warm step allocates nothing") {
 TEST_CASE("queries equal a brute-force scan at every cell size") {
   const std::vector<Spec> scene = makeScene(false);
   const std::vector<ProbeSpec> probes = makeProbes();
+  std::vector<PosedCollider> posed;
+  std::vector<ExpectedAnswer> expected;
 
   for (const float cellSize : {0.5f, 4.0f, 32.0f, 1000.0f}) {
     CAPTURE(cellSize);
     CollisionFixture fixture;
 
-    fixture.world.resource<oly::physics2d::ColliderSettings>().cellSize = cellSize;
+    stepScene(fixture, scene, cellSize);
 
-    for (uint32_t index = 0; index < scene.size(); ++index) {
-      spawnSpec(fixture.world, scene[index], index);
+    if (expected.empty()) {
+      posed = poseAll(fixture.world);
+      expected = bruteForceAnswers(posed, probes);
     }
 
-    fixture.step();
-
-    const std::vector<PosedCollider> posed = poseAll(fixture.world);
-    uint32_t hitCount = 0;
-    uint32_t overlappingCount = 0;
-    uint32_t containingCount = 0;
-
-    for (uint32_t probeIndex = 0; probeIndex < probes.size(); ++probeIndex) {
-      CAPTURE(probeIndex);
-      const ProbeSpec& probe = probes[probeIndex];
-
-      const std::optional<oly::physics2d::RaycastHit> expectedHit = bruteRaycast(posed, probe);
-      const std::optional<oly::physics2d::RaycastHit> hit = fixture.index().raycast(probe.ray, probe.maxDistance, UINT32_MAX);
-
-      REQUIRE(hit.has_value() == expectedHit.has_value());
-
-      if (hit) {
-        CHECK(hit->entity == expectedHit->entity);
-        CHECK(hit->distance == expectedHit->distance);
-        CHECK(hit->normalX == expectedHit->normalX);
-        CHECK(hit->normalY == expectedHit->normalY);
-        ++hitCount;
-      }
-
-      std::vector<oly::ecs::Entity> overlapping;
-      std::vector<oly::ecs::Entity> containing;
-
-      overlappingShape(fixture.index(), probe.shape, overlapping);
-      fixture.index().containing(probe.pointX, probe.pointY, UINT32_MAX, containing);
-      CHECK(sortedByKey(overlapping) == sortedByKey(bruteOverlapping(posed, probe.shape)));
-      CHECK(sortedByKey(containing) == sortedByKey(bruteContaining(posed, probe.pointX, probe.pointY)));
-      overlappingCount += overlapping.empty() ? 0 : 1;
-      containingCount += containing.empty() ? 0 : 1;
-    }
-
-    CHECK(hitCount > 0);
-    CHECK(overlappingCount > 0);
-    CHECK(containingCount > 0);
+    REQUIRE(samePoses(poseAll(fixture.world), posed));
+    checkAnswers(fixture.index(), probes, expected);
   }
+}
+
+TEST_CASE("queries equal a brute-force scan in negative cells far from the origin") {
+  const std::vector<ProbeSpec> probes = makeProbes(500, FarOffsetX, FarOffsetY);
+  CollisionFixture fixture;
+
+  stepScene(fixture, makeScene(false, FarOffsetX, FarOffsetY), 4.0f);
+  checkAnswers(fixture.index(), probes, bruteForceAnswers(poseAll(fixture.world), probes));
 }
 
 TEST_CASE("queries do not depend on the thread count") {
