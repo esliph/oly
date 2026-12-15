@@ -464,3 +464,41 @@ TEST_CASE("a tie between identical boxes goes to the lower key even when it is v
   REQUIRE(hit);
   CHECK(hit->entity == second);
 }
+
+TEST_CASE("a hit at exactly maxDistance in the next cell is not lost to rounding") {
+  for (const float cellSize : {1.0f, 4.0f}) {
+    CAPTURE(cellSize);
+    CollisionFixture fixture;
+
+    fixture.world.resource<ColliderSettings>().cellSize = cellSize;
+
+    const Entity box = fixture.spawnBox(1.5f, 0.5f, 0.5f, 0.5f);
+
+    fixture.spawnCircle(-10.0f, 0.5f, 1.0f);
+    fixture.step();
+
+    const std::optional<RaycastHit> hit = castRay(fixture, 0.1f, 0.5f, 1.0f, 0.0f, 0.9f);
+
+    REQUIRE(hit);
+    CHECK(hit->entity == box);
+    CHECK(hit->distance == 0.9f);
+  }
+}
+
+TEST_CASE("a tie that rounds below the exit of a cell is still resolved in the next cell") {
+  CollisionFixture fixture;
+
+  fixture.world.resource<ColliderSettings>().cellSize = 1.0f;
+
+  const Entity box = fixture.spawnBox(1.5f, 0.5f, 0.5f, 0.5f);
+  const Entity circle = fixture.spawnCircle(1.0f, 0.75f, 0.25f);
+
+  fixture.step();
+
+  const std::optional<RaycastHit> hit = castRay(fixture, 0.1f, 0.5f, 1.0f, 0.0f);
+
+  REQUIRE(sortedByKey({box, circle}).front() == box);
+  REQUIRE(hit);
+  CHECK(hit->entity == box);
+  CHECK(hit->distance == 0.9f);
+}
