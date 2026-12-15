@@ -26,6 +26,15 @@ namespace {
     return found;
   }
 
+  template <class Shape>
+  std::vector<Entity> overlappingShape(CollisionFixture& fixture, const Shape& shape, uint32_t mask = UINT32_MAX) {
+    std::vector<Entity> found;
+
+    fixture.index().overlapping(shape, mask, found);
+
+    return sortedByKey(found);
+  }
+
   void sightInUpdate(oly::app::Res<const ColliderIndex> index, oly::app::Res<Sightings> sightings) {
     sightings->updateAtFar.clear();
     sightings->updateAtNear.clear();
@@ -139,4 +148,76 @@ TEST_CASE("an entity destroyed after Collision is still in the answer") {
 
   CHECK(containingPoint(fixture, 0.0f, 0.0f) == std::vector<Entity>{circle});
   CHECK_FALSE(fixture.world.isAlive(circle));
+}
+
+TEST_CASE("overlapping finds the colliders that overlap each query shape") {
+  CollisionFixture fixture;
+
+  fixture.world.resource<ColliderSettings>().cellSize = 4.0f;
+
+  const Entity left = fixture.spawnCircle(0.0f, 0.0f, 1.0f);
+  const Entity middle = fixture.spawnCircle(10.0f, 0.0f, 1.0f);
+  const Entity right = fixture.spawnCircle(20.0f, 0.0f, 1.0f);
+
+  fixture.step();
+
+  CHECK(overlappingShape(fixture, oly::shapes2d::WorldCircle{10.0f, 0.0f, 0.5f}) == sortedByKey({middle}));
+  CHECK(overlappingShape(fixture, oly::shapes2d::Aabb{9.0f, -1.0f, 21.0f, 1.0f}) == sortedByKey({middle, right}));
+  CHECK(overlappingShape(fixture, oly::shapes2d::Obb{5.0f, 0.0f, 6.0f, 0.5f, 1.0f, 0.0f}) == sortedByKey({left, middle}));
+  CHECK(overlappingShape(fixture, oly::shapes2d::WorldCapsule{0.0f, 0.0f, 20.0f, 0.0f, 0.1f}) == sortedByKey({left, middle, right}));
+}
+
+TEST_CASE("a collider that spans many cells comes out once") {
+  CollisionFixture fixture;
+
+  fixture.world.resource<ColliderSettings>().cellSize = 4.0f;
+
+  fixture.spawnBox(0.0f, 0.0f, 10.0f, 10.0f);
+  fixture.step();
+
+  CHECK(overlappingShape(fixture, oly::shapes2d::Aabb{-20.0f, -20.0f, 20.0f, 20.0f}).size() == 1);
+}
+
+TEST_CASE("an overlap that covers more cells than the grid has entries scans the colliders") {
+  CollisionFixture fixture;
+
+  fixture.world.resource<ColliderSettings>().cellSize = 4.0f;
+
+  const Entity left = fixture.spawnCircle(0.0f, 0.0f, 1.0f);
+  const Entity middle = fixture.spawnCircle(10.0f, 0.0f, 1.0f);
+  const Entity right = fixture.spawnCircle(20.0f, 0.0f, 1.0f);
+
+  fixture.step();
+
+  CHECK(overlappingShape(fixture, oly::shapes2d::Aabb{-4000.0f, -4000.0f, 4000.0f, 4000.0f}) == sortedByKey({left, middle, right}));
+}
+
+TEST_CASE("overlapping filters by layer and sees a large collider") {
+  CollisionFixture fixture;
+
+  fixture.world.resource<ColliderSettings>().cellSize = 1.0f;
+
+  const Entity box = fixture.spawnBox(0.0f, 0.0f, 100.0f, 100.0f, 0.0f, oly::physics2d::Collider{1, UINT32_MAX});
+  const Entity circle = fixture.spawnCircle(50.0f, 50.0f, 1.0f, oly::physics2d::Collider{2, UINT32_MAX});
+
+  fixture.step();
+
+  const oly::shapes2d::WorldCircle query{50.0f, 50.0f, 1.0f};
+
+  CHECK(overlappingShape(fixture, query) == sortedByKey({box, circle}));
+  CHECK(overlappingShape(fixture, query, 1) == std::vector<Entity>{box});
+  CHECK(overlappingShape(fixture, query, 2) == std::vector<Entity>{circle});
+}
+
+TEST_CASE("an overlap far outside the scene does not walk the grid") {
+  CollisionFixture fixture;
+
+  fixture.world.resource<ColliderSettings>().cellSize = 4.0f;
+
+  fixture.spawnCircle(0.0f, 0.0f, 1.0f);
+  fixture.spawnCircle(10.0f, 0.0f, 1.0f);
+  fixture.spawnCircle(20.0f, 0.0f, 1.0f);
+  fixture.step();
+
+  CHECK(overlappingShape(fixture, oly::shapes2d::Aabb{1e12f, 1e12f, 1e12f + 1.0f, 1e12f + 1.0f}).empty());
 }
