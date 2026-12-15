@@ -1,5 +1,6 @@
 #include <benchmark/benchmark.h>
 
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <numbers>
@@ -44,6 +45,10 @@ namespace {
     float directionY;
   };
 
+  struct ProbeTiming {
+    double seconds = 0.0;
+  };
+
   struct ProbeBuffers {
     std::vector<std::vector<oly::ecs::Entity>> overlapping;
     std::vector<float> distances;
@@ -57,12 +62,13 @@ namespace {
     return config;
   }
 
-  void runProbes(oly::app::Query<const Probe> probes, oly::app::Res<const oly::physics2d::ColliderIndex> index, oly::app::Res<const ProbeMode> mode, oly::app::Res<ProbeBuffers> buffers) {
+  void runProbes(oly::app::Query<const Probe> probes, oly::app::Res<const oly::physics2d::ColliderIndex> index, oly::app::Res<const ProbeMode> mode, oly::app::Res<ProbeBuffers> buffers, oly::app::Res<ProbeTiming> timing) {
     if (mode->kind == ProbeKind::Off) {
       return;
     }
 
     const bool raycasting = mode->kind == ProbeKind::Raycast;
+    const auto start = std::chrono::steady_clock::now();
 
     probes.eachParallel([&](oly::app::BlockContext<oly::app::NoOutput>&, const Probe& probe) {
       if (raycasting) {
@@ -74,6 +80,7 @@ namespace {
         index->overlapping(oly::shapes2d::WorldCircle{probe.originX, probe.originY, Radius}, UINT32_MAX, buffers->overlapping[probe.index]);
       }
     });
+    timing->seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
   }
 
   // One frame is one fixed step.
@@ -94,6 +101,7 @@ namespace {
       }
 
       world.insertResource(ProbeMode{});
+      world.insertResource(ProbeTiming{});
       world.insertResource(std::move(buffers));
       engine.declareEvent<oly::physics2d::ContactBegan>();
       engine.declareEvent<oly::physics2d::ContactEnded>();
@@ -175,6 +183,73 @@ namespace {
   void setPerQueryCounter(benchmark::State& state) {
     state.counters["per_query"] = benchmark::Counter(static_cast<double>(DirectQueryCount), benchmark::Counter::kIsIterationInvariantRate | benchmark::Counter::kInvert);
   }
+
+  void querySystemWith(benchmark::State& state, ProbeKind kind) {
+    Scene scene(static_cast<uint32_t>(state.range(0)));
+
+    populate(scene, kind);
+
+    for (auto _ : state) {
+      scene.step();
+      state.SetIterationTime(scene.world.resource<ProbeTiming>().seconds);
+    }
+
+    state.counters["per_query"] = benchmark::Counter(static_cast<double>(ProbeCount), benchmark::Counter::kIsIterationInvariantRate | benchmark::Counter::kInvert);
+  }
+
+  void directRaycasts(benchmark::State& state, float maxDistance, uint32_t mask) {
+    Scene scene(1);
+
+    populate(scene, ProbeKind::Off);
+
+    const std::vector<Probe> probes = makeProbes(DirectQueryCount, extentOf(ColliderCount));
+    const auto& index = scene.world.resource<oly::physics2d::ColliderIndex>();
+    uint32_t hitCount = 0;
+
+    for (auto _ : state) {
+      hitCount = 0;
+
+      for (const Probe& probe : probes) {
+        std::optional<oly::physics2d::RaycastHit> hit = index.raycast(oly::shapes2d::Ray{probe.originX, probe.originY, probe.directionX, probe.directionY}, maxDistance, mask);
+
+        hitCount += hit ? 1 : 0;
+        benchmark::DoNotOptimize(hit);
+      }
+    }
+
+    setPerQueryCounter(state);
+    state.counters["hits"] = static_cast<double>(hitCount);
+  }
+
+  void bruteRaycasts(benchmark::State& state, float maxDistance) {
+    const auto count = static_cast<uint32_t>(state.range(0));
+    std::vector<oly::shapes2d::WorldCircle> circles;
+
+    for (const oly::essentials2d::Position& position : latticePositions(count)) {
+      circles.push_back(oly::shapes2d::WorldCircle{position.x, position.y, Radius});
+    }
+
+    const std::vector<Probe> probes = makeProbes(DirectQueryCount, extentOf(count));
+
+    for (auto _ : state) {
+      for (const Probe& probe : probes) {
+        const oly::shapes2d::Ray ray{probe.originX, probe.originY, probe.directionX, probe.directionY};
+        std::optional<oly::shapes2d::RayHit> nearest;
+
+        for (const oly::shapes2d::WorldCircle& circle : circles) {
+          const std::optional<oly::shapes2d::RayHit> hit = oly::shapes2d::raycast(ray, maxDistance, circle);
+
+          if (hit && (!nearest || hit->distance < nearest->distance)) {
+            nearest = hit;
+          }
+        }
+
+        benchmark::DoNotOptimize(nearest);
+      }
+    }
+
+    setPerQueryCounter(state);
+  }
 }
 
 static void BM_StepWithoutQueries(benchmark::State& state) {
@@ -189,30 +264,46 @@ static void BM_StepWithOverlaps(benchmark::State& state) {
   stepWith(state, ProbeKind::Overlap);
 }
 
+static void BM_ShortRaycasts(benchmark::State& state) {
+  directRaycasts(state, ShortRayDistance, UINT32_MAX);
+}
+
 static void BM_LongRaycasts(benchmark::State& state) {
+  directRaycasts(state, extentOf(ColliderCount) * std::numbers::sqrt2_v<float>, UINT32_MAX);
+}
+
+static void BM_FullWalkRaycasts(benchmark::State& state) {
+  directRaycasts(state, extentOf(ColliderCount) * std::numbers::sqrt2_v<float>, 0);
+}
+
+static void BM_QuerySystemRaycasts(benchmark::State& state) {
+  querySystemWith(state, ProbeKind::Raycast);
+}
+
+static void BM_QuerySystemOverlaps(benchmark::State& state) {
+  querySystemWith(state, ProbeKind::Overlap);
+}
+
+static void BM_NarrowOverlaps(benchmark::State& state) {
   Scene scene(1);
 
   populate(scene, ProbeKind::Off);
 
-  const float extent = extentOf(ColliderCount);
-  const float diagonal = extent * std::numbers::sqrt2_v<float>;
-  const std::vector<Probe> probes = makeProbes(DirectQueryCount, extent);
+  const std::vector<Probe> probes = makeProbes(DirectQueryCount, extentOf(ColliderCount));
   const auto& index = scene.world.resource<oly::physics2d::ColliderIndex>();
-  uint32_t hitCount = 0;
+  std::vector<oly::ecs::Entity> found;
+
+  found.reserve(64);
 
   for (auto _ : state) {
-    hitCount = 0;
-
     for (const Probe& probe : probes) {
-      std::optional<oly::physics2d::RaycastHit> hit = index.raycast(oly::shapes2d::Ray{probe.originX, probe.originY, probe.directionX, probe.directionY}, diagonal, UINT32_MAX);
-
-      hitCount += hit ? 1 : 0;
-      benchmark::DoNotOptimize(hit);
+      found.clear();
+      index.overlapping(oly::shapes2d::WorldCircle{probe.originX, probe.originY, Radius}, UINT32_MAX, found);
+      benchmark::DoNotOptimize(found.data());
     }
   }
 
   setPerQueryCounter(state);
-  state.counters["hits"] = static_cast<double>(hitCount);
 }
 
 static void BM_WideOverlaps(benchmark::State& state) {
@@ -241,33 +332,11 @@ static void BM_WideOverlaps(benchmark::State& state) {
 }
 
 static void BM_BruteForceRaycasts(benchmark::State& state) {
-  const auto count = static_cast<uint32_t>(state.range(0));
-  std::vector<oly::shapes2d::WorldCircle> circles;
+  bruteRaycasts(state, ShortRayDistance);
+}
 
-  for (const oly::essentials2d::Position& position : latticePositions(count)) {
-    circles.push_back(oly::shapes2d::WorldCircle{position.x, position.y, Radius});
-  }
-
-  const std::vector<Probe> probes = makeProbes(DirectQueryCount, extentOf(count));
-
-  for (auto _ : state) {
-    for (const Probe& probe : probes) {
-      const oly::shapes2d::Ray ray{probe.originX, probe.originY, probe.directionX, probe.directionY};
-      std::optional<oly::shapes2d::RayHit> nearest;
-
-      for (const oly::shapes2d::WorldCircle& circle : circles) {
-        const std::optional<oly::shapes2d::RayHit> hit = oly::shapes2d::raycast(ray, ShortRayDistance, circle);
-
-        if (hit && (!nearest || hit->distance < nearest->distance)) {
-          nearest = hit;
-        }
-      }
-
-      benchmark::DoNotOptimize(nearest);
-    }
-  }
-
-  setPerQueryCounter(state);
+static void BM_BruteForceLongRaycasts(benchmark::State& state) {
+  bruteRaycasts(state, extentOf(static_cast<uint32_t>(state.range(0))) * std::numbers::sqrt2_v<float>);
 }
 
 static void BM_BruteForceOverlaps(benchmark::State& state) {
@@ -305,9 +374,15 @@ static void BM_BruteForceOverlaps(benchmark::State& state) {
 BENCHMARK(BM_StepWithoutQueries)->Arg(1)->Arg(0)->Unit(benchmark::kMillisecond);
 BENCHMARK(BM_StepWithRaycasts)->Arg(1)->Arg(0)->Unit(benchmark::kMillisecond);
 BENCHMARK(BM_StepWithOverlaps)->Arg(1)->Arg(0)->Unit(benchmark::kMillisecond);
+BENCHMARK(BM_QuerySystemRaycasts)->Arg(1)->Arg(0)->UseManualTime()->Unit(benchmark::kMillisecond);
+BENCHMARK(BM_QuerySystemOverlaps)->Arg(1)->Arg(0)->UseManualTime()->Unit(benchmark::kMillisecond);
+BENCHMARK(BM_ShortRaycasts)->Unit(benchmark::kMillisecond);
+BENCHMARK(BM_NarrowOverlaps)->Unit(benchmark::kMillisecond);
 BENCHMARK(BM_LongRaycasts)->Unit(benchmark::kMillisecond);
+BENCHMARK(BM_FullWalkRaycasts)->Unit(benchmark::kMillisecond);
 BENCHMARK(BM_WideOverlaps)->Unit(benchmark::kMillisecond);
 BENCHMARK(BM_BruteForceRaycasts)->Arg(10000)->Unit(benchmark::kMillisecond);
+BENCHMARK(BM_BruteForceLongRaycasts)->Arg(10000)->Unit(benchmark::kMillisecond);
 BENCHMARK(BM_BruteForceOverlaps)->Arg(10000)->Unit(benchmark::kMillisecond);
 
 BENCHMARK_MAIN();
