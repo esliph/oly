@@ -39,7 +39,6 @@ namespace {
     index->containing(2.5f, 0.0f, UINT32_MAX, sightings->afterAtFar);
     index->containing(1.5f, 0.0f, UINT32_MAX, sightings->afterAtNear);
   }
-
 }
 
 TEST_CASE("the index is empty before the first Collision") {
