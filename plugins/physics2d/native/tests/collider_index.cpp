@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <cmath>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -404,4 +405,62 @@ TEST_CASE("a tie at the exit of a cell is resolved in the next cell") {
   REQUIRE(sortedByKey({box, circle}).front() == box);
   CHECK(hit->entity == box);
   CHECK(hit->distance == doctest::Approx(3.5f));
+}
+
+TEST_CASE("a diagonal ray that grazes a collider at a grid corner hits it") {
+  struct Graze {
+    float boxCenterX;
+    float originX;
+    float originY;
+    float directionX;
+    float directionY;
+  };
+
+  const float diagonal = 1.0f / std::sqrt(2.0f);
+  const Graze grazes[] = {
+    {5.0f, 6.0f, 2.0f, -diagonal, diagonal},
+    {5.0f, 2.0f, 6.0f, diagonal, -diagonal},
+    {3.0f, 2.0f, 2.0f, diagonal, diagonal},
+    {3.0f, 6.0f, 6.0f, -diagonal, -diagonal},
+  };
+
+  for (const Graze& graze : grazes) {
+    CAPTURE(graze.originX);
+    CAPTURE(graze.originY);
+    CollisionFixture fixture;
+
+    fixture.world.resource<ColliderSettings>().cellSize = 4.0f;
+
+    const Entity box = fixture.spawnBox(graze.boxCenterX, 5.0f, 1.0f, 1.0f);
+
+    fixture.spawnCircle(-10.0f, -10.0f, 1.0f);
+    fixture.step();
+
+    const std::optional<RaycastHit> hit = castRay(fixture, graze.originX, graze.originY, graze.directionX, graze.directionY);
+
+    REQUIRE(hit);
+    CHECK(hit->entity == box);
+    CHECK(hit->distance == doctest::Approx(2.0f * std::sqrt(2.0f)));
+  }
+}
+
+TEST_CASE("a tie between identical boxes goes to the lower key even when it is visited second") {
+  CollisionFixture fixture;
+
+  fixture.world.resource<ColliderSettings>().cellSize = 4.0f;
+
+  const Entity recycled = fixture.spawnCircle(100.0f, 100.0f, 1.0f);
+  const Entity first = fixture.spawnBox(-47.165253f, 0.0f, 4.195249f, 4.195249f);
+
+  fixture.world.destroy(recycled);
+
+  const Entity second = fixture.spawnBox(-47.165253f, 0.0f, 4.195249f, 4.195249f);
+
+  fixture.step();
+
+  const std::optional<RaycastHit> hit = castRay(fixture, -79.383194f, 0.0f, 1.0f, 0.0f);
+
+  REQUIRE(sortedByKey({first, second}).front() == second);
+  REQUIRE(hit);
+  CHECK(hit->entity == second);
 }

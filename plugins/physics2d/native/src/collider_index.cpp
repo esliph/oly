@@ -57,50 +57,55 @@ namespace oly::physics2d {
       return RayInterval{start, end};
     }
 
-    // Amanatides-Woo walk over the cells of range the ray crosses within interval, in order. visitCell(cellX, cellY, cellExit)
-    // returns true to stop. Equal tMax steps x only, so the next step visits the cell between the diagonal neighbours.
+    double distanceToCellBoundary(int32_t cell, double cellSize, double origin, double direction) {
+      if (direction == 0.0) {
+        return std::numeric_limits<double>::infinity();
+      }
+
+      return ((static_cast<double>(cell) + (direction > 0.0 ? 1.0 : 0.0)) * cellSize - origin) / direction;
+    }
+
+    double distanceToExitEdge(float minimum, float maximum, double origin, double direction) {
+      if (direction == 0.0) {
+        return std::numeric_limits<double>::infinity();
+      }
+
+      return ((direction > 0.0 ? maximum : minimum) - origin) / direction;
+    }
+
+    // Amanatides-Woo walk over the cells of the binned bounds the ray crosses from start, in order. visitCell(cellX, cellY,
+    // cellExit) returns true to stop. tMax and the end are computed in the same double arithmetic, never accumulated, so a
+    // bounds edge on a grid line ties exactly and its last cell is still visited.
     template <class VisitCell>
-    void walkCells(const UniformGrid& grid, const CellRange& range, const shapes2d::Ray& ray, const RayInterval& interval, VisitCell&& visitCell) {
-      constexpr double Infinity = std::numeric_limits<double>::infinity();
+    void walkCells(const UniformGrid& grid, const shapes2d::Aabb& bounds, const shapes2d::Ray& ray, float start, float maxDistance, VisitCell&& visitCell) {
+      const CellRange range = *grid.cellsCovering(bounds);
       const double cellSize = grid.cellSize();
       const double originX = ray.originX;
       const double originY = ray.originY;
       const double directionX = ray.directionX;
       const double directionY = ray.directionY;
-      const double startX = originX + directionX * interval.start;
-      const double startY = originY + directionY * interval.start;
-      int32_t cellX = static_cast<int32_t>(std::clamp(std::floor(startX / cellSize), static_cast<double>(range.minX), static_cast<double>(range.maxX)));
-      int32_t cellY = static_cast<int32_t>(std::clamp(std::floor(startY / cellSize), static_cast<double>(range.minY), static_cast<double>(range.maxY)));
+      const double end = std::min({static_cast<double>(maxDistance), distanceToExitEdge(bounds.minX, bounds.maxX, originX, directionX), distanceToExitEdge(bounds.minY, bounds.maxY, originY, directionY)});
       const int32_t stepX = directionX > 0.0 ? 1 : -1;
       const int32_t stepY = directionY > 0.0 ? 1 : -1;
-      double tMaxX = Infinity;
-      double tMaxY = Infinity;
-      double tDeltaX = Infinity;
-      double tDeltaY = Infinity;
-
-      if (directionX != 0.0) {
-        tMaxX = ((cellX + (stepX > 0 ? 1 : 0)) * cellSize - originX) / directionX;
-        tDeltaX = cellSize / std::abs(directionX);
-      }
-
-      if (directionY != 0.0) {
-        tMaxY = ((cellY + (stepY > 0 ? 1 : 0)) * cellSize - originY) / directionY;
-        tDeltaY = cellSize / std::abs(directionY);
-      }
+      // Binning floors, so a collider touching a grid corner is binned above and to the right of it: on equal tMax the
+      // positive axis steps first, which passes through that cell.
+      const bool stepsXOnTie = directionX > 0.0 || directionY < 0.0;
+      int32_t cellX = static_cast<int32_t>(std::clamp(std::floor((originX + directionX * start) / cellSize), static_cast<double>(range.minX), static_cast<double>(range.maxX)));
+      int32_t cellY = static_cast<int32_t>(std::clamp(std::floor((originY + directionY * start) / cellSize), static_cast<double>(range.minY), static_cast<double>(range.maxY)));
 
       while (cellX >= range.minX && cellX <= range.maxX && cellY >= range.minY && cellY <= range.maxY) {
+        const double tMaxX = distanceToCellBoundary(cellX, cellSize, originX, directionX);
+        const double tMaxY = distanceToCellBoundary(cellY, cellSize, originY, directionY);
         const double cellExit = std::min(tMaxX, tMaxY);
 
-        if (visitCell(cellX, cellY, cellExit) || cellExit > interval.end) {
+        if (visitCell(cellX, cellY, cellExit) || cellExit > end) {
           return;
         }
 
-        if (tMaxX <= tMaxY) {
+        if (tMaxX < tMaxY || (tMaxX == tMaxY && stepsXOnTie)) {
           cellX += stepX;
-          tMaxX += tDeltaX;
         } else {
           cellY += stepY;
-          tMaxY += tDeltaY;
         }
       }
     }
@@ -175,7 +180,6 @@ namespace oly::physics2d {
 
   std::optional<RaycastHit> ColliderIndex::raycast(const shapes2d::Ray& ray, float maxDistance, uint32_t mask) const {
     [[maybe_unused]] const float lengthSquared = ray.directionX * ray.directionX + ray.directionY * ray.directionY;
-
     OLY_ASSERT(std::abs(lengthSquared - 1.0f) <= 1.0e-4f, "ColliderIndex::raycast: shapes2d::Ray direction length=%g is not 1", static_cast<double>(std::sqrt(lengthSquared)));
     OLY_ASSERT(std::isfinite(maxDistance) && maxDistance >= 0.0f, "ColliderIndex::raycast: maxDistance=%g must be finite and >= 0", static_cast<double>(maxDistance));
     OLY_ASSERT(std::isfinite(ray.originX) && std::isfinite(ray.originY), "ColliderIndex::raycast: shapes2d::Ray origin x=%g y=%g is not finite", static_cast<double>(ray.originX), static_cast<double>(ray.originY));
@@ -189,12 +193,13 @@ namespace oly::physics2d {
         return;
       }
 
-      // An equal distance still comes back, so the entity key can break the tie.
-      const float limit = nearest ? nearest->hit.distance : maxDistance;
-
-      if (!rayThroughBox(ray, limit, shapes2d::Aabb{colliders.minX[collider], colliders.minY[collider], colliders.maxX[collider], colliders.maxY[collider]})) {
+      // Against maxDistance, not the nearest hit: the box entry rounds differently from the shape's, and could reject an exact tie.
+      if (!rayThroughBox(ray, maxDistance, shapes2d::Aabb{colliders.minX[collider], colliders.minY[collider], colliders.maxX[collider], colliders.maxY[collider]})) {
         return;
       }
+
+      // An equal distance still comes back, so the entity key can break the tie.
+      const float limit = nearest ? nearest->hit.distance : maxDistance;
 
       shapeOf(colliders, collider, [&](const auto& shape) {
         const std::optional<shapes2d::RayHit> hit = shapes2d::raycast(ray, limit, shape);
@@ -213,7 +218,7 @@ namespace oly::physics2d {
     const std::optional<RayInterval> interval = binnedBounds ? rayThroughBox(ray, maxDistance, *binnedBounds) : std::nullopt;
 
     if (interval) {
-      walkCells(state.grid, *state.grid.cellsCovering(*binnedBounds), ray, *interval, [&](int32_t cellX, int32_t cellY, double cellExit) {
+      walkCells(state.grid, *binnedBounds, ray, interval->start, maxDistance, [&](int32_t cellX, int32_t cellY, double cellExit) {
         state.grid.forEachInCell(cellX, cellY, consider);
 
         // Strict: a hit exactly at the exit may tie with one met only in the next cell.
