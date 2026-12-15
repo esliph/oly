@@ -77,6 +77,14 @@ namespace {
     fixture.index().overlapping(oly::shapes2d::WorldCircle{std::nanf(""), 0.0f, 1.0f}, UINT32_MAX, found);
   }
 
+  void indexOverlappingCapsuleEndNotFinite() {
+    CollisionFixture fixture;
+    std::vector<oly::ecs::Entity> found;
+
+    fixture.step();
+    fixture.index().overlapping(oly::shapes2d::WorldCapsule{0.0f, 0.0f, std::nanf(""), 0.0f, 1.0f}, UINT32_MAX, found);
+  }
+
   void indexRaycastDirectionNotUnit() {
     CollisionFixture fixture;
 
@@ -106,6 +114,7 @@ int main(int argumentCount, char** arguments) {
     {"cell_size_not_positive", cellSizeNotPositive, {"detectContacts", "ColliderSettings", "cellSize"}},
     {"index_containing_point_not_finite", indexContainingPointNotFinite, {"ColliderIndex::containing", "not finite"}},
     {"index_overlapping_shape_not_finite", indexOverlappingShapeNotFinite, {"ColliderIndex::overlapping", "not finite"}},
+    {"index_overlapping_capsule_end_not_finite", indexOverlappingCapsuleEndNotFinite, {"ColliderIndex::overlapping", "WorldCapsule", "not finite"}},
     {"index_raycast_direction_not_unit", indexRaycastDirectionNotUnit, {"ColliderIndex::raycast", "direction"}},
     {"index_raycast_origin_not_finite", indexRaycastOriginNotFinite, {"ColliderIndex::raycast", "not finite"}},
   };

@@ -502,3 +502,57 @@ TEST_CASE("a tie that rounds below the exit of a cell is still resolved in the n
   CHECK(hit->entity == box);
   CHECK(hit->distance == 0.9f);
 }
+
+TEST_CASE("a stray collider far away does not make a ray walk every cell up to it") {
+  constexpr uint32_t RayCount = 200;
+
+  CollisionFixture fixture;
+
+  fixture.world.resource<ColliderSettings>().cellSize = 1.0f;
+
+  const Entity upper = fixture.spawnCircle(10.0f, 0.0f, 1.0f);
+
+  fixture.spawnCircle(10.0f, -20.0f, 1.0f);
+
+  const Entity large = fixture.spawnBox(0.0f, -200.0f, 50.0f, 50.0f);
+
+  fixture.spawnCircle(1e8f, 1e8f, 1.0f);
+  fixture.spawnCircle(-1e8f, -1e8f, 1.0f);
+  fixture.step();
+
+  for (uint32_t rayIndex = 0; rayIndex < RayCount; ++rayIndex) {
+    const std::optional<RaycastHit> missing = castRay(fixture, 0.0f, 50.0f, 1.0f, 0.0f, 1e30f);
+    const std::optional<RaycastHit> hitting = castRay(fixture, 10.0f, 1e7f, 0.0f, -1.0f, 1e30f);
+    const std::optional<RaycastHit> hittingLarge = castRay(fixture, 15.0f, 1e7f, 0.0f, -1.0f, 1e30f);
+
+    CHECK_FALSE(missing);
+    REQUIRE(hitting);
+    CHECK(hitting->entity == upper);
+    CHECK(hitting->distance == doctest::Approx(1e7f - 1.0f));
+    REQUIRE(hittingLarge);
+    CHECK(hittingLarge->entity == large);
+    CHECK(hittingLarge->distance == doctest::Approx(1e7f + 150.0f));
+  }
+}
+
+TEST_CASE("a ray almost parallel to an axis finds the collider ahead and misses the rest") {
+  CollisionFixture fixture;
+
+  fixture.world.resource<ColliderSettings>().cellSize = 4.0f;
+
+  const Entity right = fixture.spawnCircle(20.0f, 0.0f, 1.0f);
+  const Entity above = fixture.spawnCircle(0.0f, 20.0f, 1.0f);
+
+  fixture.spawnCircle(20.0f, 20.0f, 1.0f);
+  fixture.step();
+
+  const std::optional<RaycastHit> rightward = castRay(fixture, 0.0f, 0.0f, 1.0f, 1e-38f);
+  const std::optional<RaycastHit> upward = castRay(fixture, 0.0f, 0.0f, 1e-38f, 1.0f);
+
+  REQUIRE(rightward);
+  CHECK(rightward->entity == right);
+  REQUIRE(upward);
+  CHECK(upward->entity == above);
+  CHECK_FALSE(castRay(fixture, 0.0f, -50.0f, 1.0f, 1e-38f));
+  CHECK_FALSE(castRay(fixture, -50.0f, 0.0f, 1e-38f, 1.0f));
+}
