@@ -8,7 +8,7 @@ The plugins in `plugins/`, one page each. A game turns a plugin on in its build;
 |---|---|---|---|
 | [essentials2d](essentials2d.md) | `Position`, `Rotation`, `Scale`, `Parent`, `WorldTransform`, `HasChildren` in 2D; the phase `Propagation` | `DIMENSION 2d` | `native`, `web` |
 | [essentials3d](essentials3d.md) | the same components in 3D; the phase `Propagation` | `DIMENSION 3d` | `native`, `web` |
-| [physics2d](physics2d.md) | `Body`, a velocity that moves `Position` every fixed step; `Collider`, the contacts and the events `ContactBegan` and `ContactEnded`; the phases `Physics` and `Collision` | `PLUGINS physics2d` (brings `essentials2d` and `shapes2d`) | `native`, `web` |
+| [physics2d](physics2d.md) | `Body`, a velocity that moves `Position` every fixed step; `Collider`, the contacts and the events `ContactBegan` and `ContactEnded`; `ColliderIndex`, which answers raycast, overlap and point questions; the phases `Physics` and `Collision` | `PLUGINS physics2d` (brings `essentials2d` and `shapes2d`) | `native`, `web` |
 | [shapes2d](shapes2d.md) | the shapes circle, box and capsule, the components `CircleShape`, `BoxShape` and `CapsuleShape`, and the geometry functions | `PLUGINS shapes2d` (brings `essentials2d`) | `native`, `web` |
 | [camera2d](camera2d.md) | the resource `Camera` and the actions `pan`, `zoomIn`, `zoomOut` that move it | `PLUGINS camera2d` | `native`, `web` |
 | [inspector](inspector.md) | calls that list a `World` and read and write its reflected fields by path | `PLUGINS inspector` | `native` |

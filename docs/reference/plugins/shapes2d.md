@@ -144,7 +144,7 @@ std::optional<RayHit> raycast(const Ray& ray, float maxDistance, const WorldCaps
 The first point where the ray meets the shape's border within `maxDistance`, or no value.
 
 - `ray.direction` must have length 1 (the squared length within `1e-4` of 1, which any vector normalized in `float` meets), and `maxDistance` must be finite and `>= 0`. Otherwise `OLY_ASSERT` triggers.
-- The hit point is `origin + direction × distance`, and `normal` is the outward unit normal of the shape at that point. A corner of a box picks the x axis.
+- The hit point is `origin + direction × distance`, and `normal` is the outward unit normal of the shape at that point. A corner of a box picks the box's x axis.
 - A ray whose origin is inside the shape or on its border does not hit, so a shooter does not hit its own collider. Use `contains` to ask "inside?".
 - A tangent ray hits, and a hit at exactly `maxDistance` counts.
 - Every test is exact, with no iteration: a quadratic for a circle, slabs for a box (an `Obb` in its local space) and, for a capsule, the nearer of its two end circles and the sides of its box.

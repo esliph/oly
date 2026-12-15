@@ -2,7 +2,7 @@
 
 [Reference](../../README.md#reference) · [Plugins](README.md)
 
-Moves entities by their velocity and finds the colliders that touch, in 2D: every fixed step, the `Position` of each entity with a `Body` advances by the `Body`'s velocity times the length of the step, and the plugin lists every pair of colliders that touch and emits an event when a pair starts or stops touching. It does not move colliders apart.
+Moves entities by their velocity and finds the colliders that touch, in 2D: every fixed step, the `Position` of each entity with a `Body` advances by the `Body`'s velocity times the length of the step, and the plugin lists every pair of colliders that touch and emits an event when a pair starts or stops touching. A game asks it for raycasts, overlaps and points over the colliders. It does not move colliders apart.
 
 ## Turn it on
 
@@ -67,6 +67,53 @@ The pairs of colliders that touch, in C++ only (it is not in the schema and Type
 
 `Contacts` is complete from `oly::app::UpdateAfter` on. A system in `oly::app::Update` reads the list of the previous step. A `ContactPair` is `{first, second}` and compares with `==`.
 
+### `ColliderIndex`
+
+The read-only view of the colliders of the last `Collision`, in C++ only (it is not in the schema and TypeScript does not see it). It answers raycast, overlap and point questions. The plugin inserts it empty, and a game reaches it as `oly::app::Res<const oly::physics2d::ColliderIndex>`.
+
+| Method | What it does |
+|---|---|
+| `std::optional<RaycastHit> raycast(const shapes2d::Ray& ray, float maxDistance, uint32_t mask) const` | the nearest collider the ray hits within `maxDistance`, or no value |
+| `void overlapping(const shapes2d::WorldCircle& shape, uint32_t mask, std::vector<ecs::Entity>& out) const` | appends every collider that overlaps the circle |
+| `void overlapping(const shapes2d::Aabb& shape, uint32_t mask, std::vector<ecs::Entity>& out) const` | appends every collider that overlaps the box |
+| `void overlapping(const shapes2d::Obb& shape, uint32_t mask, std::vector<ecs::Entity>& out) const` | appends every collider that overlaps the oriented box |
+| `void overlapping(const shapes2d::WorldCapsule& shape, uint32_t mask, std::vector<ecs::Entity>& out) const` | appends every collider that overlaps the capsule |
+| `void containing(float x, float y, uint32_t mask, std::vector<ecs::Entity>& out) const` | appends every collider whose shape contains the point |
+
+`RaycastHit` is `{entity, distance, normalX, normalY}`: the collider, how far along the ray the hit is, and the outward unit normal of its shape there. The ray, `maxDistance` and the overlap are those of [`shapes2d::raycast`](shapes2d.md#raycast) and [`shapes2d::overlaps`](shapes2d.md#overlap): a ray needs a unit direction and a finite `maxDistance >= 0`, and shapes whose borders touch overlap. A ray whose origin is inside a collider or on its border does not hit that collider ([the origin-inside rule](shapes2d.md#raycast)).
+
+- **Filter.** A query is not a collider, so the test is one-sided: a collider is seen when `(collider.layer & mask) != 0`. `UINT32_MAX` sees every collider.
+- **Output.** The caller owns the vector. `overlapping` and `containing` append to it and never clear it, and each entity appears once. A vector that is reused makes a warm query allocate nothing.
+- **Order.** The append order of `overlapping` and `containing` is unspecified, and it is the same for the same scene on any thread count. Sort the vector when you need an order.
+- **Ties.** Two hits at the same distance resolve to the entity with the lower key.
+- **When it answers.** `Collision` rebuilds the index. A system in `oly::app::UpdateAfter` sees the colliders of this step, and a system in `oly::app::Update` or `Physics` sees those of the previous step. Before the first `Collision` it is empty. An entity in an answer may be destroyed after the index was built, so check `World::isAlive` before you read it.
+- **Threads.** Every method is `const` and shares no mutable state, so any number of systems, and the blocks of an `eachParallel`, may query at once through `Res<const ColliderIndex>`.
+
+A sentry that looks along the x axis and destroys the first collider of layer 2 within 200 units:
+
+```cpp
+#include "oly/physics2d/plugin.hpp"
+
+void sentryLook(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Sentry>> sentries, oly::app::Res<const oly::physics2d::ColliderIndex> colliders, oly::app::Commands commands) {
+  sentries.each([&](oly::ecs::Entity, const oly::essentials2d::Position& position) {
+    const oly::shapes2d::Ray ray{position.x, position.y, 1.0f, 0.0f};
+    const std::optional<oly::physics2d::RaycastHit> hit = colliders->raycast(ray, 200.0f, 2u);
+
+    if (hit) {
+      commands.destroy(hit->entity);
+    }
+  });
+}
+
+OLY_SYSTEM(sentryLook);
+```
+
+**Where you own the `Engine`** (native):
+
+```cpp
+engine.addSystem<&sentryLook>(oly::app::UpdateAfter{}, "sentryLook");
+```
+
 ## Events
 
 ### `ContactBegan` and `ContactEnded`
@@ -109,6 +156,10 @@ The system reads `WorldTransform`, `Collider` and the shapes, reads `ColliderSet
 - There is no response: the plugin does not push colliders apart or change a `Position`.
 - There is no continuous collision: a collider that moves more than its size in one step can pass through another (tunneling).
 - A collider that covers more than `MaxCellsPerCollider` (64) cells, or lies where a cell coordinate does not fit in 32 bits, is tested against every other collider instead of through the grid.
+- `ColliderIndex` has no shape cast and no "all hits" raycast: `raycast` returns the nearest hit only.
+- `ColliderIndex` holds only entities with a `Collider`.
+- A ray walks every cell it crosses, to the edge of the grid or `maxDistance`: a long ray through empty space costs more than a short one ([benchmark record](../benchmarks/physics2d/README.md#queries)).
+- A ray that meets a rotated box (`Obb`) at a grazing angle carries the rounding of the intersection itself, so an exact tie, or a hit at exactly `maxDistance`, on such a face is not guaranteed.
 - On 100 000 colliders the step takes about 46 ms and extra threads do not help yet; the numbers are in the [benchmark record](../benchmarks/physics2d/README.md).
 
 ```cpp
@@ -125,4 +176,4 @@ import physics2d, { Body } from "../schema/physics2d.generated.js";
 engine.world.spawn([Position, Body], { "essentials2d::Position": { x: 0, y: 0 }, "physics2d::Body": { velocityX: 40, velocityY: 0 } });
 ```
 
-The generated module also has `Collider`, `ColliderSettings`, `ContactBegan` and `ContactEnded`. `Contacts` is not visible from TypeScript.
+The generated module also has `Collider`, `ColliderSettings`, `ContactBegan` and `ContactEnded`. `Contacts` and `ColliderIndex` are not visible from TypeScript.

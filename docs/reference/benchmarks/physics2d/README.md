@@ -80,10 +80,10 @@ The step is dominated by `physics2d.detectContacts` and its noise is larger than
 | case | per query | note |
 |---|---|---|
 | raycast, `maxDistance` the scene's diagonal | 0.551 µs | 991 of 1000 rays hit |
-| raycast, the same rays, mask matching no collider | 19.6 µs | 0 hits: every ray walks its whole length |
+| raycast, the same rays, mask matching no collider | 19.6 µs | 0 hits: every ray walks to the edge of the grid or `maxDistance` |
 | overlap, `Aabb` 40×40 | 43.8 µs | 202.5 colliders found per query |
 
-The long rays with the full mask stop within a few cells of the first hit, because the lattice has a collider every ~3 units, so that case measures nothing about long walks and no conclusion is drawn from it. The full-walk case visits every cell of the ray's path and skips every collider by layer: it is a lower bound of a long ray through an empty scene, since the box and shape tests of the colliders it passes are not run.
+The long rays with the full mask stop within a few cells of the first hit, because the lattice has a collider every ~3 units, so that case measures nothing about long walks and no conclusion is drawn from it. The full-walk case visits every cell of the ray's path up to the edge of the grid or `maxDistance` (the ray is clipped to the bounds of the grid) and skips every collider by layer: it is a lower bound of a long ray through an empty scene, since the box and shape tests of the colliders it passes are not run.
 
 ### Against brute force
 
@@ -96,3 +96,5 @@ Brute force at N = 10 000 (a smaller N than the 100 000 of the grid; the loop's 
 | raycast, `maxDistance` the diagonal (full walk) | 27.9 µs | 19.6 µs | ~1.4× |
 
 The condition of spec §4 for considering a BVH is a long ray slower than the brute force at 10 000. For this scene it is not met: the full walk, the worst case of the grid, costs 19.6 µs against 27.9 µs for the loop at 10 000, and the loop at 100 000 would cost more. The margin is small (1.4×) and the full walk is a lower bound, so a scene where long rays are common would show whether it holds. The speedups compare the grid at ten times the colliders against the loop.
+
+The direct figures vary from run to run. The coefficient of variation of the 5 repetitions (`queries.json`) is 14.8 % for the short ray, 24.2 % for the narrow overlap, 9.3 % for the full walk, 5.2 % for the long ray and 10.3 % for the wide overlap, and 2.2 % for the brute-force ray, 10.7 % for the brute-force long ray and 19.8 % for the brute-force overlap. The overlap speedup (~7.2×) is loose for that reason: its grid figure (24.2 %) and its loop figure (19.8 %) both carry a large spread, so the ratio is not precise. The ray speedup (~43×) rests on figures of 14.8 % and 2.2 %.
