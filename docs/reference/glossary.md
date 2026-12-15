@@ -211,8 +211,10 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | client: a language that calls the core through the C API; C++ is not a client | — | `oly*` | `@oly/core` |
 | the game: the class a game derives, and the call that runs it | `oly::native_host::Game`, `runGame` | — | `Game`, `runGame` (`@oly/web-host`) |
 | desktop window and loop | `oly::native_host::Window`, `WindowConfig`, `run`, `RunOptions` | — | `runInBrowser`, `attachBrowserInput` (`@oly/web-host`) |
-| surface: the frame resource that holds the desktop window, its renderer and the event filters | `oly::native_host::Surface` | — | — |
-| event filter: a function that sees every SDL event before the action map and may withhold a key press, a mouse motion or a mouse press | `Surface::addEventFilter`, `removeEventFilter`, `EventFilter` | — | — |
+| host device: a hardware resource the operating system hands to the program and the game uses to show, play or receive the player: the window, the GPU, audio, input devices; only the window and the GPU have code | `oly::app::HostWindow`, `oly::app::GpuDevice` | — | — |
+| host window: the role of the window the host opens; the native host provides it as `"sdl"` | `oly::app::HostWindow`, `oly::native_host::Window`, `installWindow` | — | — |
+| GPU device: the role that opens and presents the frame; a plugin provides it and the game chooses | `oly::app::GpuDevice`, `oly::sdl_renderer::Device` | — | — |
+| event filter: a function that sees every SDL event before the action map and may withhold a key press, a mouse motion or a mouse press | `Window::addEventFilter`, `removeEventFilter`, `EventFilter` | — | — |
 | script invoker: the function a client installs to run its script systems, handlers, tasks and hooks | — | `olyEngineSetScriptInvoker` | installed by `Runtime.createEngine` |
 | game template: the files `oly new` copies into a new game | `templates/game/` | — | — |
 

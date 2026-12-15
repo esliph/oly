@@ -1,5 +1,3 @@
-#include "oly/native_host/surface.hpp"
-
 #include <SDL3/SDL.h>
 #include <doctest/doctest.h>
 
@@ -12,9 +10,9 @@
 using oly::app::Engine;
 using oly::input::ButtonAction;
 using oly::input::Key;
+using oly::native_host::installWindow;
 using oly::native_host::run;
 using oly::native_host::RunOptions;
-using oly::native_host::Surface;
 using oly::native_host::Window;
 
 namespace {
@@ -48,10 +46,9 @@ namespace {
   }
 
   struct Session {
-    Window window{{"test", 320, 200}};
     oly::ecs::World world;
     Engine engine{world};
-    Surface& surface = engine.insertFrameResource(Surface(window.window(), window.renderer()));
+    Window& window = installWindow(engine, Window({"test", 320, 200}));
     ButtonAction fire = engine.actions().declareButton("fire");
 
     Session() {
@@ -78,18 +75,18 @@ namespace {
 TEST_CASE("every filter sees every event and consumption is an OR, in both registration orders") {
   Probe counting{false};
   Probe consuming{true};
-  Surface surface(nullptr, nullptr);
+  Window window({"test", 320, 200});
 
   SUBCASE("counting first") {
-    surface.addEventFilter(&probe, &counting);
-    surface.addEventFilter(&probe, &consuming);
+    window.addEventFilter(&probe, &counting);
+    window.addEventFilter(&probe, &consuming);
   }
   SUBCASE("consuming first") {
-    surface.addEventFilter(&probe, &consuming);
-    surface.addEventFilter(&probe, &counting);
+    window.addEventFilter(&probe, &consuming);
+    window.addEventFilter(&probe, &counting);
   }
 
-  const bool consumed = surface.offer(keyEvent(SDL_EVENT_KEY_DOWN, SDL_SCANCODE_W));
+  const bool consumed = window.offer(keyEvent(SDL_EVENT_KEY_DOWN, SDL_SCANCODE_W));
 
   CHECK(consumed);
   CHECK(counting.calls == 1);
@@ -98,10 +95,10 @@ TEST_CASE("every filter sees every event and consumption is an OR, in both regis
 
 TEST_CASE("a filter that consumes nothing lets the event through") {
   Probe counting{false};
-  Surface surface(nullptr, nullptr);
-  surface.addEventFilter(&probe, &counting);
+  Window window({"test", 320, 200});
+  window.addEventFilter(&probe, &counting);
 
-  const bool consumed = surface.offer(keyEvent(SDL_EVENT_KEY_DOWN, SDL_SCANCODE_W));
+  const bool consumed = window.offer(keyEvent(SDL_EVENT_KEY_DOWN, SDL_SCANCODE_W));
 
   CHECK_FALSE(consumed);
   CHECK(counting.calls == 1);
@@ -109,19 +106,19 @@ TEST_CASE("a filter that consumes nothing lets the event through") {
 
 TEST_CASE("only a key press, a mouse motion and a mouse press are withheld") {
   Probe consuming{true};
-  Surface surface(nullptr, nullptr);
-  surface.addEventFilter(&probe, &consuming);
+  Window window({"test", 320, 200});
+  window.addEventFilter(&probe, &consuming);
 
-  CHECK(surface.offer(plainEvent(SDL_EVENT_KEY_DOWN)));
-  CHECK(surface.offer(plainEvent(SDL_EVENT_MOUSE_MOTION)));
-  CHECK(surface.offer(plainEvent(SDL_EVENT_MOUSE_BUTTON_DOWN)));
+  CHECK(window.offer(plainEvent(SDL_EVENT_KEY_DOWN)));
+  CHECK(window.offer(plainEvent(SDL_EVENT_MOUSE_MOTION)));
+  CHECK(window.offer(plainEvent(SDL_EVENT_MOUSE_BUTTON_DOWN)));
   CHECK(consuming.calls == 3);
 }
 
 TEST_CASE("releases, quit, close, focus and visibility events are never withheld") {
   Probe consuming{true};
-  Surface surface(nullptr, nullptr);
-  surface.addEventFilter(&probe, &consuming);
+  Window window({"test", 320, 200});
+  window.addEventFilter(&probe, &consuming);
   const SDL_EventType types[] = {SDL_EVENT_KEY_UP,
                                  SDL_EVENT_MOUSE_BUTTON_UP,
                                  SDL_EVENT_QUIT,
@@ -135,7 +132,7 @@ TEST_CASE("releases, quit, close, focus and visibility events are never withheld
   for (SDL_EventType type : types) {
     CAPTURE(static_cast<int>(type));
 
-    CHECK_FALSE(surface.offer(plainEvent(type)));
+    CHECK_FALSE(window.offer(plainEvent(type)));
     CHECK(consuming.calls == ++expectedCalls);
   }
 }
@@ -143,12 +140,12 @@ TEST_CASE("releases, quit, close, focus and visibility events are never withheld
 TEST_CASE("a removed filter is not offered events") {
   Probe first{false};
   Probe second{false};
-  Surface surface(nullptr, nullptr);
-  const oly::native_host::EventFilterId firstId = surface.addEventFilter(&probe, &first);
-  surface.addEventFilter(&probe, &second);
+  Window window({"test", 320, 200});
+  const oly::native_host::EventFilterId firstId = window.addEventFilter(&probe, &first);
+  window.addEventFilter(&probe, &second);
 
-  surface.removeEventFilter(firstId);
-  surface.offer(keyEvent(SDL_EVENT_KEY_DOWN, SDL_SCANCODE_W));
+  window.removeEventFilter(firstId);
+  window.offer(keyEvent(SDL_EVENT_KEY_DOWN, SDL_SCANCODE_W));
 
   CHECK(first.calls == 0);
   CHECK(second.calls == 1);
@@ -157,7 +154,7 @@ TEST_CASE("a removed filter is not offered events") {
 TEST_CASE("run withholds a consumed press from the action map") {
   Session session;
   Probe state{false};
-  session.surface.addEventFilter(&probe, &state);
+  session.window.addEventFilter(&probe, &state);
 
   SUBCASE("a filter that consumes") {
     state.consume = true;
@@ -180,7 +177,7 @@ TEST_CASE("a release after a delivered press reaches the action map while a filt
   session.frames(2);
   REQUIRE(session.held());
   Probe consuming{true};
-  session.surface.addEventFilter(&probe, &consuming);
+  session.window.addEventFilter(&probe, &consuming);
 
   session.push(SDL_EVENT_KEY_UP);
   session.frames(2);

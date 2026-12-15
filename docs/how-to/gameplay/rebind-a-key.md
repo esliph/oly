@@ -21,7 +21,7 @@ A binding changes at any time and applies from the next capture. The rebinding i
 #include <optional>
 
 #include "oly/native_host/keys.hpp"
-#include "oly/native_host/surface.hpp"
+#include "oly/native_host/window.hpp"
 
 struct JumpRebinding {
   oly::input::ActionMap* actions;
@@ -64,7 +64,7 @@ engine.actions().bind(game::jump, oly::input::Key::Space);
 engine.actions().bind(game::rebindJump, oly::input::Key::F1);
 
 JumpRebinding& rebinding = engine.world().insertResource(JumpRebinding{&engine.actions()});
-engine.frameResource<oly::native_host::Surface>().addEventFilter(takeJumpKey, &rebinding);
+engine.frameResource<oly::native_host::Window>().addEventFilter(takeJumpKey, &rebinding);
 engine.addSystem<&startRebinding>(oly::app::UpdateBefore{}, "startRebinding");
 ```
 
@@ -94,5 +94,5 @@ window.addEventListener("keydown", function capture(event) {
 
 - [Input](../../reference/contract/input.md): when a binding applies and when input is captured.
 - [Input in C++](../../reference/cpp/input.md): `bind`, `clearBindings` and `isBound`.
-- [Native host](../../reference/native-host.md): `Surface` and event filters.
+- [Native host](../../reference/native-host.md): `Window` and event filters.
 - [Input](../../explanation/input.md): why actions instead of keys.

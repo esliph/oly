@@ -13,14 +13,14 @@ A save holds only what the schema declares ([What a save holds](../reference/con
 
 ## 2. Save between frames
 
-`engine.save()` runs between two `frame` calls. In a desktop game the host owns the loop, and a `Surface` event filter runs between frames. In `desktop/main.cpp`, save when the window closes:
+`engine.save()` runs between two `frame` calls. In a desktop game the host owns the loop, and a `Window` event filter runs between frames. In `desktop/main.cpp`, save when the window closes:
 
 ```cpp
 #include <cstddef>
 #include <fstream>
 #include <vector>
 
-#include "oly/native_host/surface.hpp"
+#include "oly/native_host/window.hpp"
 
 namespace {
   constexpr const char* SavePath = "save.bin";
@@ -62,10 +62,9 @@ Where you own the loop ([Drive the loop yourself](drive-the-loop-yourself.md)), 
 ```cpp
 void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
   engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
-  engine.world().insertResource(Renderer{window.renderer()});
   engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
   engine.addSystem<&draw>(oly::app::Render{}, "draw");
-  engine.frameResource<oly::native_host::Surface>().addEventFilter(saveOnClose, &engine);
+  engine.frameResource<oly::native_host::Window>().addEventFilter(saveOnClose, &engine);
 
   const std::vector<std::byte> bytes = readSave();
 
@@ -140,6 +139,6 @@ window.addEventListener("pagehide", () => localStorage.setItem(SaveKey, encode(e
 - [Save and restore](../reference/contract/save-and-restore.md): what a save holds, when each call may run, and what a save from another build becomes.
 - [Engine and systems in C++](../reference/cpp/engine-and-systems.md): `save`, `restore` and `LoadReport`.
 - [Engine and systems in TypeScript](../reference/typescript/engine-and-systems.md) and [C API](../reference/c-api.md): the same calls.
-- [Native host](../reference/native-host.md): `Surface` and event filters.
+- [Native host](../reference/native-host.md): `Window` and event filters.
 - [Errors](../reference/errors.md): the refusal texts.
 - [Save and reflection](../explanation/save-and-reflection.md): why a save holds what the schema reflects.

@@ -24,7 +24,9 @@ oly_add_game(<target>
 | C++ namespace and header | `oly::inspector_imgui`, `oly/inspector_imgui/plugin.hpp` |
 | environments | `native`, in a build with `OLY_BUILD_NATIVE_HOST`; elsewhere `PLUGINS inspector_imgui` stops configure with `unknown plugin inspector_imgui` |
 
-The plugin has no schema. It needs the [`Surface`](../native-host.md) that `runGame` inserts as a frame resource before `setUpGame`. Without a `Surface` (a headless run, or a test with no window), installing it registers nothing: no phase, no system, no frame resource and no ImGui context.
+The plugin has no schema. It declares [`sdl_renderer`](sdl-renderer.md) (`PLUGINS inspector sdl_renderer`) and draws only on `sdl_renderer::Device`: a game that chooses another `GpuDevice` and installs the inspector stops at registration with the "frame resource ... not inserted" error. It needs the [`Window`](../native-host.md#the-window) that `runGame` installs as a frame resource before `setUpGame`. Without a `Window` (a headless run, or a test with no window), installing it registers no phase and no system, and creates no ImGui context.
+
+The device exists only when registration closes, so the plugin builds its panel (the ImGui context, its backends and the event filter) on the first run of `inspector_imgui.buildPanel`, in the first frame. The first frame shows no panel yet.
 
 ## Phases
 
@@ -41,9 +43,9 @@ A render phase, after `oly::app::Render`. It holds the system that draws what th
 | Name | Runs in | What it does |
 |---|---|---|
 | `inspector_imgui.buildPanel` | `Panel` | runs the frame of ImGui, reads the `World` and applies the edits; exclusive, so `Panel` runs after `Extract` |
-| `inspector_imgui.drawOverlay` | `Overlay` | draws the panel with the renderer |
+| `inspector_imgui.drawOverlay` | `Overlay` | draws the panel with the renderer of `sdl_renderer::Device`, between `beginFrame` and `present` |
 
-The plugin also registers an event filter on the `Surface` ([Native host](../native-host.md)).
+The plugin also registers an event filter on the `Window` ([Native host](../native-host.md#event-filters)).
 
 ## The panel
 

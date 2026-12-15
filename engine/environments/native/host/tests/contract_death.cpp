@@ -8,11 +8,11 @@
 #include <vector>
 
 #include "oly/core/assert.hpp"
-#include "oly/native_host/surface.hpp"
+#include "oly/native_host/window.hpp"
 
 namespace {
   using oly::native_host::EventFilterId;
-  using oly::native_host::Surface;
+  using oly::native_host::Window;
 
   const std::vector<const char*>* g_required = nullptr;
 
@@ -38,19 +38,19 @@ namespace {
   }
 
   bool addFilter(void* userData, const SDL_Event&) {
-    static_cast<Surface*>(userData)->addEventFilter(&consumeNothing, nullptr);
+    static_cast<Window*>(userData)->addEventFilter(&consumeNothing, nullptr);
 
     return false;
   }
 
   struct Removal {
-    Surface* surface;
+    Window* window;
     EventFilterId filter;
   };
 
   bool removeFilter(void* userData, const SDL_Event&) {
     const Removal& removal = *static_cast<Removal*>(userData);
-    removal.surface->removeEventFilter(removal.filter);
+    removal.window->removeEventFilter(removal.filter);
 
     return false;
   }
@@ -63,25 +63,25 @@ namespace {
   }
 
   void addFilterInsideFilter() {
-    Surface surface(nullptr, nullptr);
-    surface.addEventFilter(&addFilter, &surface);
+    Window window({"death", 64, 64});
+    window.addEventFilter(&addFilter, &window);
 
-    surface.offer(keyPress());
+    window.offer(keyPress());
   }
 
   void removeFilterInsideFilter() {
-    Surface surface(nullptr, nullptr);
-    Removal removal{&surface, surface.addEventFilter(&consumeNothing, nullptr)};
-    surface.addEventFilter(&removeFilter, &removal);
+    Window window({"death", 64, 64});
+    Removal removal{&window, window.addEventFilter(&consumeNothing, nullptr)};
+    window.addEventFilter(&removeFilter, &removal);
 
-    surface.offer(keyPress());
+    window.offer(keyPress());
   }
 
   void removeUnknownFilter() {
-    Surface surface(nullptr, nullptr);
-    surface.addEventFilter(&consumeNothing, nullptr);
+    Window window({"death", 64, 64});
+    window.addEventFilter(&consumeNothing, nullptr);
 
-    surface.removeEventFilter(42);
+    window.removeEventFilter(42);
   }
 
   struct Case {
@@ -93,9 +93,9 @@ namespace {
 
 int main(int argumentCount, char** arguments) {
   static const std::vector<Case> cases = {
-    {"add_filter_inside_filter", addFilterInsideFilter, {"Surface::addEventFilter", "from inside a filter"}},
-    {"remove_filter_inside_filter", removeFilterInsideFilter, {"Surface::removeEventFilter", "id=1", "from inside a filter"}},
-    {"remove_unknown_filter", removeUnknownFilter, {"Surface::removeEventFilter", "id=42", "is not registered"}},
+    {"add_filter_inside_filter", addFilterInsideFilter, {"Window::addEventFilter", "from inside a filter"}},
+    {"remove_filter_inside_filter", removeFilterInsideFilter, {"Window::removeEventFilter", "id=1", "from inside a filter"}},
+    {"remove_unknown_filter", removeUnknownFilter, {"Window::removeEventFilter", "id=42", "is not registered"}},
   };
 
   if (argumentCount != 2) {
@@ -108,6 +108,7 @@ int main(int argumentCount, char** arguments) {
       continue;
     }
 
+    SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
     g_required = &testCase.required;
     oly::core::setAssertHandler(&handler);
     testCase.run();

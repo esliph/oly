@@ -100,9 +100,10 @@ namespace oly::inspector_imgui::detail {
     }
   }
 
-  Frontend::Frontend(app::Engine& engine, native_host::Surface& surface, inspector::Plugin& inspector)
+  Frontend::Frontend(app::Engine& engine, native_host::Window& window, sdl_renderer::Device& device, inspector::Plugin& inspector)
     : engine_(engine),
-      surface_(surface),
+      window_(window),
+      device_(device),
       inspector_(inspector),
       context_(ImGui::CreateContext()) {
     ImGui::SetCurrentContext(context_);
@@ -114,20 +115,15 @@ namespace oly::inspector_imgui::detail {
     // drag that leaves the window.
     const std::optional<std::string> clickthrough = readHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH);
     const std::optional<std::string> autoCapture = readHint(SDL_HINT_MOUSE_AUTO_CAPTURE);
-    ImGui_ImplSDL3_InitForSDLRenderer(surface_.window(), surface_.renderer());
+    ImGui_ImplSDL3_InitForSDLRenderer(window_.window(), device_.renderer());
     restoreHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, clickthrough);
     restoreHint(SDL_HINT_MOUSE_AUTO_CAPTURE, autoCapture);
-    ImGui_ImplSDLRenderer3_Init(surface_.renderer());
-    filter_ = surface_.addEventFilter(&filterEvent, this);
+    ImGui_ImplSDLRenderer3_Init(device_.renderer());
+    filter_ = window_.addEventFilter(&filterEvent, this);
   }
 
   Frontend::~Frontend() {
-    FrontendHandle* handle = engine_.tryFrameResource<FrontendHandle>();
-    if (handle != nullptr && handle->frontend == this) {
-      handle->frontend = nullptr;
-    }
-
-    surface_.removeEventFilter(filter_);
+    window_.removeEventFilter(filter_);
     ImGui::SetCurrentContext(context_);
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
@@ -183,7 +179,7 @@ namespace oly::inspector_imgui::detail {
   void Frontend::submit() {
     ImGui::SetCurrentContext(context_);
 
-    SDL_Renderer* renderer = surface_.renderer();
+    SDL_Renderer* renderer = device_.renderer();
     int width = 0;
     int height = 0;
     SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;

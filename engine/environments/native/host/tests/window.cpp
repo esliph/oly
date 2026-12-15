@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "oly/app/engine.hpp"
@@ -18,6 +19,7 @@
 using oly::app::Engine;
 using oly::app::Extract;
 using oly::app::Update;
+using oly::native_host::installWindow;
 using oly::native_host::run;
 using oly::native_host::RunOptions;
 using oly::native_host::Window;
@@ -41,19 +43,30 @@ namespace {
   }
 }
 
-TEST_CASE("a window gives a renderer with the configured logical size") {
+TEST_CASE("a window starts with the configured logical size and no renderer") {
   Window window({"test", 320, 200});
 
-  int width = 0;
-  int height = 0;
-  SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;
-  SDL_GetRenderLogicalPresentation(window.renderer(), &width, &height, &mode);
-
   CHECK(window.window() != nullptr);
-  CHECK(window.renderer() != nullptr);
-  CHECK(width == 320);
-  CHECK(height == 200);
-  CHECK(mode == SDL_LOGICAL_PRESENTATION_LETTERBOX);
+  CHECK(window.logicalSize().width == 320);
+  CHECK(window.logicalSize().height == 200);
+  CHECK(SDL_GetRenderer(window.window()) == nullptr);
+}
+
+TEST_CASE("a moved Window keeps the SDL window and the moved-from one closes nothing") {
+  oly::ecs::World world;
+  Engine engine(world);
+  SDL_Window* original = nullptr;
+
+  {
+    Window source({"test", 320, 200});
+    original = source.window();
+
+    Window& installed = installWindow(engine, std::move(source));
+
+    CHECK(installed.window() == original);
+  }
+
+  CHECK(SDL_GetWindowID(original) != 0);
 }
 
 TEST_CASE("the video drivers of a playable build are compiled in") {

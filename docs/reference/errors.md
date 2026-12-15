@@ -249,8 +249,8 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 | `usage: <program> [--frames <n>]` (exit code 64) | `runGame<G>` | none | an unknown argument, or a `--frames` value that is not a whole number above 0 | pass `--frames <n>` with `n` above 0, or no argument |
 | `<title>: <message>` (exit code 1) | `runGame<G>` | none | a `std::exception` left the game's constructor, `onStart` or a frame; `<title>` is the window title | fix what `<message>` names |
 | `<title>: SDL_InitSubSystem(video): <SDL error>`, `<title>: SDL window: <SDL error>` (exit code 1) | `Window` | none | the machine has no display or video driver | run on a desktop session, or set `SDL_VIDEO_DRIVER=dummy` for a headless run |
-| `Surface::addEventFilter called from inside a filter, type=Surface`, `Surface::removeEventFilter id=<id> called from inside a filter, type=Surface` | `Surface` | none | an event filter added or removed from inside a filter | add and remove filters outside the filters |
-| `Surface::removeEventFilter id=<id> is not registered, type=Surface` | `Surface` | none | the id was removed before, or does not come from this `Surface` | remove each filter once |
+| `Window::addEventFilter called from inside a filter, type=Window`, `Window::removeEventFilter id=<id> called from inside a filter, type=Window` | `Window` | none | an event filter added or removed from inside a filter | add and remove filters outside the filters |
+| `Window::removeEventFilter id=<id> is not registered, type=Window` | `Window` | none | the id was removed before, or does not come from this `Window` | remove each filter once |
 
 ## TypeScript
 

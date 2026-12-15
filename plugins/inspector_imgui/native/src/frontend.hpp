@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -8,14 +9,15 @@
 #include "oly/app/system_parameters.hpp"
 #include "oly/ecs/entity.hpp"
 #include "oly/inspector/plugin.hpp"
-#include "oly/native_host/surface.hpp"
+#include "oly/native_host/window.hpp"
+#include "oly/sdl_renderer/device.hpp"
 #include "widgets.hpp"
 
 struct ImGuiContext;
 
 namespace oly::inspector_imgui::detail {
   // The ImGui context, its two backends and the state of the panel. Its destructor shuts the backends down, so the
-  // renderer must still exist when it runs.
+  // device must still exist when it runs.
   class Frontend {
    private:
     struct Rectangle {
@@ -31,7 +33,8 @@ namespace oly::inspector_imgui::detail {
     };
 
     app::Engine& engine_;
-    native_host::Surface& surface_;
+    native_host::Window& window_;
+    sdl_renderer::Device& device_;
     inspector::Plugin& inspector_;
     ImGuiContext* context_;
     native_host::EventFilterId filter_;
@@ -53,13 +56,13 @@ namespace oly::inspector_imgui::detail {
     Failure failure_{{}, inspector::WriteError::None};
 
    public:
-    Frontend(app::Engine& engine, native_host::Surface& surface, inspector::Plugin& inspector);
+    Frontend(app::Engine& engine, native_host::Window& window, sdl_renderer::Device& device, inspector::Plugin& inspector);
     ~Frontend();
     Frontend(const Frontend&) = delete;
     Frontend& operator=(const Frontend&) = delete;
 
     // A press or a motion over the panel (or while it holds a popup or a drag) and a key press while a field has the
-    // keyboard. A release is offered here too, but Surface never withholds one.
+    // keyboard. A release is offered here too, but Window never withholds one.
     bool consume(const SDL_Event& event);
     // Runs the frame of ImGui up to ImGui::Render, and the panel's reads and edits of the World.
     void build(const app::StepInfo& step);
@@ -78,8 +81,11 @@ namespace oly::inspector_imgui::detail {
     void select(ecs::Entity entity);
   };
 
-  // A frame resource of the Engine; a dying Frontend clears it.
+  // A frame resource of the Engine. The Plugin owns the Frontend, so it dies with the plugins, before the device; the first
+  // buildPanel creates it in the Plugin's slot, when the device exists.
   struct FrontendHandle {
-    Frontend* frontend;
+    std::unique_ptr<Frontend>* slot;
+    app::Engine* engine;
+    inspector::Plugin* inspector;
   };
 }

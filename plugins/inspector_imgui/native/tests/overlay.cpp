@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "../src/frontend.hpp"
@@ -28,8 +29,9 @@
 #include "oly/inspector/plugin.hpp"
 #include "oly/inspector_imgui/plugin.hpp"
 #include "oly/native_host/run.hpp"
-#include "oly/native_host/surface.hpp"
 #include "oly/native_host/window.hpp"
+#include "oly/sdl_renderer/device.hpp"
+#include "oly/sdl_renderer/plugin.hpp"
 
 using oly::app::Engine;
 using oly::core::DescriptorKind;
@@ -39,8 +41,8 @@ using oly::core::NoStableId;
 using oly::core::stableIdOf;
 using oly::input::ButtonAction;
 using oly::input::MouseButton;
+using oly::native_host::installWindow;
 using oly::native_host::run;
-using oly::native_host::Surface;
 using oly::native_host::Window;
 
 namespace tests {
@@ -146,8 +148,8 @@ namespace {
 
   struct CapturePhase {};
 
-  void readPixels(oly::app::FrameRes<const Surface> surface, oly::app::FrameRes<Pixels> pixels) {
-    SDL_Renderer* renderer = surface->renderer();
+  void readPixels(oly::app::FrameRes<oly::sdl_renderer::Device> device, oly::app::FrameRes<Pixels> pixels) {
+    SDL_Renderer* renderer = device->renderer();
     int width = 0;
     int height = 0;
     SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;
@@ -203,13 +205,12 @@ namespace {
   }
 
   struct Session {
-    Window window{{"overlay", WindowWidth, WindowHeight}};
     oly::ecs::World world;
     std::optional<Engine> holder;
     ButtonAction fire;
+    PanelText* pendingText = nullptr;
 
     Session() {
-      SDL_SetRenderLogicalPresentation(window.renderer(), LogicalSize, LogicalSize, SDL_LOGICAL_PRESENTATION_LETTERBOX);
       startEngine();
       fire = engine().actions().declareButton("fire");
       engine().actions().bind(fire, MouseButton::Left);
@@ -217,18 +218,19 @@ namespace {
       engine().installPlugin<oly::inspector_imgui::Plugin>();
     }
 
-    // The Surface belongs to its Engine, as runGame makes it.
+    // The Window belongs to its Engine, as runGame makes it.
     void startEngine() {
       holder.emplace(world);
-      holder->insertFrameResource(Surface(window.window(), window.renderer()));
+      installWindow(*holder, Window({"overlay", WindowWidth, WindowHeight})).setLogicalSize({LogicalSize, LogicalSize});
+      holder->installPlugin<oly::sdl_renderer::Plugin>();
     }
 
     Engine& engine() {
       return *holder;
     }
 
-    Surface& surface() {
-      return engine().frameResource<Surface>();
+    Window& window() {
+      return engine().frameResource<Window>();
     }
 
     SDL_Event mouseEvent(SDL_EventType type, float x, float y) {
@@ -236,11 +238,11 @@ namespace {
       event.type = type;
 
       if (type == SDL_EVENT_MOUSE_MOTION) {
-        event.motion.windowID = SDL_GetWindowID(window.window());
+        event.motion.windowID = SDL_GetWindowID(window().window());
         event.motion.x = x;
         event.motion.y = y;
       } else {
-        event.button.windowID = SDL_GetWindowID(window.window());
+        event.button.windowID = SDL_GetWindowID(window().window());
         event.button.button = SDL_BUTTON_LEFT;
         event.button.down = type == SDL_EVENT_MOUSE_BUTTON_DOWN;
         event.button.x = x;
@@ -253,7 +255,7 @@ namespace {
     SDL_Event keyEvent(SDL_EventType type, SDL_Keycode key, SDL_Scancode scancode) {
       SDL_Event event{};
       event.type = type;
-      event.key.windowID = SDL_GetWindowID(window.window());
+      event.key.windowID = SDL_GetWindowID(window().window());
       event.key.key = key;
       event.key.scancode = scancode;
       event.key.down = type == SDL_EVENT_KEY_DOWN;
@@ -264,7 +266,7 @@ namespace {
     SDL_Event windowEvent(SDL_EventType type) {
       SDL_Event event{};
       event.type = type;
-      event.window.windowID = SDL_GetWindowID(window.window());
+      event.window.windowID = SDL_GetWindowID(window().window());
 
       return event;
     }
@@ -272,18 +274,23 @@ namespace {
     void type(const char* text) {
       SDL_Event event{};
       event.type = SDL_EVENT_TEXT_INPUT;
-      event.text.windowID = SDL_GetWindowID(window.window());
+      event.text.windowID = SDL_GetWindowID(window().window());
       event.text.text = text;
-      surface().offer(event);
+      window().offer(event);
     }
 
     void pressEnter() {
-      surface().offer(keyEvent(SDL_EVENT_KEY_DOWN, SDLK_RETURN, SDL_SCANCODE_RETURN));
+      window().offer(keyEvent(SDL_EVENT_KEY_DOWN, SDLK_RETURN, SDL_SCANCODE_RETURN));
       frames(1);
-      surface().offer(keyEvent(SDL_EVENT_KEY_UP, SDLK_RETURN, SDL_SCANCODE_RETURN));
+      window().offer(keyEvent(SDL_EVENT_KEY_UP, SDLK_RETURN, SDL_SCANCODE_RETURN));
     }
 
+    // The panel builds on the first frame, so its context exists only after that frame: the hooks go in then.
     void recordText(PanelText& text) {
+      pendingText = &text;
+    }
+
+    void hookText(PanelText& text) {
       ImGuiContextHook start;
       start.Type = ImGuiContextHookType_NewFramePost;
       start.Callback = &startPanelLog;
@@ -311,7 +318,13 @@ namespace {
     }
 
     void frames(uint64_t count) {
-      run(engine(), window, {.maxFrames = count});
+      if (pendingText != nullptr && count > 0) {
+        run(engine(), window(), {.maxFrames = 1});
+        hookText(*std::exchange(pendingText, nullptr));
+        --count;
+      }
+
+      run(engine(), window(), {.maxFrames = count});
     }
 
     bool held() {
@@ -377,7 +390,7 @@ TEST_CASE("the game's logical presentation survives the overlay") {
   int width = 0;
   int height = 0;
   SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;
-  REQUIRE(SDL_GetRenderLogicalPresentation(session.window.renderer(), &width, &height, &mode));
+  REQUIRE(SDL_GetRenderLogicalPresentation(session.engine().frameResource<oly::sdl_renderer::Device>().renderer(), &width, &height, &mode));
   CHECK(width == LogicalSize);
   CHECK(height == LogicalSize);
   CHECK(mode == SDL_LOGICAL_PRESENTATION_LETTERBOX);
@@ -393,7 +406,7 @@ TEST_CASE("no imgui.ini is written") {
   CHECK_FALSE(std::filesystem::exists("imgui.ini"));
 }
 
-TEST_CASE("without a Surface the plugin registers nothing") {
+TEST_CASE("without a Window the plugin registers nothing") {
   oly::ecs::World world;
   Engine engine{world};
 
@@ -413,7 +426,7 @@ TEST_CASE("without a Surface the plugin registers nothing") {
   CHECK(engine.tryFrameResource<oly::inspector_imgui::detail::FrontendHandle>() == nullptr);
 }
 
-TEST_CASE("destroying the Engine takes the filter down with its Surface") {
+TEST_CASE("destroying the Engine takes the filter down with its Window") {
   Session session;
   session.frames(3);
 
@@ -432,7 +445,7 @@ TEST_CASE("a second Engine on the same World draws the panel and takes its click
   session.frames(3);
 
   SDL_Event event = session.mouseEvent(SDL_EVENT_MOUSE_MOTION, InsidePanelX, InsidePanelY);
-  CHECK(session.surface().offer(event));
+  CHECK(session.window().offer(event));
 }
 
 TEST_CASE("the panel leaves the SDL mouse hints and the cursor as the game set them") {
@@ -462,11 +475,11 @@ TEST_CASE("a resource with a field of every type is drawn without a write") {
 TEST_CASE("losing the focus during a press on the panel lets the next motion reach the game") {
   Session session;
   session.frames(3);
-  REQUIRE(session.surface().offer(session.mouseEvent(SDL_EVENT_MOUSE_BUTTON_DOWN, InsidePanelX, InsidePanelY)));
+  REQUIRE(session.window().offer(session.mouseEvent(SDL_EVENT_MOUSE_BUTTON_DOWN, InsidePanelX, InsidePanelY)));
 
-  session.surface().offer(session.windowEvent(SDL_EVENT_WINDOW_FOCUS_LOST));
+  session.window().offer(session.windowEvent(SDL_EVENT_WINDOW_FOCUS_LOST));
 
-  CHECK_FALSE(session.surface().offer(session.mouseEvent(SDL_EVENT_MOUSE_MOTION, BesidePanelX, BesidePanelY)));
+  CHECK_FALSE(session.window().offer(session.mouseEvent(SDL_EVENT_MOUSE_MOTION, BesidePanelX, BesidePanelY)));
 }
 
 TEST_CASE("a press on the resize border just outside the panel does not reach the action map") {
@@ -569,12 +582,12 @@ TEST_CASE("a key press reaches the game unless a field of the panel has the keyb
   Session session;
   session.frames(3);
   const SDL_Event press = session.keyEvent(SDL_EVENT_KEY_DOWN, SDLK_W, SDL_SCANCODE_W);
-  const bool takenWithoutField = session.surface().offer(press);
-  session.surface().offer(session.keyEvent(SDL_EVENT_KEY_UP, SDLK_W, SDL_SCANCODE_W));
+  const bool takenWithoutField = session.window().offer(press);
+  session.window().offer(session.keyEvent(SDL_EVENT_KEY_UP, SDLK_W, SDL_SCANCODE_W));
   activate(scopedId(panelWindowId(), "entity"));
   session.frames(2);
 
-  const bool takenByField = session.surface().offer(press);
+  const bool takenByField = session.window().offer(press);
 
   CHECK_FALSE(takenWithoutField);
   CHECK(takenByField);

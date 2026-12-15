@@ -2,14 +2,13 @@
 
 [Reference](../README.md#reference) · Why: [Environments and hosts](../explanation/environments-and-hosts.md)
 
-The native host opens a window with SDL3, forwards its input to the `Engine` and calls `Engine::frame` until the window closes. A game uses it with `ENVIRONMENT native` and `DEPENDS ... native_host` in `oly_add_game` ([CMake](cmake.md#oly_add_game)), which needs `OLY_BUILD_NATIVE_HOST=ON`. The namespace is `oly::native_host`.
+The native host opens a window with SDL3, forwards its input to the `Engine` and calls `Engine::frame` until the window closes. It provides only the window: the GPU device is a [frame service](cpp/engine-and-systems.md#frame-services) that a plugin provides, such as [`sdl_renderer`](plugins/sdl-renderer.md). A game uses it with `ENVIRONMENT native` and `DEPENDS ... native_host` in `oly_add_game` ([CMake](cmake.md#oly_add_game)), which needs `OLY_BUILD_NATIVE_HOST=ON`. The namespace is `oly::native_host`.
 
 | Header | Declares |
 |---|---|
 | `oly/native_host/game.hpp` | `Game`, `runGame` |
-| `oly/native_host/window.hpp` | `WindowConfig`, `Window` |
+| `oly/native_host/window.hpp` | `WindowConfig`, `Window`, `installWindow`, `EventFilter`, `EventFilterId` |
 | `oly/native_host/run.hpp` | `RunOptions`, `run` |
-| `oly/native_host/surface.hpp` | `Surface`, `EventFilter`, `EventFilterId` |
 | `oly/native_host/keys.hpp` | `keyButtonOf` |
 
 ## The game
@@ -45,7 +44,7 @@ class MyGame : public oly::native_host::Game {
 };
 ```
 
-`draw` takes `FrameRes<const oly::native_host::Surface>`, which holds the `SDL_Renderer*`, and the snapshots it draws ([The game template](game-template.md#native)).
+`draw` takes `FrameRes<oly::sdl_renderer::Device>`, which holds the `SDL_Renderer*`, and the snapshots it draws. The game declares `sdl_renderer` in `PLUGINS` ([The game template](game-template.md#native)).
 
 ### `runGame`
 
@@ -71,7 +70,7 @@ int runGame(Game& game, RunOptions options = {});
 
 A thrown value that is not a `std::exception` ends the process.
 
-`runGame(Game&, RunOptions)` catches nothing. In order, it opens a `Window` with `game.windowConfig()`, creates the `World`, creates the `Engine` with `game.engineConfig()`, inserts a [`Surface`](#surface) as a frame resource, calls `oly::app::setUpGame`, calls `game.onStart(engine, window)`, and returns `run(engine, window, options)`. When it returns or throws, the `Engine` is destroyed first, then the `World`, then the `Window`. `runGame<G>` destroys the `Game` after them.
+`runGame(Game&, RunOptions)` catches nothing. In order, it creates the `World`, creates the `Engine` with `game.engineConfig()`, opens a `Window` with `game.windowConfig()` and installs it with [`installWindow`](#installwindow), calls `oly::app::setUpGame`, calls `game.onStart(engine, window)`, and returns `run(engine, window, options)`. When it returns or throws, the `Engine` is destroyed first, with the `Window` it owns, then the `World`. `runGame<G>` destroys the `Game` after them.
 
 ## The window
 
@@ -90,16 +89,38 @@ struct WindowConfig {
 ### `Window`
 
 ```cpp
-explicit Window(const WindowConfig& config);
-~Window();
+class Window final : public oly::app::HostWindow {
+ public:
+  explicit Window(const WindowConfig& config);
+  Window(Window&& other) noexcept;
+  ~Window() override;
 
-SDL_Window* window() const noexcept;
-SDL_Renderer* renderer() const noexcept;
+  SDL_Window* window() const noexcept;
+  void* nativeHandle() const noexcept override;
+  oly::app::Extent pixelSize() const noexcept override;
+  oly::app::Extent logicalSize() const noexcept override;
+  void setLogicalSize(oly::app::Extent size) override;
+
+  EventFilterId addEventFilter(EventFilter filter, void* userData);
+  void removeEventFilter(EventFilterId filter);
+  bool offer(const SDL_Event& event);
+};
 ```
 
-Opens a resizable window with an SDL renderer, sets the logical size, and turns vsync on. The constructor throws `std::runtime_error` when SDL cannot start its video subsystem (`SDL_InitSubSystem(video): <SDL error>`) or create the window (`SDL window: <SDL error>`). A `Window` cannot be copied. The destructor destroys the renderer and the window.
+Opens a resizable window and nothing else: no renderer, no vsync. The constructor throws `std::runtime_error` when SDL cannot start its video subsystem (`SDL_InitSubSystem(video): <SDL error>`) or create the window (`SDL window: <SDL error>`). A `Window` cannot be copied; it can be moved, and a moved-from `Window` closes nothing.
 
-The engine does not draw. A `Render` system draws through the `SDL_Renderer*`, which it reads from the [`Surface`](#surface) frame resource.
+- `logicalSize()` starts as the `WindowConfig`'s `width` and `height`. A game changes it with `setLogicalSize`, in `onStart` or between frames; the GPU device applies it from the next frame, and the pointer translation uses it at once.
+- `pixelSize()` is the size of the window in pixels. At a pixel density above 1 it differs from the size in points that SDL gives mouse events.
+
+The engine does not draw. A `Render` system draws on the GPU device a plugin provides, such as [`sdl_renderer::Device`](plugins/sdl-renderer.md).
+
+### `installWindow`
+
+```cpp
+Window& installWindow(oly::app::Engine& engine, Window window);
+```
+
+Moves the window into the `Engine` as a [frame resource](cpp/engine-and-systems.md#engineinsertframeresource), never a `World` resource, and provides it as the `HostWindow` role under the name `"sdl"`. `runGame` calls it before `setUpGame`, so a plugin finds the window at install with `engine.tryFrameResource<Window>()`; a headless run has none and gets `nullptr`. A test that drives its own `Engine` calls it the same way. The frame service only borrows the `Window`: the `Engine` owns it and destroys it after the plugins and the frame services.
 
 ## The loop
 
@@ -125,10 +146,8 @@ int run(oly::app::Engine& engine, Window& window, RunOptions options = {});
 
 Drives the engine until the window closes or `maxFrames` frames ran, and returns `0`. Each iteration:
 
-1. Offers each pending SDL event to the [`Surface`](#surface) frame resource of the `Engine`, when there is one, and translates the events it does not withhold ([Window events](#window-events)).
-2. Clears the renderer to black.
-3. Calls `engine.frame(now)`.
-4. Presents the renderer.
+1. Offers each pending SDL event to the [event filters](#event-filters) of the `Window`, and translates the events they do not withhold ([Window events](#window-events)).
+2. Calls `engine.frame(now)`. The chosen `GpuDevice` clears and presents around the frame phases ([The order of a frame](contract/loop.md#the-order-of-a-frame)).
 
 While the window is hidden, `run` waits up to 100 ms for an event before each frame. With `frameSeconds` set and `SDL_VIDEO_DRIVER=dummy`, a game runs with no display ([Test a desktop game](../how-to/test-a-desktop-game.md)). What one call of `Engine::frame` runs: [The loop](contract/loop.md).
 
@@ -136,30 +155,18 @@ While the window is hidden, `run` waits up to 100 ms for an event before each fr
 return oly::native_host::run(engine, window, {.maxFrames = 600, .frameSeconds = 1.0 / 60});
 ```
 
-## Surface
+## Event filters
 
 ```cpp
 using EventFilter = bool (*)(void* userData, const SDL_Event& event);
 using EventFilterId = uint32_t;
-
-class Surface {
- public:
-  Surface(SDL_Window* window, SDL_Renderer* renderer) noexcept;
-
-  SDL_Window* window() const noexcept;
-  SDL_Renderer* renderer() const noexcept;
-
-  EventFilterId addEventFilter(EventFilter filter, void* userData);
-  void removeEventFilter(EventFilterId filter);
-  bool offer(const SDL_Event& event);
-};
 ```
 
-A [frame resource](cpp/engine-and-systems.md#engineinsertframeresource) that `runGame` inserts before `setUpGame`, never a `World` resource. It does not own the window. A render system reads the renderer with `FrameRes<const Surface>`; a plugin reads the `Surface` with `engine.tryFrameResource<Surface>()` at install, and a headless run that has no `Surface` gets `nullptr`.
+A filter is a function that sees every SDL event before the action map. A plugin registers it on the `Window` with `engine.frameResource<Window>().addEventFilter`.
 
 - `offer` calls every filter, in registration order, with the event, whatever the other filters return. It returns true when a filter returned true and the event is a key press, a mouse motion or a mouse button press; `run` then withholds the event from the action map. A key or button release, a quit, a close, a focus change and a visibility change always reach the action map.
-- A filter receives mouse events in window pixels, not in logical coordinates.
-- `addEventFilter` and `removeEventFilter` called from inside a filter, and `removeEventFilter` with an id that is not registered, stop on `OLY_ASSERT`.
+- A filter receives mouse events in window points, as SDL gives them, not in logical coordinates.
+- `Window::addEventFilter` and `Window::removeEventFilter` called from inside a filter, and `removeEventFilter` with an id that is not registered, stop on `OLY_ASSERT`.
 - The destructor calls no filter. A filter is removed before its `userData` is destroyed.
 
 ## Keys
@@ -174,13 +181,13 @@ Returns the `oly::input::Key` button of an SDL scancode, or `std::nullopt` when 
 
 ## Window events
 
-What `run` does with each SDL event that the `Surface` does not withhold:
+What `run` does with each SDL event that the filters do not withhold:
 
 | Window event | Effect on the `Engine` |
 |---|---|
 | key press | `hostInput().buttonDown` of the `Key` button; repeats and keys that `Key` does not declare are ignored |
 | key release | `buttonUp` of the `Key` button |
-| mouse motion | `pointerMove`, in logical coordinates |
+| mouse motion | `pointerMove`, in logical coordinates: the point goes through `letterbox` of the window's pixel size and logical size, and through the pixel density |
 | mouse button press | `pointerMove`, then `buttonDown` of `MouseButton::Left`, `Right` or `Middle` when the press is inside the logical area, not in the letterbox bars |
 | mouse button release | `buttonUp` of the button, wherever the pointer is, when its press went down |
 | focus lost | `releaseAll`; the game keeps running |
