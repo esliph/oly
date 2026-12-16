@@ -192,7 +192,8 @@ namespace oly::render2d {
     target_ = SDL_CreateGPUTexture(gpu_, &info);
 
     if (target_ == nullptr) {
-      SDL_CancelGPUCommandBuffer(commandBuffer_);
+      // SDL forbids canceling a command buffer that has acquired a swapchain texture.
+      SDL_SubmitGPUCommandBuffer(commandBuffer_);
       commandBuffer_ = nullptr;
       fail("SDL GPU target");
     }

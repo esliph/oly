@@ -24,6 +24,7 @@ namespace oly::render2d::detail {
       uint32_t width;
       uint32_t height;
       uint32_t rectangleCount;
+      bool listed = false; // scratch of syncAtlases, false between calls
     };
 
     struct StagedChunk {
@@ -62,6 +63,8 @@ namespace oly::render2d::detail {
    private:
     void release() noexcept;
     void syncAtlases(SDL_GPUCopyPass* pass, const DrawList& drawList);
+    void markListedAtlases(const DrawList& drawList);
+    void releaseUnlistedAtlases();
     void uploadAtlas(SDL_GPUCopyPass* pass, const ExtractedAtlas& extracted);
     void releaseAtlas(const AtlasTexture& atlas) noexcept;
     void flushChunks(SDL_GPUCopyPass* pass);

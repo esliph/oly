@@ -272,15 +272,8 @@ namespace oly::render2d::detail {
   }
 
   void Renderer::syncAtlases(SDL_GPUCopyPass* pass, const DrawList& drawList) {
-    std::erase_if(atlases_, [&](const auto& entry) {
-      const bool current = std::any_of(drawList.atlases.begin(), drawList.atlases.end(), [&](const ExtractedAtlas& extracted) { return handleKey(extracted.handle) == entry.first && extracted.revision == entry.second.revision; });
-
-      if (!current) {
-        releaseAtlas(entry.second);
-      }
-
-      return !current;
-    });
+    markListedAtlases(drawList);
+    releaseUnlistedAtlases();
 
     for (const ExtractedAtlas& extracted : drawList.atlases) {
       const uint64_t key = handleKey(extracted.handle);
@@ -291,6 +284,32 @@ namespace oly::render2d::detail {
         uploadAtlas(pass, extracted);
       }
     }
+  }
+
+  void Renderer::markListedAtlases(const DrawList& drawList) {
+    for (const ExtractedAtlas& extracted : drawList.atlases) {
+      const auto found = atlases_.find(handleKey(extracted.handle));
+
+      if (found != atlases_.end() && found->second.revision == extracted.revision) {
+        found->second.listed = true;
+      }
+    }
+  }
+
+  void Renderer::releaseUnlistedAtlases() {
+    std::erase_if(atlases_, [&](auto& entry) {
+      AtlasTexture& atlas = entry.second;
+
+      if (atlas.listed) {
+        atlas.listed = false;
+
+        return false;
+      }
+
+      releaseAtlas(atlas);
+
+      return true;
+    });
   }
 
   void Renderer::uploadAtlas(SDL_GPUCopyPass* pass, const ExtractedAtlas& extracted) {

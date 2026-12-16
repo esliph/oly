@@ -1,6 +1,7 @@
 #include "extraction.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <vector>
 
 #include "chunk_versions.hpp"
@@ -36,27 +37,25 @@ namespace oly::render2d::detail {
       drawList.sprites.clear();
 
       // Sprites of one atlas tend to sit together in a table, so the lookup runs once per run of them.
-      assets::UntypedHandle lastHandle;
+      std::optional<assets::UntypedHandle> lastHandle;
       const Atlas* atlas = nullptr;
 
       entities.each([&](const Sprite& sprite, const WorldTransform& transform) {
-        if (atlas == nullptr || !(sprite.atlas.untyped == lastHandle)) {
+        if (lastHandle != sprite.atlas.untyped) {
           lastHandle = sprite.atlas.untyped;
           atlas = atlases.get(sprite.atlas);
 
-          if (atlas == nullptr) {
-            return;
+          if (atlas != nullptr) {
+            noteAtlas(scratch.atlases, sprite.atlas.untyped);
           }
-
-          noteAtlas(scratch.atlases, lastHandle);
         }
 
-        if (sprite.index >= atlas->rectangles.size()) {
+        if (atlas == nullptr || sprite.index >= atlas->rectangles.size()) {
           return;
         }
 
         const SpriteInstance instance{transform.x, transform.y, sprite.width * transform.scaleX, sprite.height * transform.scaleY, transform.angle, sprite.index, packTint(sprite), 0.0f};
-        drawList.sprites.push_back(DrawnSprite{instance, lastHandle, sprite.layer});
+        drawList.sprites.push_back(DrawnSprite{instance, sprite.atlas.untyped, sprite.layer});
       });
     }
 

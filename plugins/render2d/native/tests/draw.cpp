@@ -85,8 +85,8 @@ namespace {
     Handle<Atlas> green;
     double time = 0.0;
 
-    Session()
-      : engine(world, {.deterministicAssets = true, .assetRoot = folder.root()}) {
+    explicit Session(bool pipelined = false)
+      : engine(world, {.deterministicAssets = true, .assetRoot = folder.root(), .pipelined = pipelined}) {
       folder.writeAtlas("red.atlas", Red);
       folder.writeAtlas("green.atlas", Green);
 
@@ -103,12 +103,16 @@ namespace {
       world.spawn(Position{40.0f, 50.0f}, Sprite{atlas, 0, 10.0f, 10.0f, 255, 255, 255, 255, layer});
     }
 
-    void spawnChunk(uint16_t firstTile) {
+    oly::ecs::Entity spawnChunk(uint16_t firstTile) {
       TileChunk chunk{red, 4.0f, {}, 0};
       chunk.tiles.fill(EmptyTile);
       chunk.tiles[0] = firstTile;
 
-      world.spawn(Position{0.0f, 0.0f}, chunk);
+      return world.spawn(Position{0.0f, 0.0f}, chunk);
+    }
+
+    void setFirstTile(oly::ecs::Entity chunk, uint16_t tile) {
+      engine.world().get<TileChunk>(chunk).tiles[0] = tile;
     }
 
     void frames(uint32_t count) {
@@ -197,4 +201,25 @@ TEST_CASE("an atlas too large for a texture is not drawn and the frames keep run
   session.frames(5);
 
   CHECK(session.pixel(LogicalLeft + 40, 50) == Red);
+}
+
+TEST_CASE("pipelined: a tile edit stays drawn on the frames of both snapshot instances") {
+  Session session(true);
+  const oly::ecs::Entity chunk = session.spawnChunk(0);
+  session.frames(6);
+  std::vector<Rgba> drawn;
+  std::vector<Rgba> expected;
+
+  for (const bool filled : {false, true, false, true}) {
+    session.setFirstTile(chunk, filled ? 0 : EmptyTile);
+    session.frames(3);
+
+    for (uint32_t frame = 0; frame < 4; ++frame) {
+      session.frames(1);
+      drawn.push_back(session.pixel(LogicalLeft + 2, 2));
+      expected.push_back(filled ? Red : Black);
+    }
+  }
+
+  CHECK(drawn == expected);
 }
