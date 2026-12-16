@@ -17,6 +17,8 @@ namespace oly::render2d::detail {
     // Frame resource: scratch of the extraction, kept so it allocates nothing once warm.
     struct ExtractionScratch {
       std::vector<assets::UntypedHandle> atlases;
+      // Every atlas named so far that is still loaded, so one that leaves the screen is neither copied nor uploaded again.
+      std::vector<ExtractedAtlas> knownAtlases;
       std::vector<uint8_t> chunkSeen; // by index in DrawList::chunks
     };
 
@@ -119,32 +121,41 @@ namespace oly::render2d::detail {
       versions.forgetAllExcept(drawList);
     }
 
-    void extractAtlases(const assets::Assets<Atlas>& atlases, const std::vector<assets::UntypedHandle>& noted, DrawList& drawList) {
-      std::erase_if(drawList.atlases, [&](const ExtractedAtlas& extracted) {
-        return std::find(noted.begin(), noted.end(), extracted.handle) == noted.end() || atlases.get(assets::typed<Atlas>(extracted.handle)) == nullptr;
-      });
+    void refreshKnownAtlas(assets::UntypedHandle handle, const Atlas& atlas, std::vector<ExtractedAtlas>& known) {
+      auto found = std::find_if(known.begin(), known.end(), [&](const ExtractedAtlas& extracted) { return extracted.handle == handle; });
 
-      for (const assets::UntypedHandle handle : noted) {
-        const Atlas* atlas = atlases.get(assets::typed<Atlas>(handle));
+      if (found == known.end()) {
+        known.push_back(ExtractedAtlas{handle, 0, 0, 0, nullptr, {}});
+        found = known.end() - 1;
+      }
 
-        if (atlas == nullptr) {
-          continue;
+      if (found->revision != atlas.revision) {
+        found->revision = atlas.revision;
+        found->width = atlas.width;
+        found->height = atlas.height;
+        found->pixels = std::make_shared<const std::vector<uint8_t>>(atlas.pixels);
+        found->rectangles = atlas.rectangles;
+      }
+    }
+
+    void extractAtlases(const assets::Assets<Atlas>& atlases, ExtractionScratch& scratch, DrawList& drawList) {
+      std::vector<ExtractedAtlas>& known = scratch.knownAtlases;
+      std::erase_if(known, [&](const ExtractedAtlas& extracted) { return atlases.get(assets::typed<Atlas>(extracted.handle)) == nullptr; });
+
+      for (const assets::UntypedHandle handle : scratch.atlases) {
+        if (const Atlas* atlas = atlases.get(assets::typed<Atlas>(handle))) {
+          refreshKnownAtlas(handle, *atlas, known);
         }
+      }
 
-        auto found = std::find_if(drawList.atlases.begin(), drawList.atlases.end(), [&](const ExtractedAtlas& extracted) { return extracted.handle == handle; });
+      for (const ExtractedAtlas& extracted : known) {
+        refreshKnownAtlas(extracted.handle, *atlases.get(assets::typed<Atlas>(extracted.handle)), known);
+      }
 
-        if (found == drawList.atlases.end()) {
-          drawList.atlases.push_back(ExtractedAtlas{handle, 0, 0, 0, {}, {}});
-          found = drawList.atlases.end() - 1;
-        }
+      const bool current = std::ranges::equal(drawList.atlases, known, [](const ExtractedAtlas& left, const ExtractedAtlas& right) { return left.handle == right.handle && left.revision == right.revision; });
 
-        if (found->revision != atlas->revision) {
-          found->revision = atlas->revision;
-          found->width = atlas->width;
-          found->height = atlas->height;
-          found->pixels = atlas->pixels;
-          found->rectangles = atlas->rectangles;
-        }
+      if (!current) {
+        drawList.atlases = known;
       }
     }
 
@@ -154,7 +165,7 @@ namespace oly::render2d::detail {
       extractSprites(sprites, *atlases, *scratch, *drawList);
       extractChangedChunks(changedChunks, *versions, *drawList);
       extractMembership(chunks, *versions, *scratch, *drawList);
-      extractAtlases(*atlases, scratch->atlases, *drawList);
+      extractAtlases(*atlases, *scratch, *drawList);
     }
   }
 

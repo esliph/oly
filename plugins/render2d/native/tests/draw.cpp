@@ -62,12 +62,12 @@ namespace {
       return path_.string();
     }
 
-    void writeAtlas(const char* name, Rgba fill) const {
+    void writeAtlas(const char* name, Rgba fill, uint32_t width = 2) const {
       const std::filesystem::path file = path_ / name;
       const bool existed = std::filesystem::exists(file);
       const std::filesystem::file_time_type previous = existed ? std::filesystem::last_write_time(file) : std::filesystem::file_time_type{};
       const std::array<AtlasRectangle, 1> rectangles{{{0, 0, 2, 2}}};
-      const std::vector<std::byte> bytes = render2d_testing::makeAtlasFile(rectangles, 2, 2, fill);
+      const std::vector<std::byte> bytes = render2d_testing::makeAtlasFile(rectangles, width, 2, fill);
 
       std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
 
@@ -186,4 +186,15 @@ TEST_CASE("changing the atlas file redraws with its new pixels") {
 
   CHECK(before == Red);
   CHECK(session.pixel(LogicalLeft + 40, 50) == Blue);
+}
+
+TEST_CASE("an atlas too large for a texture is not drawn and the frames keep running") {
+  Session session;
+  session.folder.writeAtlas("huge.atlas", Blue, 16385);
+  session.spawnSprite(session.red, 0);
+  session.spawnSprite(session.engine.assets().load<Atlas>("huge.atlas"), 1);
+
+  session.frames(5);
+
+  CHECK(session.pixel(LogicalLeft + 40, 50) == Red);
 }

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <unordered_map>
 #include <vector>
 
@@ -47,7 +48,8 @@ namespace oly::render2d::detail {
     uint64_t revision;
     uint32_t width;
     uint32_t height;
-    std::vector<uint8_t> pixels;
+    // Shared by both instances of the snapshot: a revision's content never changes.
+    std::shared_ptr<const std::vector<uint8_t>> pixels;
     std::vector<AtlasRectangle> rectangles;
   };
 

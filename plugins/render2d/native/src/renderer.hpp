@@ -43,6 +43,7 @@ namespace oly::render2d::detail {
     std::vector<StagedChunk> stagedChunks_;
     std::unordered_map<uint64_t, SDL_GPUBuffer*> chunks_; // keyed by entityKey
     std::unordered_map<uint64_t, AtlasTexture> atlases_; // keyed by the atlas handle
+    std::unordered_map<uint64_t, uint64_t> rejectedRevisions_; // by atlas handle: a revision with no texture, not retried
     std::vector<uint32_t> spriteOrder_;
     std::vector<uint32_t> chunkOrder_;
 

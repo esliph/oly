@@ -1,6 +1,7 @@
 #include "renderer.hpp"
 
 #include <SDL3/SDL_error.h>
+#include <SDL3/SDL_log.h>
 
 #include <algorithm>
 #include <cstring>
@@ -18,6 +19,8 @@ namespace oly::render2d::detail {
   namespace {
     constexpr uint32_t VerticesPerQuad = 6;
     constexpr uint32_t ChunkBytes = ChunkTiles * sizeof(uint16_t);
+    // SDL's GPU API has no query for the device's limit, and a driver may accept a larger image and misbehave.
+    constexpr uint32_t MaxAtlasSide = 16384;
 
     // The std140 layout of the View block in the vertex shaders.
     struct ViewUniform {
@@ -280,7 +283,11 @@ namespace oly::render2d::detail {
     });
 
     for (const ExtractedAtlas& extracted : drawList.atlases) {
-      if (!atlases_.contains(handleKey(extracted.handle)) && !extracted.pixels.empty()) {
+      const uint64_t key = handleKey(extracted.handle);
+      const auto rejected = rejectedRevisions_.find(key);
+      const bool known = atlases_.contains(key) || (rejected != rejectedRevisions_.end() && rejected->second == extracted.revision);
+
+      if (!known && !extracted.pixels->empty()) {
         uploadAtlas(pass, extracted);
       }
     }
@@ -290,7 +297,14 @@ namespace oly::render2d::detail {
     const uint32_t rectangleCount = static_cast<uint32_t>(extracted.rectangles.size());
     // A buffer of size 0 is invalid, so an atlas with no rectangles keeps one that no index reaches.
     const uint32_t rectangleBytes = std::max(rectangleCount, 1u) * 4 * sizeof(float);
-    const uint32_t pixelBytes = static_cast<uint32_t>(extracted.pixels.size());
+    const uint32_t pixelBytes = static_cast<uint32_t>(extracted.pixels->size());
+
+    if (extracted.width > MaxAtlasSide || extracted.height > MaxAtlasSide) {
+      SDL_LogError(SDL_LOG_CATEGORY_RENDER, "render2d: an atlas of %u x %u pixels is not drawn: the limit is %u a side", extracted.width, extracted.height, MaxAtlasSide);
+      rejectedRevisions_[handleKey(extracted.handle)] = extracted.revision;
+
+      return;
+    }
 
     SDL_GPUTextureCreateInfo info{};
     info.type = SDL_GPU_TEXTURETYPE_2D;
@@ -305,7 +319,10 @@ namespace oly::render2d::detail {
     SDL_GPUTexture* texture = SDL_CreateGPUTexture(gpu_, &info);
 
     if (texture == nullptr) {
-      fail("SDL GPU atlas texture");
+      SDL_LogError(SDL_LOG_CATEGORY_RENDER, "render2d: an atlas of %u x %u pixels is not drawn: %s", extracted.width, extracted.height, SDL_GetError());
+      rejectedRevisions_[handleKey(extracted.handle)] = extracted.revision;
+
+      return;
     }
 
     SDL_GPUBuffer* rectangles = createStorageBuffer(gpu_, rectangleBytes);
@@ -322,7 +339,7 @@ namespace oly::render2d::detail {
       *values++ = static_cast<float>(rectangle.height);
     }
 
-    std::memcpy(mapped + rectangleBytes, extracted.pixels.data(), pixelBytes);
+    std::memcpy(mapped + rectangleBytes, extracted.pixels->data(), pixelBytes);
     SDL_UnmapGPUTransferBuffer(gpu_, transfer);
 
     copyToBuffer(pass, transfer, 0, rectangles, rectangleBytes, false);

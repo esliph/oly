@@ -133,7 +133,9 @@ With a native window, `Plugin` also installs what `installWithoutDevice` does an
 - by `layer`, lower first; within a layer the chunks, then the sprites grouped by atlas
 - with nearest sampling and alpha blending; a sprite is multiplied by its tint
 
-An atlas texture is re-created when the asset's `revision` changes, so a hot reload is drawn without a restart.
+An atlas texture is re-created when the asset's `revision` changes, so a hot reload is drawn without a restart. It is kept while the asset is loaded, also in frames where nothing names it.
+
+An atlas over 16384 pixels on a side, or one the GPU cannot create a texture for, is not drawn: `render2d` logs it once and draws the rest.
 
 A game's own system in `app::Render` that takes `FrameRes<Device>` orders itself against it, with `.after("render2d.drawFrame")` or `.before(...)`; two writers of the device with no order stop the first frame.
 
