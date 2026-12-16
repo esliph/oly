@@ -459,6 +459,7 @@ namespace oly::app {
     std::fill(requestedStates_.begin(), requestedStates_.end(), NoStateIndex);
     scheduler_.queue_.recoverFromInterruptedRun();
     launchedSteps_ = 0;
+    frameRecords_[launchedRecord_].stepCount_ = 0;
     inFrame_ = false;
     actions_.setDeclarationsLocked(false);
     restartClock();
@@ -613,6 +614,12 @@ namespace oly::app {
   // renders while they run.
   void Engine::runPipelinedFrame(double nowSeconds, FrameTiming& timing) {
     interpolation_ = launchInterpolation_;
+
+    if (timingEnabled_) {
+      // The launched record holds the steps just joined; the simulation thread takes the one that is neither it nor the finished one.
+      writingRecord_ = launchedRecord_;
+      launchedRecord_ = 3 - writingRecord_ - finishedRecord_;
+    }
 
     if (timingEnabled_ && launchedSteps_ > 0) {
       timing.steps = launchedSteps_;

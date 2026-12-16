@@ -849,6 +849,8 @@ A `FrameRecord` (`oly/app/frame_record.hpp`) holds:
 - `stepBlocks(step, slot)`: the `BlockTiming` entries of `stepSystems(step)[slot]` in that step.
 - `frameSystems()` and `frameFlushes()`: the entries of the extraction phases, then of the render phases. A system of a render phase that did not run in this frame has `ran == false`.
 
+In [the pipelined mode](#the-pipelined-mode) the steps of a record are the ones its frame joined, which the frame before launched, so a step can start before the render of the record before it ends.
+
 The finished record does not change while the next frame runs, so a system of frame k + 1 reads frame k. A reference to it is valid until the next `frame` returns, and the names in it until the next `setTimingEnabled`. The storage is allocated when the timing slots are built: a timed frame allocates nothing for it.
 
 ### `Engine::systemTimings` and `Engine::flushTimings`
