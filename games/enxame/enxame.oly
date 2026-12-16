@@ -21,6 +21,5 @@ action place: button
 action cursor: pointer
 resource Random { state: u64 }
 resource MapSeed { seed: u64 }
-asset Atlas
 asset Tileset
 asset Chunk

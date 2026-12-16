@@ -53,7 +53,7 @@ else()
     SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/enxame.oly
     SOURCES ${gameSources}
     DEPENDS ecs assets app input native_host
-    PLUGINS physics2d camera2d waves railgun sdl_renderer inspector_imgui)
+    PLUGINS physics2d camera2d waves railgun render2d inspector_imgui)
   target_include_directories(enxame PRIVATE native native/workloads desktop)
   target_link_libraries(enxame PRIVATE enxame_core)
   target_compile_definitions(enxame PRIVATE ENXAME_HAS_ASSET_LOADERS=1)
@@ -73,7 +73,7 @@ else()
   # libraries, and build after it.
   get_target_property(enxameIncludeDirectories enxame INCLUDE_DIRECTORIES)
   get_target_property(enxameLibraries enxame LINK_LIBRARIES)
-  add_executable(enxame_unit tests/unit.cpp native/assets.cpp native/asset_writer.cpp native/streaming.cpp native/draw_snapshot.cpp)
+  add_executable(enxame_unit tests/unit.cpp native/assets.cpp native/asset_writer.cpp native/streaming.cpp native/draw_snapshot.cpp desktop/terrain_chunks.cpp desktop/window_sprites.cpp)
   target_include_directories(enxame_unit PRIVATE ${enxameIncludeDirectories})
   target_link_libraries(enxame_unit PRIVATE ${enxameLibraries})
   target_compile_definitions(enxame_unit PRIVATE ENXAME_HAS_ASSET_LOADERS=1)
@@ -88,8 +88,12 @@ else()
 
   add_test(NAME enxame.railgun COMMAND enxame_railgun)
 
-  add_test(NAME enxame.headless COMMAND enxame --frames 120)
-  set_tests_properties(enxame.headless PROPERTIES ENVIRONMENT SDL_VIDEO_DRIVER=dummy)
+  # The window draws on render2d's device, and Vulkan does not run under Wine. Leak detection is off for the reason given in
+  # render2d's tests.
+  if(NOT CMAKE_CROSSCOMPILING)
+    add_test(NAME enxame.headless COMMAND enxame --frames 120)
+    set_tests_properties(enxame.headless PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;ASAN_OPTIONS=detect_leaks=0")
+  endif()
 
   # enxame_expect_exit(<name> <exit code> <stderr text> <arguments...>)
   # The argument @OUT@ becomes a per-test file path that must not exist after the run.
