@@ -2,7 +2,7 @@
 
 #include <SDL3/SDL.h>
 #include <backends/imgui_impl_sdl3.h>
-#include <backends/imgui_impl_sdlrenderer3.h>
+#include <backends/imgui_impl_sdlgpu3.h>
 #include <imgui.h>
 
 #include <algorithm>
@@ -100,7 +100,7 @@ namespace oly::inspector_imgui::detail {
     }
   }
 
-  Frontend::Frontend(app::Engine& engine, native_host::Window& window, sdl_renderer::Device& device, inspector::Plugin& inspector)
+  Frontend::Frontend(app::Engine& engine, native_host::Window& window, render2d::Device& device, inspector::Plugin& inspector)
     : engine_(engine),
       window_(window),
       device_(device),
@@ -115,17 +115,22 @@ namespace oly::inspector_imgui::detail {
     // drag that leaves the window.
     const std::optional<std::string> clickthrough = readHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH);
     const std::optional<std::string> autoCapture = readHint(SDL_HINT_MOUSE_AUTO_CAPTURE);
-    ImGui_ImplSDL3_InitForSDLRenderer(window_.window(), device_.renderer());
+    ImGui_ImplSDL3_InitForSDLGPU(window_.window());
     restoreHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, clickthrough);
     restoreHint(SDL_HINT_MOUSE_AUTO_CAPTURE, autoCapture);
-    ImGui_ImplSDLRenderer3_Init(device_.renderer());
+
+    ImGui_ImplSDLGPU3_InitInfo backend{};
+    backend.Device = device_.gpu();
+    backend.ColorTargetFormat = device_.targetFormat();
+    backend.MSAASamples = SDL_GPU_SAMPLECOUNT_1;
+    ImGui_ImplSDLGPU3_Init(&backend);
     filter_ = window_.addEventFilter(&filterEvent, this);
   }
 
   Frontend::~Frontend() {
     window_.removeEventFilter(filter_);
     ImGui::SetCurrentContext(context_);
-    ImGui_ImplSDLRenderer3_Shutdown();
+    ImGui_ImplSDLGPU3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext(context_);
   }
@@ -169,7 +174,7 @@ namespace oly::inspector_imgui::detail {
 
   void Frontend::build(const app::StepInfo& step) {
     ImGui::SetCurrentContext(context_);
-    ImGui_ImplSDLRenderer3_NewFrame();
+    ImGui_ImplSDLGPU3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
     drawPanel(step);
@@ -179,15 +184,18 @@ namespace oly::inspector_imgui::detail {
   void Frontend::submit() {
     ImGui::SetCurrentContext(context_);
 
-    SDL_Renderer* renderer = device_.renderer();
-    int width = 0;
-    int height = 0;
-    SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;
-    SDL_GetRenderLogicalPresentation(renderer, &width, &height, &mode);
+    ImDrawData* drawData = ImGui::GetDrawData();
+    SDL_GPUCommandBuffer* commands = device_.commandBuffer();
+    Imgui_ImplSDLGPU3_PrepareDrawData(drawData, commands);
 
-    SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
-    ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
-    SDL_SetRenderLogicalPresentation(renderer, width, height, mode);
+    SDL_GPUColorTargetInfo color{};
+    color.texture = device_.target();
+    color.load_op = SDL_GPU_LOADOP_LOAD;
+    color.store_op = SDL_GPU_STOREOP_STORE;
+
+    SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commands, &color, 1, nullptr);
+    ImGui_ImplSDLGPU3_RenderDrawData(drawData, commands, pass);
+    SDL_EndGPURenderPass(pass);
   }
 
   void Frontend::rebuild() {

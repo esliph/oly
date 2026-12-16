@@ -17,7 +17,7 @@ namespace oly::inspector_imgui {
   struct Overlay {};
 
   // A Dear ImGui panel over the game, drawn in window pixels, for the desktop host. Without a native_host::Window frame
-  // resource (a headless run) it registers nothing. It draws on the sdl_renderer::Device, so the game declares sdl_renderer;
+  // resource (a headless run) it registers nothing. It draws on the render2d::Device, so the game declares render2d;
   // the panel builds on the first frame, when the device exists. A click or a key the panel takes does not reach the action map.
   class Plugin final : public app::Plugin {
    private:

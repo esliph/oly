@@ -10,7 +10,7 @@
 #include "oly/ecs/entity.hpp"
 #include "oly/inspector/plugin.hpp"
 #include "oly/native_host/window.hpp"
-#include "oly/sdl_renderer/device.hpp"
+#include "oly/render2d/device.hpp"
 #include "widgets.hpp"
 
 struct ImGuiContext;
@@ -34,7 +34,7 @@ namespace oly::inspector_imgui::detail {
 
     app::Engine& engine_;
     native_host::Window& window_;
-    sdl_renderer::Device& device_;
+    render2d::Device& device_;
     inspector::Plugin& inspector_;
     ImGuiContext* context_;
     native_host::EventFilterId filter_;
@@ -56,7 +56,7 @@ namespace oly::inspector_imgui::detail {
     Failure failure_{{}, inspector::WriteError::None};
 
    public:
-    Frontend(app::Engine& engine, native_host::Window& window, sdl_renderer::Device& device, inspector::Plugin& inspector);
+    Frontend(app::Engine& engine, native_host::Window& window, render2d::Device& device, inspector::Plugin& inspector);
     ~Frontend();
     Frontend(const Frontend&) = delete;
     Frontend& operator=(const Frontend&) = delete;
@@ -66,7 +66,7 @@ namespace oly::inspector_imgui::detail {
     bool consume(const SDL_Event& event);
     // Runs the frame of ImGui up to ImGui::Render, and the panel's reads and edits of the World.
     void build(const app::StepInfo& step);
-    // Draws what build produced. Touches the renderer only.
+    // Draws what build produced. Touches the device only.
     void submit();
 
    private:

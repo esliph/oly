@@ -113,7 +113,7 @@ The measured cost of propagation is in [Transforms](../transforms.md#what-it-cos
 
 ## inspector_imgui
 
-`plugins/inspector_imgui/` draws the panel of `inspector` with Dear ImGui over the `SDL_Renderer` of `sdl_renderer`, and is built only with `OLY_BUILD_NATIVE_HOST`. With no `native_host::Window` frame resource (a headless run), `install` returns at once, so no phase or system changes the order of a headless run. With one, it declares `Panel` and `Overlay` and registers `inspector_imgui.buildPanel` and `inspector_imgui.drawOverlay`; the first `buildPanel` creates the frontend and its event filter on the `Window`, when the device exists ([The panel](../../reference/plugins/inspector-imgui.md#the-panel)). Dear ImGui is a dependency of this plugin alone: the boundary lint refuses its headers under `engine/` ([Modules and boundaries](modules-and-boundaries.md)).
+`plugins/inspector_imgui/` draws the panel of `inspector` with Dear ImGui over the device of `render2d`, and is built only with `OLY_BUILD_NATIVE_HOST`. With no `native_host::Window` frame resource (a headless run), `install` returns at once, so no phase or system changes the order of a headless run. With one, it declares `Panel` and `Overlay` and registers `inspector_imgui.buildPanel` and `inspector_imgui.drawOverlay`; the first `buildPanel` creates the frontend and its event filter on the `Window`, when the device exists ([The panel](../../reference/plugins/inspector-imgui.md#the-panel)). Dear ImGui is a dependency of this plugin alone: the boundary lint refuses its headers under `engine/` ([Modules and boundaries](modules-and-boundaries.md)).
 
 ## Test plugins
 

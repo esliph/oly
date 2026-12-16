@@ -21,7 +21,7 @@ A **host device** is a hardware resource the operating system hands to the progr
 
 Both roles are **frame services**: a role whose providers live on the frame side, where the `World` never sees them. A plugin provides a factory with `Engine::provideFrameService<Role, Provider>(name, factory)`, the game chooses with `chooseFrameService<Role>(name)` when several providers exist, and the first `frame` resolves each role. Only the chosen factory runs, so a provider the game did not choose never opens a device. The resolved provider lives twice on the frame side: as `FrameService<Role>`, for code that needs only the role, and under its own type, for the systems of the plugin that provided it.
 
-A factory may read another role with `engine.frameService<OtherRole>()`: the `GpuDevice` factory of `sdl_renderer` reads the `HostWindow`. It may return null, and the role then has no provider: `sdl_renderer` does that with no window. The `Engine` destroys the plugins first, then the frame services in reverse resolution order, so the inspector's frontend goes before the `SDL_Renderer`, and the renderer before the window.
+A factory may read another role with `engine.frameService<OtherRole>()`: the `GpuDevice` factory of `sdl_renderer` reads the `HostWindow`. It may return null, and the role then has no provider: `sdl_renderer` does that with no window. The `Engine` destroys the plugins first, then the frame services in reverse resolution order, so the inspector's frontend goes before the device it draws on, and the device before the window.
 
 ## The frame bracket
 

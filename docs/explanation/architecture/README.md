@@ -31,7 +31,7 @@ Three rules guide the design:
  TS client (@oly/core)                    native host (oly::native_host:
  web host (@oly/web-host: rAF,              SDL window, loop, input)
    visibility, keyboard, mouse)
- plugins (essentials2d, physics2d, camera2d; sdl_renderer, inspector and inspector_imgui on native)
+ plugins (essentials2d, physics2d, camera2d; sdl_renderer, render2d, inspector and inspector_imgui on native)
  ─────────────────────────────────────────────────────────────────────────
  core (C++): app: Engine (loop, phases, declared access, dispatch on the pool,
                   events, schedule, machines, save and restore)

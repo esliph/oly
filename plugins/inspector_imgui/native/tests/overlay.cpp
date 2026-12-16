@@ -30,8 +30,8 @@
 #include "oly/inspector_imgui/plugin.hpp"
 #include "oly/native_host/run.hpp"
 #include "oly/native_host/window.hpp"
-#include "oly/sdl_renderer/device.hpp"
-#include "oly/sdl_renderer/plugin.hpp"
+#include "oly/render2d/plugin.hpp"
+#include "target_capture.hpp"
 
 using oly::app::Engine;
 using oly::core::DescriptorKind;
@@ -141,37 +141,6 @@ namespace {
     return true;
   }
 
-  struct Pixels {
-    SDL_Color insidePanel{};
-    SDL_Color belowPanel{};
-  };
-
-  struct CapturePhase {};
-
-  void readPixels(oly::app::FrameRes<oly::sdl_renderer::Device> device, oly::app::FrameRes<Pixels> pixels) {
-    SDL_Renderer* renderer = device->renderer();
-    int width = 0;
-    int height = 0;
-    SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;
-    SDL_GetRenderLogicalPresentation(renderer, &width, &height, &mode);
-    SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
-
-    const auto read = [renderer](int x, int y) {
-      const SDL_Rect area{x, y, 1, 1};
-      SDL_Surface* image = SDL_RenderReadPixels(renderer, &area);
-      SDL_Color color{};
-      REQUIRE(image != nullptr);
-      SDL_ReadSurfacePixel(image, 0, 0, &color.r, &color.g, &color.b, &color.a);
-      SDL_DestroySurface(image);
-
-      return color;
-    };
-
-    pixels->insidePanel = read(20, 20);
-    pixels->belowPanel = read(20, 350);
-    SDL_SetRenderLogicalPresentation(renderer, width, height, mode);
-  }
-
   // The text the panel drew in the last frame, read through ImGui's log, which also draws the items a scroll hides.
   struct PanelText {
     std::string lastFrame;
@@ -222,7 +191,7 @@ namespace {
     void startEngine() {
       holder.emplace(world);
       installWindow(*holder, Window({"overlay", WindowWidth, WindowHeight})).setLogicalSize({LogicalSize, LogicalSize});
-      holder->installPlugin<oly::sdl_renderer::Plugin>();
+      holder->installPlugin<oly::render2d::Plugin>();
     }
 
     Engine& engine() {
@@ -370,30 +339,12 @@ TEST_CASE("a press outside released over the panel leaves nothing held") {
 
 TEST_CASE("the panel draws in window pixels") {
   Session session;
-  Pixels& pixels = session.engine().insertFrameResource(Pixels{});
-  session.engine().addPhase<CapturePhase>(oly::app::Frame{}).after<oly::inspector_imgui::Overlay>();
-  session.engine().addSystem<&readPixels>(CapturePhase{}, "readPixels");
+  render2d_testing::addTargetCapture<oly::inspector_imgui::Overlay>(session.engine());
 
   session.frames(3);
 
-  CHECK((pixels.insidePanel.r != 0 || pixels.insidePanel.g != 0 || pixels.insidePanel.b != 0));
-  CHECK(pixels.belowPanel.r == 0);
-  CHECK(pixels.belowPanel.g == 0);
-  CHECK(pixels.belowPanel.b == 0);
-}
-
-TEST_CASE("the game's logical presentation survives the overlay") {
-  Session session;
-
-  session.frames(3);
-
-  int width = 0;
-  int height = 0;
-  SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;
-  REQUIRE(SDL_GetRenderLogicalPresentation(session.engine().frameResource<oly::sdl_renderer::Device>().renderer(), &width, &height, &mode));
-  CHECK(width == LogicalSize);
-  CHECK(height == LogicalSize);
-  CHECK(mode == SDL_LOGICAL_PRESENTATION_LETTERBOX);
+  CHECK(render2d_testing::capturedPixel(session.engine(), 20, 20) != render2d_testing::Rgba{0, 0, 0, 255});
+  CHECK(render2d_testing::capturedPixel(session.engine(), 20, 350) == render2d_testing::Rgba{0, 0, 0, 255});
 }
 
 TEST_CASE("no imgui.ini is written") {

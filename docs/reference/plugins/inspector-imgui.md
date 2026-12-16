@@ -24,7 +24,7 @@ oly_add_game(<target>
 | C++ namespace and header | `oly::inspector_imgui`, `oly/inspector_imgui/plugin.hpp` |
 | environments | `native`, in a build with `OLY_BUILD_NATIVE_HOST`; elsewhere `PLUGINS inspector_imgui` stops configure with `unknown plugin inspector_imgui` |
 
-The plugin has no schema. It declares [`sdl_renderer`](sdl-renderer.md) (`PLUGINS inspector sdl_renderer`) and draws only on `sdl_renderer::Device`: a game that chooses another `GpuDevice` and installs the inspector stops at registration with the "frame resource ... not inserted" error. It needs the [`Window`](../native-host.md#the-window) that `runGame` installs as a frame resource before `setUpGame`. Without a `Window` (a headless run, or a test with no window), installing it registers no phase and no system, and creates no ImGui context.
+The plugin has no schema. It declares [`render2d`](render2d.md) (`PLUGINS inspector render2d`) and draws only on `render2d::Device`: a game that chooses another `GpuDevice` and installs the inspector stops at registration with the "frame resource ... not inserted" error. It needs the [`Window`](../native-host.md#the-window) that `runGame` installs as a frame resource before `setUpGame`. Without a `Window` (a headless run, or a test with no window), installing it registers no phase and no system, and creates no ImGui context.
 
 The device exists only when registration closes, so the plugin builds its panel (the ImGui context, its backends and the event filter) on the first run of `inspector_imgui.buildPanel`, in the first frame. The first frame shows no panel yet.
 
@@ -43,7 +43,7 @@ A render phase, after `oly::app::Render`. It holds the system that draws what th
 | Name | Runs in | What it does |
 |---|---|---|
 | `inspector_imgui.buildPanel` | `Panel` | runs the frame of ImGui, reads the `World` and applies the edits; exclusive, so `Panel` runs after `Extract` |
-| `inspector_imgui.drawOverlay` | `Overlay` | draws the panel with the renderer of `sdl_renderer::Device`, between `beginFrame` and `present` |
+| `inspector_imgui.drawOverlay` | `Overlay` | draws the panel in a render pass of its own on the target of `render2d::Device`, between `beginFrame` and `present` |
 
 The plugin also registers an event filter on the `Window` ([Native host](../native-host.md#event-filters)).
 
@@ -84,6 +84,6 @@ The listing, the entity page and the rows are rebuilt every 0.5 s of game time w
 
 - A mouse press or motion over the panel, while a list of the panel is open, or during a drag that started on it does not reach the action map. A key press does not reach it while a field of the panel has the keyboard.
 - Every release reaches the action map, so an action cannot stay held.
-- The panel draws in window pixels: it turns off the renderer's logical presentation while it draws, and restores it after.
+- The panel draws in window pixels: its pass covers the whole target, outside the letterboxed viewport.
 - It writes no `imgui.ini`, and leaves the cursor, `SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH` and `SDL_HINT_MOUSE_AUTO_CAPTURE` as the game set them.
 - A second `Engine` on the same `World` takes the panel over.
