@@ -8,7 +8,7 @@
 
 namespace enxame {
   // runGame<G> needs a default-constructible game, so main hands the choice over through this setter.
-  void setWindowScenario(ScenarioId scenario, uint32_t size, std::string assetDirectory);
+  void setWindowScenario(ScenarioId scenario, uint32_t size, std::string assetDirectory, std::string frameReportPath);
 
   class EnxameGame : public oly::native_host::Game {
    public:

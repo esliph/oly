@@ -2,6 +2,8 @@
 
 #include <SDL3/SDL_gpu.h>
 
+#include <chrono>
+#include <cstdint>
 #include <memory>
 
 #include "oly/app/host_devices.hpp"
@@ -26,6 +28,10 @@ namespace oly::render2d {
     app::Extent targetSize_{0, 0};
     app::Extent swapchainSize_{0, 0};
     std::unique_ptr<detail::Renderer> renderer_;
+    SDL_GPUFence* fence_ = nullptr;
+    std::chrono::steady_clock::time_point submitted_{};
+    uint64_t lastGpuNanoseconds_ = 0;
+    bool measureGpu_ = false;
 
    public:
     // Throws std::runtime_error with SDL's message when SDL cannot create the device or claim the window.
@@ -42,6 +48,12 @@ namespace oly::render2d {
     app::Extent logicalSize() const noexcept;
     detail::Renderer& renderer() noexcept;
 
+    // While on, each present takes a fence and the next beginFrame waits on it.
+    void setMeasureGpu(bool measure) noexcept;
+    // From the submit of the last measured frame until the next beginFrame saw its fence signaled: an upper bound of the
+    // frame's GPU time, with the queue wait and the CPU time between the two calls. 0 before the first measurement.
+    uint64_t lastGpuNanoseconds() const noexcept;
+
     // False when no swapchain texture is acquired (minimized, swapchain recreated): the command buffer is cancelled.
     // Otherwise re-creates the target if the window's pixel size changed and clears it to black.
     bool beginFrame() override;
@@ -50,5 +62,6 @@ namespace oly::render2d {
    private:
     void recreateTarget(app::Extent pixels);
     void clearTarget();
+    void collectFence();
   };
 }

@@ -8,9 +8,9 @@
 #include "extraction.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/native_host/window.hpp"
-#include "renderer.hpp"
 #include "oly/render2d/atlas.hpp"
 #include "oly/render2d/device.hpp"
+#include "renderer.hpp"
 
 namespace oly::render2d {
   namespace {
@@ -23,6 +23,8 @@ namespace oly::render2d {
     void drawFrame(app::FrameRes<Device> device, app::Extracted<detail::DrawList> drawList, app::FrameRes<detail::ChunkResidency> residency, app::FrameRes<const View> view, app::FrameRes<Statistics> statistics) {
       const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
       detail::Renderer& renderer = device->renderer();
+      device->setMeasureGpu(statistics->measureGpu);
+      statistics->gpuNanoseconds = device->lastGpuNanoseconds();
 
       for (const ecs::Entity entity : residency->frees()) {
         renderer.free(entity);

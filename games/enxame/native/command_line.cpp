@@ -8,7 +8,7 @@
 namespace enxame {
   namespace {
     constexpr const char* Usage =
-      "usage: enxame [--scenario <name>] [--size <n>] [--frames <n>]\n"
+      "usage: enxame [--scenario <name>] [--size <n>] [--frames <n>] [--frame-report <file.json>]\n"
       "       enxame --headless --scenario <name> --size <n> --commit <sha> --out <file.json> [--timing on|off] [--steps <n>] [--threads <n>] [--archetype-idle <n>] [--hash-trace <file>]\n"
       "                [--assets <folder>] [--naive-chunks] [--save-at <frame> --save <file>] [--restore <file> [--resave <file>]]\n"
       "       enxame --write-assets <folder>\n"
@@ -136,6 +136,8 @@ namespace enxame {
         options.writeAssets = arguments[++index];
       } else if (argument == "--assets" && hasValue) {
         options.assets = arguments[++index];
+      } else if (argument == "--frame-report" && hasValue) {
+        options.frameReport = arguments[++index];
       } else if (argument == "--pipelined") {
         options.pipelined = true;
       } else if (argument == "--render-workload") {
@@ -170,6 +172,10 @@ namespace enxame {
     }
 
     if (options.headless) {
+      if (!options.frameReport.empty()) {
+        return refuse("--frame-report is for the window");
+      }
+
       if (options.passThrough.size() > 1) {
         return refuse("unknown option ", options.passThrough[1]);
       }

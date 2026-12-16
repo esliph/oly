@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "assets.hpp"
+#include "frame_report.hpp"
 #include "oly/app/system_parameters.hpp"
 #include "oly/assets/file_source.hpp"
 #include "oly/camera2d/plugin.hpp"
@@ -24,6 +25,7 @@ namespace enxame {
     ScenarioId windowScenario = ScenarioId::Playable;
     uint32_t windowSize = 0;
     std::string windowAssetDirectory;
+    std::string windowFrameReportPath;
 
     struct ViewFromCamera {};
 
@@ -58,13 +60,18 @@ namespace enxame {
 
       engine.addPhase<ViewFromCamera>(oly::app::Frame{}).after<oly::camera2d::LateView>().before<oly::app::Render>();
       engine.addSystem<&copyLateCamera>(ViewFromCamera{}, "copyLateCamera");
+
+      if (!windowFrameReportPath.empty()) {
+        addFrameReport(engine, windowFrameReportPath);
+      }
     }
   }
 
-  void setWindowScenario(ScenarioId scenario, uint32_t size, std::string assetDirectory) {
+  void setWindowScenario(ScenarioId scenario, uint32_t size, std::string assetDirectory, std::string frameReportPath) {
     windowScenario = scenario;
     windowSize = size;
     windowAssetDirectory = std::move(assetDirectory);
+    windowFrameReportPath = std::move(frameReportPath);
   }
 
   EnxameGame::EnxameGame()

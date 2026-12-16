@@ -49,6 +49,10 @@ namespace oly::render2d {
     SDL_WaitForGPUIdle(gpu_);
     renderer_.reset();
 
+    if (fence_ != nullptr) {
+      SDL_ReleaseGPUFence(gpu_, fence_);
+    }
+
     if (target_ != nullptr) {
       SDL_ReleaseGPUTexture(gpu_, target_);
     }
@@ -85,7 +89,17 @@ namespace oly::render2d {
     return *renderer_;
   }
 
+  void Device::setMeasureGpu(bool measure) noexcept {
+    measureGpu_ = measure;
+  }
+
+  uint64_t Device::lastGpuNanoseconds() const noexcept {
+    return lastGpuNanoseconds_;
+  }
+
   bool Device::beginFrame() {
+    collectFence();
+
     const app::Extent pixels = window_.pixelSize();
     const bool minimized = (SDL_GetWindowFlags(sdlWindow_) & SDL_WINDOW_MINIMIZED) != 0;
 
@@ -133,9 +147,29 @@ namespace oly::render2d {
     blit.filter = SDL_GPU_FILTER_NEAREST;
     SDL_BlitGPUTexture(commandBuffer_, &blit);
 
-    SDL_SubmitGPUCommandBuffer(commandBuffer_);
+    if (measureGpu_) {
+      submitted_ = std::chrono::steady_clock::now();
+      fence_ = SDL_SubmitGPUCommandBufferAndAcquireFence(commandBuffer_);
+    } else {
+      SDL_SubmitGPUCommandBuffer(commandBuffer_);
+    }
+
     commandBuffer_ = nullptr;
     swapchain_ = nullptr;
+  }
+
+  void Device::collectFence() {
+    if (fence_ == nullptr) {
+      return;
+    }
+
+    if (SDL_WaitForGPUFences(gpu_, true, &fence_, 1)) {
+      const std::chrono::steady_clock::duration elapsed = std::chrono::steady_clock::now() - submitted_;
+      lastGpuNanoseconds_ = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count());
+    }
+
+    SDL_ReleaseGPUFence(gpu_, fence_);
+    fence_ = nullptr;
   }
 
   void Device::recreateTarget(app::Extent pixels) {

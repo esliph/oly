@@ -93,3 +93,17 @@ TEST_CASE("with no HostWindow the role resolves to no provider and frames run") 
 
   CHECK(engine.frameService<GpuDevice>() == nullptr);
 }
+
+TEST_CASE("the GPU time is measured only while the statistics ask for it") {
+  Session session;
+  session.engine.frame(0.0);
+  oly::render2d::Statistics& statistics = session.engine.frameResource<oly::render2d::Statistics>();
+  CHECK(statistics.gpuNanoseconds == 0);
+
+  statistics.measureGpu = true;
+  for (int frame = 1; frame <= 3; ++frame) {
+    session.engine.frame(frame / 60.0);
+  }
+
+  CHECK(statistics.gpuNanoseconds > 0);
+}
