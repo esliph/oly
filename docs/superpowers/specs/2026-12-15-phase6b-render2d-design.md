@@ -205,7 +205,9 @@ component TileChunk { atlas: handle<Atlas>, tileSize: f32, tiles: [u16; 1024], l
   loaders; its tileset depends on `render2d::Atlas` instead of `game::Atlas`.
 - The texture is created on the GPU the first time a render system sees the atlas loaded, and re-created when the asset
   server reloads it (phase 5's hot reload). A sprite whose atlas is not loaded yet is not drawn.
-- The extraction carries the atlas by handle; it acquires the handles it holds across steps (phase 5 spec §8).
+- The extraction carries the atlas by handle and does not acquire it: it holds `UntypedHandle`s, keeps an atlas it has
+  seen while the handle still resolves (also with no sprite or chunk naming it), and drops it once the handle no longer
+  does. The pixels are copied to the CPU once per atlas revision and that copy is shared by the snapshots.
 
 ### 6.5 Extraction and draw
 

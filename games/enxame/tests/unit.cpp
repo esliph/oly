@@ -19,6 +19,7 @@
 #include "chunk_streaming.hpp"
 #include "draw_snapshot.hpp"
 #include "flow_field.hpp"
+#include "frame_samples.hpp"
 #include "hashing.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/assets/file_source.hpp"
@@ -486,6 +487,70 @@ namespace {
     check(tenMedian == 5 && tenHigh == 10, "percentile: 1..10 gives p50 5 and p99 10");
   }
 
+  std::chrono::steady_clock::time_point atNanoseconds(uint64_t nanoseconds) {
+    return std::chrono::steady_clock::time_point{std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::nanoseconds(nanoseconds))};
+  }
+
+  void aSampleWindowKeepsTheMostRecentValues() {
+    enxame::SampleWindow window(3);
+
+    for (uint64_t value : {100u, 90u, 3u, 1u, 2u}) {
+      window.add(value);
+    }
+
+    check(window.size() == 3 && window.percentileOrZero(100.0) == 3, "SampleWindow: a full window drops its oldest value");
+  }
+
+  void frameSamplesMeasureOneFrameInN() {
+    enxame::FrameSamples samples(64, 8);
+    std::vector<uint64_t> measured;
+
+    for (uint64_t frame = 0; frame < 24; ++frame) {
+      if (samples.measuresNextFrame()) {
+        measured.push_back(frame);
+      }
+
+      samples.record(atNanoseconds(frame), 1, 0);
+    }
+
+    check(measured == std::vector<uint64_t>{7, 15, 23}, "FrameSamples: the last frame of each group of N takes the fence");
+  }
+
+  void frameSamplesCountAGpuTimeOnce() {
+    enxame::FrameSamples samples(64, 8);
+
+    for (uint64_t frame = 0; frame < 24; ++frame) {
+      // As render2d publishes it: the time of frame 7 from frame 8 on, that of frame 15 from frame 16 on.
+      const uint64_t published = frame < 8 ? 0 : (frame < 16 ? 500 : 900);
+      samples.record(atNanoseconds(frame), 1, published);
+    }
+
+    check(samples.gpus().size() == 2 && samples.gpus().percentileOrZero(50.0) == 500 && samples.gpus().percentileOrZero(100.0) == 900, "FrameSamples: a GPU time that persists is counted once");
+  }
+
+  void frameSamplesLeaveThePeriodsAfterAFenceOut() {
+    enxame::FrameSamples samples(64, 8);
+    uint64_t now = 0;
+
+    for (uint64_t frame = 0; frame < 16; ++frame) {
+      // The wait, the refill and the catch-up steps of the pipeline: the three periods after frame 7.
+      now += frame >= 8 && frame <= 10 ? 9000 : 10;
+      samples.record(atNanoseconds(now), 1, 0);
+    }
+
+    check(samples.periods().size() == 12 && samples.periods().percentileOrZero(100.0) == 10, "FrameSamples: the three periods after a measured frame are not sampled");
+  }
+
+  void frameSamplesCountEveryFramePastTheCapacity() {
+    enxame::FrameSamples samples(4, 8);
+
+    for (uint64_t frame = 0; frame < 40; ++frame) {
+      samples.record(atNanoseconds(frame), frame, 0);
+    }
+
+    check(samples.frames() == 40 && samples.renders().size() == 4, "FrameSamples: frames is the total while the samples stay within the capacity");
+  }
+
   void fnv1aMatchesTheReference() {
     const uint64_t hash = enxame::fnv1a(enxame::FnvOffsetBasis, "a", 1);
 
@@ -670,6 +735,11 @@ int main() {
   spatialHashClampsOutsidePoints();
   spatialHashEmptyRebuild();
   percentileIsNearestRank();
+  aSampleWindowKeepsTheMostRecentValues();
+  frameSamplesMeasureOneFrameInN();
+  frameSamplesCountAGpuTimeOnce();
+  frameSamplesLeaveThePeriodsAfterAFenceOut();
+  frameSamplesCountEveryFramePastTheCapacity();
   fnv1aMatchesTheReference();
   generateKeepsTheBaseFree();
   chunksNearClipsToTheMapAndKeepsRowOrder();
