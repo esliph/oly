@@ -832,6 +832,25 @@ for (const oly::app::SystemTiming& timing : engine.systemTimings()) {
 }
 ```
 
+### The records of a frame
+
+```cpp
+const FrameRecord& lastFrameRecord() const noexcept;
+bool pipelined() const noexcept;
+```
+
+With timing on, the `Engine` keeps the records of every fixed step of a frame, not only the last one. `lastFrameRecord()` returns the record of the last frame that returned with timing on. It is empty before that frame and while timing is off. `pipelined()` is `EngineConfig::pipelined`.
+
+A `FrameRecord` (`oly/app/frame_record.hpp`) holds:
+
+- `frame()`: the frame's `FrameTiming`, which `Engine::frameTiming()` returns too.
+- `steps()`: one `StepTiming` (`startNanoseconds`, `endNanoseconds`) per fixed step, in order, at most `maxSteps()`.
+- `stepSystems(step)` and `stepFlushes(step)`: the `SystemTiming` and `FlushTiming` entries of the fixed-step phases, as they were when that step ended. `stepSystemCount()` and `stepFlushCount()` are their sizes.
+- `stepBlocks(step, slot)`: the `BlockTiming` entries of `stepSystems(step)[slot]` in that step.
+- `frameSystems()` and `frameFlushes()`: the entries of the extraction phases, then of the render phases. A system of a render phase that did not run in this frame has `ran == false`.
+
+The finished record does not change while the next frame runs, so a system of frame k + 1 reads frame k. A reference to it is valid until the next `frame` returns, and the names in it until the next `setTimingEnabled`. The storage is allocated when the timing slots are built: a timed frame allocates nothing for it.
+
 ### `Engine::systemTimings` and `Engine::flushTimings`
 
 ```cpp

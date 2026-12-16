@@ -53,6 +53,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - Every target built with `oly_warnings` (engine, plugins, games) compiles with `-ffp-contract=off`: a build with FMA instructions no longer fuses `a * b + c`, so its floating-point results can change by the last bit ([Publishing](docs/explanation/architecture/publishing.md)).
 
 ### Added
+- `Engine::lastFrameRecord()` returns a `FrameRecord`: the timing records of every fixed step of the last frame (`StepTiming`, its systems, blocks and flushes) and of its extraction and render phases. `Engine::pipelined()` returns `EngineConfig::pipelined` ([The records of a frame](docs/reference/cpp/engine-and-systems.md#the-records-of-a-frame)).
 - `FlushTiming` records `startNanoseconds` and `endNanoseconds` on the timing clock.
 - The plugin `render2d` provides the `GpuDevice` role over SDL3's GPU API (Vulkan, SPIR-V) on the `HostWindow`, as a second provider beside `sdl_renderer`; a draw system takes `FrameRes<render2d::Device>` ([render2d](docs/reference/plugins/render2d.md)).
 - `render2d::Device::setMeasureGpu` and `lastGpuNanoseconds`, an upper bound of a frame's GPU time, turned on by `Statistics::measureGpu` ([Device](docs/reference/plugins/render2d.md#device)).

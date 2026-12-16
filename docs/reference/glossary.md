@@ -67,6 +67,7 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | recovery: what the next `frame` does after an exception left the previous frame unfinished | `Engine::inFrame()` | — | — |
 | interrupted frame: a frame that an exception ended; until the next `frame`, registrations throw | — | — | `ContractError` |
 | contract error: a call the engine refuses; C++ stops on `OLY_ASSERT` in debug builds, TypeScript throws | `OLY_ASSERT` | — | `ContractError` |
+| frame record: the timing records of every fixed step and frame phase of one frame | `Engine::lastFrameRecord`; `FrameRecord`, `StepTiming` | — | — |
 | system timing: the time each system and each flush took in the last frame | `Engine::setTimingEnabled`, `systemTimings`, `flushTimings`, `blockTimings`; `SystemTiming`, `FlushTiming`, `BlockTiming` | — | — |
 
 ## Systems

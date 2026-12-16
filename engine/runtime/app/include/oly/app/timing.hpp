@@ -42,6 +42,11 @@ namespace oly::app {
     uint64_t endNanoseconds;
   };
 
+  struct StepTiming {
+    uint64_t startNanoseconds;
+    uint64_t endNanoseconds;
+  };
+
   // Bounds of one frame on the setTimingEnabled clock. steps is the number of fixed steps that ran in this frame (pipeline off)
   // or that this frame joined at its start (pipeline on), and zero when there were none; the other fields are zero then too.
   struct FrameTiming {

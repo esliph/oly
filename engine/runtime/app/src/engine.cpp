@@ -509,14 +509,84 @@ namespace oly::app {
     }
 
     if (timingEnabled_) {
-      frameTiming_ = timing;
+      finishFrameRecord(timing);
     }
 
     inFrame_ = false;
     actions_.setDeclarationsLocked(false);
   }
 
+  void Engine::finishFrameRecord(const FrameTiming& timing) {
+    FrameRecord& record = frameRecords_[writingRecord_];
+    record.frame_ = timing;
+
+    const uint32_t firstSystem = firstTimingSlot_[extractionPhases_.front()];
+    const uint32_t firstFlush = flushSlot_[extractionPhases_.front()];
+    std::copy(systemTimings_.begin() + firstSystem, systemTimings_.end(), record.frameSystems_.begin());
+    std::copy(flushTimings_.begin() + firstFlush, flushTimings_.end(), record.frameFlushes_.begin());
+
+    // A frame whose GpuDevice refused to begin ran no render phase: their slots still hold an earlier frame's run.
+    for (SystemTiming& system : record.frameSystems_) {
+      system.ran = system.ran && system.startNanoseconds >= timing.extractStartNanoseconds;
+    }
+
+    for (FlushTiming& flush : record.frameFlushes_) {
+      if (flush.startNanoseconds < timing.extractStartNanoseconds) {
+        flush.nanoseconds = 0;
+        flush.startNanoseconds = flush.endNanoseconds = timing.renderStartNanoseconds;
+      }
+    }
+
+    finishedRecord_ = writingRecord_;
+    recordFinished_ = true;
+  }
+
+  void Engine::runFixedSteps(uint32_t count, FrameRecord& record) {
+    if (!timingEnabled_) {
+      for (uint32_t step = 0; step < count; ++step) {
+        runFixedStep();
+      }
+
+      return;
+    }
+
+    for (uint32_t step = 0; step < count; ++step) {
+      const uint64_t start = clockNanoseconds();
+      runFixedStep();
+      recordStep(record, start, clockNanoseconds());
+    }
+  }
+
+  void Engine::recordStep(FrameRecord& record, uint64_t start, uint64_t end) {
+    const uint32_t step = record.stepCount_++;
+    OLY_ASSERT(step < record.maxSteps_, "recordStep: step %u of at most %u", step, record.maxSteps_);
+
+    const uint32_t firstPhase = fixedStepPhases_.front();
+    const uint32_t systemCount = record.stepSystemCount_;
+    const uint32_t flushCount = record.stepFlushCount_;
+    const auto systems = systemTimings_.begin() + firstTimingSlot_[firstPhase];
+    const auto flushes = flushTimings_.begin() + flushSlot_[firstPhase];
+
+    record.steps_[step] = StepTiming{start, end};
+    std::copy(systems, systems + systemCount, record.stepSystems_.begin() + static_cast<size_t>(step) * systemCount);
+    std::copy(flushes, flushes + flushCount, record.stepFlushes_.begin() + static_cast<size_t>(step) * flushCount);
+
+    for (uint32_t slot = 0; slot < systemCount; ++slot) {
+      const std::vector<BlockTiming>& blocks = systemBlockTimings_[systems[slot].system];
+      OLY_ASSERT(blocks.size() <= record.threadCount_, "recordStep: system \"%.*s\" has %zu block records for %u threads", static_cast<int>(systems[slot].name.size()), systems[slot].name.data(), blocks.size(), record.threadCount_);
+
+      const size_t entry = static_cast<size_t>(step) * systemCount + slot;
+      record.stepBlockCounts_[entry] = static_cast<uint32_t>(blocks.size());
+      std::copy(blocks.begin(), blocks.end(), record.stepBlocks_.begin() + entry * record.threadCount_);
+    }
+  }
+
   void Engine::runSequentialFrame(double nowSeconds, FrameTiming& timing) {
+    if (timingEnabled_) {
+      writingRecord_ = 3 - finishedRecord_ - launchedRecord_;
+      frameRecords_[writingRecord_].stepCount_ = 0;
+    }
+
     if (hasLastTime_) {
       const uint32_t steps = planSteps(nowSeconds);
 
@@ -525,9 +595,7 @@ namespace oly::app {
         timing.stepsStartNanoseconds = clockNanoseconds();
       }
 
-      for (uint32_t step = 0; step < steps; ++step) {
-        runFixedStep();
-      }
+      runFixedSteps(steps, frameRecords_[writingRecord_]);
 
       if (timingEnabled_ && steps > 0) {
         timing.stepsEndNanoseconds = clockNanoseconds();
@@ -577,6 +645,7 @@ namespace oly::app {
     launchInterpolation_ = accumulator_ / fixedDeltaTime_;
     renderStep_.launchedSteps = launched;
     launchedSteps_ = launched;
+    frameRecords_[launchedRecord_].stepCount_ = 0;
 
     if (launched > 0) {
       stepsRunning_ = true;
@@ -668,9 +737,7 @@ namespace oly::app {
 
     simulation_.signalStarted();
 
-    for (uint32_t step = 0; step < launchedSteps_; ++step) {
-      runFixedStep();
-    }
+    runFixedSteps(launchedSteps_, frameRecords_[launchedRecord_]);
 
     if (timingEnabled_) {
       stepsEndNanoseconds_ = clockNanoseconds();
@@ -1047,8 +1114,10 @@ namespace oly::app {
       publishedSystemTimings_.clear();
       publishedFlushTimings_.clear();
       publishedBlockTimings_.clear();
-      frameTiming_ = FrameTiming{};
+      frameRecords_ = {};
     }
+
+    recordFinished_ = false;
   }
 
   std::span<const BlockTiming> Engine::blockTimings(SystemId system) const {
@@ -1063,6 +1132,10 @@ namespace oly::app {
     firstTimingSlot_.assign(phases_.size(), 0);
     flushSlot_.assign(phases_.size(), 0);
     systemBlockTimings_.assign(systems_.size(), std::vector<BlockTiming>());
+
+    for (std::vector<BlockTiming>& blocks : systemBlockTimings_) {
+      blocks.reserve(pool_.threadCount());
+    }
 
     if (!registrationClosed_) {
       publishedSystemTimings_.clear();
@@ -1088,5 +1161,35 @@ namespace oly::app {
     publishedSystemTimings_ = systemTimings_;
     publishedFlushTimings_ = flushTimings_;
     publishedBlockTimings_ = systemBlockTimings_;
+
+    for (std::vector<BlockTiming>& blocks : publishedBlockTimings_) {
+      blocks.reserve(pool_.threadCount());
+    }
+
+    sizeFrameRecords();
+  }
+
+  void Engine::sizeFrameRecords() {
+    const uint32_t firstStepSystem = firstTimingSlot_[fixedStepPhases_.front()];
+    const uint32_t firstFrameSystem = firstTimingSlot_[extractionPhases_.front()];
+    const uint32_t firstStepFlush = flushSlot_[fixedStepPhases_.front()];
+    const uint32_t firstFrameFlush = flushSlot_[extractionPhases_.front()];
+
+    FrameRecord record;
+    record.maxSteps_ = config_.maxStepsPerFrame;
+    record.stepSystemCount_ = firstFrameSystem - firstStepSystem;
+    record.stepFlushCount_ = firstFrameFlush - firstStepFlush;
+    record.threadCount_ = pool_.threadCount();
+
+    const size_t stepSystems = static_cast<size_t>(record.maxSteps_) * record.stepSystemCount_;
+    record.steps_.resize(record.maxSteps_);
+    record.stepSystems_.resize(stepSystems);
+    record.stepFlushes_.resize(static_cast<size_t>(record.maxSteps_) * record.stepFlushCount_);
+    record.stepBlocks_.resize(stepSystems * record.threadCount_);
+    record.stepBlockCounts_.resize(stepSystems);
+    record.frameSystems_.assign(systemTimings_.begin() + firstFrameSystem, systemTimings_.end());
+    record.frameFlushes_.assign(flushTimings_.begin() + firstFrameFlush, flushTimings_.end());
+
+    frameRecords_.fill(record);
   }
 }
