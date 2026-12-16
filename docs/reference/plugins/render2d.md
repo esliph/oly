@@ -120,3 +120,17 @@ void installWithoutDevice(app::Engine& engine);
 ```
 
 Adds the extraction, the chunk plan, `View` and `Statistics` with no device: nothing reaches a GPU and `Statistics` counts what would be uploaded. For tests and tools. Call it before the first frame and after the atlas loader is registered (`Plugin` or `registerAtlasLoader`).
+
+## The draw
+
+With a native window, `Plugin` also installs what `installWithoutDevice` does and the system `render2d.drawFrame` in `app::Render`. It uploads what the plan asks for and draws in one pass on `Device::target()`:
+
+- in logical units, inside the letterboxed viewport of `app::letterbox(targetSize, logicalSize)`; nothing is drawn on the bars
+- by `layer`, lower first; within a layer the chunks, then the sprites grouped by atlas
+- with nearest sampling and alpha blending; a sprite is multiplied by its tint
+
+An atlas texture is re-created when the asset's `revision` changes, so a hot reload is drawn without a restart.
+
+A game's own system in `app::Render` that takes `FrameRes<Device>` orders itself against it, with `.after("render2d.drawFrame")` or `.before(...)`; two writers of the device with no order stop the first frame.
+
+The build compiles the shaders with `glslangValidator`, which must be on the path of the machine that builds a game with `render2d`.

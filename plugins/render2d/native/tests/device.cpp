@@ -76,7 +76,7 @@ TEST_CASE("a resized window re-creates the target at its new pixel size") {
 TEST_CASE("a draw system reaches the device under its own type") {
   Session session;
   Seen& seen = session.engine.insertFrameResource(Seen{});
-  session.engine.addSystem<&drawWithDevice>(Render{}, "drawWithDevice");
+  session.engine.addSystem<&drawWithDevice>(Render{}, "drawWithDevice").after("render2d.drawFrame");
 
   session.engine.frame(0.0);
 

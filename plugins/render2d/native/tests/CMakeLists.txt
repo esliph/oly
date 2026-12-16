@@ -13,4 +13,7 @@ if(NOT CMAKE_CROSSCOMPILING)
 
   oly_add_test(MODULE render2d NAME device SOURCES device.cpp support/target_capture.cpp SUPPORT engine/runtime/ecs/tests/support)
   set_tests_properties(render2d.device PROPERTIES ENVIRONMENT "${oly_gpu_test_environment}")
+
+  oly_add_test(MODULE render2d NAME draw SOURCES draw.cpp support/atlas_file.cpp support/target_capture.cpp SUPPORT engine/runtime/ecs/tests/support)
+  set_tests_properties(render2d.draw PROPERTIES ENVIRONMENT "${oly_gpu_test_environment}")
 endif()

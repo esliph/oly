@@ -2,11 +2,17 @@
 
 #include <SDL3/SDL_gpu.h>
 
+#include <memory>
+
 #include "oly/app/host_devices.hpp"
 
 struct SDL_Window;
 
 namespace oly::render2d {
+  namespace detail {
+    class Renderer;
+  }
+
   // The GpuDevice over an SDL_GPUDevice on the window of the HostWindow. Every pass of a frame draws into target(), on
   // commandBuffer(); present copies target() to the swapchain and submits. A draw system takes FrameRes<render2d::Device>.
   class Device final : public app::GpuDevice {
@@ -19,6 +25,7 @@ namespace oly::render2d {
     SDL_GPUTexture* target_ = nullptr;
     app::Extent targetSize_{0, 0};
     app::Extent swapchainSize_{0, 0};
+    std::unique_ptr<detail::Renderer> renderer_;
 
    public:
     // Throws std::runtime_error with SDL's message when SDL cannot create the device or claim the window.
@@ -33,6 +40,7 @@ namespace oly::render2d {
     SDL_GPUTextureFormat targetFormat() const noexcept;
     app::Extent targetSize() const noexcept;
     app::Extent logicalSize() const noexcept;
+    detail::Renderer& renderer() noexcept;
 
     // False when no swapchain texture is acquired (minimized, swapchain recreated): the command buffer is cancelled.
     // Otherwise re-creates the target if the window's pixel size changed and clears it to black.

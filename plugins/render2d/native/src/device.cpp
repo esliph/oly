@@ -5,6 +5,8 @@
 #include <stdexcept>
 #include <string>
 
+#include "renderer.hpp"
+
 namespace oly::render2d {
   namespace {
     constexpr SDL_GPUTextureFormat TargetFormat = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -32,10 +34,20 @@ namespace oly::render2d {
       SDL_DestroyGPUDevice(gpu_);
       fail("SDL GPU swapchain parameters");
     }
+
+    try {
+      renderer_ = std::make_unique<detail::Renderer>(gpu_, TargetFormat);
+    } catch (...) {
+      SDL_ReleaseWindowFromGPUDevice(gpu_, sdlWindow_);
+      SDL_DestroyGPUDevice(gpu_);
+
+      throw;
+    }
   }
 
   Device::~Device() {
     SDL_WaitForGPUIdle(gpu_);
+    renderer_.reset();
 
     if (target_ != nullptr) {
       SDL_ReleaseGPUTexture(gpu_, target_);
@@ -67,6 +79,10 @@ namespace oly::render2d {
 
   app::Extent Device::logicalSize() const noexcept {
     return window_.logicalSize();
+  }
+
+  detail::Renderer& Device::renderer() noexcept {
+    return *renderer_;
   }
 
   bool Device::beginFrame() {

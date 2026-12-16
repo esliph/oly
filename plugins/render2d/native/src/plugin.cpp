@@ -1,11 +1,14 @@
 #include "oly/render2d/plugin.hpp"
 
+#include <chrono>
 #include <memory>
 #include <tuple>
 
 #include "chunk_residency.hpp"
 #include "extraction.hpp"
 #include "oly/app/engine.hpp"
+#include "oly/native_host/window.hpp"
+#include "renderer.hpp"
 #include "oly/render2d/atlas.hpp"
 #include "oly/render2d/device.hpp"
 
@@ -15,6 +18,25 @@ namespace oly::render2d {
 
     void planChunks(app::Extracted<detail::DrawList> drawList, app::FrameRes<detail::ChunkResidency> residency, app::FrameRes<Statistics> statistics) {
       residency->plan(*drawList, *statistics);
+    }
+
+    void drawFrame(app::FrameRes<Device> device, app::Extracted<detail::DrawList> drawList, app::FrameRes<detail::ChunkResidency> residency, app::FrameRes<const View> view, app::FrameRes<Statistics> statistics) {
+      const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+      detail::Renderer& renderer = device->renderer();
+
+      for (const ecs::Entity entity : residency->frees()) {
+        renderer.free(entity);
+      }
+
+      for (const uint32_t index : residency->uploads()) {
+        const detail::ExtractedChunk& chunk = drawList->chunks[index];
+        renderer.upload(chunk.entity, chunk.tiles);
+      }
+
+      renderer.draw(*device, *drawList, *view);
+
+      const std::chrono::steady_clock::duration elapsed = std::chrono::steady_clock::now() - start;
+      statistics->renderNanoseconds = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count());
     }
   }
 
@@ -39,5 +61,12 @@ namespace oly::render2d {
 
       return std::make_unique<Device>(*window);
     });
+
+    if (engine.tryFrameResource<native_host::Window>() == nullptr) {
+      return;
+    }
+
+    installWithoutDevice(engine);
+    engine.addSystem<&drawFrame>(app::Render{}, "render2d.drawFrame").after<&planChunks>();
   }
 }
