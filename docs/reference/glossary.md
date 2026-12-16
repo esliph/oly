@@ -171,6 +171,9 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | collider index: the read-only view of the colliders of the last `Collision`, which answers raycast, overlap and point questions | `oly::physics2d::ColliderIndex`, `oly::physics2d::RaycastHit` | `ColliderIndex` is C++ only | not visible |
 | broadphase and narrowphase: the two internal steps of `physics2d.detectContacts`, the grid that finds the candidate pairs and the exact test of each; they have no public name | — | — | — |
 | collision phase: the phase where `physics2d` finds the contacts | `oly::physics2d::Collision` | — | — |
+| sensor: a collider that reports contacts and blocks nothing | `oly::physics2d::Sensor` | the same name in the schema | the same name |
+| contact response: the step after detection that separates solid colliders and removes the velocity between them | — | — | — |
+| slop: the depth the contact response leaves on purpose, so a resting contact does not flicker | `oly::physics2d::ColliderSettings::penetrationSlop` | the same name in the schema | the same name |
 | camera: the 2D view resource that `camera2d` pans and zooms from its actions | `oly::camera2d::Camera`; actions `pan`, `zoomIn`, `zoomOut` | — | — |
 | inspector: lists the archetypes and resources of a `World` and reads and writes reflected fields by path | `oly::inspector::Plugin` | — | — |
 | field path: a qualified name followed by `.<field>` and `[<index>]`, which names one value of a component or resource | `inspector::Plugin::write(entity, path, text)`, `writeResource(path, text)` | — | — |

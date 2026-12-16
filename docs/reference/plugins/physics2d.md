@@ -2,7 +2,7 @@
 
 [Reference](../../README.md#reference) · [Plugins](README.md)
 
-Moves entities by their velocity and finds the colliders that touch, in 2D: every fixed step, the `Position` of each entity with a `Body` advances by the `Body`'s velocity times the length of the step, and the plugin lists every pair of colliders that touch and emits an event when a pair starts or stops touching. A game asks it for raycasts, overlaps and points over the colliders. It does not move colliders apart.
+Moves entities by their velocity and finds the colliders that touch, in 2D: every fixed step, the `Position` of each entity with a `Body` advances by the `Body`'s velocity times the length of the step, and the plugin lists every pair of colliders that touch and emits an event when a pair starts or stops touching. A game asks it for raycasts, overlaps and points over the colliders. Solid colliders do not pass through each other: after detection, in the same step, the plugin separates them and removes the velocity that drives them together ([Contact response](#contact-response)).
 
 ## Turn it on
 
@@ -46,15 +46,50 @@ Marks the entity as a collider. The entity also has exactly one of [`CircleShape
 
 `layer` is a bit set of the groups the collider belongs to and `mask` a bit set of the groups it accepts. A pair is tested only when both accept each other: `(a.layer & b.mask) != 0 && (b.layer & a.mask) != 0`. `Collider{UINT32_MAX, UINT32_MAX}` accepts every collider.
 
+### `Sensor`
+
+```
+tag Sensor
+```
+
+A collider with `Sensor` reports contacts and blocks nothing. A pair where either side is a `Sensor` is in `Contacts` and in the events, and the [contact response](#contact-response) does not correct it. `ColliderIndex` still sees sensors: a game filters them by layer. Adding or removing `Sensor` while the game runs is obeyed in the next step.
+
+## Contact response
+
+Colliders are solid by default. After `physics2d.detectContacts`, `physics2d.resolveContacts` separates the pairs that touch and removes the velocity that drives them together.
+
+| Collider | Moved by the response | Blocks others |
+|---|---|---|
+| with `Body`, no `Parent` | yes | yes |
+| without `Body` | never | yes |
+| with a `Parent`, with or without `Body` | never | yes |
+| with `Sensor` | never | never |
+
+- **Immovable.** To make an entity immovable, leave `Body` out. A `Body` with zero velocity can be pushed.
+- **Platforms.** A collider without `Body` that the game moves through `Position` (a moving platform) pushes bodies and is never pushed.
+- **Hierarchy.** A pair whose sides reach the same root through `Parent` is reported and not corrected, so a body with a solid child collider is not pushed by its own child.
+- **Filter.** A pair refused by `layer` and `mask` is not corrected.
+- **Correction.** A pair separates by its depth minus the slop along the normal that `shapes2d::penetration` gives. A body against an immovable collider takes all of it; two bodies take half each. The depth is measured again with the displacement so far, in several passes, bodies against bodies first and then bodies against immovable colliders, deepest first.
+- **Velocity.** Against an immovable collider the body loses the part of its velocity that goes into it and keeps the rest, so it slides. Between two bodies that approach, both normal velocities become their average (equal masses, no bounce). Bodies that already separate keep their velocity.
+- **Writes.** Only a `Position` or a `Body` that changed is written. `physics2d.propagateCorrected` then recomputes the `WorldTransform` of the corrected bodies and of their descendants at once ([`essentials2d::propagateFrom`](essentials2d.md#propagatefrom)).
+
+What each reader sees:
+
+- `Contacts` and the events hold the pairs found by detection, before the correction. A pair that the correction separates was still a contact of this step.
+- Handlers of `ContactBegan` and every system from `oly::app::UpdateAfter` on see the corrected `Position`, `Body` and `WorldTransform`. The velocity at impact is already gone.
+- `ColliderIndex` holds the poses of detection.
+
 ## Resources
 
 ### `ColliderSettings`
 
 ```
-resource ColliderSettings { cellSize: f32 }
+resource ColliderSettings { cellSize: f32, penetrationSlop: f32 }
 ```
 
 The side of a cell of the grid that finds the pairs that may touch. The plugin inserts it with `cellSize = 32` (`oly::physics2d::DefaultCellSize`). Choose a size about the size of the typical collider: a much smaller one makes a collider cover many cells, a much larger one puts many colliders in a cell. The size changes only the speed, never the result, so a game may overwrite it at any time with `world.resource<oly::physics2d::ColliderSettings>().cellSize = 16.0f`. It must be finite and greater than 0; anything else is a contract error.
+
+`penetrationSlop` is the depth, in units of `Position`, that the contact response leaves on purpose, so a resting pair still overlaps in the next step and its contact does not flicker. The plugin inserts it with `0.01` (`oly::physics2d::DefaultPenetrationSlop`). Pick it far below what the player can see and above the rounding of the coordinates the game uses. With `0`, resting contacts may flicker. It must be finite and `>= 0`; anything else is a contract error that `physics2d.resolveContacts` reports with an `OLY_ASSERT`.
 
 ### `Contacts`
 
@@ -86,7 +121,7 @@ The read-only view of the colliders of the last `Collision`, in C++ only (it is 
 - **Output.** The caller owns the vector. `overlapping` and `containing` append to it and never clear it, and each entity appears once. A vector that is reused makes a warm query allocate nothing.
 - **Order.** The append order of `overlapping` and `containing` is unspecified, and it is the same for the same scene on any thread count. Sort the vector when you need an order.
 - **Ties.** Two hits at the same distance resolve to the entity with the lower key.
-- **When it answers.** `Collision` rebuilds the index. A system in `oly::app::UpdateAfter` sees the colliders of this step, and a system in `oly::app::Update` or `Physics` sees those of the previous step. Before the first `Collision` it is empty. An entity in an answer may be destroyed after the index was built, so check `World::isAlive` before you read it.
+- **When it answers.** `Collision` rebuilds the index from the poses of detection, so a collider may be off by the correction of that step. A system in `oly::app::UpdateAfter` sees the colliders of this step, and a system in `oly::app::Update` or `Physics` sees those of the previous step. Before the first `Collision` it is empty. An entity in an answer may be destroyed after the index was built, so check `World::isAlive` before you read it.
 - **Errors.** A ray whose origin is not finite, a shape with a value that is not finite and a point that is not finite trigger `OLY_ASSERT`.
 - **Threads.** Every method is `const` and shares no mutable state, so any number of systems, and the blocks of an `eachParallel`, may query at once through `Res<const ColliderIndex>`.
 
@@ -141,7 +176,7 @@ A phase of the fixed step, after `oly::app::Update` and before [`oly::essentials
 
 ### `oly::physics2d::Collision`
 
-A phase of the fixed step, after [`oly::essentials2d::Propagation`](essentials2d.md#olyessentials2dpropagation) and before `oly::app::UpdateAfter`. It holds `physics2d.detectContacts`, so the contacts use the `WorldTransform` of the same step. A game that lists the flush entries of the `Engine` finds one more.
+A phase of the fixed step, after [`oly::essentials2d::Propagation`](essentials2d.md#olyessentials2dpropagation) and before `oly::app::UpdateAfter`. It holds `physics2d.detectContacts`, so the contacts use the `WorldTransform` of the same step. It also holds `physics2d.resolveContacts` and `physics2d.propagateCorrected`. A game that lists the flush entries of the `Engine` finds one more.
 
 ## Systems
 
@@ -157,16 +192,27 @@ The system reads `Body` and writes `essentials2d::Position`.
 
 The system reads `WorldTransform`, `Collider` and the shapes, reads `ColliderSettings` and writes `Contacts`. It finds the candidate pairs with a hashed uniform grid, tests them with [`shapes2d::overlaps`](shapes2d.md#overlap) and makes no allocation once its buffers are warm. The result does not depend on the thread count, on the order the entities were spawned or on `cellSize`. A box is always tested as an oriented box.
 
+| Name | Runs in | What it does |
+|---|---|---|
+| `physics2d.resolveContacts` | `Collision`, after `physics2d.detectContacts` | separates the solid pairs that touch and removes the velocity between them; writes `Position` and `Body` |
+| `physics2d.propagateCorrected` | `Collision`, after `physics2d.resolveContacts` | recomputes the `WorldTransform` of the corrected bodies and of their descendants |
+
+`resolveContacts` reads the touching pairs of detection, `ColliderSettings`, `Parent` and `Sensor`. It is serial, follows a fixed order, gives the same result on any thread count and makes no allocation once its buffers are warm. `propagateCorrected` is exclusive because [`propagateFrom`](essentials2d.md#propagatefrom) takes the `World`, so a game's system in `Collision` needs a `before` or `after` against it.
+
 ## Limits
 
-- There is no response: the plugin does not push colliders apart or change a `Position`.
+- A body pushed into a wall it was not touching, by another body or by a platform, is inside that wall for one step: the response handles the pairs that detection found and corrects it in the next step.
+- A dense crowd takes several steps to spread, and its spread follows the entity keys, so spawning the same scene in another order can change it.
+- There is no mass, friction, restitution or rotation: two bodies share the correction half and half and the same normal velocity, and nothing spins.
+- A collider with a `Parent` is never pushed.
+- `physics2d.integrate` iterates a mutable `Position`, so it marks the `Position` of every `Body` as changed in each step, still ones included, and `propagateTransforms` recomputes them. Colliders without `Body` are not recomputed in a world at rest.
 - There is no continuous collision: a collider that moves more than its size in one step can pass through another (tunneling).
 - A collider that covers more than `MaxCellsPerCollider` (64) cells, or lies where a cell coordinate does not fit in 32 bits, is tested against every other collider instead of through the grid.
 - `ColliderIndex` has no shape cast and no "all hits" raycast: `raycast` returns the nearest hit only.
 - `ColliderIndex` holds only entities with a `Collider`.
 - A ray walks the cells it crosses, to the edge of the grid or `maxDistance`, and tests every collider instead once it has walked as many cells as the colliders in the grid cover: a long ray through empty space costs more than a short one ([benchmark record](../benchmarks/physics2d/README.md#queries)).
 - A ray that meets a box (`Obb`) at a grazing angle carries the rounding of the intersection itself, so an exact tie, or a hit at exactly `maxDistance`, on such a face is not guaranteed.
-- On 100 000 colliders the step takes about 46 ms and extra threads do not help yet; the numbers are in the [benchmark record](../benchmarks/physics2d/README.md).
+- On 100 000 colliders detection takes about 46 ms and extra threads do not help yet. The response is serial and, in a scene where every body is corrected in every step, adds about 60 ms: the numbers are in the [benchmark record](../benchmarks/physics2d/README.md) and its [Response](../benchmarks/physics2d/README.md#response) section.
 
 ```cpp
 const oly::ecs::Entity rock = context.spawn(oly::essentials2d::Position{0.0f, 0.0f}, oly::physics2d::Body{40.0f, 0.0f});
@@ -182,4 +228,4 @@ import physics2d, { Body } from "../schema/physics2d.generated.js";
 engine.world.spawn([Position, Body], { "essentials2d::Position": { x: 0, y: 0 }, "physics2d::Body": { velocityX: 40, velocityY: 0 } });
 ```
 
-The generated module also has `Collider`, `ColliderSettings`, `ContactBegan` and `ContactEnded`. `Contacts` and `ColliderIndex` are not visible from TypeScript.
+The generated module also has `Collider`, `Sensor`, `ColliderSettings`, `ContactBegan` and `ContactEnded`. `Contacts` and `ColliderIndex` are not visible from TypeScript.

@@ -13,7 +13,7 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 | drawing (`render2d`) | 6b |
 | MSVC and macOS | 7 |
 
-- **Collision and separation.** `physics2d` integrates `Body` velocity into `Position` and does nothing else ([physics2d](plugins/physics2d.md)).
+- **Solid bodies are kinematic.** `physics2d` separates colliders and removes the velocity between them; it has no mass, friction, bounce, rotation or continuous collision ([physics2d](plugins/physics2d.md#limits)).
 - **The engine does not draw.** On the desktop a game draws with SDL in a `Render` system, from the snapshots its `Extract` systems fill ([Native host](native-host.md)); in the browser a TypeScript system draws on the canvas in `Extract`, because it takes the `World`.
 
 ## Not planned
