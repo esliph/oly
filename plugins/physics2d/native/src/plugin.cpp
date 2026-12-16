@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "collider_index.hpp"
 #include "collider_set.hpp"
 #include "detection.hpp"
 #include "narrowphase.hpp"
@@ -13,6 +14,7 @@
 #include "oly/essentials2d/schema.generated.hpp"
 #include "oly/physics2d/schema.generated.hpp"
 #include "oly/shapes2d/geometry.hpp"
+#include "response.hpp"
 
 namespace oly::physics2d {
   namespace {
@@ -92,6 +94,7 @@ namespace oly::physics2d {
       app::Query<const Collider, ecs::Without<shapes2d::CircleShape, shapes2d::BoxShape, shapes2d::CapsuleShape>> noShape,
       app::Res<const ColliderSettings> settings,
       app::Res<Contacts> contacts,
+      app::Res<ColliderIndex> index,
       app::Res<DetectionScratch> scratch,
       app::Events<ContactBegan> began,
       app::Events<ContactEnded> ended) {
@@ -104,21 +107,154 @@ namespace oly::physics2d {
       rejectInvalidColliders(boxAndCapsule);
       rejectInvalidColliders(noShape);
 
-      scratch->colliders.clear();
-      gather<shapes2d::CircleShape, shapes2d::WorldCircle>(circleColliders, scratch->colliders);
-      gather<shapes2d::BoxShape, shapes2d::Obb>(boxColliders, scratch->colliders);
-      gather<shapes2d::CapsuleShape, shapes2d::WorldCapsule>(capsuleColliders, scratch->colliders);
+      detail::ColliderIndexState& state = detail::ColliderIndexAccess::state(*index);
 
-      scratch->grid.findCandidates(scratch->colliders, cellSize, scratch->candidates);
+      state.colliders.clear();
+      gather<shapes2d::CircleShape, shapes2d::WorldCircle>(circleColliders, state.colliders);
+      gather<shapes2d::BoxShape, shapes2d::Obb>(boxColliders, state.colliders);
+      gather<shapes2d::CapsuleShape, shapes2d::WorldCapsule>(capsuleColliders, state.colliders);
+
+      state.grid.findCandidates(state.colliders, cellSize, scratch->candidates);
 
       scratch->touching.clear();
-      collectTouching(scratch->colliders, scratch->candidates, scratch->touching);
+      collectTouching(state.colliders, scratch->candidates, scratch->touching);
 
-      std::sort(scratch->touching.begin(), scratch->touching.end(), pairKeyLess);
+      std::sort(scratch->touching.begin(), scratch->touching.end(), [](const TouchingPair& pair, const TouchingPair& other) { return pairKeyLess(pair.pair, other.pair); });
 
-      emitChanges(contacts->pairs(), scratch->touching, began, ended);
+      scratch->pairs.clear();
 
-      std::swap(scratch->touching, detail::ContactsAccess::pairs(*contacts));
+      for (const TouchingPair& touching : scratch->touching) {
+        scratch->pairs.push_back(touching.pair);
+      }
+
+      emitChanges(contacts->pairs(), scratch->pairs, began, ended);
+
+      std::swap(scratch->pairs, detail::ContactsAccess::pairs(*contacts));
+    }
+
+    // A movable collider has a Body and a Position and no Parent: it is its own root, so only a Child can share its hierarchy.
+    ColliderRole roleOf(ecs::Entity entity, const app::Lookup<essentials2d::Position>& positions, const app::Lookup<const Body>& bodies, const app::Lookup<const essentials2d::Parent>& parents, const app::Lookup<const Sensor>& sensors) {
+      if (sensors.has(entity)) {
+        return ColliderRole::Sensor;
+      }
+
+      if (parents.has(entity)) {
+        return ColliderRole::Child;
+      }
+
+      return bodies.has(entity) && positions.has(entity) ? ColliderRole::Movable : ColliderRole::Blocker;
+    }
+
+    ecs::Entity rootOf(ecs::Entity entity, const app::Lookup<const essentials2d::Parent>& parents) {
+      while (const essentials2d::Parent* parent = parents.tryGet(entity)) {
+        entity = parent->entity;
+      }
+
+      return entity;
+    }
+
+    void resolveContacts(
+      app::Res<const ColliderSettings> settings,
+      app::Res<const ColliderIndex> index,
+      app::Res<const DetectionScratch> detection,
+      app::Res<ResponseScratch> scratch,
+      app::Lookup<essentials2d::Position> positions,
+      app::Lookup<Body> bodies,
+      app::Lookup<const Body> currentBodies,
+      app::Lookup<const essentials2d::Parent> parents,
+      app::Lookup<const Sensor> sensors) {
+      const float slop = settings->penetrationSlop;
+
+      OLY_ASSERT(std::isfinite(slop) && slop >= 0.0f, "resolveContacts: ColliderSettings penetrationSlop=%g must be finite and >= 0", static_cast<double>(slop));
+
+      const ColliderSet& colliders = detail::ColliderIndexAccess::state(*index).colliders;
+
+      scratch->movers.clear();
+      scratch->bodyPairs.clear();
+      scratch->blockedPairs.clear();
+      scratch->corrected.clear();
+      scratch->roles.assign(colliders.size(), ColliderRole::Unknown);
+      scratch->displacementX.assign(colliders.size(), 0.0f);
+      scratch->displacementY.assign(colliders.size(), 0.0f);
+      scratch->velocityX.assign(colliders.size(), 0.0f);
+      scratch->velocityY.assign(colliders.size(), 0.0f);
+
+      const auto roleAt = [&](uint32_t collider) {
+        ColliderRole& role = scratch->roles[collider];
+
+        if (role == ColliderRole::Unknown) {
+          const ecs::Entity entity = colliders.entities[collider];
+
+          role = roleOf(entity, positions, currentBodies, parents, sensors);
+
+          if (role == ColliderRole::Movable) {
+            const Body& body = currentBodies.get(entity);
+
+            scratch->velocityX[collider] = body.velocityX;
+            scratch->velocityY[collider] = body.velocityY;
+            scratch->movers.push_back(collider);
+          }
+        }
+
+        return role;
+      };
+
+      for (const TouchingPair& touching : detection->touching) {
+        const ColliderRole firstRole = roleAt(touching.first);
+        const ColliderRole secondRole = roleAt(touching.second);
+        const bool firstMoves = firstRole == ColliderRole::Movable;
+        const bool secondMoves = secondRole == ColliderRole::Movable;
+
+        if (firstRole == ColliderRole::Sensor || secondRole == ColliderRole::Sensor || (!firstMoves && !secondMoves)) {
+          continue;
+        }
+
+        if (firstMoves && secondMoves) {
+          scratch->bodyPairs.push_back(SolidPair{touching.first, touching.second});
+
+          continue;
+        }
+
+        const uint32_t mover = firstMoves ? touching.first : touching.second;
+        const uint32_t blocker = firstMoves ? touching.second : touching.first;
+
+        if (scratch->roles[blocker] == ColliderRole::Child && rootOf(colliders.entities[blocker], parents) == colliders.entities[mover]) {
+          continue;
+        }
+
+        scratch->blockedPairs.push_back(SolidPair{mover, blocker});
+      }
+
+      resolvePairs(colliders, slop, *scratch);
+
+      for (const uint32_t mover : scratch->movers) {
+        const ecs::Entity entity = colliders.entities[mover];
+        const float displacementX = scratch->displacementX[mover];
+        const float displacementY = scratch->displacementY[mover];
+        const Body& before = currentBodies.get(entity);
+
+        if (displacementX != 0.0f || displacementY != 0.0f) {
+          essentials2d::Position& position = positions.get(entity);
+
+          position.x += displacementX;
+          position.y += displacementY;
+          scratch->corrected.push_back(entity);
+        }
+
+        if (scratch->velocityX[mover] != before.velocityX || scratch->velocityY[mover] != before.velocityY) {
+          bodies.get(entity) = Body{scratch->velocityX[mover], scratch->velocityY[mover]};
+        }
+      }
+    }
+
+    void propagateCorrected(ecs::World& world) {
+      const ResponseScratch& scratch = world.resource<ResponseScratch>();
+
+      if (scratch.corrected.empty()) {
+        return;
+      }
+
+      essentials2d::propagateFrom(world, scratch.corrected);
     }
   }
 
@@ -127,8 +263,12 @@ namespace oly::physics2d {
     engine.addSystem<&integrate>(Physics{}, "physics2d.integrate");
     engine.addPhase<Collision>(app::FixedStep{}).after<essentials2d::Propagation>().before<app::UpdateAfter>();
     engine.addSystem<&detectContacts>(Collision{}, "physics2d.detectContacts");
-    engine.world().insertResource(ColliderSettings{DefaultCellSize});
+    engine.addSystem<&resolveContacts>(Collision{}, "physics2d.resolveContacts").after<&detectContacts>();
+    engine.addSystem<&propagateCorrected>(Collision{}, "physics2d.propagateCorrected").after<&resolveContacts>();
+    engine.world().insertResource(ColliderSettings{DefaultCellSize, DefaultPenetrationSlop});
     engine.world().insertResource(Contacts{});
+    engine.world().insertResource(ColliderIndex{});
     engine.world().insertResource(DetectionScratch{});
+    engine.world().insertResource(ResponseScratch{});
   }
 }

@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 #include "oly/app/engine.hpp"
@@ -12,6 +14,14 @@
 #include "oly/shapes2d/schema.generated.hpp"
 
 inline constexpr oly::physics2d::Collider AcceptAll{UINT32_MAX, UINT32_MAX};
+
+inline std::vector<oly::ecs::Entity> sortedByKey(std::vector<oly::ecs::Entity> entities) {
+  std::sort(entities.begin(), entities.end(), [](oly::ecs::Entity first, oly::ecs::Entity second) {
+    return first.index != second.index ? first.index < second.index : first.generation < second.generation;
+  });
+
+  return entities;
+}
 
 struct CollisionFixture {
  private:
@@ -26,7 +36,8 @@ struct CollisionFixture {
   std::vector<oly::physics2d::ContactEnded> ended;
   std::vector<bool> touchingWhenBegan;
 
-  explicit CollisionFixture(uint32_t threadCount = 1)
+  // beforeFirstFrame runs after the plugins are installed and before the first frame, where systems can still be added.
+  explicit CollisionFixture(uint32_t threadCount = 1, const std::function<void(oly::app::Engine&)>& beforeFirstFrame = nullptr)
     : engine(world, makeConfig(threadCount)) {
     engine.declareEvent<oly::physics2d::ContactBegan>();
     engine.declareEvent<oly::physics2d::ContactEnded>();
@@ -34,6 +45,11 @@ struct CollisionFixture {
     engine.on<oly::physics2d::ContactEnded>("test.ended", collectEnded, this);
     engine.installPlugin<oly::essentials2d::Plugin>();
     engine.installPlugin<oly::physics2d::Plugin>();
+
+    if (beforeFirstFrame) {
+      beforeFirstFrame(engine);
+    }
+
     engine.frame(0.0);
   }
 
@@ -49,6 +65,18 @@ struct CollisionFixture {
     return world.spawn(oly::essentials2d::Position{x, y}, oly::essentials2d::Rotation{angle}, oly::shapes2d::CapsuleShape{oly::shapes2d::Capsule{halfLength, radius}}, collider);
   }
 
+  void addBody(oly::ecs::Entity entity, float velocityX, float velocityY) {
+    world.add(entity, oly::physics2d::Body{velocityX, velocityY});
+  }
+
+  oly::essentials2d::Position position(oly::ecs::Entity entity) {
+    return world.get<const oly::essentials2d::Position>(entity);
+  }
+
+  oly::physics2d::Body velocity(oly::ecs::Entity entity) {
+    return world.get<const oly::physics2d::Body>(entity);
+  }
+
   void step(uint32_t count = 1) {
     for (uint32_t index = 0; index < count; ++index) {
       ++stepCount_;
@@ -58,6 +86,10 @@ struct CollisionFixture {
 
   const oly::physics2d::Contacts& contacts() {
     return world.resource<oly::physics2d::Contacts>();
+  }
+
+  const oly::physics2d::ColliderIndex& index() {
+    return world.resource<oly::physics2d::ColliderIndex>();
   }
 
  private:

@@ -12,7 +12,7 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 | world streaming (cells loaded around a source) | a later phase |
 | MSVC and macOS | 7 |
 
-- **Collision and separation.** `physics2d` integrates `Body` velocity into `Position` and does nothing else ([physics2d](plugins/physics2d.md)).
+- **Solid bodies are kinematic.** `physics2d` separates colliders and removes the velocity between them; it has no mass, friction, bounce, rotation or continuous collision ([physics2d](plugins/physics2d.md#limits)).
 - **The engine draws sprites and tile chunks, on `native` only.** [`render2d`](plugins/render2d.md) draws them on the desktop, over Vulkan; anything else the game draws in a `Render` system, from the snapshots its `Extract` systems fill ([Native host](native-host.md)). There is no `render2d` on `web`: a TypeScript system draws on the canvas in `Extract`, because it takes the `World`.
 
 ## Not planned

@@ -8,7 +8,7 @@
 namespace oly::physics2d {
   namespace {
     template <class FirstShape, class SecondShape>
-    void collectKindPair(std::span<const FirstShape> firstShapes, std::span<const SecondShape> secondShapes, std::span<const CandidatePair> candidates, const ColliderSet& colliders, std::vector<ContactPair>& touching) {
+    void collectKindPair(std::span<const FirstShape> firstShapes, std::span<const SecondShape> secondShapes, std::span<const CandidatePair> candidates, const ColliderSet& colliders, std::vector<TouchingPair>& touching) {
       for (const CandidatePair& candidate : candidates) {
         const FirstShape& firstShape = firstShapes[colliders.shapeIndices[candidate.first]];
         const SecondShape& secondShape = secondShapes[colliders.shapeIndices[candidate.second]];
@@ -17,19 +17,19 @@ namespace oly::physics2d {
           continue;
         }
 
-        ecs::Entity first = colliders.entities[candidate.first];
-        ecs::Entity second = colliders.entities[candidate.second];
+        TouchingPair pair{ContactPair{colliders.entities[candidate.first], colliders.entities[candidate.second]}, candidate.first, candidate.second};
 
-        if (entityKey(second) < entityKey(first)) {
-          std::swap(first, second);
+        if (entityKey(pair.pair.second) < entityKey(pair.pair.first)) {
+          std::swap(pair.pair.first, pair.pair.second);
+          std::swap(pair.first, pair.second);
         }
 
-        touching.push_back(ContactPair{first, second});
+        touching.push_back(pair);
       }
     }
   }
 
-  void collectTouching(const ColliderSet& colliders, const CandidateLists& candidates, std::vector<ContactPair>& touching) {
+  void collectTouching(const ColliderSet& colliders, const CandidateLists& candidates, std::vector<TouchingPair>& touching) {
     const std::span<const shapes2d::WorldCircle> circles = colliders.circles;
     const std::span<const shapes2d::Obb> boxes = colliders.boxes;
     const std::span<const shapes2d::WorldCapsule> capsules = colliders.capsules;

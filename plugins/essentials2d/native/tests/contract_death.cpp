@@ -1,5 +1,6 @@
 // Each case violates a hierarchy contract and must trigger OLY_ASSERT with the required substrings; it only exists with
 // asserts enabled. Same protocol as the ecs contract_death.
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -76,6 +77,24 @@ namespace {
     fixture.world.flush(commands);
   }
 
+  void propagateFromDeadRoot() {
+    Fixture fixture;
+    const Entity root = fixture.world.spawn(oly::essentials2d::Position{0, 0});
+    fixture.world.destroy(root);
+    const std::array<Entity, 1> roots{root};
+
+    oly::essentials2d::propagateFrom(fixture.world, roots);
+  }
+
+  void propagateFromChild() {
+    Fixture fixture;
+    const Entity parent = fixture.world.spawn(oly::essentials2d::Position{0, 0});
+    const Entity child = fixture.world.spawn(oly::essentials2d::Position{1, 0}, oly::essentials2d::Parent{parent});
+    const std::array<Entity, 1> roots{child};
+
+    oly::essentials2d::propagateFrom(fixture.world, roots);
+  }
+
   void installWithLiveEngine() {
     Fixture fixture;
     oly::app::Engine second(fixture.world);
@@ -112,6 +131,8 @@ int main(int argumentCount, char** arguments) {
     {"parent_cycle", parentCycle, {"Parent", "descendant"}},
     {"parent_destroyed_in_same_buffer", parentDestroyedInSameBuffer, {"Parent", "dead"}},
     {"parent_destroyed_before_in_same_buffer", parentDestroyedBeforeInSameBuffer, {"Parent", "dead"}},
+    {"propagate_from_dead_root", propagateFromDeadRoot, {"propagateFrom", "e=", "dead"}},
+    {"propagate_from_child", propagateFromChild, {"propagateFrom", "e=", "has a Parent"}},
     {"install_with_live_engine", installWithLiveEngine, {"install", "essentials2d::Plugin", "once per World"}},
     {"install_after_destroyed_engine", installAfterDestroyedEngine, {"install", "essentials2d::Plugin", "once per World"}},
   };

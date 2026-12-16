@@ -61,6 +61,52 @@ namespace {
     fixture.step(2);
   }
 
+  void penetrationSlopInvalid() {
+    CollisionFixture fixture;
+
+    fixture.world.resource<oly::physics2d::ColliderSettings>().penetrationSlop = -1.0f;
+
+    fixture.step(2);
+  }
+
+  void indexContainingPointNotFinite() {
+    CollisionFixture fixture;
+    std::vector<oly::ecs::Entity> found;
+
+    fixture.step();
+    fixture.index().containing(std::nanf(""), 0.0f, UINT32_MAX, found);
+  }
+
+  void indexOverlappingShapeNotFinite() {
+    CollisionFixture fixture;
+    std::vector<oly::ecs::Entity> found;
+
+    fixture.step();
+    fixture.index().overlapping(oly::shapes2d::WorldCircle{std::nanf(""), 0.0f, 1.0f}, UINT32_MAX, found);
+  }
+
+  void indexOverlappingCapsuleEndNotFinite() {
+    CollisionFixture fixture;
+    std::vector<oly::ecs::Entity> found;
+
+    fixture.step();
+    fixture.index().overlapping(oly::shapes2d::WorldCapsule{0.0f, 0.0f, std::nanf(""), 0.0f, 1.0f}, UINT32_MAX, found);
+  }
+
+  void indexRaycastDirectionNotUnit() {
+    CollisionFixture fixture;
+
+    fixture.step();
+    fixture.index().raycast(oly::shapes2d::Ray{0.0f, 0.0f, 0.0f, 0.0f}, 100.0f, UINT32_MAX);
+  }
+
+  void indexRaycastOriginNotFinite() {
+    CollisionFixture fixture;
+
+    fixture.step();
+    fixture.index().raycast(oly::shapes2d::Ray{std::nanf(""), 0.0f, 1.0f, 0.0f}, 100.0f, UINT32_MAX);
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -74,6 +120,12 @@ int main(int argumentCount, char** arguments) {
     {"collider_no_shape", colliderNoShape, {"detectContacts", "e=", "physics2d::Collider"}},
     {"collider_non_finite_bounds", colliderNonFiniteBounds, {"detectContacts", "e=", "not finite"}},
     {"cell_size_not_positive", cellSizeNotPositive, {"detectContacts", "ColliderSettings", "cellSize"}},
+    {"penetration_slop_invalid", penetrationSlopInvalid, {"resolveContacts", "ColliderSettings", "penetrationSlop"}},
+    {"index_containing_point_not_finite", indexContainingPointNotFinite, {"ColliderIndex::containing", "not finite"}},
+    {"index_overlapping_shape_not_finite", indexOverlappingShapeNotFinite, {"ColliderIndex::overlapping", "not finite"}},
+    {"index_overlapping_capsule_end_not_finite", indexOverlappingCapsuleEndNotFinite, {"ColliderIndex::overlapping", "WorldCapsule", "not finite"}},
+    {"index_raycast_direction_not_unit", indexRaycastDirectionNotUnit, {"ColliderIndex::raycast", "direction"}},
+    {"index_raycast_origin_not_finite", indexRaycastOriginNotFinite, {"ColliderIndex::raycast", "not finite"}},
   };
 
   if (argumentCount != 2) {

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -23,6 +24,7 @@ namespace oly::essentials2d {
       // Position of each child in its parent's list, keyed like children by the child, so a child leaves in O(1).
       std::unordered_map<uint64_t, uint32_t> slots;
       std::vector<ecs::Entity> order; // every entity with a Parent, each after its own parent
+      std::vector<ecs::Entity> pending; // the walk of propagateFrom, kept so a warm call allocates nothing
       bool orderDirty = true;
 
       static uint64_t keyOf(ecs::Entity entity) noexcept {
@@ -37,8 +39,12 @@ namespace oly::essentials2d {
     void addRebuild(app::Engine& engine);
   }
 
+  // Recomputes at once the WorldTransform of each root and of its descendants, each parent before its children. It takes the
+  // World so that Hierarchy stays inside essentials2d, so a system that calls it is exclusive.
+  void propagateFrom(ecs::World& world, std::span<const ecs::Entity> roots);
+
   // Position, Rotation and Scale are local; WorldTransform is derived from them and from the Parent chain, and the
-  // plugin writes it: once per fixed step in the Propagation phase, after Update, and at once when it is added. Each step
+  // plugin writes it: once per fixed step in the Propagation phase, after Update, at once when it is added, and at once for the roots given to propagateFrom. Each step
   // recomputes only what changed since the last one: the roots whose local components or WorldTransform changed, and the
   // children whose own components or whose parent's WorldTransform changed. A missing Rotation
   // is the identity and a missing Scale is 1. Re-parenting and un-parenting keep the local values. Destroying an entity

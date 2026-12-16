@@ -18,16 +18,6 @@ namespace oly::physics2d {
       return (colliders.layers[first] & colliders.masks[second]) != 0 && (colliders.layers[second] & colliders.masks[first]) != 0;
     }
 
-    uint32_t bucketOf(int32_t cellX, int32_t cellY, uint32_t bucketMask) {
-      uint32_t hash = static_cast<uint32_t>(cellX) * 0x9E3779B1u ^ static_cast<uint32_t>(cellY) * 0x85EBCA77u;
-
-      hash ^= hash >> 15;
-      hash *= 0x2C1B3C6Du;
-      hash ^= hash >> 12;
-
-      return hash & bucketMask;
-    }
-
     void report(const ColliderSet& colliders, uint32_t first, uint32_t second, CandidateLists& candidates) {
       const bool swapped = colliders.kinds[second] < colliders.kinds[first];
       const uint32_t lower = swapped ? second : first;
@@ -42,23 +32,26 @@ namespace oly::physics2d {
   }
 
   void UniformGrid::findCandidates(const ColliderSet& colliders, float cellSize, CandidateLists& candidates) {
+    cellSize_ = cellSize;
+
     candidates.clear();
-    collectEntries(colliders, cellSize);
+    collectEntries(colliders);
     sortIntoBuckets();
-    reportGridPairs(colliders, cellSize, candidates);
+    reportGridPairs(colliders, candidates);
     reportLargePairs(colliders, candidates);
   }
 
-  void UniformGrid::collectEntries(const ColliderSet& colliders, double cellSize) {
+  void UniformGrid::collectEntries(const ColliderSet& colliders) {
     entries_.clear();
     largeColliders_.clear();
     isLarge_.assign(colliders.size(), 0);
+    hasBinned_ = false;
 
     for (uint32_t collider = 0; collider < colliders.size(); ++collider) {
-      const double cellMinX = std::floor(colliders.minX[collider] / cellSize);
-      const double cellMinY = std::floor(colliders.minY[collider] / cellSize);
-      const double cellMaxX = std::floor(colliders.maxX[collider] / cellSize);
-      const double cellMaxY = std::floor(colliders.maxY[collider] / cellSize);
+      const double cellMinX = std::floor(colliders.minX[collider] / cellSize_);
+      const double cellMinY = std::floor(colliders.minY[collider] / cellSize_);
+      const double cellMaxX = std::floor(colliders.maxX[collider] / cellSize_);
+      const double cellMaxY = std::floor(colliders.maxY[collider] / cellSize_);
 
       // A comparison with NaN is false, so a bound that is not a number also lands in the large list instead of an int cast.
       const bool inRange = fitsInGrid(cellMinX) && fitsInGrid(cellMinY) && fitsInGrid(cellMaxX) && fitsInGrid(cellMaxY);
@@ -70,17 +63,32 @@ namespace oly::physics2d {
         continue;
       }
 
-      for (int32_t cellY = static_cast<int32_t>(cellMinY); cellY <= static_cast<int32_t>(cellMaxY); ++cellY) {
-        for (int32_t cellX = static_cast<int32_t>(cellMinX); cellX <= static_cast<int32_t>(cellMaxX); ++cellX) {
+      binBounds(colliders, collider);
+
+      const int32_t lastCellX = cellOf(colliders.maxX[collider]);
+      const int32_t lastCellY = cellOf(colliders.maxY[collider]);
+
+      for (int32_t cellY = cellOf(colliders.minY[collider]); cellY <= lastCellY; ++cellY) {
+        for (int32_t cellX = cellOf(colliders.minX[collider]); cellX <= lastCellX; ++cellX) {
           entries_.push_back(Entry{cellX, cellY, collider});
         }
       }
     }
   }
 
+  void UniformGrid::binBounds(const ColliderSet& colliders, uint32_t collider) {
+    binnedMinX_ = hasBinned_ ? std::min(binnedMinX_, colliders.minX[collider]) : colliders.minX[collider];
+    binnedMinY_ = hasBinned_ ? std::min(binnedMinY_, colliders.minY[collider]) : colliders.minY[collider];
+    binnedMaxX_ = hasBinned_ ? std::max(binnedMaxX_, colliders.maxX[collider]) : colliders.maxX[collider];
+    binnedMaxY_ = hasBinned_ ? std::max(binnedMaxY_, colliders.maxY[collider]) : colliders.maxY[collider];
+    hasBinned_ = true;
+  }
+
   void UniformGrid::sortIntoBuckets() {
     const uint32_t bucketCount = std::max(MinBucketCount, std::bit_ceil(static_cast<uint32_t>(entries_.size()) * 2));
     const uint32_t bucketMask = bucketCount - 1;
+
+    bucketMask_ = bucketMask;
 
     bucketStarts_.assign(bucketCount + 1, 0);
 
@@ -102,7 +110,7 @@ namespace oly::physics2d {
 
   // The report cell of a pair is the cell of the minimum corner of the AABBs' intersection: both colliders cover it, and no
   // other cell does, so each touching pair is reported once without remembering which pairs were seen.
-  void UniformGrid::reportGridPairs(const ColliderSet& colliders, double cellSize, CandidateLists& candidates) const {
+  void UniformGrid::reportGridPairs(const ColliderSet& colliders, CandidateLists& candidates) const {
     for (uint32_t bucket = 0; bucket + 1 < bucketStarts_.size(); ++bucket) {
       for (uint32_t first = bucketStarts_[bucket]; first < bucketStarts_[bucket + 1]; ++first) {
         const Entry& entry = sortedEntries_[first];
@@ -121,7 +129,7 @@ namespace oly::physics2d {
           const float cornerX = std::max(colliders.minX[entry.collider], colliders.minX[other.collider]);
           const float cornerY = std::max(colliders.minY[entry.collider], colliders.minY[other.collider]);
 
-          if (std::floor(cornerX / cellSize) == entry.cellX && std::floor(cornerY / cellSize) == entry.cellY) {
+          if (cellOf(cornerX) == entry.cellX && cellOf(cornerY) == entry.cellY) {
             report(colliders, entry.collider, other.collider, candidates);
           }
         }

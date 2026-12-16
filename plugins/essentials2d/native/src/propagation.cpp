@@ -3,10 +3,20 @@
 #include "compose.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/system_parameters.hpp"
+#include "oly/core/assert.hpp"
 #include "oly/essentials2d/plugin.hpp"
 
 namespace oly::essentials2d {
   namespace {
+    WorldTransform composeLocals(const WorldTransform* parentWorld, const Position& position, const Rotation* rotation, const Scale* scale) {
+      return compose(parentWorld != nullptr ? *parentWorld : IdentityWorld, position, rotation != nullptr ? rotation->angle : 0.0f, scale != nullptr ? scale->x : 1.0f, scale != nullptr ? scale->y : 1.0f);
+    }
+
+    // Written field by field, as the three root passes of propagateTransforms do, so the result is bitwise equal to theirs.
+    WorldTransform rootFromLocals(const Position& position, const Rotation* rotation, const Scale* scale) {
+      return WorldTransform{position.x, position.y, rotation != nullptr ? rotation->angle : 0.0f, scale != nullptr ? scale->x : 1.0f, scale != nullptr ? scale->y : 1.0f};
+    }
+
     // Breadth-first from the parents that are roots themselves, so a parent always precedes its children.
     void rebuildOrder(detail::Hierarchy& hierarchy, app::Lookup<const Parent> parents) {
       hierarchy.order.clear();
@@ -90,8 +100,53 @@ namespace oly::essentials2d {
         const Rotation* rotation = localRotations.tryGet(child);
         const Scale* scale = localScales.tryGet(child);
 
-        worlds.get(child) = compose(parentWorld != nullptr ? *parentWorld : IdentityWorld, *position, rotation != nullptr ? rotation->angle : 0.0f,
-                                    scale != nullptr ? scale->x : 1.0f, scale != nullptr ? scale->y : 1.0f);
+        worlds.get(child) = composeLocals(parentWorld, *position, rotation, scale);
+      }
+    }
+  }
+
+  void propagateFrom(ecs::World& world, std::span<const ecs::Entity> roots) {
+    detail::Hierarchy& hierarchy = world.resource<detail::Hierarchy>();
+    hierarchy.pending.clear();
+
+    for (const ecs::Entity root : roots) {
+      OLY_ASSERT(world.isAlive(root), "propagateFrom e=%u:%u: the root is dead", root.index, root.generation);
+      OLY_ASSERT(!world.has<Parent>(root), "propagateFrom e=%u:%u: the entity has a Parent, so it is not a root", root.index, root.generation);
+
+      const Position* position = world.tryGet<const Position>(root);
+
+      if (position != nullptr && world.has<WorldTransform>(root)) {
+        world.get<WorldTransform>(root) = rootFromLocals(*position, world.tryGet<const Rotation>(root), world.tryGet<const Scale>(root));
+      }
+
+      hierarchy.pending.push_back(root);
+    }
+
+    for (size_t next = 0; next < hierarchy.pending.size(); ++next) {
+      const ecs::Entity parent = hierarchy.pending[next];
+
+      if (!world.has<HasChildren>(parent)) {
+        continue;
+      }
+
+      const auto found = hierarchy.children.find(detail::Hierarchy::keyOf(parent));
+
+      if (found == hierarchy.children.end()) {
+        continue;
+      }
+
+      const WorldTransform* parentWorld = world.tryGet<const WorldTransform>(parent);
+
+      for (const ecs::Entity child : found->second) {
+        const Position* position = world.tryGet<const Position>(child);
+
+        if (position != nullptr && world.has<WorldTransform>(child)) {
+          const WorldTransform composed = composeLocals(parentWorld, *position, world.tryGet<const Rotation>(child), world.tryGet<const Scale>(child));
+
+          world.get<WorldTransform>(child) = composed;
+        }
+
+        hierarchy.pending.push_back(child);
       }
     }
   }
