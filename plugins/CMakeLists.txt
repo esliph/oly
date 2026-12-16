@@ -3,6 +3,7 @@ add_subdirectory(shapes2d/native)
 add_subdirectory(essentials3d/native)
 add_subdirectory(physics2d/native)
 add_subdirectory(camera2d/native)
+add_subdirectory(profiler/native)
 # The inspector reads floats with std::from_chars, which the libc++ of Emscripten deletes, and it is native only.
 if(NOT EMSCRIPTEN)
   add_subdirectory(inspector/native)

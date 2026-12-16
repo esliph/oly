@@ -131,6 +131,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [camera2d](reference/plugins/camera2d.md) | Which resource, actions and system make the 2D camera? |
 | [inspector](reference/plugins/inspector.md) | Which calls list the `World` and read or write a field by path? |
 | [inspector_imgui](reference/plugins/inspector-imgui.md) | What does the inspector panel show, and how does it take input? |
+| [profiler](reference/plugins/profiler.md) | How are the timings of the last frames kept and written as a trace? |
 
 ### Tools, build and hosts
 

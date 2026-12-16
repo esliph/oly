@@ -491,6 +491,9 @@ namespace oly::app {
     // which runs once, in the first frame call, before the root machines start. Registration closes on the first
     // frame call: a later addSystem, addPhase, set, phase or constraint is a contract error (OLY_ASSERT), and the schedule is
     // built then (order and conflicts are checked, every parameter is resolved once).
+    bool registrationClosed() const noexcept {
+      return registrationClosed_;
+    }
     template <class P, class Schedule>
     PhaseBuilder addPhase(Schedule) {
       static_assert(std::is_same_v<Schedule, FixedStep> || std::is_same_v<Schedule, Frame> || std::is_same_v<Schedule, Rebuild> || std::is_same_v<Schedule, Extraction>, "addPhase: the schedule is FixedStep, Frame, Rebuild or Extraction");

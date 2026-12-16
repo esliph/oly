@@ -1,0 +1,93 @@
+# profiler
+
+[Reference](../../README.md#reference) · [Plugins](README.md)
+
+Keeps the timing records of the last frames of an `Engine`: every system run, the span of each thread on a system's parallel blocks, every flush and the bounds of the frames and of their fixed steps. It has no UI: the timeline on the desktop is [inspector_imgui](inspector-imgui.md), and the kept frames can be written as a trace file.
+
+## Turn it on
+
+`PLUGINS profiler` in `oly_add_game` ([CMake](../cmake.md)), then call `start` before the first `frame`. Installing the plugin registers nothing and leaves timing off: a run that never calls `start` is the same as a run without it. `inspector_imgui` calls `start` when the game has a window.
+
+```cpp
+oly::profiler::Plugin& profiler = engine.plugin<oly::profiler::Plugin>();
+profiler.start({.frames = 600});
+```
+
+| | |
+|---|---|
+| CMake target | `oly::profiler` |
+| C++ namespace and header | `oly::profiler`, `oly/profiler/plugin.hpp` |
+| environments | `native`, `web` |
+
+The plugin has no schema and no C API.
+
+## Calls
+
+### `oly::profiler::Plugin`
+
+```cpp
+class Plugin final : public app::Plugin {
+ public:
+  void start(const Options& options = {});
+  bool started() const noexcept;
+  void setFrozen(bool frozen) noexcept;
+  bool frozen() const noexcept;
+
+  uint32_t frameCount() const noexcept;
+  FrameSample frame(uint32_t index) const;
+  uint32_t laneCount() const noexcept;
+  std::string laneName(uint32_t lane) const;
+};
+```
+
+| Call | Does |
+|---|---|
+| `start` | turns timing on, adds the extraction phase `Record` (before `Extract`) and its system `profiler.record`. Once, before the first `frame` (`OLY_ASSERT`). From then on the profiler owns timing: a `setTimingEnabled` call by someone else stops the next frame with `OLY_ASSERT` (`profiler: timing turned off while the profiler records`) |
+| `setFrozen` | stops or resumes the copy. Timing stays on, and the frames that run while frozen still count in `FrameSample::number` |
+| `frameCount`, `frame` | the kept frames, index 0 the oldest. The intervals of a `FrameSample` are valid until a later frame |
+| `laneCount`, `laneName` | the lanes of the intervals |
+
+### `FrameSample` and `Interval`
+
+```cpp
+struct FrameSample {
+  uint64_t number;
+  app::FrameTiming timing;
+  std::span<const Interval> intervals;
+};
+
+struct Interval {
+  uint64_t startNanoseconds;
+  uint64_t endNanoseconds;
+  std::string_view name;
+  std::string_view phaseName;
+  uint32_t lane;
+  uint32_t blocks;
+  IntervalKind kind;
+};
+```
+
+`number` counts the finished frames from 1. Times are on the clock of `Engine::setTimingEnabled`. An interval is one of:
+
+| `kind` | One per | `name` | Lane |
+|---|---|---|---|
+| `Frame`, `Extract`, `Render` | frame; `Frame` is the first interval | `frame`, `extract`, `render` | `frames` |
+| `Step` | fixed step of the frame | `step` | `frames` |
+| `System` | system run | the system's | the thread that ran it |
+| `Blocks` | thread that took blocks of a system's parallel queries | the system's; `blocks` is how many it took | that thread |
+| `Flush` | phase that ended | the phase's | the thread that calls into the pool |
+
+## Lanes
+
+| Lane | Constant | `laneName` |
+|---|---|---|
+| frames and steps | `FramesLane` | `frames` |
+| the thread that calls `frame` | `FrameThreadLane` | `frame` |
+| the simulation thread, with [the pipelined mode](../cpp/engine-and-systems.md#the-pipelined-mode) on; empty with it off | `SimulationLane` | `simulation` |
+| pool thread k, from 1 | `FirstWorkerLane + k - 1` | `worker k` |
+
+With the pipeline on, the steps of a sample are the ones its frame joined: they ran beside the render of the sample before.
+
+## The ring
+
+The frames are copied into one buffer of intervals, allocated at the first copied frame for `Options::frames` frames of one fixed step at their largest, plus the room of one frame with `maxStepsPerFrame` steps. After that a copy allocates nothing. A frame that does not fit evicts the oldest frames, so after several long frames in a row `frameCount()` is lower than `Options::frames`. The profiler's own system is in the data, with its cost.
