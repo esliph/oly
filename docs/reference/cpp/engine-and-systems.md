@@ -879,10 +879,12 @@ struct FlushTiming {
   PhaseId phase;
   std::string_view phaseName;
   uint64_t nanoseconds;
+  uint64_t startNanoseconds;
+  uint64_t endNanoseconds;
 };
 ```
 
-`ran` is `false` when the pause or the system's states skipped it. `startNanoseconds` and `endNanoseconds` count from the `setTimingEnabled(true)` call, and `nanoseconds` is their difference. `thread` is the thread that ran the system, 0 for the one that calls `frame`. `blocks` is the number of blocks of its parallel queries in that run, 0 for a system with none. A `BlockTiming` spans from the thread's first block's start to its last block's end. The types are in `oly/app/timing.hpp`.
+`ran` is `false` when the pause or the system's states skipped it. `startNanoseconds` and `endNanoseconds` count from the `setTimingEnabled(true)` call, and `nanoseconds` is their difference. `thread` is the thread that ran the system, 0 for the one that calls `frame`. `blocks` is the number of blocks of its parallel queries in that run, 0 for a system with none. A `BlockTiming` spans from the thread's first block's start to its last block's end. A `FlushTiming` spans the flush that ends its phase, on the same clock: it starts after the phase's systems, `nanoseconds` is `endNanoseconds - startNanoseconds`, and a render phase, which flushes nothing, records both at the end of the phase. The types are in `oly/app/timing.hpp`.
 
 ## Host devices
 

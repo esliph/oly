@@ -17,10 +17,6 @@
 
 namespace oly::app {
   namespace {
-    uint64_t elapsedNanoseconds(std::chrono::steady_clock::time_point start) {
-      return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count());
-    }
-
     constexpr uint32_t MissingIndex = 0xFFFFFFFFu;
 
     [[maybe_unused]] const char* scheduleWord(ScheduleKind schedule) {
@@ -966,7 +962,9 @@ namespace oly::app {
     }
 
     if constexpr (Timed) {
-      flushTimings_[flushSlot_[run.phase]].nanoseconds = 0;
+      FlushTiming& flush = flushTimings_[flushSlot_[run.phase]];
+      flush.nanoseconds = 0;
+      flush.startNanoseconds = flush.endNanoseconds = clockNanoseconds();
     }
   }
 
@@ -1004,7 +1002,12 @@ namespace oly::app {
     if constexpr (Timed) {
       const auto start = std::chrono::steady_clock::now();
       flushPhase();
-      flushTimings_[flushSlot_[phase]].nanoseconds = elapsedNanoseconds(start);
+      const auto end = std::chrono::steady_clock::now();
+
+      FlushTiming& flush = flushTimings_[flushSlot_[phase]];
+      flush.startNanoseconds = detail::nanosecondsSince(timingOrigin_, start);
+      flush.endNanoseconds = detail::nanosecondsSince(timingOrigin_, end);
+      flush.nanoseconds = flush.endNanoseconds - flush.startNanoseconds;
     } else {
       flushPhase();
     }
@@ -1078,7 +1081,7 @@ namespace oly::app {
         }
 
         flushSlot_[phase] = static_cast<uint32_t>(flushTimings_.size());
-        flushTimings_.push_back(FlushTiming{phase, phases_[phase].name, 0});
+        flushTimings_.push_back(FlushTiming{phase, phases_[phase].name, 0, 0, 0});
       }
     }
 
