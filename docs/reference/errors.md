@@ -242,6 +242,12 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 | `add e=<index>:<generation> type=<Type>: parent e=<index>:<generation> is dead`, `add e=<index>:<generation> type=<Type>: an entity cannot be its own parent`, `add e=<index>:<generation> type=<Type>: parent e=<index>:<generation> is a descendant of the entity` | `essentials2d`, `essentials3d` | the same text: the plugin runs in the WASM | a `Parent` that names a dead entity, the entity itself or one of its descendants ([Transforms](../explanation/transforms.md)) | parent to a live entity outside the entity's subtree |
 | `install type=<Type>: the World already had it installed; essentials installs once per World` | `essentials2d`, `essentials3d` | none | `essentials` installed on a `World` that already had it, by this or an earlier `Engine` | create a new `World` for each `Engine` |
 
+#### `render2d`
+
+The device stops with `std::runtime_error`, `<what>: <SDL error>`, where `<what>` names the SDL call that failed (`SDL GPU device`, `SDL GPU claim window`, `SDL GPU swapchain parameters`, `SDL GPU command buffer`, `SDL GPU target`). A machine with no Vulkan driver stops at `SDL GPU device`.
+
+An `.atlas` file that does not load fails its asset with one of the messages of [The `.atlas` file](plugins/render2d.md#the-atlas-file).
+
 #### Native host
 
 | Message | Origin | In TypeScript | Cause | Fix |

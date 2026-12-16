@@ -30,6 +30,8 @@ class Device final : public app::GpuDevice {
   SDL_GPUTextureFormat targetFormat() const noexcept;
   app::Extent targetSize() const noexcept;
   app::Extent logicalSize() const noexcept;
+  void setMeasureGpu(bool measure) noexcept;
+  uint64_t lastGpuNanoseconds() const noexcept;
   bool beginFrame() override;
   void present() override;
 };
@@ -39,6 +41,7 @@ A draw system takes `FrameRes<oly::render2d::Device>`. Every pass of a frame dra
 
 - `beginFrame` returns `false`, and the frame phases do not run, when the window is minimized, has no pixels or gives no swapchain texture. Otherwise it re-creates `target()` if the window's pixel size changed, clears it to black and returns `true`.
 - The device asks for vsync and for SPIR-V shaders only.
+- With `setMeasureGpu(true)`, `present` takes a fence and the next `beginFrame` waits on it. `lastGpuNanoseconds` is the time from the submit until that wait returned: an upper bound of the frame's GPU time, with the queue wait and the CPU time between the two calls, because SDL 3.2's GPU API has no timestamp query. `render2d.drawFrame` sets it from `Statistics::measureGpu`.
 - The device dies after the plugins and before the window it draws on.
 
 ## The atlas
@@ -111,7 +114,8 @@ A frame resource each frame's render rewrites.
 | `chunksFreed` | chunks whose entity left in the frame |
 | `residentChunks` | chunks held after the frame |
 | `renderNanoseconds` | CPU time of the frame's draw system |
-| `measureGpu`, `gpuNanoseconds` | GPU timing, off by default |
+| `measureGpu` | the game sets it to measure the GPU time, off by default |
+| `gpuNanoseconds` | `Device::lastGpuNanoseconds()` of an earlier frame; 0 before the first measurement |
 
 ### `installWithoutDevice`
 

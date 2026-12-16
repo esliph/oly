@@ -10,11 +10,10 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 |---|---|
 | sparse storage, relations between entities | a later phase |
 | world streaming (cells loaded around a source) | a later phase |
-| drawing (`render2d`) | 6b |
 | MSVC and macOS | 7 |
 
 - **Collision and separation.** `physics2d` integrates `Body` velocity into `Position` and does nothing else ([physics2d](plugins/physics2d.md)).
-- **The engine does not draw.** On the desktop a game draws with SDL in a `Render` system, from the snapshots its `Extract` systems fill ([Native host](native-host.md)); in the browser a TypeScript system draws on the canvas in `Extract`, because it takes the `World`.
+- **The engine draws sprites and tile chunks, on `native` only.** [`render2d`](plugins/render2d.md) draws them on the desktop, over Vulkan; anything else the game draws in a `Render` system, from the snapshots its `Extract` systems fill ([Native host](native-host.md)). There is no `render2d` on `web`: a TypeScript system draws on the canvas in `Extract`, because it takes the `World`.
 
 ## Not planned
 

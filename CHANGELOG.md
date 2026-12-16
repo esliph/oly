@@ -53,6 +53,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 
 ### Added
 - The plugin `render2d` provides the `GpuDevice` role over SDL3's GPU API (Vulkan, SPIR-V) on the `HostWindow`, as a second provider beside `sdl_renderer`; a draw system takes `FrameRes<render2d::Device>` ([render2d](docs/reference/plugins/render2d.md)).
+- `render2d::Device::setMeasureGpu` and `lastGpuNanoseconds`, an upper bound of a frame's GPU time, turned on by `Statistics::measureGpu` ([Device](docs/reference/plugins/render2d.md#device)).
 - The asset `render2d::Atlas` and its `.atlas` loader, registered whenever `render2d` is installed; the schema of `render2d` declares the components `Sprite` and `TileChunk` ([The atlas](docs/reference/plugins/render2d.md#the-atlas)).
 - `render2d` extracts `Sprite` and `TileChunk` into a snapshot and plans chunk uploads and frees, with the frame resources `View` and `Statistics`; `installWithoutDevice` installs that part with no GPU ([Sprites and tile chunks](docs/reference/plugins/render2d.md#sprites-and-tile-chunks)).
 - `render2d` draws sprites and tile chunks on the GPU (`render2d.drawFrame`): instanced, letterboxed, ordered by `layer`, with atlas hot reload. Building it needs `glslangValidator` ([The draw](docs/reference/plugins/render2d.md#the-draw)).

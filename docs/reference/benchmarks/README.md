@@ -32,7 +32,7 @@ No numeric target. Details in [`bridge/README.md`](bridge/README.md).
 | `bridge/` | the WASM↔TS boundary, the loop and the events: [`bridge/README.md`](bridge/README.md) |
 | `wasm/` | runs (`runs/`) and generated code (`codegen/`) of the native × WASM ladder |
 | `physics2d/` | the cost of contact detection against all pairs: [`physics2d/README.md`](physics2d/README.md) |
-| `enxame/` | the phase baselines and comparisons of the validation game: [`enxame/README.md`](enxame/README.md) |
+| `enxame/` | the phase baselines and comparisons of the validation game: [`enxame/README.md`](enxame/README.md), and the window with `render2d`: [`enxame/render2d-window.md`](enxame/render2d-window.md) |
 
 | Benchmarks | Where |
 |---|---|

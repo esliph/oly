@@ -63,6 +63,8 @@ Each row is a decision in force today: what was chosen, the reason, and the cost
 | `DIMENSION` turns `essentials2d` or `essentials3d` on, and the games do not declare `Position` | one plugin per dimension, so a 2D game pays nothing for quaternions and the components have one definition | a game cannot opt out of `essentials`; parents and non-parents live in different archetypes (the `HasChildren` tag) |
 | Two plugin functions: `oly_add_engine_plugin` for the engine's (`oly::<name>`), `oly_add_plugin` for a game's and a third party's (`<name>`) | the engine's plugins keep their `oly::` names and a game's plugin needs no path in the repository root or `src/`; one CMake rule each | two conventions to document; a name that is `game`, `app` or `oly` is refused |
 
+| A game draws by components; `render2d` owns extraction and draw | a game says what is drawn with `Sprite` and `TileChunk`, so the snapshot layout, the batching and the chunk uploads change without touching a game | what the two components cannot say is drawn by the game's own system on the device, ordered against `render2d.drawFrame` |
+
 ## Environments and clients
 
 | Decision | Reason | Accepted cost |
