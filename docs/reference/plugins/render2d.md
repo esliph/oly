@@ -73,3 +73,50 @@ Little-endian.
 | `the atlas is truncated or malformed` | the magic is wrong or the header or the rectangles do not fit |
 | `the atlas bitmap does not load: <SDL error>` | the bitmap is not a BMP SDL reads |
 | `the atlas bitmap does not convert to RGBA8: <SDL error>` | SDL cannot convert it |
+
+## Sprites and tile chunks
+
+A game says what is drawn with two components of `render2d.oly`:
+
+| Component | Fields | Drawn |
+|---|---|---|
+| `Sprite` | `atlas`, `index`, `width`, `height`, `red`, `green`, `blue`, `alpha`, `layer` | rectangle `index` of the atlas, `width` × `height` world units times the scale, at the entity's `WorldTransform` |
+| `TileChunk` | `atlas`, `tileSize`, `tiles`, `layer` | 32 × 32 tiles (`ChunkSide`) of `tileSize` world units, from the corner at the entity's `WorldTransform` position; a tile is a rectangle index, `EmptyTile` (`0xFFFF`) draws nothing; angle and scale are ignored |
+
+An entity with no `WorldTransform` is not drawn. A sprite whose atlas is not loaded, or whose `index` is past the atlas's rectangles, is not drawn.
+
+The `Extract` system `render2d.extractDrawList` copies both components into a snapshot, and `render2d.planChunks` in `app::Render` decides the uploads: a chunk is uploaded when its entity is new or its tiles differ from the uploaded ones, and freed when the entity is destroyed or loses its `TileChunk`.
+
+### `View`
+
+A frame resource the game writes to move the picture.
+
+```cpp
+struct View {
+  float zoom = 1.0f;
+  std::optional<ViewCenter> center; // ViewCenter { float x; float y; }
+};
+```
+
+The world point `center` lands on the logical area's center, scaled by `zoom`. With no `center`, world units are logical units.
+
+### `Statistics`
+
+A frame resource each frame's render rewrites.
+
+| Field | Content |
+|---|---|
+| `sprites` | sprites in the frame |
+| `chunksUploaded`, `bytesUploaded` | chunks sent to the GPU in the frame, and their tile bytes |
+| `chunksFreed` | chunks whose entity left in the frame |
+| `residentChunks` | chunks held after the frame |
+| `renderNanoseconds` | CPU time of the frame's draw system |
+| `measureGpu`, `gpuNanoseconds` | GPU timing, off by default |
+
+### `installWithoutDevice`
+
+```cpp
+void installWithoutDevice(app::Engine& engine);
+```
+
+Adds the extraction, the chunk plan, `View` and `Statistics` with no device: nothing reaches a GPU and `Statistics` counts what would be uploaded. For tests and tools. Call it before the first frame and after the atlas loader is registered (`Plugin` or `registerAtlasLoader`).

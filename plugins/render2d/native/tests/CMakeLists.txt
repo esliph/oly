@@ -1,6 +1,10 @@
 oly_add_test(MODULE render2d NAME atlas SOURCES atlas.cpp support/atlas_file.cpp)
 set_tests_properties(render2d.atlas PROPERTIES ENVIRONMENT SDL_VIDEO_DRIVER=dummy)
 
+oly_add_test(MODULE render2d NAME chunks SOURCES chunks.cpp SUPPORT engine/runtime/ecs/tests/support)
+oly_add_test(MODULE render2d NAME sprites SOURCES sprites.cpp support/atlas_file.cpp SUPPORT engine/runtime/ecs/tests/support)
+set_tests_properties(render2d.chunks render2d.sprites PROPERTIES ENVIRONMENT SDL_VIDEO_DRIVER=dummy)
+
 # Vulkan does not run under Wine: the GPU tests are for the native build only.
 if(NOT CMAKE_CROSSCOMPILING)
   # Leak detection is off for the GPU tests: lavapipe leaks from JIT-compiled code, which sits in no module a LeakSanitizer
