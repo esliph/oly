@@ -31,6 +31,19 @@ _require_games_preset() {
 # (measured 2026-11-24, 12 cores).
 _build_jobs=6
 
+# _checkout_key: a number that names this checkout in the volumes of its build trees. Compose gives every checkout the
+# same project name and the same /app, so the volumes need it to tell two worktrees apart.
+_checkout_key() {
+  _checkout_path=$(pwd -P)
+
+  # Windows paths ignore case: /c/dev and /c/DEV are one checkout.
+  if command -v cygpath > /dev/null 2>&1; then
+    _checkout_path=$(cygpath -m "$_checkout_path" | tr '[:upper:]' '[:lower:]')
+  fi
+
+  printf '%s' "$_checkout_path" | cksum | cut -d ' ' -f 1
+}
+
 # _in IMAGE [--service SERVICE] [compose run options...] -- [task args...]
 # Returns when this is the IMAGE toolchain; on the host, re-runs the task in
 # the compose service. The compose options must end up before the service, and
@@ -86,6 +99,8 @@ _in() {
   # Git Bash would rewrite arguments such as '^ecs\.' as Windows paths. A variable unset on the host stays unset in the
   # container: the ctest parallelism is on only where CI turns it on (ci.yml).
   export MSYS_NO_PATHCONV=1
+  OLY_CHECKOUT=$(_checkout_key)
+  export OLY_CHECKOUT
   exec docker compose --env-file toolchain.env run --rm -e PRESET -e OLY_FUZZ_SEED -e OLY_FUZZ_OPS -e CTEST_PARALLEL_LEVEL "$@"
 }
 
@@ -226,6 +241,16 @@ tsan-test: ## the tests of the debug-tsan preset, under ThreadSanitizer
 
   # The schema tool the build runs is itself instrumented, so setarch wraps the build as well as ctest.
   PRESET=debug-tsan exec setarch "$(uname -m)" -R ./spur test "$@"
+
+## Remove the dev and debug-asan build volumes of this checkout (on the host). Run it before deleting a worktree and
+## after a compiler change; the next build starts from scratch.
+##
+##   ./spur clean
+clean: ## remove the build volumes of this checkout (on the host)
+  [ -z "${OLY_TOOLCHAIN:-}" ] || _fail 64 "runs on the host, not in the $OLY_TOOLCHAIN image"
+
+  key=$(_checkout_key)
+  docker volume rm -f "oly-build-$key-dev" "oly-build-$key-debug-asan"
 
 ##@ Formatting
 
