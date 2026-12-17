@@ -40,6 +40,16 @@ function(oly_add_module)
   oly_register_target(OLY_MODULES ${MODULE_NAME} ${CMAKE_CURRENT_SOURCE_DIR} ${MODULE_DEPENDS})
 endfunction()
 
+# oly_add_to_module_tests(<module> <target>): oly_tests_<module> builds the test executables of one module and nothing else,
+# which is what ./spur check builds.
+function(oly_add_to_module_tests module target)
+  if(NOT TARGET oly_tests_${module})
+    add_custom_target(oly_tests_${module})
+  endif()
+
+  add_dependencies(oly_tests_${module} ${target})
+endfunction()
+
 # oly_add_test(MODULE <m> NAME <suite> SOURCES <files...> [SUPPORT <dirs...>])
 function(oly_add_test)
   cmake_parse_arguments(TEST "" "MODULE;NAME" "SOURCES;SUPPORT" ${ARGN})
@@ -59,6 +69,7 @@ function(oly_add_test)
   oly_warnings(${target})
   oly_wasm_exceptions(${target})
   oly_wasm_node_env(${target})
+  oly_add_to_module_tests(${TEST_MODULE} ${target})
 
   add_test(NAME ${TEST_MODULE}.${TEST_NAME} COMMAND ${target})
 endfunction()
@@ -78,6 +89,7 @@ function(oly_add_contract_death)
   target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support)
   set_target_properties(${target} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
   oly_warnings(${target})
+  oly_add_to_module_tests(${DEATH_MODULE} ${target})
 
   foreach(deathCase IN LISTS DEATH_CASES)
     add_test(NAME ${DEATH_MODULE}.contract_death.${deathCase} COMMAND ${target} ${deathCase})
