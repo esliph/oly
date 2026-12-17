@@ -31,6 +31,21 @@ _require_games_preset() {
 # (measured 2026-11-24, 12 cores).
 _build_jobs=6
 
+# _is_configured <preset>: CMake writes CMakeCache.txt even when the first configure fails, so only the files of the
+# generator show that the tree is ready to build.
+_is_configured() {
+  [ -f "build/$1/build.ninja" ] || [ -f "build/$1/Makefile" ]
+}
+
+# _default_ctest_parallelism <preset>: the dev and wasm images run 6 tests at a time, as CI does; a value from the host
+# wins. Wine in parallel was not measured, so the windows image keeps one.
+_default_ctest_parallelism() {
+  if [ "$(_image_for "$1")" != windows ]; then
+    CTEST_PARALLEL_LEVEL=${CTEST_PARALLEL_LEVEL:-6}
+    export CTEST_PARALLEL_LEVEL
+  fi
+}
+
 # _checkout_key: a number that names this checkout in the volumes of its build trees. Compose gives every checkout the
 # same project name and the same /app, so the volumes need it to tell two worktrees apart.
 _checkout_key() {
@@ -196,8 +211,41 @@ test: ## build and run the tests of $PRESET (default debug-asan)
   preset=${PRESET:-debug-asan}
   _in "$(_image_for "$preset")" -- "$@"
 
+  _default_ctest_parallelism "$preset"
+
   PRESET=$preset spur build
   ctest --preset "$preset" --no-tests=error "$@"
+
+## Build the tests of one module, or one suite of it, and run only them. A module skips the tests labelled slow; a suite
+## runs even when it is slow. A header changed in one module can break another: ./spur test shows that.
+##
+##   ./spur check ecs
+##   ./spur check ecs queries
+##   PRESET=native-games ./spur check render2d
+check: ## build and run the tests of a module [suite] on $PRESET (default dev)
+  [ "$#" -eq 1 ] || [ "$#" -eq 2 ] || _fail 64 "usage: ./spur check <module> [suite]"
+
+  for name in "$@"; do
+    case $name in
+      "" | *[!a-z0-9_]*) _fail 64 "'$name' is not a module or suite name" ;;
+    esac
+  done
+
+  preset=${PRESET:-dev}
+  _in "$(_image_for "$preset")" -- "$@"
+  _default_ctest_parallelism "$preset"
+
+  if ! _is_configured "$preset"; then
+    PRESET=$preset spur configure
+  fi
+
+  if [ "$#" -eq 1 ]; then
+    cmake --build --preset "$preset" -j "$_build_jobs" --target "oly_tests_$1"
+    ctest --preset "$preset" --no-tests=error -R "^$1\\." -LE '^slow$'
+  else
+    cmake --build --preset "$preset" -j "$_build_jobs" --target "$1_$2"
+    ctest --preset "$preset" --no-tests=error -R "^$1\\.$2(\\.|\$)"
+  fi
 
 ## Run ctest on a native-games* preset (default native-games): the native host and the desktop games.
 ##
