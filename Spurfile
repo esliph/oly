@@ -37,7 +37,7 @@ _is_configured() {
   [ -f "build/$1/build.ninja" ] || [ -f "build/$1/Makefile" ]
 }
 
-# _default_ctest_parallelism <preset>: the dev and wasm images run 6 tests at a time, as CI does; a value from the host
+# _default_ctest_parallelism <preset>: the dev and wasm images run 6 tests at a time; a value from the host
 # wins. Wine in parallel was not measured, so the windows image keeps one.
 _default_ctest_parallelism() {
   if [ "$(_image_for "$1")" != windows ]; then
@@ -112,7 +112,7 @@ _in() {
     -e CMAKE_CXX_COMPILER_LAUNCHER="${CMAKE_CXX_COMPILER_LAUNCHER:-ccache}" "$@"
 
   # Git Bash would rewrite arguments such as '^ecs\.' as Windows paths. A variable unset on the host stays unset in the
-  # container: the ctest parallelism is on only where CI turns it on (ci.yml).
+  # container: a host value of the ctest parallelism wins over the default of _default_ctest_parallelism (CI sets 4).
   export MSYS_NO_PATHCONV=1
   OLY_CHECKOUT=$(_checkout_key)
   export OLY_CHECKOUT

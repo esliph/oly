@@ -50,7 +50,7 @@ There is no C++ toolchain on the host. Everything runs in Docker Compose service
 - **Ninja everywhere in `debug-asan`, and lld in `dev`.** The `dev` preset has no sanitizer and links with lld; `debug-asan` keeps the default linker and its sanitizers, because it is the build of CI and the default of `./spur test`.
 - **One target per module.** `oly_add_test`, `oly_add_contract_death` and the plain-C `capi_foreign_client` add their executables to `oly_tests_<module>`, so `check` builds the tests of one module and nothing else. The label `slow` (`ecs.fuzz_vs_model`, `physics2d.determinism`, the `app.negative_compile.*` cases, which each run a build) keeps them out of `check <module>`; a suite named in `check` runs even so, and `./spur test` and CI run them all.
 
-`check` does not show what a header of one module breaks in the others: it builds only the module's own tests, so only `./spur test` does. ctest runs 6 tests at a time in the `dev` and `wasm` images, as CI already did; the `windows` image keeps one, because Wine in parallel was not measured.
+`check` does not show what a header of one module breaks in the others: it builds only the module's own tests, so only `./spur test` does. ctest runs 6 tests at a time in the `dev` and `wasm` images, unless the host sets `CTEST_PARALLEL_LEVEL` (CI sets 4); the `windows` image keeps one, because Wine in parallel was not measured.
 
 ## Build functions
 
