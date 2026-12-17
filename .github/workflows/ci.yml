@@ -31,13 +31,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Let the runner write what the containers create
         # The containers run as root and write into the mounted checkout (see release.yml).
         run: |
           mkdir -p build
           sudo setfacl -R -m "u:$(id -un):rwX" -m "d:u:$(id -un):rwX" .
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: build/.ccache
           key: ccache-native-${{ hashFiles('toolchain.env', 'Dockerfile') }}-${{ github.run_id }}
@@ -55,12 +55,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Let the runner write what the containers create
         run: |
           mkdir -p build
           sudo setfacl -R -m "u:$(id -un):rwX" -m "d:u:$(id -un):rwX" .
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: build/.ccache
           key: ccache-web-${{ hashFiles('toolchain.env', 'Dockerfile.wasm') }}-${{ github.run_id }}

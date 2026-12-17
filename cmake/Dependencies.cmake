@@ -5,7 +5,7 @@ if(OLY_BUILD_TESTS)
   set(DOCTEST_WITH_MAIN_IN_STATIC_LIB OFF CACHE BOOL "" FORCE)
   FetchContent_Declare(doctest
     GIT_REPOSITORY https://github.com/doctest/doctest.git
-    GIT_TAG v2.4.11
+    GIT_TAG v2.5.3
     SYSTEM)
   FetchContent_MakeAvailable(doctest)
 
