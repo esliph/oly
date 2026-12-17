@@ -27,6 +27,8 @@ The host needs only Git Bash and Docker. Never install a compiler on the host: [
 
 ## Workflow
 
+[Make a change to the engine](docs/how-to/contributor/make-a-change.md) guides you through each step, from the request to the review. In short:
+
 1. Fork the repository and create a branch from **`develop`**. `master` only receives releases.
 2. Make the change, with its tests and documentation (below).
 3. Run the checks of [the pull request template](.github/pull_request_template.md) locally.

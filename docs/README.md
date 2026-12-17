@@ -174,6 +174,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | Page | What it answers |
 |---|---|
 | [Set up the toolchain](how-to/contributor/set-up-the-toolchain.md) | How do I build the engine and run its tests? |
+| [Make a change to the engine](how-to/contributor/make-a-change.md) | How do I take a change from the request to a merged pull request? |
 | [Run the benchmarks](how-to/contributor/run-benchmarks.md) | How do I measure the engine and record the result? |
 | [Cut a release](how-to/contributor/cut-a-release.md) | How do I publish a version of the engine? |
 | [Commands](reference/contributor/commands.md) | Which `./spur` tasks, services and presets does the repository have? |
