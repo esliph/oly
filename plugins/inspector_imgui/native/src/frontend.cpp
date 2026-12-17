@@ -100,11 +100,12 @@ namespace oly::inspector_imgui::detail {
     }
   }
 
-  Frontend::Frontend(app::Engine& engine, native_host::Window& window, render2d::Device& device, inspector::Plugin& inspector)
+  Frontend::Frontend(app::Engine& engine, native_host::Window& window, render2d::Device& device, inspector::Plugin& inspector, profiler::Plugin& profiler)
     : engine_(engine),
       window_(window),
       device_(device),
       inspector_(inspector),
+      profilerPanel_(profiler),
       context_(ImGui::CreateContext()) {
     ImGui::SetCurrentContext(context_);
     ImGuiIO& io = ImGui::GetIO();
@@ -149,13 +150,15 @@ namespace oly::inspector_imgui::detail {
 
     switch (event.type) {
       case SDL_EVENT_MOUSE_BUTTON_DOWN: {
-        const bool taken = insidePanel(event.button.x, event.button.y) || popupOpen_;
+        const bool taken = insidePanel(event.button.x, event.button.y) || profilerPanel_.contains(event.button.x, event.button.y) || popupOpen_;
         dragging_ = dragging_ || taken;
 
         return taken;
       }
       case SDL_EVENT_MOUSE_MOTION:
-        return dragging_ || popupOpen_ || insidePanel(event.motion.x, event.motion.y);
+        return dragging_ || popupOpen_ || insidePanel(event.motion.x, event.motion.y) || profilerPanel_.contains(event.motion.x, event.motion.y);
+      case SDL_EVENT_MOUSE_WHEEL:
+        return profilerPanel_.contains(event.wheel.mouse_x, event.wheel.mouse_y);
       case SDL_EVENT_MOUSE_BUTTON_UP:
         dragging_ = false;
 
@@ -178,6 +181,7 @@ namespace oly::inspector_imgui::detail {
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
     drawPanel(step);
+    profilerPanel_.draw();
     ImGui::Render();
   }
 

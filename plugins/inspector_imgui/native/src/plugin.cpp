@@ -4,6 +4,7 @@
 #include "oly/app/engine.hpp"
 #include "oly/inspector/plugin.hpp"
 #include "oly/native_host/window.hpp"
+#include "oly/profiler/plugin.hpp"
 #include "oly/render2d/device.hpp"
 
 namespace oly::inspector_imgui {
@@ -13,7 +14,7 @@ namespace oly::inspector_imgui {
       std::unique_ptr<detail::Frontend>& frontend = *handle->slot;
 
       if (frontend == nullptr) {
-        frontend = std::make_unique<detail::Frontend>(*handle->engine, *window, *device, *handle->inspector);
+        frontend = std::make_unique<detail::Frontend>(*handle->engine, *window, *device, *handle->inspector, *handle->profiler);
       }
 
       frontend->build(step);
@@ -36,7 +37,10 @@ namespace oly::inspector_imgui {
       return;
     }
 
-    engine.insertFrameResource(detail::FrontendHandle{&frontend_, &engine, &engine.plugin<inspector::Plugin>()});
+    profiler::Plugin& profiler = engine.plugin<profiler::Plugin>();
+    profiler.start();
+
+    engine.insertFrameResource(detail::FrontendHandle{&frontend_, &engine, &engine.plugin<inspector::Plugin>(), &profiler});
 
     engine.addPhase<Panel>(app::Extraction{}).after<app::Extract>();
     engine.addPhase<Overlay>(app::Frame{}).after<app::Render>();

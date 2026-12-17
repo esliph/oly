@@ -10,7 +10,9 @@
 #include "oly/ecs/entity.hpp"
 #include "oly/inspector/plugin.hpp"
 #include "oly/native_host/window.hpp"
+#include "oly/profiler/plugin.hpp"
 #include "oly/render2d/device.hpp"
+#include "profiler_panel.hpp"
 #include "widgets.hpp"
 
 struct ImGuiContext;
@@ -36,6 +38,7 @@ namespace oly::inspector_imgui::detail {
     native_host::Window& window_;
     render2d::Device& device_;
     inspector::Plugin& inspector_;
+    ProfilerPanel profilerPanel_;
     ImGuiContext* context_;
     native_host::EventFilterId filter_;
     Rectangle panel_{0.0f, 0.0f, 0.0f, 0.0f};
@@ -56,13 +59,13 @@ namespace oly::inspector_imgui::detail {
     Failure failure_{{}, inspector::WriteError::None};
 
    public:
-    Frontend(app::Engine& engine, native_host::Window& window, render2d::Device& device, inspector::Plugin& inspector);
+    Frontend(app::Engine& engine, native_host::Window& window, render2d::Device& device, inspector::Plugin& inspector, profiler::Plugin& profiler);
     ~Frontend();
     Frontend(const Frontend&) = delete;
     Frontend& operator=(const Frontend&) = delete;
 
-    // A press or a motion over the panel (or while it holds a popup or a drag) and a key press while a field has the
-    // keyboard. A release is offered here too, but Window never withholds one.
+    // A press or a motion over a panel (or while a popup or a drag holds), the wheel over the Profiler window, and a key
+    // press while a field has the keyboard. A release is offered here too, but Window never withholds one.
     bool consume(const SDL_Event& event);
     // Runs the frame of ImGui up to ImGui::Render, and the panel's reads and edits of the World.
     void build(const app::StepInfo& step);
@@ -87,5 +90,6 @@ namespace oly::inspector_imgui::detail {
     std::unique_ptr<Frontend>* slot;
     app::Engine* engine;
     inspector::Plugin* inspector;
+    profiler::Plugin* profiler;
   };
 }

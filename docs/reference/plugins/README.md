@@ -14,7 +14,7 @@ The plugins in `plugins/`, one page each. A game turns a plugin on in its build;
 | [sdl_renderer](sdl-renderer.md) | the `GpuDevice` over an `SDL_Renderer` on the host window; `FrameRes<sdl_renderer::Device>` | `PLUGINS sdl_renderer` | `native`, with the native host |
 | [render2d](render2d.md) | the `GpuDevice` over SDL3's GPU API on the host window; `FrameRes<render2d::Device>` | `PLUGINS render2d` (brings `essentials2d`) | `native`, with the native host |
 | [inspector](inspector.md) | calls that list a `World` and read and write its reflected fields by path | `PLUGINS inspector` | `native` |
-| [inspector_imgui](inspector-imgui.md) | the inspector panel over the game window; the phase `Overlay` | `PLUGINS inspector_imgui` (brings `inspector`) | `native`, with the native host |
+| [inspector_imgui](inspector-imgui.md) | the inspector panel and the profiler timeline over the game window; the phase `Overlay` | `PLUGINS inspector_imgui` (brings `inspector` and `profiler`) | `native`, with the native host |
 | [profiler](profiler.md) | the timing records of the last frames of an `Engine`, and the trace file; the phase `Record` once started | `PLUGINS profiler` | `native`, `web` |
 
 A plugin's types live in its namespace: `oly::<plugin>::<Name>` in C++, `<plugin>::<Name>` as a qualified name, and `<plugin>.generated.ts` in TypeScript. A plugin's systems are C++, on every environment: a web game gets them from `createEngine` ([Engine, loop and systems in TypeScript](../typescript/engine-and-systems.md#runtimecreateengine)).

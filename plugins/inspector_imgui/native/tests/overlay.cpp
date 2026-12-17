@@ -30,6 +30,7 @@
 #include "oly/inspector_imgui/plugin.hpp"
 #include "oly/native_host/run.hpp"
 #include "oly/native_host/window.hpp"
+#include "oly/profiler/plugin.hpp"
 #include "oly/render2d/plugin.hpp"
 #include "target_capture.hpp"
 
@@ -103,6 +104,8 @@ namespace {
   constexpr int LogicalSize = 400;
   constexpr float InsidePanelX = 300.0f;
   constexpr float InsidePanelY = 20.0f;
+  constexpr float InsideProfilerX = 500.0f;
+  constexpr float InsideProfilerY = 60.0f;
   constexpr float BesidePanelX = 550.0f;
   constexpr float BesidePanelY = 350.0f;
   // Two pixels right of the 420-pixel panel: ImGui grabs its resize border there.
@@ -159,6 +162,10 @@ namespace {
     return ImGui::FindWindowByName("Inspector")->ID;
   }
 
+  ImGuiID profilerWindowId() {
+    return ImGui::FindWindowByName("Profiler")->ID;
+  }
+
   ImGuiID scopedId(ImGuiID scope, const std::string& label) {
     return ImGui::GetIDWithSeed(label.c_str(), nullptr, scope);
   }
@@ -184,7 +191,12 @@ namespace {
       fire = engine().actions().declareButton("fire");
       engine().actions().bind(fire, MouseButton::Left);
       engine().installPlugin<oly::inspector::Plugin>();
+      engine().installPlugin<oly::profiler::Plugin>();
       engine().installPlugin<oly::inspector_imgui::Plugin>();
+    }
+
+    oly::profiler::Plugin& profiler() {
+      return engine().plugin<oly::profiler::Plugin>();
     }
 
     // The Window belongs to its Engine, as runGame makes it.
@@ -362,6 +374,7 @@ TEST_CASE("without a Window the plugin registers nothing") {
   Engine engine{world};
 
   engine.installPlugin<oly::inspector::Plugin>();
+  engine.installPlugin<oly::profiler::Plugin>();
   engine.installPlugin<oly::inspector_imgui::Plugin>();
   engine.setTimingEnabled(true);
   engine.frame(0.0);
@@ -375,6 +388,7 @@ TEST_CASE("without a Window the plugin registers nothing") {
 
   CHECK_FALSE(drawn);
   CHECK(engine.tryFrameResource<oly::inspector_imgui::detail::FrontendHandle>() == nullptr);
+  CHECK_FALSE(engine.plugin<oly::profiler::Plugin>().started());
 }
 
 TEST_CASE("destroying the Engine takes the filter down with its Window") {
@@ -392,6 +406,7 @@ TEST_CASE("a second Engine on the same World draws the panel and takes its click
 
   session.startEngine();
   session.engine().installPlugin<oly::inspector::Plugin>();
+  session.engine().installPlugin<oly::profiler::Plugin>();
   session.engine().installPlugin<oly::inspector_imgui::Plugin>();
   session.frames(3);
 
@@ -582,4 +597,54 @@ TEST_CASE("a handle field is drawn as its path and state, with no input widget")
   CHECK(text.lastFrame.find("image: a.txt (Loaded)") != std::string::npos);
   CHECK(ImGui::GetActiveID() != imageField);
   CHECK(shelf.image == image);
+}
+
+TEST_CASE("with a Window the profiler records and the Profiler window is drawn") {
+  Session session;
+
+  session.frames(5);
+
+  CHECK(session.profiler().started());
+  CHECK(session.profiler().frameCount() > 0);
+  CHECK(ImGui::FindWindowByName("Profiler") != nullptr);
+}
+
+TEST_CASE("the Freeze button freezes the profiler and the Resume button resumes it") {
+  Session session;
+  session.frames(5);
+
+  activate(scopedId(profilerWindowId(), "###freeze"));
+  session.frames(2);
+  const bool frozen = session.profiler().frozen();
+  activate(scopedId(profilerWindowId(), "###freeze"));
+  session.frames(2);
+
+  CHECK(frozen);
+  CHECK_FALSE(session.profiler().frozen());
+}
+
+TEST_CASE("a click on the Profiler window does not reach the action map") {
+  Session session;
+  session.frames(3);
+
+  session.click(InsideProfilerX, InsideProfilerY);
+  session.frames(2);
+
+  CHECK_FALSE(session.held());
+}
+
+TEST_CASE("Write trace writes a file next to the executable") {
+  Session session;
+  session.frames(5);
+  session.profiler().setFrozen(true);
+  session.frames(2);
+  const oly::profiler::Plugin& profiler = session.profiler();
+  const std::filesystem::path file = std::filesystem::path(SDL_GetBasePath()) / ("trace-" + std::to_string(profiler.frame(profiler.frameCount() - 1).number) + ".json");
+  std::filesystem::remove(file);
+
+  activate(scopedId(profilerWindowId(), "###writeTrace"));
+  session.frames(2);
+
+  CHECK(std::filesystem::exists(file));
+  std::filesystem::remove(file);
 }
