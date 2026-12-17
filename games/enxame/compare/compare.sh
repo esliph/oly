@@ -9,7 +9,7 @@
 # Results go to games/enxame/build/compare-results/<stamp>-<a7>-<b7>/ (<stamp>-<c7>-single/ with --single). ENXAME_REPETITIONS (default 10) and ENXAME_STEPS
 # exist for a short check of this script: the baseline uses 10 repetitions and the frozen run length. ENXAME_THREADS adds --threads <n> to
 # commit B (compare) or to the runs (single); commit A never gets it. ENXAME_BUILD_COMPOSE_FILE and ENXAME_RUN_COMPOSE_FILE give the build and
-# the runs their own CPU quota. ENXAME_RUN_ARGUMENTS adds options to the runs of --single. ENXAME_SCENARIOS keeps only the named scenarios in a compare (e.g. "S1").
+# the runs their own CPU quota. ENXAME_RUN_ARGUMENTS adds options to the runs of --single and to both sides of a compare. ENXAME_SCENARIOS keeps only the named scenarios in a compare (e.g. "S1").
 set -eu
 
 fail() {

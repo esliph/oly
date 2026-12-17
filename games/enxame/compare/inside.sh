@@ -8,7 +8,7 @@
 #
 # <dir-*> are checkouts of the two commits and <results> a folder, all relative to /app. The environment holds
 # ENXAME_REPETITIONS (default 10), ENXAME_STEPS (empty: the frozen run length), ENXAME_THREADS (empty: no --threads),
-# ENXAME_RUN_ARGUMENTS (empty: none; options added to the runs of `single`, such as "--render-workload --pipelined") and
+# ENXAME_RUN_ARGUMENTS (empty: none; options added to the runs of `single` and to both sides of `compare`, such as "--render-workload --pipelined" or "--timing off") and
 # ENXAME_SCENARIOS (empty: every run both commits list; else the scenarios `compare` keeps, separated by spaces, such as "S1").
 set -eu
 
@@ -99,14 +99,19 @@ compare() {
   } > "$results/one-side.txt"
 
   echo "$runs" | while read -r scenario size; do
-    run "$binaryA" "$commitA" "$scenario" "$size" warmup "$warmUpFolder"
-    runB "$binaryB" "$commitB" "$scenario" "$size" warmup "$warmUpFolder"
+    # runArguments is unquoted: it holds options and their values.
+    # shellcheck disable=SC2086
+    run "$binaryA" "$commitA" "$scenario" "$size" warmup "$warmUpFolder" $runArguments
+    # shellcheck disable=SC2086
+    runB "$binaryB" "$commitB" "$scenario" "$size" warmup "$warmUpFolder" $runArguments
     discardWarmUp "$scenario" "$size"
     repetition=1
 
     while [ "$repetition" -le "$repetitions" ]; do
-      run "$binaryA" "$commitA" "$scenario" "$size" "$repetition" "$results/a"
-      runB "$binaryB" "$commitB" "$scenario" "$size" "$repetition" "$results/b"
+      # shellcheck disable=SC2086
+      run "$binaryA" "$commitA" "$scenario" "$size" "$repetition" "$results/a" $runArguments
+      # shellcheck disable=SC2086
+      runB "$binaryB" "$commitB" "$scenario" "$size" "$repetition" "$results/b" $runArguments
       repetition=$((repetition + 1))
     done
   done
