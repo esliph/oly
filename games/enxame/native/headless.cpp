@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <fstream>
 #include <memory>
 #include <optional>
 #include <span>
@@ -24,6 +25,7 @@
 #include "oly/ecs/diagnostics.hpp"
 #include "oly/ecs/world.hpp"
 #include "oly/input/physical_button.hpp"
+#include "oly/profiler/plugin.hpp"
 #include "render_workload.hpp"
 #include "scenario.hpp"
 #include "schema.generated.hpp"
@@ -588,6 +590,12 @@ namespace enxame {
       return 64;
     }
 
+    if (options.trace && *options.scenario == ScenarioId::S4) {
+      std::fprintf(stderr, "enxame: --trace is not supported for S4\n");
+
+      return 64;
+    }
+
     File hashTrace;
 
     if (options.hashTrace) {
@@ -598,6 +606,13 @@ namespace enxame {
 
         return 1;
       }
+    }
+
+    // The trace is written after the run, so its folder is tried first: a run that cannot write it writes nothing at all.
+    if (options.trace && !std::ofstream(*options.trace)) {
+      std::fprintf(stderr, "enxame: cannot write %s\n", options.trace->c_str());
+
+      return 1;
     }
 
     File file(std::fopen(options.out.c_str(), "w"));
@@ -645,6 +660,11 @@ namespace enxame {
     }
 
     engine.setTimingEnabled(options.timing);
+
+    if (options.trace) {
+      engine.plugin<oly::profiler::Plugin>().start();
+    }
+
     Measurements measurements;
 
     if (streaming) {
@@ -751,6 +771,12 @@ namespace enxame {
 
         return 1;
       }
+    }
+
+    if (options.trace && !engine.plugin<oly::profiler::Plugin>().writeTrace(*options.trace)) {
+      std::fprintf(stderr, "enxame: cannot write %s\n", options.trace->c_str());
+
+      return 1;
     }
 
     return closeJson(file, options);

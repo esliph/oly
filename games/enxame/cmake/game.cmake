@@ -25,7 +25,7 @@ if(enxameEnvironment STREQUAL "web")
     SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/enxame.oly
     SOURCES ${simulationSources}
     DEPENDS ecs assets app input capi
-    PLUGINS physics2d camera2d waves railgun)
+    PLUGINS physics2d camera2d waves railgun profiler)
   target_include_directories(enxame_s5 PRIVATE native native/workloads)
   target_compile_definitions(enxame_s5 PRIVATE ENXAME_HAS_ASSET_LOADERS=0)
   target_link_libraries(enxame_s5 PRIVATE enxame_core)
@@ -53,7 +53,7 @@ else()
     SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/enxame.oly
     SOURCES ${gameSources}
     DEPENDS ecs assets app input native_host
-    PLUGINS physics2d camera2d waves railgun render2d inspector_imgui)
+    PLUGINS physics2d camera2d waves railgun render2d profiler inspector_imgui)
   target_include_directories(enxame PRIVATE native native/workloads desktop)
   target_link_libraries(enxame PRIVATE enxame_core)
   target_compile_definitions(enxame PRIVATE ENXAME_HAS_ASSET_LOADERS=1)
@@ -131,6 +131,11 @@ else()
   enxame_expect_exit(unwritable_trace 1 "cannot write missing/folder/trace.txt" --headless --scenario S1 --size 1000 --steps 3 --commit test --out @OUT@ --hash-trace missing/folder/trace.txt)
   enxame_expect_exit(full_disk_trace 1 "cannot write /dev/full" --headless --scenario S1 --size 1000 --steps 3 --commit test --out /dev/null --hash-trace /dev/full)
   enxame_expect_exit(hash_trace_refused_for_s4 64 "--hash-trace is not supported for S4" --headless --scenario S4 --size 1000 --commit test --out @OUT@ --hash-trace s4_trace.txt)
+  enxame_expect_exit(trace_needs_a_file 64 "--trace needs a file" --headless --scenario S1 --size 1000 --commit test --out @OUT@ --trace)
+  enxame_expect_exit(trace_needs_timing 64 "--trace needs timing on" --headless --scenario S1 --size 1000 --timing off --commit test --out @OUT@ --trace t.json)
+  enxame_expect_exit(trace_needs_headless 64 "--trace is for --headless" --scenario S1 --size 1000 --trace t.json)
+  enxame_expect_exit(trace_refused_for_s4 64 "--trace is not supported for S4" --headless --scenario S4 --size 1000 --commit test --out @OUT@ --trace s4_profile.json)
+  enxame_expect_exit(unwritable_profile_trace 1 "cannot write missing/folder/trace.json" --headless --scenario S1 --size 1000 --steps 3 --commit test --out @OUT@ --trace missing/folder/trace.json)
 
   # enxame_check_run(<name> <scenario> <timing on|off> <arguments...>)
   function(enxame_check_run name scenario timing)
@@ -202,6 +207,13 @@ else()
   enxame_check_hash(S5_pipelined_threads8 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --steps 10000 --threads 8 --pipelined --commit test)
   enxame_check_hash(S1_pipelined S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 1 --render-workload --pipelined --commit test)
   enxame_check_hash(S1_pipelined_threads8 S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 8 --render-workload --pipelined --commit test)
+  # The profiler only reads the records of the engine: the hash with a trace is the hash without it.
+  enxame_check_hash(S1_traced S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 8 --pipelined --trace ${CMAKE_CURRENT_BINARY_DIR}/hash_S1_traced.trace.json --commit test)
+
+  add_test(NAME enxame.trace.S1
+    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S1;--size;1000;--steps;5;--threads;8;--pipelined;--commit;test;--out;${CMAKE_CURRENT_BINARY_DIR}/trace_S1.json;--trace;${CMAKE_CURRENT_BINARY_DIR}/trace_S1.trace.json"
+            -DOUT=${CMAKE_CURRENT_BINARY_DIR}/trace_S1.json -DTRACE=${CMAKE_CURRENT_BINARY_DIR}/trace_S1.trace.json
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_trace.cmake)
 
   # enxame_check_waves(<name> <arguments...>): the waves of S8 at the size and steps below are those the phase 2 code recorded.
   function(enxame_check_waves name)
