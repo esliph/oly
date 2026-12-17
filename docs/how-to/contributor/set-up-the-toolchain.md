@@ -52,7 +52,7 @@ The `dev` and `debug-asan` trees live in Docker volumes named after the checkout
 ./spur games-test          # the ECS in WASM, the C API and the TypeScript tests
 ./spur native-games-test   # the native host and the desktop games
 ./spur windows-test        # the MinGW build, under Wine
-./spur tsan-test           # the core, ecs and app suites under ThreadSanitizer
+./spur tsan-test           # the core, ecs, app and assets suites under ThreadSanitizer
 ./spur oly-tools-test      # the game tasks of tools/oly
 ```
 

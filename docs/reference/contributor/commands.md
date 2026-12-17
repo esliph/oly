@@ -28,7 +28,7 @@ The `./spur` tasks of the engine repository, run from Git Bash at the repository
 | `clean` | host | removes the `dev` and `debug-asan` build volumes of this checkout |
 | `native-games-test` | `dev` | `test` on a `native-games*` preset (default `native-games`) |
 | `windows-test` | `windows` | `test` on a `windows*` preset (default `windows`), under Wine |
-| `tsan-test` | `dev` | `test` on `debug-tsan` under ThreadSanitizer; with no argument it runs `-R '^(core\|ecs\|app)\.'` |
+| `tsan-test` | `dev` | `test` on `debug-tsan` under ThreadSanitizer; with no argument it runs `-R '^(core\|ecs\|app\|assets)\.'` |
 | `dev` | `dev` | a command, or a shell, in the `dev` container |
 | `wasm` | `wasm` | a command, or a shell, in the `wasm` container |
 | `windows` | `windows` | a command, or a shell, in the `windows` container |
@@ -125,7 +125,7 @@ The fuzz tests read the seed and the number of operations from `OLY_FUZZ_SEED` a
 ## ThreadSanitizer
 
 ```sh
-./spur tsan-test                  # core, ecs and app under TSan
+./spur tsan-test                  # core, ecs, app and assets under TSan
 ./spur tsan-test -R '^core\.job_pool'
 ```
 

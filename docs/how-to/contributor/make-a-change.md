@@ -75,13 +75,13 @@ Claude Code is optional. These skills and agents help in each step:
 | Step | Skill or agent |
 |---|---|
 | Design and plan | `/superpowers:brainstorming`, `/engineering:architectural-decisions`, `/superpowers:writing-plans` |
-| Implement | `/superpowers:test-driven-development`, `/add-test-case`, `/engineering:code-style`, `/superpowers:systematic-debugging` when a test fails |
+| Implement | `/superpowers:test-driven-development`, `/add-test-case`, `/add-plugin` for a new engine plugin, `/engineering:code-style`, `/superpowers:systematic-debugging` when a test fails |
 | Measure | `/bench-compare <prefix>`, which only you can start |
 | Document | `/documentation:diataxis`, `/kanon:kanon` for a decision or a glossary term |
 | Verify | `/superpowers:verification-before-completion` |
 | Review | the `spec-conformance-reviewer` and `perf-reviewer` agents for the ECS files of step 3, `/superpowers:requesting-code-review` for any change |
 
-`.claude/` holds `add-test-case`, `bench-compare` and the two agents. `.claude/settings.json` turns on the `engineering`, `documentation` and `kanon` plugins. The `superpowers` plugin is not part of the repository: install it yourself to use its skills.
+`.claude/` holds `add-test-case`, `add-plugin`, `bench-compare` and the two agents. `.claude/settings.json` turns on the `engineering`, `documentation` and `kanon` plugins. The `superpowers` plugin is not part of the repository: install it yourself to use its skills.
 
 ## See also
 

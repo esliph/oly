@@ -36,7 +36,7 @@ There is no C++ toolchain on the host. Everything runs in Docker Compose service
 ## Presets
 
 - **The cost ladder.** The `variant*` presets (`native-clang`, `native-clang-32`, `native-clang-32-scalar`, `native-clang-avx2`, `wasm-scalar`, `wasm-simd`) each change a single factor (compiler, pointer width, WASM target, SIMD), so a step of the ladder measures one cause ([Cost model](../cost-model.md)).
-- **Sanitizers.** `debug-asan` is the default preset. `debug-tsan` builds the engine with ThreadSanitizer (`OLY_SANITIZE_THREAD`) for the suites that run threads ([Jobs](jobs.md)). The two runtimes exclude each other, so `debug-tsan` is its own preset, and `./spur tsan-test` its own task, which runs the `core`, `ecs` and `app` suites unless given other `ctest` arguments.
+- **Sanitizers.** `debug-asan` is the default preset. `debug-tsan` builds the engine with ThreadSanitizer (`OLY_SANITIZE_THREAD`) for the suites that run threads ([Jobs](jobs.md)). The two runtimes exclude each other, so `debug-tsan` is its own preset, and `./spur tsan-test` its own task, which runs the `core`, `ecs`, `app` and `assets` suites unless given other `ctest` arguments.
 - **The native host.** `OLY_BUILD_NATIVE_HOST` (default `OFF`) builds `native_host` and fetches SDL3, so the other native presets never download it; it fails at configure under Emscripten, and `OLY_BUILD_GAMES` on a native build requires it. `OLY_ENVIRONMENT` is a variable, not an option: `web` under Emscripten, `native` otherwise.
 - **SDL3** is a static library with only the video, events and render subsystems. The Windows toolchain links with `-static`, so the `.exe` needs no MinGW runtime DLL and no `SDL3.dll`.
 - **Where `oly-schema` runs.** The native builds, Linux and Windows, run the in-tree `oly-schema` target. The WASM builds cannot run what they compile, so they use the `schema-tool` preset's. In the cross build, CMake prefixes a target `COMMAND` with `CMAKE_CROSSCOMPILING_EMULATOR` (`wine`), so `oly-schema.exe` and every test executable run under Wine.
@@ -92,5 +92,5 @@ A game fetches the engine with `FetchContent` ([Publishing](publishing.md#the-en
 
 ## Claude Code automation (`.claude/`)
 
-- Project skills: `add-test-case` (register a suite, a `TEST_CASE` or a `contract_death` case) and `bench-compare` (manual only, `/bench-compare <prefix>`: measures and records into `docs/reference/benchmarks/`).
+- Project skills: `add-test-case` (register a suite, a `TEST_CASE` or a `contract_death` case), `add-plugin` (create an engine plugin and check that it is registered everywhere) and `bench-compare` (manual only, `/bench-compare <prefix>`: measures and records into `docs/reference/benchmarks/`).
 - Agents: `spec-conformance-reviewer` (spec, invariants and `checkInvariants` coverage) and `perf-reviewer` (hot-path cost, checked in the assembly). The project's rules ask for both after a change to `table`, `archetype`, `query*`, `command_buffer` or `world`.
