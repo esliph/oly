@@ -54,6 +54,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 
 ### Added
 - The plugin `profiler` (`native`, `web`) keeps the timing records of the last frames once a game or a tool calls `start`: system runs, block spans and flushes, per thread ([profiler](docs/reference/plugins/profiler.md)).
+- `profiler::Plugin::writeTrace` writes the kept frames as Chrome trace event JSON that Perfetto opens ([profiler](docs/reference/plugins/profiler.md#the-trace-file)).
 - `Engine::registrationClosed()` is `true` once the first `frame` call built the schedule.
 - `Engine::lastFrameRecord()` returns a `FrameRecord`: the timing records of every fixed step of the last frame (`StepTiming`, its systems, blocks and flushes) and of its extraction and render phases. `Engine::pipelined()` returns `EngineConfig::pipelined` ([The records of a frame](docs/reference/cpp/engine-and-systems.md#the-records-of-a-frame)).
 - `FlushTiming` records `startNanoseconds` and `endNanoseconds` on the timing clock.

@@ -37,6 +37,9 @@ class Plugin final : public app::Plugin {
   FrameSample frame(uint32_t index) const;
   uint32_t laneCount() const noexcept;
   std::string laneName(uint32_t lane) const;
+
+  void writeTrace(std::ostream& out) const;
+  bool writeTrace(const std::filesystem::path& path) const;
 };
 ```
 
@@ -46,6 +49,7 @@ class Plugin final : public app::Plugin {
 | `setFrozen` | stops or resumes the copy. Timing stays on, and the frames that run while frozen still count in `FrameSample::number` |
 | `frameCount`, `frame` | the kept frames, index 0 the oldest. The intervals of a `FrameSample` are valid until a later frame |
 | `laneCount`, `laneName` | the lanes of the intervals |
+| `writeTrace` | writes the kept frames as a [trace file](#the-trace-file). The path form returns `false` when the file cannot be opened or written, and a failed write may leave a partial file |
 
 ### `FrameSample` and `Interval`
 
@@ -91,3 +95,18 @@ With the pipeline on, the steps of a sample are the ones its frame joined: they 
 ## The ring
 
 The frames are copied into one buffer of intervals, allocated at the first copied frame for `Options::frames` frames of one fixed step at their largest, plus the room of one frame with `maxStepsPerFrame` steps. After that a copy allocates nothing. A frame that does not fit evicts the oldest frames, so after several long frames in a row `frameCount()` is lower than `Options::frames`. The profiler's own system is in the data, with its cost.
+
+## The trace file
+
+`writeTrace` writes Chrome trace event JSON, which [ui.perfetto.dev](https://ui.perfetto.dev) and `chrome://tracing` open. It is one process, and each lane is a thread (`tid` is the lane): a `thread_name` event and a `thread_sort_index` event per lane, then one complete event (`"ph":"X"`) per interval, the oldest frame first.
+
+| Interval | `cat` | `name` | `args` |
+|---|---|---|---|
+| `Frame` | `frame` | `frame <number>` | none |
+| `Step` | `frame` | `step <i>`, counted in the frame | none |
+| `Extract`, `Render` | `frame` | `extract`, `render` | none |
+| `System` | `system` | the system's | `phase`, `blocks` |
+| `Blocks` | `blocks` | the system's | `blocks` |
+| `Flush` | `flush` | the phase's | none |
+
+`ts` and `dur` are microseconds with three decimals, so each one is a nanosecond of the timing clock, with no rounding. A name with a `"`, a `\` or a control character is escaped, and the file stays valid JSON.

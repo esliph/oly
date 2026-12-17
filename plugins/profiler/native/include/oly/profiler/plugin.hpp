@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
+#include <iosfwd>
 #include <span>
 #include <string>
 #include <string_view>
@@ -93,6 +95,11 @@ namespace oly::profiler {
     FrameSample frame(uint32_t index) const;
     uint32_t laneCount() const noexcept;
     std::string laneName(uint32_t lane) const;
+
+    // Chrome trace event JSON of the kept frames, oldest first, which ui.perfetto.dev and chrome://tracing open.
+    void writeTrace(std::ostream& out) const;
+    // False when the file cannot be opened or written; a failed write may leave a partial file.
+    bool writeTrace(const std::filesystem::path& path) const;
 
     // Public for the system that start registers; a caller never calls it.
     void recordFinishedFrame();

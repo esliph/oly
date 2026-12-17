@@ -46,7 +46,7 @@ A block's `BlockContext` offers `BlockCommands` (add, remove and destroy on enti
 
 ## Timing
 
-With `Engine::setTimingEnabled(true)`, each system run records its thread, start, end and block count (`SystemTiming`), and a system with a parallel query records, per thread, the span of the blocks it took and how many (`BlockTiming`, through `Engine::blockTimings`). The records carry start and end times, not only durations, so a timeline can be drawn from them.
+With `Engine::setTimingEnabled(true)`, each system run records its thread, start, end and block count (`SystemTiming`), and a system with a parallel query records, per thread, the span of the blocks it took and how many (`BlockTiming`, through `Engine::blockTimings`). The records carry start and end times, not only durations, so a timeline can be drawn from them. The [profiler plugin](../../reference/plugins/profiler.md) keeps the last frames of these records and writes them as a Perfetto trace.
 
 ## Checks
 
