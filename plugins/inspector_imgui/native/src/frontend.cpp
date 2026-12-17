@@ -107,6 +107,7 @@ namespace oly::inspector_imgui::detail {
       inspector_(inspector),
       profilerPanel_(profiler),
       context_(ImGui::CreateContext()) {
+    IMGUI_CHECKVERSION();
     ImGui::SetCurrentContext(context_);
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;

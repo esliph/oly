@@ -4,6 +4,7 @@
 #include <doctest/doctest.h>
 
 #include <optional>
+#include <stdexcept>
 
 #include "oly/app/engine.hpp"
 #include "oly/app/host_devices.hpp"
@@ -106,4 +107,12 @@ TEST_CASE("the GPU time is measured only while the statistics ask for it") {
   }
 
   CHECK(statistics.gpuNanoseconds > 0);
+}
+
+TEST_CASE("a swapchain texture that SDL fails to acquire stops the frame with SDL's message") {
+  Session session;
+  session.engine.frame(0.0);
+  SDL_ReleaseWindowFromGPUDevice(session.device().gpu(), session.engine.frameResource<Window>().window());
+
+  CHECK_THROWS_WITH_AS(session.engine.frame(1.0 / 60), doctest::Contains("SDL GPU swapchain texture: "), std::runtime_error);
 }

@@ -244,7 +244,7 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 
 #### `render2d`
 
-The device stops with `std::runtime_error`, `<what>: <SDL error>`, where `<what>` names the SDL call that failed (`SDL GPU device`, `SDL GPU claim window`, `SDL GPU swapchain parameters`, `SDL GPU command buffer`, `SDL GPU target`). A machine with no Vulkan driver stops at `SDL GPU device`.
+The device stops with `std::runtime_error`, `<what>: <SDL error>`, where `<what>` names the SDL call that failed (`SDL GPU device`, `SDL GPU claim window`, `SDL GPU swapchain parameters`, `SDL GPU command buffer`, `SDL GPU swapchain texture`, `SDL GPU target`, `SDL GPU submit`). A machine with no Vulkan driver stops at `SDL GPU device`.
 
 An `.atlas` file that does not load fails its asset with one of the messages of [The `.atlas` file](plugins/render2d.md#the-atlas-file).
 

@@ -1,5 +1,7 @@
 #include "oly/native_host/game.hpp"
 
+#include <SDL3/SDL_init.h>
+
 #include <charconv>
 #include <cstdint>
 #include <cstdio>
@@ -42,6 +44,12 @@ namespace oly::native_host {
 
       return frames;
     }
+
+    struct SdlQuitter {
+      ~SdlQuitter() {
+        SDL_Quit();
+      }
+    };
   }
 
   Game::Game(WindowConfig window, oly::app::EngineConfig engine)
@@ -76,6 +84,9 @@ namespace oly::native_host {
         std::fprintf(stderr, "usage: %s [--frames <n>]\n", name.c_str());
         return UsageExitCode;
       }
+
+      // Outside the try, so it outlives the Game, which may hold SDL objects.
+      const SdlQuitter quitter;
 
       try {
         std::unique_ptr<Game> game = construct();

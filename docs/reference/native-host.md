@@ -61,6 +61,7 @@ int runGame(Game& game, RunOptions options = {});
 2. Constructs `G`.
 3. With `--frames`, runs with `maxFrames = n` and `frameSeconds = 1 / fixedHz` of the game's `EngineConfig`.
 4. Calls `runGame(game, options)` and returns its result.
+5. Destroys `G`, then calls `SDL_Quit`, also when an exception escaped.
 
 | Exit code | When | stderr |
 |---|---|---|
@@ -70,7 +71,7 @@ int runGame(Game& game, RunOptions options = {});
 
 A thrown value that is not a `std::exception` ends the process.
 
-`runGame(Game&, RunOptions)` catches nothing. In order, it creates the `World`, creates the `Engine` with `game.engineConfig()`, opens a `Window` with `game.windowConfig()` and installs it with [`installWindow`](#installwindow), calls `oly::app::setUpGame`, calls `game.onStart(engine, window)`, and returns `run(engine, window, options)`. When it returns or throws, the `Engine` is destroyed first, with the `Window` it owns, then the `World`. `runGame<G>` destroys the `Game` after them.
+`runGame(Game&, RunOptions)` catches nothing. In order, it creates the `World`, creates the `Engine` with `game.engineConfig()`, opens a `Window` with `game.windowConfig()` and installs it with [`installWindow`](#installwindow), calls `oly::app::setUpGame`, calls `game.onStart(engine, window)`, and returns `run(engine, window, options)`. When it returns or throws, the `Engine` is destroyed first, with the `Window` it owns, then the `World`. `runGame<G>` destroys the `Game` after them. This overload does not call `SDL_Quit`: a program that uses it calls `SDL_Quit` itself before it ends.
 
 ## The window
 

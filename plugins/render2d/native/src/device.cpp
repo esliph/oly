@@ -115,7 +115,14 @@ namespace oly::render2d {
 
     swapchain_ = nullptr;
 
-    if (!SDL_WaitAndAcquireGPUSwapchainTexture(commandBuffer_, sdlWindow_, &swapchain_, &swapchainSize_.width, &swapchainSize_.height) || swapchain_ == nullptr) {
+    if (!SDL_WaitAndAcquireGPUSwapchainTexture(commandBuffer_, sdlWindow_, &swapchain_, &swapchainSize_.width, &swapchainSize_.height)) {
+      SDL_CancelGPUCommandBuffer(commandBuffer_);
+      commandBuffer_ = nullptr;
+      fail("SDL GPU swapchain texture");
+    }
+
+    // Not an error: SDL gives no texture while the window is hidden or its swapchain is being recreated.
+    if (swapchain_ == nullptr) {
       SDL_CancelGPUCommandBuffer(commandBuffer_);
       commandBuffer_ = nullptr;
 
@@ -147,15 +154,22 @@ namespace oly::render2d {
     blit.filter = SDL_GPU_FILTER_NEAREST;
     SDL_BlitGPUTexture(commandBuffer_, &blit);
 
+    bool submitted = false;
+
     if (measureGpu_) {
       submitted_ = std::chrono::steady_clock::now();
       fence_ = SDL_SubmitGPUCommandBufferAndAcquireFence(commandBuffer_);
+      submitted = fence_ != nullptr;
     } else {
-      SDL_SubmitGPUCommandBuffer(commandBuffer_);
+      submitted = SDL_SubmitGPUCommandBuffer(commandBuffer_);
     }
 
     commandBuffer_ = nullptr;
     swapchain_ = nullptr;
+
+    if (!submitted) {
+      fail("SDL GPU submit");
+    }
   }
 
   void Device::collectFence() {

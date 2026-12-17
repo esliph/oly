@@ -55,8 +55,10 @@ namespace oly::render2d {
     uint64_t lastGpuNanoseconds() const noexcept;
 
     // False when no swapchain texture is acquired (minimized, swapchain recreated): the command buffer is cancelled.
-    // Otherwise re-creates the target if the window's pixel size changed and clears it to black.
+    // Otherwise re-creates the target if the window's pixel size changed and clears it to black. Throws std::runtime_error
+    // with SDL's message when SDL fails to acquire the command buffer or the swapchain texture, or to create the target.
     bool beginFrame() override;
+    // Throws std::runtime_error with SDL's message when SDL fails to submit the frame.
     void present() override;
 
    private:

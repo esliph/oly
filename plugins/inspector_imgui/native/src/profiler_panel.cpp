@@ -292,9 +292,8 @@ namespace oly::inspector_imgui::detail {
 
     drawList->PopClipRect();
 
-    if (hovered != nullptr) {
+    if (hovered != nullptr && ImGui::BeginTooltip()) {
       const double milliseconds = static_cast<double>(hovered->endNanoseconds - hovered->startNanoseconds) / NanosecondsPerMillisecond;
-      ImGui::BeginTooltip();
       ImGui::Text("%.*s (%s)", static_cast<int>(hovered->name.size()), hovered->name.data(), kindName(hovered->kind));
 
       if (!hovered->phaseName.empty()) {

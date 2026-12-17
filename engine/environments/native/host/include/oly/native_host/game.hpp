@@ -30,7 +30,7 @@ namespace oly::native_host {
   };
 
   // Builds the World and the Engine, sets up the game, opens the window, calls onStart and runs the loop. Does not
-  // catch: whatever the game throws reaches the caller.
+  // catch: whatever the game throws reaches the caller. Does not call SDL_Quit: the caller does, before the process ends.
   int runGame(Game& game, RunOptions options = {});
 
   namespace detail {
@@ -38,7 +38,8 @@ namespace oly::native_host {
   }
 
   // Parses --frames, then constructs G and runs it. Returns 64 on a wrong command line and 1 when a std::exception escapes,
-  // the constructor's included; otherwise what run returns. Any other thrown value ends the process.
+  // the constructor's included; otherwise what run returns. Any other thrown value ends the process. Calls SDL_Quit after the game
+  // is destroyed, so SDL's state, hints included, does not outlive it.
   template <class G>
   int runGame(int argumentCount, char** arguments) {
     static_assert(std::is_base_of_v<Game, G>, "runGame: the game must derive from oly::native_host::Game");

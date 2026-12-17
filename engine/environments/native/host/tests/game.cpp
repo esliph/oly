@@ -192,6 +192,15 @@ TEST_CASE("runGame destroys the game after the Engine") {
   CHECK(Probe::engineDestroyedWhenGameDestroyed);
 }
 
+TEST_CASE("runGame quits SDL after the game") {
+  Probe::reset();
+  SDL_SetHint("OLY_TEST_HINT", "1");
+
+  runWith<ProbeGame>({"probe", "--frames", "1"});
+
+  CHECK(SDL_GetHint("OLY_TEST_HINT") == nullptr);
+}
+
 TEST_CASE("runGame keeps the Window alive while a plugin's destructor runs") {
   Probe::reset();
 
