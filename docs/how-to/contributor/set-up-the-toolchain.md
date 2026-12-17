@@ -19,6 +19,9 @@ It builds the images with the versions of `toolchain.env`; `./spur images dev` b
 - A variable of `toolchain.env` exported in the shell (`GCC_VERSION`, `CMAKE_VERSION`) builds a different image: unset it first.
 - After `toolchain.env` or the `wasm` image changes, delete `build/schema-tool`: its CMake cache keeps the compiler of the old image.
 - `./spur images` is the only way to build the images: `docker compose build` has no `toolchain.env` and stops naming the missing variable.
+- After a pull that adds Ninja and lld to the `dev` image, run `./spur images dev` once.
+- `native-games` now builds with Ninja, and CMake refuses a tree of another generator: delete `build/native-games` once.
+- The `dev` and `debug-asan` trees moved to Docker volumes. An old `build/debug-asan` on the Windows folder is no longer used and can go.
 
 ## 3. Build and run the tests
 
@@ -31,6 +34,17 @@ It configures, builds and runs ctest in the `debug-asan` preset (ASan, UBSan, as
 ```sh
 ./spur test -R '^ecs\.'
 ```
+
+While you edit, test only the module you touched:
+
+```sh
+./spur check ecs            # the tests of one module, without the slow ones
+./spur check ecs queries    # one suite
+```
+
+It uses the `dev` preset (no sanitizer), so it is faster than `./spur test`; run `./spur test` before a push. After you edit `CMakePresets.json`, run `PRESET=dev ./spur configure`.
+
+The `dev` and `debug-asan` trees live in Docker volumes named after the checkout. Run `./spur clean` before you delete a worktree, and after a compiler change; the next build starts from scratch.
 
 ## 4. Run the other test sets
 

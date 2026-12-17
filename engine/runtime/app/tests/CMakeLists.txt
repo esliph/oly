@@ -39,8 +39,13 @@ function(oly_add_negative_compile case expected)
   add_library(app_negative_${case} OBJECT EXCLUDE_FROM_ALL negative/${case}.cpp)
   target_link_libraries(app_negative_${case} PRIVATE oly::app)
   add_test(NAME app.negative_compile.${case} COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target app_negative_${case})
-  set_tests_properties(app.negative_compile.${case} PROPERTIES PASS_REGULAR_EXPRESSION "${expected}" RESOURCE_LOCK oly_binary_tree_build)
+  set_tests_properties(app.negative_compile.${case} PROPERTIES PASS_REGULAR_EXPRESSION "${expected}" RESOURCE_LOCK oly_binary_tree_build
+    LABELS slow)
 endfunction()
+
+# Builds nothing of its own: ./spur check app negative_compile builds the target of a suite, and the cases build theirs.
+add_custom_target(app_negative_compile)
+add_dependencies(app_negative_compile oly_app)
 
 oly_add_negative_compile(unknown_parameter "is not a system parameter")
 oly_add_negative_compile(write_through_const_query "read-only|const-qualified")
