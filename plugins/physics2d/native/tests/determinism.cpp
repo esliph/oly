@@ -30,6 +30,15 @@ namespace {
   constexpr uint64_t FnvOffset = 14695981039346656037ull;
   constexpr uint64_t FnvPrime = 1099511628211ull;
 
+  // A web build has no threads: JobPool refuses any count above 1.
+#if defined(__EMSCRIPTEN__)
+  constexpr bool HasThreads = false;
+  constexpr uint32_t ThreadCounts[] = {1};
+#else
+  constexpr bool HasThreads = true;
+  constexpr uint32_t ThreadCounts[] = {1, 8};
+#endif
+
   struct Label {
     uint32_t value;
   };
@@ -704,7 +713,7 @@ namespace {
   }
 }
 
-TEST_CASE("contacts and events do not depend on the thread count") {
+TEST_CASE("contacts and events do not depend on the thread count" * doctest::skip(!HasThreads)) {
   const RunResult single = runScene(1);
   const RunResult parallel = runScene(8);
 
@@ -748,7 +757,7 @@ TEST_CASE("the contacts equal the pairs of an all-pairs test at every cell size"
 }
 
 TEST_CASE("a warm step allocates nothing") {
-  for (const uint32_t threadCount : {1u, 8u}) {
+  for (const uint32_t threadCount : ThreadCounts) {
     CAPTURE(threadCount);
 
     for (const size_t difference : restingAllocations(threadCount)) {
@@ -758,7 +767,7 @@ TEST_CASE("a warm step allocates nothing") {
 }
 
 TEST_CASE("a warm step with corrections allocates nothing") {
-  for (const uint32_t threadCount : {1u, 8u}) {
+  for (const uint32_t threadCount : ThreadCounts) {
     CAPTURE(threadCount);
     const CorrectionRun run = correctingRun(threadCount);
 
@@ -800,7 +809,7 @@ TEST_CASE("queries equal a brute-force scan in negative cells far from the origi
   checkAnswers(fixture.index(), probes, bruteForceAnswers(poseAll(fixture.world), probes));
 }
 
-TEST_CASE("queries do not depend on the thread count") {
+TEST_CASE("queries do not depend on the thread count" * doctest::skip(!HasThreads)) {
   const uint64_t single = probeHashOn(1);
   const uint64_t parallel = probeHashOn(8);
 
@@ -809,7 +818,7 @@ TEST_CASE("queries do not depend on the thread count") {
 }
 
 TEST_CASE("warm queries inside eachParallel allocate nothing") {
-  for (const uint32_t threadCount : {1u, 8u}) {
+  for (const uint32_t threadCount : ThreadCounts) {
     CAPTURE(threadCount);
 
     for (const size_t difference : warmQueryAllocations(threadCount)) {
