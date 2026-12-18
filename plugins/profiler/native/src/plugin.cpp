@@ -96,11 +96,15 @@ namespace oly::profiler {
   }
 
   void Plugin::start(const Options& options) {
-    OLY_ASSERT(!started_, "profiler::Plugin::start: already started");
     OLY_ASSERT(!engine_->registrationClosed(), "profiler::Plugin::start: called after the first frame");
     OLY_ASSERT(options.frames >= 1, "profiler::Plugin::start: frames must be at least 1");
 
     options_ = options;
+
+    if (started_) {
+      return;
+    }
+
     started_ = true;
 
     engine_->setTimingEnabled(true);

@@ -38,7 +38,10 @@ namespace oly::inspector_imgui {
     }
 
     profiler::Plugin& profiler = engine.plugin<profiler::Plugin>();
-    profiler.start();
+
+    if (!profiler.started()) {
+      profiler.start();
+    }
 
     engine.insertFrameResource(detail::FrontendHandle{&frontend_, &engine, &engine.plugin<inspector::Plugin>(), &profiler});
 

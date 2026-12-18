@@ -6,7 +6,7 @@ Keeps the timing records of the last frames of an `Engine`: every system run, th
 
 ## Turn it on
 
-`PLUGINS profiler` in `oly_add_game` ([CMake](../cmake.md)), then call `start` before the first `frame`. Installing the plugin registers nothing and leaves timing off: a run that never calls `start` is the same as a run without it. `inspector_imgui` calls `start` when the game has a window.
+`PLUGINS profiler` in `oly_add_game` ([CMake](../cmake.md)), then call `start` before the first `frame`. Installing the plugin registers nothing and leaves timing off: a run that never calls `start` is the same as a run without it. `inspector_imgui` calls `start` when the game has a window and the profiler is not started yet; `setUpGame` installs it before the game's code runs, so a game with a window that wants its own `Options` calls `start` again before the first `frame`, which only replaces them.
 
 ```cpp
 oly::profiler::Plugin& profiler = engine.plugin<oly::profiler::Plugin>();
@@ -45,7 +45,7 @@ class Plugin final : public app::Plugin {
 
 | Call | Does |
 |---|---|
-| `start` | turns timing on, adds the extraction phase `Record` (before `Extract`) and its system `profiler.record`. Once, before the first `frame` (`OLY_ASSERT`). From then on the profiler owns timing: a `setTimingEnabled` call by someone else stops the next frame with `OLY_ASSERT` (`profiler: timing turned off while the profiler records`) |
+| `start` | turns timing on, adds the extraction phase `Record` (before `Extract`) and its system `profiler.record`. Before the first `frame` (`OLY_ASSERT`); a call after a start only replaces the options. From then on the profiler owns timing: a `setTimingEnabled` call by someone else stops the next frame with `OLY_ASSERT` (`profiler: timing turned off while the profiler records`) |
 | `setFrozen` | stops or resumes the copy. Timing stays on, and the frames that run while frozen still count in `FrameSample::number` |
 | `frameCount`, `frame` | the kept frames, index 0 the oldest. The intervals of a `FrameSample` are valid until a later frame |
 | `laneCount`, `laneName` | the lanes of the intervals |

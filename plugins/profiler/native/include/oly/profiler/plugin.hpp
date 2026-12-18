@@ -84,6 +84,7 @@ namespace oly::profiler {
     void install(app::Engine& engine) override;
 
     // Turns timing on and registers the copy system. Nothing else may turn timing off or on again while it records.
+    // A call after a start and before the first frame only replaces the options, so a game can size the ring after a plugin started it.
     void start(const Options& options = {});
     bool started() const noexcept {
       return started_;
