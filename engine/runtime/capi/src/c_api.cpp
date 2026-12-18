@@ -66,16 +66,16 @@ void olyWorldDestroy(OlyWorld* world) {
 }
 
 int32_t olyWorldCheckInvariants(OlyWorld* world, char* message, uint32_t capacity) {
-  std::string why;
-  const bool ok = oly::ecs::checkInvariants(world->world, &why);
+  const auto invariants = oly::ecs::checkInvariants(world->world);
 
-  if (!ok && capacity > 0) {
+  if (!invariants && capacity > 0) {
+    const std::string& why = invariants.error();
     const size_t length = std::min<size_t>(why.size(), capacity - 1);
     std::memcpy(message, why.data(), length);
     message[length] = '\0';
   }
 
-  return ok ? 1 : 0;
+  return invariants ? 1 : 0;
 }
 
 uint32_t olyResolveComponent(uint32_t stableIdLow, uint32_t stableIdHigh) {

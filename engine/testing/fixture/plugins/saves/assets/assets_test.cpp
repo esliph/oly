@@ -101,8 +101,8 @@ namespace {
   };
 
   void checkWorld(oly::ecs::World& world) {
-    std::string why;
-    CHECK_MESSAGE(oly::ecs::checkInvariants(world, &why), why);
+    const auto invariants = oly::ecs::checkInvariants(world);
+    CHECK_MESSAGE(invariants.has_value(), invariants.error_or(""));
   }
 
   bool startsWithAny(const std::vector<std::string>& list, const std::string& prefix) {

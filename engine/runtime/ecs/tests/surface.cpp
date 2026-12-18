@@ -11,7 +11,7 @@ namespace {
   template <class W>
   concept HasMemberStats = requires(W& world) { world.stats(); };
   template <class W>
-  concept HasMemberCheckInvariants = requires(W& world) { world.checkInvariants(nullptr); };
+  concept HasMemberCheckInvariants = requires(W& world) { world.checkInvariants(); };
   template <class W, class C>
   concept HasFlushSequential = requires(W& world, C& commands) { world.flushSequential(commands); };
   template <class C>
@@ -37,7 +37,7 @@ TEST_CASE("diagnostics through free functions") {
   oly::ecs::World world;
   world.spawn(A{1});
 
-  CHECK(oly::ecs::checkInvariants(world));
+  CHECK(oly::ecs::checkInvariants(world).has_value());
   CHECK(oly::ecs::archetypeCount(world) == 2);
   CHECK(oly::ecs::stats(world).liveEntities == 1);
   CHECK(oly::ecs::signatureLookupCount(world) > 0);

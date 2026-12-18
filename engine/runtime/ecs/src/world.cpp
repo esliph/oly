@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <expected>
 #include <functional>
 #include <unordered_set>
 #include <utility>
@@ -32,12 +33,8 @@ namespace oly::ecs {
       return true;
     }
 
-    bool fail(std::string* why, const char* invariantId, const std::string& what) {
-      if (why) {
-        *why = std::string(invariantId) + " " + what;
-      }
-
-      return false;
+    std::unexpected<std::string> fail(const char* invariantId, const std::string& what) {
+      return std::unexpected(std::string(invariantId) + " " + what);
     }
 
     std::string entityLabel(uint32_t index, uint32_t generation) {
@@ -48,19 +45,19 @@ namespace oly::ecs {
       return "arch=" + std::to_string(archetype.id);
     }
 
-    bool checkTableShape(const detail::Archetype& archetype, std::string* why) {
+    std::expected<void, std::string> checkTableShape(const detail::Archetype& archetype) {
       const detail::Table& table = archetype.table;
 
       if (table.entities().size() != table.count() || table.capacity() < table.count()) {
-        return fail(why, "I-1", archetypeLabel(archetype));
+        return fail("I-1", archetypeLabel(archetype));
       }
 
-      return true;
+      return {};
     }
 
-    bool checkColumnTypes(const detail::Archetype& archetype, std::string* why) {
+    std::expected<void, std::string> checkColumnTypes(const detail::Archetype& archetype) {
       if (!std::is_sorted(archetype.signature.begin(), archetype.signature.end()) || std::adjacent_find(archetype.signature.begin(), archetype.signature.end()) != archetype.signature.end()) {
-        return fail(why, "I-5", archetypeLabel(archetype) + " signature");
+        return fail("I-5", archetypeLabel(archetype) + " signature");
       }
 
       std::vector<ComponentId> dataComponents;
@@ -72,16 +69,16 @@ namespace oly::ecs {
       }
 
       if (dataComponents != archetype.columnTypes) {
-        return fail(why, "I-5", archetypeLabel(archetype) + " columnTypes");
+        return fail("I-5", archetypeLabel(archetype) + " columnTypes");
       }
 
       const detail::Table& table = archetype.table;
 
       if (table.columnCount() != archetype.columnTypes.size() || !std::equal(table.columnTypes().begin(), table.columnTypes().end(), archetype.columnTypes.begin(), archetype.columnTypes.end())) {
-        return fail(why, "I-5", archetypeLabel(archetype) + " table");
+        return fail("I-5", archetypeLabel(archetype) + " table");
       }
 
-      return true;
+      return {};
     }
 
     detail::Signature edgeSignature(detail::Signature signature, ComponentId componentId, bool adding) {
@@ -110,39 +107,39 @@ namespace oly::ecs {
       return columns;
     }
 
-    bool checkCachedEdges(const detail::Archetype& archetype, const detail::ImplicationTable& implications, std::string* why) {
+    std::expected<void, std::string> checkCachedEdges(const detail::Archetype& archetype, const detail::ImplicationTable& implications) {
       for (int adding = 1; adding >= 0; --adding) {
         for (const auto& [componentId, edge] : adding ? archetype.addEdges : archetype.removeEdges) {
           const std::string where = std::string(adding ? "add" : "remove") + " cid=" + std::to_string(componentId) + " " + archetypeLabel(archetype);
 
           if (!edge.target) {
-            return fail(why, "I-9", where + " no destination");
+            return fail("I-9", where + " no destination");
           }
 
           const detail::Archetype& target = *edge.target;
 
           if (target.signature != implications.resolve(archetype.signature, edgeSignature(archetype.signature, componentId, adding))) {
-            return fail(why, "I-9", where + " signature");
+            return fail("I-9", where + " signature");
           }
           if (!checkEdgeMapping(archetype, target, edge)) {
-            return fail(why, "I-9", where + " sourceToDestination");
+            return fail("I-9", where + " sourceToDestination");
           }
           if (edge.initializedColumns != expectedInitializedColumns(archetype, target, adding ? componentId : detail::NoComponent)) {
-            return fail(why, "I-9", where + " initializedColumns");
+            return fail("I-9", where + " initializedColumns");
           }
           if (bool(edge.work & detail::InitializesImplied) == edge.initializedColumns.empty()) {
-            return fail(why, "I-9", where + " InitializesImplied");
+            return fail("I-9", where + " InitializesImplied");
           }
 
           const int16_t expectedAddedColumn = adding && !typeInfo(componentId).tag ? static_cast<int16_t>(detail::columnOf(target, componentId)) : int16_t(-1);
 
           if (edge.addedColumn != expectedAddedColumn) {
-            return fail(why, "I-9", where + " addedColumn");
+            return fail("I-9", where + " addedColumn");
           }
         }
       }
 
-      return true;
+      return {};
     }
 
     // Memo of the last flush result: entities in a batch tend to share the same (source, operations),
@@ -226,7 +223,7 @@ namespace oly::ecs {
 
         auto assignedAgain = [&](ComponentId componentId) {
           auto operation = std::lower_bound(operations.begin(), operations.end(), componentId,
-                                            [](const detail::NetComponentOperation& candidate, ComponentId target) { return candidate.componentId < target; });
+                                            [](const detail::NetComponentOperation& candidate, ComponentId target) static { return candidate.componentId < target; });
           return operation != operations.end() && operation->componentId == componentId && operation->present && !typeInfo(componentId).tag;
         };
 
@@ -832,16 +829,24 @@ namespace oly::ecs {
     }
   }
 
-  bool World::checkInvariants(std::string* why) const {
+  std::expected<void, std::string> World::checkInvariants() const {
     if (iterationDepth() != 0) {
-      return fail(why, "I-11", "iterating=" + std::to_string(iterationDepth()));
+      return fail("I-11", "iterating=" + std::to_string(iterationDepth()));
     }
 
-    return checkArchetypes(why) && checkRemoval(why) && checkRecords(why) && checkFreeList(why) && checkComponentIndex(why) && checkQueries(why)
-      && checkEdges(why) && checkObservedFlags(why) && checkImplications(why) && checkResources(why);
+    constexpr std::array checks{&World::checkArchetypes, &World::checkRemoval, &World::checkRecords, &World::checkFreeList, &World::checkComponentIndex, &World::checkQueries,
+                                &World::checkEdges, &World::checkObservedFlags, &World::checkImplications, &World::checkResources};
+
+    for (const auto check : checks) {
+      if (auto result = (this->*check)(); !result) {
+        return result;
+      }
+    }
+
+    return {};
   }
 
-  bool World::checkResources(std::string* why) const {
+  std::expected<void, std::string> World::checkResources() const {
     const auto& slots = resources_.slots();
     const auto& order = resources_.insertionOrder();
     size_t occupied = 0;
@@ -854,22 +859,22 @@ namespace oly::ecs {
       ++occupied;
 
       if (slots[id].destroy == nullptr) {
-        return fail(why, "I-14", "resource rid=" + std::to_string(id) + " has no destroy function");
+        return fail("I-14", "resource rid=" + std::to_string(id) + " has no destroy function");
       }
 
       if (std::count(order.begin(), order.end(), static_cast<ResourceId>(id)) != 1) {
-        return fail(why, "I-14", "resource rid=" + std::to_string(id) + " is not in the insertion order exactly once");
+        return fail("I-14", "resource rid=" + std::to_string(id) + " is not in the insertion order exactly once");
       }
     }
 
     if (order.size() != occupied) {
-      return fail(why, "I-14", "insertion order lists " + std::to_string(order.size()) + " resources, " + std::to_string(occupied) + " are inserted");
+      return fail("I-14", "insertion order lists " + std::to_string(order.size()) + " resources, " + std::to_string(occupied) + " are inserted");
     }
 
-    return true;
+    return {};
   }
 
-  bool World::checkImplications(std::string* why) const {
+  std::expected<void, std::string> World::checkImplications() const {
     for (const auto& owned : archetypes_) {
       if (!owned) {
         continue;
@@ -880,16 +885,16 @@ namespace oly::ecs {
       for (ComponentId componentId : signature) {
         for (ComponentId implied : implications_.implicationsOf(componentId)) {
           if (!std::binary_search(signature.begin(), signature.end(), implied)) {
-            return fail(why, "I-13", archetypeLabel(*owned) + " cid=" + std::to_string(componentId) + " lacks cid=" + std::to_string(implied));
+            return fail("I-13", archetypeLabel(*owned) + " cid=" + std::to_string(componentId) + " lacks cid=" + std::to_string(implied));
           }
         }
       }
     }
 
-    return true;
+    return {};
   }
 
-  bool World::checkObservedFlags(std::string* why) const {
+  std::expected<void, std::string> World::checkObservedFlags() const {
     for (const auto& owned : archetypes_) {
       if (!owned) {
         continue;
@@ -898,13 +903,13 @@ namespace oly::ecs {
       const detail::Archetype& archetype = *owned;
 
       if (archetype.observed != observers_.signatureMask(archetype.signature)) {
-        return fail(why, "I-12", archetypeLabel(archetype));
+        return fail("I-12", archetypeLabel(archetype));
       }
 
       for (int adding = 1; adding >= 0; --adding) {
         for (const auto& [componentId, edge] : adding ? archetype.addEdges : archetype.removeEdges) {
           if ((edge.work & ObservedBits) != observers_.transitionMask(archetype.signature, edge.target->signature)) {
-            return fail(why, "I-12", std::string(adding ? "add" : "remove") + " cid=" + std::to_string(componentId) + " " + archetypeLabel(archetype));
+            return fail("I-12", std::string(adding ? "add" : "remove") + " cid=" + std::to_string(componentId) + " " + archetypeLabel(archetype));
           }
         }
       }
@@ -912,14 +917,14 @@ namespace oly::ecs {
 
     for (const auto& [key, edge] : jumpEdges_) {
       if (edge.work != 0) {
-        return fail(why, "I-12", "jump " + std::to_string(key >> 32) + "->" + std::to_string(static_cast<uint32_t>(key)));
+        return fail("I-12", "jump " + std::to_string(key >> 32) + "->" + std::to_string(static_cast<uint32_t>(key)));
       }
     }
 
-    return true;
+    return {};
   }
 
-  bool World::checkArchetypes(std::string* why) const {
+  std::expected<void, std::string> World::checkArchetypes() const {
     size_t live = 0;
 
     for (size_t i = 0; i < archetypes_.size(); ++i) {
@@ -933,62 +938,64 @@ namespace oly::ecs {
       auto it = bySignature_.find(archetype.signature);
 
       if (archetype.id != i || it == bySignature_.end() || it->second != &archetype) {
-        return fail(why, "I-6", archetypeLabel(archetype));
+        return fail("I-6", archetypeLabel(archetype));
       }
 
-      if (!checkTableShape(archetype, why) || !checkColumnTypes(archetype, why) || !checkRows(archetype, why) || !checkTicks(archetype, why)) {
-        return false;
+      auto checked = checkTableShape(archetype).and_then([&] { return checkColumnTypes(archetype); }).and_then([&] { return checkRows(archetype); }).and_then([&] { return checkTicks(archetype); });
+
+      if (!checked) {
+        return checked;
       }
     }
 
     if (bySignature_.size() != live) {
-      return fail(why, "I-6", "different sizes");
+      return fail("I-6", "different sizes");
     }
 
-    return true;
+    return {};
   }
 
-  bool World::checkRows(const detail::Archetype& archetype, std::string* why) const {
+  std::expected<void, std::string> World::checkRows(const detail::Archetype& archetype) const {
     const detail::Table& table = archetype.table;
 
     for (uint32_t row = 0; row < table.count(); ++row) {
       Entity entity = table.entities()[row];
 
       if (entity.index >= store_.slotCount()) {
-        return fail(why, "I-4", archetypeLabel(archetype) + " row=" + std::to_string(row));
+        return fail("I-4", archetypeLabel(archetype) + " row=" + std::to_string(row));
       }
 
       const detail::EntityRecord& record = store_.record(entity.index);
 
       if (record.archetype != &archetype || record.row != row || record.generation != entity.generation) {
-        return fail(why, "I-4", entityLabel(entity.index, entity.generation) + " " + archetypeLabel(archetype) + " row=" + std::to_string(row));
+        return fail("I-4", entityLabel(entity.index, entity.generation) + " " + archetypeLabel(archetype) + " row=" + std::to_string(row));
       }
     }
 
-    return true;
+    return {};
   }
 
-  bool World::checkTicks(const detail::Archetype& archetype, std::string* why) const {
+  std::expected<void, std::string> World::checkTicks(const detail::Archetype& archetype) const {
     const detail::Table& table = archetype.table;
 
     for (uint16_t index = 0; index < table.columnCount(); ++index) {
       const detail::Column& column = table.column(index);
 
       if (column.largestTick > changeTick_) {
-        return fail(why, "I-15", archetypeLabel(archetype) + " column=" + std::to_string(index) + " largest=" + std::to_string(column.largestTick) + " above change tick=" + std::to_string(changeTick_));
+        return fail("I-15", archetypeLabel(archetype) + " column=" + std::to_string(index) + " largest=" + std::to_string(column.largestTick) + " above change tick=" + std::to_string(changeTick_));
       }
 
       for (uint32_t row = 0; row < table.count(); ++row) {
         if (column.ticks[row] > column.largestTick) {
-          return fail(why, "I-15", archetypeLabel(archetype) + " column=" + std::to_string(index) + " row=" + std::to_string(row) + " tick=" + std::to_string(column.ticks[row]) + " above largest=" + std::to_string(column.largestTick));
+          return fail("I-15", archetypeLabel(archetype) + " column=" + std::to_string(index) + " row=" + std::to_string(row) + " tick=" + std::to_string(column.ticks[row]) + " above largest=" + std::to_string(column.largestTick));
         }
       }
     }
 
-    return true;
+    return {};
   }
 
-  bool World::checkRecords(std::string* why) const {
+  std::expected<void, std::string> World::checkRecords() const {
     for (uint32_t i = 0; i < store_.slotCount(); ++i) {
       const detail::EntityRecord& record = store_.record(i);
 
@@ -999,32 +1006,32 @@ namespace oly::ecs {
       const detail::Table& table = record.archetype->table;
 
       if (record.row >= table.count() || table.entities()[record.row] != Entity{i, record.generation}) {
-        return fail(why, "I-3", entityLabel(i, record.generation));
+        return fail("I-3", entityLabel(i, record.generation));
       }
     }
 
-    return true;
+    return {};
   }
 
-  bool World::checkFreeList(std::string* why) const {
+  std::expected<void, std::string> World::checkFreeList() const {
     std::vector<uint32_t> freeList(store_.freeList().begin(), store_.freeList().end());
 
     for (uint32_t slot : freeList) {
       if (slot >= store_.slotCount() || store_.record(slot).archetype != nullptr || store_.record(slot).generation == UINT32_MAX) {
-        return fail(why, "I-10", "slot=" + std::to_string(slot));
+        return fail("I-10", "slot=" + std::to_string(slot));
       }
     }
 
     std::sort(freeList.begin(), freeList.end());
 
     if (std::adjacent_find(freeList.begin(), freeList.end()) != freeList.end()) {
-      return fail(why, "I-10", "repeated");
+      return fail("I-10", "repeated");
     }
 
-    return true;
+    return {};
   }
 
-  bool World::checkComponentIndex(std::string* why) const {
+  std::expected<void, std::string> World::checkComponentIndex() const {
     for (const auto& owned : archetypes_) {
       if (!owned) {
         continue;
@@ -1034,7 +1041,7 @@ namespace oly::ecs {
         const uint16_t* column = componentId < componentIndex_.size() ? componentIndex_[componentId].find(owned->id) : nullptr;
 
         if (!column || *column != detail::columnOf(*owned, componentId)) {
-          return fail(why, "I-7", "cid=" + std::to_string(componentId) + " " + archetypeLabel(*owned));
+          return fail("I-7", "cid=" + std::to_string(componentId) + " " + archetypeLabel(*owned));
         }
       }
     }
@@ -1042,21 +1049,21 @@ namespace oly::ecs {
     for (size_t componentId = 0; componentId < componentIndex_.size(); ++componentId) {
       for (const auto& [archetypeId, column] : componentIndex_[componentId]) {
         if (archetypeId >= archetypes_.size() || !archetypes_[archetypeId]) {
-          return fail(why, "I-16", "componentIndex cid=" + std::to_string(componentId) + " names archetype " + std::to_string(archetypeId));
+          return fail("I-16", "componentIndex cid=" + std::to_string(componentId) + " names archetype " + std::to_string(archetypeId));
         }
 
         const detail::Archetype& archetype = *archetypes_[archetypeId];
 
         if (!std::binary_search(archetype.signature.begin(), archetype.signature.end(), ComponentId(componentId)) || column != detail::columnOf(archetype, ComponentId(componentId))) {
-          return fail(why, "I-7", "cid=" + std::to_string(componentId) + " " + archetypeLabel(archetype));
+          return fail("I-7", "cid=" + std::to_string(componentId) + " " + archetypeLabel(archetype));
         }
       }
     }
 
-    return true;
+    return {};
   }
 
-  bool World::checkQueries(std::string* why) const {
+  std::expected<void, std::string> World::checkQueries() const {
     for (size_t queryIndex = 0; queryIndex < queries_.size(); ++queryIndex) {
       for (const auto& owned : archetypes_) {
         if (!owned) {
@@ -1064,15 +1071,15 @@ namespace oly::ecs {
         }
 
         if (queries_[queryIndex]->isMatched(owned.get()) != queries_[queryIndex]->matches(*owned)) {
-          return fail(why, "I-8", "query=" + std::to_string(queryIndex) + " " + archetypeLabel(*owned));
+          return fail("I-8", "query=" + std::to_string(queryIndex) + " " + archetypeLabel(*owned));
         }
       }
     }
 
-    return true;
+    return {};
   }
 
-  bool World::checkRemoval(std::string* why) const {
+  std::expected<void, std::string> World::checkRemoval() const {
     std::unordered_set<const detail::Archetype*> live;
 
     for (const auto& owned : archetypes_) {
@@ -1083,7 +1090,7 @@ namespace oly::ecs {
 
     for (const auto& [signature, archetype] : bySignature_) {
       if (!live.contains(archetype)) {
-        return fail(why, "I-16", "bySignature names an archetype that is not live");
+        return fail("I-16", "bySignature names an archetype that is not live");
       }
     }
 
@@ -1091,7 +1098,7 @@ namespace oly::ecs {
 
     for (const detail::Archetype* archetype : idle_) {
       if (!live.contains(archetype) || !archetype->idle || archetype->id == 0 || !listed.insert(archetype).second) {
-        return fail(why, "I-16", "idle list: an archetype is removed, root, not marked idle or listed twice");
+        return fail("I-16", "idle list: an archetype is removed, root, not marked idle or listed twice");
       }
     }
 
@@ -1101,47 +1108,47 @@ namespace oly::ecs {
       }
 
       if (owned->idle != listed.contains(owned.get())) {
-        return fail(why, "I-16", archetypeLabel(*owned) + " has idle=" + std::to_string(owned->idle) + " but is " + (listed.contains(owned.get()) ? "" : "not ") + "in the idle list");
+        return fail("I-16", archetypeLabel(*owned) + " has idle=" + std::to_string(owned->idle) + " but is " + (listed.contains(owned.get()) ? "" : "not ") + "in the idle list");
       }
 
       for (const detail::Archetype* source : owned->edgeSources) {
         if (!live.contains(source)) {
-          return fail(why, "I-16", "edgeSources of " + archetypeLabel(*owned) + " names an archetype that is not live");
+          return fail("I-16", "edgeSources of " + archetypeLabel(*owned) + " names an archetype that is not live");
         }
 
         if (std::count(owned->edgeSources.begin(), owned->edgeSources.end(), source) != 1) {
-          return fail(why, "I-16", "edgeSources of " + archetypeLabel(*owned) + " lists " + archetypeLabel(*source) + " more than once");
+          return fail("I-16", "edgeSources of " + archetypeLabel(*owned) + " lists " + archetypeLabel(*source) + " more than once");
         }
 
         const auto pointsHere = [&owned](const auto& entry) { return entry.second.target == owned.get(); };
 
         if (std::none_of(source->addEdges.begin(), source->addEdges.end(), pointsHere) && std::none_of(source->removeEdges.begin(), source->removeEdges.end(), pointsHere)) {
-          return fail(why, "I-16", "edgeSources of " + archetypeLabel(*owned) + " lists " + archetypeLabel(*source) + ", which has no edge into it");
+          return fail("I-16", "edgeSources of " + archetypeLabel(*owned) + " lists " + archetypeLabel(*source) + ", which has no edge into it");
         }
       }
 
       for (int adding = 1; adding >= 0; --adding) {
         for (const auto& [componentId, edge] : adding ? owned->addEdges : owned->removeEdges) {
           if (!live.contains(edge.target)) {
-            return fail(why, "I-16", std::string(adding ? "add" : "remove") + " edge cid=" + std::to_string(componentId) + " of " + archetypeLabel(*owned) + " targets an archetype that is not live");
+            return fail("I-16", std::string(adding ? "add" : "remove") + " edge cid=" + std::to_string(componentId) + " of " + archetypeLabel(*owned) + " targets an archetype that is not live");
           }
 
           const std::vector<detail::Archetype*>& sources = edge.target->edgeSources;
 
           if (std::find(sources.begin(), sources.end(), owned.get()) == sources.end()) {
-            return fail(why, "I-16", std::string(adding ? "add" : "remove") + " edge cid=" + std::to_string(componentId) + " of " + archetypeLabel(*owned) + " is missing from the edgeSources of its target");
+            return fail("I-16", std::string(adding ? "add" : "remove") + " edge cid=" + std::to_string(componentId) + " of " + archetypeLabel(*owned) + " is missing from the edgeSources of its target");
           }
         }
       }
 
       if (owned->table.count() == 0 && owned->id != 0 && (!listed.contains(owned.get()) || owned->emptySince > collections_)) {
-        return fail(why, "I-16", archetypeLabel(*owned) + " is empty and not idle");
+        return fail("I-16", archetypeLabel(*owned) + " is empty and not idle");
       }
     }
 
     for (const auto& [key, edge] : jumpEdges_) {
       if (!live.contains(edge.target)) {
-        return fail(why, "I-16", "jump edge targets an archetype that is not live");
+        return fail("I-16", "jump edge targets an archetype that is not live");
       }
     }
 
@@ -1151,7 +1158,7 @@ namespace oly::ecs {
       const detail::ArchetypeId id = freeIds_[index];
 
       if (id >= archetypes_.size() || archetypes_[id] || isFree[id] || (index > 0 && freeIds_[index - 1] <= id)) {
-        return fail(why, "I-16", "free ids: " + std::to_string(id) + " is live, out of range, listed twice or out of descending order");
+        return fail("I-16", "free ids: " + std::to_string(id) + " is live, out of range, listed twice or out of descending order");
       }
 
       isFree[id] = true;
@@ -1159,7 +1166,7 @@ namespace oly::ecs {
 
     for (size_t id = 0; id < archetypes_.size(); ++id) {
       if (!archetypes_[id] && !isFree[id]) {
-        return fail(why, "I-16", "slot " + std::to_string(id) + " is empty and not in the free ids");
+        return fail("I-16", "slot " + std::to_string(id) + " is empty and not in the free ids");
       }
     }
 
@@ -1168,24 +1175,28 @@ namespace oly::ecs {
 
       for (const detail::Archetype* matched : queries_[queryIndex]->matchedArchetypes()) {
         if (!live.contains(matched)) {
-          return fail(why, "I-16", "query=" + std::to_string(queryIndex) + " matches an archetype that is not live");
+          return fail("I-16", "query=" + std::to_string(queryIndex) + " matches an archetype that is not live");
         }
 
         if (previous && previous->id >= matched->id) {
-          return fail(why, "I-16", "query=" + std::to_string(queryIndex) + " matched tables are not in ascending id");
+          return fail("I-16", "query=" + std::to_string(queryIndex) + " matched tables are not in ascending id");
         }
 
         previous = matched;
       }
     }
 
-    return true;
+    return {};
   }
 
-  bool World::checkEdges(std::string* why) const {
+  std::expected<void, std::string> World::checkEdges() const {
     for (const auto& owned : archetypes_) {
-      if (owned && !checkCachedEdges(*owned, implications_, why)) {
-        return false;
+      if (!owned) {
+        continue;
+      }
+
+      if (auto cachedEdges = checkCachedEdges(*owned, implications_); !cachedEdges) {
+        return cachedEdges;
       }
     }
 
@@ -1194,23 +1205,23 @@ namespace oly::ecs {
       const std::string where = "jump " + std::to_string(sourceId) + "->" + std::to_string(destinationId);
 
       if (sourceId >= archetypes_.size() || destinationId >= archetypes_.size() || !archetypes_[sourceId] || !archetypes_[destinationId]) {
-        return fail(why, "I-16", where + " names an archetype that is not live");
+        return fail("I-16", where + " names an archetype that is not live");
       }
       if (edge.target != archetypes_[destinationId].get()) {
-        return fail(why, "I-9", where + " destination");
+        return fail("I-9", where + " destination");
       }
       if (!checkEdgeMapping(*archetypes_[sourceId], *archetypes_[destinationId], edge)) {
-        return fail(why, "I-9", where + " sourceToDestination");
+        return fail("I-9", where + " sourceToDestination");
       }
       if (edge.addedColumn != -1) {
-        return fail(why, "I-9", where + " addedColumn");
+        return fail("I-9", where + " addedColumn");
       }
       if (!edge.initializedColumns.empty()) {
-        return fail(why, "I-9", where + " initializedColumns");
+        return fail("I-9", where + " initializedColumns");
       }
     }
 
-    return true;
+    return {};
   }
 
   QueryById& World::queryById(const QueryByIdSpec& spec) {

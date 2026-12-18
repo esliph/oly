@@ -100,22 +100,20 @@ TEST_CASE("checkInvariants reports a row tick above its column's largest tick") 
   const oly::ecs::Entity entity = world.spawn(A{1});
   world.advanceChangeTick(5);
   oly::ecs::detail::WorldTestAccess::setRowTick(world, entity, oly::ecs::componentId<A>(), 3);
-  std::string why;
 
-  const bool holds = oly::ecs::checkInvariants(world, &why);
+  const auto invariants = oly::ecs::checkInvariants(world);
 
-  CHECK_FALSE(holds);
-  CHECK(why.find("I-15") != std::string::npos);
+  CHECK_FALSE(invariants.has_value());
+  CHECK(invariants.error_or("").contains("I-15"));
 }
 
 TEST_CASE("checkInvariants reports a column's largest tick above the change tick") {
   oly::ecs::World world;
   const oly::ecs::Entity entity = world.spawn(A{1});
   oly::ecs::detail::WorldTestAccess::setLargestTick(world, entity, oly::ecs::componentId<A>(), world.changeTick() + 1);
-  std::string why;
 
-  const bool holds = oly::ecs::checkInvariants(world, &why);
+  const auto invariants = oly::ecs::checkInvariants(world);
 
-  CHECK_FALSE(holds);
-  CHECK(why.find("I-15") != std::string::npos);
+  CHECK_FALSE(invariants.has_value());
+  CHECK(invariants.error_or("").contains("I-15"));
 }

@@ -561,10 +561,10 @@ How to use these calls: [Debug the world](../../how-to/debug-the-world.md).
 ```cpp
 #include "oly/ecs/diagnostics.hpp"
 
-bool checkInvariants(const World& world, std::string* why = nullptr);
+std::expected<void, std::string> checkInvariants(const World& world);
 ```
 
-Checks the structural invariants I-1 and I-3 to I-16 of the [ECS specification](../../superpowers/specs/2026-10-16-ecs-archetype-spec.md) and returns `false` on the first that fails. With `why`, it writes the invariant and the object, for example `I-3 e=4:1`. It is compiled in every build.
+Checks the structural invariants I-1 and I-3 to I-16 of the [ECS specification](../../superpowers/specs/2026-10-16-ecs-archetype-spec.md) and returns an error on the first that fails. The error names the invariant and the object, for example `I-3 e=4:1`. It is compiled in every build.
 
 ### `stats`
 

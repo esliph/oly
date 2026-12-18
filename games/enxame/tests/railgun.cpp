@@ -48,7 +48,7 @@ namespace {
     void step(uint32_t count) {
       for (uint32_t index = 0; index < count; ++index) {
         engine.frame(++steps * FixedStep);
-        check(oly::ecs::checkInvariants(world), "the World keeps its invariants after a step");
+        check(oly::ecs::checkInvariants(world).has_value(), "the World keeps its invariants after a step");
       }
     }
 

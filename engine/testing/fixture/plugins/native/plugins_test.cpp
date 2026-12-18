@@ -38,8 +38,8 @@ namespace {
 
     engine.frame(1.0 / 60);
 
-    std::string why;
-    CHECK_MESSAGE(oly::ecs::checkInvariants(world, &why), why);
+    const auto invariants = oly::ecs::checkInvariants(world);
+    CHECK_MESSAGE(invariants.has_value(), invariants.error_or(""));
 
     std::vector<std::string> names;
 
@@ -119,8 +119,8 @@ TEST_CASE("a plugin's component holds an array of a dependency's struct, laid ou
   const oly::doubling::Ledger& ledger = world.get<oly::doubling::Ledger>(holder);
 
   CHECK(ledger.tallies[1].hits == 4);
-  std::string why;
-  CHECK_MESSAGE(oly::ecs::checkInvariants(world, &why), why);
+  const auto invariants = oly::ecs::checkInvariants(world);
+  CHECK_MESSAGE(invariants.has_value(), invariants.error_or(""));
 }
 
 TEST_CASE("the game's reflection table describes a plugin type that holds a dependency's struct") {

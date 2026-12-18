@@ -22,10 +22,10 @@
 #include "oly/ecs/entity.hpp"
 #include "oly/inspector/plugin.hpp"
 
-#define CHECK_INVARIANTS(world)                                   \
-  do {                                                            \
-    std::string why_;                                             \
-    CHECK_MESSAGE(oly::ecs::checkInvariants(world, &why_), why_); \
+#define CHECK_INVARIANTS(world)                                       \
+  do {                                                                \
+    const auto invariants_ = oly::ecs::checkInvariants(world);        \
+    CHECK_MESSAGE(invariants_.has_value(), invariants_.error_or("")); \
   } while (0)
 
 // The types and the reflection table that oly-schema would generate from this schema, written by hand because a plugin test

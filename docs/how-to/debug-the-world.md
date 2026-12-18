@@ -9,19 +9,17 @@ Find out why the `World` is not what you expect: a broken invariant, an unexpect
 `checkInvariants` finds a corrupted `World` at the step that corrupted it. Call it after each `frame` of a test:
 
 ```cpp
-#include <string>
-
 #include "oly/ecs/diagnostics.hpp"
 
-std::string why;
+const auto invariants = oly::ecs::checkInvariants(world);
 
-if (!oly::ecs::checkInvariants(world, &why)) {
-  std::fprintf(stderr, "%s\n", why.c_str());
+if (!invariants) {
+  std::fprintf(stderr, "%s\n", invariants.error().c_str());
   return 1;
 }
 ```
 
-`why` names the broken invariant and the object, for example `I-3 e=4:1`. The invariants are listed in the [ECS specification](../superpowers/specs/2026-10-16-ecs-archetype-spec.md).
+The error names the broken invariant and the object, for example `I-3 e=4:1`. The invariants are listed in the [ECS specification](../superpowers/specs/2026-10-16-ecs-archetype-spec.md).
 
 ## 2. Read the shape of the world
 

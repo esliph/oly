@@ -3,8 +3,8 @@
 #include "oly/ecs/world.hpp"
 
 namespace oly::ecs {
-  bool checkInvariants(const World& world, std::string* why) {
-    return world.checkInvariants(why);
+  std::expected<void, std::string> checkInvariants(const World& world) {
+    return world.checkInvariants();
   }
 
   uint64_t signatureLookupCount(const World& world) {

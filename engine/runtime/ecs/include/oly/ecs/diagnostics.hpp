@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <string>
 #include <vector>
 
@@ -32,8 +33,8 @@ namespace oly::ecs {
 
   // Checks invariants I-1 and I-3..I-16 (compiled in every build); I-2 depends on the
   // tests' LifeCounter.
-  // On failure writes the ID and the object to *why (e.g. "I-3 e=4:1") and returns false.
-  bool checkInvariants(const World& world, std::string* why = nullptr);
+  // On failure the error names the invariant and the object (e.g. "I-3 e=4:1").
+  std::expected<void, std::string> checkInvariants(const World& world);
   WorldStats stats(const World& world);
   uint64_t signatureLookupCount(const World& world);
   uint32_t archetypeCount(const World& world); // live archetypes

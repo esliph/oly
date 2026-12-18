@@ -24,8 +24,8 @@ TEST_CASE("two plugins' Body types coexist") {
   world.add(entity, oly::kinematics::Body{1.0f});
   world.add(entity, thruster::Body{2.0f});
 
-  std::string why;
-  CHECK_MESSAGE(oly::ecs::checkInvariants(world, &why), why);
+  const auto invariants = oly::ecs::checkInvariants(world);
+  CHECK_MESSAGE(invariants.has_value(), invariants.error_or(""));
 }
 
 TEST_CASE("setUpGame installs the plugin with an install and skips the one without") {

@@ -110,8 +110,8 @@ namespace {
   }
 
   void checkWorld(World& world) {
-    std::string why;
-    CHECK_MESSAGE(oly::ecs::checkInvariants(world, &why), why);
+    const auto invariants = oly::ecs::checkInvariants(world);
+    CHECK_MESSAGE(invariants.has_value(), invariants.error_or(""));
   }
 
   void checkRefused(const std::vector<std::byte>& bytes, const std::string& cause) {

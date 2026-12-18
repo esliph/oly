@@ -44,10 +44,10 @@ int main() {
   for (int step = 1; step <= 60; ++step) {
     engine.frame(step / 60.0);
 
-    std::string why;
+    const auto invariants = oly::ecs::checkInvariants(world);
 
-    if (!oly::ecs::checkInvariants(world, &why)) {
-      std::fprintf(stderr, "step %d: %s\n", step, why.c_str());
+    if (!invariants) {
+      std::fprintf(stderr, "step %d: %s\n", step, invariants.error().c_str());
       return 1;
     }
   }

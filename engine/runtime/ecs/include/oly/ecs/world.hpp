@@ -4,6 +4,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <expected>
 #include <map>
 #include <memory>
 #include <new>
@@ -76,7 +77,7 @@ namespace oly::ecs {
   class World {
    private:
     friend struct detail::WorldTestAccess;
-    friend bool checkInvariants(const World& world, std::string* why);
+    friend std::expected<void, std::string> checkInvariants(const World& world);
     friend WorldStats stats(const World& world);
     friend uint64_t signatureLookupCount(const World& world);
     friend uint32_t archetypeCount(const World& world);
@@ -354,19 +355,19 @@ namespace oly::ecs {
       return *archetypes_[0];
     }
 
-    bool checkInvariants(std::string* why) const;
-    bool checkArchetypes(std::string* why) const;
-    bool checkRows(const detail::Archetype& archetype, std::string* why) const;
-    bool checkTicks(const detail::Archetype& archetype, std::string* why) const;
-    bool checkRecords(std::string* why) const;
-    bool checkFreeList(std::string* why) const;
-    bool checkComponentIndex(std::string* why) const;
-    bool checkQueries(std::string* why) const;
-    bool checkEdges(std::string* why) const;
-    bool checkRemoval(std::string* why) const;
-    bool checkObservedFlags(std::string* why) const;
-    bool checkImplications(std::string* why) const;
-    bool checkResources(std::string* why) const;
+    std::expected<void, std::string> checkInvariants() const;
+    std::expected<void, std::string> checkArchetypes() const;
+    std::expected<void, std::string> checkRows(const detail::Archetype& archetype) const;
+    std::expected<void, std::string> checkTicks(const detail::Archetype& archetype) const;
+    std::expected<void, std::string> checkRecords() const;
+    std::expected<void, std::string> checkFreeList() const;
+    std::expected<void, std::string> checkComponentIndex() const;
+    std::expected<void, std::string> checkQueries() const;
+    std::expected<void, std::string> checkEdges() const;
+    std::expected<void, std::string> checkRemoval() const;
+    std::expected<void, std::string> checkObservedFlags() const;
+    std::expected<void, std::string> checkImplications() const;
+    std::expected<void, std::string> checkResources() const;
   };
 
   template <class... Ts>

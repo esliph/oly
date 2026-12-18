@@ -159,10 +159,10 @@ int main() {
     return fail("Enter did not start a new round with full health");
   }
 
-  std::string why;
+  const auto invariants = oly::ecs::checkInvariants(world);
 
-  if (!oly::ecs::checkInvariants(world, &why)) {
-    std::fprintf(stderr, "invariants: %s\n", why.c_str());
+  if (!invariants) {
+    std::fprintf(stderr, "invariants: %s\n", invariants.error().c_str());
     return 1;
   }
 
