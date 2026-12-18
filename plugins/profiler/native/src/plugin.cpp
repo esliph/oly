@@ -43,9 +43,9 @@ namespace oly::profiler {
       return out + 1;
     }
 
-    Interval* writeStep(Interval* out, const app::FrameRecord& record, uint32_t step, uint32_t callingLane) {
+    Interval* writeStep(Interval* out, const app::FrameRecord& record, uint32_t step, uint32_t callingLane, uint32_t markLane) {
       const app::StepTiming& bounds = record.steps()[step];
-      *out++ = Interval{bounds.startNanoseconds, bounds.endNanoseconds, "step", {}, FramesLane, 0, IntervalKind::Step};
+      *out++ = Interval{bounds.startNanoseconds, bounds.endNanoseconds, "step", {}, markLane, 0, IntervalKind::Step};
 
       const std::span<const app::SystemTiming> systems = record.stepSystems(step);
 
@@ -174,16 +174,24 @@ namespace oly::profiler {
   }
 
   void Plugin::recordFinishedFrame() {
-    if (!sawFirstFrame_) {
-      sawFirstFrame_ = true;
+    // A restart empties the record too, and the names the ring holds dangle after either.
+    OLY_ASSERT(engine_->timingEnabled(), "profiler: timing turned off while the profiler records");
+
+    const app::FrameRecord& record = engine_->lastFrameRecord();
+
+    if (record.maxSteps() == 0) {
+      OLY_ASSERT(!copiedAny_, "profiler: timing turned off while the profiler records");
 
       return;
     }
 
-    const app::FrameRecord& record = engine_->lastFrameRecord();
-    // A restart empties the record too, and the names the ring holds dangle after either.
-    OLY_ASSERT(engine_->timingEnabled() && record.maxSteps() > 0, "profiler: timing turned off while the profiler records");
+    // A frame that threw never finished: the record is still the one copied before.
+    if (copiedAny_ && record.frame().extractStartNanoseconds == lastCopiedExtractStart_) {
+      return;
+    }
 
+    copiedAny_ = true;
+    lastCopiedExtractStart_ = record.frame().extractStartNanoseconds;
     ++seen_;
 
     if (frozen_) {
@@ -198,9 +206,13 @@ namespace oly::profiler {
     const size_t first = reserveIntervals(count);
     const app::FrameTiming& timing = record.frame();
     const app::FrameTiming bounds = boundsOf(timing);
-    const uint64_t start = std::min(bounds.stepsStartNanoseconds, timing.extractStartNanoseconds);
-    const uint64_t end = std::max({bounds.stepsEndNanoseconds, timing.extractEndNanoseconds, timing.renderEndNanoseconds});
-    const uint32_t stepLane = engine_->pipelined() ? SimulationLane : FrameThreadLane;
+    const bool pipelined = engine_->pipelined();
+    // The steps a pipelined frame joined ran beside the frame before: its bar is the frame thread's span, or every bar of a steady
+    // frame rate would include the previous render.
+    const uint64_t start = pipelined ? timing.extractStartNanoseconds : std::min(bounds.stepsStartNanoseconds, timing.extractStartNanoseconds);
+    const uint64_t end = pipelined ? std::max(timing.extractEndNanoseconds, timing.renderEndNanoseconds) : std::max({bounds.stepsEndNanoseconds, timing.extractEndNanoseconds, timing.renderEndNanoseconds});
+    const uint32_t stepLane = pipelined ? SimulationLane : FrameThreadLane;
+    const uint32_t stepMarkLane = pipelined ? SimulationLane : FramesLane;
 
     Interval* out = intervals_.data() + first;
     *out++ = Interval{start, end, "frame", {}, FramesLane, 0, IntervalKind::Frame};
@@ -208,7 +220,7 @@ namespace oly::profiler {
     *out++ = Interval{timing.renderStartNanoseconds, timing.renderEndNanoseconds, "render", {}, FramesLane, 0, IntervalKind::Render};
 
     for (uint32_t step = 0; step < record.steps().size(); ++step) {
-      out = writeStep(out, record, step, stepLane);
+      out = writeStep(out, record, step, stepLane, stepMarkLane);
     }
 
     for (const app::SystemTiming& system : record.frameSystems()) {

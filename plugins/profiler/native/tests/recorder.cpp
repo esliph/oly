@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdint>
 #include <span>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 
@@ -27,6 +28,15 @@ using oly::profiler::Plugin;
 
 namespace {
   void idle() {}
+
+  int extractCalls = 0;
+  int throwOnCall = -1;
+
+  void throwOnTheChosenCall() {
+    if (extractCalls++ == throwOnCall) {
+      throw std::runtime_error("extract failed");
+    }
+  }
 
   void sumBlocks(oly::app::Query<const A> query) {
     query.eachBlockParallel([](oly::app::BlockContext<oly::app::NoOutput>&, std::span<const A>) {
@@ -252,7 +262,62 @@ TEST_CASE("the steps beside frame k's render are in frame k + 1 and fall inside 
     }
   }
 }
+
+TEST_CASE("a pipelined frame's bar starts at its extraction, and the steps it joined start before") {
+  Fixture fixture(pipelinedConfig());
+  fixture.engine.addSystem<&sleepTwentyMilliseconds>(Render{}, "draw");
+  fixture.profiler.start();
+  fixture.engine.frame(0.0);
+  fixture.engine.frame(1.0 / 60);
+  fixture.engine.frame(1.0 / 60);
+
+  fixture.engine.frame(1.0 / 60);
+
+  REQUIRE(fixture.profiler.frameCount() == 3);
+  const FrameSample joining = fixture.profiler.frame(2);
+  const Interval& bar = joining.intervals[0];
+  REQUIRE(bar.kind == IntervalKind::Frame);
+  CHECK(bar.startNanoseconds == joining.timing.extractStartNanoseconds);
+
+  for (const Interval& interval : joining.intervals) {
+    if (interval.kind == IntervalKind::Step) {
+      CHECK(interval.startNanoseconds < bar.startNanoseconds);
+    }
+  }
+}
 #endif
+
+TEST_CASE("a frame that throws before its first record does not stop the profiler") {
+  Fixture fixture;
+  extractCalls = 0;
+  throwOnCall = 0;
+  fixture.engine.addSystem<&throwOnTheChosenCall>(Extract{}, "boom");
+  fixture.profiler.start();
+
+  CHECK_THROWS_AS(fixture.engine.frame(0.0), std::runtime_error);
+  fixture.frames = 1;
+  fixture.run(3);
+
+  CHECK(fixture.profiler.frameCount() == 2);
+}
+
+TEST_CASE("a frame that throws is not copied twice") {
+  Fixture fixture;
+  extractCalls = 0;
+  throwOnCall = 2;
+  fixture.engine.addSystem<&throwOnTheChosenCall>(Extract{}, "boom");
+  fixture.profiler.start();
+  fixture.run(2);
+
+  CHECK_THROWS_AS(fixture.run(1), std::runtime_error);
+  fixture.run(2);
+
+  REQUIRE(fixture.profiler.frameCount() == 3);
+
+  for (uint32_t index = 1; index < fixture.profiler.frameCount(); ++index) {
+    CHECK(fixture.profiler.frame(index).timing.extractStartNanoseconds != fixture.profiler.frame(index - 1).timing.extractStartNanoseconds);
+  }
+}
 
 TEST_CASE("the ring keeps the last N frames") {
   Fixture fixture;

@@ -433,7 +433,7 @@ Not gated (design §6.7): the ratios are recorded, with no target. A is phase 4 
 ### The trace
 
 - The S1 trace has one lane per thread: `frames`, `frame`, `simulation` and `worker 1` to `worker 7`, with system and block spans on the seven worker lanes.
-- With the pipeline on, 297 of the first 300 `step` marks overlap a `render` mark: the overlap of the section "Phase 6a", read in the trace file. The `step` marks sit on the `frames` lane.
+- With the pipeline on, 297 of the first 300 `step` marks overlap a `render` mark: the overlap of the section "Phase 6a", read in the trace file. That reading predates the review fix that moved the pipelined `step` marks from the `frames` lane to the `simulation` lane, where they no longer cross the `render` marks.
 - **Not recorded: the trace opened in ui.perfetto.dev and the Profiler window on Windows.** Both are for the user to look at.
 
 ## Limits

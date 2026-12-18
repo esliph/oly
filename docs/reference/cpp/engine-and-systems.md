@@ -101,6 +101,14 @@ void frame(double nowSeconds);
 
 Runs one frame: the steps the elapsed time holds, then the extraction phases and the render phases ([The order of a frame](../contract/loop.md#the-order-of-a-frame)). The first call closes registration and reports every problem at once, as one `OLY_ASSERT` with one line per problem, each starting with `frame: ` ([Errors](../errors.md)). A time below the previous one stops with `OLY_ASSERT` (`frame: time <now> less than the previous <previous>`). A host calls it; to call it yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md).
 
+### `Engine::registrationClosed`
+
+```cpp
+bool registrationClosed() const noexcept;
+```
+
+`true` once the first `frame` call built the schedule. A plugin that must act before that call, such as `profiler::Plugin::start`, asserts on it.
+
 ### The pipelined mode
 
 `EngineConfig::pipelined` (off by default) runs the fixed steps of a frame on one simulation thread, which the `Engine` starts on the first launch and joins in its destructor, while the render phases of the same frame run on the calling thread. A frame then runs, in this order: it joins the steps of the previous frame, replays the host input, runs the extraction phases and the swap, launches the steps its time holds, and runs the render phases once the simulation thread has begun them ([The order of a frame](../contract/loop.md#the-order-of-a-frame)). The screen shows the state after the steps launched one frame earlier. Replays are equal in both modes while the extraction systems leave the simulation alone: the same input gives the same `World` ([Pipeline](../contract/loop.md#the-pipelined-mode)).

@@ -1,10 +1,13 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <map>
 #include <sstream>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "components.hpp"
@@ -38,14 +41,26 @@ namespace {
     });
   }
 
+  EngineConfig configOf(uint32_t threadCount, bool pipelined) {
+    EngineConfig config;
+    config.threadCount = threadCount;
+    config.pipelined = pipelined;
+
+    return config;
+  }
+
+  void sleepFiveMilliseconds() {
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  }
+
   struct Fixture {
     oly::ecs::World world;
     Engine engine;
     Plugin& profiler;
     int frames = 0;
 
-    explicit Fixture(uint32_t threadCount = threads)
-      : engine(world, EngineConfig{.threadCount = threadCount}),
+    explicit Fixture(uint32_t threadCount = threads, bool pipelined = false)
+      : engine(world, configOf(threadCount, pipelined)),
         profiler(engine.installPlugin<Plugin>()) {
       engine.addSystem<&idle>(Extract{}, "extract");
     }
@@ -88,6 +103,48 @@ namespace {
     }
 
     return result;
+  }
+}
+
+TEST_CASE("the events of one thread nest or lie apart, in both modes") {
+  for (const bool pipelined : {false, true}) {
+#if defined(__EMSCRIPTEN__)
+    if (pipelined) {
+      continue;
+    }
+#endif
+
+    CAPTURE(pipelined);
+    Fixture fixture(threads, pipelined);
+    fixture.addParallelSystem();
+    fixture.engine.addSystem<&sleepFiveMilliseconds>(oly::app::Render{}, "draw");
+    fixture.profiler.start();
+    fixture.run(8);
+
+    const std::vector<Event> events = fixture.trace();
+    std::map<uint32_t, std::vector<std::pair<uint64_t, uint64_t>>> byThread;
+
+    for (const Event* event : complete(events)) {
+      const uint64_t start = trace_reader::nanosecondsOf(event->timestamp);
+      byThread[event->thread].emplace_back(start, start + trace_reader::nanosecondsOf(event->duration));
+    }
+
+    for (auto& [thread, spans] : byThread) {
+      std::sort(spans.begin(), spans.end(), [](const auto& left, const auto& right) {
+        return left.first != right.first ? left.first < right.first : left.second > right.second;
+      });
+      std::vector<uint64_t> open;
+
+      for (const auto& [start, end] : spans) {
+        while (!open.empty() && start >= open.back()) {
+          open.pop_back();
+        }
+
+        const bool nested = open.empty() || end <= open.back();
+        CHECK_MESSAGE(nested, "thread ", thread, " has a span [", start, ", ", end, "] that starts inside another");
+        open.push_back(end);
+      }
+    }
   }
 }
 

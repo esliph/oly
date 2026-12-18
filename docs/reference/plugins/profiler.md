@@ -85,12 +85,12 @@ struct Interval {
 
 | Lane | Constant | `laneName` |
 |---|---|---|
-| frames and steps | `FramesLane` | `frames` |
+| frames, extraction and render, and the steps with the pipeline off | `FramesLane` | `frames` |
 | the thread that calls `frame` | `FrameThreadLane` | `frame` |
-| the simulation thread, with [the pipelined mode](../cpp/engine-and-systems.md#the-pipelined-mode) on; empty with it off | `SimulationLane` | `simulation` |
+| the simulation thread and its steps, with [the pipelined mode](../cpp/engine-and-systems.md#the-pipelined-mode) on; empty with it off | `SimulationLane` | `simulation` |
 | pool thread k, from 1 | `FirstWorkerLane + k - 1` | `worker k` |
 
-With the pipeline on, the steps of a sample are the ones its frame joined: they ran beside the render of the sample before.
+With the pipeline on, the steps of a sample are the ones its frame joined: they ran beside the render of the sample before. So the `Frame` interval of a pipelined sample is the span of the frame thread, from the start of the extraction to the end of the render; with the pipeline off it also holds the steps. The steps sit on the simulation lane, where they nest with their systems and do not cross the render of the frame before.
 
 ## The ring
 

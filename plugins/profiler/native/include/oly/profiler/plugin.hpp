@@ -66,7 +66,8 @@ namespace oly::profiler {
     Options options_{};
     bool started_ = false;
     bool frozen_ = false;
-    bool sawFirstFrame_ = false;
+    bool copiedAny_ = false;
+    uint64_t lastCopiedExtractStart_ = 0;
     uint64_t seen_ = 0;
     std::vector<Interval> intervals_;
     std::vector<Slot> slots_;
