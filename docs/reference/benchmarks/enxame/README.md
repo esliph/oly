@@ -390,6 +390,52 @@ Not gated (design §6.7): the ratios are recorded, with no target. A is phase 4 
 
 **Row 3: S5's `World` hash is `0x21c16d888746fd84` with the pipeline off and on, on 1 and 8 threads (`enxame.hash.S5`, `S5_threads8`, `S5_pipelined`, `S5_pipelined_threads8`), and on `web` (`enxame.web.hash.S5`).** The per-step hash trace of S5 over 300 steps is equal with and without `--pipelined` (`enxame.hash_trace_pipelined`), and S1 with the render workload keeps its hash pipelined (`enxame.hash.S1_pipelined`, `S1_pipelined_threads8`).
 
+## Phase 7a (the profiler)
+
+### Timing off against `f255441`
+
+- Command: `ENXAME_RUN_ARGUMENTS="--timing off" sh games/enxame/compare/compare.sh f255441 f692119`, A is the commit before phase 7a and B is `f692119`, release build, 10 repetitions each, alternating. The A/A noise was not measured again: the ratios are read against the table in [Noise](#noise).
+- Timing off, B runs the same path as A plus one branch per phase and per step. Every world hash is equal.
+
+| scenario | size | A p50 (µs) | B p50 (µs) | ratio p50 | pairs p50 | against the A/A noise of p50 |
+|---|---|---|---|---|---|---|
+| S1 | 1000 | 616.0 | 610.4 | 0.991 | 0.808 to 1.153 | inside |
+| S1 | 10000 | 976.0 | 962.1 | 0.986 | 0.927 to 1.051 | inside |
+| S1 | 100000 | 5373.3 | 5417.5 | 1.008 | 0.967 to 1.075 | inside |
+| S2 | 50000 | 362.1 | 361.0 | 0.997 | 0.924 to 1.052 | inside |
+| S3 | 10000 | 1342.0 | 1327.0 | 0.989 | 0.903 to 1.076 | inside |
+| S4 | 1000 | 583.0 | 594.3 | 1.019 | 0.856 to 1.129 | no A/A row |
+| S4 | 10000 | 986.8 | 974.6 | 0.988 | 0.730 to 1.249 | no A/A row |
+| S4 | 100000 | 5216.2 | 5242.6 | 1.005 | 0.665 to 1.139 | no A/A row |
+| S5 | 2000 | 308.4 | 306.2 | 0.993 | 0.963 to 1.066 | inside |
+| S6 | 1000 | 491.0 | 486.5 | 0.991 | 0.961 to 1.060 | inside |
+| S7 | 10000 | 1030.3 | 1036.8 | 1.006 | 0.896 to 1.249 | no A/A row |
+| S8 | 2000 | 140.9 | 145.1 | 1.030 | 0.905 to 1.241 | inside |
+| S8w | 2000 | 160.6 | 154.7 | 0.964 | 0.918 to 1.035 | no A/A row |
+
+- "Inside" means the ratio p50 lies between the p50 minimum and maximum of the same scenario in the A/A table. The pairs of this run are wider than the A/A pairs of phase 0 (the session was noisier), so the check is on the ratio of the medians, as in the other phases.
+- The ECS benchmarks (`ecs_bench_*`) were not run again: the phase changes `app` and adds a plugin, and no `ecs` code.
+
+### Cost of the recorder
+
+- Command: S1 at 100 000, `--threads 8 --pipelined`, with and without `--trace`, on the same release binary, run in turn (a plain run, then a traced one), 10 pairs after a warm-up run. `--trace` starts the profiler: timing is on in both, and the copy system, the ring and the trace file only in the traced one.
+
+| step | plain (ns) | traced (ns) | ratio |
+|---|---|---|---|
+| p50 | 5038137 | 5102545 | 1.013 |
+| p99 | 7339012 | 8732181 | 1.190 |
+
+- **The ratio of the step p50 is 1.013, under the 2 % of the hypothesis.** The pairs of p50 range from 0.919 to 1.231; the p99 pairs range from 0.914 to 2.925, so the p99 ratio is context.
+- **A first measurement gave 1.178.** It ran the two variants one after the other, 17 minutes apart (all plain repetitions, then all traced ones), through `compare.sh --single`, and its ratio grew with the size (1.060 at 1000, 1.084 at 10000), which a recorder of fixed cost does not do. The in-turn run above replaced it; the gap was the session, not the profiler.
+- The ring holds 600 frames. For S1 each frame has 12 system slots of a step, 6 flushes of a step and 8 threads, so a step at its largest is 115 intervals; a frame outside its steps is 10. The capacity is `600 x (115 + 10) + 4 x 115 = 75460` intervals, 64 bytes each: 4 829 440 bytes (4.6 MiB), allocated once at the first copied frame. The 64 bytes come from the layout of `Interval`, not from a `sizeof` print.
+- The trace of one run is 2.7 MB for the 600 frames (21 706 events).
+
+### The trace
+
+- The S1 trace has one lane per thread: `frames`, `frame`, `simulation` and `worker 1` to `worker 7`, with system and block spans on the seven worker lanes.
+- With the pipeline on, 297 of the first 300 `step` marks overlap a `render` mark: the overlap of the section "Phase 6a", read in the trace file. The `step` marks sit on the `frames` lane.
+- **Not recorded: the trace opened in ui.perfetto.dev and the Profiler window on Windows.** Both are for the user to look at.
+
 ## Limits
 
 - Absolute numbers are context; compare ratios measured in the same session.

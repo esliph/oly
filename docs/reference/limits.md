@@ -10,7 +10,7 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 |---|---|
 | sparse storage, relations between entities | a later phase |
 | world streaming (cells loaded around a source) | a later phase |
-| MSVC and macOS | 7 |
+| MSVC | 7c |
 
 - **Solid bodies are kinematic.** `physics2d` separates colliders and removes the velocity between them; it has no mass, friction, bounce, rotation or continuous collision ([physics2d](plugins/physics2d.md#limits)).
 - **The engine draws sprites and tile chunks, on `native` only.** [`render2d`](plugins/render2d.md) draws them on the desktop, over Vulkan; anything else the game draws in a `Render` system, from the snapshots its `Extract` systems fill ([Native host](native-host.md)). There is no `render2d` on `web`: a TypeScript system draws on the canvas in `Extract`, because it takes the `World`.
@@ -19,6 +19,7 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 
 - Audio, UI and gamepad input: no phase plans them.
 - Networking, a 3D renderer, console SDKs, and an editor beyond the in-game [inspector](plugins/inspector.md): out of scope.
+- macOS: the Docker toolchain has no Apple SDK.
 
 ## Platforms and builds
 
