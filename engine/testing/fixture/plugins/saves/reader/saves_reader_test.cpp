@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "oly/app/detail/save_format.hpp"
@@ -57,7 +58,7 @@ namespace {
       const uint32_t distinct = index < tagCount ? index : tagCount - 1;
       writer.u64(distinct + 1);
       writer.string("tag" + std::to_string(distinct));
-      writer.u8(static_cast<uint8_t>(oly::core::DescriptorKind::Tag));
+      writer.u8(std::to_underlying(oly::core::DescriptorKind::Tag));
       writer.u32(0);
       writer.u32(1);
       writer.u8(0);
@@ -120,7 +121,7 @@ namespace {
     const LoadReport report = rig.engine.restore(bytes);
 
     CHECK_FALSE(report.loaded());
-    CHECK_MESSAGE(report.refusal.find(cause) != std::string::npos, report.refusal);
+    CHECK_MESSAGE(report.refusal.contains(cause), report.refusal);
     CHECK(report.droppedTypes.empty());
     CHECK(report.droppedFields.empty());
     CHECK(report.zeroedFields.empty());
@@ -281,10 +282,10 @@ TEST_CASE("a field whose type changed refuses the load") {
   const oly::app::detail::SaveReader reader(bytes);
   const oly::app::detail::SavedType* pair = reader.findType(oly::core::stableIdOf("game::Pair"));
   REQUIRE(pair != nullptr);
-  const auto large = std::find_if(pair->fields.begin(), pair->fields.end(), [](const oly::app::detail::SavedField& field) { return field.name == "large"; });
+  const auto large = std::find_if(pair->fields.begin(), pair->fields.end(), [](const oly::app::detail::SavedField& field) static { return field.name == "large"; });
   REQUIRE(large != pair->fields.end());
 
-  bytes[large->typeOffset] = std::byte{static_cast<uint8_t>(oly::core::FieldType::F32)};
+  bytes[large->typeOffset] = std::byte{std::to_underlying(oly::core::FieldType::F32)};
 
   checkRefused(bytes, "changed its type");
 }
@@ -370,7 +371,7 @@ TEST_CASE("a saved resource whose bytes are not the size of its type refuses the
 TEST_CASE("a saved state that no longer exists refuses the load") {
   std::vector<std::byte> bytes = readSave();
   const oly::app::detail::SaveReader reader(bytes);
-  const auto machine = std::find_if(reader.machines().begin(), reader.machines().end(), [](const oly::app::detail::SavedMachine& saved) { return saved.machineName == "game::game"; });
+  const auto machine = std::find_if(reader.machines().begin(), reader.machines().end(), [](const oly::app::detail::SavedMachine& saved) static { return saved.machineName == "game::game"; });
   REQUIRE(machine != reader.machines().end());
 
   const uint64_t unknown = 0x0123456789abcdefULL;
@@ -399,5 +400,5 @@ TEST_CASE("a type named twice among many refuses the load") {
   const oly::app::detail::SaveReader reader(bytes);
 
   CHECK_FALSE(reader.ok());
-  CHECK_MESSAGE(reader.refusal().find("names the type tag999 twice") != std::string::npos, reader.refusal());
+  CHECK_MESSAGE(reader.refusal().contains("names the type tag999 twice"), reader.refusal());
 }

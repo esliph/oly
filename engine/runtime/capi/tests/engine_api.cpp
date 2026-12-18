@@ -845,7 +845,7 @@ TEST_CASE("a refused restore names the cause") {
   const int32_t loaded = olyEngineRestore(fixture.engine, garbage, sizeof(garbage));
 
   CHECK(loaded == 0);
-  CHECK(std::string(olyEngineLoadRefusal(fixture.engine)).find("magic") != std::string::npos);
+  CHECK(std::string(olyEngineLoadRefusal(fixture.engine)).contains("magic"));
   CHECK(fixture.invariantsHold());
 }
 

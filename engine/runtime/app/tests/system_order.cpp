@@ -403,7 +403,7 @@ TEST_CASE("a phase cycle is reported when a phase behind it is declared first") 
   const SchedulePlan plan = buildSchedule(input);
 
   REQUIRE(!plan.errors.empty());
-  CHECK(plan.errors[0].find("cycle of phase constraints") != std::string::npos);
+  CHECK(plan.errors[0].contains("cycle of phase constraints"));
 }
 
 TEST_CASE("phases follow their constraints") {
@@ -436,8 +436,8 @@ TEST_CASE("two phases with no order are an error") {
   const SchedulePlan plan = buildSchedule(input);
 
   REQUIRE(plan.errors.size() == 1);
-  CHECK(plan.errors[0].find("have no order between them") != std::string::npos);
-  CHECK(plan.errors[0].find("of the fixed step") != std::string::npos);
+  CHECK(plan.errors[0].contains("have no order between them"));
+  CHECK(plan.errors[0].contains("of the fixed step"));
 }
 
 TEST_CASE("a phase cycle is an error") {
@@ -447,7 +447,7 @@ TEST_CASE("a phase cycle is an error") {
   const SchedulePlan plan = buildSchedule(input);
 
   REQUIRE(!plan.errors.empty());
-  CHECK(plan.errors[0].find("cycle of phase constraints") != std::string::npos);
+  CHECK(plan.errors[0].contains("cycle of phase constraints"));
 }
 
 TEST_CASE("a constraint naming an undeclared phase is an error") {
@@ -467,7 +467,7 @@ TEST_CASE("phases of two schedules cannot be ordered against each other") {
   const SchedulePlan plan = buildSchedule(input);
 
   REQUIRE(plan.errors.size() == 1);
-  CHECK(plan.errors[0].find("are in different schedules") != std::string::npos);
+  CHECK(plan.errors[0].contains("are in different schedules"));
 }
 
 TEST_CASE("the registration order does not change the dispatch order") {

@@ -240,7 +240,7 @@ namespace {
       const Moved* moved = world.tryGet<Moved>(entity);
       rows.push_back(Row{entity, sprite, moved != nullptr ? moved->step : 0, moved != nullptr});
     });
-    std::sort(rows.begin(), rows.end(), [](const Row& left, const Row& right) { return left.entity.index < right.entity.index; });
+    std::sort(rows.begin(), rows.end(), [](const Row& left, const Row& right) static { return left.entity.index < right.entity.index; });
 
     uint64_t hash = 14695981039346656037ull;
     for (const Row& row : rows) {

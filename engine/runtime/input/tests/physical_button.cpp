@@ -2,6 +2,8 @@
 
 #include <doctest/doctest.h>
 
+#include <utility>
+
 namespace {
   using oly::input::Key;
   using oly::input::MouseButton;
@@ -51,17 +53,17 @@ TEST_CASE("equality compares the usage") {
 }
 
 TEST_CASE("isKey accepts every Key and rejects the gaps") {
-  CHECK(oly::input::isKey(static_cast<uint32_t>(Key::A)));
-  CHECK(oly::input::isKey(static_cast<uint32_t>(Key::Backslash)));
-  CHECK(oly::input::isKey(static_cast<uint32_t>(Key::Semicolon)));
-  CHECK(oly::input::isKey(static_cast<uint32_t>(Key::ContextMenu)));
-  CHECK(oly::input::isKey(static_cast<uint32_t>(Key::ControlLeft)));
-  CHECK(oly::input::isKey(static_cast<uint32_t>(Key::MetaRight)));
+  CHECK(oly::input::isKey(std::to_underlying(Key::A)));
+  CHECK(oly::input::isKey(std::to_underlying(Key::Backslash)));
+  CHECK(oly::input::isKey(std::to_underlying(Key::Semicolon)));
+  CHECK(oly::input::isKey(std::to_underlying(Key::ContextMenu)));
+  CHECK(oly::input::isKey(std::to_underlying(Key::ControlLeft)));
+  CHECK(oly::input::isKey(std::to_underlying(Key::MetaRight)));
 
   CHECK_FALSE(oly::input::isKey(0x0007'0003));
   CHECK_FALSE(oly::input::isKey(0x0007'0032));
   CHECK_FALSE(oly::input::isKey(0x0007'0066));
   CHECK_FALSE(oly::input::isKey(0x0007'00DF));
   CHECK_FALSE(oly::input::isKey(0x0007'00E8));
-  CHECK_FALSE(oly::input::isKey(static_cast<uint32_t>(MouseButton::Left)));
+  CHECK_FALSE(oly::input::isKey(std::to_underlying(MouseButton::Left)));
 }

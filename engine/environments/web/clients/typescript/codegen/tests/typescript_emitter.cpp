@@ -64,15 +64,15 @@ TEST_CASE("an action carries its kind after its stable id, a machine its state n
 
   const std::string text = moduleOf(schema, "game");
 
-  CHECK(text.find("export const go = actionType(\"game::go\", 0xff87cd35ebdf609dn, \"button\");\n") != std::string::npos);
-  CHECK(text.find("export const game = machineType(\"game::game\", 0x9aebe08855bef28dn, [\"game::menu\", \"game::playing\"]);\n") != std::string::npos);
-  CHECK(text.find("export const playing = stateType(\"game::playing\", 0x1415fba25d9e0fabn, game, 1);\n") != std::string::npos);
+  CHECK(text.contains("export const go = actionType(\"game::go\", 0xff87cd35ebdf609dn, \"button\");\n"));
+  CHECK(text.contains("export const game = machineType(\"game::game\", 0x9aebe08855bef28dn, [\"game::menu\", \"game::playing\"]);\n"));
+  CHECK(text.contains("export const playing = stateType(\"game::playing\", 0x1415fba25d9e0fabn, game, 1);\n"));
 }
 
 TEST_CASE("imports only the constructors the namespace uses") {
   const oly::schema::Schema schema = oly::schema::parseSchema("component P { a: u8 }\n", "test.oly");
 
-  CHECK(moduleOf(schema, "game").find("import { componentType, namespaceOf } from \"@oly/core/generated\";\n") != std::string::npos);
+  CHECK(moduleOf(schema, "game").contains("import { componentType, namespaceOf } from \"@oly/core/generated\";\n"));
 }
 
 TEST_CASE("one module per namespace, named <namespace>.generated.ts, plugins first") {
@@ -84,9 +84,9 @@ TEST_CASE("one module per namespace, named <namespace>.generated.ts, plugins fir
   REQUIRE(files.size() == 2);
   CHECK(files[0].path == directory / "counting.generated.ts");
   CHECK(files[1].path == directory / "game.generated.ts");
-  CHECK(files[0].contents.find("export const Counter = componentType(\"counting::Counter\", 0x3d1415acae0a4764n, ") != std::string::npos);
-  CHECK(files[0].contents.find("export default namespaceOf(\"counting\", [Counter]);\n") != std::string::npos);
-  CHECK(files[1].contents.find("export default namespaceOf(\"game\", [Position]);\n") != std::string::npos);
+  CHECK(files[0].contents.contains("export const Counter = componentType(\"counting::Counter\", 0x3d1415acae0a4764n, "));
+  CHECK(files[0].contents.contains("export default namespaceOf(\"counting\", [Counter]);\n"));
+  CHECK(files[1].contents.contains("export default namespaceOf(\"game\", [Position]);\n"));
 }
 
 TEST_CASE("a namespace that declares nothing has no module") {
@@ -128,10 +128,10 @@ TEST_CASE("a plugin's action is a constant of the plugin's module, by its qualif
   const std::string pluginModule = moduleOf(schema, "input");
   const std::string gameModule = moduleOf(schema, "game");
 
-  CHECK(pluginModule.find("export const poke = actionType(\"input::poke\", ") != std::string::npos);
-  CHECK(pluginModule.find("export default namespaceOf(\"input\", [poke]);\n") != std::string::npos);
-  CHECK(gameModule.find("export const go = actionType(\"game::go\", ") != std::string::npos);
-  CHECK(gameModule.find("poke") == std::string::npos);
+  CHECK(pluginModule.contains("export const poke = actionType(\"input::poke\", "));
+  CHECK(pluginModule.contains("export default namespaceOf(\"input\", [poke]);\n"));
+  CHECK(gameModule.contains("export const go = actionType(\"game::go\", "));
+  CHECK(!gameModule.contains("poke"));
 }
 
 TEST_CASE("enums and structs come first, and a field names its struct, its enum or an array of them") {
@@ -144,14 +144,14 @@ TEST_CASE("enums and structs come first, and a field names its struct, its enum 
 
   const std::string module = moduleOf(schema, "game");
 
-  CHECK(module.find("import { arrayOf, componentType, enumType, namespaceOf, resourceType, structType } from \"@oly/core/generated\";\n") != std::string::npos);
-  CHECK(module.find("export const Recipe = enumType(\"game::Recipe\", ") != std::string::npos);
-  CHECK(module.find(", \"u8\", [\"gear\", \"circuit\"]);\n") != std::string::npos);
-  CHECK(module.find("{ slots: arrayOf(ItemStack, 2), recipe: Recipe, seed: \"u64\" }, { size: 24, alignment: 8, hasPadding: true, offsets: { slots: 0, recipe: 8, seed: 16 } }") != std::string::npos);
-  CHECK(module.find("export const Random = resourceType(") != std::string::npos);
+  CHECK(module.contains("import { arrayOf, componentType, enumType, namespaceOf, resourceType, structType } from \"@oly/core/generated\";\n"));
+  CHECK(module.contains("export const Recipe = enumType(\"game::Recipe\", "));
+  CHECK(module.contains(", \"u8\", [\"gear\", \"circuit\"]);\n"));
+  CHECK(module.contains("{ slots: arrayOf(ItemStack, 2), recipe: Recipe, seed: \"u64\" }, { size: 24, alignment: 8, hasPadding: true, offsets: { slots: 0, recipe: 8, seed: 16 } }"));
+  CHECK(module.contains("export const Random = resourceType("));
   CHECK(module.find("export const Recipe") < module.find("export const ItemStack"));
   CHECK(module.find("export const ItemStack") < module.find("export const Inventory"));
-  CHECK(module.find("namespaceOf(\"game\", [Recipe, ItemStack, Inventory, Random]);\n") != std::string::npos);
+  CHECK(module.contains("namespaceOf(\"game\", [Recipe, ItemStack, Inventory, Random]);\n"));
 }
 
 TEST_CASE("a field of another namespace imports that namespace's module under $<namespace>") {
@@ -160,8 +160,8 @@ TEST_CASE("a field of another namespace imports that namespace's module under $<
 
   const std::string module = moduleOf(oly::schema::mergeSchemas(plugins, "component Board { tally: counting::Tally }\n", "game.oly"), "game");
 
-  CHECK(module.find("import * as $counting from \"./counting.generated.js\";\n") != std::string::npos);
-  CHECK(module.find("{ tally: $counting.Tally }") != std::string::npos);
+  CHECK(module.contains("import * as $counting from \"./counting.generated.js\";\n"));
+  CHECK(module.contains("{ tally: $counting.Tally }"));
 }
 
 TEST_CASE("a layout says whether the type has padding, a struct inside included") {
@@ -174,10 +174,10 @@ TEST_CASE("a layout says whether the type has padding, a struct inside included"
 
   const std::string module = moduleOf(schema, "game");
 
-  CHECK(module.find("{ size: 8, alignment: 4, hasPadding: true, offsets: { small: 0, large: 4 } }") != std::string::npos);
-  CHECK(module.find("{ size: 8, alignment: 4, hasPadding: false, offsets: { first: 0, second: 4 } }") != std::string::npos);
-  CHECK(module.find("{ pair: Pair, tail: \"u8\" }, { size: 12, alignment: 4, hasPadding: true, offsets: { pair: 0, tail: 8 } }") != std::string::npos);
-  CHECK(module.find("{ plain: Plain }, { size: 8, alignment: 4, hasPadding: false, offsets: { plain: 0 } }") != std::string::npos);
+  CHECK(module.contains("{ size: 8, alignment: 4, hasPadding: true, offsets: { small: 0, large: 4 } }"));
+  CHECK(module.contains("{ size: 8, alignment: 4, hasPadding: false, offsets: { first: 0, second: 4 } }"));
+  CHECK(module.contains("{ pair: Pair, tail: \"u8\" }, { size: 12, alignment: 4, hasPadding: true, offsets: { pair: 0, tail: 8 } }"));
+  CHECK(module.contains("{ plain: Plain }, { size: 8, alignment: 4, hasPadding: false, offsets: { plain: 0 } }"));
 }
 
 TEST_CASE("a handle field is a spec naming its asset, and an asset has no constant of its own") {
@@ -185,9 +185,9 @@ TEST_CASE("a handle field is a spec naming its asset, and an asset has no consta
 
   const std::string module = moduleOf(schema, "game");
 
-  CHECK(module.find("{ atlas: { kind: \"handle\", asset: \"game::Atlas\" }, frames: arrayOf({ kind: \"handle\", asset: \"game::Atlas\" }, 2), frame: \"u16\" }, { size: 28, alignment: 4, hasPadding: true, offsets: { atlas: 0, frames: 8, frame: 24 } }") != std::string::npos);
-  CHECK(module.find("export const Atlas") == std::string::npos);
-  CHECK(module.find("namespaceOf(\"game\", [Sprite]);\n") != std::string::npos);
+  CHECK(module.contains("{ atlas: { kind: \"handle\", asset: \"game::Atlas\" }, frames: arrayOf({ kind: \"handle\", asset: \"game::Atlas\" }, 2), frame: \"u16\" }, { size: 28, alignment: 4, hasPadding: true, offsets: { atlas: 0, frames: 8, frame: 24 } }"));
+  CHECK(!module.contains("export const Atlas"));
+  CHECK(module.contains("namespaceOf(\"game\", [Sprite]);\n"));
 }
 
 TEST_CASE("a handle to another namespace's asset imports nothing from it") {
@@ -195,7 +195,7 @@ TEST_CASE("a handle to another namespace's asset imports nothing from it") {
 
   const oly::schema::Schema schema = oly::schema::mergeSchemas({&railgun, 1}, "component Loadout { ammo: handle<railgun::Ammo> }\n", "game.oly");
 
-  CHECK(moduleOf(schema, "game").find("{ ammo: { kind: \"handle\", asset: \"railgun::Ammo\" } }") != std::string::npos);
-  CHECK(moduleOf(schema, "game").find("$railgun") == std::string::npos);
+  CHECK(moduleOf(schema, "game").contains("{ ammo: { kind: \"handle\", asset: \"railgun::Ammo\" } }"));
+  CHECK(!moduleOf(schema, "game").contains("$railgun"));
   CHECK(moduleOf(schema, "railgun").empty());
 }

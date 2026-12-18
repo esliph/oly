@@ -107,7 +107,7 @@ namespace {
   }
 
   bool startsWithAny(const std::vector<std::string>& list, const std::string& prefix) {
-    return std::any_of(list.begin(), list.end(), [&prefix](const std::string& item) { return item.rfind(prefix, 0) == 0; });
+    return std::any_of(list.begin(), list.end(), [&prefix](const std::string& item) { return item.starts_with(prefix); });
   }
 
   // Every u64 equal to `from`, anywhere in the save, becomes `to`.
@@ -271,7 +271,7 @@ TEST_CASE("a field whose asset type changed refuses the load before any asset lo
   const LoadReport report = restored.engine.restore(bytes);
 
   CHECK_FALSE(report.loaded());
-  CHECK_MESSAGE(report.refusal.find("changed its type") != std::string::npos, report.refusal);
+  CHECK_MESSAGE(report.refusal.contains("changed its type"), report.refusal);
   CHECK(restored.server().liveAssetCount() == 0);
   CHECK(restored.world.slotCount() == 0);
 }
@@ -289,7 +289,7 @@ TEST_CASE("a saved handle that names no asset of the save refuses the load") {
   const LoadReport report = restored.engine.restore(bytes);
 
   CHECK_FALSE(report.loaded());
-  CHECK_MESSAGE(report.refusal.find("handle") != std::string::npos, report.refusal);
+  CHECK_MESSAGE(report.refusal.contains("handle"), report.refusal);
   CHECK(restored.world.slotCount() == 0);
 }
 
@@ -341,8 +341,8 @@ TEST_CASE("a saved handle that names an asset of another type refuses the load b
   const LoadReport report = restored.engine.restore(bytes);
 
   CHECK_FALSE(report.loaded());
-  CHECK_MESSAGE(report.refusal.find("game::Holder.text") != std::string::npos, report.refusal);
-  CHECK_MESSAGE(report.refusal.find("another asset type") != std::string::npos, report.refusal);
+  CHECK_MESSAGE(report.refusal.contains("game::Holder.text"), report.refusal);
+  CHECK_MESSAGE(report.refusal.contains("another asset type"), report.refusal);
   CHECK(restored.server().liveAssetCount() == 0);
   CHECK(restored.world.slotCount() == 0);
 }
@@ -362,9 +362,9 @@ TEST_CASE("a saved asset path that leaves the asset root refuses the load, absol
   const LoadReport climbingReport = fromClimbing.engine.restore(climbing);
 
   CHECK_FALSE(absoluteReport.loaded());
-  CHECK_MESSAGE(absoluteReport.refusal.find("the save names the asset path /a.tx, which leaves the asset root") != std::string::npos, absoluteReport.refusal);
+  CHECK_MESSAGE(absoluteReport.refusal.contains("the save names the asset path /a.tx, which leaves the asset root"), absoluteReport.refusal);
   CHECK_FALSE(climbingReport.loaded());
-  CHECK_MESSAGE(climbingReport.refusal.find("../ab") != std::string::npos, climbingReport.refusal);
+  CHECK_MESSAGE(climbingReport.refusal.contains("../ab"), climbingReport.refusal);
   CHECK(fromAbsolute.server().liveAssetCount() == 0);
   CHECK(fromClimbing.server().liveAssetCount() == 0);
 }
@@ -383,7 +383,7 @@ TEST_CASE("a saved asset this build cannot load is reported by cause: its asset 
   REQUIRE(report.loaded());
   REQUIRE(report.failedAssets.size() == 2);
   CHECK(report.failedAssets[0] == "a.txt: this build has no loader for its asset type");
-  CHECK_MESSAGE(report.failedAssets[1].rfind("b.png: this build has no loader for the extension \".png\"", 0) == 0, report.failedAssets[1]);
+  CHECK_MESSAGE(report.failedAssets[1].starts_with("b.png: this build has no loader for the extension \".png\""), report.failedAssets[1]);
   CHECK(restored.server().liveAssetCount() == 0);
   checkWorld(restored.world);
 }

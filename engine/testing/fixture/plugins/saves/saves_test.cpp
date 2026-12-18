@@ -329,7 +329,7 @@ TEST_CASE("a saved sub-machine under a state its parent is not in refuses the lo
   const LoadReport report = restored.engine.restore(bytes);
 
   CHECK_FALSE(report.loaded());
-  CHECK_MESSAGE(report.refusal.find("bound under") != std::string::npos, report.refusal);
+  CHECK_MESSAGE(report.refusal.contains("bound under"), report.refusal);
   CHECK(report.startedMachines.empty());
   CHECK(restored.world.slotCount() == 0);
   checkWorld(restored.world);
@@ -348,7 +348,7 @@ TEST_CASE("a saved sub-machine whose parent machine the save lacks refuses the l
   const LoadReport report = restored.engine.restore(bytes);
 
   CHECK_FALSE(report.loaded());
-  CHECK_MESSAGE(report.refusal.find("bound under") != std::string::npos, report.refusal);
+  CHECK_MESSAGE(report.refusal.contains("bound under"), report.refusal);
   CHECK(report.startedMachines.empty());
   CHECK(restored.world.slotCount() == 0);
   checkWorld(restored.world);
@@ -467,7 +467,7 @@ TEST_CASE("a broken save is refused and changes nothing") {
     const LoadReport report = restored.engine.restore(*testCase.bytes);
 
     CHECK_FALSE(report.loaded());
-    CHECK_MESSAGE(report.refusal.find(testCase.cause) != std::string::npos, report.refusal);
+    CHECK_MESSAGE(report.refusal.contains(testCase.cause), report.refusal);
     CHECK(restored.world.slotCount() == 0);
     checkWorld(restored.world);
   }
