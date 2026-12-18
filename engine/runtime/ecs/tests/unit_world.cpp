@@ -341,7 +341,7 @@ TEST_CASE("stats: counts, histogram and idle memory") {
   CHECK(stats.histogram[3] == 1); // count 5 ∈ [4, 8)
 
   auto& archetypeA = *std::find_if(stats.archetypes.begin(), stats.archetypes.end(),
-                                   [](auto& archetype) { return archetype.signature == oly::ecs::detail::Signature{oly::ecs::componentId<A>()}; });
+                                   [](auto& archetype) static { return archetype.signature == oly::ecs::detail::Signature{oly::ecs::componentId<A>()}; });
   CHECK(archetypeA.capacity == 64);
   CHECK(archetypeA.idleBytes == (64 - 5) * (sizeof(A) + sizeof(oly::ecs::Entity)));
   CHECK(archetypeA.columnBytes == 64 * (sizeof(A) + sizeof(oly::ecs::Entity)));

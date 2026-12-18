@@ -404,7 +404,7 @@ namespace oly::ecs {
       }
 
       auto it = std::lower_bound(out.operations.begin(), out.operations.end(), command.componentId,
-                                 [](const detail::NetComponentOperation& operation, ComponentId componentId) { return operation.componentId < componentId; });
+                                 [](const detail::NetComponentOperation& operation, ComponentId componentId) static { return operation.componentId < componentId; });
 
       if (it != out.operations.end() && it->componentId == command.componentId) {
         *it = net;

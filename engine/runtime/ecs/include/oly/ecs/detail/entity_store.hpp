@@ -60,11 +60,8 @@ namespace oly::ecs::detail {
       return entity.index < records_.size() && records_[entity.index].generation == entity.generation && records_[entity.index].archetype == nullptr;
     }
 
-    EntityRecord& record(uint32_t index) noexcept {
-      return records_[index];
-    }
-    const EntityRecord& record(uint32_t index) const noexcept {
-      return records_[index];
+    auto& record(this auto& self, uint32_t index) noexcept {
+      return self.records_[index];
     }
 
     // For World::restore: every slot gets its generation and no archetype; the caller places the live rows.

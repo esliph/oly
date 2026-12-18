@@ -72,7 +72,7 @@ inline bool readFromWorld(oly::ecs::World& world, oly::ecs::Entity entity, oly::
     out = (componentB.second == ~componentB.first) ? componentB.first : ~uint64_t(0); // a corrupted second becomes a value that cannot match
   } else if (componentId == oly::ecs::componentId<FuzzState>()) {
     const std::string& text = world.get<FuzzState>(entity).text;
-    out = text.compare(0, fuzz::kFuzzStatePrefix.size(), fuzz::kFuzzStatePrefix) == 0 ? std::strtoull(text.c_str() + fuzz::kFuzzStatePrefix.size(), nullptr, 10) : ~uint64_t(0);
+    out = text.starts_with(fuzz::kFuzzStatePrefix) ? std::strtoull(text.c_str() + fuzz::kFuzzStatePrefix.size(), nullptr, 10) : ~uint64_t(0);
   } else if (componentId == oly::ecs::componentId<Tag>()) {
     out = 0;
   } else {

@@ -225,7 +225,7 @@ namespace oly::ecs {
         return;
       }
 
-      const auto position = std::lower_bound(matched_.begin(), matched_.end(), archetype.id, [](const detail::MatchedTableById& entry, detail::ArchetypeId id) { return entry.archetype->id < id; });
+      const auto position = std::lower_bound(matched_.begin(), matched_.end(), archetype.id, [](const detail::MatchedTableById& entry, detail::ArchetypeId id) static { return entry.archetype->id < id; });
       matched_.insert(position, std::move(matched));
     }
 

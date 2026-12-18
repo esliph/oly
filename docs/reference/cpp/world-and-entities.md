@@ -256,7 +256,7 @@ No entity: it is never alive.
 
 ```cpp
 struct EntityHash {
-  size_t operator()(Entity entity) const noexcept;
+  static size_t operator()(Entity entity) noexcept;
 };
 ```
 

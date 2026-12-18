@@ -95,11 +95,8 @@ namespace oly::ecs::detail {
     std::span<const Entity> entities() const noexcept {
       return entities_;
     }
-    Column& column(uint16_t index) noexcept {
-      return columns_[index];
-    }
-    const Column& column(uint16_t index) const noexcept {
-      return columns_[index];
+    auto& column(this auto& self, uint16_t index) noexcept {
+      return self.columns_[index];
     }
     uint16_t columnCount() const noexcept {
       return static_cast<uint16_t>(columns_.size());

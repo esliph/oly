@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstring>
 #include <new>
+#include <ranges>
 #include <set>
 
 #include "oly/ecs/world.hpp"
@@ -143,13 +144,7 @@ namespace oly::ecs {
         archetype->emptySince = source.emptySince;
       }
 
-      std::vector<const std::byte*> blocks;
-      blocks.reserve(source.columns.size());
-
-      for (const ColumnImage& column : source.columns) {
-        blocks.push_back(column.data);
-      }
-
+      const auto blocks = source.columns | std::views::transform(&ColumnImage::data) | std::ranges::to<std::vector>();
       archetype->table.appendBlock(source.entities, blocks, changeTick_);
 
       for (uint32_t row = 0; row < source.entities.size(); ++row) {

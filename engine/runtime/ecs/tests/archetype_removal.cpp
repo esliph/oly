@@ -420,7 +420,7 @@ TEST_CASE("collectBlocks after a collection covers each live row once") {
     }
   }
 
-  std::sort(visited.begin(), visited.end(), [](oly::ecs::Entity left, oly::ecs::Entity right) { return left.index < right.index; });
+  std::sort(visited.begin(), visited.end(), [](oly::ecs::Entity left, oly::ecs::Entity right) static { return left.index < right.index; });
   CHECK(blocks.size() == 6);
   CHECK(visited == kept);
 }

@@ -170,7 +170,7 @@ TEST_CASE("resourceId ignores const and reference") {
 TEST_CASE("resourceName is the type name") {
   const std::string_view name = oly::ecs::resourceName(oly::ecs::resourceId<Score>());
 
-  CHECK(name.find("Score") != std::string_view::npos);
+  CHECK(name.contains("Score"));
 }
 
 TEST_CASE("a resource with an identity is found by its stable id") {
@@ -191,7 +191,7 @@ TEST_CASE("a resource without an identity has no stable id") {
   const oly::ecs::ResourceInfo& info = oly::ecs::resourceInfo(id);
 
   CHECK(info.stableId == oly::core::NoStableId);
-  CHECK(info.name.find("Score") != std::string_view::npos);
+  CHECK(info.name.contains("Score"));
   CHECK(oly::ecs::findResourceId(oly::core::stableIdOf("tests::Unknown")) == std::nullopt);
 }
 

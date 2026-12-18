@@ -19,7 +19,7 @@ namespace oly::ecs::detail {
     static constexpr uint64_t kFnv1aOffsetBasis = 1469598103934665603ull;
     static constexpr uint64_t kFnv1aPrime = 1099511628211ull;
 
-    size_t operator()(const Signature& signature) const noexcept {
+    static size_t operator()(const Signature& signature) noexcept {
       uint64_t hash = kFnv1aOffsetBasis;
 
       for (ComponentId id : signature) {
