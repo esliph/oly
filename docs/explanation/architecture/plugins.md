@@ -91,7 +91,7 @@ Plugins install before the game registers its systems, so the engine never order
 
 A parent without `WorldTransform` counts as the identity: a child's chain stops at it. A child without `Position` has no `WorldTransform`, and propagation skips it.
 
-`checkHierarchy(world, &why)` on the plugin compares the index and the tags with the `Parent` components; the tests call it after each operation. A `Parent::entity` written through `get` is not observed, and `checkHierarchy` reports it.
+`checkHierarchy(world)` on the plugin compares the index and the tags with the `Parent` components and returns a `std::expected<void, std::string>` whose error names the first difference and its entity; the tests call it after each operation. A `Parent::entity` written through `get` is not observed, and `checkHierarchy` reports it.
 
 The measured cost of propagation is in [Transforms](../transforms.md#what-it-costs). There is no target. What the perf review found and left as is: each child pays several lookups by entity and, in 2D, a `sincosf` of its parent's angle; any `Parent` change rebuilds the whole child order on the next step.
 

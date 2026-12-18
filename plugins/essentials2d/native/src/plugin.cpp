@@ -1,6 +1,6 @@
 #include "oly/essentials2d/plugin.hpp"
 
-#include <cstdio>
+#include <format>
 
 #include "oly/app/engine.hpp"
 #include "oly/core/assert.hpp"
@@ -13,14 +13,8 @@ namespace oly::essentials2d {
       return ecs::Entity{static_cast<uint32_t>(key >> 32), static_cast<uint32_t>(key)};
     }
 
-    bool fail(std::string* why, const char* reason, ecs::Entity entity) {
-      if (why != nullptr) {
-        char text[96];
-        std::snprintf(text, sizeof(text), "%s e=%u:%u", reason, entity.index, entity.generation);
-        *why = text;
-      }
-
-      return false;
+    std::unexpected<std::string> fail(const char* reason, ecs::Entity entity) {
+      return std::unexpected(std::format("{} e={}:{}", reason, entity.index, entity.generation));
     }
   }
 
@@ -52,7 +46,7 @@ namespace oly::essentials2d {
     detail::addRebuild(engine);
   }
 
-  bool Plugin::checkHierarchy(ecs::World& world, std::string* why) const {
+  std::expected<void, std::string> Plugin::checkHierarchy(ecs::World& world) const {
     const detail::Hierarchy& hierarchy = world.resource<detail::Hierarchy>();
     size_t indexed = 0;
 
@@ -60,13 +54,13 @@ namespace oly::essentials2d {
       const ecs::Entity parent = entityOfKey(key);
 
       if (!world.isAlive(parent)) {
-        return fail(why, "dead parent in the index", parent);
+        return fail("dead parent in the index", parent);
       }
       if (!world.has<HasChildren>(parent)) {
-        return fail(why, "parent without HasChildren", parent);
+        return fail("parent without HasChildren", parent);
       }
       if (children.empty()) {
-        return fail(why, "empty child list", parent);
+        return fail("empty child list", parent);
       }
 
       for (uint32_t slot = 0; slot < children.size(); ++slot) {
@@ -75,10 +69,10 @@ namespace oly::essentials2d {
         const auto recorded = hierarchy.slots.find(detail::Hierarchy::keyOf(child));
 
         if (link == nullptr || link->entity != parent) {
-          return fail(why, "indexed child with another Parent", child);
+          return fail("indexed child with another Parent", child);
         }
         if (recorded == hierarchy.slots.end() || recorded->second != slot) {
-          return fail(why, "child with a wrong slot", child);
+          return fail("child with a wrong slot", child);
         }
       }
 
@@ -97,12 +91,12 @@ namespace oly::essentials2d {
     });
 
     if (linked != indexed || hierarchy.slots.size() != indexed) {
-      return fail(why, "Parent components and the index differ in size", ecs::NullEntity);
+      return fail("Parent components and the index differ in size", ecs::NullEntity);
     }
     if (markedWithoutChildren) {
-      return fail(why, "HasChildren without children", markedEntity);
+      return fail("HasChildren without children", markedEntity);
     }
 
-    return true;
+    return {};
   }
 }

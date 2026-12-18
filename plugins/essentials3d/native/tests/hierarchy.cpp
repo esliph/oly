@@ -17,11 +17,11 @@
 using oly::ecs::Entity;
 using oly::essentials3d::HasChildren;
 
-#define CHECK_HIERARCHY(fixture)                                                                    \
-  do {                                                                                              \
-    std::string hierarchyWhy_;                                                                      \
-    CHECK_MESSAGE((fixture).plugin.checkHierarchy((fixture).world, &hierarchyWhy_), hierarchyWhy_); \
-    CHECK_INVARIANTS((fixture).world);                                                              \
+#define CHECK_HIERARCHY(fixture)                                              \
+  do {                                                                        \
+    const auto hierarchy_ = (fixture).plugin.checkHierarchy((fixture).world); \
+    CHECK_MESSAGE(hierarchy_.has_value(), hierarchy_.error_or(""));           \
+    CHECK_INVARIANTS((fixture).world);                                        \
   } while (0)
 
 namespace {
@@ -183,7 +183,7 @@ TEST_CASE("checkHierarchy reports a Parent written through get") {
 
   fixture.world.get<oly::essentials3d::Parent>(child).entity = second;
 
-  CHECK_FALSE(fixture.plugin.checkHierarchy(fixture.world));
+  CHECK_FALSE(fixture.plugin.checkHierarchy(fixture.world).has_value());
 }
 
 TEST_CASE("checkHierarchy does not mark Parent as changed") {
