@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <utility>
 
 namespace oly::input {
   // HID usages: page (high 16 bits) and usage (low 16 bits). Keyboard is page 0x07.
@@ -123,9 +124,9 @@ namespace oly::input {
     uint32_t usage;
 
     constexpr PhysicalButton(Key key) noexcept
-      : usage(static_cast<uint32_t>(key)) {}
+      : usage(std::to_underlying(key)) {}
     constexpr PhysicalButton(MouseButton button) noexcept
-      : usage(static_cast<uint32_t>(button)) {}
+      : usage(std::to_underlying(button)) {}
     constexpr explicit PhysicalButton(uint32_t rawUsage) noexcept
       : usage(rawUsage) {}
 
@@ -134,7 +135,7 @@ namespace oly::input {
 
   // True if `usage` is one of the Key values (the keyboard page, without the gaps the enum skips).
   constexpr bool isKey(uint32_t usage) noexcept {
-    auto within = [usage](Key first, Key last) { return usage >= static_cast<uint32_t>(first) && usage <= static_cast<uint32_t>(last); };
+    auto within = [usage](Key first, Key last) { return usage >= std::to_underlying(first) && usage <= std::to_underlying(last); };
     return within(Key::A, Key::Backslash) || within(Key::Semicolon, Key::ContextMenu) || within(Key::ControlLeft, Key::MetaRight);
   }
 }

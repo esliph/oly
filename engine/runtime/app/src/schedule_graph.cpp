@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <deque>
+#include <ranges>
 #include <set>
 #include <unordered_map>
 
@@ -252,7 +253,7 @@ namespace oly::app::detail {
         }
       }
 
-      const auto byDeclaration = [](uint32_t left, uint32_t right) { return left < right; };
+      const auto byDeclaration = [](uint32_t left, uint32_t right) static { return left < right; };
       NodePairs ambiguous;
       Sorted sorted = sortGraph(successors, byDeclaration, &ambiguous);
 
@@ -266,13 +267,7 @@ namespace oly::app::detail {
         sorted.order.insert(sorted.order.end(), sorted.cyclic.begin(), sorted.cyclic.end());
       }
 
-      std::vector<uint32_t> order;
-
-      for (const uint32_t node : sorted.order) {
-        order.push_back(nodes[node]);
-      }
-
-      return order;
+      return sorted.order | std::views::transform([&nodes](uint32_t node) { return nodes[node]; }) | std::ranges::to<std::vector>();
     }
 
     std::string conflictMessage(const GraphPhase& phase, const GraphSystem& first, const GraphSystem& second, const Conflict& conflict) {

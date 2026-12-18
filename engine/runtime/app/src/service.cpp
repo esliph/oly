@@ -1,6 +1,7 @@
 #include "oly/app/service.hpp"
 
 #include <algorithm>
+#include <ranges>
 
 #include "oly/core/assert.hpp"
 
@@ -83,12 +84,7 @@ namespace oly::app::detail {
   }
 
   ServiceProvider* pickProvider(ServiceRole& role) {
-    std::vector<std::string_view> names;
-
-    for (const ServiceProvider& provider : role.providers) {
-      names.push_back(provider.name);
-    }
-
+    const auto names = role.providers | std::views::transform(&ServiceProvider::name) | std::ranges::to<std::vector<std::string_view>>();
     const size_t index = pickProviderIndex("service", role.name, role.chosen, names);
 
     return index == NoProvider ? nullptr : &role.providers[index];

@@ -1,8 +1,8 @@
 #include "oly/schema_typescript/typescript_emitter.hpp"
 
 #include <algorithm>
+#include <format>
 #include <set>
-#include <sstream>
 #include <string>
 #include <string_view>
 
@@ -30,10 +30,7 @@ namespace oly::schema_typescript {
     }
 
     std::string stableIdLiteral(oly::core::StableId stableId) {
-      std::ostringstream literal;
-      literal << "0x" << std::hex << stableId << "n";
-
-      return literal.str();
+      return std::format("0x{:x}n", stableId);
     }
 
     // A scalar is its name as a string; a struct or an enum is the constant of its declaration, behind `$<namespace>.` when
@@ -127,7 +124,7 @@ namespace oly::schema_typescript {
         }
       }
 
-      std::sort(types.begin(), types.end(), [](const oly::schema::Type* left, const oly::schema::Type* right) {
+      std::sort(types.begin(), types.end(), [](const oly::schema::Type* left, const oly::schema::Type* right) static {
         return left->location.line != right->location.line ? left->location.line < right->location.line : left->location.column < right->location.column;
       });
 

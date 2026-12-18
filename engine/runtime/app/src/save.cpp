@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
+#include <utility>
 
 #include "conversion.hpp"
 #include "oly/app/detail/save_format.hpp"
@@ -140,7 +141,7 @@ namespace oly::app {
     void writeType(detail::ByteWriter& writer, const core::TypeDescriptor& type) {
       writer.u64(type.stableId);
       writer.string(type.qualifiedName);
-      writer.u8(static_cast<uint8_t>(type.kind));
+      writer.u8(std::to_underlying(type.kind));
       writer.u32(type.size);
       writer.u32(type.alignment);
       writer.u8(type.hasPadding ? 1 : 0);
@@ -148,7 +149,7 @@ namespace oly::app {
 
       for (const core::FieldDescriptor& field : type.fields) {
         writer.string(field.name);
-        writer.u8(static_cast<uint8_t>(field.type));
+        writer.u8(std::to_underlying(field.type));
         writer.u32(field.offset);
         writer.u32(field.arrayLength);
         writer.u64(field.typeId);

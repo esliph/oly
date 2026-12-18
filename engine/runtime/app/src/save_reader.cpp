@@ -1,6 +1,7 @@
 #include <algorithm>
-#include <cstdio>
+#include <format>
 #include <set>
+#include <utility>
 
 #include "conversion.hpp"
 #include "oly/app/detail/save_format.hpp"
@@ -14,10 +15,7 @@ namespace oly::app::detail {
     constexpr uint32_t RetiredGeneration = UINT32_MAX;
 
     std::string hex(core::StableId stableId) {
-      char text[17];
-      std::snprintf(text, sizeof text, "%016llx", static_cast<unsigned long long>(stableId));
-
-      return text;
+      return std::format("{:016x}", stableId);
     }
   }
 
@@ -122,7 +120,7 @@ namespace oly::app::detail {
         return;
       }
 
-      if (kind > static_cast<uint8_t>(lastKind)) {
+      if (kind > std::to_underlying(lastKind)) {
         refuse("the type " + type.qualifiedName + " has an unknown kind " + std::to_string(kind));
         return;
       }
@@ -144,7 +142,7 @@ namespace oly::app::detail {
           return;
         }
 
-        if (fieldType > static_cast<uint8_t>(lastFieldType)) {
+        if (fieldType > std::to_underlying(lastFieldType)) {
           refuse("the field " + type.qualifiedName + "." + saved.name + " has an unknown type " + std::to_string(fieldType));
           return;
         }

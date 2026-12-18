@@ -1,6 +1,7 @@
 #include "oly/app/frame_service.hpp"
 
 #include <algorithm>
+#include <ranges>
 
 #include "oly/core/assert.hpp"
 
@@ -61,12 +62,7 @@ namespace oly::app::detail {
       }
     } guard(*this, role);
 
-    std::vector<std::string_view> names;
-
-    for (const FrameServiceProvider& provider : role.providers) {
-      names.push_back(provider.name);
-    }
-
+    const auto names = role.providers | std::views::transform(&FrameServiceProvider::name) | std::ranges::to<std::vector<std::string_view>>();
     const size_t index = pickProviderIndex("frameService", role.name, role.chosen, names);
 
     if (index != NoProvider) {

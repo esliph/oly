@@ -84,7 +84,7 @@ uint32_t olyResolveComponent(uint32_t stableIdLow, uint32_t stableIdHigh) {
 
   const std::optional<oly::ecs::ComponentId> found = oly::ecs::findComponentId(oly::capi::stableIdOf(stableIdLow, stableIdHigh));
 
-  return found.has_value() ? *found : OLY_UNRESOLVED;
+  return found.value_or(OLY_UNRESOLVED);
 }
 
 uint32_t olyResolveEvent(uint32_t stableIdLow, uint32_t stableIdHigh) {
@@ -146,17 +146,17 @@ uint32_t olySchemaEventAlignment(uint32_t eventIndex) {
   return oly::capi::schemaEvents()[eventIndex].alignment;
 }
 
-static_assert(OLY_ACTION_BUTTON == static_cast<uint32_t>(oly::input::ActionKind::Button) && OLY_ACTION_AXIS2D == static_cast<uint32_t>(oly::input::ActionKind::Axis2d) && OLY_ACTION_POINTER == static_cast<uint32_t>(oly::input::ActionKind::Pointer),
+static_assert(OLY_ACTION_BUTTON == std::to_underlying(oly::input::ActionKind::Button) && OLY_ACTION_AXIS2D == std::to_underlying(oly::input::ActionKind::Axis2d) && OLY_ACTION_POINTER == std::to_underlying(oly::input::ActionKind::Pointer),
               "OLY_ACTION_* must match oly::input::ActionKind");
 
 uint32_t olyActionKind(uint32_t action) {
-  return static_cast<uint32_t>(oly::input::actionKind(action));
+  return std::to_underlying(oly::input::actionKind(action));
 }
 
-static_assert(OLY_DESCRIPTOR_COMPONENT == static_cast<uint32_t>(oly::core::DescriptorKind::Component) && OLY_DESCRIPTOR_TAG == static_cast<uint32_t>(oly::core::DescriptorKind::Tag) && OLY_DESCRIPTOR_EVENT == static_cast<uint32_t>(oly::core::DescriptorKind::Event) && OLY_DESCRIPTOR_STRUCT == static_cast<uint32_t>(oly::core::DescriptorKind::Struct) && OLY_DESCRIPTOR_ENUM == static_cast<uint32_t>(oly::core::DescriptorKind::Enum) && OLY_DESCRIPTOR_RESOURCE == static_cast<uint32_t>(oly::core::DescriptorKind::Resource) && OLY_DESCRIPTOR_ASSET == static_cast<uint32_t>(oly::core::DescriptorKind::Asset),
+static_assert(OLY_DESCRIPTOR_COMPONENT == std::to_underlying(oly::core::DescriptorKind::Component) && OLY_DESCRIPTOR_TAG == std::to_underlying(oly::core::DescriptorKind::Tag) && OLY_DESCRIPTOR_EVENT == std::to_underlying(oly::core::DescriptorKind::Event) && OLY_DESCRIPTOR_STRUCT == std::to_underlying(oly::core::DescriptorKind::Struct) && OLY_DESCRIPTOR_ENUM == std::to_underlying(oly::core::DescriptorKind::Enum) && OLY_DESCRIPTOR_RESOURCE == std::to_underlying(oly::core::DescriptorKind::Resource) && OLY_DESCRIPTOR_ASSET == std::to_underlying(oly::core::DescriptorKind::Asset),
               "OLY_DESCRIPTOR_* must match oly::core::DescriptorKind");
 
-static_assert(OLY_FIELD_F32 == static_cast<uint32_t>(oly::core::FieldType::F32) && OLY_FIELD_F64 == static_cast<uint32_t>(oly::core::FieldType::F64) && OLY_FIELD_I8 == static_cast<uint32_t>(oly::core::FieldType::I8) && OLY_FIELD_U8 == static_cast<uint32_t>(oly::core::FieldType::U8) && OLY_FIELD_I16 == static_cast<uint32_t>(oly::core::FieldType::I16) && OLY_FIELD_U16 == static_cast<uint32_t>(oly::core::FieldType::U16) && OLY_FIELD_I32 == static_cast<uint32_t>(oly::core::FieldType::I32) && OLY_FIELD_U32 == static_cast<uint32_t>(oly::core::FieldType::U32) && OLY_FIELD_I64 == static_cast<uint32_t>(oly::core::FieldType::I64) && OLY_FIELD_U64 == static_cast<uint32_t>(oly::core::FieldType::U64) && OLY_FIELD_ENTITY == static_cast<uint32_t>(oly::core::FieldType::Entity) && OLY_FIELD_STRUCT == static_cast<uint32_t>(oly::core::FieldType::Struct) && OLY_FIELD_ENUM == static_cast<uint32_t>(oly::core::FieldType::Enum) && OLY_FIELD_HANDLE == static_cast<uint32_t>(oly::core::FieldType::Handle),
+static_assert(OLY_FIELD_F32 == std::to_underlying(oly::core::FieldType::F32) && OLY_FIELD_F64 == std::to_underlying(oly::core::FieldType::F64) && OLY_FIELD_I8 == std::to_underlying(oly::core::FieldType::I8) && OLY_FIELD_U8 == std::to_underlying(oly::core::FieldType::U8) && OLY_FIELD_I16 == std::to_underlying(oly::core::FieldType::I16) && OLY_FIELD_U16 == std::to_underlying(oly::core::FieldType::U16) && OLY_FIELD_I32 == std::to_underlying(oly::core::FieldType::I32) && OLY_FIELD_U32 == std::to_underlying(oly::core::FieldType::U32) && OLY_FIELD_I64 == std::to_underlying(oly::core::FieldType::I64) && OLY_FIELD_U64 == std::to_underlying(oly::core::FieldType::U64) && OLY_FIELD_ENTITY == std::to_underlying(oly::core::FieldType::Entity) && OLY_FIELD_STRUCT == std::to_underlying(oly::core::FieldType::Struct) && OLY_FIELD_ENUM == std::to_underlying(oly::core::FieldType::Enum) && OLY_FIELD_HANDLE == std::to_underlying(oly::core::FieldType::Handle),
               "OLY_FIELD_* must match oly::core::FieldType");
 
 uint32_t olyReflectionCount() {
@@ -175,7 +175,7 @@ const char* olyReflectionName(uint32_t index) {
 }
 
 uint32_t olyReflectionKind(uint32_t index) {
-  return static_cast<uint32_t>(oly::app::reflectionTable()[index].kind);
+  return std::to_underlying(oly::app::reflectionTable()[index].kind);
 }
 
 uint32_t olyReflectionSize(uint32_t index) {
@@ -201,7 +201,7 @@ const char* olyReflectionFieldName(uint32_t index, uint32_t field) {
 void olyReflectionField(uint32_t index, uint32_t field, OlyFieldDescriptor* out) {
   const oly::core::FieldDescriptor& descriptor = oly::app::reflectionTable()[index].fields[field];
 
-  out->type = static_cast<uint32_t>(descriptor.type);
+  out->type = std::to_underlying(descriptor.type);
   out->offset = descriptor.offset;
   out->arrayLength = descriptor.arrayLength;
   out->typeIdLow = static_cast<uint32_t>(descriptor.typeId & 0xffffffffu);
