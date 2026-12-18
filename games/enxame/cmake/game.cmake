@@ -137,6 +137,13 @@ else()
   enxame_expect_exit(trace_refused_for_s4 64 "--trace is not supported for S4" --headless --scenario S4 --size 1000 --commit test --out @OUT@ --trace s4_profile.json)
   enxame_expect_exit(unwritable_profile_trace 1 "cannot write missing/folder/trace.json" --headless --scenario S1 --size 1000 --steps 3 --commit test --out @OUT@ --trace missing/folder/trace.json)
 
+  # The trace goes to <file>.tmp first, and that name is a link to /dev/full: the write fails, and neither the trace nor the temporary file may stay.
+  set(fullDiskTrace ${CMAKE_CURRENT_BINARY_DIR}/usage_trace_full_disk.json)
+  add_test(NAME enxame.usage.trace_full_disk
+    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S1;--size;1000;--steps;3;--commit;test;--out;/dev/null;--trace;${fullDiskTrace}"
+            -DEXIT_CODE=1 "-DTEXT=cannot write ${fullDiskTrace}" -DOUT=${fullDiskTrace} -DFULL_DISK_AT=${fullDiskTrace}.tmp
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/expect_exit.cmake)
+
   # enxame_check_run(<name> <scenario> <timing on|off> <arguments...>)
   function(enxame_check_run name scenario timing)
     set(out ${CMAKE_CURRENT_BINARY_DIR}/run_${name}.json)

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <optional>
@@ -556,6 +557,41 @@ namespace enxame {
 
       return closeJson(file, options);
     }
+
+    // The trace is written to <file>.tmp and renamed over its file, so a failed write leaves no partial trace; the destructor removes what is left of the temporary file.
+    class TraceTemporary {
+     private:
+      std::filesystem::path path_;
+
+     public:
+      explicit TraceTemporary(const std::string& trace)
+        : path_(trace + ".tmp") {}
+
+      TraceTemporary(const TraceTemporary&) = delete;
+      TraceTemporary& operator=(const TraceTemporary&) = delete;
+
+      ~TraceTemporary() {
+        std::error_code error;
+
+        std::filesystem::remove(path_, error);
+      }
+
+      bool openable() const {
+        return static_cast<bool>(std::ofstream(path_));
+      }
+
+      bool commit(const oly::profiler::Plugin& profiler, const std::string& trace) const {
+        if (!profiler.writeTrace(path_)) {
+          return false;
+        }
+
+        std::error_code error;
+
+        std::filesystem::rename(path_, trace, error);
+
+        return !error;
+      }
+    };
   }
 
   int runHeadless(const LaunchOptions& options) {
@@ -609,10 +645,16 @@ namespace enxame {
     }
 
     // The trace is written after the run, so its folder is tried first: a run that cannot write it writes nothing at all.
-    if (options.trace && !std::ofstream(*options.trace)) {
-      std::fprintf(stderr, "enxame: cannot write %s\n", options.trace->c_str());
+    std::optional<TraceTemporary> traceTemporary;
 
-      return 1;
+    if (options.trace) {
+      traceTemporary.emplace(*options.trace);
+
+      if (!traceTemporary->openable()) {
+        std::fprintf(stderr, "enxame: cannot write %s\n", options.trace->c_str());
+
+        return 1;
+      }
     }
 
     File file(std::fopen(options.out.c_str(), "w"));
@@ -773,7 +815,7 @@ namespace enxame {
       }
     }
 
-    if (options.trace && !engine.plugin<oly::profiler::Plugin>().writeTrace(*options.trace)) {
+    if (options.trace && !traceTemporary->commit(engine.plugin<oly::profiler::Plugin>(), *options.trace)) {
       std::fprintf(stderr, "enxame: cannot write %s\n", options.trace->c_str());
 
       return 1;
