@@ -32,6 +32,8 @@ class Device final : public app::GpuDevice {
   app::Extent logicalSize() const noexcept;
   void setMeasureGpu(bool measure) noexcept;
   uint64_t lastGpuNanoseconds() const noexcept;
+  void setVsync(bool enabled) noexcept;
+  bool vsync() const noexcept;
   bool beginFrame() override;
   void present() override;
 };
@@ -40,8 +42,10 @@ class Device final : public app::GpuDevice {
 A draw system takes `FrameRes<oly::render2d::Device>`. Every pass of a frame draws into `target()`, a texture of the window's pixel size (`R8G8B8A8_UNORM`), on `commandBuffer()`; `present` blits it to the swapchain and submits.
 
 - `beginFrame` returns `false`, and the frame phases do not run, when the window is minimized, has no pixels or gives no swapchain texture. Otherwise it re-creates `target()` if the window's pixel size changed, clears it to black and returns `true`.
-- `beginFrame` and `present` throw `std::runtime_error` when SDL fails to acquire the swapchain texture or to submit the frame ([Errors](../errors.md#render2d)).
-- The device asks for vsync and for SPIR-V shaders only.
+- `beginFrame` and `present` throw `std::runtime_error` when SDL fails to change the present mode, to acquire the swapchain texture or to submit the frame ([Errors](../errors.md#render2d)).
+- The device asks for SPIR-V shaders only, and opens with vsync on: `present` waits for the display's refresh and the loop runs at its rate.
+- `setVsync(false)` presents in mailbox mode, or in immediate mode, which can tear, where the window has no mailbox; both let the loop run as fast as the frames allow. A window with neither keeps vsync. `setVsync(true)` turns it back on.
+- The request takes effect at the next `beginFrame`, on the thread that calls `frame`, so a draw system may call it. `vsync()` is the mode in effect, not the last request. A game sets it at start the way [`sdl_renderer`](sdl-renderer.md#vsync) shows, with `oly::render2d::Device`.
 - With `setMeasureGpu(true)`, `present` takes a fence and the next `beginFrame` waits on it. `lastGpuNanoseconds` is the time from the submit until that wait returned: an upper bound of the frame's GPU time, with the queue wait and the CPU time between the two calls, because SDL 3.2's GPU API has no timestamp query. `render2d.drawFrame` sets it from `Statistics::measureGpu`.
 - The device dies after the plugins and before the window it draws on.
 

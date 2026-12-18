@@ -12,6 +12,8 @@ namespace oly::sdl_renderer {
     app::HostWindow& window_;
     SDL_Renderer* renderer_;
     app::Extent appliedLogicalSize_{0, 0};
+    bool requestedVsync_ = true;
+    bool vsync_ = false;
 
    public:
     // Throws std::runtime_error with SDL's message when SDL cannot create the renderer.
@@ -22,8 +24,16 @@ namespace oly::sdl_renderer {
 
     SDL_Renderer* renderer() const noexcept;
 
+    // Takes effect at the next beginFrame, on the thread that calls frame. A mode the driver refuses is dropped: vsync()
+    // is the mode in effect.
+    void setVsync(bool enabled) noexcept;
+    bool vsync() const noexcept;
+
     // False when the window is minimized or has no pixels. Otherwise applies the window's logical size, if it changed, and clears.
     bool beginFrame() override;
     void present() override;
+
+   private:
+    void applyVsync();
   };
 }

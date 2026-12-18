@@ -84,6 +84,27 @@ TEST_CASE("a draw system reaches the device under its own type") {
   CHECK(seen.commandBufferReached);
 }
 
+TEST_CASE("vsync turned off takes an unpaced present mode at the next frame and turns back on") {
+  Session session;
+  session.engine.frame(0.0);
+  oly::render2d::Device& device = session.device();
+  SDL_Window* window = session.engine.frameResource<Window>().window();
+  const bool unpacedSupported = SDL_WindowSupportsGPUPresentMode(device.gpu(), window, SDL_GPU_PRESENTMODE_MAILBOX) || SDL_WindowSupportsGPUPresentMode(device.gpu(), window, SDL_GPU_PRESENTMODE_IMMEDIATE);
+  const bool vsyncAtOpen = device.vsync();
+
+  device.setVsync(false);
+  const bool vsyncBeforeFrame = device.vsync();
+  session.engine.frame(1.0 / 60);
+  const bool vsyncWhenOff = device.vsync();
+  device.setVsync(true);
+  session.engine.frame(2.0 / 60);
+
+  CHECK(vsyncAtOpen);
+  CHECK(vsyncBeforeFrame);
+  CHECK(vsyncWhenOff == !unpacedSupported);
+  CHECK(device.vsync());
+}
+
 TEST_CASE("with no HostWindow the role resolves to no provider and frames run") {
   oly::ecs::World world;
   Engine engine(world);

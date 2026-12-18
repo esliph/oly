@@ -60,6 +60,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - Every target built with `oly_warnings` (engine, plugins, games) compiles with `-ffp-contract=off`: a build with FMA instructions no longer fuses `a * b + c`, so its floating-point results can change by the last bit ([Publishing](docs/explanation/architecture/publishing.md)).
 
 ### Added
+- `sdl_renderer::Device::setVsync` and `render2d::Device::setVsync` turn vsync off, so the loop is no longer paced by the display's refresh, and back on; `vsync()` is the mode in effect. Off, `render2d` presents in mailbox mode, or immediate where the window has no mailbox. Both devices still open with vsync on, so a game keeps working without the call ([sdl_renderer](docs/reference/plugins/sdl-renderer.md#vsync), [render2d](docs/reference/plugins/render2d.md#device)).
 - The plugin `profiler` (`native`, `web`) keeps the timing records of the last frames once a game or a tool calls `start`: system runs, block spans and flushes, per thread ([profiler](docs/reference/plugins/profiler.md)).
 - `profiler::Plugin::writeTrace` writes the kept frames as Chrome trace event JSON that Perfetto opens ([profiler](docs/reference/plugins/profiler.md#the-trace-file)).
 - `inspector_imgui` draws a Profiler window: a strip of the kept frames and a timeline of one, with `Freeze` and `Write trace` ([inspector_imgui](docs/reference/plugins/inspector-imgui.md#the-profiler-window)).

@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 #include "oly/app/host_devices.hpp"
 
@@ -32,6 +33,8 @@ namespace oly::render2d {
     std::chrono::steady_clock::time_point submitted_{};
     uint64_t lastGpuNanoseconds_ = 0;
     bool measureGpu_ = false;
+    bool requestedVsync_ = true;
+    SDL_GPUPresentMode presentMode_ = SDL_GPU_PRESENTMODE_VSYNC;
 
    public:
     // Throws std::runtime_error with SDL's message when SDL cannot create the device or claim the window.
@@ -54,14 +57,22 @@ namespace oly::render2d {
     // frame's GPU time, with the queue wait and the CPU time between the two calls. 0 before the first measurement.
     uint64_t lastGpuNanoseconds() const noexcept;
 
+    // Takes effect at the next beginFrame, on the thread that calls frame. Off presents in mailbox mode, or immediate where
+    // the window has no mailbox; a window with neither keeps vsync: vsync() is the mode in effect.
+    void setVsync(bool enabled) noexcept;
+    bool vsync() const noexcept;
+
     // False when no swapchain texture is acquired (minimized, swapchain recreated): the command buffer is cancelled.
     // Otherwise re-creates the target if the window's pixel size changed and clears it to black. Throws std::runtime_error
-    // with SDL's message when SDL fails to acquire the command buffer or the swapchain texture, or to create the target.
+    // with SDL's message when SDL fails to change the present mode, to acquire the command buffer or the swapchain texture,
+    // or to create the target.
     bool beginFrame() override;
     // Throws std::runtime_error with SDL's message when SDL fails to submit the frame.
     void present() override;
 
    private:
+    std::optional<SDL_GPUPresentMode> unpacedPresentMode() const;
+    void applyPresentMode();
     void recreateTarget(app::Extent pixels);
     void clearTarget();
     void collectFence();

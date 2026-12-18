@@ -147,6 +147,50 @@ TEST_CASE("a draw system reaches the device under its own type") {
   CHECK(seen.rendererReached);
 }
 
+TEST_CASE("vsync turned off applies at the next frame and turns back on") {
+  oly::ecs::World world;
+  Opened opened;
+  Engine engine(world);
+  provideWindow(engine, opened, {160, 200});
+  engine.installPlugin<oly::sdl_renderer::Plugin>();
+  engine.frame(0.0);
+  oly::sdl_renderer::Device& device = engine.frameResource<oly::sdl_renderer::Device>();
+  const bool vsyncAtOpen = device.vsync();
+
+  device.setVsync(false);
+  const bool vsyncBeforeFrame = device.vsync();
+  engine.frame(1.0 / 60);
+  const bool vsyncWhenOff = device.vsync();
+  device.setVsync(true);
+  engine.frame(2.0 / 60);
+
+  int interval = -2;
+  REQUIRE(SDL_GetRenderVSync(device.renderer(), &interval));
+  CHECK(vsyncAtOpen);
+  CHECK(vsyncBeforeFrame);
+  CHECK_FALSE(vsyncWhenOff);
+  CHECK(device.vsync());
+  CHECK(interval == 1);
+}
+
+TEST_CASE("vsync turned off before the first frame applies at the first frame") {
+  oly::ecs::World world;
+  Opened opened;
+  Engine engine(world);
+  provideWindow(engine, opened, {160, 200});
+  engine.installPlugin<oly::sdl_renderer::Plugin>();
+  engine.frameService<GpuDevice>();
+  oly::sdl_renderer::Device& device = engine.frameResource<oly::sdl_renderer::Device>();
+
+  device.setVsync(false);
+  engine.frame(0.0);
+
+  int interval = -2;
+  REQUIRE(SDL_GetRenderVSync(device.renderer(), &interval));
+  CHECK_FALSE(device.vsync());
+  CHECK(interval == 0);
+}
+
 TEST_CASE("with no HostWindow the role resolves to no provider and frames run") {
   oly::ecs::World world;
   Engine engine(world);

@@ -2,6 +2,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <initializer_list>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -97,6 +99,14 @@ namespace oly::render2d {
     return lastGpuNanoseconds_;
   }
 
+  void Device::setVsync(bool enabled) noexcept {
+    requestedVsync_ = enabled;
+  }
+
+  bool Device::vsync() const noexcept {
+    return presentMode_ == SDL_GPU_PRESENTMODE_VSYNC;
+  }
+
   bool Device::beginFrame() {
     collectFence();
 
@@ -105,6 +115,10 @@ namespace oly::render2d {
 
     if (minimized || pixels.width == 0 || pixels.height == 0) {
       return false;
+    }
+
+    if (requestedVsync_ != vsync()) {
+      applyPresentMode();
     }
 
     commandBuffer_ = SDL_AcquireGPUCommandBuffer(gpu_);
@@ -170,6 +184,32 @@ namespace oly::render2d {
     if (!submitted) {
       fail("SDL GPU submit");
     }
+  }
+
+  std::optional<SDL_GPUPresentMode> Device::unpacedPresentMode() const {
+    // Mailbox first: both modes stop pacing the loop, and mailbox does not tear.
+    for (const SDL_GPUPresentMode mode : {SDL_GPU_PRESENTMODE_MAILBOX, SDL_GPU_PRESENTMODE_IMMEDIATE}) {
+      if (SDL_WindowSupportsGPUPresentMode(gpu_, sdlWindow_, mode)) {
+        return mode;
+      }
+    }
+
+    return std::nullopt;
+  }
+
+  void Device::applyPresentMode() {
+    const std::optional<SDL_GPUPresentMode> mode = requestedVsync_ ? SDL_GPU_PRESENTMODE_VSYNC : unpacedPresentMode();
+
+    if (!mode.has_value()) {
+      requestedVsync_ = true;
+      return;
+    }
+
+    if (!SDL_SetGPUSwapchainParameters(gpu_, sdlWindow_, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, *mode)) {
+      fail("SDL GPU swapchain parameters");
+    }
+
+    presentMode_ = *mode;
   }
 
   void Device::collectFence() {
