@@ -10,16 +10,16 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 |---|---|
 | sparse storage, relations between entities | a later phase |
 | world streaming (cells loaded around a source) | a later phase |
-| drawing (`render2d`) | 6b |
-| MSVC and macOS | 7 |
+| MSVC | 7c |
 
-- **Collision and separation.** `physics2d` integrates `Body` velocity into `Position` and does nothing else ([physics2d](plugins/physics2d.md)).
-- **The engine does not draw.** On the desktop a game draws with SDL in a `Render` system, from the snapshots its `Extract` systems fill ([Native host](native-host.md)); in the browser a TypeScript system draws on the canvas in `Extract`, because it takes the `World`.
+- **Solid bodies are kinematic.** `physics2d` separates colliders and removes the velocity between them; it has no mass, friction, bounce, rotation or continuous collision ([physics2d](plugins/physics2d.md#limits)).
+- **The engine draws sprites and tile chunks, on `native` only.** [`render2d`](plugins/render2d.md) draws them on the desktop, over Vulkan; anything else the game draws in a `Render` system, from the snapshots its `Extract` systems fill ([Native host](native-host.md)). There is no `render2d` on `web`: a TypeScript system draws on the canvas in `Extract`, because it takes the `World`.
 
 ## Not planned
 
 - Audio, UI and gamepad input: no phase plans them.
 - Networking, a 3D renderer, console SDKs, and an editor beyond the in-game [inspector](plugins/inspector.md): out of scope.
+- macOS: the Docker toolchain has no Apple SDK.
 
 ## Platforms and builds
 
@@ -36,6 +36,7 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 - **One thread.** A web build runs the systems of a phase on one thread: `threadCount` above 1 stops on `OLY_ASSERT`, and `0` means 1.
 - **No pipeline.** `EngineConfig::pipelined` needs threads, so a web build stops on `OLY_ASSERT` when it is on, and the TypeScript client creates its engine sequential: the fixed steps and the render phases of a frame run one after the other ([The pipelined mode](cpp/engine-and-systems.md#the-pipelined-mode)).
 - **No `fetch` source.** A web build has no `FileSource` and the `Engine` provides no `"file"` source, so a load needs an `AssetSource` the game provides and chooses, such as a `MemorySource` ([Sources](cpp/assets.md#sources)).
+- **No host devices.** The web host provides no `HostWindow` and no `GpuDevice`: the frame runs unbracketed, and the TypeScript client draws on the canvas as before ([Host devices](../explanation/architecture/host-devices.md)).
 - **No hot reload.** A web build has no loader threads, and nothing polls the asset source; only `AssetServer::pollNow` compares the stamps ([Hot reload](cpp/assets.md#hot-reload)).
 - **Assets are C++ only.** The C API has no asset call: its reflection reports a handle field (`OLY_FIELD_HANDLE`) and nothing reads or writes it ([Constants](c-api.md#constants)). In TypeScript a handle field is layout only: the load check compares it, and no read or write touches it ([`HandleSpec`](typescript/schema.md#handlespec)).
 - **No inspector.** `inspector` is not built under Emscripten, and `inspector_imgui` needs the native host.

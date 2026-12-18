@@ -28,7 +28,9 @@ namespace enxame {
     bool pipelined = false; // the Engine's EngineConfig::pipelined: the steps run on the simulation thread
     bool renderWorkload = false; // adds the CPU render workload: the sprite snapshot and writeVertices in Render
     bool naiveChunks = false; // S7 reads its chunks with the naive store of its baseline, not the asset server
+    std::string frameReport; // where the window writes its frame times, when not empty
     std::optional<std::string> hashTrace; // where headless writes "<frame> <worldHash>" after every frame, warmup included (S4 refuses it)
+    std::optional<std::string> trace; // where headless writes the profiler's Perfetto trace of the kept frames, after the run (needs timing on)
     std::vector<char*> passThrough; // argv[0] and the arguments Enxame does not know, for runGame
   };
 

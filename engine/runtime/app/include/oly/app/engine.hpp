@@ -21,6 +21,7 @@
 #include "oly/app/detail/simulation_thread.hpp"
 #include "oly/app/detail/snapshot_store.hpp"
 #include "oly/app/event.hpp"
+#include "oly/app/frame_record.hpp"
 #include "oly/app/frame_service.hpp"
 #include "oly/app/handler.hpp"
 #include "oly/app/host_devices.hpp"
@@ -240,7 +241,13 @@ namespace oly::app {
     uint32_t launchedSteps_ = 0;
     uint64_t stepsStartNanoseconds_ = 0; // written by the simulation thread, read after the join
     uint64_t stepsEndNanoseconds_ = 0;
-    FrameTiming frameTiming_{};
+    // One finished and readable for a whole frame, one the frame thread writes, one the simulation thread fills with the pipeline on.
+    std::array<FrameRecord, 3> frameRecords_;
+    FrameRecord emptyFrameRecord_;
+    uint32_t finishedRecord_ = 0;
+    uint32_t writingRecord_ = 1;
+    uint32_t launchedRecord_ = 2;
+    bool recordFinished_ = false;
     // What the accessors return with the pipeline on: the simulation thread writes the live vectors above while a caller reads.
     std::vector<SystemTiming> publishedSystemTimings_;
     std::vector<FlushTiming> publishedFlushTimings_;
@@ -484,6 +491,9 @@ namespace oly::app {
     // which runs once, in the first frame call, before the root machines start. Registration closes on the first
     // frame call: a later addSystem, addPhase, set, phase or constraint is a contract error (OLY_ASSERT), and the schedule is
     // built then (order and conflicts are checked, every parameter is resolved once).
+    bool registrationClosed() const noexcept {
+      return registrationClosed_;
+    }
     template <class P, class Schedule>
     PhaseBuilder addPhase(Schedule) {
       static_assert(std::is_same_v<Schedule, FixedStep> || std::is_same_v<Schedule, Frame> || std::is_same_v<Schedule, Rebuild> || std::is_same_v<Schedule, Extraction>, "addPhase: the schedule is FixedStep, Frame, Rebuild or Extraction");
@@ -674,6 +684,14 @@ namespace oly::app {
     bool timingEnabled() const noexcept {
       return timingEnabled_;
     }
+    bool pipelined() const noexcept {
+      return config_.pipelined;
+    }
+    // The record of the last frame that returned with timing on; empty before it and while timing is off. The reference is to
+    // that frame's record until the next frame returns: a caller does not keep it across frames.
+    const FrameRecord& lastFrameRecord() const noexcept {
+      return recordFinished_ ? frameRecords_[finishedRecord_] : emptyFrameRecord_;
+    }
     // One entry per registered system, in dispatch order (the rebuild, fixed-step and frame phases), each with ran false
     // and 0 ns until its phase runs. Each runPhase overwrites the entries of its phase, so after a frame the fixed-step entries
     // hold the last fixed step and the frame entries the last frame; a frame with no fixed step keeps the last step's.
@@ -689,7 +707,7 @@ namespace oly::app {
     }
     // The bounds of the last frame; zeros while timing is off.
     const FrameTiming& frameTiming() const noexcept {
-      return frameTiming_;
+      return lastFrameRecord().frame();
     }
     // The records of the system's last run, one per thread that took blocks of its parallel queries; empty while timing is off, for
     // a system with no parallel query, and for one that did not run. Same validity as systemTimings.
@@ -703,6 +721,9 @@ namespace oly::app {
     void restartClock();
     void recoverFromInterruptedFrame();
     void runFixedStep();
+    void runFixedSteps(uint32_t count, FrameRecord& record);
+    void recordStep(FrameRecord& record, uint64_t start, uint64_t end);
+    void finishFrameRecord(const FrameTiming& timing);
     void runPhase(uint32_t phase);
     void runRebuild();
     uint32_t planSteps(double nowSeconds);
@@ -732,6 +753,7 @@ namespace oly::app {
     void appendPhaseOutput(uint32_t phase);
     void flushPhase();
     void rebuildTimingSlots();
+    void sizeFrameRecords();
 
     void requireOpenRegistration(const char* operation, std::string_view name) const;
     void claimKey(const char* operation, ScheduleKey key, KeyKind kind);

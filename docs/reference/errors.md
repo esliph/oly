@@ -242,6 +242,12 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 | `add e=<index>:<generation> type=<Type>: parent e=<index>:<generation> is dead`, `add e=<index>:<generation> type=<Type>: an entity cannot be its own parent`, `add e=<index>:<generation> type=<Type>: parent e=<index>:<generation> is a descendant of the entity` | `essentials2d`, `essentials3d` | the same text: the plugin runs in the WASM | a `Parent` that names a dead entity, the entity itself or one of its descendants ([Transforms](../explanation/transforms.md)) | parent to a live entity outside the entity's subtree |
 | `install type=<Type>: the World already had it installed; essentials installs once per World` | `essentials2d`, `essentials3d` | none | `essentials` installed on a `World` that already had it, by this or an earlier `Engine` | create a new `World` for each `Engine` |
 
+#### `render2d`
+
+The device stops with `std::runtime_error`, `<what>: <SDL error>`, where `<what>` names the SDL call that failed (`SDL GPU device`, `SDL GPU claim window`, `SDL GPU swapchain parameters`, `SDL GPU command buffer`, `SDL GPU swapchain texture`, `SDL GPU target`, `SDL GPU submit`). A machine with no Vulkan driver stops at `SDL GPU device`.
+
+An `.atlas` file that does not load fails its asset with one of the messages of [The `.atlas` file](plugins/render2d.md#the-atlas-file).
+
 #### Native host
 
 | Message | Origin | In TypeScript | Cause | Fix |
@@ -249,8 +255,8 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 | `usage: <program> [--frames <n>]` (exit code 64) | `runGame<G>` | none | an unknown argument, or a `--frames` value that is not a whole number above 0 | pass `--frames <n>` with `n` above 0, or no argument |
 | `<title>: <message>` (exit code 1) | `runGame<G>` | none | a `std::exception` left the game's constructor, `onStart` or a frame; `<title>` is the window title | fix what `<message>` names |
 | `<title>: SDL_InitSubSystem(video): <SDL error>`, `<title>: SDL window: <SDL error>` (exit code 1) | `Window` | none | the machine has no display or video driver | run on a desktop session, or set `SDL_VIDEO_DRIVER=dummy` for a headless run |
-| `Surface::addEventFilter called from inside a filter, type=Surface`, `Surface::removeEventFilter id=<id> called from inside a filter, type=Surface` | `Surface` | none | an event filter added or removed from inside a filter | add and remove filters outside the filters |
-| `Surface::removeEventFilter id=<id> is not registered, type=Surface` | `Surface` | none | the id was removed before, or does not come from this `Surface` | remove each filter once |
+| `Window::addEventFilter called from inside a filter, type=Window`, `Window::removeEventFilter id=<id> called from inside a filter, type=Window` | `Window` | none | an event filter added or removed from inside a filter | add and remove filters outside the filters |
+| `Window::removeEventFilter id=<id> is not registered, type=Window` | `Window` | none | the id was removed before, or does not come from this `Window` | remove each filter once |
 
 ## TypeScript
 

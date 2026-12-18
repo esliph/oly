@@ -46,11 +46,11 @@ A block's `BlockContext` offers `BlockCommands` (add, remove and destroy on enti
 
 ## Timing
 
-With `Engine::setTimingEnabled(true)`, each system run records its thread, start, end and block count (`SystemTiming`), and a system with a parallel query records, per thread, the span of the blocks it took and how many (`BlockTiming`, through `Engine::blockTimings`). The records carry start and end times, not only durations, so a timeline can be drawn from them.
+With `Engine::setTimingEnabled(true)`, each system run records its thread, start, end and block count (`SystemTiming`), and a system with a parallel query records, per thread, the span of the blocks it took and how many (`BlockTiming`, through `Engine::blockTimings`). The records carry start and end times, not only durations, so a timeline can be drawn from them. The [profiler plugin](../../reference/plugins/profiler.md) keeps the last frames of these records and writes them as a Perfetto trace.
 
 ## Checks
 
-- `./spur tsan-test` builds the `debug-tsan` preset (ThreadSanitizer, `OLY_SANITIZE_THREAD`) and runs the `core`, `ecs` and `app` suites under it, including the pool and the parallel query suites ([Build, tests and tools](build-and-tests.md#presets)).
+- `./spur tsan-test` builds the `debug-tsan` preset (ThreadSanitizer, `OLY_SANITIZE_THREAD`) and runs the `core`, `ecs`, `app` and `assets` suites under it, including the pool and the parallel query suites ([Build, tests and tools](build-and-tests.md#presets)).
 - `app.parallel_schedule` and `app.parallel_query` check, among other cases, that entity ids, the order of commands and events, and the outputs of blocks are the same on any thread count.
 
 ## What is not built

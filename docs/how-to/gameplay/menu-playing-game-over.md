@@ -47,7 +47,7 @@ OLY_STATE_HOOK(startRound) {
 A render system in `desktop/main.cpp`, next to the template's `draw`, picks the text by state:
 
 ```cpp
-void drawStateText(oly::app::Res<const Renderer> target, const oly::app::StepInfo& step) {
+void drawStateText(oly::app::FrameRes<oly::sdl_renderer::Device> device, const oly::app::StepInfo& step) {
   const oly::app::State state = step.state(game::flow);
   const char* text = nullptr;
 
@@ -61,8 +61,8 @@ void drawStateText(oly::app::Res<const Renderer> target, const oly::app::StepInf
     return;
   }
 
-  SDL_SetRenderDrawColor(target->renderer, 255, 255, 255, 255);
-  SDL_RenderDebugText(target->renderer, 8.0f, 8.0f, text);
+  SDL_SetRenderDrawColor(device->renderer(), 255, 255, 255, 255);
+  SDL_RenderDebugText(device->renderer(), 8.0f, 8.0f, text);
 }
 ```
 

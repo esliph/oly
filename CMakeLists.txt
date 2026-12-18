@@ -132,4 +132,8 @@ if(PROJECT_IS_TOP_LEVEL)
         COMMAND ${Python3_EXECUTABLE} -I ${PROJECT_SOURCE_DIR}/tools/test_check_readme_example.py)
     endif()
   endif()
+
+  if(OLY_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)
+    add_test(NAME oly.spurfile COMMAND sh ${PROJECT_SOURCE_DIR}/tools/test_spurfile.sh)
+  endif()
 endif()

@@ -25,7 +25,7 @@ if(enxameEnvironment STREQUAL "web")
     SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/enxame.oly
     SOURCES ${simulationSources}
     DEPENDS ecs assets app input capi
-    PLUGINS physics2d camera2d waves railgun)
+    PLUGINS physics2d camera2d waves railgun profiler)
   target_include_directories(enxame_s5 PRIVATE native native/workloads)
   target_compile_definitions(enxame_s5 PRIVATE ENXAME_HAS_ASSET_LOADERS=0)
   target_link_libraries(enxame_s5 PRIVATE enxame_core)
@@ -53,7 +53,7 @@ else()
     SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/enxame.oly
     SOURCES ${gameSources}
     DEPENDS ecs assets app input native_host
-    PLUGINS physics2d camera2d waves railgun inspector_imgui)
+    PLUGINS physics2d camera2d waves railgun render2d profiler inspector_imgui)
   target_include_directories(enxame PRIVATE native native/workloads desktop)
   target_link_libraries(enxame PRIVATE enxame_core)
   target_compile_definitions(enxame PRIVATE ENXAME_HAS_ASSET_LOADERS=1)
@@ -73,7 +73,7 @@ else()
   # libraries, and build after it.
   get_target_property(enxameIncludeDirectories enxame INCLUDE_DIRECTORIES)
   get_target_property(enxameLibraries enxame LINK_LIBRARIES)
-  add_executable(enxame_unit tests/unit.cpp native/assets.cpp native/asset_writer.cpp native/streaming.cpp native/draw_snapshot.cpp)
+  add_executable(enxame_unit tests/unit.cpp native/assets.cpp native/asset_writer.cpp native/streaming.cpp native/draw_snapshot.cpp desktop/frame_samples.cpp desktop/terrain_chunks.cpp desktop/window_sprites.cpp)
   target_include_directories(enxame_unit PRIVATE ${enxameIncludeDirectories})
   target_link_libraries(enxame_unit PRIVATE ${enxameLibraries})
   target_compile_definitions(enxame_unit PRIVATE ENXAME_HAS_ASSET_LOADERS=1)
@@ -88,8 +88,12 @@ else()
 
   add_test(NAME enxame.railgun COMMAND enxame_railgun)
 
-  add_test(NAME enxame.headless COMMAND enxame --frames 120)
-  set_tests_properties(enxame.headless PROPERTIES ENVIRONMENT SDL_VIDEO_DRIVER=dummy)
+  # The window draws on render2d's device, and Vulkan does not run under Wine. Leak detection is off for the reason given in
+  # render2d's tests.
+  if(NOT CMAKE_CROSSCOMPILING)
+    add_test(NAME enxame.headless COMMAND enxame --frames 120)
+    set_tests_properties(enxame.headless PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;ASAN_OPTIONS=detect_leaks=0")
+  endif()
 
   # enxame_expect_exit(<name> <exit code> <stderr text> <arguments...>)
   # The argument @OUT@ becomes a per-test file path that must not exist after the run.
@@ -116,6 +120,7 @@ else()
   enxame_expect_exit(save_needs_save_at 64 "--save needs --save-at" --headless --scenario S1 --size 1000 --save a.bin --commit test --out @OUT@)
   enxame_expect_exit(restore_with_save_at 64 "--restore and --save-at exclude each other" --headless --scenario S1 --size 1000 --restore a.bin --save-at 5 --commit test --out @OUT@)
   enxame_expect_exit(restore_missing_file 1 "cannot read" --headless --scenario S1 --size 1000 --restore missing/save.bin --commit test --out @OUT@)
+  enxame_expect_exit(frame_report_needs_window 64 "--frame-report is for the window" --headless --scenario S1 --size 1000 --frame-report a.json --commit test --out @OUT@)
   enxame_expect_exit(size_not_frozen_s7 64 "is not one of S7's" --headless --scenario S7 --size 1 --commit test --out @OUT@)
   enxame_expect_exit(unwritable_out 1 "cannot write" --headless --scenario S1 --size 1000 --steps 3 --commit test --out missing/folder/x.json)
   enxame_expect_exit(zero_steps 64 "--steps must be at least 1" --headless --scenario S1 --size 1000 --steps 0 --commit test --out @OUT@)
@@ -126,6 +131,18 @@ else()
   enxame_expect_exit(unwritable_trace 1 "cannot write missing/folder/trace.txt" --headless --scenario S1 --size 1000 --steps 3 --commit test --out @OUT@ --hash-trace missing/folder/trace.txt)
   enxame_expect_exit(full_disk_trace 1 "cannot write /dev/full" --headless --scenario S1 --size 1000 --steps 3 --commit test --out /dev/null --hash-trace /dev/full)
   enxame_expect_exit(hash_trace_refused_for_s4 64 "--hash-trace is not supported for S4" --headless --scenario S4 --size 1000 --commit test --out @OUT@ --hash-trace s4_trace.txt)
+  enxame_expect_exit(trace_needs_a_file 64 "--trace needs a file" --headless --scenario S1 --size 1000 --commit test --out @OUT@ --trace)
+  enxame_expect_exit(trace_needs_timing 64 "--trace needs timing on" --headless --scenario S1 --size 1000 --timing off --commit test --out @OUT@ --trace t.json)
+  enxame_expect_exit(trace_needs_headless 64 "--trace is for --headless" --scenario S1 --size 1000 --trace t.json)
+  enxame_expect_exit(trace_refused_for_s4 64 "--trace is not supported for S4" --headless --scenario S4 --size 1000 --commit test --out @OUT@ --trace s4_profile.json)
+  enxame_expect_exit(unwritable_profile_trace 1 "cannot write missing/folder/trace.json" --headless --scenario S1 --size 1000 --steps 3 --commit test --out @OUT@ --trace missing/folder/trace.json)
+
+  # The trace goes to <file>.tmp first, and that name is a link to /dev/full: the write fails, and neither the trace nor the temporary file may stay.
+  set(fullDiskTrace ${CMAKE_CURRENT_BINARY_DIR}/usage_trace_full_disk.json)
+  add_test(NAME enxame.usage.trace_full_disk
+    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S1;--size;1000;--steps;3;--commit;test;--out;/dev/null;--trace;${fullDiskTrace}"
+            -DEXIT_CODE=1 "-DTEXT=cannot write ${fullDiskTrace}" -DOUT=${fullDiskTrace} -DFULL_DISK_AT=${fullDiskTrace}.tmp
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/expect_exit.cmake)
 
   # enxame_check_run(<name> <scenario> <timing on|off> <arguments...>)
   function(enxame_check_run name scenario timing)
@@ -197,6 +214,13 @@ else()
   enxame_check_hash(S5_pipelined_threads8 S5 ${enxameS5Hash} --headless --scenario S5 --size 2000 --steps 10000 --threads 8 --pipelined --commit test)
   enxame_check_hash(S1_pipelined S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 1 --render-workload --pipelined --commit test)
   enxame_check_hash(S1_pipelined_threads8 S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 8 --render-workload --pipelined --commit test)
+  # The profiler only reads the records of the engine: the hash with a trace is the hash without it.
+  enxame_check_hash(S1_traced S1 0xa32813f53bc7a507 --headless --scenario S1 --size 1000 --steps 120 --threads 8 --pipelined --trace ${CMAKE_CURRENT_BINARY_DIR}/hash_S1_traced.trace.json --commit test)
+
+  add_test(NAME enxame.trace.S1
+    COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S1;--size;1000;--steps;5;--threads;8;--pipelined;--commit;test;--out;${CMAKE_CURRENT_BINARY_DIR}/trace_S1.json;--trace;${CMAKE_CURRENT_BINARY_DIR}/trace_S1.trace.json"
+            -DOUT=${CMAKE_CURRENT_BINARY_DIR}/trace_S1.json -DTRACE=${CMAKE_CURRENT_BINARY_DIR}/trace_S1.trace.json
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_trace.cmake)
 
   # enxame_check_waves(<name> <arguments...>): the waves of S8 at the size and steps below are those the phase 2 code recorded.
   function(enxame_check_waves name)

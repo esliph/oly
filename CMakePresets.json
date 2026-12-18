@@ -8,10 +8,18 @@
       "cacheVariables": { "CMAKE_CXX_STANDARD": "23", "OLY_WERROR": "ON" }
     },
     {
-      "name": "debug-asan", "inherits": "base",
+      "name": "debug-asan", "inherits": "base", "generator": "Ninja",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug", "OLY_SANITIZE": "ON",
         "OLY_BUILD_TESTS": "ON", "OLY_BUILD_BENCH": "OFF"
+      }
+    },
+    {
+      "name": "dev", "inherits": "base", "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug", "OLY_SANITIZE": "OFF",
+        "OLY_BUILD_TESTS": "ON", "OLY_BUILD_BENCH": "OFF",
+        "CMAKE_EXE_LINKER_FLAGS": "-fuse-ld=lld"
       }
     },
     {
@@ -144,6 +152,7 @@
   ],
   "buildPresets": [
     { "name": "debug-asan", "configurePreset": "debug-asan" },
+    { "name": "dev", "configurePreset": "dev" },
     { "name": "debug-tsan", "configurePreset": "debug-tsan" },
     { "name": "release", "configurePreset": "release" },
     { "name": "relwithdebinfo", "configurePreset": "relwithdebinfo" },
@@ -166,6 +175,7 @@
   ],
   "testPresets": [
     { "name": "debug-asan", "configurePreset": "debug-asan", "output": { "outputOnFailure": true } },
+    { "name": "dev", "configurePreset": "dev", "output": { "outputOnFailure": true } },
     { "name": "debug-tsan", "configurePreset": "debug-tsan", "output": { "outputOnFailure": true } },
     { "name": "release", "configurePreset": "release", "output": { "outputOnFailure": true } },
     { "name": "native-clang", "configurePreset": "native-clang", "output": { "outputOnFailure": true } },

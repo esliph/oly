@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -180,6 +181,14 @@ namespace {
   void idleSystemC() {}
 
   void idleSystemD() {}
+
+  void sleepOneMillisecond() {
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+
+  void sleepTwentyMilliseconds() {
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  }
 
   void idleHandler(HandlerContext&) {}
 
@@ -500,4 +509,104 @@ TEST_CASE("the timings read between frames are the steps the previous frame laun
   }
 
   CHECK(ran);
+}
+
+TEST_CASE("a pipelined frame records the steps it joined") {
+  for (const uint32_t threadCount : {1u, 4u}) {
+    CAPTURE(threadCount);
+    oly::ecs::World world;
+    EngineConfig config;
+    config.pipelined = true;
+    config.threadCount = threadCount;
+    Engine engine(world, config);
+    engine.addSystem<&idleSystemA>(Update{}, "idleA");
+    engine.addSystem<&idleSystemB>(Update{}, "idleB");
+    engine.setTimingEnabled(true);
+    engine.frame(0.0);
+    engine.frame(3.0 / 60);
+
+    engine.frame(3.0 / 60);
+
+    const oly::app::FrameRecord& record = engine.lastFrameRecord();
+    REQUIRE(record.steps().size() == 3);
+    CHECK(record.frame().steps == 3);
+
+    for (uint32_t step = 0; step < 3; ++step) {
+      for (const oly::app::SystemTiming& timing : record.stepSystems(step)) {
+        CHECK(timing.ran);
+        CHECK(timing.thread < threadCount);
+      }
+    }
+  }
+}
+
+TEST_CASE("steps launched with the timing off are not counted when it turns on") {
+  oly::ecs::World world;
+  EngineConfig config;
+  config.pipelined = true;
+  Engine engine(world, config);
+  engine.addSystem<&idleSystemA>(Update{}, "idle");
+  engine.frame(0.0);
+  engine.frame(3.0 / 60);
+  engine.setTimingEnabled(true);
+
+  engine.frame(3.0 / 60);
+
+  CHECK(engine.lastFrameRecord().steps().size() == 0);
+  CHECK(engine.frameTiming().steps == 0);
+  CHECK(engine.frameTiming().stepsStartNanoseconds == 0);
+  CHECK(engine.frameTiming().stepsEndNanoseconds == 0);
+}
+
+TEST_CASE("no step is recorded twice or lost") {
+  for (const uint32_t threadCount : {1u, 4u}) {
+    CAPTURE(threadCount);
+    oly::ecs::World world;
+    EngineConfig config;
+    config.pipelined = true;
+    config.threadCount = threadCount;
+    Engine engine(world, config);
+    engine.addSystem<&idleSystemA>(Update{}, "idle");
+    engine.setTimingEnabled(true);
+    const double deltas[] = {1.5 / 60, 0.004, 1.0 / 30 + 0.003, 0.0, 0.06};
+    double now = 0.0;
+    size_t recorded = 0;
+
+    for (int frameIndex = 0; frameIndex < 30; ++frameIndex) {
+      now += deltas[frameIndex % 5];
+      engine.frame(now);
+      recorded += engine.lastFrameRecord().steps().size();
+    }
+
+    engine.waitForSimulation();
+    engine.frame(now);
+    recorded += engine.lastFrameRecord().steps().size();
+
+    const auto ran = static_cast<size_t>(std::lround(engine.time() / engine.fixedDeltaTime()));
+    CHECK(ran > 0);
+    CHECK(recorded == ran);
+  }
+}
+
+TEST_CASE("the steps run beside the previous frame's render") {
+  for (const uint32_t threadCount : {1u, 4u}) {
+    CAPTURE(threadCount);
+    oly::ecs::World world;
+    EngineConfig config;
+    config.pipelined = true;
+    config.threadCount = threadCount;
+    Engine engine(world, config);
+    engine.addSystem<&sleepOneMillisecond>(Update{}, "step");
+    engine.addSystem<&sleepTwentyMilliseconds>(Render{}, "draw");
+    engine.setTimingEnabled(true);
+    engine.frame(0.0);
+    engine.frame(1.0 / 60);
+    const uint64_t previousRenderEnd = engine.lastFrameRecord().frame().renderEndNanoseconds;
+
+    engine.frame(1.0 / 60);
+
+    const oly::app::FrameRecord& record = engine.lastFrameRecord();
+    REQUIRE(record.steps().size() == 1);
+    CHECK(record.steps()[0].startNanoseconds < previousRenderEnd);
+  }
 }

@@ -1,80 +1,16 @@
 #include "assets.hpp"
 
-#include <SDL3/SDL_error.h>
-#include <SDL3/SDL_iostream.h>
-#include <SDL3/SDL_surface.h>
-
 #include <charconv>
 #include <cstddef>
-#include <cstring>
-#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 
+#include "oly/render2d/atlas.hpp"
 #include "s7_streaming.hpp"
 
 namespace enxame {
   namespace {
-    struct SurfaceDestroyer {
-      void operator()(SDL_Surface* surface) const {
-        SDL_DestroySurface(surface);
-      }
-    };
-
-    using Surface = std::unique_ptr<SDL_Surface, SurfaceDestroyer>;
-
-    bool failWithSdlError(oly::assets::LoadContext& context, const char* operation) {
-      context.fail(std::string(operation) + ": " + SDL_GetError());
-
-      return false;
-    }
-
-    bool decodePixels(oly::assets::LoadContext& context, std::span<const std::byte> bitmap, game::Atlas& atlas) {
-      const Surface loaded(SDL_LoadBMP_IO(SDL_IOFromConstMem(bitmap.data(), bitmap.size()), true));
-
-      if (!loaded) {
-        return failWithSdlError(context, "the atlas bitmap does not load");
-      }
-
-      const Surface converted(SDL_ConvertSurface(loaded.get(), SDL_PIXELFORMAT_RGBA32));
-
-      if (!converted) {
-        return failWithSdlError(context, "the atlas bitmap does not convert to RGBA8");
-      }
-
-      const size_t rowBytes = static_cast<size_t>(converted->w) * 4;
-      atlas.width = static_cast<uint32_t>(converted->w);
-      atlas.height = static_cast<uint32_t>(converted->h);
-      atlas.pixels.resize(rowBytes * atlas.height);
-
-      for (uint32_t row = 0; row < atlas.height; ++row) {
-        std::memcpy(atlas.pixels.data() + row * rowBytes, static_cast<const uint8_t*>(converted->pixels) + static_cast<size_t>(row) * converted->pitch, rowBytes);
-      }
-
-      return true;
-    }
-
-    bool loadAtlas(oly::assets::LoadContext& context, game::Atlas& atlas) {
-      std::vector<std::byte> bytes;
-
-      if (!context.readAll(bytes)) {
-        return false;
-      }
-
-      std::optional<AtlasData> data = decodeAtlas(bytes);
-
-      if (!data) {
-        context.fail("the atlas is truncated or malformed");
-
-        return false;
-      }
-
-      atlas.sprites = std::move(data->sprites);
-
-      return decodePixels(context, data->bitmap, atlas);
-    }
-
     bool loadTileset(oly::assets::LoadContext& context, game::Tileset& tileset) {
       std::vector<std::byte> bytes;
 
@@ -91,7 +27,7 @@ namespace enxame {
       }
 
       tileset.sprites = std::move(data->spriteOfTerrain);
-      context.dependOn<game::Atlas>(data->atlasPath);
+      context.dependOn<oly::render2d::Atlas>(data->atlasPath);
 
       return true;
     }
@@ -152,7 +88,6 @@ namespace enxame {
   }
 
   void registerAssetLoaders(oly::assets::AssetServer& server) {
-    server.registerLoader<game::Atlas>(".atlas", &loadAtlas);
     server.registerLoader<game::Tileset>(".tileset", &loadTileset);
     server.registerLoader<game::Chunk>(".region", &loadChunk);
   }

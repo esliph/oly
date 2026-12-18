@@ -41,7 +41,7 @@ On the desktop, the engine, the plugins and the game's C++ compile into one exec
 
 ## Why the engine does not draw
 
-Oly has no renderer, audio or collision today. The engine gives a window (native) or a canvas (web) and an ordered place to draw: a game draws in a system of the `Render` phase, which runs once per frame after the fixed steps. The native host clears the renderer before the frame and presents it after.
+Oly has no renderer, audio or collision today. The engine gives a window (native) or a canvas (web) and an ordered place to draw: a game draws in a system of the `Render` phase, which runs once per frame after the fixed steps. `Engine::frame` brackets the frame phases with the chosen `GpuDevice`: it clears before them and presents after them. The native host opens only the window; a plugin, `sdl_renderer`, provides the device ([Host devices](architecture/host-devices.md)).
 
 Drawing in a system instead of a separate draw hook means drawing follows the engine's rules like any other system: it can be restricted to states, it does not run while the game is hidden, and its order against other frame systems comes from constraints. A plugin can add its own frame phase after `Render`, which is how the desktop inspector draws its panel over the game.
 

@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "../src/frontend.hpp"
@@ -28,8 +29,10 @@
 #include "oly/inspector/plugin.hpp"
 #include "oly/inspector_imgui/plugin.hpp"
 #include "oly/native_host/run.hpp"
-#include "oly/native_host/surface.hpp"
 #include "oly/native_host/window.hpp"
+#include "oly/profiler/plugin.hpp"
+#include "oly/render2d/plugin.hpp"
+#include "target_capture.hpp"
 
 using oly::app::Engine;
 using oly::core::DescriptorKind;
@@ -39,8 +42,8 @@ using oly::core::NoStableId;
 using oly::core::stableIdOf;
 using oly::input::ButtonAction;
 using oly::input::MouseButton;
+using oly::native_host::installWindow;
 using oly::native_host::run;
-using oly::native_host::Surface;
 using oly::native_host::Window;
 
 namespace tests {
@@ -101,6 +104,8 @@ namespace {
   constexpr int LogicalSize = 400;
   constexpr float InsidePanelX = 300.0f;
   constexpr float InsidePanelY = 20.0f;
+  constexpr float InsideProfilerX = 500.0f;
+  constexpr float InsideProfilerY = 60.0f;
   constexpr float BesidePanelX = 550.0f;
   constexpr float BesidePanelY = 350.0f;
   // Two pixels right of the 420-pixel panel: ImGui grabs its resize border there.
@@ -139,37 +144,6 @@ namespace {
     return true;
   }
 
-  struct Pixels {
-    SDL_Color insidePanel{};
-    SDL_Color belowPanel{};
-  };
-
-  struct CapturePhase {};
-
-  void readPixels(oly::app::FrameRes<const Surface> surface, oly::app::FrameRes<Pixels> pixels) {
-    SDL_Renderer* renderer = surface->renderer();
-    int width = 0;
-    int height = 0;
-    SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;
-    SDL_GetRenderLogicalPresentation(renderer, &width, &height, &mode);
-    SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
-
-    const auto read = [renderer](int x, int y) {
-      const SDL_Rect area{x, y, 1, 1};
-      SDL_Surface* image = SDL_RenderReadPixels(renderer, &area);
-      SDL_Color color{};
-      REQUIRE(image != nullptr);
-      SDL_ReadSurfacePixel(image, 0, 0, &color.r, &color.g, &color.b, &color.a);
-      SDL_DestroySurface(image);
-
-      return color;
-    };
-
-    pixels->insidePanel = read(20, 20);
-    pixels->belowPanel = read(20, 350);
-    SDL_SetRenderLogicalPresentation(renderer, width, height, mode);
-  }
-
   // The text the panel drew in the last frame, read through ImGui's log, which also draws the items a scroll hides.
   struct PanelText {
     std::string lastFrame;
@@ -188,6 +162,10 @@ namespace {
     return ImGui::FindWindowByName("Inspector")->ID;
   }
 
+  ImGuiID profilerWindowId() {
+    return ImGui::FindWindowByName("Profiler")->ID;
+  }
+
   ImGuiID scopedId(ImGuiID scope, const std::string& label) {
     return ImGui::GetIDWithSeed(label.c_str(), nullptr, scope);
   }
@@ -203,32 +181,37 @@ namespace {
   }
 
   struct Session {
-    Window window{{"overlay", WindowWidth, WindowHeight}};
     oly::ecs::World world;
     std::optional<Engine> holder;
     ButtonAction fire;
+    PanelText* pendingText = nullptr;
 
     Session() {
-      SDL_SetRenderLogicalPresentation(window.renderer(), LogicalSize, LogicalSize, SDL_LOGICAL_PRESENTATION_LETTERBOX);
       startEngine();
       fire = engine().actions().declareButton("fire");
       engine().actions().bind(fire, MouseButton::Left);
       engine().installPlugin<oly::inspector::Plugin>();
+      engine().installPlugin<oly::profiler::Plugin>();
       engine().installPlugin<oly::inspector_imgui::Plugin>();
     }
 
-    // The Surface belongs to its Engine, as runGame makes it.
+    oly::profiler::Plugin& profiler() {
+      return engine().plugin<oly::profiler::Plugin>();
+    }
+
+    // The Window belongs to its Engine, as runGame makes it.
     void startEngine() {
       holder.emplace(world);
-      holder->insertFrameResource(Surface(window.window(), window.renderer()));
+      installWindow(*holder, Window({"overlay", WindowWidth, WindowHeight})).setLogicalSize({LogicalSize, LogicalSize});
+      holder->installPlugin<oly::render2d::Plugin>();
     }
 
     Engine& engine() {
       return *holder;
     }
 
-    Surface& surface() {
-      return engine().frameResource<Surface>();
+    Window& window() {
+      return engine().frameResource<Window>();
     }
 
     SDL_Event mouseEvent(SDL_EventType type, float x, float y) {
@@ -236,11 +219,11 @@ namespace {
       event.type = type;
 
       if (type == SDL_EVENT_MOUSE_MOTION) {
-        event.motion.windowID = SDL_GetWindowID(window.window());
+        event.motion.windowID = SDL_GetWindowID(window().window());
         event.motion.x = x;
         event.motion.y = y;
       } else {
-        event.button.windowID = SDL_GetWindowID(window.window());
+        event.button.windowID = SDL_GetWindowID(window().window());
         event.button.button = SDL_BUTTON_LEFT;
         event.button.down = type == SDL_EVENT_MOUSE_BUTTON_DOWN;
         event.button.x = x;
@@ -253,7 +236,7 @@ namespace {
     SDL_Event keyEvent(SDL_EventType type, SDL_Keycode key, SDL_Scancode scancode) {
       SDL_Event event{};
       event.type = type;
-      event.key.windowID = SDL_GetWindowID(window.window());
+      event.key.windowID = SDL_GetWindowID(window().window());
       event.key.key = key;
       event.key.scancode = scancode;
       event.key.down = type == SDL_EVENT_KEY_DOWN;
@@ -264,7 +247,7 @@ namespace {
     SDL_Event windowEvent(SDL_EventType type) {
       SDL_Event event{};
       event.type = type;
-      event.window.windowID = SDL_GetWindowID(window.window());
+      event.window.windowID = SDL_GetWindowID(window().window());
 
       return event;
     }
@@ -272,18 +255,23 @@ namespace {
     void type(const char* text) {
       SDL_Event event{};
       event.type = SDL_EVENT_TEXT_INPUT;
-      event.text.windowID = SDL_GetWindowID(window.window());
+      event.text.windowID = SDL_GetWindowID(window().window());
       event.text.text = text;
-      surface().offer(event);
+      window().offer(event);
     }
 
     void pressEnter() {
-      surface().offer(keyEvent(SDL_EVENT_KEY_DOWN, SDLK_RETURN, SDL_SCANCODE_RETURN));
+      window().offer(keyEvent(SDL_EVENT_KEY_DOWN, SDLK_RETURN, SDL_SCANCODE_RETURN));
       frames(1);
-      surface().offer(keyEvent(SDL_EVENT_KEY_UP, SDLK_RETURN, SDL_SCANCODE_RETURN));
+      window().offer(keyEvent(SDL_EVENT_KEY_UP, SDLK_RETURN, SDL_SCANCODE_RETURN));
     }
 
+    // The panel builds on the first frame, so its context exists only after that frame: the hooks go in then.
     void recordText(PanelText& text) {
+      pendingText = &text;
+    }
+
+    void hookText(PanelText& text) {
       ImGuiContextHook start;
       start.Type = ImGuiContextHookType_NewFramePost;
       start.Callback = &startPanelLog;
@@ -311,7 +299,13 @@ namespace {
     }
 
     void frames(uint64_t count) {
-      run(engine(), window, {.maxFrames = count});
+      if (pendingText != nullptr && count > 0) {
+        run(engine(), window(), {.maxFrames = 1});
+        hookText(*std::exchange(pendingText, nullptr));
+        --count;
+      }
+
+      run(engine(), window(), {.maxFrames = count});
     }
 
     bool held() {
@@ -357,30 +351,12 @@ TEST_CASE("a press outside released over the panel leaves nothing held") {
 
 TEST_CASE("the panel draws in window pixels") {
   Session session;
-  Pixels& pixels = session.engine().insertFrameResource(Pixels{});
-  session.engine().addPhase<CapturePhase>(oly::app::Frame{}).after<oly::inspector_imgui::Overlay>();
-  session.engine().addSystem<&readPixels>(CapturePhase{}, "readPixels");
+  render2d_testing::addTargetCapture<oly::inspector_imgui::Overlay>(session.engine());
 
   session.frames(3);
 
-  CHECK((pixels.insidePanel.r != 0 || pixels.insidePanel.g != 0 || pixels.insidePanel.b != 0));
-  CHECK(pixels.belowPanel.r == 0);
-  CHECK(pixels.belowPanel.g == 0);
-  CHECK(pixels.belowPanel.b == 0);
-}
-
-TEST_CASE("the game's logical presentation survives the overlay") {
-  Session session;
-
-  session.frames(3);
-
-  int width = 0;
-  int height = 0;
-  SDL_RendererLogicalPresentation mode = SDL_LOGICAL_PRESENTATION_DISABLED;
-  REQUIRE(SDL_GetRenderLogicalPresentation(session.window.renderer(), &width, &height, &mode));
-  CHECK(width == LogicalSize);
-  CHECK(height == LogicalSize);
-  CHECK(mode == SDL_LOGICAL_PRESENTATION_LETTERBOX);
+  CHECK(render2d_testing::capturedPixel(session.engine(), 20, 20) != render2d_testing::Rgba{0, 0, 0, 255});
+  CHECK(render2d_testing::capturedPixel(session.engine(), 20, 350) == render2d_testing::Rgba{0, 0, 0, 255});
 }
 
 TEST_CASE("no imgui.ini is written") {
@@ -393,11 +369,12 @@ TEST_CASE("no imgui.ini is written") {
   CHECK_FALSE(std::filesystem::exists("imgui.ini"));
 }
 
-TEST_CASE("without a Surface the plugin registers nothing") {
+TEST_CASE("without a Window the plugin registers nothing") {
   oly::ecs::World world;
   Engine engine{world};
 
   engine.installPlugin<oly::inspector::Plugin>();
+  engine.installPlugin<oly::profiler::Plugin>();
   engine.installPlugin<oly::inspector_imgui::Plugin>();
   engine.setTimingEnabled(true);
   engine.frame(0.0);
@@ -411,9 +388,10 @@ TEST_CASE("without a Surface the plugin registers nothing") {
 
   CHECK_FALSE(drawn);
   CHECK(engine.tryFrameResource<oly::inspector_imgui::detail::FrontendHandle>() == nullptr);
+  CHECK_FALSE(engine.plugin<oly::profiler::Plugin>().started());
 }
 
-TEST_CASE("destroying the Engine takes the filter down with its Surface") {
+TEST_CASE("destroying the Engine takes the filter down with its Window") {
   Session session;
   session.frames(3);
 
@@ -428,11 +406,12 @@ TEST_CASE("a second Engine on the same World draws the panel and takes its click
 
   session.startEngine();
   session.engine().installPlugin<oly::inspector::Plugin>();
+  session.engine().installPlugin<oly::profiler::Plugin>();
   session.engine().installPlugin<oly::inspector_imgui::Plugin>();
   session.frames(3);
 
   SDL_Event event = session.mouseEvent(SDL_EVENT_MOUSE_MOTION, InsidePanelX, InsidePanelY);
-  CHECK(session.surface().offer(event));
+  CHECK(session.window().offer(event));
 }
 
 TEST_CASE("the panel leaves the SDL mouse hints and the cursor as the game set them") {
@@ -462,11 +441,11 @@ TEST_CASE("a resource with a field of every type is drawn without a write") {
 TEST_CASE("losing the focus during a press on the panel lets the next motion reach the game") {
   Session session;
   session.frames(3);
-  REQUIRE(session.surface().offer(session.mouseEvent(SDL_EVENT_MOUSE_BUTTON_DOWN, InsidePanelX, InsidePanelY)));
+  REQUIRE(session.window().offer(session.mouseEvent(SDL_EVENT_MOUSE_BUTTON_DOWN, InsidePanelX, InsidePanelY)));
 
-  session.surface().offer(session.windowEvent(SDL_EVENT_WINDOW_FOCUS_LOST));
+  session.window().offer(session.windowEvent(SDL_EVENT_WINDOW_FOCUS_LOST));
 
-  CHECK_FALSE(session.surface().offer(session.mouseEvent(SDL_EVENT_MOUSE_MOTION, BesidePanelX, BesidePanelY)));
+  CHECK_FALSE(session.window().offer(session.mouseEvent(SDL_EVENT_MOUSE_MOTION, BesidePanelX, BesidePanelY)));
 }
 
 TEST_CASE("a press on the resize border just outside the panel does not reach the action map") {
@@ -569,12 +548,12 @@ TEST_CASE("a key press reaches the game unless a field of the panel has the keyb
   Session session;
   session.frames(3);
   const SDL_Event press = session.keyEvent(SDL_EVENT_KEY_DOWN, SDLK_W, SDL_SCANCODE_W);
-  const bool takenWithoutField = session.surface().offer(press);
-  session.surface().offer(session.keyEvent(SDL_EVENT_KEY_UP, SDLK_W, SDL_SCANCODE_W));
+  const bool takenWithoutField = session.window().offer(press);
+  session.window().offer(session.keyEvent(SDL_EVENT_KEY_UP, SDLK_W, SDL_SCANCODE_W));
   activate(scopedId(panelWindowId(), "entity"));
   session.frames(2);
 
-  const bool takenByField = session.surface().offer(press);
+  const bool takenByField = session.window().offer(press);
 
   CHECK_FALSE(takenWithoutField);
   CHECK(takenByField);
@@ -618,4 +597,77 @@ TEST_CASE("a handle field is drawn as its path and state, with no input widget")
   CHECK(text.lastFrame.find("image: a.txt (Loaded)") != std::string::npos);
   CHECK(ImGui::GetActiveID() != imageField);
   CHECK(shelf.image == image);
+}
+
+TEST_CASE("with a Window the profiler records and the Profiler window is drawn") {
+  Session session;
+
+  session.frames(5);
+
+  CHECK(session.profiler().started());
+  CHECK(session.profiler().frameCount() > 0);
+  CHECK(ImGui::FindWindowByName("Profiler") != nullptr);
+}
+
+TEST_CASE("a game that starts the profiler after the plugins keeps its frames") {
+  Session session;
+  session.profiler().start({.frames = 7});
+
+  session.frames(20);
+
+  CHECK(session.profiler().frameCount() == 7);
+}
+
+TEST_CASE("a game that started the profiler before the overlay keeps its frames") {
+  oly::ecs::World world;
+  Engine engine{world};
+  installWindow(engine, Window({"overlay", WindowWidth, WindowHeight})).setLogicalSize({LogicalSize, LogicalSize});
+  engine.installPlugin<oly::render2d::Plugin>();
+  engine.installPlugin<oly::inspector::Plugin>();
+  engine.installPlugin<oly::profiler::Plugin>().start({.frames = 7});
+  engine.installPlugin<oly::inspector_imgui::Plugin>();
+
+  run(engine, engine.frameResource<Window>(), {.maxFrames = 20});
+
+  CHECK(engine.plugin<oly::profiler::Plugin>().frameCount() == 7);
+}
+
+TEST_CASE("the Freeze button freezes the profiler and the Resume button resumes it") {
+  Session session;
+  session.frames(5);
+
+  activate(scopedId(profilerWindowId(), "###freeze"));
+  session.frames(2);
+  const bool frozen = session.profiler().frozen();
+  activate(scopedId(profilerWindowId(), "###freeze"));
+  session.frames(2);
+
+  CHECK(frozen);
+  CHECK_FALSE(session.profiler().frozen());
+}
+
+TEST_CASE("a click on the Profiler window does not reach the action map") {
+  Session session;
+  session.frames(3);
+
+  session.click(InsideProfilerX, InsideProfilerY);
+  session.frames(2);
+
+  CHECK_FALSE(session.held());
+}
+
+TEST_CASE("Write trace writes a file next to the executable") {
+  Session session;
+  session.frames(5);
+  session.profiler().setFrozen(true);
+  session.frames(2);
+  const oly::profiler::Plugin& profiler = session.profiler();
+  const std::filesystem::path file = std::filesystem::path(SDL_GetBasePath()) / ("trace-" + std::to_string(profiler.frame(profiler.frameCount() - 1).number) + ".json");
+  std::filesystem::remove(file);
+
+  activate(scopedId(profilerWindowId(), "###writeTrace"));
+  session.frames(2);
+
+  CHECK(std::filesystem::exists(file));
+  std::filesystem::remove(file);
 }

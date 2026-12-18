@@ -67,7 +67,7 @@ The order never reads registration or install order. The name, not the function,
 
 `runSystems(phase)` walks the phase's segments, cut when registration closes: each system that `runsAlone` (it declares `allocates` through `Commands` or `Tasks`, or is `exclusive`) is a segment of its own, and the systems between two of them form one segment. A segment of several systems runs as one fork–join job on the pool; a lone system runs on the calling thread. After the last segment, `appendPhaseOutput` appends each system's command buffer and event staging to the phase's in dispatch order, and the phase flushes once. The frame schedule never uses the pool. The details, and why the result does not depend on the thread count, are in [Jobs](jobs.md).
 
-With timing on (`setTimingEnabled(true)`), each system run records its thread, start and end, and the blocks of its parallel queries; each phase records its flush time.
+With timing on (`setTimingEnabled(true)`), each system run records its thread, start and end, and the blocks of its parallel queries; each phase records its flush time. The `Engine` also copies the records of each fixed step into a `FrameRecord`; it keeps three of them and rotates their indices, so a finished frame is readable for the whole next frame without a copy of the frame, also while the simulation thread fills another one.
 
 ## Events
 

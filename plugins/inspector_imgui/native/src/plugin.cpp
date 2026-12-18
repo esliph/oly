@@ -3,20 +3,27 @@
 #include "frontend.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/inspector/plugin.hpp"
-#include "oly/native_host/surface.hpp"
+#include "oly/native_host/window.hpp"
+#include "oly/profiler/plugin.hpp"
+#include "oly/render2d/device.hpp"
 
 namespace oly::inspector_imgui {
   namespace {
     // Reads and edits the World, so it runs alone in its phase: the panel is built where no simulation step runs.
-    void buildPanel(app::FrameRes<const detail::FrontendHandle> handle, const app::StepInfo& step, ecs::World&) {
-      if (handle->frontend != nullptr) {
-        handle->frontend->build(step);
+    void buildPanel(app::FrameRes<const detail::FrontendHandle> handle, app::FrameRes<native_host::Window> window, app::FrameRes<render2d::Device> device, const app::StepInfo& step, ecs::World&) {
+      std::unique_ptr<detail::Frontend>& frontend = *handle->slot;
+
+      if (frontend == nullptr) {
+        frontend = std::make_unique<detail::Frontend>(*handle->engine, *window, *device, *handle->inspector, *handle->profiler);
       }
+
+      frontend->build(step);
     }
 
-    void drawOverlay(app::FrameRes<const detail::FrontendHandle> handle) {
-      if (handle->frontend != nullptr) {
-        handle->frontend->submit();
+    // The device parameter orders this draw against the other systems that draw on it.
+    void drawOverlay(app::FrameRes<const detail::FrontendHandle> handle, app::FrameRes<render2d::Device>) {
+      if (*handle->slot != nullptr) {
+        (*handle->slot)->submit();
       }
     }
   }
@@ -26,14 +33,17 @@ namespace oly::inspector_imgui {
   Plugin::~Plugin() = default;
 
   void Plugin::install(app::Engine& engine) {
-    native_host::Surface* surface = engine.tryFrameResource<native_host::Surface>();
-
-    if (surface == nullptr) {
+    if (engine.tryFrameResource<native_host::Window>() == nullptr) {
       return;
     }
 
-    frontend_ = std::make_unique<detail::Frontend>(engine, *surface, engine.plugin<inspector::Plugin>());
-    engine.insertFrameResource(detail::FrontendHandle{frontend_.get()});
+    profiler::Plugin& profiler = engine.plugin<profiler::Plugin>();
+
+    if (!profiler.started()) {
+      profiler.start();
+    }
+
+    engine.insertFrameResource(detail::FrontendHandle{&frontend_, &engine, &engine.plugin<inspector::Plugin>(), &profiler});
 
     engine.addPhase<Panel>(app::Extraction{}).after<app::Extract>();
     engine.addPhase<Overlay>(app::Frame{}).after<app::Render>();

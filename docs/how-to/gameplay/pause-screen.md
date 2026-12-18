@@ -48,13 +48,13 @@ OLY_STATE_HOOK(resumeOnExit) {
 The message is a render system in `desktop/main.cpp`, next to the template's `draw`:
 
 ```cpp
-void drawPauseMessage(oly::app::Res<const Renderer> target, const oly::app::StepInfo& step) {
+void drawPauseMessage(oly::app::FrameRes<oly::sdl_renderer::Device> device, const oly::app::StepInfo& step) {
   if (!step.paused) {
     return;
   }
 
-  SDL_SetRenderDrawColor(target->renderer, 255, 255, 255, 255);
-  SDL_RenderDebugText(target->renderer, 8.0f, 24.0f, "Paused - Esc to continue");
+  SDL_SetRenderDrawColor(device->renderer(), 255, 255, 255, 255);
+  SDL_RenderDebugText(device->renderer(), 8.0f, 24.0f, "Paused - Esc to continue");
 }
 ```
 

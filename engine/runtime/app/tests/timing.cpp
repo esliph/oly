@@ -19,6 +19,8 @@ using oly::app::Update;
 using oly::app::UpdateBefore;
 
 namespace {
+  void idleRender(const oly::app::StepInfo&) {}
+
   struct Fixture {
     oly::ecs::World world;
     Engine engine{world};
@@ -138,6 +140,51 @@ TEST_CASE("each gameplay phase, Extract, Render and RebuildDerived has its flush
   CHECK(flushes[4].phase == fixture.engine.phaseId<oly::app::Extract>());
   CHECK(flushes[5].phase == fixture.engine.phaseId<oly::app::Render>());
   CHECK_INVARIANTS(fixture.world);
+}
+
+TEST_CASE("a flush lies after its phase's systems and before the next phase") {
+  Fixture fixture;
+  fixture.engine.addSystem<&recordName>(UpdateBefore{}, "before");
+  fixture.engine.addSystem<&recordName>(Update{}, "update");
+  fixture.engine.setTimingEnabled(true);
+  fixture.engine.frame(0.0);
+
+  fixture.step();
+
+  const std::span<const SystemTiming> timings = fixture.engine.systemTimings();
+  const std::span<const FlushTiming> flushes = fixture.engine.flushTimings();
+  REQUIRE(timings.size() == 2);
+  REQUIRE(flushes.size() == 6);
+
+  for (const FlushTiming& flush : flushes.subspan(1, 3)) {
+    CHECK(flush.endNanoseconds >= flush.startNanoseconds);
+    CHECK(flush.nanoseconds == flush.endNanoseconds - flush.startNanoseconds);
+
+    for (const SystemTiming& timing : timings) {
+      if (timing.phase == flush.phase) {
+        CHECK(flush.startNanoseconds >= timing.endNanoseconds);
+      }
+    }
+  }
+
+  CHECK(flushes[1].endNanoseconds <= timings[1].startNanoseconds);
+}
+
+TEST_CASE("a render phase records an empty flush at its end") {
+  Fixture fixture;
+  fixture.engine.addSystem<&idleRender>(Render{}, "draw");
+  fixture.engine.setTimingEnabled(true);
+  fixture.engine.frame(0.0);
+
+  fixture.step();
+
+  const std::span<const SystemTiming> timings = fixture.engine.systemTimings();
+  const FlushTiming flush = fixture.engine.flushTimings().back();
+  REQUIRE(timings.size() == 1);
+  REQUIRE(flush.phase == fixture.engine.phaseId<oly::app::Render>());
+  CHECK(flush.startNanoseconds == flush.endNanoseconds);
+  CHECK(flush.startNanoseconds > 0);
+  CHECK(flush.startNanoseconds >= timings[0].endNanoseconds);
 }
 
 TEST_CASE("a frame with no fixed step keeps the record of the last step") {

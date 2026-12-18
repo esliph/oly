@@ -6,7 +6,7 @@ The inspector panel: a Dear ImGui window over the game, on the desktop host, tha
 
 ## Turn it on
 
-`PLUGINS inspector_imgui` in `oly_add_game` of a `native` game ([CMake](../cmake.md)). It depends on `inspector`: turning it on also turns `inspector` on, installed before it.
+`PLUGINS inspector_imgui` in `oly_add_game` of a `native` game ([CMake](../cmake.md)). It depends on `inspector` and [`profiler`](profiler.md): turning it on also turns both on, installed before it. With a `Window`, installing it calls `profiler::Plugin::start` with the default `Options` unless the profiler is already started, so the game runs with timing on. A game that wants its own number of frames calls `profiler.start({.frames = 1200})` after `setUpGame` and before the first `frame`: the second call replaces the options.
 
 ```cmake
 oly_add_game(<target>
@@ -24,7 +24,9 @@ oly_add_game(<target>
 | C++ namespace and header | `oly::inspector_imgui`, `oly/inspector_imgui/plugin.hpp` |
 | environments | `native`, in a build with `OLY_BUILD_NATIVE_HOST`; elsewhere `PLUGINS inspector_imgui` stops configure with `unknown plugin inspector_imgui` |
 
-The plugin has no schema. It needs the [`Surface`](../native-host.md) that `runGame` inserts as a frame resource before `setUpGame`. Without a `Surface` (a headless run, or a test with no window), installing it registers nothing: no phase, no system, no frame resource and no ImGui context.
+The plugin has no schema. It declares [`render2d`](render2d.md) (`PLUGINS inspector render2d profiler`) and draws only on `render2d::Device`: a game that chooses another `GpuDevice` and installs the inspector stops at registration with the "frame resource ... not inserted" error. It needs the [`Window`](../native-host.md#the-window) that `runGame` installs as a frame resource before `setUpGame`. Without a `Window` (a headless run, or a test with no window), installing it registers no phase and no system, creates no ImGui context and does not start the profiler.
+
+The device exists only when registration closes, so the plugin builds its panel (the ImGui context, its backends and the event filter) on the first run of `inspector_imgui.buildPanel`, in the first frame. The first frame shows no panel yet.
 
 ## Phases
 
@@ -41,9 +43,9 @@ A render phase, after `oly::app::Render`. It holds the system that draws what th
 | Name | Runs in | What it does |
 |---|---|---|
 | `inspector_imgui.buildPanel` | `Panel` | runs the frame of ImGui, reads the `World` and applies the edits; exclusive, so `Panel` runs after `Extract` |
-| `inspector_imgui.drawOverlay` | `Overlay` | draws the panel with the renderer |
+| `inspector_imgui.drawOverlay` | `Overlay` | draws the panel in a render pass of its own on the target of `render2d::Device`, between `beginFrame` and `present` |
 
-The plugin also registers an event filter on the `Surface` ([Native host](../native-host.md)).
+The plugin also registers an event filter on the `Window` ([Native host](../native-host.md#event-filters)).
 
 ## The panel
 
@@ -78,10 +80,23 @@ A refused write shows its reason next to the field:
 
 The listing, the entity page and the rows are rebuilt every 0.5 s of game time while the panel is open, after a write, and on `Refresh`. While the game is paused the game time stops, so only a write or `Refresh` rebuilds them.
 
+## The Profiler window
+
+A second window, "Profiler", at the top right of the panel (from x = 430, 360 by 260 window pixels), draws the frames that [profiler](profiler.md) keeps:
+
+| Part | What it does |
+|---|---|
+| `Freeze`, `Resume` | `Freeze` stops the profiler's copy, so the frames on screen stay; `Resume` starts it again and follows the newest frame |
+| `Write trace` | writes `trace-<newest number>.json` in the folder of the executable (`SDL_GetBasePath`) and shows the path, or `cannot write <path>` |
+| the strip | one bar per kept frame, high as its duration, with a line at 16.6 ms; a click selects the frame and stops it following the newest |
+| the timeline | the selected frame and two frames on each side, one row per lane (`simulation` only when a pipelined step ran), over the time of the selected frame plus 10 %; the wheel zooms around the cursor, a drag pans, and a new selection shows its whole frame again |
+
+A tooltip over a span gives its name, phase, duration in milliseconds and blocks. With [the pipelined mode](../cpp/engine-and-systems.md#the-pipelined-mode) on, the steps of a frame sit beside the render of the frame before it.
+
 ## Input and rendering
 
-- A mouse press or motion over the panel, while a list of the panel is open, or during a drag that started on it does not reach the action map. A key press does not reach it while a field of the panel has the keyboard.
+- A mouse press or motion over the panel or the Profiler window, while a list of the panel is open, or during a drag that started on it does not reach the action map, and neither does the wheel over the Profiler window. A key press does not reach it while a field of the panel has the keyboard.
 - Every release reaches the action map, so an action cannot stay held.
-- The panel draws in window pixels: it turns off the renderer's logical presentation while it draws, and restores it after.
+- The panel draws in window pixels: its pass covers the whole target, outside the letterboxed viewport.
 - It writes no `imgui.ini`, and leaves the cursor, `SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH` and `SDL_HINT_MOUSE_AUTO_CAPTURE` as the game set them.
 - A second `Engine` on the same `World` takes the panel over.

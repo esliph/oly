@@ -61,7 +61,7 @@ OLY_STATE_HOOK(startCountdown) {
 A render system in `desktop/main.cpp`, next to the template's `draw`, shows the number:
 
 ```cpp
-void drawBanner(oly::app::Query<const game::Banner> banners, oly::app::Res<const Renderer> target) {
+void drawBanner(oly::app::Query<const game::Banner> banners, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
   auto banner = banners.trySingle();
 
   if (!banner) {
@@ -71,8 +71,8 @@ void drawBanner(oly::app::Query<const game::Banner> banners, oly::app::Res<const
   char text[4];
 
   std::snprintf(text, sizeof(text), "%u", static_cast<unsigned>(std::get<1>(*banner).number));
-  SDL_SetRenderDrawColor(target->renderer, 255, 255, 255, 255);
-  SDL_RenderDebugText(target->renderer, LogicalWidth / 2.0f, LogicalHeight / 2.0f, text);
+  SDL_SetRenderDrawColor(device->renderer(), 255, 255, 255, 255);
+  SDL_RenderDebugText(device->renderer(), LogicalWidth / 2.0f, LogicalHeight / 2.0f, text);
 }
 ```
 

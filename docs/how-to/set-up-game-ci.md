@@ -6,7 +6,7 @@ Run the tests of a game on every push and pull request with GitHub Actions. This
 
 ## 1. Commit the workflow the template wrote
 
-`oly new` writes `.github/workflows/ci.yml`. It runs on `push` and `pull_request`, with one job on `ubuntu-latest` that checks out the repository with `actions/checkout@v4` and runs:
+`oly new` writes `.github/workflows/ci.yml`. It runs on `push` and `pull_request`, with one job on `ubuntu-latest` that checks out the repository with `actions/checkout@v7` and runs:
 
 ```yaml
 - name: Test in Docker, so the runner installs no toolchain

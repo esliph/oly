@@ -155,8 +155,8 @@ We run `./oly build`. We see the build finish. We do not run the game yet: the c
 In `desktop/main.cpp`, `draw` takes a third query and fills the pickups in yellow, first, so the other squares cover them:
 
 ```cpp
-  void draw(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Pickup>> pickups, oly::app::Res<const Renderer> target) {
-    SDL_Renderer* renderer = target->renderer;
+  void draw(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Pickup>> pickups, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
+    SDL_Renderer* renderer = device->renderer();
 
     SDL_SetRenderDrawColor(renderer, 240, 200, 60, 255);
     fillSquares(renderer, pickups, PickupSize);
@@ -174,7 +174,6 @@ In `desktop/main.cpp`, `draw` takes a third query and fills the pickups in yello
 ```cpp
     void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
       engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
-      engine.world().insertResource(Renderer{window.renderer()});
       engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
       engine.addSystem<&chasePlayer>(oly::app::Update{}, "chasePlayer").after("movePlayer");
       engine.addSystem<&moveEnemies>(oly::app::Update{}, "moveEnemies").after("chasePlayer");

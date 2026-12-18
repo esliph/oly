@@ -40,7 +40,7 @@ OLY_STATE_HOOK(startClock) {
 A render system in `desktop/main.cpp`, next to the template's `draw`, shows the seconds left:
 
 ```cpp
-void drawClock(oly::app::Query<const game::Round> rounds, oly::app::Res<const Renderer> target, const oly::app::StepInfo& step) {
+void drawClock(oly::app::Query<const game::Round> rounds, oly::app::FrameRes<oly::sdl_renderer::Device> device, const oly::app::StepInfo& step) {
   auto current = rounds.trySingle();
 
   if (!current) {
@@ -51,8 +51,8 @@ void drawClock(oly::app::Query<const game::Round> rounds, oly::app::Res<const Re
   char text[16];
 
   std::snprintf(text, sizeof(text), "%.0f", std::ceil(remaining));
-  SDL_SetRenderDrawColor(target->renderer, 255, 255, 255, 255);
-  SDL_RenderDebugText(target->renderer, 8.0f, 8.0f, text);
+  SDL_SetRenderDrawColor(device->renderer(), 255, 255, 255, 255);
+  SDL_RenderDebugText(device->renderer(), 8.0f, 8.0f, text);
 }
 ```
 

@@ -1,0 +1,16 @@
+struct Circle { radius: f32 }
+struct Box { halfWidth: f32, halfHeight: f32 }
+struct Capsule { halfLength: f32, radius: f32 }
+
+component CircleShape { circle: Circle }
+component BoxShape { box: Box }
+component CapsuleShape { capsule: Capsule }
+
+struct WorldCircle { centerX: f32, centerY: f32, radius: f32 }
+struct Aabb { minX: f32, minY: f32, maxX: f32, maxY: f32 }
+struct Obb { centerX: f32, centerY: f32, halfWidth: f32, halfHeight: f32, cosine: f32, sine: f32 }
+struct WorldCapsule { startX: f32, startY: f32, endX: f32, endY: f32, radius: f32 }
+
+struct Ray { originX: f32, originY: f32, directionX: f32, directionY: f32 }
+struct RayHit { distance: f32, normalX: f32, normalY: f32 }
+struct Penetration { depth: f32, normalX: f32, normalY: f32 }

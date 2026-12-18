@@ -7,7 +7,7 @@
 #include "oly/ecs/query.hpp"
 #include "oly/ecs/world.hpp"
 #include "oly/native_host/game.hpp"
-#include "oly/native_host/surface.hpp"
+#include "oly/sdl_renderer/device.hpp"
 #include "schema.generated.hpp"
 #include "systems.hpp"
 
@@ -27,8 +27,8 @@ namespace {
     players.each([&](const oly::essentials2d::Position& position) { snapshot->positions.push_back(position); });
   }
 
-  void draw(oly::app::Extracted<PlayerSnapshot> snapshot, oly::app::FrameRes<const oly::native_host::Surface> surface) {
-    SDL_Renderer* renderer = surface->renderer();
+  void draw(oly::app::Extracted<PlayerSnapshot> snapshot, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
+    SDL_Renderer* renderer = device->renderer();
 
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
 

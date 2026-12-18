@@ -122,6 +122,7 @@ The engine does not draw. The shell, `desktop/main.cpp`, owns the window and dra
 #include "oly/ecs/query.hpp"
 #include "oly/ecs/world.hpp"
 #include "oly/native_host/game.hpp"
+#include "oly/sdl_renderer/device.hpp"
 #include "schema.generated.hpp"
 #include "systems.hpp"
 
@@ -130,12 +131,8 @@ namespace {
   constexpr int LogicalHeight = 360;
   constexpr float PlayerSize = 16.0f;
 
-  struct Renderer {
-    SDL_Renderer* renderer;
-  };
-
-  void draw(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Res<const Renderer> target) {
-    SDL_Renderer* renderer = target->renderer;
+  void draw(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
+    SDL_Renderer* renderer = device->renderer();
 
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     players.each([renderer](const oly::essentials2d::Position& position) {
@@ -151,7 +148,6 @@ namespace {
 
     void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
       engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
-      engine.world().insertResource(Renderer{window.renderer()});
       engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
       engine.addSystem<&draw>(oly::app::Render{}, "draw");
 
@@ -167,10 +163,10 @@ int main(int argumentCount, char** arguments) {
 
 In the file, in order:
 
-- `Renderer` holds the SDL renderer. The shell stores it in the world as a resource: one value of a type, which a system reads through `Res`.
+- `draw` takes `FrameRes<oly::sdl_renderer::Device>`, the GPU device the `sdl_renderer` plugin provides. `renderer()` returns the SDL renderer to draw on. The template already declares the plugin in `cmake/game.cmake`.
 - `draw` is a second system. It reads the positions of the players, with `const`, and fills one white square per player.
 - `MyGame` is our game. Its constructor gives the window title and the logical size, 640 by 360 pixels: the game draws in that area, and the window scales it.
-- `onStart` runs once, before the first frame. It binds `W`, `S`, `A` and `D` to the up, down, left and right of `move`, stores the renderer, and adds `movePlayer` to the `Update` phase and `draw` to the `Render` phase. Then it spawns the player: an entity with the tag `Player` and a `Position` in the middle of the arena.
+- `onStart` runs once, before the first frame. It binds `W`, `S`, `A` and `D` to the up, down, left and right of `move`, adds `movePlayer` to the `Update` phase and `draw` to the `Render` phase. Then it spawns the player: an entity with the tag `Player` and a `Position` in the middle of the arena.
 - `main` hands `MyGame` to `runGame`, which opens the window and runs the loop until we close it.
 
 We run `./oly run` again and resize the window. We see the square and the arena grow with the window, and black bars fill the sides when its shape differs from 640 by 360.

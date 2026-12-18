@@ -126,10 +126,12 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [Plugins](reference/plugins/README.md) | Which plugins does the engine ship, and how does a game turn each one on? |
 | [essentials2d](reference/plugins/essentials2d.md) | Which components place and nest entities in 2D? |
 | [essentials3d](reference/plugins/essentials3d.md) | Which components place and nest entities in 3D? |
-| [physics2d](reference/plugins/physics2d.md) | What does `Body` do, and in which phase? |
+| [physics2d](reference/plugins/physics2d.md) | What does `Body` do, in which phase, and what separates solid colliders? |
+| [shapes2d](reference/plugins/shapes2d.md) | Which shapes and shape components does `shapes2d` add? |
 | [camera2d](reference/plugins/camera2d.md) | Which resource, actions and system make the 2D camera? |
 | [inspector](reference/plugins/inspector.md) | Which calls list the `World` and read or write a field by path? |
 | [inspector_imgui](reference/plugins/inspector-imgui.md) | What does the inspector panel show, and how does it take input? |
+| [profiler](reference/plugins/profiler.md) | How are the timings of the last frames kept and written as a trace? |
 
 ### Tools, build and hosts
 
@@ -172,6 +174,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | Page | What it answers |
 |---|---|
 | [Set up the toolchain](how-to/contributor/set-up-the-toolchain.md) | How do I build the engine and run its tests? |
+| [Make a change to the engine](how-to/contributor/make-a-change.md) | How do I take a change from the request to a merged pull request? |
 | [Run the benchmarks](how-to/contributor/run-benchmarks.md) | How do I measure the engine and record the result? |
 | [Cut a release](how-to/contributor/cut-a-release.md) | How do I publish a version of the engine? |
 | [Commands](reference/contributor/commands.md) | Which `./spur` tasks, services and presets does the repository have? |

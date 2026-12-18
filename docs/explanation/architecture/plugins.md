@@ -28,7 +28,7 @@ The C API and TS parts get build support with the first plugin that needs them. 
 
 ## Engine plugins and public plugins
 
-- An **engine plugin** (`oly_add_engine_plugin`) lives in `plugins/` or `engine/testing/fixture/plugins/`. Its C++ namespace is `oly::<name>`, its target `oly_<name>` with the alias `oly::<name>`, and it must have `src/*.cpp` defining `oly::<name>::Plugin`.
+- An **engine plugin** (`oly_add_engine_plugin`) lives in `plugins/` or `engine/testing/fixture/plugins/`. Its C++ namespace is `oly::<name>`, its target `oly_<name>` with the alias `oly::<name>`, and with a `plugin.hpp` it must have `src/*.cpp` defining `oly::<name>::Plugin`; with neither it is an `INTERFACE` library, like `shapes2d`.
 - A **public plugin** (`oly_add_plugin`) is a game's own or a third party's, in the namespace `<name>`. With no `src/*.cpp` it is an `INTERFACE` library: a schema and headers, nothing to install.
 - A plugin's name matches `[a-z][a-z0-9_]*` and is not `game`, `app` or `oly`. The schema's qualified names never carry `oly::`, so a plugin's stable ids do not depend on its kind.
 
@@ -43,7 +43,8 @@ Plugins install before the game registers its systems, so the engine never order
 |---|---|---|---|
 | `essentials2d`, `essentials3d` | `Propagation` | fixed step | after `Update`, before `UpdateAfter` |
 | `physics2d` | `Physics` | fixed step | after `Update`, before `essentials2d::Propagation` |
-| `inspector_imgui` | `Overlay` | frame | after `Render`; only with a `native_host::Surface` frame resource |
+| `physics2d` | `Collision` | fixed step | after `essentials2d::Propagation`, before `UpdateAfter` |
+| `inspector_imgui` | `Overlay` | frame | after `Render`; only with a `native_host::Window` frame resource |
 
 - The C API and the TS client order script systems with `olyEngineOrderSystems`; a script system is exclusive ([capi.md](capi.md)).
 
@@ -96,7 +97,7 @@ The measured cost of propagation is in [Transforms](../transforms.md#what-it-cos
 
 ## physics2d
 
-`plugins/physics2d/` declares the component `physics2d::Body { velocityX, velocityY }` and the `Physics` phase. Its system `physics2d.integrate` adds the `Body` velocity times the fixed step to `essentials2d::Position` for every entity with both. Collision and separation are not built: rule 7 of the roadmap measures them first. Its `CMakeLists.txt` declares `PLUGINS essentials2d`.
+`plugins/physics2d/` declares the component `physics2d::Body { velocityX, velocityY }` and the `Physics` phase. Its system `physics2d.integrate` adds the `Body` velocity times the fixed step to `essentials2d::Position` for every entity with both. It also declares the component `Collider { layer, mask }`, the tag `Sensor`, the resource `ColliderSettings { cellSize, penetrationSlop }`, the events `ContactBegan` and `ContactEnded` and the `Collision` phase, whose system `physics2d.detectContacts` finds every pair of colliders that touch with a hashed uniform grid and `shapes2d::overlaps`, keeps them in the C++ resource `Contacts` and emits the events when a pair starts or stops touching. The same grid, owned by the C++ resource `ColliderIndex`, answers `raycast`, `overlapping` and `containing` from any system, in parallel. After detection, in the same phase, `physics2d.resolveContacts` separates the solid colliders and removes the velocity between them, and `physics2d.propagateCorrected` recomputes the `WorldTransform` of the corrected bodies with `essentials2d::propagateFrom`. Its `CMakeLists.txt` declares `PLUGINS essentials2d shapes2d`.
 
 ## camera2d
 
@@ -106,9 +107,13 @@ The measured cost of propagation is in [Transforms](../transforms.md#what-it-cos
 
 `plugins/inspector/` has no `.oly`, no phase and no system: `install` keeps the `Engine` and registers nothing, so a run with it steps exactly as one without. Its `Plugin` lists the archetypes, entities and `.oly` resources of a `World`, and reads and writes any reflected field by path through `Engine::reflection()` ([inspector](../../reference/plugins/inspector.md)). It is not built under Emscripten, whose libc++ deletes `std::from_chars` for floats (`plugins/CMakeLists.txt`).
 
+## sdl_renderer
+
+`plugins/sdl_renderer/` provides the `GpuDevice` role as `"sdl_renderer"`, over an `SDL_Renderer` on the `HostWindow`. It has no `.oly`, no phase and no system: `install` provides a frame service, and its factory returns null with no window. `sdl_renderer::Device::beginFrame` applies the window's logical size and clears; `present` calls `SDL_RenderPresent`. A draw system takes `FrameRes<sdl_renderer::Device>` ([Host devices](host-devices.md)).
+
 ## inspector_imgui
 
-`plugins/inspector_imgui/` draws the panel of `inspector` with Dear ImGui over the `SDL_Renderer` of the native host, and is built only with `OLY_BUILD_NATIVE_HOST`. With no `native_host::Surface` frame resource (a headless run), `install` returns at once, so no phase, system or resource changes the order of a headless run. With one, it adds an event filter to the `Surface`, declares `Overlay`, registers `inspector_imgui.buildPanel` in `Extract` and `inspector_imgui.drawOverlay` in `Overlay` ([The panel](../../reference/plugins/inspector-imgui.md#the-panel)). Dear ImGui is a dependency of this plugin alone: the boundary lint refuses its headers under `engine/` ([Modules and boundaries](modules-and-boundaries.md)).
+`plugins/inspector_imgui/` draws the panel of `inspector` with Dear ImGui over the device of `render2d`, and is built only with `OLY_BUILD_NATIVE_HOST`. With no `native_host::Window` frame resource (a headless run), `install` returns at once, so no phase or system changes the order of a headless run. With one, it declares `Panel` and `Overlay` and registers `inspector_imgui.buildPanel` and `inspector_imgui.drawOverlay`; the first `buildPanel` creates the frontend and its event filter on the `Window`, when the device exists ([The panel](../../reference/plugins/inspector-imgui.md#the-panel)). Dear ImGui is a dependency of this plugin alone: the boundary lint refuses its headers under `engine/` ([Modules and boundaries](modules-and-boundaries.md)).
 
 ## Test plugins
 

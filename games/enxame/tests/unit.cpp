@@ -19,18 +19,23 @@
 #include "chunk_streaming.hpp"
 #include "draw_snapshot.hpp"
 #include "flow_field.hpp"
+#include "frame_samples.hpp"
 #include "hashing.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/assets/file_source.hpp"
 #include "oly/assets/server.hpp"
 #include "oly/assets/store.hpp"
 #include "oly/ecs/world.hpp"
+#include "oly/essentials2d/plugin.hpp"
+#include "oly/render2d/atlas.hpp"
+#include "oly/render2d/plugin.hpp"
 #include "random.hpp"
 #include "s7_streaming.hpp"
 #include "schema.generated.hpp"
 #include "spatial_hash.hpp"
 #include "statistics.hpp"
 #include "streaming.hpp"
+#include "terrain_chunks.hpp"
 #include "tile_map.hpp"
 
 namespace {
@@ -124,6 +129,7 @@ namespace {
       : directory_(copyOfWrittenAssets()),
         source_(directory_.path()),
         server_(world_, {1, true, 1}, [this] { return &source_; }) {
+      oly::render2d::registerAtlasLoader(server_);
       enxame::registerAssetLoaders(server_);
     }
 
@@ -170,8 +176,8 @@ namespace {
       return limit;
     }
 
-    const oly::assets::Assets<game::Atlas>& atlases() {
-      return world_.resource<oly::assets::Assets<game::Atlas>>();
+    const oly::assets::Assets<oly::render2d::Atlas>& atlases() {
+      return world_.resource<oly::assets::Assets<oly::render2d::Atlas>>();
     }
 
     const oly::assets::Assets<game::Chunk>& chunks() {
@@ -190,22 +196,22 @@ namespace {
 
   void theAtlasReloadsWithoutARestart() {
     EnxameAssetFixture fixture;
-    const oly::assets::Handle<game::Atlas> atlas = fixture.loadReady<game::Atlas>(enxame::AtlasPath);
+    const oly::assets::Handle<oly::render2d::Atlas> atlas = fixture.loadReady<oly::render2d::Atlas>(enxame::AtlasPath);
 
     fixture.rewriteAtlasWithFirstSprite({8, 8, 16, 16});
     const uint32_t steps = fixture.stepUntilEvent(atlas.untyped, oly::assets::AssetEventKind::Modified, 200);
 
     check(steps < 200, "atlas: a changed atlas file reloads within 200 steps");
-    check(fixture.atlases().get(atlas) != nullptr && fixture.atlases().get(atlas)->sprites[0].x == 8, "atlas: the same handle reads the new first sprite");
+    check(fixture.atlases().get(atlas) != nullptr && fixture.atlases().get(atlas)->rectangles[0].x == 8, "atlas: the same handle reads the new first sprite");
   }
 
   void theAtlasHoldsRgbaPixels() {
     EnxameAssetFixture fixture;
 
-    const oly::assets::Handle<game::Atlas> handle = fixture.loadReady<game::Atlas>(enxame::AtlasPath);
+    const oly::assets::Handle<oly::render2d::Atlas> handle = fixture.loadReady<oly::render2d::Atlas>(enxame::AtlasPath);
 
-    const game::Atlas* atlas = fixture.atlases().get(handle);
-    check(atlas != nullptr && atlas->sprites.size() == 4, "atlas: the four sprites of the written atlas load");
+    const oly::render2d::Atlas* atlas = fixture.atlases().get(handle);
+    check(atlas != nullptr && atlas->rectangles.size() == 4, "atlas: the four sprites of the written atlas load");
     check(atlas != nullptr && atlas->width == 32 && atlas->height == 32 && atlas->pixels.size() == 32u * 32u * 4u, "atlas: 32 x 32 pixels of four bytes");
     check(atlas != nullptr && atlas->pixels.size() > 3 && atlas->pixels[3] == 255, "atlas: an opaque bitmap converts with alpha 255");
   }
@@ -224,7 +230,7 @@ namespace {
 
     if (server.stateWithDependencies(chunk.untyped) == oly::assets::LoadState::Loaded) {
       const oly::assets::Handle<game::Tileset> tileset = server.dependency<game::Tileset>(chunk, 0);
-      const oly::assets::Handle<game::Atlas> atlas = server.dependency<game::Atlas>(tileset, 0);
+      const oly::assets::Handle<oly::render2d::Atlas> atlas = server.dependency<oly::render2d::Atlas>(tileset, 0);
       dependenciesLoaded = server.state(tileset.untyped) == oly::assets::LoadState::Loaded && server.state(atlas.untyped) == oly::assets::LoadState::Loaded;
     }
 
@@ -481,6 +487,70 @@ namespace {
     check(tenMedian == 5 && tenHigh == 10, "percentile: 1..10 gives p50 5 and p99 10");
   }
 
+  std::chrono::steady_clock::time_point atNanoseconds(uint64_t nanoseconds) {
+    return std::chrono::steady_clock::time_point{std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::nanoseconds(nanoseconds))};
+  }
+
+  void aSampleWindowKeepsTheMostRecentValues() {
+    enxame::SampleWindow window(3);
+
+    for (uint64_t value : {100u, 90u, 3u, 1u, 2u}) {
+      window.add(value);
+    }
+
+    check(window.size() == 3 && window.percentileOrZero(100.0) == 3, "SampleWindow: a full window drops its oldest value");
+  }
+
+  void frameSamplesMeasureOneFrameInN() {
+    enxame::FrameSamples samples(64, 8);
+    std::vector<uint64_t> measured;
+
+    for (uint64_t frame = 0; frame < 24; ++frame) {
+      if (samples.measuresNextFrame()) {
+        measured.push_back(frame);
+      }
+
+      samples.record(atNanoseconds(frame), 1, 0);
+    }
+
+    check(measured == std::vector<uint64_t>{7, 15, 23}, "FrameSamples: the last frame of each group of N takes the fence");
+  }
+
+  void frameSamplesCountAGpuTimeOnce() {
+    enxame::FrameSamples samples(64, 8);
+
+    for (uint64_t frame = 0; frame < 24; ++frame) {
+      // As render2d publishes it: the time of frame 7 from frame 8 on, that of frame 15 from frame 16 on.
+      const uint64_t published = frame < 8 ? 0 : (frame < 16 ? 500 : 900);
+      samples.record(atNanoseconds(frame), 1, published);
+    }
+
+    check(samples.gpus().size() == 2 && samples.gpus().percentileOrZero(50.0) == 500 && samples.gpus().percentileOrZero(100.0) == 900, "FrameSamples: a GPU time that persists is counted once");
+  }
+
+  void frameSamplesLeaveThePeriodsAfterAFenceOut() {
+    enxame::FrameSamples samples(64, 8);
+    uint64_t now = 0;
+
+    for (uint64_t frame = 0; frame < 16; ++frame) {
+      // The wait, the refill and the catch-up steps of the pipeline: the three periods after frame 7.
+      now += frame >= 8 && frame <= 10 ? 9000 : 10;
+      samples.record(atNanoseconds(now), 1, 0);
+    }
+
+    check(samples.periods().size() == 12 && samples.periods().percentileOrZero(100.0) == 10, "FrameSamples: the three periods after a measured frame are not sampled");
+  }
+
+  void frameSamplesCountEveryFramePastTheCapacity() {
+    enxame::FrameSamples samples(4, 8);
+
+    for (uint64_t frame = 0; frame < 40; ++frame) {
+      samples.record(atNanoseconds(frame), frame, 0);
+    }
+
+    check(samples.frames() == 40 && samples.renders().size() == 4, "FrameSamples: frames is the total while the samples stay within the capacity");
+  }
+
   void fnv1aMatchesTheReference() {
     const uint64_t hash = enxame::fnv1a(enxame::FnvOffsetBasis, "a", 1);
 
@@ -545,9 +615,116 @@ namespace {
     check(drawn.sprites[0].size == 4.0f && drawn.sprites[0].color.red == 220 && drawn.sprites[0].color.green == 60 && drawn.sprites[0].color.blue == 60, "the first sprite is an enemy, 4 wide and red");
     check(drawn.sprites[3].size == 8.0f && drawn.sprites[3].x == 0.0f && drawn.sprites[3].y == 5.0f, "the turrets follow the enemies, 8 wide, at their transform");
   }
+
+  struct ChangedChunks {
+    uint32_t count = 0;
+    enxame::TilePosition tile{0, 0};
+    uint16_t value = 0;
+  };
+
+  void countChangedChunks(oly::app::Res<ChangedChunks> changed, oly::app::Query<const oly::essentials2d::Position, const oly::render2d::TileChunk, oly::ecs::Changed<oly::render2d::TileChunk>> chunks) {
+    changed->count = 0;
+
+    chunks.each([&](const oly::essentials2d::Position& position, const oly::render2d::TileChunk& chunk) {
+      const float blockSize = static_cast<float>(oly::render2d::ChunkSide) * chunk.tileSize;
+      const int32_t left = static_cast<int32_t>(position.x / blockSize) * static_cast<int32_t>(oly::render2d::ChunkSide);
+      const int32_t top = static_cast<int32_t>(position.y / blockSize) * static_cast<int32_t>(oly::render2d::ChunkSide);
+      const int32_t x = changed->tile.x - left;
+      const int32_t y = changed->tile.y - top;
+
+      ++changed->count;
+      changed->value = chunk.tiles[static_cast<size_t>(y) * oly::render2d::ChunkSide + static_cast<size_t>(x)];
+    });
+  }
+
+  struct TerrainFixture {
+    oly::ecs::World world;
+    oly::app::Engine engine{world};
+    double time = 0.0;
+
+    TerrainFixture() {
+      engine.installPlugin<oly::essentials2d::Plugin>();
+      uint64_t state = 5;
+      world.insertResource(enxame::TileMap::generate(128, 128, 8.0f, 0.10f, state));
+      world.insertResource(ChangedChunks{});
+      enxame::createTerrainChunks(engine, {});
+      engine.addSystem<&enxame::syncTerrainChunks>(oly::app::UpdateAfter{}, "syncTerrainChunks");
+      engine.addSystem<&countChangedChunks>(oly::app::UpdateAfter{}, "countChangedChunks").after<&enxame::syncTerrainChunks>();
+    }
+
+    enxame::TileMap& map() {
+      return world.resource<enxame::TileMap>();
+    }
+
+    enxame::TilePosition firstOpenTile() {
+      enxame::TilePosition tile{40, 70};
+
+      while (map().blocked(tile)) {
+        ++tile.x;
+      }
+
+      return tile;
+    }
+
+    // One fixed step per call, after the frame that only records the time.
+    void step() {
+      if (time == 0.0) {
+        engine.frame(time);
+      }
+
+      time += 1.0 / 60;
+      engine.frame(time);
+    }
+  };
+
+  void terrainChunksCoverTheMap() {
+    TerrainFixture fixture;
+    const enxame::TileMap& map = fixture.map();
+    enxame::TilePosition blocked{0, 0};
+
+    while (!map.blocked(blocked)) {
+      ++blocked.x;
+    }
+
+    uint32_t chunks = 0;
+    fixture.world.query<const oly::render2d::TileChunk>().each([&](const oly::render2d::TileChunk&) { ++chunks; });
+
+    check(chunks == 16, "terrain chunks: a 128 x 128 map is 16 chunk entities");
+    check(enxame::terrainTile(map, map.base()) == 1, "terrain chunks: the base tile is 1");
+    check(enxame::terrainTile(map, blocked) == 2, "terrain chunks: a blocked tile is 2");
+    check(enxame::terrainTile(map, fixture.firstOpenTile()) == oly::render2d::EmptyTile, "terrain chunks: an open tile is empty");
+    check(enxame::terrainTile(map, {-1, 0}) == oly::render2d::EmptyTile, "terrain chunks: a tile outside the map is empty");
+  }
+
+  void placingATurretRewritesOnlyItsChunk() {
+    TerrainFixture fixture;
+    fixture.step();
+    fixture.step();
+    const enxame::TilePosition tile = fixture.firstOpenTile();
+    fixture.world.resource<ChangedChunks>().tile = tile;
+
+    fixture.map().block(tile);
+    fixture.step();
+
+    check(fixture.world.resource<ChangedChunks>().count == 1, "terrain chunks: blocking a tile changes exactly one chunk");
+    check(fixture.world.resource<ChangedChunks>().value == 2, "terrain chunks: the changed chunk holds 2 at the blocked tile");
+  }
+
+  void anUnchangedMapWritesNoChunk() {
+    TerrainFixture fixture;
+    fixture.step();
+    fixture.step();
+
+    fixture.step();
+
+    check(fixture.world.resource<ChangedChunks>().count == 0, "terrain chunks: an unchanged map changes no chunk");
+  }
 }
 
 int main() {
+  terrainChunksCoverTheMap();
+  placingATurretRewritesOnlyItsChunk();
+  anUnchangedMapWritesNoChunk();
   theDrawSnapshotHoldsOneSpritePerDrawnEntity();
   randomFollowsSplitMix64();
   blockRefusesOutsideBaseAndBlockedTiles();
@@ -558,6 +735,11 @@ int main() {
   spatialHashClampsOutsidePoints();
   spatialHashEmptyRebuild();
   percentileIsNearestRank();
+  aSampleWindowKeepsTheMostRecentValues();
+  frameSamplesMeasureOneFrameInN();
+  frameSamplesCountAGpuTimeOnce();
+  frameSamplesLeaveThePeriodsAfterAFenceOut();
+  frameSamplesCountEveryFramePastTheCapacity();
   fnv1aMatchesTheReference();
   generateKeepsTheBaseFree();
   chunksNearClipsToTheMapAndKeepsRowOrder();

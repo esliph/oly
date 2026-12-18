@@ -71,7 +71,6 @@ and `onStart` becomes:
 ```cpp
     void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
       addGameplay(engine);
-      engine.world().insertResource(Renderer{window.renderer()});
 
       engine.addSystem<&draw>(oly::app::Render{}, "draw");
       engine.addSystem<&drawHud>(oly::app::Render{}, "drawHud");

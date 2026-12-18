@@ -10,10 +10,17 @@
 
 #include "oly/app/engine.hpp"
 #include "oly/app/game.hpp"
+#include "oly/app/host_devices.hpp"
 #include "oly/app/plugin.hpp"
-#include "oly/native_host/surface.hpp"
+#include "oly/app/system_parameters.hpp"
+#include "oly/native_host/window.hpp"
 
 using oly::app::Engine;
+using oly::app::FrameRes;
+using oly::app::FrameService;
+using oly::app::GpuDevice;
+using oly::app::HostWindow;
+using oly::app::Render;
 using oly::app::Update;
 using oly::native_host::Game;
 using oly::native_host::runGame;
@@ -27,14 +34,15 @@ namespace {
     static inline int setUpCallsAtStart = 0;
     static inline int startCalls = 0;
     static inline int updateSteps = 0;
-    static inline bool surfaceAtSetUp = false;
-    static inline bool surfaceInWorldAtSetUp = false;
+    static inline bool windowAtSetUp = false;
+    static inline bool windowInWorldAtSetUp = false;
     static inline std::string titleAtStart;
     static inline bool engineDestroyed = false;
     static inline bool engineDestroyedWhenGameDestroyed = false;
     static inline bool gameDestroyed = false;
     static inline bool windowAliveAtPluginDestruction = false;
-    static inline bool rendererAliveAtPluginDestruction = false;
+    static inline bool noGpuDeviceAtPluginDestruction = false;
+    static inline std::string hostWindowProvider;
 
     static void reset() {
       constructed = 0;
@@ -42,14 +50,15 @@ namespace {
       setUpCallsAtStart = 0;
       startCalls = 0;
       updateSteps = 0;
-      surfaceAtSetUp = false;
-      surfaceInWorldAtSetUp = false;
+      windowAtSetUp = false;
+      windowInWorldAtSetUp = false;
       titleAtStart.clear();
       engineDestroyed = false;
       engineDestroyedWhenGameDestroyed = false;
       gameDestroyed = false;
       windowAliveAtPluginDestruction = false;
-      rendererAliveAtPluginDestruction = false;
+      noGpuDeviceAtPluginDestruction = false;
+      hostWindowProvider.clear();
     }
   };
 
@@ -62,18 +71,23 @@ namespace {
     void install(Engine&) override {}
   };
 
-  class SurfaceProbePlugin : public oly::app::Plugin {
+  void recordHostWindow(FrameRes<const FrameService<HostWindow>> service) {
+    Probe::hostWindowProvider = service->provider;
+  }
+
+  class WindowProbePlugin : public oly::app::Plugin {
     Engine* engine_ = nullptr;
 
    public:
-    ~SurfaceProbePlugin() override {
-      const oly::native_host::Surface& surface = engine_->frameResource<oly::native_host::Surface>();
-      Probe::windowAliveAtPluginDestruction = SDL_GetWindowID(surface.window()) != 0;
-      Probe::rendererAliveAtPluginDestruction = SDL_GetRendererName(surface.renderer()) != nullptr;
+    ~WindowProbePlugin() override {
+      const Window& window = engine_->frameResource<Window>();
+      Probe::windowAliveAtPluginDestruction = SDL_GetWindowID(window.window()) != 0;
+      Probe::noGpuDeviceAtPluginDestruction = engine_->tryFrameResource<FrameService<GpuDevice>>() == nullptr;
     }
 
     void install(Engine& engine) override {
       engine_ = &engine;
+      engine.addSystem<&recordHostWindow>(Render{}, "recordHostWindow");
     }
   };
 
@@ -102,13 +116,13 @@ namespace {
     }
   };
 
-  class SurfaceProbeGame : public Game {
+  class WindowProbeGame : public Game {
    public:
-    SurfaceProbeGame()
-      : Game({"surface probe", 64, 64}) {}
+    WindowProbeGame()
+      : Game({"window probe", 64, 64}) {}
 
     void onStart(Engine& engine, Window&) override {
-      engine.installPlugin<SurfaceProbePlugin>();
+      engine.installPlugin<WindowProbePlugin>();
     }
   };
 
@@ -151,9 +165,9 @@ namespace {
 namespace oly::app {
   void setUpGame(Engine& engine) {
     ++Probe::setUpCalls;
-    const native_host::Surface* surface = engine.tryFrameResource<native_host::Surface>();
-    Probe::surfaceAtSetUp = surface != nullptr && surface->window() != nullptr;
-    Probe::surfaceInWorldAtSetUp = engine.world().tryResource<native_host::Surface>() != nullptr;
+    const native_host::Window* window = engine.tryFrameResource<native_host::Window>();
+    Probe::windowAtSetUp = window != nullptr && window->window() != nullptr;
+    Probe::windowInWorldAtSetUp = engine.world().tryResource<native_host::Window>() != nullptr;
   }
 }
 
@@ -164,8 +178,8 @@ TEST_CASE("runGame with --frames 3 starts the game once after setUpGame and step
   CHECK(Probe::constructed == 1);
   CHECK(Probe::setUpCallsAtStart == 1);
   CHECK(Probe::startCalls == 1);
-  CHECK(Probe::surfaceAtSetUp);
-  CHECK_FALSE(Probe::surfaceInWorldAtSetUp);
+  CHECK(Probe::windowAtSetUp);
+  CHECK_FALSE(Probe::windowInWorldAtSetUp);
   CHECK(Probe::titleAtStart == "probe");
   CHECK(Probe::updateSteps == 2); // 3 frames, the first only records the time; 1.0 / 60 would give 1 step at 30 Hz
 }
@@ -178,13 +192,30 @@ TEST_CASE("runGame destroys the game after the Engine") {
   CHECK(Probe::engineDestroyedWhenGameDestroyed);
 }
 
-TEST_CASE("runGame keeps the Window and its renderer alive while a plugin's destructor runs") {
+TEST_CASE("runGame quits SDL after the game") {
+  Probe::reset();
+  SDL_SetHint("OLY_TEST_HINT", "1");
+
+  runWith<ProbeGame>({"probe", "--frames", "1"});
+
+  CHECK(SDL_GetHint("OLY_TEST_HINT") == nullptr);
+}
+
+TEST_CASE("runGame keeps the Window alive while a plugin's destructor runs") {
   Probe::reset();
 
-  runWith<SurfaceProbeGame>({"probe", "--frames", "1"});
+  runWith<WindowProbeGame>({"probe", "--frames", "1"});
 
   CHECK(Probe::windowAliveAtPluginDestruction);
-  CHECK(Probe::rendererAliveAtPluginDestruction);
+}
+
+TEST_CASE("runGame provides the window as the HostWindow sdl and creates no GpuDevice") {
+  Probe::reset();
+
+  runWith<WindowProbeGame>({"probe", "--frames", "1"});
+
+  CHECK(Probe::hostWindowProvider == "sdl");
+  CHECK(Probe::noGpuDeviceAtPluginDestruction);
 }
 
 TEST_CASE("a wrong command line returns 64 and constructs nothing") {

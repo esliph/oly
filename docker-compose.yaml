@@ -25,6 +25,8 @@ services:
     volumes:
       - .:/app
       - ./build:/app/build
+      - build-dev:/app/build/dev
+      - build-debug-asan:/app/build/debug-asan
     command: ./spur build
 
   run:
@@ -32,6 +34,8 @@ services:
     volumes:
       - .:/app
       - ./build:/app/build
+      - build-dev:/app/build/dev
+      - build-debug-asan:/app/build/debug-asan
     command: ./spur test
 
   dev:
@@ -39,6 +43,8 @@ services:
     volumes:
       - .:/app
       - ./build:/app/build
+      - build-dev:/app/build/dev
+      - build-debug-asan:/app/build/debug-asan
     command: bash
 
   perf:
@@ -47,6 +53,8 @@ services:
     volumes:
       - .:/app
       - ./build:/app/build
+      - build-dev:/app/build/dev
+      - build-debug-asan:/app/build/debug-asan
     command: bash
 
   wasm:
@@ -62,3 +70,10 @@ services:
       - .:/app
       - ./build:/app/build
     command: bash
+
+# The name carries the checkout (OLY_CHECKOUT, set by ./spur): Compose names every checkout's project the same.
+volumes:
+  build-dev:
+    name: oly-build-${OLY_CHECKOUT:-default}-dev
+  build-debug-asan:
+    name: oly-build-${OLY_CHECKOUT:-default}-debug-asan

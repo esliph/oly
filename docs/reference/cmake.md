@@ -88,8 +88,8 @@ oly_add_engine_plugin(NAME <name>
 | target | `oly_<name>`, alias `oly::<name>` | `<name>` |
 | namespace | `oly::<name>` | `<name>` |
 | install class | `oly::<name>::Plugin`, in `include/oly/<name>/plugin.hpp` | `<name>::Plugin`, in `include/<name>/plugin.hpp` |
-| sources | `src/*.cpp`, at least one | `src/*.cpp`, optional |
-| library | static | static; `INTERFACE` with no `src/*.cpp` |
+| sources | `src/*.cpp`, at least one with a `plugin.hpp`; optional without | `src/*.cpp`, optional |
+| library | static; `INTERFACE` with no `src/*.cpp` | static; `INTERFACE` with no `src/*.cpp` |
 | generated header, with `SCHEMA` | `oly/<name>/schema.generated.hpp` | `<name>/schema.generated.hpp` |
 
 - A plugin with no `plugin.hpp` has no install: `setUpGame` neither includes nor installs it, and its schema still reaches the game.

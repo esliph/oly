@@ -4,7 +4,7 @@ ARG MINGW_GCC_MINIMUM
 
 # ccache: as in the dev image.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends cmake make git python3 ca-certificates ccache \
+  && apt-get install -y --no-install-recommends cmake make git python3 ca-certificates ccache glslang-tools \
     g++-mingw-w64-x86-64-posix gcc-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64 wine wine64 \
   && rm -rf /var/lib/apt/lists/*
 

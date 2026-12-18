@@ -13,4 +13,5 @@ target_include_directories(capi_foreign_client PRIVATE ${PROJECT_SOURCE_DIR}/eng
 set_target_properties(capi_foreign_client PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF
   LINKER_LANGUAGE CXX RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
 oly_warnings(capi_foreign_client)
+oly_add_to_module_tests(capi capi_foreign_client)
 add_test(NAME capi.foreign_client COMMAND capi_foreign_client)

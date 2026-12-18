@@ -38,6 +38,13 @@ namespace oly::app {
     PhaseId phase;
     std::string_view phaseName;
     uint64_t nanoseconds;
+    uint64_t startNanoseconds;
+    uint64_t endNanoseconds;
+  };
+
+  struct StepTiming {
+    uint64_t startNanoseconds;
+    uint64_t endNanoseconds;
   };
 
   // Bounds of one frame on the setTimingEnabled clock. steps is the number of fixed steps that ran in this frame (pipeline off)

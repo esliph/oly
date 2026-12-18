@@ -18,6 +18,7 @@ using oly::input::PhysicalButton;
 using oly::native_host::keyButtonOf;
 using oly::native_host::Window;
 using oly::native_host::detail::InputTranslation;
+using oly::native_host::detail::toLogical;
 
 namespace {
   struct KeyPair {
@@ -32,7 +33,7 @@ namespace {
     InputTranslation translation;
 
     bool send(SDL_Event& event) {
-      return translation.apply(engine, window.renderer(), event);
+      return translation.apply(engine, window, event);
     }
 
     bool key(SDL_Scancode scancode, bool down, bool repeat = false) {
@@ -256,7 +257,7 @@ TEST_CASE("a press counts only inside the logical area") {
   oly::input::PointerAction aim = session.engine.actions().declarePointer("aim");
   ButtonAction fire = session.engine.actions().declareButton("fire");
   session.engine.actions().bind(fire, MouseButton::Left);
-  SDL_SetRenderLogicalPresentation(session.window.renderer(), 160, 200, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+  session.window.setLogicalSize({160, 200});
 
   session.motion(100, 50);
   oly::input::PointerState inside = session.pointer(aim);
@@ -327,4 +328,14 @@ TEST_CASE("quit and close requests end the loop") {
   CHECK_FALSE(session.send(quit));
   CHECK_FALSE(session.windowEvent(SDL_EVENT_WINDOW_CLOSE_REQUESTED));
   CHECK(session.key(SDL_SCANCODE_W, true));
+}
+
+TEST_CASE("toLogical maps window points at pixel density 2") {
+  const auto inside = toLogical({640, 400}, {160, 200}, 2.0f, 100, 50);
+  const auto bar = toLogical({640, 400}, {160, 200}, 2.0f, 10, 50);
+
+  CHECK(inside.x == doctest::Approx(20.0f));
+  CHECK(inside.y == doctest::Approx(50.0f));
+  CHECK(bar.x == doctest::Approx(-70.0f));
+  CHECK(bar.y == doctest::Approx(50.0f));
 }

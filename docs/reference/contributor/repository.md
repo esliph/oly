@@ -100,6 +100,7 @@ The functions in `cmake/`. A game calls `oly_add_game` and a plugin `oly_add_plu
 | `oly_add_module(NAME <m> [DEPENDS ...] [OBJECT \| HEADER_ONLY])` | `OlyModule.cmake` | creates `oly_<m>` (alias `oly::<m>`) from `src/*.cpp` and links only the `DEPENDS` |
 | `oly_add_test(MODULE <m> NAME <suite> SOURCES ... [SUPPORT ...])` | `OlyModule.cmake` | registers a doctest suite as the executable `<m>_<suite>` and the test `<m>.<suite>` |
 | `oly_add_contract_death(MODULE <m> SOURCE <file> CASES ...)` | `OlyModule.cmake` | registers a module's death cases as `<m>.contract_death.<case>`, only with asserts on |
+| `oly_add_to_module_tests(<m> <target>)` | `OlyModule.cmake` | makes the target `oly_tests_<m>`, on first use, depend on a test executable; `oly_add_test` and `oly_add_contract_death` call it, and a test built with `add_executable` calls it itself. `./spur check <m>` builds that target |
 | `oly_add_bench(MODULE <m> NAME <n> SOURCES ...)` | `OlyModule.cmake` | registers the benchmark executable `<m>_bench_<n>` |
 | `oly_add_engine_plugin`, `oly_add_plugin` | `OlyPlugin.cmake` | a plugin of the engine, or of a game or third party ([CMake](../cmake.md#oly_add_plugin-and-oly_add_engine_plugin)) |
 | `oly_plugin_order` | `OlyPlugin.cmake` | the install order of a plugin list: dependencies first, each plugin once, list order among independent ones |

@@ -101,6 +101,14 @@ void frame(double nowSeconds);
 
 Runs one frame: the steps the elapsed time holds, then the extraction phases and the render phases ([The order of a frame](../contract/loop.md#the-order-of-a-frame)). The first call closes registration and reports every problem at once, as one `OLY_ASSERT` with one line per problem, each starting with `frame: ` ([Errors](../errors.md)). A time below the previous one stops with `OLY_ASSERT` (`frame: time <now> less than the previous <previous>`). A host calls it; to call it yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md).
 
+### `Engine::registrationClosed`
+
+```cpp
+bool registrationClosed() const noexcept;
+```
+
+`true` once the first `frame` call built the schedule. A plugin that must act before that call, such as `profiler::Plugin::start`, asserts on it.
+
 ### The pipelined mode
 
 `EngineConfig::pipelined` (off by default) runs the fixed steps of a frame on one simulation thread, which the `Engine` starts on the first launch and joins in its destructor, while the render phases of the same frame run on the calling thread. A frame then runs, in this order: it joins the steps of the previous frame, replays the host input, runs the extraction phases and the swap, launches the steps its time holds, and runs the render phases once the simulation thread has begun them ([The order of a frame](../contract/loop.md#the-order-of-a-frame)). The screen shows the state after the steps launched one frame earlier. Replays are equal in both modes while the extraction systems leave the simulation alone: the same input gives the same `World` ([Pipeline](../contract/loop.md#the-pipelined-mode)).
@@ -832,6 +840,27 @@ for (const oly::app::SystemTiming& timing : engine.systemTimings()) {
 }
 ```
 
+### The records of a frame
+
+```cpp
+const FrameRecord& lastFrameRecord() const noexcept;
+bool pipelined() const noexcept;
+```
+
+With timing on, the `Engine` keeps the records of every fixed step of a frame, not only the last one. `lastFrameRecord()` returns the record of the last frame that returned with timing on. It is empty before that frame and while timing is off. `pipelined()` is `EngineConfig::pipelined`.
+
+A `FrameRecord` (`oly/app/frame_record.hpp`) holds:
+
+- `frame()`: the frame's `FrameTiming`, which `Engine::frameTiming()` returns too.
+- `steps()`: one `StepTiming` (`startNanoseconds`, `endNanoseconds`) per fixed step, in order, at most `maxSteps()`.
+- `stepSystems(step)` and `stepFlushes(step)`: the `SystemTiming` and `FlushTiming` entries of the fixed-step phases, as they were when that step ended. `stepSystemCount()` and `stepFlushCount()` are their sizes.
+- `stepBlocks(step, slot)`: the `BlockTiming` entries of `stepSystems(step)[slot]` in that step.
+- `frameSystems()` and `frameFlushes()`: the entries of the extraction phases, then of the render phases. A system of a render phase that did not run in this frame has `ran == false`.
+
+In [the pipelined mode](#the-pipelined-mode) the steps of a record are the ones its frame joined, which the frame before launched, so a step can start before the render of the record before it ends.
+
+The finished record does not change while the next frame runs, so a system of frame k + 1 reads frame k. A reference to it is valid until the next `frame` returns, and the names in it until the next `setTimingEnabled`. The storage is allocated when the timing slots are built: a timed frame allocates nothing for it.
+
 ### `Engine::systemTimings` and `Engine::flushTimings`
 
 ```cpp
@@ -879,10 +908,12 @@ struct FlushTiming {
   PhaseId phase;
   std::string_view phaseName;
   uint64_t nanoseconds;
+  uint64_t startNanoseconds;
+  uint64_t endNanoseconds;
 };
 ```
 
-`ran` is `false` when the pause or the system's states skipped it. `startNanoseconds` and `endNanoseconds` count from the `setTimingEnabled(true)` call, and `nanoseconds` is their difference. `thread` is the thread that ran the system, 0 for the one that calls `frame`. `blocks` is the number of blocks of its parallel queries in that run, 0 for a system with none. A `BlockTiming` spans from the thread's first block's start to its last block's end. The types are in `oly/app/timing.hpp`.
+`ran` is `false` when the pause or the system's states skipped it. `startNanoseconds` and `endNanoseconds` count from the `setTimingEnabled(true)` call, and `nanoseconds` is their difference. `thread` is the thread that ran the system, 0 for the one that calls `frame`. `blocks` is the number of blocks of its parallel queries in that run, 0 for a system with none. A `BlockTiming` spans from the thread's first block's start to its last block's end. A `FlushTiming` spans the flush that ends its phase, on the same clock: it starts after the phase's systems, `nanoseconds` is `endNanoseconds - startNanoseconds`, and a render phase, which flushes nothing, records both at the end of the phase. The types are in `oly/app/timing.hpp`.
 
 ## Host devices
 

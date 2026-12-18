@@ -12,6 +12,7 @@ The `./spur` tasks of the engine repository, run from Git Bash at the repository
 - These host variables reach the container, and one unset on the host stays unset in it: `PRESET`, `OLY_FUZZ_SEED`, `OLY_FUZZ_OPS` and `CTEST_PARALLEL_LEVEL`.
 - The compiler cache is on in the `dev`, `wasm` and `windows` containers: `CCACHE_DIR` is `/app/build/.ccache`, `CCACHE_MAXSIZE` is `500M`, and `CMAKE_C_COMPILER_LAUNCHER` and `CMAKE_CXX_COMPILER_LAUNCHER` are `ccache`. A host variable of the same name replaces each default.
 - Every build task runs at most 6 jobs.
+- `test` and `check` run 6 tests at a time in the `dev` and `wasm` containers, and one at a time in `windows`. A `CTEST_PARALLEL_LEVEL` set on the host replaces the 6; CI sets 4.
 - An image that has no `docker` and no `OLY_TOOLCHAIN` stops the task with exit code 69: rebuild the images with `./spur images`.
 - `-x` and `-n` on the host show only the dispatch to the container. `./spur dev ./spur -x test` traces a task inside it.
 
@@ -23,9 +24,11 @@ The `./spur` tasks of the engine repository, run from Git Bash at the repository
 | `configure` | by preset | `cmake --preset $PRESET` (default `debug-asan`); a `wasm*` preset runs `schema-tool` first |
 | `build` | by preset | configures and builds `$PRESET` (default `debug-asan`) |
 | `test` | by preset | builds `$PRESET` (default `debug-asan`) and runs `ctest --preset $PRESET --no-tests=error` |
+| `check` | by preset | `check <module> [suite]` builds only the tests of a module, or one suite, on `$PRESET` (default `dev`), and runs them; see [Native C++](#native-c) |
+| `clean` | host | removes the `dev` and `debug-asan` build volumes of this checkout |
 | `native-games-test` | `dev` | `test` on a `native-games*` preset (default `native-games`) |
 | `windows-test` | `windows` | `test` on a `windows*` preset (default `windows`), under Wine |
-| `tsan-test` | `dev` | `test` on `debug-tsan` under ThreadSanitizer; with no argument it runs `-R '^(core\|ecs\|app)\.'` |
+| `tsan-test` | `dev` | `test` on `debug-tsan` under ThreadSanitizer; with no argument it runs `-R '^(core\|ecs\|app\|assets)\.'` |
 | `dev` | `dev` | a command, or a shell, in the `dev` container |
 | `wasm` | `wasm` | a command, or a shell, in the `wasm` container |
 | `windows` | `windows` | a command, or a shell, in the `windows` container |
@@ -64,7 +67,8 @@ Every preset builds in `build/<preset>/`, with `OLY_WERROR=ON` except where the 
 
 | Preset | Build | What for |
 |---|---|---|
-| `debug-asan` (default) | Debug, ASan + UBSan, asserts on | the tests |
+| `debug-asan` (default) | Debug, ASan + UBSan, asserts on, Ninja | the tests of `./spur test`, and CI |
+| `dev` | Debug, no sanitizer, asserts on, Ninja and lld | `./spur check`, the loop of an edit |
 | `debug-tsan` | Debug, TSan, asserts on | `./spur tsan-test` |
 | `release` | Release, asserts off, tests and benchmarks | tests and benchmarks |
 | `relwithdebinfo` | RelWithDebInfo, asserts off, benchmarks, no tests | benchmarks under `perf` |
@@ -76,6 +80,8 @@ Every preset builds in `build/<preset>/`, with `OLY_WERROR=ON` except where the 
 | `native-games` | `debug-asan` with the native host and the test games | the native host on Linux |
 | `native-games-release` | `release` with the native host and the test games, no tests | |
 | `windows`, `windows-release` | MinGW cross-build with `cmake/toolchains/mingw-w64.cmake`, the native host and the test games; `windows-release` is Release, asserts off, no tests | the native host on Windows |
+
+The trees of `dev` and `debug-asan` are in Docker volumes, not in `build/`: `oly-build-<key>-dev` and `oly-build-<key>-debug-asan`, mounted at `/app/build/dev` and `/app/build/debug-asan`. `<key>` is a number made from the path of the checkout, so each worktree has its own pair; `OLY_CHECKOUT` carries it to Compose, and a direct `docker compose` call without it uses `default`. Windows does not see these two trees; inside the container the paths are the same (`./spur dev ./build/debug-asan/tests/<executable>`). `./spur clean` removes the pair of this checkout, and fails, with Docker's message, while a container uses it. `native-games` inherits Ninja from `debug-asan`; the other presets keep their generator.
 
 `native-games-test` takes only `native-games*` presets, `windows-test` only `windows*` presets, and `ts` and `games-test` only `wasm-games*` presets; another preset exits with 64. The first configure of a `native-games*` or `windows*` preset fetches SDL3.
 
@@ -95,6 +101,10 @@ The presets set these CMake options. The options a game sets are in [CMake](../c
 ## Native C++
 
 ```sh
+./spur check ecs                  # build and run the tests of one module, without the slow ones
+./spur check ecs queries          # one suite, slow or not (also contract_death)
+PRESET=native-games ./spur check render2d   # a module that needs the native host
+./spur clean                      # remove the two build volumes of this checkout
 ./spur test                       # configure, build and ctest in the debug-asan preset
 ./spur test -R '^ecs\.'           # one module
 ./spur test -R 'ecs.unit_world'   # one suite
@@ -106,12 +116,16 @@ PRESET=release ./spur build       # tests and benchmarks in Release, asserts off
 ./spur format-check $(git ls-files '*.cpp' '*.hpp')   # from a git worktree
 ```
 
+`check <module>` builds the target `oly_tests_<module>` and runs `^<module>\.` without the label `slow`; `check <module> <suite>` builds `<module>_<suite>` and runs `^<module>\.<suite>(\.|$)`, `slow` included. The label `slow` is on `ecs.fuzz_vs_model`, `physics2d.determinism` and `app.negative_compile.*` (`./spur check app negative_compile` runs those five). `./spur test` and CI run every test. A module or suite that does not exist fails: with no argument or more than two, `check` exits with 64, and ctest runs with `--no-tests=error`. `check` configures only a tree with no `build.ninja` or `Makefile`; after editing a preset, run `PRESET=dev ./spur configure`.
+
+`check` does not show what a header of one module breaks in another: `./spur test` does.
+
 The fuzz tests read the seed and the number of operations from `OLY_FUZZ_SEED` and `OLY_FUZZ_OPS`, and print the seed they used to stderr.
 
 ## ThreadSanitizer
 
 ```sh
-./spur tsan-test                  # core, ecs and app under TSan
+./spur tsan-test                  # core, ecs, app and assets under TSan
 ./spur tsan-test -R '^core\.job_pool'
 ```
 
