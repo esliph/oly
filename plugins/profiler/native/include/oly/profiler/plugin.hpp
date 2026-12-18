@@ -16,6 +16,10 @@ namespace oly::app {
   class FrameRecord;
 }
 
+namespace oly::profiler::detail {
+  struct RecorderHandle;
+}
+
 namespace oly::profiler {
   // The extraction phase, before app::Extract, where the profiler copies the frame that finished.
   struct Record {};
@@ -55,6 +59,8 @@ namespace oly::profiler {
 
   class Plugin final : public app::Plugin {
    private:
+    friend struct detail::RecorderHandle;
+
     struct Slot {
       uint64_t number;
       app::FrameTiming timing;
@@ -102,10 +108,8 @@ namespace oly::profiler {
     // False when the file cannot be opened or written; a failed write may leave a partial file.
     bool writeTrace(const std::filesystem::path& path) const;
 
-    // Public for the system that start registers; a caller never calls it.
-    void recordFinishedFrame();
-
    private:
+    void recordFinishedFrame();
     void sizeRing(const app::FrameRecord& record);
     size_t reserveIntervals(size_t count);
     void evictOldest();

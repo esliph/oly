@@ -6,13 +6,19 @@
 #include "oly/core/assert.hpp"
 
 namespace oly::profiler {
-  namespace {
+  namespace detail {
     struct RecorderHandle {
       Plugin* plugin;
-    };
 
-    void record(app::FrameRes<const RecorderHandle> handle) {
-      handle->plugin->recordFinishedFrame();
+      void record() const {
+        plugin->recordFinishedFrame();
+      }
+    };
+  }
+
+  namespace {
+    void record(app::FrameRes<const detail::RecorderHandle> handle) {
+      handle->record();
     }
 
     uint32_t laneOf(uint32_t thread, uint32_t callingLane) {
@@ -98,7 +104,7 @@ namespace oly::profiler {
     started_ = true;
 
     engine_->setTimingEnabled(true);
-    engine_->insertFrameResource(RecorderHandle{this});
+    engine_->insertFrameResource(detail::RecorderHandle{this});
     engine_->addPhase<Record>(app::Extraction{}).before<app::Extract>();
     engine_->addSystem<&record>(Record{}, "profiler.record");
   }

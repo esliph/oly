@@ -1,8 +1,10 @@
 #include <cstdio>
 #include <fstream>
+#include <locale>
 #include <ostream>
 #include <string>
 
+#include "oly/profiler/detail/trace_format.hpp"
 #include "oly/profiler/plugin.hpp"
 
 namespace oly::profiler {
@@ -25,12 +27,22 @@ namespace oly::profiler {
       out << '"';
     }
 
-    // Integer math, so a nanosecond is never rounded.
-    void writeMicroseconds(std::ostream& out, uint64_t nanoseconds) {
-      char text[32];
-      std::snprintf(text, sizeof text, "%llu.%03llu", static_cast<unsigned long long>(nanoseconds / 1000), static_cast<unsigned long long>(nanoseconds % 1000));
-      out << text;
-    }
+    // A game's global locale must not put a separator in a number of the JSON.
+    class ClassicLocale {
+     private:
+      std::ostream& out_;
+      std::locale previous_;
+
+     public:
+      explicit ClassicLocale(std::ostream& out)
+        : out_(out),
+          previous_(out.imbue(std::locale::classic())) {}
+      ClassicLocale(const ClassicLocale&) = delete;
+      ClassicLocale& operator=(const ClassicLocale&) = delete;
+      ~ClassicLocale() {
+        out_.imbue(previous_);
+      }
+    };
 
     const char* categoryOf(IntervalKind kind) {
       switch (kind) {
@@ -76,16 +88,25 @@ namespace oly::profiler {
       out << "{\"name\":";
       writeName(out, interval, frameNumber, step);
       out << ",\"cat\":\"" << categoryOf(interval.kind) << "\",\"ph\":\"X\",\"ts\":";
-      writeMicroseconds(out, interval.startNanoseconds);
+      detail::writeMicroseconds(out, interval.startNanoseconds);
       out << ",\"dur\":";
-      writeMicroseconds(out, interval.endNanoseconds - interval.startNanoseconds);
+      detail::writeMicroseconds(out, interval.endNanoseconds - interval.startNanoseconds);
       out << ",\"pid\":1,\"tid\":" << interval.lane << ",\"args\":";
       writeArguments(out, interval);
       out << '}';
     }
   }
 
+  namespace detail {
+    void writeMicroseconds(std::ostream& out, uint64_t nanoseconds) {
+      char text[32];
+      std::snprintf(text, sizeof text, "%llu.%03llu", static_cast<unsigned long long>(nanoseconds / 1000), static_cast<unsigned long long>(nanoseconds % 1000));
+      out << text;
+    }
+  }
+
   void Plugin::writeTrace(std::ostream& out) const {
+    const ClassicLocale classicLocale(out);
     out << "{\"traceEvents\":[";
     const char* separator = "\n";
 

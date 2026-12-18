@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <locale>
 #include <map>
 #include <sstream>
 #include <string>
@@ -13,6 +16,7 @@
 #include "components.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/parallel.hpp"
+#include "oly/profiler/detail/trace_format.hpp"
 #include "oly/profiler/plugin.hpp"
 #include "trace_reader.hpp"
 
@@ -65,8 +69,8 @@ namespace {
       engine.addSystem<&idle>(Extract{}, "extract");
     }
 
-    void addParallelSystem() {
-      for (uint64_t index = 0; index < oly::app::ParallelBlockRows * 16; ++index) {
+    void addParallelSystem(uint64_t blockCount = 16) {
+      for (uint64_t index = 0; index < oly::app::ParallelBlockRows * blockCount; ++index) {
         world.spawn(A{index});
       }
 
@@ -313,19 +317,56 @@ TEST_CASE("a control character in a name is escaped") {
   CHECK(text.find('\t') == std::string::npos);
 }
 
-TEST_CASE("times are exact microseconds") {
+TEST_CASE("times are exact microseconds, padded to three decimals") {
+  const std::pair<uint64_t, const char*> cases[] = {{0, "0.000"}, {7, "0.007"}, {1005, "1.005"}, {999999, "999.999"}, {1234567, "1234.567"}};
+
+  for (const auto& [nanoseconds, text] : cases) {
+    CAPTURE(nanoseconds);
+    std::ostringstream out;
+    oly::profiler::detail::writeMicroseconds(out, nanoseconds);
+
+    CHECK(out.str() == text);
+  }
+}
+
+TEST_CASE("a global locale with digit grouping leaves the numbers of the trace plain") {
+  struct Grouping : std::numpunct<char> {
+    char do_thousands_sep() const override {
+      return ',';
+    }
+    std::string do_grouping() const override {
+      return "\1";
+    }
+  };
+
   Fixture fixture;
+  fixture.addParallelSystem(64);
   fixture.profiler.start();
   fixture.run(3);
 
-  const FrameSample sample = fixture.profiler.frame(0);
-  std::ostringstream out;
-  fixture.profiler.writeTrace(out);
+  const std::locale previous = std::locale::global(std::locale(std::locale::classic(), new Grouping));
+  const std::filesystem::path path = std::filesystem::temp_directory_path() / "oly_profiler_locale_trace.json";
+  std::ostringstream stream;
+  fixture.profiler.writeTrace(stream);
+  const bool written = fixture.profiler.writeTrace(path);
+  std::locale::global(previous);
 
-  CHECK(microseconds(1234567) == "1234.567");
-  CHECK(microseconds(5) == "0.005");
-  CHECK(out.str().find("\"ts\":" + microseconds(sample.intervals[0].startNanoseconds) + ",") != std::string::npos);
-  CHECK(out.str().find("\"dur\":" + microseconds(sample.intervals[0].endNanoseconds - sample.intervals[0].startNanoseconds) + ",") != std::string::npos);
+  REQUIRE(written);
+  std::ifstream file(path, std::ios::binary);
+  const std::string fileText((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+  std::filesystem::remove(path);
+
+  uint32_t blockNumbersAboveNine = 0;
+
+  for (const std::string& text : {stream.str(), fileText}) {
+    for (const Event& event : trace_reader::eventsOf(trace_reader::parse(text))) {
+      if (event.category == "blocks") {
+        blockNumbersAboveNine += std::stoul(event.args.at("blocks").text) > 9 ? 1 : 0;
+      }
+    }
+  }
+
+  CHECK(blockNumbersAboveNine > 0);
 }
 
 TEST_CASE("an unwritable path returns false") {
