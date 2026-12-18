@@ -151,7 +151,7 @@ namespace oly::render2d::detail {
         refreshKnownAtlas(extracted.handle, *atlases.get(assets::typed<Atlas>(extracted.handle)), known);
       }
 
-      const bool current = std::ranges::equal(drawList.atlases, known, [](const ExtractedAtlas& left, const ExtractedAtlas& right) { return left.handle == right.handle && left.revision == right.revision; });
+      const bool current = std::ranges::equal(drawList.atlases, known, [](const ExtractedAtlas& left, const ExtractedAtlas& right) static { return left.handle == right.handle && left.revision == right.revision; });
 
       if (!current) {
         drawList.atlases = known;

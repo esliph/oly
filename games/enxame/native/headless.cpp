@@ -7,11 +7,13 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #ifdef __linux__
@@ -41,7 +43,7 @@
 namespace enxame {
   namespace {
     struct FileCloser {
-      void operator()(std::FILE* file) const {
+      static void operator()(std::FILE* file) {
         std::fclose(file);
       }
     };
@@ -238,9 +240,7 @@ namespace enxame {
 
       for (size_t index = 0; index < waves.size(); ++index) {
         const WaveRecord& wave = waves[index];
-        char text[320];
-        std::snprintf(text, sizeof(text), "%s\n    { \"wave\": %u, \"archetypes\": %u, \"liveEntities\": %u, \"columnBytes\": %llu, \"residentBytes\": ", index == 0 ? "" : ",", wave.wave, wave.archetypes, wave.liveEntities, static_cast<unsigned long long>(wave.columnBytes));
-        json += text;
+        json += std::format("{}\n    {{ \"wave\": {}, \"archetypes\": {}, \"liveEntities\": {}, \"columnBytes\": {}, \"residentBytes\": ", index == 0 ? "" : ",", wave.wave, wave.archetypes, wave.liveEntities, wave.columnBytes);
         json += wave.residentBytes < 0 ? "null" : std::to_string(wave.residentBytes);
         json += ", \"archetypeRemovals\": " + std::to_string(wave.archetypeRemovals) + " }";
       }
@@ -249,7 +249,7 @@ namespace enxame {
     }
 
     // chunkSource is "assets" or "naive": the loader the run measured.
-    std::string s7SegmentsJson(const Measurements& measurements, const char* hash, const char* chunkSource) {
+    std::string s7SegmentsJson(const Measurements& measurements, std::string_view hash, std::string_view chunkSource) {
       const std::vector<uint64_t>& resident = measurements.residentStepNanoseconds;
       const std::vector<uint64_t>& streaming = measurements.streamingStepNanoseconds;
       std::string bytesAfterLap = "[";
@@ -263,31 +263,22 @@ namespace enxame {
 
       bytesAfterLap += "]";
       chunksAfterLap += "]";
-      char ratio[32] = "null";
+      std::string ratio = "null";
       const uint64_t residentP99 = percentileOrZero(resident, 99.0);
 
       if (!streaming.empty() && residentP99 > 0) {
-        std::snprintf(ratio, sizeof(ratio), "%.3f", static_cast<double>(percentileOrZero(streaming, 100.0)) / static_cast<double>(residentP99));
+        ratio = std::format("{:.3f}", static_cast<double>(percentileOrZero(streaming, 100.0)) / static_cast<double>(residentP99));
       }
 
-      char text[900];
-      std::snprintf(text, sizeof(text), "{ \"worldHash\": \"%s\", \"chunkSource\": \"%s\", \"segments\": { \"resident\": { \"p50\": %llu, \"p99\": %llu, \"max\": %llu }, \"streaming\": { \"p50\": %llu, \"p99\": %llu, \"max\": %llu, \"residentBytesAfterLap\": %s, \"liveChunksAfterLap\": %s } }, \"ratio\": %s }",
-                    hash, chunkSource, static_cast<unsigned long long>(percentileOrZero(resident, 50.0)), static_cast<unsigned long long>(residentP99), static_cast<unsigned long long>(percentileOrZero(resident, 100.0)),
-                    static_cast<unsigned long long>(percentileOrZero(streaming, 50.0)), static_cast<unsigned long long>(percentileOrZero(streaming, 99.0)), static_cast<unsigned long long>(percentileOrZero(streaming, 100.0)),
-                    bytesAfterLap.c_str(), chunksAfterLap.c_str(), ratio);
-
-      return text;
+      return std::format("{{ \"worldHash\": \"{}\", \"chunkSource\": \"{}\", \"segments\": {{ \"resident\": {{ \"p50\": {}, \"p99\": {}, \"max\": {} }}, \"streaming\": {{ \"p50\": {}, \"p99\": {}, \"max\": {}, \"residentBytesAfterLap\": {}, \"liveChunksAfterLap\": {} }} }}, \"ratio\": {} }}",
+                         hash, chunkSource, percentileOrZero(resident, 50.0), residentP99, percentileOrZero(resident, 100.0), percentileOrZero(streaming, 50.0), percentileOrZero(streaming, 99.0), percentileOrZero(streaming, 100.0), bytesAfterLap, chunksAfterLap, ratio);
     }
 
     std::string measuresOf(ScenarioId scenario, oly::ecs::World& world, const oly::app::Engine& engine, const Measurements& measurements) {
-      char hash[32];
-      std::snprintf(hash, sizeof(hash), "0x%016llx", static_cast<unsigned long long>(worldHash(world)));
-      char text[400];
+      const std::string hash = std::format("0x{:016x}", worldHash(world));
 
       if (scenario == ScenarioId::S5) {
-        std::snprintf(text, sizeof(text), "{ \"worldHash\": \"%s\", \"enemiesLeft\": %zu, \"turrets\": %zu }", hash, countOf<game::Enemy>(world), countOf<game::Turret>(world));
-
-        return text;
+        return std::format("{{ \"worldHash\": \"{}\", \"enemiesLeft\": {}, \"turrets\": {} }}", hash, countOf<game::Enemy>(world), countOf<game::Turret>(world));
       }
 
       if (scenario == ScenarioId::S7) {
@@ -306,9 +297,8 @@ namespace enxame {
         }
 
         const uint64_t removals = oly::ecs::archetypeRemovalCount(world);
-        std::snprintf(text, sizeof(text), "{ \"worldHash\": \"%s\", \"transitionsPerStep\": { \"p50\": %llu, \"max\": %llu }, \"updateAfterFlushMedian\": %s, \"archetypeRemovals\": { \"total\": %llu, \"afterSettling\": %llu } }", hash, static_cast<unsigned long long>(percentile(transitions, 50.0)), static_cast<unsigned long long>(percentile(transitions, 100.0)), flushMedian.c_str(), static_cast<unsigned long long>(removals), static_cast<unsigned long long>(removals - measurements.removalsWhileSettling));
 
-        return text;
+        return std::format("{{ \"worldHash\": \"{}\", \"transitionsPerStep\": {{ \"p50\": {}, \"max\": {} }}, \"updateAfterFlushMedian\": {}, \"archetypeRemovals\": {{ \"total\": {}, \"afterSettling\": {} }} }}", hash, percentile(transitions, 50.0), percentile(transitions, 100.0), flushMedian, removals, removals - measurements.removalsWhileSettling);
       }
 
       if (scenario == ScenarioId::S6) {
@@ -323,19 +313,15 @@ namespace enxame {
 
         for (size_t slot = 0; slot < systems.size() && slot < measurements.systemNanoseconds.size(); ++slot) {
           if (systems[slot].name == "propagateTransforms") {
-            char number[32];
-            std::snprintf(number, sizeof(number), "%.3f", static_cast<double>(medianOf(measurements.systemNanoseconds[slot])) / static_cast<double>(visited));
-            perEntity = number;
+            perEntity = std::format("{:.3f}", static_cast<double>(medianOf(measurements.systemNanoseconds[slot])) / static_cast<double>(visited));
           }
         }
 
-        std::snprintf(text, sizeof(text), "{ \"worldHash\": \"%s\", \"visitedEntities\": %zu, \"propagateTransformsNanosecondsPerEntity\": %s }", hash, visited, perEntity.c_str());
-
-        return text;
+        return std::format("{{ \"worldHash\": \"{}\", \"visitedEntities\": {}, \"propagateTransformsNanosecondsPerEntity\": {} }}", hash, visited, perEntity);
       }
 
       if (scenario == ScenarioId::S8 || scenario == ScenarioId::S8w) {
-        return std::string("{ \"worldHash\": \"") + hash + "\", \"waves\": " + wavesJson(measurements.waves) + " }";
+        return "{ \"worldHash\": \"" + hash + "\", \"waves\": " + wavesJson(measurements.waves) + " }";
       }
 
       if (scenario == ScenarioId::S2) {
@@ -346,12 +332,10 @@ namespace enxame {
           total += allocated;
         }
 
-        std::snprintf(text, sizeof(text), "{ \"worldHash\": \"%s\", \"allocationsPerStep\": { \"p50\": %llu, \"max\": %llu, \"total\": %llu } }", hash, static_cast<unsigned long long>(percentile(perStep, 50.0)), static_cast<unsigned long long>(percentile(perStep, 100.0)), static_cast<unsigned long long>(total));
-
-        return text;
+        return std::format("{{ \"worldHash\": \"{}\", \"allocationsPerStep\": {{ \"p50\": {}, \"max\": {}, \"total\": {} }} }}", hash, percentile(perStep, 50.0), percentile(perStep, 100.0), total);
       }
 
-      return "{ \"worldHash\": \"" + std::string(hash) + "\" }";
+      return "{ \"worldHash\": \"" + hash + "\" }";
     }
 
     std::optional<std::vector<std::byte>> readFileBytes(const std::string& path) {
@@ -530,10 +514,7 @@ namespace enxame {
     }
 
     std::string sampleJson(const SaveSample& sample) {
-      char text[160];
-      std::snprintf(text, sizeof(text), "{ \"saveNanoseconds\": %llu, \"restoreNanoseconds\": %llu, \"bytes\": %llu }", static_cast<unsigned long long>(sample.saveNanoseconds), static_cast<unsigned long long>(sample.restoreNanoseconds), static_cast<unsigned long long>(sample.bytes));
-
-      return text;
+      return std::format("{{ \"saveNanoseconds\": {}, \"restoreNanoseconds\": {}, \"bytes\": {} }}", sample.saveNanoseconds, sample.restoreNanoseconds, sample.bytes);
     }
 
     // S4: the horde of S1 at the given size and the factory of S2, each saved and restored once.

@@ -1,4 +1,4 @@
-#include <cstdio>
+#include <format>
 #include <fstream>
 #include <locale>
 #include <ostream>
@@ -16,9 +16,7 @@ namespace oly::profiler {
         if (character == '"' || character == '\\') {
           out << '\\' << character;
         } else if (static_cast<unsigned char>(character) < 0x20) {
-          char escape[7];
-          std::snprintf(escape, sizeof escape, "\\u%04x", static_cast<unsigned>(static_cast<unsigned char>(character)));
-          out << escape;
+          out << std::format("\\u{:04x}", static_cast<unsigned char>(character));
         } else {
           out << character;
         }
@@ -99,9 +97,7 @@ namespace oly::profiler {
 
   namespace detail {
     void writeMicroseconds(std::ostream& out, uint64_t nanoseconds) {
-      char text[32];
-      std::snprintf(text, sizeof text, "%llu.%03llu", static_cast<unsigned long long>(nanoseconds / 1000), static_cast<unsigned long long>(nanoseconds % 1000));
-      out << text;
+      out << std::format("{}.{:03}", nanoseconds / 1000, nanoseconds % 1000);
     }
   }
 

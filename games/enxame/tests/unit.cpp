@@ -66,7 +66,7 @@ namespace {
     std::ifstream file(path, std::ios::binary);
     std::vector<char> characters{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
     std::vector<std::byte> bytes(characters.size());
-    std::transform(characters.begin(), characters.end(), bytes.begin(), [](char character) { return static_cast<std::byte>(character); });
+    std::transform(characters.begin(), characters.end(), bytes.begin(), [](char character) static { return static_cast<std::byte>(character); });
 
     return bytes;
   }

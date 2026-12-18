@@ -23,7 +23,7 @@ namespace oly::render2d {
     constexpr size_t RectangleBytes = 8;
 
     struct SurfaceDestroyer {
-      void operator()(SDL_Surface* surface) const {
+      static void operator()(SDL_Surface* surface) {
         SDL_DestroySurface(surface);
       }
     };

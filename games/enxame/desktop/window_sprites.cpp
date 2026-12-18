@@ -1,6 +1,7 @@
 #include "window_sprites.hpp"
 
 #include <cstdint>
+#include <utility>
 
 #include "oly/app/system_parameters.hpp"
 #include "oly/render2d/schema.generated.hpp"
@@ -26,7 +27,7 @@ namespace enxame {
 
     template <class Tag>
     void attach(Bare<Tag>& entities, oly::app::Commands& commands, const WindowAtlas& atlas, Kind kind, float size) {
-      const uint16_t rectangle = static_cast<uint16_t>(kind) % PlaceholderRectangles;
+      const uint16_t rectangle = std::to_underlying(kind) % PlaceholderRectangles;
 
       entities.each([&](oly::ecs::Entity entity) { commands.add(entity, oly::render2d::Sprite{atlas.handle, rectangle, size, size, 255, 255, 255, 255, EntityLayer}); });
     }

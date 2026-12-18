@@ -119,7 +119,7 @@ namespace oly::physics2d {
       scratch->touching.clear();
       collectTouching(state.colliders, scratch->candidates, scratch->touching);
 
-      std::sort(scratch->touching.begin(), scratch->touching.end(), [](const TouchingPair& pair, const TouchingPair& other) { return pairKeyLess(pair.pair, other.pair); });
+      std::sort(scratch->touching.begin(), scratch->touching.end(), [](const TouchingPair& pair, const TouchingPair& other) static { return pairKeyLess(pair.pair, other.pair); });
 
       scratch->pairs.clear();
 

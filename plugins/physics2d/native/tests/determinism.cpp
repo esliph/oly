@@ -240,7 +240,7 @@ namespace {
   }
 
   oly::shapes2d::Aabb boundsOf(const Posed& shape) {
-    return std::visit([](const auto& posed) { return oly::shapes2d::bounds(posed); }, shape);
+    return std::visit([](const auto& posed) static { return oly::shapes2d::bounds(posed); }, shape);
   }
 
   // The bounds test is part of the reference: the grid only offers pairs whose AABBs touch.
@@ -254,7 +254,7 @@ namespace {
 
     for (size_t first = 0; first < posed.size(); ++first) {
       for (size_t second = first + 1; second < posed.size(); ++second) {
-        const bool touching = oly::shapes2d::overlaps(bounds[first], bounds[second]) && std::visit([](const auto& firstShape, const auto& secondShape) { return oly::shapes2d::overlaps(firstShape, secondShape); }, posed[first].shape, posed[second].shape);
+        const bool touching = oly::shapes2d::overlaps(bounds[first], bounds[second]) && std::visit([](const auto& firstShape, const auto& secondShape) static { return oly::shapes2d::overlaps(firstShape, secondShape); }, posed[first].shape, posed[second].shape);
 
         if (touching) {
           const uint64_t firstKey = (uint64_t(posed[first].entity.index) << 32) | posed[first].entity.generation;
@@ -489,7 +489,7 @@ namespace {
     std::vector<oly::ecs::Entity> found;
 
     for (const PosedCollider& collider : posed) {
-      const bool touching = std::visit([](const auto& probeShape, const auto& colliderShape) { return oly::shapes2d::overlaps(probeShape, colliderShape); }, shape, collider.shape);
+      const bool touching = std::visit([](const auto& probeShape, const auto& colliderShape) static { return oly::shapes2d::overlaps(probeShape, colliderShape); }, shape, collider.shape);
 
       if (touching) {
         found.push_back(collider.entity);
@@ -539,7 +539,7 @@ namespace {
   }
 
   bool samePoses(const std::vector<PosedCollider>& first, const std::vector<PosedCollider>& second) {
-    return std::equal(first.begin(), first.end(), second.begin(), second.end(), [](const PosedCollider& firstCollider, const PosedCollider& secondCollider) {
+    return std::equal(first.begin(), first.end(), second.begin(), second.end(), [](const PosedCollider& firstCollider, const PosedCollider& secondCollider) static {
       const oly::shapes2d::Aabb firstBounds = boundsOf(firstCollider.shape);
       const oly::shapes2d::Aabb secondBounds = boundsOf(secondCollider.shape);
 
@@ -668,7 +668,7 @@ namespace {
       return !entities.empty();
     };
 
-    CHECK(std::any_of(buffers.distances.begin(), buffers.distances.end(), [](float distance) { return distance > 0.0f; }));
+    CHECK(std::any_of(buffers.distances.begin(), buffers.distances.end(), [](float distance) static { return distance > 0.0f; }));
     CHECK(std::any_of(buffers.overlapping.begin(), buffers.overlapping.end(), isFilled));
     CHECK(std::any_of(buffers.containing.begin(), buffers.containing.end(), isFilled));
   }

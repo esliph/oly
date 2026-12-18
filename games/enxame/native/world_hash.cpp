@@ -69,7 +69,7 @@ namespace enxame {
       entities.push_back(entity);
     });
 
-    std::sort(entities.begin(), entities.end(), [](oly::ecs::Entity left, oly::ecs::Entity right) {
+    std::sort(entities.begin(), entities.end(), [](oly::ecs::Entity left, oly::ecs::Entity right) static {
       return left.index != right.index ? left.index < right.index : left.generation < right.generation;
     });
 

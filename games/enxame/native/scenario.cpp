@@ -254,7 +254,7 @@ namespace enxame {
   }
 
   const ScenarioInfo& scenarioInfo(ScenarioId scenario) {
-    return Table[static_cast<size_t>(scenario)];
+    return Table[std::to_underlying(scenario)];
   }
 
   std::span<const ScenarioId> listedScenarios() {

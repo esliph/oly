@@ -472,7 +472,7 @@ TEST_CASE("an entity typed in the field that is not alive is reported next to it
   session.pressEnter();
   session.frames(1);
 
-  CHECK(text.lastFrame.find("not alive") != std::string::npos);
+  CHECK(text.lastFrame.contains("not alive"));
 }
 
 TEST_CASE("a page past the rows left after entities die starts again at the first row") {
@@ -509,7 +509,7 @@ TEST_CASE("a page past the rows left after entities die starts again at the firs
   activate(scopedId(window, "Refresh"));
   session.frames(2);
 
-  CHECK(text.lastFrame.find("rows 0..40 of 40") != std::string::npos);
+  CHECK(text.lastFrame.contains("rows 0..40 of 40"));
 }
 
 TEST_CASE("a selected archetype stays selected when another one is removed and the list shifts") {
@@ -534,7 +534,7 @@ TEST_CASE("a selected archetype stays selected when another one is removed and t
   const ImGuiID window = panelWindowId();
   activate(scopedId(scopedId(scopedId(window, "Archetypes"), markerArchetype), markerLabel));
   session.frames(2);
-  CHECK(text.lastFrame.find("of 120") != std::string::npos);
+  CHECK(text.lastFrame.contains("of 120"));
 
   session.world.destroy(before);
   session.world.collectArchetypes(1);
@@ -542,7 +542,7 @@ TEST_CASE("a selected archetype stays selected when another one is removed and t
   activate(scopedId(window, "Refresh"));
   session.frames(2);
 
-  CHECK(text.lastFrame.find("of 120") != std::string::npos);
+  CHECK(text.lastFrame.contains("of 120"));
 }
 
 TEST_CASE("a key press reaches the game unless a field of the panel has the keyboard") {
@@ -595,7 +595,7 @@ TEST_CASE("a handle field is drawn as its path and state, with no input widget")
   activate(imageField);
   session.frames(2);
 
-  CHECK(text.lastFrame.find("image: a.txt (Loaded)") != std::string::npos);
+  CHECK(text.lastFrame.contains("image: a.txt (Loaded)"));
   CHECK(ImGui::GetActiveID() != imageField);
   CHECK(shelf.image == image);
 }
