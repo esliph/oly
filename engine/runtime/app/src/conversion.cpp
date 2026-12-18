@@ -103,7 +103,7 @@ namespace oly::app::detail {
     return true;
   }
 
-  std::unique_ptr<TypeConversion> TypeConversion::plan(const SaveReader& reader, const SavedType& saved, const core::TypeDescriptor& local, std::span<const core::TypeDescriptor> table, const std::string& path, ConversionNotes& notes, std::string& refusal) {
+  std::expected<std::unique_ptr<TypeConversion>, std::string> TypeConversion::plan(const SaveReader& reader, const SavedType& saved, const core::TypeDescriptor& local, std::span<const core::TypeDescriptor> table, const std::string& path, ConversionNotes& notes) {
     std::unique_ptr<TypeConversion> conversion(new TypeConversion());
     conversion->sourceSize_ = saved.size;
     conversion->destinationSize_ = local.size;
@@ -150,8 +150,7 @@ namespace oly::app::detail {
       }
 
       if (savedField->type != localField.type || savedField->arrayLength != localField.arrayLength || savedField->typeId != localField.typeId) {
-        refusal = "the field " + fieldPath + " changed its type, which a load does not convert";
-        return nullptr;
+        return std::unexpected("the field " + fieldPath + " changed its type, which a load does not convert");
       }
 
       Field field{};
@@ -164,8 +163,7 @@ namespace oly::app::detail {
         const core::TypeDescriptor* localNested = core::findTypeDescriptor(table, localField.typeId);
 
         if (savedNested == nullptr || localNested == nullptr) {
-          refusal = "the field " + fieldPath + " names a type that this build or the save does not describe";
-          return nullptr;
+          return std::unexpected("the field " + fieldPath + " names a type that this build or the save does not describe");
         }
 
         field.sourceElementSize = savedNested->size;
@@ -188,12 +186,13 @@ namespace oly::app::detail {
           }
         } else {
           field.action = Field::Action::Struct;
-          field.nested = plan(reader, *savedNested, *localNested, table, fieldPath, notes, refusal);
+          std::expected<std::unique_ptr<TypeConversion>, std::string> nested = plan(reader, *savedNested, *localNested, table, fieldPath, notes);
 
-          if (field.nested == nullptr) {
-            return nullptr;
+          if (!nested) {
+            return std::unexpected(std::move(nested.error()));
           }
 
+          field.nested = std::move(*nested);
           conversion->holdsHandle_ = conversion->holdsHandle_ || field.nested->holdsHandle_;
         }
       } else if (localField.type == core::FieldType::Handle) {
@@ -234,17 +233,19 @@ namespace oly::app::detail {
     }
   }
 
-  bool TypeConversion::convert(const std::byte* source, size_t rows, std::byte* destination, std::string& error) const {
+  std::expected<void, std::string> TypeConversion::convert(const std::byte* source, size_t rows, std::byte* destination) const {
     for (size_t row = 0; row < rows; ++row) {
-      if (!convertValue(source + row * sourceSize_, destination + row * destinationSize_, error)) {
-        return false;
+      std::expected<void, std::string> converted = convertValue(source + row * sourceSize_, destination + row * destinationSize_);
+
+      if (!converted) {
+        return converted;
       }
     }
 
-    return true;
+    return {};
   }
 
-  bool TypeConversion::convertValue(const std::byte* source, std::byte* destination, std::string& error) const {
+  std::expected<void, std::string> TypeConversion::convertValue(const std::byte* source, std::byte* destination) const {
     for (const Field& field : fields_) {
       switch (field.action) {
         case Field::Action::Copy:
@@ -258,10 +259,10 @@ namespace oly::app::detail {
           break;
         case Field::Action::Struct:
           for (uint32_t element = 0; element < field.elements; ++element) {
-            const bool converted = field.nested->convertValue(source + field.sourceOffset + static_cast<size_t>(element) * field.sourceElementSize, destination + field.destinationOffset + static_cast<size_t>(element) * field.destinationElementSize, error);
+            std::expected<void, std::string> converted = field.nested->convertValue(source + field.sourceOffset + static_cast<size_t>(element) * field.sourceElementSize, destination + field.destinationOffset + static_cast<size_t>(element) * field.destinationElementSize);
 
             if (!converted) {
-              return false;
+              return converted;
             }
           }
 
@@ -272,13 +273,11 @@ namespace oly::app::detail {
             std::memcpy(&saved, source + field.sourceOffset + static_cast<size_t>(element) * field.elementSize, sizeof saved);
 
             if (saved.generation != 0 || saved.slot > savedAssets_.size()) {
-              error = "the field " + field.handlePath + " holds the handle " + std::to_string(saved.slot) + ":" + std::to_string(saved.generation) + ", which is not an index into the " + std::to_string(savedAssets_.size()) + " assets of the save";
-              return false;
+              return std::unexpected("the field " + field.handlePath + " holds the handle " + std::to_string(saved.slot) + ":" + std::to_string(saved.generation) + ", which is not an index into the " + std::to_string(savedAssets_.size()) + " assets of the save");
             }
 
             if (saved.slot != 0 && savedAssets_[saved.slot - 1].type != field.assetType) {
-              error = "the field " + field.handlePath + " holds a handle to the saved asset " + savedAssets_[saved.slot - 1].path + ", which is of another asset type";
-              return false;
+              return std::unexpected("the field " + field.handlePath + " holds a handle to the saved asset " + savedAssets_[saved.slot - 1].path + ", which is of another asset type");
             }
 
             std::memcpy(destination + field.destinationOffset + static_cast<size_t>(element) * field.elementSize, &saved, sizeof saved);
@@ -290,8 +289,7 @@ namespace oly::app::detail {
             const uint64_t saved = readUnsigned(source + field.sourceOffset + static_cast<size_t>(element) * field.sourceElementSize, field.sourceElementSize);
 
             if (saved >= field.enumMap.size() || field.enumMap[saved] == InvalidValue) {
-              error = "a saved value " + std::to_string(saved) + " of " + field.enumName + " has no name in this build";
-              return false;
+              return std::unexpected("a saved value " + std::to_string(saved) + " of " + field.enumName + " has no name in this build");
             }
 
             const uint64_t mapped = field.enumMap[saved];
@@ -302,7 +300,7 @@ namespace oly::app::detail {
       }
     }
 
-    return true;
+    return {};
   }
 
   void TypeConversion::rewriteHandles(std::byte* destination, size_t rows, std::span<const assets::UntypedHandle> handles) const {

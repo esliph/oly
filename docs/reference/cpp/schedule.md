@@ -9,7 +9,7 @@ Headers: `oly/app/scheduler.hpp`, `oly/app/task.hpp` and `oly/app/task_context.h
 ### `Engine::schedule`
 
 ```cpp
-Scheduler& schedule() noexcept;
+auto& schedule(this auto& self) noexcept; // Scheduler&, const on a const Engine
 ```
 
 The `Engine`'s `Scheduler`, usable inside and outside `frame`.

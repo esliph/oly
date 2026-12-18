@@ -44,8 +44,7 @@ std::string_view actionName(ActionId action);
 ### `Engine::actions`
 
 ```cpp
-input::ActionMap& actions() noexcept;
-const input::ActionMap& actions() const noexcept;
+auto& actions(this auto& self) noexcept; // input::ActionMap&, const on a const Engine
 void declareAction(input::ActionId action);
 ```
 

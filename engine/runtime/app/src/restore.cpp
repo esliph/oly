@@ -33,7 +33,7 @@ namespace oly::app {
     };
 
     struct SignatureHash {
-      size_t operator()(const std::vector<ecs::ComponentId>& signature) const noexcept {
+      static size_t operator()(const std::vector<ecs::ComponentId>& signature) noexcept {
         size_t hash = signature.size();
 
         for (const ecs::ComponentId component : signature) {
@@ -137,12 +137,13 @@ namespace oly::app {
 
         // A handle is rewritten even when the layout matches: its bytes name a slot of the saving process.
         if (!detail::typesMatch(type, *local, reader, reflection) || detail::holdsHandle(*local, reflection)) {
-          std::string refusal;
-          status.conversion = detail::TypeConversion::plan(reader, type, *local, reflection, type.qualifiedName, plan.notes, refusal);
+          std::expected<std::unique_ptr<detail::TypeConversion>, std::string> conversion = detail::TypeConversion::plan(reader, type, *local, reflection, type.qualifiedName, plan.notes);
 
-          if (status.conversion == nullptr) {
-            return refusal;
+          if (!conversion) {
+            return std::move(conversion.error());
           }
+
+          status.conversion = std::move(*conversion);
         }
 
         plan.statuses.emplace(type.stableId, std::move(status));
@@ -152,8 +153,6 @@ namespace oly::app {
     }
 
     std::string prepareResources(const detail::SaveReader& reader, RestorePlan& plan) {
-      std::string error;
-
       for (const detail::SavedResource& saved : reader.resources()) {
         const auto found = plan.statuses.find(saved.stableId);
 
@@ -170,8 +169,10 @@ namespace oly::app {
 
         plan.buffers.emplace_back(ecs::resourceInfo(*status.resource).size, std::byte{0});
 
-        if (!status.conversion->convert(saved.bytes.data(), 1, plan.buffers.back().data(), error)) {
-          return error;
+        std::expected<void, std::string> converted = status.conversion->convert(saved.bytes.data(), 1, plan.buffers.back().data());
+
+        if (!converted) {
+          return std::move(converted.error());
         }
 
         if (status.conversion->holdsHandle()) {
@@ -243,7 +244,6 @@ namespace oly::app {
       plan.image.collections = keepsIds ? reader.collections() : 0;
       plan.entities.resize(merged.size());
       const std::vector<std::unordered_map<core::StableId, const std::byte*>> blocks = columnBlocks(reader);
-      std::string error;
 
       for (size_t index = 0; index < merged.size(); ++index) {
         const MergedArchetype& archetype = merged[index];
@@ -291,8 +291,8 @@ namespace oly::app {
               if (rows != 0) {
                 std::memcpy(buffer.data() + destinationRow * info.size, block, static_cast<size_t>(rows) * info.size);
               }
-            } else if (!status.conversion->convert(block, rows, buffer.data() + destinationRow * info.size, error)) {
-              return error;
+            } else if (std::expected<void, std::string> converted = status.conversion->convert(block, rows, buffer.data() + destinationRow * info.size); !converted) {
+              return std::move(converted.error());
             }
 
             destinationRow += rows;

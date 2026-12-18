@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <memory>
 #include <span>
 #include <string>
@@ -64,12 +65,12 @@ namespace oly::app::detail {
     std::vector<Field> fields_;
 
    public:
-    // Null with a refusal when a field cannot be converted. `path` is the name the notes use for this type.
-    static std::unique_ptr<TypeConversion> plan(const SaveReader& reader, const SavedType& saved, const core::TypeDescriptor& local, std::span<const core::TypeDescriptor> table, const std::string& path, ConversionNotes& notes, std::string& refusal);
+    // The refusal when a field cannot be converted. `path` is the name the notes use for this type.
+    static std::expected<std::unique_ptr<TypeConversion>, std::string> plan(const SaveReader& reader, const SavedType& saved, const core::TypeDescriptor& local, std::span<const core::TypeDescriptor> table, const std::string& path, ConversionNotes& notes);
 
-    // `rows` values from `source` into `destination`, which holds zeros. False with `error` when a saved enum value has no name
-    // in this build.
-    bool convert(const std::byte* source, size_t rows, std::byte* destination, std::string& error) const;
+    // `rows` values from `source` into `destination`, which holds zeros. An error when a saved enum value has no name in this
+    // build.
+    std::expected<void, std::string> convert(const std::byte* source, size_t rows, std::byte* destination) const;
 
     bool holdsHandle() const noexcept {
       return holdsHandle_;
@@ -82,7 +83,7 @@ namespace oly::app::detail {
     // A NullEntity field for each entity inside `type` (nested structs and arrays included) placed at `baseOffset`.
     void planNullEntities(const core::TypeDescriptor& type, uint32_t baseOffset, std::span<const core::TypeDescriptor> table);
 
-    bool convertValue(const std::byte* source, std::byte* destination, std::string& error) const;
+    std::expected<void, std::string> convertValue(const std::byte* source, std::byte* destination) const;
     void rewriteValue(std::byte* destination, std::span<const assets::UntypedHandle> handles) const;
   };
 }

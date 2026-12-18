@@ -286,15 +286,10 @@ namespace oly::app {
     // systems, only on the thread that calls frame and never while a phase runs: load, acquire and release are not
     // synchronized. The first load resolves the "assets::AssetSource" role, as the first frame does. A native build provides
     // "file", rooted at EngineConfig::assetRoot.
-    assets::AssetServer& assets() noexcept {
-      waitForSimulation();
+    auto& assets(this auto& self) noexcept {
+      self.waitForSimulation();
 
-      return *assets_;
-    }
-    const assets::AssetServer& assets() const noexcept {
-      waitForSimulation();
-
-      return *assets_;
+      return std::forward_like<decltype(self)>(*self.assets_);
     }
 
     // The frame side: objects outside the World that only extraction and render phases reach, as FrameRes<T>. Before the first frame
@@ -588,15 +583,10 @@ namespace oly::app {
     }
     // Declarations are locked during frame; bindings and direct input are not. A host feeds hostInput instead, so its events
     // overlap the running steps.
-    input::ActionMap& actions() noexcept {
-      waitForSimulation();
+    auto& actions(this auto& self) noexcept {
+      self.waitForSimulation();
 
-      return actions_;
-    }
-    const input::ActionMap& actions() const noexcept {
-      waitForSimulation();
-
-      return actions_;
+      return self.actions_;
     }
 
     // Recorded on the calling thread and replayed into actions() at the start of the next frame: each step of a frame reads the same
@@ -635,15 +625,10 @@ namespace oly::app {
     void setHandlerStateMask(HandlerId handler, Machine machine, StateMask mask);
 
     // Valid inside and outside frame; tasks survive exception recovery.
-    Scheduler& schedule() noexcept {
-      waitForSimulation();
+    auto& schedule(this auto& self) noexcept {
+      self.waitForSimulation();
 
-      return scheduler_;
-    }
-    const Scheduler& schedule() const noexcept {
-      waitForSimulation();
-
-      return scheduler_;
+      return self.scheduler_;
     }
 
     // Requests in the middle of a step take effect from the next fixed step on.
