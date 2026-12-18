@@ -383,7 +383,7 @@ namespace oly::schema {
       }
 
       uint32_t arrayLengthOf(const Token& token, const std::string& fieldName, const std::string& typeName) const {
-        const bool isDecimal = token.text.size() <= 5 && std::all_of(token.text.begin(), token.text.end(), [](char character) { return character >= '0' && character <= '9'; });
+        const bool isDecimal = token.text.size() <= 5 && std::all_of(token.text.begin(), token.text.end(), [](char character) static { return character >= '0' && character <= '9'; });
         const uint32_t length = isDecimal ? static_cast<uint32_t>(std::stoul(token.text)) : 0;
 
         if (length < 1 || length > MaxArrayLength) {

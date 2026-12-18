@@ -40,7 +40,7 @@ namespace oly::schema {
           }
         }
 
-        std::sort(types.begin(), types.end(), [](const Type* left, const Type* right) {
+        std::sort(types.begin(), types.end(), [](const Type* left, const Type* right) static {
           return left->location.line != right->location.line ? left->location.line < right->location.line : left->location.column < right->location.column;
         });
 

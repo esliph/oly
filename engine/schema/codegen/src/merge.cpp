@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <string>
 #include <utility>
@@ -14,8 +15,8 @@ namespace oly::schema {
     constexpr std::string_view reservedNamespaces[] = {GameNamespace, AppNamespace, "oly"};
 
     bool isPluginName(std::string_view name) {
-      auto isLower = [](char character) { return character >= 'a' && character <= 'z'; };
-      auto isDigit = [](char character) { return character >= '0' && character <= '9'; };
+      auto isLower = [](char character) static { return character >= 'a' && character <= 'z'; };
+      auto isDigit = [](char character) static { return character >= '0' && character <= '9'; };
 
       return !name.empty() && isLower(name.front()) && std::all_of(name.begin(), name.end(), [&](char character) { return isLower(character) || isDigit(character) || character == '_'; });
     }
@@ -55,9 +56,9 @@ namespace oly::schema {
     }
 
     const Schema* findParsed(std::span<const PluginSource> plugins, const std::vector<Schema>& parsed, std::string_view name) {
-      for (std::size_t index = 0; index < parsed.size(); ++index) {
-        if (plugins[index].name == name) {
-          return &parsed[index];
+      for (const auto& [plugin, schema] : std::views::zip(plugins, parsed)) {
+        if (plugin.name == name) {
+          return &schema;
         }
       }
 
@@ -140,8 +141,8 @@ namespace oly::schema {
       appendNamespace(merged, *appSchema, {std::string(AppNamespace), true});
     }
 
-    for (std::size_t index = 0; index < plugins.size(); ++index) {
-      appendNamespace(merged, pluginSchemas[index], {plugins[index].name, plugins[index].engine});
+    for (const auto& [plugin, schema] : std::views::zip(plugins, pluginSchemas)) {
+      appendNamespace(merged, schema, {plugin.name, plugin.engine});
     }
 
     appendTypes(merged, game);

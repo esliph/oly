@@ -51,7 +51,7 @@ TEST_CASE("every invalid corpus file fails with the error of its first line") {
   for (const std::filesystem::path& file : files) {
     const std::string text = readText(file);
     const std::string expectPrefix = "# expect: ";
-    REQUIRE(text.rfind(expectPrefix, 0) == 0);
+    REQUIRE(text.starts_with(expectPrefix));
     const std::string expected = file.filename().string() + ":" + text.substr(expectPrefix.size(), text.find('\n') - expectPrefix.size());
 
     INFO(file.filename().string());

@@ -1,5 +1,5 @@
+#include <format>
 #include <map>
-#include <sstream>
 #include <string>
 
 #include "oly/schema/schema.hpp"
@@ -28,9 +28,7 @@ namespace oly::schema {
       const auto [found, inserted] = qualifiedNameById.try_emplace(stableId, qualified);
 
       if (!inserted) {
-        std::ostringstream id;
-        id << std::hex << stableId;
-        throw SchemaError(schema.fileName, unknownLocation, "\"" + found->second + "\" and \"" + qualified + "\" share the stable id 0x" + id.str());
+        throw SchemaError(schema.fileName, unknownLocation, std::format("\"{}\" and \"{}\" share the stable id 0x{:x}", found->second, qualified, stableId));
       }
     };
 

@@ -86,7 +86,7 @@ TEST_CASE("usage errors: no input, no --emit, --emit without a value or without 
     std::ostringstream errors;
 
     CHECK(run(arguments, errors) == 1);
-    CHECK(errors.str().rfind("usage: oly-schema [<game.oly>] [--app <file.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] [--uses <name>=<name>[,<name>...] ...] --emit <emitter>=<target>", 0) == 0);
+    CHECK(errors.str().starts_with("usage: oly-schema [<game.oly>] [--app <file.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] [--uses <name>=<name>[,<name>...] ...] --emit <emitter>=<target>"));
   }
 }
 
@@ -122,7 +122,7 @@ TEST_CASE("cpp-plugin emits the handle of an action in the plugin file") {
 
   CHECK(exitCode == 0);
   CHECK(errors.str().empty());
-  CHECK(readText(directory / "out" / "schema.generated.hpp").find("inline const oly::input::ButtonAction jump = oly::input::buttonAction(\"input::jump\");") != std::string::npos);
+  CHECK(readText(directory / "out" / "schema.generated.hpp").contains("inline const oly::input::ButtonAction jump = oly::input::buttonAction(\"input::jump\");"));
 }
 
 TEST_CASE("--plugin is accepted before and after --emit, and a malformed --plugin prints the usage") {
@@ -151,7 +151,7 @@ TEST_CASE("--plugin is accepted before and after --emit, and a malformed --plugi
     std::ostringstream errors;
 
     CHECK(run(arguments, errors) == 1);
-    CHECK(errors.str().rfind("usage: oly-schema [<game.oly>] [--app <file.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] [--uses <name>=<name>[,<name>...] ...] --emit <emitter>=<target>", 0) == 0);
+    CHECK(errors.str().starts_with("usage: oly-schema [<game.oly>] [--app <file.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] [--uses <name>=<name>[,<name>...] ...] --emit <emitter>=<target>"));
   }
 }
 
@@ -199,8 +199,8 @@ TEST_CASE("with no game file, cpp-plugin emits the last plugin's header") {
   CHECK(exitCode == 0);
   CHECK(errors.str().empty());
   const std::string header = readText(directory / "out" / "schema.generated.hpp");
-  CHECK(header.find("struct Doubled") != std::string::npos);
-  CHECK(header.find("struct Counter") == std::string::npos);
+  CHECK(header.contains("struct Doubled"));
+  CHECK_FALSE(header.contains("struct Counter"));
 }
 
 TEST_CASE("--uses lets a plugin's file name the types of the plugin it uses") {
@@ -219,7 +219,7 @@ TEST_CASE("--uses lets a plugin's file name the types of the plugin it uses") {
   CHECK(withUses.str().empty());
   CHECK(std::filesystem::exists(directory / "out" / "schema.generated.hpp"));
   CHECK(exitWithoutUses == 1);
-  CHECK(withoutUses.str().find("field tally in Ledger names namespace counting, which this file cannot see") != std::string::npos);
+  CHECK(withoutUses.str().contains("field tally in Ledger names namespace counting, which this file cannot see"));
   CHECK_FALSE(std::filesystem::exists(directory / "without"));
 }
 
@@ -241,7 +241,7 @@ TEST_CASE("--uses without = prints the usage") {
   const int exitCode = run({"--uses", "doubling", "--emit", "cpp=out"}, errors);
 
   CHECK(exitCode == 1);
-  CHECK(errors.str().rfind("usage:", 0) == 0);
+  CHECK(errors.str().starts_with("usage:"));
 }
 
 TEST_CASE("--app alone writes the engine's header, and a game merged with it lists app's types first") {
@@ -258,7 +258,7 @@ TEST_CASE("--app alone writes the engine's header, and a game merged with it lis
   CHECK(headerCode == 0);
   CHECK(gameCode == 0);
   CHECK(errors.str().empty());
-  CHECK(readText(directory / "app" / "schema.generated.hpp").find("namespace oly::app {\n  struct Clock {") != std::string::npos);
+  CHECK(readText(directory / "app" / "schema.generated.hpp").contains("namespace oly::app {\n  struct Clock {"));
   const std::string reflection = readText(directory / "game" / "schema_reflection.generated.cpp");
   CHECK(reflection.find("{\"app::Clock\"") < reflection.find("{\"game::Position\""));
 }
@@ -271,7 +271,7 @@ TEST_CASE("--app twice prints the usage, and an unreadable --app file is reporte
   const int readCode = run({"--app", "missing.oly", "--emit", "cpp=out"}, readErrors);
 
   CHECK(usageCode == 1);
-  CHECK(usageErrors.str().rfind("usage: oly-schema", 0) == 0);
+  CHECK(usageErrors.str().starts_with("usage: oly-schema"));
   CHECK(readCode == 1);
   CHECK(readErrors.str() == "cannot read missing.oly\n");
 }

@@ -41,7 +41,7 @@ namespace {
     const std::string marker = "# uses:";
     std::vector<std::string> uses;
 
-    if (source.rfind(marker, 0) == 0) {
+    if (source.starts_with(marker)) {
       std::istringstream names(source.substr(marker.size(), source.find('\n') - marker.size()));
       std::string name;
 
@@ -210,7 +210,7 @@ TEST_CASE("a plugin declares an action; its handle is in the plugin's namespace"
   CHECK(schema.actions[0].namespaceName == "input");
   CHECK(schema.actions[0].stableId == oly::core::stableIdOf("input::jump"));
   CHECK(schema.actions[1].namespaceName == "game");
-  CHECK(oly::schema::emitCppPluginHeader(schema).find("namespace input {\n  inline const oly::input::ButtonAction jump = oly::input::buttonAction(\"input::jump\");") != std::string::npos);
+  CHECK(oly::schema::emitCppPluginHeader(schema).contains("namespace input {\n  inline const oly::input::ButtonAction jump = oly::input::buttonAction(\"input::jump\");"));
 }
 
 TEST_CASE("a plugin declares a machine; its handles are in the plugin's namespace") {
@@ -221,7 +221,7 @@ TEST_CASE("a plugin declares a machine; its handles are in the plugin's namespac
   REQUIRE(schema.machines.size() == 2);
   CHECK(schema.machines[0].namespaceName == "modes");
   CHECK(schema.machines[1].namespaceName == "game");
-  CHECK(oly::schema::emitCppPluginHeader(schema).find("inline const oly::app::Machine waves = oly::app::machineOf<Waves>();") != std::string::npos);
+  CHECK(oly::schema::emitCppPluginHeader(schema).contains("inline const oly::app::Machine waves = oly::app::machineOf<Waves>();"));
 }
 
 TEST_CASE("every merge corpus case matches the expectation of its game.oly") {
@@ -239,7 +239,7 @@ TEST_CASE("every merge corpus case matches the expectation of its game.oly") {
 
     const std::string game = readText(folder / "game.oly");
     const std::string expectPrefix = "# expect: ";
-    REQUIRE(game.rfind(expectPrefix, 0) == 0);
+    REQUIRE(game.starts_with(expectPrefix));
     const std::string expected = game.substr(expectPrefix.size(), game.find('\n') - expectPrefix.size());
 
     INFO(folder.filename().string());
@@ -276,8 +276,8 @@ TEST_CASE("--app merges the engine's file first: app::Clock leads the table, lai
   const std::string reflection = oly::schema::emitCppReflection(schema);
   CHECK(reflection.find("{\"app::Clock\"") < reflection.find("{\"counting::Counter\""));
   const std::string header = oly::schema::emitCppHeader(schema);
-  CHECK(header.find("#include \"oly/app/schema.generated.hpp\"\n") != std::string::npos);
-  CHECK(header.find("struct Clock") == std::string::npos);
+  CHECK(header.contains("#include \"oly/app/schema.generated.hpp\"\n"));
+  CHECK_FALSE(header.contains("struct Clock"));
 }
 
 TEST_CASE("with --app every file may name app's types, and a plugin named app is still refused") {
@@ -290,7 +290,7 @@ TEST_CASE("with --app every file may name app's types, and a plugin named app is
   REQUIRE(schema.types.size() == 2);
   CHECK(schema.types[0].fields[0].typeNamespace == "app");
   CHECK(schema.types[1].fields[0].typeNamespace == "app");
-  CHECK(oly::schema::emitCppPluginHeader(schema).find("#include \"oly/app/schema.generated.hpp\"\n") != std::string::npos);
+  CHECK(oly::schema::emitCppPluginHeader(schema).contains("#include \"oly/app/schema.generated.hpp\"\n"));
   CHECK_THROWS_WITH_AS(oly::schema::mergeSchemas({&impostor, 1}, "", "game.oly", app), "impostor.oly:1:1: plugin name \"app\" is reserved: game, app and oly belong to the engine and the game", oly::schema::SchemaError);
 }
 

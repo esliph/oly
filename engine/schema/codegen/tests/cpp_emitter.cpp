@@ -2,7 +2,7 @@
 
 #include <doctest/doctest.h>
 
-#include <sstream>
+#include <format>
 #include <string>
 
 #include "oly/core/stable_id.hpp"
@@ -10,10 +10,7 @@
 
 namespace {
   std::string literalOf(const std::string& qualifiedName) {
-    std::ostringstream literal;
-    literal << "0x" << std::hex << oly::core::stableIdOf(qualifiedName) << "u";
-
-    return literal.str();
+    return std::format("0x{:x}u", oly::core::stableIdOf(qualifiedName));
   }
 
   oly::schema::Schema schemaOf(const std::string& source) {
@@ -25,7 +22,7 @@ namespace {
   }
 
   bool contains(const std::string& text, const std::string& part) {
-    return text.find(part) != std::string::npos;
+    return text.contains(part);
   }
 
   const oly::schema::PluginSource engineCounting{"counting", "counting.oly", "component Counter { value: u32 }\nevent Counted { value: u32 }\n", true};
@@ -361,14 +358,14 @@ TEST_CASE("an enum and a struct are emitted first, then components and resources
 
   const std::string header = oly::schema::emitCppHeader(schema);
 
-  CHECK(header.find("#include <array>\n") != std::string::npos);
-  CHECK(header.find("  enum class Recipe : uint8_t { gear, circuit };\n") != std::string::npos);
-  CHECK(header.find("  struct ItemStack {\n    uint16_t item;\n    uint16_t count;\n  };\n") != std::string::npos);
-  CHECK(header.find("  struct Inventory {\n    std::array<ItemStack, 2> slots;\n    Recipe recipe;\n    uint64_t seed;\n  };\n") != std::string::npos);
-  CHECK(header.find("  static_assert(offsetof(Inventory, seed) == 16, ") != std::string::npos);
-  CHECK(header.find("  struct Random {\n    uint64_t state;\n  };\n") != std::string::npos);
-  CHECK(header.find("struct Identity<::game::Recipe>") != std::string::npos);
-  CHECK(header.find("struct Identity<::game::Random>") != std::string::npos);
+  CHECK(header.contains("#include <array>\n"));
+  CHECK(header.contains("  enum class Recipe : uint8_t { gear, circuit };\n"));
+  CHECK(header.contains("  struct ItemStack {\n    uint16_t item;\n    uint16_t count;\n  };\n"));
+  CHECK(header.contains("  struct Inventory {\n    std::array<ItemStack, 2> slots;\n    Recipe recipe;\n    uint64_t seed;\n  };\n"));
+  CHECK(header.contains("  static_assert(offsetof(Inventory, seed) == 16, "));
+  CHECK(header.contains("  struct Random {\n    uint64_t state;\n  };\n"));
+  CHECK(header.contains("struct Identity<::game::Recipe>"));
+  CHECK(header.contains("struct Identity<::game::Random>"));
   CHECK(header.find("enum class Recipe") < header.find("struct ItemStack"));
   CHECK(header.find("struct ItemStack") < header.find("struct Inventory"));
 }
@@ -381,13 +378,13 @@ TEST_CASE("a plugin header names a dependency's struct by its full C++ name and 
 
   const std::string header = oly::schema::emitCppPluginHeader(oly::schema::mergeSchemas(plugins, "", "game.oly"));
 
-  CHECK(header.find("#include \"oly/counting/schema.generated.hpp\"\n") != std::string::npos);
-  CHECK(header.find("thruster/schema.generated.hpp") == std::string::npos);
-  CHECK(header.find("    ::oly::counting::Tally tally;\n") != std::string::npos);
+  CHECK(header.contains("#include \"oly/counting/schema.generated.hpp\"\n"));
+  CHECK_FALSE(header.contains("thruster/schema.generated.hpp"));
+  CHECK(header.contains("    ::oly::counting::Tally tally;\n"));
 }
 
 TEST_CASE("a header with no array does not include <array>") {
-  CHECK(oly::schema::emitCppHeader(oly::schema::parseSchema("component A { x: u64 }\n", "test.oly")).find("<array>") == std::string::npos);
+  CHECK_FALSE(oly::schema::emitCppHeader(oly::schema::parseSchema("component A { x: u64 }\n", "test.oly")).contains("<array>"));
 }
 
 TEST_CASE("the reflection table lists enums and structs first, with fields, array lengths, nested ids and padding") {
@@ -403,17 +400,17 @@ TEST_CASE("the reflection table lists enums and structs first, with fields, arra
 
   const std::string reflection = oly::schema::emitCppReflection(schema);
 
-  CHECK(reflection.find("std::span<const core::TypeDescriptor> reflectionTable()") != std::string::npos);
-  CHECK(reflection.find("{\"slots\", core::FieldType::Struct, 0, 2, 0x") != std::string::npos);
-  CHECK(reflection.find("{\"recipe\", core::FieldType::Enum, 16, 0, 0x") != std::string::npos);
-  CHECK(reflection.find("\"gear\", \"circuit\"") != std::string::npos);
+  CHECK(reflection.contains("std::span<const core::TypeDescriptor> reflectionTable()"));
+  CHECK(reflection.contains("{\"slots\", core::FieldType::Struct, 0, 2, 0x"));
+  CHECK(reflection.contains("{\"recipe\", core::FieldType::Enum, 16, 0, 0x"));
+  CHECK(reflection.contains("\"gear\", \"circuit\""));
   CHECK(reflection.find("\"game::Recipe\"") < reflection.find("\"game::Pair\""));
   CHECK(reflection.find("\"game::Pair\"") < reflection.find("\"game::Inventory\""));
   CHECK(reflection.find("\"game::Inventory\"") < reflection.find("\"game::Player\""));
   CHECK(reflection.find("\"game::Player\"") < reflection.find("\"game::Random\""));
   CHECK(reflection.find("\"game::Random\"") < reflection.find("\"game::Spent\""));
   CHECK(reflection.find("\"game::Spent\"") < reflection.find("\"game::game#scope\""));
-  CHECK(reflection.find("core::DescriptorKind::Struct, 8, 4, true,") != std::string::npos);
+  CHECK(reflection.contains("core::DescriptorKind::Struct, 8, 4, true,"));
 }
 
 TEST_CASE("the declaration registers components, tags, scope tags and resources in the order of the reflection table") {
