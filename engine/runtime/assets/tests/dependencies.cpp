@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -47,43 +48,54 @@ namespace {
     return bytes;
   }
 
-  bool readText(oly::assets::LoadContext& context, std::string& text) {
-    std::vector<std::byte> bytes;
-    if (!context.readAll(bytes)) {
-      return false;
+  std::expected<void, std::string> readText(oly::assets::LoadContext& context, std::string& text) {
+    const auto bytes = context.readAll();
+
+    if (!bytes) {
+      return std::unexpected(bytes.error());
     }
-    for (const std::byte byte : bytes) {
+
+    for (const std::byte byte : *bytes) {
       text.push_back(static_cast<char>(byte));
     }
-    return true;
+
+    return {};
   }
 
-  bool loadText(oly::assets::LoadContext& context, Text& asset) {
+  std::expected<void, std::string> loadText(oly::assets::LoadContext& context, Text& asset) {
     return readText(context, asset.value);
   }
 
-  bool loadChain(oly::assets::LoadContext& context, Chain& asset) {
-    if (!readText(context, asset.next)) {
-      return false;
+  std::expected<void, std::string> loadChain(oly::assets::LoadContext& context, Chain& asset) {
+    const auto read = readText(context, asset.next);
+
+    if (!read) {
+      return read;
     }
+
     const bool nextIsChain = asset.next.ends_with(".chain");
     asset.dependencyIndex = nextIsChain ? context.dependOn<Chain>(asset.next) : context.dependOn<Text>(asset.next);
-    return true;
+
+    return {};
   }
 
   // Names its file's content as a Chain whatever its extension, so a data file can name a path of another type.
-  bool loadChainOfAnyPath(oly::assets::LoadContext& context, Chain& asset) {
-    if (!readText(context, asset.next)) {
-      return false;
+  std::expected<void, std::string> loadChainOfAnyPath(oly::assets::LoadContext& context, Chain& asset) {
+    const auto read = readText(context, asset.next);
+
+    if (!read) {
+      return read;
     }
+
     asset.dependencyIndex = context.dependOn<Chain>(asset.next);
-    return true;
+
+    return {};
   }
 
-  bool loadBrokenChain(oly::assets::LoadContext& context, Chain&) {
+  std::expected<void, std::string> loadBrokenChain(oly::assets::LoadContext& context, Chain&) {
     context.dependOn<Text>("a.txt");
-    context.fail("broken " + std::string(context.path()));
-    return false;
+
+    return std::unexpected("broken " + std::string(context.path()));
   }
 
   bool hasEvent(const oly::assets::AssetServer& server, oly::assets::UntypedHandle handle, oly::assets::AssetEventKind kind) {
@@ -292,9 +304,9 @@ TEST_CASE("a dependency path with no loader fails the parent with its dependenci
 
   CHECK(fixture.server.state(parent.untyped) == oly::assets::LoadState::Loaded);
   CHECK(fixture.server.stateWithDependencies(parent.untyped) == oly::assets::LoadState::Failed);
-  CHECK(error.find("p.chain") != std::string_view::npos);
-  CHECK(error.find("a.bin") != std::string_view::npos);
-  CHECK(error.find("no loader") != std::string_view::npos);
+  CHECK(error.contains("p.chain"));
+  CHECK(error.contains("a.bin"));
+  CHECK(error.contains("no loader"));
   CHECK(fixture.server.dependency<Text>(parent, 0).isNull());
   CHECK(fixture.server.liveAssetCount() == 1);
 }
@@ -314,9 +326,9 @@ TEST_CASE("a dependency path loaded as another type fails the parent with its de
   CHECK(failedEvent);
   CHECK(fixture.server.state(parent.untyped) == oly::assets::LoadState::Loaded);
   CHECK(fixture.server.stateWithDependencies(parent.untyped) == oly::assets::LoadState::Failed);
-  CHECK(error.find("m.any") != std::string_view::npos);
-  CHECK(error.find("a.txt") != std::string_view::npos);
-  CHECK(error.find("dependencies_test::Text") != std::string_view::npos);
+  CHECK(error.contains("m.any"));
+  CHECK(error.contains("a.txt"));
+  CHECK(error.contains("dependencies_test::Text"));
   CHECK(fixture.server.dependency<Chain>(parent, 0).isNull());
   CHECK(fixture.server.leaseCount(leafOfGame.untyped) == 1);
 }

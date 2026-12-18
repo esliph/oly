@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -26,7 +27,6 @@ namespace oly::assets {
     std::string_view path_;
     std::string_view filePart_;
     std::string_view label_;
-    std::string error_;
     std::vector<detail::DependencyRequest> dependencies_;
 
    public:
@@ -41,13 +41,9 @@ namespace oly::assets {
       return label_;
     }
 
-    const std::string& error() const noexcept {
-      return error_;
-    }
-
-    // Read the file part of the path; on failure the source's message becomes the load's error.
-    bool read(uint64_t offset, uint64_t size, std::vector<std::byte>& bytes);
-    bool readAll(std::vector<std::byte>& bytes);
+    // Read the file part of the path; the error is the source's message.
+    std::expected<std::vector<std::byte>, std::string> read(uint64_t offset, uint64_t size);
+    std::expected<std::vector<std::byte>, std::string> readAll();
 
     // Names a dependency and returns its index: the handle exists only after the apply point that takes this load,
     // read with AssetServer::dependency<D>(parent, index).
@@ -57,8 +53,6 @@ namespace oly::assets {
       return dependOnUntyped(path, core::Identity<D>::qualifiedName);
     }
 
-    void fail(std::string message);
-
     std::vector<detail::DependencyRequest> takeDependencies() noexcept {
       return std::move(dependencies_);
     }
@@ -67,7 +61,7 @@ namespace oly::assets {
     uint32_t dependOnUntyped(std::string_view path, std::string_view typeName);
   };
 
-  // Reports a failure with context.fail(message) and returns false.
+  // The error becomes the load's error. A loader never throws.
   template <class T>
-  using Loader = bool (*)(LoadContext& context, T& asset);
+  using Loader = std::expected<void, std::string> (*)(LoadContext& context, T& asset);
 }

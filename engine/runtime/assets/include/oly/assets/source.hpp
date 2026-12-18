@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -24,8 +25,8 @@ namespace oly::assets {
 
     virtual ~AssetSource() = default;
 
-    // Replaces `bytes` with the range. A range past the end of the file is an error; on failure `error` names the path.
-    virtual bool read(std::string_view path, uint64_t offset, uint64_t size, std::vector<std::byte>& bytes, std::string& error) = 0;
+    // A range past the end of the file is an error; the error names the path.
+    virtual std::expected<std::vector<std::byte>, std::string> read(std::string_view path, uint64_t offset, uint64_t size) = 0;
 
     // Changes whenever the content of the path changes; empty when the path does not exist.
     virtual std::optional<uint64_t> modificationStamp(std::string_view path) = 0;

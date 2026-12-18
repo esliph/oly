@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstring>
+#include <expected>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -140,8 +141,8 @@ namespace {
     {"tests::Shelf", stableIdOf("tests::Shelf"), DescriptorKind::Resource, sizeof(tests::Shelf), alignof(tests::Shelf), false, ShelfFields, {}},
   };
 
-  bool loadText(oly::assets::LoadContext&, tests::Text&) {
-    return true;
+  std::expected<void, std::string> loadText(oly::assets::LoadContext&, tests::Text&) {
+    return {};
   }
 
   // The text the panel drew in the last frame, read through ImGui's log, which also draws the items a scroll hides.

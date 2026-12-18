@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <string>
 #include <type_traits>
@@ -51,53 +52,45 @@ TEST_CASE("the memory source reads a range and bumps the stamp on write") {
   oly::assets::MemorySource source;
   source.write("a.txt", bytesOf("hello"));
   const std::optional<uint64_t> before = source.modificationStamp("a.txt");
-  std::vector<std::byte> bytes;
-  std::string error;
 
-  const bool read = source.read("a.txt", 1, 3, bytes, error);
+  const std::expected<std::vector<std::byte>, std::string> read = source.read("a.txt", 1, 3);
   source.write("a.txt", bytesOf("world"));
 
-  CHECK(read);
-  CHECK(bytes == bytesOf("ell"));
+  REQUIRE(read.has_value());
+  CHECK(*read == bytesOf("ell"));
   CHECK(source.modificationStamp("a.txt") != before);
 }
 
-TEST_CASE("the memory source reads the whole file and replaces the bytes it is given") {
+TEST_CASE("the memory source reads the whole file") {
   oly::assets::MemorySource source;
   source.write("a.txt", bytesOf("hello"));
-  std::vector<std::byte> bytes = bytesOf("stale contents");
-  std::string error;
 
-  const bool read = source.read("a.txt", 0, oly::assets::AssetSource::WholeFile, bytes, error);
+  const std::expected<std::vector<std::byte>, std::string> read = source.read("a.txt", 0, oly::assets::AssetSource::WholeFile);
 
-  CHECK(read);
-  CHECK(bytes == bytesOf("hello"));
+  REQUIRE(read.has_value());
+  CHECK(*read == bytesOf("hello"));
 }
 
 TEST_CASE("the memory source fails on a missing path, naming it, and gives it no stamp") {
   oly::assets::MemorySource source;
-  std::vector<std::byte> bytes;
-  std::string error;
 
-  const bool read = source.read("missing.txt", 0, oly::assets::AssetSource::WholeFile, bytes, error);
+  const std::expected<std::vector<std::byte>, std::string> read = source.read("missing.txt", 0, oly::assets::AssetSource::WholeFile);
 
-  CHECK_FALSE(read);
-  CHECK(error.find("missing.txt") != std::string::npos);
+  REQUIRE_FALSE(read.has_value());
+  CHECK(read.error().contains("missing.txt"));
   CHECK_FALSE(source.modificationStamp("missing.txt").has_value());
 }
 
 TEST_CASE("the memory source fails on a range past the end") {
   oly::assets::MemorySource source;
   source.write("a.txt", bytesOf("hello"));
-  std::vector<std::byte> bytes;
-  std::string error;
 
-  const bool pastEnd = source.read("a.txt", 3, 3, bytes, error);
-  const bool offsetPastEnd = source.read("a.txt", 6, 0, bytes, error);
+  const std::expected<std::vector<std::byte>, std::string> pastEnd = source.read("a.txt", 3, 3);
+  const std::expected<std::vector<std::byte>, std::string> offsetPastEnd = source.read("a.txt", 6, 0);
 
-  CHECK_FALSE(pastEnd);
-  CHECK_FALSE(offsetPastEnd);
-  CHECK(error.find("a.txt") != std::string::npos);
+  REQUIRE_FALSE(pastEnd.has_value());
+  REQUIRE_FALSE(offsetPastEnd.has_value());
+  CHECK(offsetPastEnd.error().contains("a.txt"));
 }
 
 TEST_CASE("the memory source forgets a removed path") {
@@ -106,10 +99,8 @@ TEST_CASE("the memory source forgets a removed path") {
 
   source.remove("a.txt");
 
-  std::vector<std::byte> bytes;
-  std::string error;
   CHECK_FALSE(source.modificationStamp("a.txt").has_value());
-  CHECK_FALSE(source.read("a.txt", 0, oly::assets::AssetSource::WholeFile, bytes, error));
+  CHECK_FALSE(source.read("a.txt", 0, oly::assets::AssetSource::WholeFile).has_value());
 }
 
 #if !defined(__EMSCRIPTEN__)
@@ -146,35 +137,29 @@ TEST_CASE("the file source reads a range of a file under its root") {
   TemporaryRoot root;
   writeFile(root.path / "a.txt", "hello");
   oly::assets::FileSource source(root.path);
-  std::vector<std::byte> range;
-  std::vector<std::byte> whole;
-  std::string error;
 
-  const bool rangeRead = source.read("a.txt", 1, 3, range, error);
-  const bool wholeRead = source.read("a.txt", 0, oly::assets::AssetSource::WholeFile, whole, error);
+  const std::expected<std::vector<std::byte>, std::string> range = source.read("a.txt", 1, 3);
+  const std::expected<std::vector<std::byte>, std::string> whole = source.read("a.txt", 0, oly::assets::AssetSource::WholeFile);
 
-  CHECK(rangeRead);
-  CHECK(range == bytesOf("ell"));
-  CHECK(wholeRead);
-  CHECK(whole == bytesOf("hello"));
+  REQUIRE(range.has_value());
+  CHECK(*range == bytesOf("ell"));
+  REQUIRE(whole.has_value());
+  CHECK(*whole == bytesOf("hello"));
 }
 
 TEST_CASE("the file source fails on a missing file, naming it, and on a range past the end") {
   TemporaryRoot root;
   writeFile(root.path / "a.txt", "hello");
   oly::assets::FileSource source(root.path);
-  std::vector<std::byte> bytes;
-  std::string missingError;
-  std::string rangeError;
 
-  const bool missing = source.read("missing.txt", 0, oly::assets::AssetSource::WholeFile, bytes, missingError);
-  const bool pastEnd = source.read("a.txt", 3, 3, bytes, rangeError);
+  const std::expected<std::vector<std::byte>, std::string> missing = source.read("missing.txt", 0, oly::assets::AssetSource::WholeFile);
+  const std::expected<std::vector<std::byte>, std::string> pastEnd = source.read("a.txt", 3, 3);
 
-  CHECK_FALSE(missing);
-  CHECK(missingError.find("missing.txt") != std::string::npos);
+  REQUIRE_FALSE(missing.has_value());
+  CHECK(missing.error().contains("missing.txt"));
   CHECK_FALSE(source.modificationStamp("missing.txt").has_value());
-  CHECK_FALSE(pastEnd);
-  CHECK(rangeError.find("a.txt") != std::string::npos);
+  REQUIRE_FALSE(pastEnd.has_value());
+  CHECK(pastEnd.error().contains("a.txt"));
 }
 
 TEST_CASE("the file source's stamp changes when the file is rewritten with a later time") {
@@ -198,19 +183,15 @@ TEST_CASE("the file source refuses a path that leaves its root, absolute or thro
   writeFile(root.path / "outside.txt", "secret");
   oly::assets::FileSource source(root.path / "inner");
   const std::string absolute = (root.path / "outside.txt").string();
-  std::vector<std::byte> bytes;
-  std::string climbError;
-  std::string absoluteError;
 
-  const bool climbed = source.read("../outside.txt", 0, oly::assets::AssetSource::WholeFile, bytes, climbError);
-  const bool absoluteRead = source.read(absolute, 0, oly::assets::AssetSource::WholeFile, bytes, absoluteError);
+  const std::expected<std::vector<std::byte>, std::string> climbed = source.read("../outside.txt", 0, oly::assets::AssetSource::WholeFile);
+  const std::expected<std::vector<std::byte>, std::string> absoluteRead = source.read(absolute, 0, oly::assets::AssetSource::WholeFile);
 
-  CHECK_FALSE(climbed);
-  CHECK_MESSAGE(climbError.find("read path=../outside.txt") != std::string::npos, climbError);
-  CHECK_MESSAGE(climbError.find("leaves the asset root") != std::string::npos, climbError);
-  CHECK_FALSE(absoluteRead);
-  CHECK_MESSAGE(absoluteError.find("read path=" + absolute) != std::string::npos, absoluteError);
-  CHECK(bytes.empty());
+  REQUIRE_FALSE(climbed.has_value());
+  CHECK_MESSAGE(climbed.error().contains("read path=../outside.txt"), climbed.error());
+  CHECK_MESSAGE(climbed.error().contains("leaves the asset root"), climbed.error());
+  REQUIRE_FALSE(absoluteRead.has_value());
+  CHECK_MESSAGE(absoluteRead.error().contains("read path=" + absolute), absoluteRead.error());
   CHECK_FALSE(source.modificationStamp("../outside.txt").has_value());
   CHECK_FALSE(source.modificationStamp(absolute).has_value());
 }

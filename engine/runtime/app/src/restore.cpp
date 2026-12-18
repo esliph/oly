@@ -1,8 +1,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <expected>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <unordered_map>
 
 #include "conversion.hpp"
@@ -319,26 +321,26 @@ namespace oly::app {
         return failedAssets;
       }
 
-      std::vector<assets::UntypedHandle> handles;
-      handles.reserve(reader.assets().size());
+      std::vector<std::expected<assets::UntypedHandle, std::string>> restored;
+      restored.reserve(reader.assets().size());
 
-      std::vector<std::string> errors(reader.assets().size());
-
-      for (size_t index = 0; index < reader.assets().size(); ++index) {
-        const detail::SavedAsset& asset = reader.assets()[index];
-        handles.push_back(server.restoreAsset(asset.type, asset.path, asset.ownerLeases, errors[index]));
+      for (const detail::SavedAsset& asset : reader.assets()) {
+        restored.push_back(server.restoreAsset(asset.type, asset.path, asset.ownerLeases));
       }
 
       server.waitForLoads();
 
-      for (size_t index = 0; index < handles.size(); ++index) {
-        const std::string& path = reader.assets()[index].path;
+      std::vector<assets::UntypedHandle> handles;
+      handles.reserve(restored.size());
 
-        if (handles[index].isNull()) {
-          failedAssets.push_back(path + ": " + errors[index]);
-        } else if (server.state(handles[index]) == assets::LoadState::Failed) {
-          failedAssets.push_back(path + ": " + std::string(server.error(handles[index])));
+      for (const auto& [asset, handle] : std::views::zip(reader.assets(), restored)) {
+        if (!handle) {
+          failedAssets.push_back(asset.path + ": " + handle.error());
+        } else if (server.state(*handle) == assets::LoadState::Failed) {
+          failedAssets.push_back(asset.path + ": " + std::string(server.error(*handle)));
         }
+
+        handles.push_back(handle.value_or(assets::UntypedHandle{}));
       }
 
       for (const HandleBlock& block : plan.handleBlocks) {

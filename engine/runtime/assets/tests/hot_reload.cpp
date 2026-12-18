@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -59,30 +60,36 @@ namespace {
     return bytes;
   }
 
-  bool readText(oly::assets::LoadContext& context, std::string& text) {
-    std::vector<std::byte> bytes;
-    if (!context.readAll(bytes)) {
-      return false;
+  std::expected<void, std::string> readText(oly::assets::LoadContext& context, std::string& text) {
+    const auto bytes = context.readAll();
+
+    if (!bytes) {
+      return std::unexpected(bytes.error());
     }
-    for (const std::byte byte : bytes) {
+
+    for (const std::byte byte : *bytes) {
       text.push_back(static_cast<char>(byte));
     }
-    return true;
+
+    return {};
   }
 
-  bool loadText(oly::assets::LoadContext& context, Text& asset) {
-    if (!readText(context, asset.value)) {
-      return false;
+  std::expected<void, std::string> loadText(oly::assets::LoadContext& context, Text& asset) {
+    const auto read = readText(context, asset.value);
+
+    if (!read) {
+      return read;
     }
+
     if (asset.value == "bad") {
-      context.fail("bad bytes in " + std::string(context.path()));
-      return false;
+      return std::unexpected("bad bytes in " + std::string(context.path()));
     }
-    return true;
+
+    return {};
   }
 
-  bool loadGatedText(oly::assets::LoadContext& context, Text& asset) {
-    const bool read = readText(context, asset.value);
+  std::expected<void, std::string> loadGatedText(oly::assets::LoadContext& context, Text& asset) {
+    const auto read = readText(context, asset.value);
     gateReached = true;
     while (!gateOpen.load()) {
       std::this_thread::yield();
@@ -90,12 +97,16 @@ namespace {
     return read;
   }
 
-  bool loadChain(oly::assets::LoadContext& context, Chain& asset) {
-    if (!readText(context, asset.next)) {
-      return false;
+  std::expected<void, std::string> loadChain(oly::assets::LoadContext& context, Chain& asset) {
+    const auto read = readText(context, asset.next);
+
+    if (!read) {
+      return read;
     }
+
     context.dependOn<Text>(asset.next);
-    return true;
+
+    return {};
   }
 
   struct CountingSource final : oly::assets::AssetSource {
@@ -106,8 +117,8 @@ namespace {
       memory.write(std::move(path), std::move(bytes));
     }
 
-    bool read(std::string_view path, uint64_t offset, uint64_t size, std::vector<std::byte>& bytes, std::string& error) override {
-      return memory.read(path, offset, size, bytes, error);
+    std::expected<std::vector<std::byte>, std::string> read(std::string_view path, uint64_t offset, uint64_t size) override {
+      return memory.read(path, offset, size);
     }
 
     std::optional<uint64_t> modificationStamp(std::string_view path) override {

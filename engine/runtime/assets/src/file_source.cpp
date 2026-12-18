@@ -8,10 +8,9 @@ namespace oly::assets {
   FileSource::FileSource(std::filesystem::path root)
     : root_(std::move(root)) {}
 
-  bool FileSource::read(std::string_view path, uint64_t offset, uint64_t size, std::vector<std::byte>& bytes, std::string& error) {
+  std::expected<std::vector<std::byte>, std::string> FileSource::read(std::string_view path, uint64_t offset, uint64_t size) {
     if (!staysUnderRoot(path)) {
-      error = "read path=" + std::string(path) + ": the path leaves the asset root " + root_.string();
-      return false;
+      return std::unexpected("read path=" + std::string(path) + ": the path leaves the asset root " + root_.string());
     }
 
     const std::filesystem::path file = root_ / std::filesystem::path(path);
@@ -19,25 +18,22 @@ namespace oly::assets {
     const bool exists = std::filesystem::is_regular_file(file, code);
     const uint64_t fileSize = exists ? std::filesystem::file_size(file, code) : 0;
     if (!exists || code) {
-      error = "cannot read \"" + std::string(path) + "\" under " + root_.string() + ": the file does not exist";
-      return false;
+      return std::unexpected("cannot read \"" + std::string(path) + "\" under " + root_.string() + ": the file does not exist");
     }
 
     if (offset > fileSize || (size != WholeFile && size > fileSize - offset)) {
-      error = "range of \"" + std::string(path) + "\" is past the end of the file (offset " + std::to_string(offset) + ", size " + std::to_string(size) + ", file size " + std::to_string(fileSize) + ")";
-      return false;
+      return std::unexpected("range of \"" + std::string(path) + "\" is past the end of the file (offset " + std::to_string(offset) + ", size " + std::to_string(size) + ", file size " + std::to_string(fileSize) + ")");
     }
 
     const uint64_t length = size == WholeFile ? fileSize - offset : size;
     std::ifstream stream(file, std::ios::binary);
     stream.seekg(static_cast<std::streamoff>(offset));
-    bytes.resize(length);
+    std::vector<std::byte> bytes(length);
     stream.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(length));
     if (!stream) {
-      error = "cannot read \"" + std::string(path) + "\" under " + root_.string() + ": the read failed";
-      return false;
+      return std::unexpected("cannot read \"" + std::string(path) + "\" under " + root_.string() + ": the read failed");
     }
-    return true;
+    return bytes;
   }
 
   std::optional<uint64_t> FileSource::modificationStamp(std::string_view path) {

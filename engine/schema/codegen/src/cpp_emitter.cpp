@@ -1,16 +1,14 @@
 #include "oly/schema/cpp_emitter.hpp"
 
 #include <algorithm>
-#include <sstream>
+#include <format>
+#include <ranges>
 #include <string_view>
 
 namespace oly::schema {
   namespace {
     std::string stableIdLiteral(core::StableId stableId) {
-      std::ostringstream literal;
-      literal << "0x" << std::hex << stableId << "u";
-
-      return literal.str();
+      return std::format("0x{:x}u", stableId);
     }
 
     std::string_view cppType(ScalarType type) {
@@ -189,7 +187,7 @@ namespace oly::schema {
         }
       }
 
-      std::sort(types.begin(), types.end(), [](const Type* left, const Type* right) {
+      std::sort(types.begin(), types.end(), [](const Type* left, const Type* right) static {
         return left->location.line != right->location.line ? left->location.line < right->location.line : left->location.column < right->location.column;
       });
 
@@ -205,14 +203,14 @@ namespace oly::schema {
     }
 
     bool hasArray(const std::vector<const Type*>& types) {
-      return std::any_of(types.begin(), types.end(), [](const Type* type) {
-        return std::any_of(type->fields.begin(), type->fields.end(), [](const Field& field) { return field.arrayLength != 0; });
+      return std::any_of(types.begin(), types.end(), [](const Type* type) static {
+        return std::any_of(type->fields.begin(), type->fields.end(), [](const Field& field) static { return field.arrayLength != 0; });
       });
     }
 
     bool hasHandle(const std::vector<const Type*>& types) {
-      return std::any_of(types.begin(), types.end(), [](const Type* type) {
-        return std::any_of(type->fields.begin(), type->fields.end(), [](const Field& field) { return field.kind == FieldKind::Handle; });
+      return std::any_of(types.begin(), types.end(), [](const Type* type) static {
+        return std::any_of(type->fields.begin(), type->fields.end(), [](const Field& field) static { return field.kind == FieldKind::Handle; });
       });
     }
 
@@ -257,12 +255,7 @@ namespace oly::schema {
 
     // Namespaces in merge order: the plugins, then the game.
     std::vector<std::string> namespacesOf(const Schema& schema) {
-      std::vector<std::string> namespaces;
-
-      for (const PluginInfo& plugin : schema.plugins) {
-        namespaces.push_back(plugin.name);
-      }
-
+      std::vector<std::string> namespaces = schema.plugins | std::views::transform(&PluginInfo::name) | std::ranges::to<std::vector>();
       namespaces.push_back(schema.namespaceName.empty() ? std::string(GameNamespace) : schema.namespaceName);
 
       return namespaces;
@@ -436,7 +429,7 @@ namespace oly::schema {
         names.push_back(cppMachineName(schema, machine));
       }
 
-      const std::string ids = joinEntries(names, [](const std::string& name) { return "      oly::ecs::componentId<" + name + ">()"; });
+      const std::string ids = joinEntries(names, [](const std::string& name) static { return "      oly::ecs::componentId<" + name + ">()"; });
 
       return "  " + std::string(signature) + " {\n    static const oly::ecs::ComponentId ids[] = {\n" + ids + "};\n    return ids;\n  }\n";
     }
@@ -484,7 +477,7 @@ namespace oly::schema {
         return emptyRegistryFunction(signature);
       }
 
-      const std::string entries = joinEntries(schema.actions, [](const Action& action) {
+      const std::string entries = joinEntries(schema.actions, [](const Action& action) static {
         return "      {\"" + qualifiedName(action.namespaceName, action.name) + "\", " + stableIdLiteral(action.stableId) + ", oly::input::ActionKind::" + std::string(cppActionKind(action.kind)) + "}";
       });
 

@@ -97,7 +97,7 @@ namespace oly::schema {
         }
       }
 
-      std::stable_sort(declarations.begin(), declarations.end(), [](const Declaration& left, const Declaration& right) {
+      std::stable_sort(declarations.begin(), declarations.end(), [](const Declaration& left, const Declaration& right) static {
         return left.location.line != right.location.line ? left.location.line < right.location.line : left.location.column < right.location.column;
       });
 

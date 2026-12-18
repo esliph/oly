@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -55,7 +56,7 @@ namespace oly::assets {
 
     // What a loader thread needs to run the loader of one type without knowing the type.
     struct LoadJob {
-      bool (*run)(void (*loader)(), LoadContext& context, void* asset) = nullptr;
+      std::expected<void, std::string> (*run)(void (*loader)(), LoadContext& context, void* asset) = nullptr;
       void (*loader)() = nullptr;
       void* (*create)() = nullptr;
       void (*destroy)(void* asset) noexcept = nullptr;
@@ -169,10 +170,10 @@ namespace oly::assets {
     std::vector<LiveAsset> liveAssets() const;
 
     // A save's asset: loads `path` as the asset type `type` (a known path keeps its handle) and gives it `ownerLeases` at
-    // once, so an asset only a parent holds waits, unfreed, for that parent's load to name it. Null, with `error` saying why
-    // and nothing changed, when this build has no loader for the type or for the path's extension, the path is loaded as
-    // another type, or the owner leases would pass UINT32_MAX.
-    UntypedHandle restoreAsset(core::StableId type, std::string_view path, uint32_t ownerLeases, std::string& error);
+    // once, so an asset only a parent holds waits, unfreed, for that parent's load to name it. An error, with nothing
+    // changed, when this build has no loader for the type or for the path's extension, the path is loaded as another type,
+    // or the owner leases would pass UINT32_MAX.
+    std::expected<UntypedHandle, std::string> restoreAsset(core::StableId type, std::string_view path, uint32_t ownerLeases);
 
     // One poll pass now, on the calling thread, instead of waiting for the interval (tests and tools). A changed file
     // reloads from the next update; in deterministic mode that update waits for the reload.
@@ -244,7 +245,7 @@ namespace oly::assets {
     }
 
     template <class T>
-    static bool runLoader(void (*loader)(), LoadContext& context, void* asset) {
+    static std::expected<void, std::string> runLoader(void (*loader)(), LoadContext& context, void* asset) {
       return reinterpret_cast<Loader<T>>(loader)(context, *static_cast<T*>(asset));
     }
   };

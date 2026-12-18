@@ -44,12 +44,12 @@ class AssetSource {
  public:
   static constexpr uint64_t WholeFile = UINT64_MAX;
   virtual ~AssetSource() = default;
-  virtual bool read(std::string_view path, uint64_t offset, uint64_t size, std::vector<std::byte>& bytes, std::string& error) = 0;
+  virtual std::expected<std::vector<std::byte>, std::string> read(std::string_view path, uint64_t offset, uint64_t size) = 0;
   virtual std::optional<uint64_t> modificationStamp(std::string_view path) = 0;
 };
 ```
 
-The role that gives bytes to the assets. `read` replaces `bytes` with `size` bytes from `offset` (`WholeFile` reads to the end) and returns `true`; a missing path or a range past the end returns `false` and sets `error` to a message that names the path. `modificationStamp` is a value that changes whenever the content of the path changes, and is empty when the path does not exist. Loader threads call a source, so an implementation is thread-safe.
+The role that gives bytes to the assets. `read` returns `size` bytes from `offset` (`WholeFile` reads to the end); a missing path or a range past the end returns an error, a message that names the path. `modificationStamp` is a value that changes whenever the content of the path changes, and is empty when the path does not exist. Loader threads call a source, so an implementation is thread-safe.
 
 ### `staysUnderRoot`
 
@@ -171,12 +171,12 @@ struct LiveAsset {
 };
 
 std::vector<LiveAsset> liveAssets() const;
-UntypedHandle restoreAsset(core::StableId type, std::string_view path, uint32_t ownerLeases, std::string& error);
+std::expected<UntypedHandle, std::string> restoreAsset(core::StableId type, std::string_view path, uint32_t ownerLeases);
 ```
 
 What `Engine::save` and `Engine::restore` use to keep the assets in a save ([Save and restore](../../how-to/save-and-restore.md#6-keep-asset-handles-in-saved-data)). `liveAssets` lists the slots in use in slot order, with the stable id of their asset type and their owner leases, the staged changes counted; the leases that parents hold are not listed, since a parent's load takes them again. An asset that no lease holds any more is left out. `path` is valid until the next apply point.
 
-`restoreAsset` loads `path` as the asset type whose stable id is `type`, like a `load` (a known path keeps its handle), and adds `ownerLeases` to its owner count at once rather than at the next apply point. An asset restored with no owner lease is freed at the end of the next apply point unless a parent's load names it before, which is how a dependency comes back shared. It returns the null handle and changes nothing, with no `OLY_ASSERT`, setting `error` to the cause: `this build has no loader for its asset type`, `this build has no loader for the extension "<extension>" and the asset type <type>`, `the path is loaded as the asset type <type>`, or `its owner leases would pass UINT32_MAX (<held> held, <saved> saved)`. A first load with no asset source stops with `OLY_ASSERT`, as `load` does.
+`restoreAsset` loads `path` as the asset type whose stable id is `type`, like a `load` (a known path keeps its handle), and adds `ownerLeases` to its owner count at once rather than at the next apply point. An asset restored with no owner lease is freed at the end of the next apply point unless a parent's load names it before, which is how a dependency comes back shared. It returns an error and changes nothing, with no `OLY_ASSERT`, the error naming the cause: `this build has no loader for its asset type`, `this build has no loader for the extension "<extension>" and the asset type <type>`, `the path is loaded as the asset type <type>`, or `its owner leases would pass UINT32_MAX (<held> held, <saved> saved)`. A first load with no asset source stops with `OLY_ASSERT`, as `load` does.
 
 ### Queries
 
@@ -225,23 +225,21 @@ The loaded assets of type `T`, a `World` resource that `registerLoader` inserts;
 
 ```cpp
 template <class T>
-using Loader = bool (*)(LoadContext& context, T& asset);
+using Loader = std::expected<void, std::string> (*)(LoadContext& context, T& asset);
 
 class LoadContext {
  public:
   LoadContext(AssetSource& source, std::string_view path);
   std::string_view path() const noexcept;
   std::string_view label() const noexcept;
-  const std::string& error() const noexcept;
-  bool read(uint64_t offset, uint64_t size, std::vector<std::byte>& bytes);
-  bool readAll(std::vector<std::byte>& bytes);
+  std::expected<std::vector<std::byte>, std::string> read(uint64_t offset, uint64_t size);
+  std::expected<std::vector<std::byte>, std::string> readAll();
   template <class D>
   uint32_t dependOn(std::string_view path);
-  void fail(std::string message);
 };
 ```
 
-A loader fills a default-constructed `T` and returns `true`, or returns `false` to fail. It runs on a loader thread, so it touches only `context` and `asset`. `path()` is the whole path, `label()` the part after `#` (empty without one). `read` and `readAll` read the file part through the source; a failed read sets `error()` to the source's message, which becomes the load's error when the loader returns `false`. `fail(message)` sets the error instead. A loader that returns `false` with no error fails with a message that says so. A loader must not throw: it reports every failure through its return value. `dependOn<D>(path)` names a dependency of type `D` and returns its index, from 0 in call order; see [Dependencies](#dependencies). A test can build a `LoadContext` over a `MemorySource` to run a loader alone.
+A loader fills a default-constructed `T` and returns `{}`, or returns an error (`std::unexpected(message)`) to fail: the message becomes the load's error. It runs on a loader thread, so it touches only `context` and `asset`. `path()` is the whole path, `label()` the part after `#` (empty without one). `read` and `readAll` read the file part through the source and return its bytes, or the source's message as their error, which a loader passes on to fail with it. A loader must not throw: it reports every failure through its return value. `dependOn<D>(path)` names a dependency of type `D` and returns its index, from 0 in call order; see [Dependencies](#dependencies). A test can build a `LoadContext` over a `MemorySource` to run a loader alone.
 
 ## Dependencies
 

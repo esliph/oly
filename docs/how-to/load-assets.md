@@ -35,32 +35,30 @@ A struct is default constructible: the server creates one and the loader fills i
 
 ## 2. Write a loader
 
-A loader reads bytes through its `LoadContext` and fills the asset. It runs on a loader thread, so it touches nothing but the context and the asset, and it never throws. A failure is `context.fail(message)` and `false`; a failed `read` already set the message. `dependOn<D>(path)` names another asset this one needs.
+A loader reads bytes through its `LoadContext` and fills the asset. It runs on a loader thread, so it touches nothing but the context and the asset, and it never throws. A failure is an error the loader returns, `std::unexpected(message)`; a failed `read` returns the source's message, which the loader passes on. `dependOn<D>(path)` names another asset this one needs.
 
 ```cpp
-bool loadTileset(oly::assets::LoadContext& context, game::Tileset& tileset) {
-  std::vector<std::byte> bytes;
+std::expected<void, std::string> loadTileset(oly::assets::LoadContext& context, game::Tileset& tileset) {
+  const auto bytes = context.readAll();
 
-  if (!context.readAll(bytes)) {
-    return false;
+  if (!bytes) {
+    return std::unexpected(bytes.error());
   }
 
-  std::optional<TilesetData> data = decodeTileset(bytes);
+  std::optional<TilesetData> data = decodeTileset(*bytes);
 
   if (!data) {
-    context.fail("the tileset is truncated or malformed");
-
-    return false;
+    return std::unexpected("the tileset is truncated or malformed");
   }
 
   tileset.sprites = std::move(data->spriteOfTerrain);
   context.dependOn<game::Atlas>(data->atlasPath);
 
-  return true;
+  return {};
 }
 ```
 
-Many assets can share one file: a path `file#label` reads `file`, and the loader reads `context.label()`. The Enxame keeps 256 chunks in each region file, as `r.0.0.region#37`, and reads only the chunk's bytes with `context.read(offset, size, bytes)`.
+Many assets can share one file: a path `file#label` reads `file`, and the loader reads `context.label()`. The Enxame keeps 256 chunks in each region file, as `r.0.0.region#37`, and reads only the chunk's bytes with `context.read(offset, size)`.
 
 ## 3. Register the loaders and point the source at the files
 

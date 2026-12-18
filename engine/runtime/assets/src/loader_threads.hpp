@@ -4,6 +4,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include <expected>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -27,15 +28,17 @@ namespace oly::assets::detail {
     bool reload = false;
   };
 
+  struct LoadedAsset {
+    ErasedAsset asset;
+    std::vector<DependencyRequest> dependencies;
+  };
+
   struct LoadResult {
     uint64_t sequence = 0;
     UntypedHandle handle;
-    ErasedAsset asset;
-    std::string error;
-    std::vector<DependencyRequest> dependencies;
+    std::expected<LoadedAsset, std::string> loaded;
     // The stamp of the file part, read before its bytes, so a write during the load is seen by the next poll.
     std::optional<uint64_t> stamp;
-    bool succeeded = false;
     bool reload = false;
   };
 
