@@ -49,8 +49,7 @@ namespace oly::ecs {
       auto taken = stableIds().find(info.stableId);
 
       if (taken != stableIds().end()) {
-        OLY_ASSERT(false, "registerType: stable id of \"%.*s\" is shared by %s and %.*s", static_cast<int>(info.name.size()),
-                   info.name.data(), taken->second.cppName.c_str(), static_cast<int>(cppName.size()), cppName.data());
+        OLY_ASSERT(false, "registerType: stable id of \"{}\" is shared by {} and {}", info.name, taken->second.cppName, cppName);
       }
     }
 

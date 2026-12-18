@@ -51,21 +51,21 @@ namespace enxame {
       file.reset(std::fopen(path.c_str(), "rb"));
     }
 
-    OLY_ASSERT(file != nullptr, "NaiveChunkStore::load chunk=(%d, %d) type=ChunkData: cannot open %s", coordinate.x, coordinate.y, path.c_str());
+    OLY_ASSERT(file != nullptr, "NaiveChunkStore::load chunk=({}, {}) type=ChunkData: cannot open {}", coordinate.x, coordinate.y, path);
 
     std::byte indexEntry[8];
     [[maybe_unused]] const bool indexRead = readAt(file.get(), regionEntryPosition(regionEntry(coordinate)), indexEntry);
-    OLY_ASSERT(indexRead, "NaiveChunkStore::load chunk=(%d, %d) type=ChunkData: cannot read the index of %s", coordinate.x, coordinate.y, path.c_str());
+    OLY_ASSERT(indexRead, "NaiveChunkStore::load chunk=({}, {}) type=ChunkData: cannot read the index of {}", coordinate.x, coordinate.y, path);
 
     const std::optional<RegionEntry> entry = decodeRegionEntry(indexEntry);
-    OLY_ASSERT(entry.has_value(), "NaiveChunkStore::load chunk=(%d, %d) type=ChunkData: bad index entry in %s", coordinate.x, coordinate.y, path.c_str());
+    OLY_ASSERT(entry.has_value(), "NaiveChunkStore::load chunk=({}, {}) type=ChunkData: bad index entry in {}", coordinate.x, coordinate.y, path);
 
     std::vector<std::byte> payload(entry->size);
     [[maybe_unused]] const bool payloadRead = readAt(file.get(), entry->offset, payload);
-    OLY_ASSERT(payloadRead, "NaiveChunkStore::load chunk=(%d, %d) type=ChunkData: cannot read the payload of %s", coordinate.x, coordinate.y, path.c_str());
+    OLY_ASSERT(payloadRead, "NaiveChunkStore::load chunk=({}, {}) type=ChunkData: cannot read the payload of {}", coordinate.x, coordinate.y, path);
 
     std::optional<ChunkData> chunk = decodeChunk(payload);
-    OLY_ASSERT(chunk.has_value(), "NaiveChunkStore::load chunk=(%d, %d) type=ChunkData: malformed payload in %s", coordinate.x, coordinate.y, path.c_str());
+    OLY_ASSERT(chunk.has_value(), "NaiveChunkStore::load chunk=({}, {}) type=ChunkData: malformed payload in {}", coordinate.x, coordinate.y, path);
 
     chunks_.emplace(Key{coordinate.y, coordinate.x}, std::move(*chunk));
   }

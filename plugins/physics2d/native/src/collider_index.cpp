@@ -192,9 +192,9 @@ namespace oly::physics2d {
 
   std::optional<RaycastHit> ColliderIndex::raycast(const shapes2d::Ray& ray, float maxDistance, uint32_t mask) const {
     [[maybe_unused]] const float lengthSquared = ray.directionX * ray.directionX + ray.directionY * ray.directionY;
-    OLY_ASSERT(std::abs(lengthSquared - 1.0f) <= 1.0e-4f, "ColliderIndex::raycast: shapes2d::Ray direction length=%g is not 1", static_cast<double>(std::sqrt(lengthSquared)));
-    OLY_ASSERT(std::isfinite(maxDistance) && maxDistance >= 0.0f, "ColliderIndex::raycast: maxDistance=%g must be finite and >= 0", static_cast<double>(maxDistance));
-    OLY_ASSERT(std::isfinite(ray.originX) && std::isfinite(ray.originY), "ColliderIndex::raycast: shapes2d::Ray origin x=%g y=%g is not finite", static_cast<double>(ray.originX), static_cast<double>(ray.originY));
+    OLY_ASSERT(std::abs(lengthSquared - 1.0f) <= 1.0e-4f, "ColliderIndex::raycast: shapes2d::Ray direction length={:g} is not 1", static_cast<double>(std::sqrt(lengthSquared)));
+    OLY_ASSERT(std::isfinite(maxDistance) && maxDistance >= 0.0f, "ColliderIndex::raycast: maxDistance={:g} must be finite and >= 0", static_cast<double>(maxDistance));
+    OLY_ASSERT(std::isfinite(ray.originX) && std::isfinite(ray.originY), "ColliderIndex::raycast: shapes2d::Ray origin x={:g} y={:g} is not finite", static_cast<double>(ray.originX), static_cast<double>(ray.originY));
 
     const detail::ColliderIndexState& state = detail::ColliderIndexAccess::state(*this);
     const ColliderSet& colliders = state.colliders;
@@ -274,13 +274,13 @@ namespace oly::physics2d {
   void ColliderIndex::overlapping(const shapes2d::WorldCapsule& capsule, uint32_t mask, std::vector<ecs::Entity>& out) const {
     // bounds() drops a NaN end, because std::min and std::max return the other one.
     OLY_ASSERT(std::isfinite(capsule.startX) && std::isfinite(capsule.startY) && std::isfinite(capsule.endX) && std::isfinite(capsule.endY) && std::isfinite(capsule.radius),
-               "ColliderIndex::overlapping: shapes2d::WorldCapsule start=(%g, %g) end=(%g, %g) radius=%g is not finite", static_cast<double>(capsule.startX), static_cast<double>(capsule.startY), static_cast<double>(capsule.endX), static_cast<double>(capsule.endY), static_cast<double>(capsule.radius));
+               "ColliderIndex::overlapping: shapes2d::WorldCapsule start=({:g}, {:g}) end=({:g}, {:g}) radius={:g} is not finite", static_cast<double>(capsule.startX), static_cast<double>(capsule.startY), static_cast<double>(capsule.endX), static_cast<double>(capsule.endY), static_cast<double>(capsule.radius));
 
     appendOverlapping(detail::ColliderIndexAccess::state(*this), capsule, mask, out);
   }
 
   void ColliderIndex::containing(float x, float y, uint32_t mask, std::vector<ecs::Entity>& out) const {
-    OLY_ASSERT(std::isfinite(x) && std::isfinite(y), "ColliderIndex::containing: point x=%g y=%g is not finite", static_cast<double>(x), static_cast<double>(y));
+    OLY_ASSERT(std::isfinite(x) && std::isfinite(y), "ColliderIndex::containing: point x={:g} y={:g} is not finite", static_cast<double>(x), static_cast<double>(y));
 
     const detail::ColliderIndexState& state = detail::ColliderIndexAccess::state(*this);
 

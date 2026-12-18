@@ -321,11 +321,11 @@ namespace oly::ecs {
 
       for (const std::vector<ComponentId>* group : {&read, &write}) {
         for (ComponentId componentId : *group) {
-          OLY_ASSERT(componentId < registeredTypeCount(), "queryById: unknown component id=%u", componentId);
+          OLY_ASSERT(componentId < registeredTypeCount(), "queryById: unknown component id={}", componentId);
           [[maybe_unused]] const TypeInfo& info = typeInfo(componentId);
-          OLY_ASSERT(!info.tag, "queryById: tag in read/write is not allowed type=%.*s", int(info.name.size()), info.name.data());
-          OLY_ASSERT(std::find(seen.begin(), seen.end(), componentId) == seen.end(), "queryById: repeated component type=%.*s",
-                     int(info.name.size()), info.name.data());
+          OLY_ASSERT(!info.tag, "queryById: tag in read/write is not allowed type={}", info.name);
+          OLY_ASSERT(std::find(seen.begin(), seen.end(), componentId) == seen.end(), "queryById: repeated component type={}",
+                     info.name);
           seen.push_back(componentId);
         }
       }
@@ -417,7 +417,7 @@ namespace oly::ecs {
   }
 
   void World::collectArchetypes(uint32_t idleCollections) {
-    OLY_ASSERT(iterationDepth() == 0 && applying_.empty(), "collectArchetypes during iteration=%u or a flush applying=%zu", iterationDepth(), applying_.commandCount());
+    OLY_ASSERT(iterationDepth() == 0 && applying_.empty(), "collectArchetypes during iteration={} or a flush applying={}", iterationDepth(), applying_.commandCount());
 
     ++collections_;
 
@@ -487,7 +487,7 @@ namespace oly::ecs {
   }
 
   Tick World::advanceChangeTick(uint32_t count) {
-    OLY_ASSERT(count > 0, "advanceChangeTick count=%u", count);
+    OLY_ASSERT(count > 0, "advanceChangeTick count={}", count);
 
     const Tick first = changeTick_ + 1;
     changeTick_ += count;
@@ -496,12 +496,12 @@ namespace oly::ecs {
   }
 
   Entity World::spawn() {
-    OLY_ASSERT(iterationDepth() == 0, "spawn during iteration=%u", iterationDepth());
+    OLY_ASSERT(iterationDepth() == 0, "spawn during iteration={}", iterationDepth());
     return place(root());
   }
 
   void World::destroy(Entity entity) {
-    OLY_ASSERT(isAlive(entity) && iterationDepth() == 0, "destroy e=%u:%u during iteration=%u", entity.index, entity.generation, iterationDepth());
+    OLY_ASSERT(isAlive(entity) && iterationDepth() == 0, "destroy e={}:{} during iteration={}", entity.index, entity.generation, iterationDepth());
 
     if (destroyNotifying(entity)) {
       applyDeferred();
@@ -563,8 +563,7 @@ namespace oly::ecs {
 
   void World::addById(Entity entity, ComponentId componentId, void* value) {
     const TypeInfo& info = typeInfo(componentId);
-    OLY_ASSERT(isAlive(entity) && iterationDepth() == 0, "add e=%u:%u type=%.*s", entity.index, entity.generation, int(info.name.size()),
-               info.name.data());
+    OLY_ASSERT(isAlive(entity) && iterationDepth() == 0, "add e={}:{} type={}", entity.index, entity.generation, info.name);
 
     detail::EntityRecord& record = store_.record(entity.index);
     detail::Archetype& source = *record.archetype;
@@ -651,15 +650,14 @@ namespace oly::ecs {
 
   void* World::getById(Entity entity, ComponentId componentId) {
     void* value = tryGetById(entity, componentId);
-    OLY_ASSERT(value != nullptr, "getById e=%u:%u type=%.*s", entity.index, entity.generation, int(typeInfo(componentId).name.size()),
-               typeInfo(componentId).name.data());
+    OLY_ASSERT(value != nullptr, "getById e={}:{} type={}", entity.index, entity.generation, typeInfo(componentId).name);
 
     return value;
   }
 
   void World::removeById(Entity entity, ComponentId componentId) {
-    OLY_ASSERT(isAlive(entity) && iterationDepth() == 0, "remove e=%u:%u type=%.*s", entity.index, entity.generation,
-               int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data());
+    OLY_ASSERT(isAlive(entity) && iterationDepth() == 0, "remove e={}:{} type={}", entity.index, entity.generation,
+               typeInfo(componentId).name);
 
     detail::EntityRecord& record = store_.record(entity.index);
     detail::Archetype& source = *record.archetype;
@@ -725,8 +723,8 @@ namespace oly::ecs {
       }
 
       const ComponentId implier = implierStaying(implications_, source, resolved, added, componentId);
-      OLY_ASSERT(implier == detail::NoComponent, "remove e=%u:%u type=%.*s implied by %.*s", entity.index, entity.generation,
-                 int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data(), int(typeInfo(implier).name.size()), typeInfo(implier).name.data());
+      OLY_ASSERT(implier == detail::NoComponent, "remove e={}:{} type={} implied by {}", entity.index, entity.generation,
+                 typeInfo(componentId).name, typeInfo(implier).name);
 
       if (implier != detail::NoComponent) {
         return changed; // asserts off: the removal proceeds and I-13 reports the archetype
@@ -751,8 +749,8 @@ namespace oly::ecs {
   }
 
   ObserverId World::observeById(ObserverKind kind, ComponentId componentId, ObserverFunction function, void* userData) {
-    OLY_ASSERT(componentId < registeredTypeCount(), "observeById: unknown component id=%u", componentId);
-    OLY_ASSERT(iterationDepth() == 0, "observeById type=%.*s during iteration=%u", int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data(),
+    OLY_ASSERT(componentId < registeredTypeCount(), "observeById: unknown component id={}", componentId);
+    OLY_ASSERT(iterationDepth() == 0, "observeById type={} during iteration={}", typeInfo(componentId).name,
                iterationDepth());
 
     const ObserverId observer = observers_.add(kind, componentId, function, userData);
@@ -761,7 +759,7 @@ namespace oly::ecs {
   }
 
   void World::removeObserver(ObserverId observer) {
-    OLY_ASSERT(iterationDepth() == 0, "removeObserver id=%u during iteration=%u", observer, iterationDepth());
+    OLY_ASSERT(iterationDepth() == 0, "removeObserver id={} during iteration={}", observer, iterationDepth());
 
     observers_.remove(observer);
     refreshObservedFlags();
@@ -826,7 +824,7 @@ namespace oly::ecs {
   }
 
   void World::applyDeferred() {
-    OLY_ASSERT(applying_.empty(), "applyDeferred is not reentrant: %zu observer commands still applying", applying_.commandCount());
+    OLY_ASSERT(applying_.empty(), "applyDeferred is not reentrant: {} observer commands still applying", applying_.commandCount());
 
     while (!deferred_.empty()) {
       std::swap(deferred_, applying_);
@@ -1300,7 +1298,7 @@ namespace oly::ecs {
   }
 
   void World::flushSequential(CommandBuffer& commandBuffer) {
-    OLY_ASSERT(iterationDepth() == 0, "flush during iteration=%u", iterationDepth());
+    OLY_ASSERT(iterationDepth() == 0, "flush during iteration={}", iterationDepth());
     OLY_ASSERT(commandBuffer.store() == &store_, "flush of a buffer created by another World");
 
     commandBuffer.forEach([&](const detail::CommandView& command) {
@@ -1348,7 +1346,7 @@ namespace oly::ecs {
   }
 
   void World::flush(CommandBuffer& commandBuffer) {
-    OLY_ASSERT(iterationDepth() == 0, "flush during iteration=%u", iterationDepth());
+    OLY_ASSERT(iterationDepth() == 0, "flush during iteration={}", iterationDepth());
     OLY_ASSERT(commandBuffer.store() == &store_, "flush of a buffer created by another World");
 
     flushWithoutDeferred(commandBuffer);

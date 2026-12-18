@@ -26,22 +26,22 @@ namespace oly::app::detail {
   }
 
   void FrameServiceRegistry::provide(FrameServiceRole& role, std::string_view provider, std::function<void(FrameServiceRole& role)> resolve) {
-    OLY_ASSERT(!role.resolved && !sealed_, "provideFrameService: role \"%s\" provider \"%.*s\" provided after the role was resolved (the first frameService call or frame)", role.name.c_str(), static_cast<int>(provider.size()), provider.data());
+    OLY_ASSERT(!role.resolved && !sealed_, "provideFrameService: role \"{}\" provider \"{}\" provided after the role was resolved (the first frameService call or frame)", role.name, provider);
 
     [[maybe_unused]] const bool duplicate = std::any_of(role.providers.begin(), role.providers.end(), [&](const FrameServiceProvider& existing) { return existing.name == provider; });
-    OLY_ASSERT(!duplicate, "provideFrameService: role \"%s\" already provided by \"%.*s\"", role.name.c_str(), static_cast<int>(provider.size()), provider.data());
+    OLY_ASSERT(!duplicate, "provideFrameService: role \"{}\" already provided by \"{}\"", role.name, provider);
 
     role.providers.push_back(FrameServiceProvider{std::string(provider), std::move(resolve)});
   }
 
   void FrameServiceRegistry::choose(FrameServiceRole& role, std::string_view provider) {
-    OLY_ASSERT(!role.resolved && !sealed_, "chooseFrameService: role \"%s\" provider \"%.*s\" chosen after the role was resolved (the first frameService call or frame)", role.name.c_str(), static_cast<int>(provider.size()), provider.data());
+    OLY_ASSERT(!role.resolved && !sealed_, "chooseFrameService: role \"{}\" provider \"{}\" chosen after the role was resolved (the first frameService call or frame)", role.name, provider);
 
     role.chosen = std::string(provider);
   }
 
   void FrameServiceRegistry::resolve(FrameServiceRole& role) {
-    OLY_ASSERT(!role.resolving, "frameService: cycle between role \"%s\" and role \"%s\": a factory of \"%s\" asked for the role that is resolving", role.name.c_str(), resolving_.back()->name.c_str(), resolving_.back()->name.c_str());
+    OLY_ASSERT(!role.resolving, "frameService: cycle between role \"{}\" and role \"{}\": a factory of \"{}\" asked for the role that is resolving", role.name, resolving_.back()->name, resolving_.back()->name);
 
     // A factory that throws leaves the role unresolved, so a later call tries again.
     struct Resolving {

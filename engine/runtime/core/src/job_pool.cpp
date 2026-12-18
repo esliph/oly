@@ -25,8 +25,8 @@ namespace oly::core {
         return hardware == 0 ? 1 : hardware;
       }
 
-      OLY_ASSERT(HasThreads || requested == 1, "JobPool: threadCount=%u needs threads, which this web build lacks", requested);
-      OLY_ASSERT(requested <= MaxThreads, "JobPool: threadCount=%u exceeds the limit of %u", requested, MaxThreads);
+      OLY_ASSERT(HasThreads || requested == 1, "JobPool: threadCount={} needs threads, which this web build lacks", requested);
+      OLY_ASSERT(requested <= MaxThreads, "JobPool: threadCount={} exceeds the limit of {}", requested, MaxThreads);
 
       return HasThreads ? requested : 1;
     }

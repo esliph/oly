@@ -26,16 +26,16 @@ namespace oly::app::detail {
   }
 
   void ServiceRegistry::provide(ServiceRole& role, std::string_view provider, void* implementation, void (*destroy)(void*)) {
-    OLY_ASSERT(!role.resolved && !sealed_, "provideService: role \"%s\" provider \"%.*s\" provided after the role was resolved (the first service call or frame)", role.name.c_str(), static_cast<int>(provider.size()), provider.data());
+    OLY_ASSERT(!role.resolved && !sealed_, "provideService: role \"{}\" provider \"{}\" provided after the role was resolved (the first service call or frame)", role.name, provider);
 
     [[maybe_unused]] const bool duplicate = std::any_of(role.providers.begin(), role.providers.end(), [&](const ServiceProvider& existing) { return existing.name == provider; });
-    OLY_ASSERT(!duplicate, "provideService: role \"%s\" already provided by \"%.*s\"", role.name.c_str(), static_cast<int>(provider.size()), provider.data());
+    OLY_ASSERT(!duplicate, "provideService: role \"{}\" already provided by \"{}\"", role.name, provider);
 
     role.providers.push_back(ServiceProvider{std::string(provider), std::unique_ptr<void, void (*)(void*)>(implementation, destroy)});
   }
 
   void ServiceRegistry::choose(ServiceRole& role, std::string_view provider) {
-    OLY_ASSERT(!role.resolved && !sealed_, "chooseService: role \"%s\" provider \"%.*s\" chosen after the role was resolved (the first service call or frame)", role.name.c_str(), static_cast<int>(provider.size()), provider.data());
+    OLY_ASSERT(!role.resolved && !sealed_, "chooseService: role \"{}\" provider \"{}\" chosen after the role was resolved (the first service call or frame)", role.name, provider);
 
     role.chosen = std::string(provider);
   }
@@ -61,7 +61,7 @@ namespace oly::app::detail {
         }
       }
 
-      OLY_ASSERT(false, "%.*s: role \"%s\" has no provider \"%s\" to use as the choice", static_cast<int>(operation.size()), operation.data(), roleName.c_str(), chosen.c_str());
+      OLY_ASSERT(false, "{}: role \"{}\" has no provider \"{}\" to use as the choice", operation, roleName, chosen);
 
       return NoProvider;
     }
@@ -74,7 +74,7 @@ namespace oly::app::detail {
         joined += name;
       }
 
-      OLY_ASSERT(false, "%.*s: role \"%s\" has several providers (%s) and the game chose none", static_cast<int>(operation.size()), operation.data(), roleName.c_str(), joined.c_str());
+      OLY_ASSERT(false, "{}: role \"{}\" has several providers ({}) and the game chose none", operation, roleName, joined);
 
       return NoProvider;
     }

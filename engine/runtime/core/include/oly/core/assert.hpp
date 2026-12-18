@@ -1,5 +1,8 @@
 #pragma once
 
+#include <format>
+#include <string_view>
+
 #ifndef OLY_ENABLE_ASSERTS
 #ifdef NDEBUG
 #define OLY_ENABLE_ASSERTS 0
@@ -16,14 +19,13 @@ namespace oly::core {
   AssertHandler setAssertHandler(AssertHandler handler) noexcept;
 
   namespace detail {
-    [[noreturn]]
-#if defined(__MINGW32__) && !defined(__clang__)
-    // MinGW reads printf as the Microsoft format, which has no %zu.
-    __attribute__((format(gnu_printf, 4, 5)))
-#elif defined(__GNUC__) || defined(__clang__)
-    __attribute__((format(printf, 4, 5)))
-#endif
-    void assertFail(const char* expression, const char* file, int line, const char* format, ...) noexcept;
+    [[noreturn]] void assertFailFormatted(const char* expression, const char* file, int line, std::string_view format, std::format_args arguments) noexcept;
+
+    // The formatting stays out of line in assertFailFormatted, so a call site only builds the format_args.
+    template <typename... Arguments>
+    [[noreturn]] void assertFail(const char* expression, const char* file, int line, std::format_string<Arguments...> format, Arguments&&... arguments) noexcept {
+      assertFailFormatted(expression, file, line, format.get(), std::make_format_args(arguments...));
+    }
   }
 }
 

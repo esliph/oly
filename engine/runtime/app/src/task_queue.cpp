@@ -165,7 +165,7 @@ namespace oly::app::detail {
       return false;
     }
 
-    OLY_ASSERT(task.slot < slots_.size(), "%s: slot=%u out of range (%u slots)", operation, task.slot, static_cast<uint32_t>(slots_.size()));
+    OLY_ASSERT(task.slot < slots_.size(), "{}: slot={} out of range ({} slots)", operation, task.slot, slots_.size());
     (void)operation;
 
     if (task.slot >= slots_.size()) {

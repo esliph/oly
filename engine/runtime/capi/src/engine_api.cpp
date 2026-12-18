@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "handles.hpp"
@@ -22,7 +23,7 @@ static_assert(OLY_ACTION_PRESSED == oly::input::ActionPressed && OLY_ACTION_HELD
 
 namespace oly::capi {
   void missingScriptInvoker([[maybe_unused]] void* userData, [[maybe_unused]] OlyEngine* engine, [[maybe_unused]] uint32_t kind, [[maybe_unused]] uint32_t id, [[maybe_unused]] const void* events, [[maybe_unused]] uint32_t eventCount) {
-    OLY_ASSERT(false, "script called with no invoker installed (olyEngineSetScriptInvoker) kind=%u id=%u", kind, id);
+    OLY_ASSERT(false, "script called with no invoker installed (olyEngineSetScriptInvoker) kind={} id={}", kind, id);
   }
 
   namespace {
@@ -92,25 +93,25 @@ namespace oly::capi {
     }
 
     uint32_t checkedEventType([[maybe_unused]] OlyEngine* engine, uint32_t eventType, [[maybe_unused]] const char* operation) {
-      OLY_ASSERT(eventType < engine->engine.eventTypeCount(), "%s: eventType=%u out of range (0..%u)", operation, eventType, engine->engine.eventTypeCount() - 1);
+      OLY_ASSERT(eventType < engine->engine.eventTypeCount(), "{}: eventType={} out of range (0..{})", operation, eventType, engine->engine.eventTypeCount() - 1);
       return eventType;
     }
 
     oly::app::Commands& currentCommands(OlyEngine* engine, [[maybe_unused]] const char* operation) {
-      OLY_ASSERT(engine->currentCommands != nullptr, "%s: called outside a system", operation);
+      OLY_ASSERT(engine->currentCommands != nullptr, "{}: called outside a system", operation);
       return *engine->currentCommands;
     }
 
     void checkedAction([[maybe_unused]] const oly::input::ActionMap& actions, [[maybe_unused]] uint32_t action, [[maybe_unused]] oly::input::ActionKind expected, [[maybe_unused]] const char* operation) {
-      OLY_ASSERT(actions.declared(action), "%s: action=%u is not declared in this Engine", operation, action);
-      OLY_ASSERT(oly::input::actionKind(action) == expected, "%s: action=%u (%.*s) has a kind other than the expected one (%u)", operation, action, static_cast<int>(oly::input::actionName(action).size()), oly::input::actionName(action).data(), static_cast<unsigned>(expected));
+      OLY_ASSERT(actions.declared(action), "{}: action={} is not declared in this Engine", operation, action);
+      OLY_ASSERT(oly::input::actionKind(action) == expected, "{}: action={} ({}) has a kind other than the expected one ({})", operation, action, oly::input::actionName(action), std::to_underlying(expected));
     }
 
     // The phase numbers of the C API: the six built-in phases, in the order of olyEngineAddNativeSystem.
     constexpr uint32_t BuiltInPhaseCount = 6;
 
     oly::app::ScheduleKey builtInPhase(uint32_t phase, [[maybe_unused]] const char* operation) {
-      OLY_ASSERT(phase < BuiltInPhaseCount, "%s: phase=%u out of range (0..%u)", operation, phase, BuiltInPhaseCount - 1);
+      OLY_ASSERT(phase < BuiltInPhaseCount, "{}: phase={} out of range (0..{})", operation, phase, BuiltInPhaseCount - 1);
 
       switch (phase) {
         case 0:
@@ -129,7 +130,7 @@ namespace oly::capi {
     }
 
     const std::vector<std::string>& reportList(const OlyEngine* engine, uint32_t list, [[maybe_unused]] const char* operation) {
-      OLY_ASSERT(list <= 4, "%s: list=%u out of range (0..4)", operation, list);
+      OLY_ASSERT(list <= 4, "{}: list={} out of range (0..4)", operation, list);
 
       switch (list) {
         case 0:
@@ -146,7 +147,7 @@ namespace oly::capi {
     }
 
     uint32_t checkedWhen([[maybe_unused]] uint32_t when, [[maybe_unused]] const char* operation) {
-      OLY_ASSERT(when == OLY_STATE_ENTER || when == OLY_STATE_EXIT, "%s: invalid when=%u", operation, when);
+      OLY_ASSERT(when == OLY_STATE_ENTER || when == OLY_STATE_EXIT, "{}: invalid when={}", operation, when);
       return when;
     }
 
@@ -347,7 +348,7 @@ void olyEngineBindAxis2d(OlyEngine* engine, uint32_t action, uint32_t up, uint32
 
 void olyEngineClearBindings(OlyEngine* engine, uint32_t action) {
   oly::input::ActionMap& actions = engine->engine.actions();
-  OLY_ASSERT(actions.declared(action), "olyEngineClearBindings: action=%u is not declared in this Engine", action);
+  OLY_ASSERT(actions.declared(action), "olyEngineClearBindings: action={} is not declared in this Engine", action);
 
   actions.clearBindings(action);
 }
@@ -402,7 +403,7 @@ uint32_t olyEngineLoadReportCount(OlyEngine* engine, uint32_t list) {
 
 const char* olyEngineLoadReportItem(OlyEngine* engine, uint32_t list, uint32_t index) {
   const std::vector<std::string>& items = oly::capi::reportList(engine, list, "olyEngineLoadReportItem");
-  OLY_ASSERT(index < items.size(), "olyEngineLoadReportItem: list=%u index=%u out of range (count %zu)", list, index, items.size());
+  OLY_ASSERT(index < items.size(), "olyEngineLoadReportItem: list={} index={} out of range (count {})", list, index, items.size());
 
   return items[index].c_str();
 }

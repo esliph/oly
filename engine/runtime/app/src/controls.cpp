@@ -6,7 +6,7 @@
 namespace oly::app {
   namespace detail {
     void requestMachineState(Engine& engine, [[maybe_unused]] Machine expected, State state) {
-      OLY_ASSERT(state.machine == expected.id, "request: state \"%.*s\" is of machine \"%.*s\", not of the machine \"%.*s\" of this StateRequest", static_cast<int>(stateName(state).size()), stateName(state).data(), static_cast<int>(machineName(Machine{state.machine}).size()), machineName(Machine{state.machine}).data(), static_cast<int>(machineName(expected).size()), machineName(expected).data());
+      OLY_ASSERT(state.machine == expected.id, "request: state \"{}\" is of machine \"{}\", not of the machine \"{}\" of this StateRequest", stateName(state), machineName(Machine{state.machine}), machineName(expected));
 
       engine.requestState(state);
     }

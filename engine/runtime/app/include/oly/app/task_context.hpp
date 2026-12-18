@@ -39,7 +39,7 @@ namespace oly::app {
     const P& payload() const {
       [[maybe_unused]] constexpr std::string_view requested = oly::core::typeName<P>();
       [[maybe_unused]] const std::string_view scheduled = payload_.typeName.empty() ? std::string_view("(none)") : payload_.typeName;
-      OLY_ASSERT(payload_.key == payloadKey<P>(), "payload: type \"%.*s\" differs from the scheduled \"%.*s\"", static_cast<int>(requested.size()), requested.data(), static_cast<int>(scheduled.size()), scheduled.data());
+      OLY_ASSERT(payload_.key == payloadKey<P>(), "payload: type \"{}\" differs from the scheduled \"{}\"", requested, scheduled);
 
       return *reinterpret_cast<const P*>(payload_.bytes);
     }

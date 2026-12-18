@@ -118,7 +118,7 @@ If the name is in the list but missing from the table, the executable exits with
 
 ### Choosing the substrings
 
-The handler receives the full message, built by `assertFail` as:
+The handler receives the full message, built by `assertFailFormatted` as:
 
 ```
 OLY_ASSERT failed: <expression> | <formatted message> (<file>:<line>)
@@ -140,7 +140,7 @@ The handler exits on the first assert. Nothing after the violation runs, so do n
 
 ### New assert together with the case
 
-If the case covers an `OLY_ASSERT` that is still to be written, its message follows the rule in `docs/reference/contributor/code-style.md` (operation, `Entity` as `e=%u:%u`, type name). The case's substrings enforce exactly that rule, and that is why they are worth it.
+If the case covers an `OLY_ASSERT` that is still to be written, its message follows the rule in `docs/reference/contributor/code-style.md` (operation, `Entity` as `e={}:{}`, type name). The case's substrings enforce exactly that rule, and that is why they are worth it.
 
 ## 3. The checks every test carries
 

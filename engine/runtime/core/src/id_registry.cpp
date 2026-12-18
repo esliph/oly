@@ -7,9 +7,9 @@ namespace oly::core {
     auto found = idByStableId_.find(stableId);
 
     if (found != idByStableId_.end()) {
-      OLY_ASSERT(entries_[found->second - 1].second == qualifiedName, "resolve: stable id 0x%llx is shared by \"%s\" and \"%.*s\"",
-                 static_cast<unsigned long long>(stableId), entries_[found->second - 1].second.c_str(),
-                 static_cast<int>(qualifiedName.size()), qualifiedName.data());
+      OLY_ASSERT(entries_[found->second - 1].second == qualifiedName, "resolve: stable id 0x{:x} is shared by \"{}\" and \"{}\"",
+                 stableId, entries_[found->second - 1].second,
+                 qualifiedName);
       return found->second;
     }
 
@@ -25,12 +25,12 @@ namespace oly::core {
   }
 
   std::string_view IdRegistry::name(uint32_t id) const {
-    OLY_ASSERT(id >= 1 && id <= entries_.size(), "name: id %u is outside [1, %zu]", id, entries_.size());
+    OLY_ASSERT(id >= 1 && id <= entries_.size(), "name: id {} is outside [1, {}]", id, entries_.size());
     return entries_[id - 1].second;
   }
 
   StableId IdRegistry::stableId(uint32_t id) const {
-    OLY_ASSERT(id >= 1 && id <= entries_.size(), "stableId: id %u is outside [1, %zu]", id, entries_.size());
+    OLY_ASSERT(id >= 1 && id <= entries_.size(), "stableId: id {} is outside [1, {}]", id, entries_.size());
     return entries_[id - 1].first;
   }
 

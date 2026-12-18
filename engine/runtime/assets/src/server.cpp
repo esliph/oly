@@ -40,11 +40,11 @@ namespace oly::assets {
   }
 
   void AssetServer::addLoader(std::string_view extension, const AssetType& type, const detail::LoadJob& job) {
-    OLY_ASSERT(loaderThreads_ == nullptr, "registerLoader extension=%.*s type=%.*s: registered after the first load", int(extension.size()), extension.data(), int(type.name.size()), type.name.data());
-    OLY_ASSERT(!extension.empty() && extension.front() == '.', "registerLoader extension=%.*s type=%.*s: an extension starts with a dot", int(extension.size()), extension.data(), int(type.name.size()), type.name.data());
+    OLY_ASSERT(loaderThreads_ == nullptr, "registerLoader extension={} type={}: registered after the first load", extension, type.name);
+    OLY_ASSERT(!extension.empty() && extension.front() == '.', "registerLoader extension={} type={}: an extension starts with a dot", extension, type.name);
     for (const LoaderEntry& entry : loaders_) {
       if (entry.extension == extension) {
-        OLY_ASSERT(false, "registerLoader extension=%.*s type=%.*s: the extension is already registered for type %.*s", int(extension.size()), extension.data(), int(type.name.size()), type.name.data(), int(types_[entry.typeIndex].name.size()), types_[entry.typeIndex].name.data());
+        OLY_ASSERT(false, "registerLoader extension={} type={}: the extension is already registered for type {}", extension, type.name, types_[entry.typeIndex].name);
       }
     }
 
@@ -60,7 +60,7 @@ namespace oly::assets {
     UntypedHandle handle = knownHandle(path);
     if (handle.isNull()) {
       const LoaderEntry* loader = findLoader(path, typeName);
-      OLY_ASSERT(loader != nullptr, "load path=%.*s type=%.*s: no loader for the extension \"%.*s\" and this type", int(path.size()), path.data(), int(typeName.size()), typeName.data(), int(extensionOf(path).size()), extensionOf(path).data());
+      OLY_ASSERT(loader != nullptr, "load path={} type={}: no loader for the extension \"{}\" and this type", path, typeName, extensionOf(path));
       if (loader == nullptr) {
         return {};
       }
@@ -69,7 +69,7 @@ namespace oly::assets {
       handle = startLoad(path, *loader);
     } else {
       [[maybe_unused]] const std::string_view loadedName = types_[slots_[handle.slot].typeIndex].name;
-      OLY_ASSERT(loadedName == typeName, "load path=%.*s type=%.*s: the path is loaded as type %.*s", int(path.size()), path.data(), int(typeName.size()), typeName.data(), int(loadedName.size()), loadedName.data());
+      OLY_ASSERT(loadedName == typeName, "load path={} type={}: the path is loaded as type {}", path, typeName, loadedName);
     }
 
     stagedLeases_.push_back(LeaseChange{handle, +1});
@@ -79,7 +79,7 @@ namespace oly::assets {
   void AssetServer::resolveSource([[maybe_unused]] const char* operation, [[maybe_unused]] std::string_view path, [[maybe_unused]] std::string_view typeName) {
     if (source_ == nullptr) {
       source_ = resolveSource_ ? resolveSource_() : nullptr;
-      OLY_ASSERT(source_ != nullptr, "%s path=%.*s type=%.*s: no asset source", operation, int(path.size()), path.data(), int(typeName.size()), typeName.data());
+      OLY_ASSERT(source_ != nullptr, "{} path={} type={}: no asset source", operation, path, typeName);
     }
   }
 
@@ -223,15 +223,15 @@ namespace oly::assets {
   }
 
   UntypedHandle AssetServer::dependencyUntyped(UntypedHandle parent, uint32_t index, [[maybe_unused]] std::string_view typeName) const {
-    OLY_ASSERT(isCurrent(parent), "dependency handle=%u:%u index=%u type=%.*s: stale parent handle", parent.slot, parent.generation, index, int(typeName.size()), typeName.data());
+    OLY_ASSERT(isCurrent(parent), "dependency handle={}:{} index={} type={}: stale parent handle", parent.slot, parent.generation, index, typeName);
     const Slot& slot = slots_[parent.slot];
-    OLY_ASSERT(index < slot.dependencies.size(), "dependency handle=%u:%u path=%s index=%u type=%.*s: the parent has %zu dependencies (they exist once it is loaded)", parent.slot, parent.generation, slot.path.c_str(), index, int(typeName.size()), typeName.data(), slot.dependencies.size());
+    OLY_ASSERT(index < slot.dependencies.size(), "dependency handle={}:{} path={} index={} type={}: the parent has {} dependencies (they exist once it is loaded)", parent.slot, parent.generation, slot.path, index, typeName, slot.dependencies.size());
     const UntypedHandle handle = slot.dependencies[index];
     if (handle.isNull()) {
       return handle;
     }
     [[maybe_unused]] const std::string_view dependencyName = types_[slots_[handle.slot].typeIndex].name;
-    OLY_ASSERT(dependencyName == typeName, "dependency handle=%u:%u path=%s index=%u type=%.*s: the dependency %s is of type %.*s", parent.slot, parent.generation, slot.path.c_str(), index, int(typeName.size()), typeName.data(), slots_[handle.slot].path.c_str(), int(dependencyName.size()), dependencyName.data());
+    OLY_ASSERT(dependencyName == typeName, "dependency handle={}:{} path={} index={} type={}: the dependency {} is of type {}", parent.slot, parent.generation, slot.path, index, typeName, slots_[handle.slot].path, dependencyName);
     return handle;
   }
 
@@ -240,7 +240,7 @@ namespace oly::assets {
   }
 
   void AssetServer::stage(UntypedHandle handle, int32_t delta) {
-    OLY_ASSERT(isCurrent(handle), "%s handle=%u:%u: stale handle, its asset was freed", delta > 0 ? "acquire" : "release", handle.slot, handle.generation);
+    OLY_ASSERT(isCurrent(handle), "{} handle={}:{}: stale handle, its asset was freed", delta > 0 ? "acquire" : "release", handle.slot, handle.generation);
     stagedLeases_.push_back(LeaseChange{handle, delta});
   }
 
@@ -274,14 +274,14 @@ namespace oly::assets {
 
   void AssetServer::applyLeaseChange(const LeaseChange& change) {
     const UntypedHandle handle = change.handle;
-    OLY_ASSERT(isCurrent(handle), "applyLeases handle=%u:%u delta=%d: stale handle, its asset was freed", handle.slot, handle.generation, change.delta);
+    OLY_ASSERT(isCurrent(handle), "applyLeases handle={}:{} delta={}: stale handle, its asset was freed", handle.slot, handle.generation, change.delta);
     if (!isCurrent(handle)) {
       return;
     }
 
     Slot& slot = slots_[handle.slot];
     const int64_t count = int64_t(slot.ownerCount) + change.delta;
-    OLY_ASSERT(count >= 0, "applyLeases handle=%u:%u path=%s type=%.*s: release below 0 (count %u, delta %d)", handle.slot, handle.generation, slot.path.c_str(), int(types_[slot.typeIndex].name.size()), types_[slot.typeIndex].name.data(), slot.ownerCount, change.delta);
+    OLY_ASSERT(count >= 0, "applyLeases handle={}:{} path={} type={}: release below 0 (count {}, delta {})", handle.slot, handle.generation, slot.path, types_[slot.typeIndex].name, slot.ownerCount, change.delta);
 
     if (count < 0) {
       return;

@@ -65,7 +65,7 @@ namespace oly::app {
     void emit(const T& event) {
       const EventTypeId type = eventTypeOf(eventKey<T>());
       [[maybe_unused]] constexpr std::string_view name = oly::core::typeName<T>();
-      OLY_ASSERT(type != InvalidEventType, "emit: event \"%.*s\" not declared", static_cast<int>(name.size()), name.data());
+      OLY_ASSERT(type != InvalidEventType, "emit: event \"{}\" not declared", name);
 
       emitById(type, &event);
     }

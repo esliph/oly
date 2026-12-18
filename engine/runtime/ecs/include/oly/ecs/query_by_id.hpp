@@ -230,7 +230,7 @@ namespace oly::ecs {
     }
 
     void endIteration([[maybe_unused]] uint32_t level) noexcept {
-      OLY_ASSERT(depth_ > 0 && level == depth_ - 1, "iterate: iteration ended out of order (level=%u, depth=%u)", level, depth_);
+      OLY_ASSERT(depth_ > 0 && level == depth_ - 1, "iterate: iteration ended out of order (level={}, depth={})", level, depth_);
       iterating_->fetch_sub(1, std::memory_order_relaxed);
       --depth_;
     }

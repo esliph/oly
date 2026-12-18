@@ -26,9 +26,9 @@ namespace oly::app {
       }
 
       const core::TypeDescriptor& descriptorOf([[maybe_unused]] std::string_view name, core::StableId stableId) const {
-        OLY_ASSERT(stableId != core::NoStableId, "save: type=%.*s has no stable id: only schema types are saved", static_cast<int>(name.size()), name.data());
+        OLY_ASSERT(stableId != core::NoStableId, "save: type={} has no stable id: only schema types are saved", name);
         const core::TypeDescriptor* descriptor = core::findTypeDescriptor(table_, stableId);
-        OLY_ASSERT(descriptor != nullptr, "save: type=%.*s is not in the reflection table", static_cast<int>(name.size()), name.data());
+        OLY_ASSERT(descriptor != nullptr, "save: type={} is not in the reflection table", name);
 
         return *descriptor;
       }
@@ -86,7 +86,7 @@ namespace oly::app {
 
         if (field.type == core::FieldType::Struct || field.type == core::FieldType::Enum) {
           const core::TypeDescriptor* nested = core::findTypeDescriptor(table, field.typeId);
-          OLY_ASSERT(nested != nullptr, "save: field=%.*s of type=%.*s names a type that is not in the reflection table", static_cast<int>(field.name.size()), field.name.data(), static_cast<int>(type.qualifiedName.size()), type.qualifiedName.data());
+          OLY_ASSERT(nested != nullptr, "save: field={} of type={} names a type that is not in the reflection table", field.name, type.qualifiedName);
 
           for (uint32_t element = 0; element < elements; ++element) {
             const size_t offset = field.offset + static_cast<size_t>(element) * nested->size;
@@ -166,11 +166,11 @@ namespace oly::app {
     waitForSimulation();
     OLY_ASSERT(!inFrame(), "save: called inside a frame");
     OLY_ASSERT(reflectionDeclared_, "save: no reflection table declared; setUpGame declares it, or call declareReflection");
-    OLY_ASSERT(queues_.pendingNames().empty(), "save: events pending: %s", queues_.pendingNames().c_str());
-    OLY_ASSERT(scheduler_.pendingCount() == 0, "save: %u scheduled tasks pending; tasks are not saved", scheduler_.pendingCount());
+    OLY_ASSERT(queues_.pendingNames().empty(), "save: events pending: {}", queues_.pendingNames());
+    OLY_ASSERT(scheduler_.pendingCount() == 0, "save: {} scheduled tasks pending; tasks are not saved", scheduler_.pendingCount());
 
     for ([[maybe_unused]] const MachineId machine : declaredMachines_) {
-      OLY_ASSERT(requestedStates_[machine] == NoStateIndex, "save: machine \"%.*s\" has a state request pending", static_cast<int>(machineName(Machine{machine}).size()), machineName(Machine{machine}).data());
+      OLY_ASSERT(requestedStates_[machine] == NoStateIndex, "save: machine \"{}\" has a state request pending", machineName(Machine{machine}));
     }
 
     const ecs::WorldImage image = world_.image();

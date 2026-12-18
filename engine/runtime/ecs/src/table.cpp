@@ -27,7 +27,7 @@ namespace oly::ecs::detail {
 
     for (ComponentId id : columnTypes) {
       const TypeInfo& info = typeInfo(id);
-      OLY_ASSERT(!info.tag, "Table::Table type=%.*s is a tag", int(info.name.size()), info.name.data());
+      OLY_ASSERT(!info.tag, "Table::Table type={} is a tag", info.name);
       columns_.push_back(Column{&info, nullptr});
     }
   }
@@ -160,7 +160,7 @@ namespace oly::ecs::detail {
   }
 
   void Table::appendBlock(std::span<const Entity> entities, std::span<const std::byte* const> columns, Tick tick) {
-    OLY_ASSERT(columns.size() == columns_.size(), "Table::appendBlock: %zu columns given for %zu", columns.size(), columns_.size());
+    OLY_ASSERT(columns.size() == columns_.size(), "Table::appendBlock: {} columns given for {}", columns.size(), columns_.size());
 
     if (entities.empty()) {
       return;

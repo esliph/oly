@@ -207,7 +207,7 @@ namespace oly::ecs {
       assertNoChangedFilter("single");
       assertTicks("single", ticks);
       const RowSummary summary = summarizeRows();
-      OLY_ASSERT(summary.rowCount == 1, "single: %.*s with %u rows; expected 1", static_cast<int>(core::typeName<Query<Ts...>>().size()), core::typeName<Query<Ts...>>().data(), summary.rowCount);
+      OLY_ASSERT(summary.rowCount == 1, "single: {} with {} rows; expected 1", core::typeName<Query<Ts...>>(), summary.rowCount);
 
       markWritten(summary.firstTable->archetype->table, *summary.firstTable, 0, 1, ticks.current, true, std::index_sequence_for<Ts...>{});
       return firstRow(*summary.firstTable, std::index_sequence_for<Ts...>{});
@@ -221,7 +221,7 @@ namespace oly::ecs {
       assertNoChangedFilter("trySingle");
       assertTicks("trySingle", ticks);
       const RowSummary summary = summarizeRows();
-      OLY_ASSERT(summary.rowCount <= 1, "trySingle: %.*s with %u rows; expected 0 or 1", static_cast<int>(core::typeName<Query<Ts...>>().size()), core::typeName<Query<Ts...>>().data(), summary.rowCount);
+      OLY_ASSERT(summary.rowCount <= 1, "trySingle: {} with {} rows; expected 0 or 1", core::typeName<Query<Ts...>>(), summary.rowCount);
 
       if (summary.rowCount == 0) {
         return std::nullopt;
@@ -242,8 +242,7 @@ namespace oly::ecs {
     }
 
     void assertTicks([[maybe_unused]] const char* operation, [[maybe_unused]] const ChangeTicks& ticks) const {
-      OLY_ASSERT(ticks.current <= *changeTick_, "%s: %.*s ticks.current=%llu above the change tick=%llu", operation, static_cast<int>(core::typeName<Query<Ts...>>().size()),
-                 core::typeName<Query<Ts...>>().data(), static_cast<unsigned long long>(ticks.current), static_cast<unsigned long long>(*changeTick_));
+      OLY_ASSERT(ticks.current <= *changeTick_, "{}: {} ticks.current={} above the change tick={}", operation, core::typeName<Query<Ts...>>(), ticks.current, *changeTick_);
     }
 
     // I-15: collectBlocks raised the largest tick to the ticks of the blocks; other ticks here would write row ticks above it.
@@ -253,16 +252,14 @@ namespace oly::ecs {
         [&] {
           if constexpr (writes[Is]) {
             [[maybe_unused]] const Tick largest = matched.archetype->table.column(matched.columns[Is]).largestTick;
-            OLY_ASSERT(ticks.current <= largest, "%s: %.*s ticks.current=%llu above the largest tick=%llu of a mutable column; use the ticks given to collectBlocks", operation, static_cast<int>(core::typeName<Query<Ts...>>().size()),
-                       core::typeName<Query<Ts...>>().data(), static_cast<unsigned long long>(ticks.current), static_cast<unsigned long long>(largest));
+            OLY_ASSERT(ticks.current <= largest, "{}: {} ticks.current={} above the largest tick={} of a mutable column; use the ticks given to collectBlocks", operation, core::typeName<Query<Ts...>>(), ticks.current, largest);
           }
         }(),
         ...);
     }
 
     void assertNoChangedFilter([[maybe_unused]] const char* operation) const {
-      OLY_ASSERT(!hasChangedFilter(), "%s: %.*s has a Changed filter, which only each and eachIn honor", operation, static_cast<int>(core::typeName<Query<Ts...>>().size()),
-                 core::typeName<Query<Ts...>>().data());
+      OLY_ASSERT(!hasChangedFilter(), "{}: {} has a Changed filter, which only each and eachIn honor", operation, core::typeName<Query<Ts...>>());
     }
 
     bool unchangedSince(const detail::Table& table, const detail::MatchedTable<Ts...>& matched, Tick lastRun) const noexcept {
@@ -315,9 +312,9 @@ namespace oly::ecs {
 
     // Once per block, outside the row loop.
     const detail::MatchedTable<Ts...>& checkedBlock([[maybe_unused]] const char* operation, [[maybe_unused]] const RowBlock& block) const {
-      OLY_ASSERT(iterating_->load(std::memory_order_relaxed) > 0, "%s: %.*s without an iterationGuard()", operation, static_cast<int>(core::typeName<Query<Ts...>>().size()), core::typeName<Query<Ts...>>().data());
+      OLY_ASSERT(iterating_->load(std::memory_order_relaxed) > 0, "{}: {} without an iterationGuard()", operation, core::typeName<Query<Ts...>>());
       OLY_ASSERT(block.table < matched_.size() && block.firstRow + block.rowCount <= matched_[block.table].archetype->table.count(),
-                 "%s: %.*s block table=%u rows=%u+%u is stale or out of range", operation, static_cast<int>(core::typeName<Query<Ts...>>().size()), core::typeName<Query<Ts...>>().data(), block.table, block.firstRow, block.rowCount);
+                 "{}: {} block table={} rows={}+{} is stale or out of range", operation, core::typeName<Query<Ts...>>(), block.table, block.firstRow, block.rowCount);
 
       return matched_[block.table];
     }

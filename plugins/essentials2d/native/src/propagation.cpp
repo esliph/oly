@@ -110,8 +110,8 @@ namespace oly::essentials2d {
     hierarchy.pending.clear();
 
     for (const ecs::Entity root : roots) {
-      OLY_ASSERT(world.isAlive(root), "propagateFrom e=%u:%u: the root is dead", root.index, root.generation);
-      OLY_ASSERT(!world.has<Parent>(root), "propagateFrom e=%u:%u: the entity has a Parent, so it is not a root", root.index, root.generation);
+      OLY_ASSERT(world.isAlive(root), "propagateFrom e={}:{}: the root is dead", root.index, root.generation);
+      OLY_ASSERT(!world.has<Parent>(root), "propagateFrom e={}:{}: the entity has a Parent, so it is not a root", root.index, root.generation);
 
       const Position* position = world.tryGet<const Position>(root);
 

@@ -114,7 +114,7 @@ namespace oly::profiler {
   }
 
   FrameSample Plugin::frame(uint32_t index) const {
-    OLY_ASSERT(index < kept_, "profiler::Plugin::frame: frame %u of %u", index, kept_);
+    OLY_ASSERT(index < kept_, "profiler::Plugin::frame: frame {} of {}", index, kept_);
 
     const Slot& slot = slots_[(oldest_ + index) % slots_.size()];
 
@@ -155,7 +155,7 @@ namespace oly::profiler {
   // Frames lie in the ring in age order, so the ones a new frame overwrites are the oldest; a frame that wraps first drops
   // the ones left between the newest and the end, which are older than those at the start.
   size_t Plugin::reserveIntervals(size_t count) {
-    OLY_ASSERT(count <= intervals_.size(), "profiler: a frame of %zu intervals in a ring of %zu", count, intervals_.size());
+    OLY_ASSERT(count <= intervals_.size(), "profiler: a frame of {} intervals in a ring of {}", count, intervals_.size());
 
     if (kept_ == slots_.size()) {
       evictOldest();

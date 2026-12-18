@@ -53,7 +53,7 @@ namespace oly::app {
     template <class T>
     std::span<const T> events() const {
       [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<T>();
-      OLY_ASSERT(eventTypeOf(eventKey<T>()) == eventType_, "events: type \"%.*s\" is not the event type of handler \"%.*s\"", static_cast<int>(typeName.size()), typeName.data(), static_cast<int>(name_.size()), name_.data());
+      OLY_ASSERT(eventTypeOf(eventKey<T>()) == eventType_, "events: type \"{}\" is not the event type of handler \"{}\"", typeName, name_);
 
       return std::span<const T>(static_cast<const T*>(eventData_), eventCount_);
     }

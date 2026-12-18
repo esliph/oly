@@ -91,7 +91,7 @@ namespace oly::app {
       static_assert(std::is_trivially_copyable_v<E>, "BlockContext::emit: the event must be trivially copyable");
       const EventTypeId type = queues_->typeOf(eventKey<E>());
       [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<E>();
-      OLY_ASSERT(type != InvalidEventType, "emit: event \"%.*s\" not declared", static_cast<int>(typeName.size()), typeName.data());
+      OLY_ASSERT(type != InvalidEventType, "emit: event \"{}\" not declared", typeName);
 
       events_->push(type, &event, static_cast<uint32_t>(sizeof(E)));
     }
@@ -198,7 +198,7 @@ namespace oly::app {
     BlockOutputs<Output> runBlocks(EcsQuery& query, ecs::World& world, core::JobPool* pool, const EventQueues& queues, ecs::CommandBuffer& commands, EventStaging& events, ParallelScratch& scratch, std::vector<BlockTiming>* blockTimings, std::chrono::steady_clock::time_point timingOrigin, const ecs::ChangeTicks& ticks, Body&& body) {
       static_assert(std::is_trivially_copyable_v<Output>, "eachParallel/eachBlockParallel: the Output must be trivially copyable");
 
-      OLY_ASSERT(!scratch.running, "eachParallel/eachBlockParallel: nested inside a parallel loop of the same system (query %.*s); a block cannot start a parallel loop", static_cast<int>(core::typeName<EcsQuery>().size()), core::typeName<EcsQuery>().data());
+      OLY_ASSERT(!scratch.running, "eachParallel/eachBlockParallel: nested inside a parallel loop of the same system (query {}); a block cannot start a parallel loop", core::typeName<EcsQuery>());
 
       struct Running {
         bool& flag;

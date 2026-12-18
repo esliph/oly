@@ -372,7 +372,7 @@ namespace oly::ecs {
   template <class... Ts>
   Entity World::spawn(Ts&&... components) {
     static_assert(detail::distinctTypes<std::remove_cvref_t<Ts>...>, "spawn<Ts...>: repeated types");
-    OLY_ASSERT(iterationDepth() == 0, "spawn during iteration=%u", iterationDepth());
+    OLY_ASSERT(iterationDepth() == 0, "spawn during iteration={}", iterationDepth());
 
     detail::Signature signature{componentId<Ts>()...};
     std::sort(signature.begin(), signature.end());
@@ -408,8 +408,8 @@ namespace oly::ecs {
   void World::add(Entity entity, T&& value) {
     using U = std::remove_cvref_t<T>;
     const ComponentId componentId = oly::ecs::componentId<U>();
-    OLY_ASSERT(isAlive(entity) && iterationDepth() == 0, "add e=%u:%u type=%.*s", entity.index, entity.generation,
-               int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data());
+    OLY_ASSERT(isAlive(entity) && iterationDepth() == 0, "add e={}:{} type={}", entity.index, entity.generation,
+               typeInfo(componentId).name);
 
     if constexpr (std::is_empty_v<U>) {
       addById(entity, componentId, nullptr);
@@ -424,8 +424,7 @@ namespace oly::ecs {
   template <class T>
   void World::remove(Entity entity) {
     const ComponentId componentId = oly::ecs::componentId<T>();
-    OLY_ASSERT(isAlive(entity), "remove e=%u:%u type=%.*s", entity.index, entity.generation, int(typeInfo(componentId).name.size()),
-               typeInfo(componentId).name.data());
+    OLY_ASSERT(isAlive(entity), "remove e={}:{} type={}", entity.index, entity.generation, typeInfo(componentId).name);
 
     removeById(entity, componentId);
   }
@@ -433,7 +432,7 @@ namespace oly::ecs {
   template <class T>
   ObserverId World::onAdd(ObserverFunction function, void* userData) {
     const ComponentId componentId = oly::ecs::componentId<T>();
-    OLY_ASSERT(iterationDepth() == 0, "onAdd type=%.*s during iteration=%u", int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data(),
+    OLY_ASSERT(iterationDepth() == 0, "onAdd type={} during iteration={}", typeInfo(componentId).name,
                iterationDepth());
 
     return observeById(ObserverKind::OnAdd, componentId, function, userData);
@@ -442,7 +441,7 @@ namespace oly::ecs {
   template <class T>
   ObserverId World::onRemove(ObserverFunction function, void* userData) {
     const ComponentId componentId = oly::ecs::componentId<T>();
-    OLY_ASSERT(iterationDepth() == 0, "onRemove type=%.*s during iteration=%u", int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data(),
+    OLY_ASSERT(iterationDepth() == 0, "onRemove type={} during iteration={}", typeInfo(componentId).name,
                iterationDepth());
 
     return observeById(ObserverKind::OnRemove, componentId, function, userData);
@@ -454,9 +453,9 @@ namespace oly::ecs {
     static_assert(std::is_nothrow_default_constructible_v<std::remove_cvref_t<Implied>>, "imply<T, Implied>: Implied must be nothrow default constructible");
     using U = std::remove_cvref_t<Implied>;
     const ComponentId implying = componentId<T>(), implied = componentId<U>();
-    OLY_ASSERT(iterationDepth() == 0, "imply type=%.*s during iteration=%u", int(typeInfo(implying).name.size()), typeInfo(implying).name.data(), iterationDepth());
-    OLY_ASSERT(implying >= componentIndex_.size() || componentIndex_[implying].size() == 0, "imply type=%.*s after an archetype contains it",
-               int(typeInfo(implying).name.size()), typeInfo(implying).name.data());
+    OLY_ASSERT(iterationDepth() == 0, "imply type={} during iteration={}", typeInfo(implying).name, iterationDepth());
+    OLY_ASSERT(implying >= componentIndex_.size() || componentIndex_[implying].size() == 0, "imply type={} after an archetype contains it",
+               typeInfo(implying).name);
 
     implications_.add(implying, implied, [](void* slot) noexcept { ::new (slot) U(); });
   }
@@ -471,8 +470,8 @@ namespace oly::ecs {
     using U = std::remove_cvref_t<T>;
     static_assert(!std::is_empty_v<U>, "get<Tag> is not allowed");
     const ComponentId componentId = oly::ecs::componentId<U>();
-    OLY_ASSERT(isAlive(entity) && hasById(entity, componentId), "get e=%u:%u type=%.*s", entity.index, entity.generation,
-               int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data());
+    OLY_ASSERT(isAlive(entity) && hasById(entity, componentId), "get e={}:{} type={}", entity.index, entity.generation,
+               typeInfo(componentId).name);
 
     if constexpr (std::is_const_v<T>) {
       return *static_cast<const U*>(std::as_const(*this).tryGetById(entity, componentId));
@@ -486,11 +485,11 @@ namespace oly::ecs {
     using U = std::remove_cvref_t<T>;
     static_assert(!std::is_empty_v<U>, "get<Tag> is not allowed");
     const ComponentId componentId = oly::ecs::componentId<U>();
-    OLY_ASSERT(isAlive(entity) && hasById(entity, componentId), "get e=%u:%u type=%.*s", entity.index, entity.generation,
-               int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data());
-    OLY_ASSERT(tick <= changeTick_, "get e=%u:%u type=%.*s tick=%llu above the change tick=%llu", entity.index, entity.generation,
-               int(typeInfo(componentId).name.size()), typeInfo(componentId).name.data(), static_cast<unsigned long long>(tick),
-               static_cast<unsigned long long>(changeTick_));
+    OLY_ASSERT(isAlive(entity) && hasById(entity, componentId), "get e={}:{} type={}", entity.index, entity.generation,
+               typeInfo(componentId).name);
+    OLY_ASSERT(tick <= changeTick_, "get e={}:{} type={} tick={} above the change tick={}", entity.index, entity.generation,
+               typeInfo(componentId).name, tick,
+               changeTick_);
 
     if constexpr (std::is_const_v<T>) {
       return *static_cast<const U*>(std::as_const(*this).tryGetById(entity, componentId));
@@ -515,9 +514,9 @@ namespace oly::ecs {
   T* World::tryGet(Entity entity, Tick tick) noexcept {
     using U = std::remove_cvref_t<T>;
     static_assert(!std::is_empty_v<U>, "tryGet<Tag> is not allowed");
-    OLY_ASSERT(tick <= changeTick_, "tryGet e=%u:%u type=%.*s tick=%llu above the change tick=%llu", entity.index, entity.generation,
-               int(typeInfo(componentId<U>()).name.size()), typeInfo(componentId<U>()).name.data(), static_cast<unsigned long long>(tick),
-               static_cast<unsigned long long>(changeTick_));
+    OLY_ASSERT(tick <= changeTick_, "tryGet e={}:{} type={} tick={} above the change tick={}", entity.index, entity.generation,
+               typeInfo(componentId<U>()).name, tick,
+               changeTick_);
 
     if constexpr (std::is_const_v<T>) {
       return static_cast<const U*>(std::as_const(*this).tryGetById(entity, componentId<U>()));
@@ -533,8 +532,7 @@ namespace oly::ecs {
     const ComponentId componentId = oly::ecs::componentId<U>();
     uint32_t row = 0;
     const detail::Column* column = locate(entity, componentId, row);
-    OLY_ASSERT(column != nullptr, "changeTickOf e=%u:%u type=%.*s", entity.index, entity.generation, int(typeInfo(componentId).name.size()),
-               typeInfo(componentId).name.data());
+    OLY_ASSERT(column != nullptr, "changeTickOf e={}:{} type={}", entity.index, entity.generation, typeInfo(componentId).name);
 
     return column->ticks[row];
   }
@@ -543,7 +541,7 @@ namespace oly::ecs {
   std::remove_cvref_t<T>& World::insertResource(T&& value) {
     using U = std::remove_cvref_t<T>;
     const ResourceId id = resourceId<U>();
-    OLY_ASSERT(resources_.find(id) == nullptr, "insertResource type=%.*s already inserted", int(resourceName(id).size()), resourceName(id).data());
+    OLY_ASSERT(resources_.find(id) == nullptr, "insertResource type={} already inserted", resourceName(id));
 
     std::unique_ptr<U> owned(new U(std::forward<T>(value)));
 
@@ -559,7 +557,7 @@ namespace oly::ecs {
   T& World::resource() {
     const ResourceId id = resourceId<T>();
     void* object = resources_.find(id);
-    OLY_ASSERT(object != nullptr, "resource type=%.*s not inserted", int(resourceName(id).size()), resourceName(id).data());
+    OLY_ASSERT(object != nullptr, "resource type={} not inserted", resourceName(id));
 
     return *static_cast<T*>(object);
   }

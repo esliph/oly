@@ -305,8 +305,8 @@ namespace oly::app {
       static_assert(!std::is_const_v<T> && !std::is_reference_v<T>, "insertFrameResource: the type must not be const or a reference");
       const ecs::ResourceId id = ecs::resourceId<T>();
       [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<T>();
-      OLY_ASSERT(!inFrame_ && !onSimulationSide(), "insertFrameResource: frame resource \"%.*s\" inserted during frame", static_cast<int>(typeName.size()), typeName.data());
-      OLY_ASSERT(frameResources_.find(id) == nullptr, "insertFrameResource: frame resource \"%.*s\" already inserted", static_cast<int>(typeName.size()), typeName.data());
+      OLY_ASSERT(!inFrame_ && !onSimulationSide(), "insertFrameResource: frame resource \"{}\" inserted during frame", typeName);
+      OLY_ASSERT(frameResources_.find(id) == nullptr, "insertFrameResource: frame resource \"{}\" already inserted", typeName);
 
       std::unique_ptr<T> object = std::make_unique<T>(std::move(value));
 
@@ -325,7 +325,7 @@ namespace oly::app {
     T& frameResource() {
       T* found = tryFrameResource<T>();
       [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<T>();
-      OLY_ASSERT(found != nullptr, "frameResource: frame resource \"%.*s\" not inserted", static_cast<int>(typeName.size()), typeName.data());
+      OLY_ASSERT(found != nullptr, "frameResource: frame resource \"{}\" not inserted", typeName);
 
       return *found;
     }
@@ -338,10 +338,10 @@ namespace oly::app {
       static_assert(std::is_default_constructible_v<T>, "addSnapshot: the snapshot type must be default constructible");
       static_assert(!std::is_const_v<T> && !std::is_reference_v<T>, "addSnapshot: the type must not be const or a reference");
       [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<T>();
-      OLY_ASSERT(!registrationClosed_, "addSnapshot: snapshot \"%.*s\" added after the first frame", static_cast<int>(typeName.size()), typeName.data());
+      OLY_ASSERT(!registrationClosed_, "addSnapshot: snapshot \"{}\" added after the first frame", typeName);
 
       [[maybe_unused]] const bool added = snapshots_.add<T>(ecs::resourceId<T>());
-      OLY_ASSERT(added, "addSnapshot: snapshot \"%.*s\" already added", static_cast<int>(typeName.size()), typeName.data());
+      OLY_ASSERT(added, "addSnapshot: snapshot \"{}\" already added", typeName);
     }
 
     // The resolved EngineConfig::threadCount: never 0.
@@ -374,8 +374,8 @@ namespace oly::app {
       static_assert(std::is_base_of_v<Plugin, P>, "installPlugin: the plugin must derive from oly::app::Plugin");
       static_assert(std::is_default_constructible_v<P>, "installPlugin: the plugin must be default constructible");
       [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<P>();
-      OLY_ASSERT(!inFrame() && !started_, "installPlugin: plugin \"%.*s\" installed after the first frame call", static_cast<int>(typeName.size()), typeName.data());
-      OLY_ASSERT(findPlugin(pluginKey<P>()) == nullptr, "installPlugin: plugin \"%.*s\" already installed", static_cast<int>(typeName.size()), typeName.data());
+      OLY_ASSERT(!inFrame() && !started_, "installPlugin: plugin \"{}\" installed after the first frame call", typeName);
+      OLY_ASSERT(findPlugin(pluginKey<P>()) == nullptr, "installPlugin: plugin \"{}\" already installed", typeName);
 
       return static_cast<P&>(addPlugin(pluginKey<P>(), std::make_unique<P>()));
     }
@@ -384,7 +384,7 @@ namespace oly::app {
     P& plugin() {
       Plugin* found = findPlugin(pluginKey<P>());
       [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<P>();
-      OLY_ASSERT(found != nullptr, "plugin: plugin \"%.*s\" not installed", static_cast<int>(typeName.size()), typeName.data());
+      OLY_ASSERT(found != nullptr, "plugin: plugin \"{}\" not installed", typeName);
 
       return static_cast<P&>(*found);
     }
@@ -429,7 +429,7 @@ namespace oly::app {
     template <class Role, class Provider>
     void provideFrameService(std::string_view provider, FrameServiceFactory<Provider> factory) {
       static_assert(std::is_base_of_v<Role, Provider>, "provideFrameService: the provider must derive from the role");
-      OLY_ASSERT(!onSimulationSide(), "provideFrameService: role \"%.*s\" provided on the simulation thread", static_cast<int>(oly::core::typeName<Role>().size()), oly::core::typeName<Role>().data());
+      OLY_ASSERT(!onSimulationSide(), "provideFrameService: role \"{}\" provided on the simulation thread", oly::core::typeName<Role>());
 
       detail::FrameServiceRole& role = frameServices_.role(serviceKey<Role>(), oly::core::typeName<Role>());
 
@@ -444,7 +444,7 @@ namespace oly::app {
         [[maybe_unused]] constexpr std::string_view providerName = oly::core::typeName<Provider>();
         Provider* provided = object.get();
         [[maybe_unused]] const bool adopted = frameResources_.adopt(ecs::resourceId<Provider>(), provided, [](void*) noexcept {});
-        OLY_ASSERT(adopted, "frameService: role \"%.*s\" provider type \"%.*s\" already inserted as a frame resource", static_cast<int>(roleName.size()), roleName.data(), static_cast<int>(providerName.size()), providerName.data());
+        OLY_ASSERT(adopted, "frameService: role \"{}\" provider type \"{}\" already inserted as a frame resource", roleName, providerName);
 
         std::unique_ptr<FrameService<Role>> service = std::make_unique<FrameService<Role>>(FrameService<Role>{provided, resolving.resolvedProvider});
 
@@ -461,7 +461,7 @@ namespace oly::app {
     // the role and the providers), and so does a choice no one provided.
     template <class Role>
     void chooseFrameService(std::string_view provider) {
-      OLY_ASSERT(!onSimulationSide(), "chooseFrameService: role \"%.*s\" chosen on the simulation thread", static_cast<int>(oly::core::typeName<Role>().size()), oly::core::typeName<Role>().data());
+      OLY_ASSERT(!onSimulationSide(), "chooseFrameService: role \"{}\" chosen on the simulation thread", oly::core::typeName<Role>());
 
       detail::FrameServiceRole& role = frameServices_.role(serviceKey<Role>(), oly::core::typeName<Role>());
 
@@ -472,7 +472,7 @@ namespace oly::app {
     // the role has no provider or the chosen factory returned null. The first frame call resolves every role the same way.
     template <class Role>
     Role* frameService() {
-      OLY_ASSERT(!onSimulationSide(), "frameService: role \"%.*s\" asked on the simulation thread", static_cast<int>(oly::core::typeName<Role>().size()), oly::core::typeName<Role>().data());
+      OLY_ASSERT(!onSimulationSide(), "frameService: role \"{}\" asked on the simulation thread", oly::core::typeName<Role>());
 
       detail::FrameServiceRole& role = frameServices_.role(serviceKey<Role>(), oly::core::typeName<Role>());
 
@@ -552,7 +552,7 @@ namespace oly::app {
     HandlerId on(std::string_view name, HandlerFunction function, void* userData = nullptr) {
       const EventTypeId type = eventTypeOf(eventKey<T>());
       [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<T>();
-      OLY_ASSERT(type != InvalidEventType, "on: handler \"%.*s\" for event \"%.*s\" not declared", static_cast<int>(name.size()), name.data(), static_cast<int>(typeName.size()), typeName.data());
+      OLY_ASSERT(type != InvalidEventType, "on: handler \"{}\" for event \"{}\" not declared", name, typeName);
 
       return onById(type, name, function, userData);
     }
@@ -565,7 +565,7 @@ namespace oly::app {
 
       const EventTypeId type = eventTypeOf(eventKey<T>());
       [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<T>();
-      OLY_ASSERT(type != InvalidEventType, "emit: event \"%.*s\" not declared", static_cast<int>(typeName.size()), typeName.data());
+      OLY_ASSERT(type != InvalidEventType, "emit: event \"{}\" not declared", typeName);
 
       emitById(type, &event);
     }

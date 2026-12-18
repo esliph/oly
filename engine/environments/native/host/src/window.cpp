@@ -109,10 +109,10 @@ namespace oly::native_host {
   }
 
   void Window::removeEventFilter(EventFilterId filter) {
-    OLY_ASSERT(!offering_, "Window::removeEventFilter id=%u called from inside a filter, type=Window", filter);
+    OLY_ASSERT(!offering_, "Window::removeEventFilter id={} called from inside a filter, type=Window", filter);
 
     const auto found = std::find_if(filters_.begin(), filters_.end(), [filter](const Registration& registration) { return registration.id == filter; });
-    OLY_ASSERT(found != filters_.end(), "Window::removeEventFilter id=%u is not registered, type=Window", filter);
+    OLY_ASSERT(found != filters_.end(), "Window::removeEventFilter id={} is not registered, type=Window", filter);
 
     if (found != filters_.end()) {
       filters_.erase(found);

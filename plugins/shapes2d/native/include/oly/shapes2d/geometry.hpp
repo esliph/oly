@@ -11,7 +11,7 @@
 
 namespace oly::shapes2d {
   inline WorldCircle pose(const Circle& circle, const essentials2d::WorldTransform& transform) {
-    OLY_ASSERT(circle.radius >= 0.0f, "pose: shapes2d::Circle radius=%g is negative", static_cast<double>(circle.radius));
+    OLY_ASSERT(circle.radius >= 0.0f, "pose: shapes2d::Circle radius={:g} is negative", static_cast<double>(circle.radius));
 
     // The larger scale: an ellipse is out of scope, and the larger circle never misses an overlap the sprite shows.
     const float scale = std::max(std::abs(transform.scaleX), std::abs(transform.scaleY));
@@ -20,7 +20,7 @@ namespace oly::shapes2d {
   }
 
   inline Obb pose(const Box& box, const essentials2d::WorldTransform& transform) {
-    OLY_ASSERT(box.halfWidth >= 0.0f && box.halfHeight >= 0.0f, "pose: shapes2d::Box halfWidth=%g halfHeight=%g is negative",
+    OLY_ASSERT(box.halfWidth >= 0.0f && box.halfHeight >= 0.0f, "pose: shapes2d::Box halfWidth={:g} halfHeight={:g} is negative",
                static_cast<double>(box.halfWidth), static_cast<double>(box.halfHeight));
 
     // The Obb stores the cosine and the sine so that each per-pair function pays no trigonometry.
@@ -30,7 +30,7 @@ namespace oly::shapes2d {
 
   inline Aabb poseAxisAligned(const Box& box, const essentials2d::WorldTransform& transform) {
     OLY_ASSERT(box.halfWidth >= 0.0f && box.halfHeight >= 0.0f,
-               "poseAxisAligned: shapes2d::Box halfWidth=%g halfHeight=%g is negative", static_cast<double>(box.halfWidth),
+               "poseAxisAligned: shapes2d::Box halfWidth={:g} halfHeight={:g} is negative", static_cast<double>(box.halfWidth),
                static_cast<double>(box.halfHeight));
 
     const float halfWidth = box.halfWidth * std::abs(transform.scaleX);
@@ -41,7 +41,7 @@ namespace oly::shapes2d {
 
   inline WorldCapsule pose(const Capsule& capsule, const essentials2d::WorldTransform& transform) {
     OLY_ASSERT(capsule.halfLength >= 0.0f && capsule.radius >= 0.0f,
-               "pose: shapes2d::Capsule halfLength=%g radius=%g is negative", static_cast<double>(capsule.halfLength),
+               "pose: shapes2d::Capsule halfLength={:g} radius={:g} is negative", static_cast<double>(capsule.halfLength),
                static_cast<double>(capsule.radius));
 
     const float halfLength = capsule.halfLength * std::abs(transform.scaleX);
@@ -159,9 +159,9 @@ namespace oly::shapes2d {
     inline void checkRayArguments([[maybe_unused]] const Ray& ray, [[maybe_unused]] float maxDistance) {
       [[maybe_unused]] const float lengthSquared = ray.directionX * ray.directionX + ray.directionY * ray.directionY;
 
-      OLY_ASSERT(std::abs(lengthSquared - 1.0f) <= 1.0e-4f, "raycast: shapes2d::Ray direction length=%g is not 1",
+      OLY_ASSERT(std::abs(lengthSquared - 1.0f) <= 1.0e-4f, "raycast: shapes2d::Ray direction length={:g} is not 1",
                  static_cast<double>(std::sqrt(lengthSquared)));
-      OLY_ASSERT(std::isfinite(maxDistance) && maxDistance >= 0.0f, "raycast: maxDistance=%g must be finite and >= 0",
+      OLY_ASSERT(std::isfinite(maxDistance) && maxDistance >= 0.0f, "raycast: maxDistance={:g} must be finite and >= 0",
                  static_cast<double>(maxDistance));
     }
 

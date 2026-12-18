@@ -37,8 +37,8 @@ namespace oly::essentials3d {
   void Plugin::install(app::Engine& engine) {
     // The Hierarchy resource marks an earlier install and outlives its Engine. Installing again cannot work: imply refuses a
     // World where an archetype holds Position, and the old index stopped following the World with the old observers.
-    OLY_ASSERT(engine.world().tryResource<detail::Hierarchy>() == nullptr, "install type=%.*s: the World already had it installed; essentials installs once per World",
-               int(core::typeName<Plugin>().size()), core::typeName<Plugin>().data());
+    OLY_ASSERT(engine.world().tryResource<detail::Hierarchy>() == nullptr, "install type={}: the World already had it installed; essentials installs once per World",
+               core::typeName<Plugin>());
 
     world_ = &engine.world();
     detail::Hierarchy& hierarchy = world_->insertResource(detail::Hierarchy{});

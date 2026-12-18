@@ -1,8 +1,8 @@
 #include "oly/core/assert.hpp"
 
-#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 
 namespace oly::core {
   namespace {
@@ -22,17 +22,11 @@ namespace oly::core {
   }
 
   namespace detail {
-    void assertFail(const char* expression, const char* file, int line, const char* format, ...) noexcept {
-      char message[4096];
-      va_list arguments;
-      va_start(arguments, format);
-      std::vsnprintf(message, sizeof message, format, arguments);
-      va_end(arguments);
+    void assertFailFormatted(const char* expression, const char* file, int line, std::string_view format, std::format_args arguments) noexcept {
+      const std::string message = std::vformat(format, arguments);
+      const std::string fullMessage = std::format("OLY_ASSERT failed: {} | {} ({}:{})", expression, message, file, line);
 
-      char fullMessage[4352];
-      std::snprintf(fullMessage, sizeof fullMessage, "OLY_ASSERT failed: %s | %s (%s:%d)", expression, message, file, line);
-
-      g_handler(fullMessage);
+      g_handler(fullMessage.c_str());
       std::abort();
     }
   }

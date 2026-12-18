@@ -61,7 +61,7 @@ namespace oly::physics2d {
       }
 
       [[maybe_unused]] constexpr std::string_view typeName = core::typeName<Collider>();
-      OLY_ASSERT(false, "detectContacts e=%u:%u type=%.*s: needs exactly one of CircleShape, BoxShape, CapsuleShape", offender.index, offender.generation, static_cast<int>(typeName.size()), typeName.data());
+      OLY_ASSERT(false, "detectContacts e={}:{} type={}: needs exactly one of CircleShape, BoxShape, CapsuleShape", offender.index, offender.generation, typeName);
     }
 
     template <class ShapeComponent, class Posed, class ShapeQuery>
@@ -78,7 +78,7 @@ namespace oly::physics2d {
       gathered.each([&colliders](const Gathered& collider) {
         const shapes2d::Aabb& bounds = collider.bounds;
 
-        OLY_ASSERT(std::isfinite(bounds.minX) && std::isfinite(bounds.minY) && std::isfinite(bounds.maxX) && std::isfinite(bounds.maxY), "detectContacts e=%u:%u: the bounds of the collider are not finite", collider.entity.index, collider.entity.generation);
+        OLY_ASSERT(std::isfinite(bounds.minX) && std::isfinite(bounds.minY) && std::isfinite(bounds.maxX) && std::isfinite(bounds.maxY), "detectContacts e={}:{}: the bounds of the collider are not finite", collider.entity.index, collider.entity.generation);
 
         colliders.add(collider.entity, collider.collider, collider.shape, bounds);
       });
@@ -100,7 +100,7 @@ namespace oly::physics2d {
       app::Events<ContactEnded> ended) {
       const float cellSize = settings->cellSize;
 
-      OLY_ASSERT(std::isfinite(cellSize) && cellSize > 0.0f, "detectContacts: ColliderSettings cellSize=%g must be finite and greater than 0", static_cast<double>(cellSize));
+      OLY_ASSERT(std::isfinite(cellSize) && cellSize > 0.0f, "detectContacts: ColliderSettings cellSize={:g} must be finite and greater than 0", static_cast<double>(cellSize));
 
       rejectInvalidColliders(circleAndBox);
       rejectInvalidColliders(circleAndCapsule);
@@ -165,7 +165,7 @@ namespace oly::physics2d {
       app::Lookup<const Sensor> sensors) {
       const float slop = settings->penetrationSlop;
 
-      OLY_ASSERT(std::isfinite(slop) && slop >= 0.0f, "resolveContacts: ColliderSettings penetrationSlop=%g must be finite and >= 0", static_cast<double>(slop));
+      OLY_ASSERT(std::isfinite(slop) && slop >= 0.0f, "resolveContacts: ColliderSettings penetrationSlop={:g} must be finite and >= 0", static_cast<double>(slop));
 
       const ColliderSet& colliders = detail::ColliderIndexAccess::state(*index).colliders;
 

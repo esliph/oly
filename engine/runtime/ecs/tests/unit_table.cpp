@@ -40,7 +40,7 @@ TEST_CASE("smoke: asserts enabled in debug") {
 #else
   CHECK(OLY_ENABLE_ASSERTS == 1);
 #endif
-  OLY_ASSERT(1 + 1 == 2, "op=%s", "smoke");
+  OLY_ASSERT(1 + 1 == 2, "op={}", "smoke");
 }
 
 TEST_CASE("push, destroyRow, fillHole with swap and reallocation") {

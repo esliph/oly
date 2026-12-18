@@ -288,7 +288,7 @@ namespace enxame {
   }
 
   void configureScenario(ScenarioId scenario, uint32_t size, oly::app::Engine& engine, const std::string& assetDirectory, ChunkSource chunkSource) {
-    OLY_ASSERT(scenarioInfo(scenario).blockedReason.empty() && scenario != ScenarioId::S4, "configureScenario: scenario %u is blocked or is the measurement of S1 and S2", static_cast<unsigned>(scenario));
+    OLY_ASSERT(scenarioInfo(scenario).blockedReason.empty() && scenario != ScenarioId::S4, "configureScenario: scenario {} is blocked or is the measurement of S1 and S2", std::to_underlying(scenario));
 
     engine.actions().bind(game::place, oly::input::MouseButton::Left);
 
@@ -324,7 +324,7 @@ namespace enxame {
   }
 
   void createWorld(ScenarioId scenario, uint32_t size, oly::app::Engine& engine) {
-    OLY_ASSERT(scenarioInfo(scenario).blockedReason.empty() && scenario != ScenarioId::S4, "createWorld: scenario %u is blocked or is the measurement of S1 and S2", static_cast<unsigned>(scenario));
+    OLY_ASSERT(scenarioInfo(scenario).blockedReason.empty() && scenario != ScenarioId::S4, "createWorld: scenario {} is blocked or is the measurement of S1 and S2", std::to_underlying(scenario));
 
     switch (scenario) {
       case ScenarioId::S2:

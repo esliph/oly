@@ -53,12 +53,10 @@ namespace oly::essentials3d {
     const ecs::Entity parent = world.get<const Parent>(entity).entity;
     [[maybe_unused]] constexpr std::string_view typeName = core::typeName<Parent>();
 
-    OLY_ASSERT(world.isAlive(parent), "add e=%u:%u type=%.*s: parent e=%u:%u is dead", entity.index, entity.generation, static_cast<int>(typeName.size()),
-               typeName.data(), parent.index, parent.generation);
-    OLY_ASSERT(parent != entity, "add e=%u:%u type=%.*s: an entity cannot be its own parent", entity.index, entity.generation, static_cast<int>(typeName.size()),
-               typeName.data());
-    OLY_ASSERT(!isSelfOrAncestor(world, entity, parent), "add e=%u:%u type=%.*s: parent e=%u:%u is a descendant of the entity", entity.index,
-               entity.generation, static_cast<int>(typeName.size()), typeName.data(), parent.index, parent.generation);
+    OLY_ASSERT(world.isAlive(parent), "add e={}:{} type={}: parent e={}:{} is dead", entity.index, entity.generation, typeName, parent.index, parent.generation);
+    OLY_ASSERT(parent != entity, "add e={}:{} type={}: an entity cannot be its own parent", entity.index, entity.generation, typeName);
+    OLY_ASSERT(!isSelfOrAncestor(world, entity, parent), "add e={}:{} type={}: parent e={}:{} is a descendant of the entity", entity.index,
+               entity.generation, typeName, parent.index, parent.generation);
 
     std::vector<ecs::Entity>& siblings = hierarchy.children[detail::Hierarchy::keyOf(parent)];
     const bool firstChild = siblings.empty();

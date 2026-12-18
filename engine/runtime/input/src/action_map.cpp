@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "oly/core/assert.hpp"
 #include "oly/core/id_registry.hpp"
@@ -48,9 +49,9 @@ namespace oly::input {
       actions.kinds.push_back(kind);
     }
 
-    OLY_ASSERT(actions.kinds[action - 1] == kind, "resolveAction: action \"%.*s\" is already resolved with kind %u, not kind %u",
-               static_cast<int>(qualifiedName.size()), qualifiedName.data(), static_cast<unsigned>(actions.kinds[action - 1]),
-               static_cast<unsigned>(kind));
+    OLY_ASSERT(actions.kinds[action - 1] == kind, "resolveAction: action \"{}\" is already resolved with kind {}, not kind {}",
+               qualifiedName, std::to_underlying(actions.kinds[action - 1]),
+               std::to_underlying(kind));
 
     return action;
   }
@@ -69,7 +70,7 @@ namespace oly::input {
 
   ActionKind actionKind(ActionId action) {
     const ActionRegistry& actions = registry();
-    OLY_ASSERT(action >= 1 && action <= actions.kinds.size(), "actionKind: action id %u is not resolved (%zu resolved)", action,
+    OLY_ASSERT(action >= 1 && action <= actions.kinds.size(), "actionKind: action id {} is not resolved ({} resolved)", action,
                actions.kinds.size());
 
     return actions.kinds[action - 1];
@@ -80,10 +81,9 @@ namespace oly::input {
   }
 
   void ActionMap::declare(ActionId action) {
-    OLY_ASSERT(!declarationsLocked_, "declare: action id %u declared during frame", action);
+    OLY_ASSERT(!declarationsLocked_, "declare: action id {} declared during frame", action);
     OLY_ASSERT(action != core::UnresolvedId, "declare: action id 0 is unresolved (a handle read before its initialization)");
-    OLY_ASSERT(!declared(action), "declare: action \"%.*s\" already declared in this Engine", static_cast<int>(actionName(action).size()),
-               actionName(action).data());
+    OLY_ASSERT(!declared(action), "declare: action \"{}\" already declared in this Engine", actionName(action));
 
     if (action >= declarations_.size()) {
       declarations_.resize(action + 1);
@@ -122,7 +122,7 @@ namespace oly::input {
 
   void ActionMap::bind(ButtonAction action, PhysicalButton button) {
     checkKind("bind", action.id, ActionKind::Button);
-    OLY_ASSERT(button.usage != 0, "bind: invalid usage 0 (action '%s')", actionName(action.id).data());
+    OLY_ASSERT(button.usage != 0, "bind: invalid usage 0 (action '{}')", actionName(action.id));
 
     std::vector<PhysicalButton>& buttons = declarations_[action.id].buttons;
 
@@ -134,7 +134,7 @@ namespace oly::input {
   void ActionMap::bind(Axis2dAction action, const Axis2dBinding& binding) {
     checkKind("bind", action.id, ActionKind::Axis2d);
     OLY_ASSERT(binding.up.usage != 0 && binding.down.usage != 0 && binding.left.usage != 0 && binding.right.usage != 0,
-               "bind: invalid usage 0 (action '%s')", actionName(action.id).data());
+               "bind: invalid usage 0 (action '{}')", actionName(action.id));
 
     std::vector<Axis2dBinding>& axes = declarations_[action.id].axes;
 
@@ -189,7 +189,7 @@ namespace oly::input {
   }
 
   void ActionMap::pointerMove(float x, float y) {
-    OLY_ASSERT(std::isfinite(x) && std::isfinite(y), "pointerMove: non-finite value (x=%f, y=%f)", x, y);
+    OLY_ASSERT(std::isfinite(x) && std::isfinite(y), "pointerMove: non-finite value (x={:f}, y={:f})", x, y);
 
     pointerX_ = x;
     pointerY_ = y;
@@ -311,16 +311,16 @@ namespace oly::input {
   }
 
   void ActionMap::checkAction([[maybe_unused]] const char* operation, [[maybe_unused]] ActionId action) const {
-    OLY_ASSERT(action != core::UnresolvedId, "%s: action id 0 is unresolved (a handle read before its initialization)", operation);
-    OLY_ASSERT(declared(action), "%s: action \"%.*s\" is not declared in this Engine", operation,
-               static_cast<int>(actionName(action).size()), actionName(action).data());
+    OLY_ASSERT(action != core::UnresolvedId, "{}: action id 0 is unresolved (a handle read before its initialization)", operation);
+    OLY_ASSERT(declared(action), "{}: action \"{}\" is not declared in this Engine", operation,
+               actionName(action));
   }
 
   void ActionMap::checkKind(const char* operation, ActionId action, [[maybe_unused]] ActionKind expected) const {
     checkAction(operation, action);
-    OLY_ASSERT(declarations_[action].kind == expected, "%s: action \"%.*s\" has kind %u, expected %u", operation,
-               static_cast<int>(actionName(action).size()), actionName(action).data(),
-               static_cast<unsigned>(declarations_[action].kind), static_cast<unsigned>(expected));
+    OLY_ASSERT(declarations_[action].kind == expected, "{}: action \"{}\" has kind {}, expected {}", operation,
+               actionName(action),
+               std::to_underlying(declarations_[action].kind), std::to_underlying(expected));
   }
 
   bool ActionMap::anyPressed(const std::vector<PhysicalButton>& buttons) const {

@@ -9,8 +9,8 @@
 namespace oly::app {
   void Engine::declareMachine(Machine machine) {
     [[maybe_unused]] const std::string_view name = machineName(machine);
-    OLY_ASSERT(!inFrame(), "declareMachine: machine \"%.*s\" declared during frame", static_cast<int>(name.size()), name.data());
-    OLY_ASSERT(!registrationClosed_, "declareMachine: machine \"%.*s\" declared after the first frame", static_cast<int>(name.size()), name.data());
+    OLY_ASSERT(!inFrame(), "declareMachine: machine \"{}\" declared during frame", name);
+    OLY_ASSERT(!registrationClosed_, "declareMachine: machine \"{}\" declared after the first frame", name);
 
     const uint32_t count = machineStateCount(machine);
 
@@ -22,7 +22,7 @@ namespace oly::app {
     }
 
     MachineEntry& entry = machines_[machine.id];
-    OLY_ASSERT(!entry.declared, "declareMachine: machine \"%.*s\" already declared", static_cast<int>(name.size()), name.data());
+    OLY_ASSERT(!entry.declared, "declareMachine: machine \"{}\" already declared", name);
 
     entry.declared = true;
     entry.stateCount = count;
@@ -65,7 +65,7 @@ namespace oly::app {
   void Engine::setSystemStates(SystemId system, std::initializer_list<State> states) {
     waitForSimulation();
     OLY_ASSERT(!inFrame(), "setSystemStates: state restriction during frame");
-    OLY_ASSERT(system < systems_.size(), "setSystemStates: system=%u out of range (%zu systems)", system, systems_.size());
+    OLY_ASSERT(system < systems_.size(), "setSystemStates: system={} out of range ({} systems)", system, systems_.size());
 
     systemEntry(system).conditions = conditionsOf("setSystemStates", states);
   }
@@ -73,7 +73,7 @@ namespace oly::app {
   void Engine::setSystemStateMask(SystemId system, Machine machine, StateMask mask) {
     waitForSimulation();
     OLY_ASSERT(!inFrame(), "setSystemStates: state restriction during frame");
-    OLY_ASSERT(system < systems_.size(), "setSystemStates: system=%u out of range (%zu systems)", system, systems_.size());
+    OLY_ASSERT(system < systems_.size(), "setSystemStates: system={} out of range ({} systems)", system, systems_.size());
     checkStateMask("setSystemStates", machine, mask);
 
     setCondition(systemEntry(system).conditions, machine, mask);
@@ -82,7 +82,7 @@ namespace oly::app {
   void Engine::setHandlerStates(HandlerId handler, std::initializer_list<State> states) {
     waitForSimulation();
     OLY_ASSERT(!inFrame(), "setHandlerStates: state restriction during frame");
-    OLY_ASSERT(handler < handlerLocations_.size(), "setHandlerStates: handler=%u out of range (%zu handlers)", handler, handlerLocations_.size());
+    OLY_ASSERT(handler < handlerLocations_.size(), "setHandlerStates: handler={} out of range ({} handlers)", handler, handlerLocations_.size());
 
     const auto [type, position] = handlerLocations_[handler];
     handlers_[type][position].conditions = conditionsOf("setHandlerStates", states);
@@ -91,7 +91,7 @@ namespace oly::app {
   void Engine::setHandlerStateMask(HandlerId handler, Machine machine, StateMask mask) {
     waitForSimulation();
     OLY_ASSERT(!inFrame(), "setHandlerStates: state restriction during frame");
-    OLY_ASSERT(handler < handlerLocations_.size(), "setHandlerStates: handler=%u out of range (%zu handlers)", handler, handlerLocations_.size());
+    OLY_ASSERT(handler < handlerLocations_.size(), "setHandlerStates: handler={} out of range ({} handlers)", handler, handlerLocations_.size());
     checkStateMask("setHandlerStates", machine, mask);
 
     const auto [type, position] = handlerLocations_[handler];
@@ -265,7 +265,7 @@ namespace oly::app {
 
   ecs::ComponentId Engine::scopeTagOf(const char* operation, Machine machine) const {
     checkMachine(operation, machine);
-    OLY_ASSERT(machineStates_.current[machine.id] != NoStateIndex, "%s: machine \"%.*s\" is not active", operation, static_cast<int>(machineName(machine).size()), machineName(machine).data());
+    OLY_ASSERT(machineStates_.current[machine.id] != NoStateIndex, "{}: machine \"{}\" is not active", operation, machineName(machine));
 
     return machineScopeTag(machine);
   }
@@ -296,20 +296,20 @@ namespace oly::app {
   }
 
   void Engine::checkMachine([[maybe_unused]] const char* operation, [[maybe_unused]] Machine machine) const {
-    OLY_ASSERT(machine.id != 0, "%s: machine id 0 is unresolved (a handle read before its initialization)", operation);
-    OLY_ASSERT(machine.id < machines_.size() && machines_[machine.id].declared, "%s: machine \"%.*s\" is not declared in this Engine", operation, static_cast<int>(machineName(machine).size()), machineName(machine).data());
+    OLY_ASSERT(machine.id != 0, "{}: machine id 0 is unresolved (a handle read before its initialization)", operation);
+    OLY_ASSERT(machine.id < machines_.size() && machines_[machine.id].declared, "{}: machine \"{}\" is not declared in this Engine", operation, machineName(machine));
   }
 
   void Engine::checkState(const char* operation, [[maybe_unused]] State state) const {
     checkMachine(operation, Machine{state.machine});
-    OLY_ASSERT(state.index < machines_[state.machine].stateCount, "%s: state=%u out of range for machine \"%.*s\" (%u states)", operation, state.index, static_cast<int>(machineName(Machine{state.machine}).size()), machineName(Machine{state.machine}).data(), machines_[state.machine].stateCount);
+    OLY_ASSERT(state.index < machines_[state.machine].stateCount, "{}: state={} out of range for machine \"{}\" ({} states)", operation, state.index, machineName(Machine{state.machine}), machines_[state.machine].stateCount);
   }
 
   void Engine::checkStateMask(const char* operation, Machine machine, [[maybe_unused]] StateMask mask) const {
     checkMachine(operation, machine);
 
     [[maybe_unused]] const uint32_t count = machines_[machine.id].stateCount;
-    OLY_ASSERT(count == MaxStatesPerMachine || (mask >> count) == 0, "%s: mask 0x%x with a state that machine \"%.*s\" does not declare (%u states)", operation, mask, static_cast<int>(machineName(machine).size()), machineName(machine).data(), count);
+    OLY_ASSERT(count == MaxStatesPerMachine || (mask >> count) == 0, "{}: mask 0x{:x} with a state that machine \"{}\" does not declare ({} states)", operation, mask, machineName(machine), count);
   }
 
   std::vector<Engine::StateCondition> Engine::conditionsOf(const char* operation, std::initializer_list<State> states) const {
@@ -341,7 +341,7 @@ namespace oly::app {
 
   StateHookId Engine::addStateHook(const char* operation, bool entering, State state, std::string_view name, StateHookFunction function, void* userData) {
     waitForSimulation();
-    OLY_ASSERT(!inFrame(), "%s: hook \"%.*s\" registered during frame", operation, static_cast<int>(name.size()), name.data());
+    OLY_ASSERT(!inFrame(), "{}: hook \"{}\" registered during frame", operation, name);
     checkState(operation, state);
 
     const StateHookId id = stateHookCount_++;

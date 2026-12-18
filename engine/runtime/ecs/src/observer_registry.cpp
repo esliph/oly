@@ -22,7 +22,7 @@ namespace oly::ecs::detail {
   }
 
   void ObserverRegistry::remove(ObserverId observer) {
-    OLY_ASSERT(observer < registrations_.size() && !registrations_[observer].removed, "removeObserver id=%u: unknown or already removed", observer);
+    OLY_ASSERT(observer < registrations_.size() && !registrations_[observer].removed, "removeObserver id={}: unknown or already removed", observer);
 
     Registration& registration = registrations_[observer];
     registration.removed = true;

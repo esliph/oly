@@ -28,7 +28,7 @@ namespace oly::app {
 
     const MachineRecord& recordOf([[maybe_unused]] const char* operation, Machine machine) {
       const MachineRegistry& machines = registry();
-      OLY_ASSERT(machine.id >= 1 && machine.id <= machines.records.size(), "%s: machine id %u is not resolved (%zu resolved)", operation, machine.id, machines.records.size());
+      OLY_ASSERT(machine.id >= 1 && machine.id <= machines.records.size(), "{}: machine id {} is not resolved ({} resolved)", operation, machine.id, machines.records.size());
 
       return machines.records[machine.id - 1];
     }
@@ -36,7 +36,7 @@ namespace oly::app {
 
   namespace detail {
     Machine registerMachine(core::StableId stableId, std::string_view qualifiedName, std::span<const std::string_view> states, ecs::ComponentId scopeTag) {
-      OLY_ASSERT(!states.empty() && states.size() <= MaxStatesPerMachine, "registerMachine: machine \"%.*s\" has %zu states; use 1 to %u", static_cast<int>(qualifiedName.size()), qualifiedName.data(), states.size(), MaxStatesPerMachine);
+      OLY_ASSERT(!states.empty() && states.size() <= MaxStatesPerMachine, "registerMachine: machine \"{}\" has {} states; use 1 to {}", qualifiedName, states.size(), MaxStatesPerMachine);
 
       MachineRegistry& machines = registry();
       const uint32_t previousCount = machines.ids.count();
@@ -52,7 +52,7 @@ namespace oly::app {
         record.states.emplace_back(states[index]);
         [[maybe_unused]] const auto [position, inserted] = machines.statesByStableId.emplace(core::stableIdOf(states[index]), State{id, static_cast<uint32_t>(index)});
 
-        OLY_ASSERT(inserted, "registerMachine: state \"%.*s\" of machine \"%.*s\" shares its stable id with another state", static_cast<int>(states[index].size()), states[index].data(), static_cast<int>(qualifiedName.size()), qualifiedName.data());
+        OLY_ASSERT(inserted, "registerMachine: state \"{}\" of machine \"{}\" shares its stable id with another state", states[index], qualifiedName);
       }
 
       machines.records.push_back(std::move(record));
@@ -67,7 +67,7 @@ namespace oly::app {
 
   std::string_view stateName(State state) {
     const MachineRecord& record = recordOf("stateName", Machine{state.machine});
-    OLY_ASSERT(state.index < record.states.size(), "stateName: state %u is out of range for machine \"%s\" (%zu states)", state.index, record.name.c_str(), record.states.size());
+    OLY_ASSERT(state.index < record.states.size(), "stateName: state {} is out of range for machine \"{}\" ({} states)", state.index, record.name, record.states.size());
 
     return record.states[state.index];
   }

@@ -48,7 +48,7 @@ namespace oly::app {
       fixedDeltaTime_(1.0 / config.fixedHz),
       pool_(config.threadCount),
       commands_(world.commands()) {
-    OLY_ASSERT(config.fixedHz > 0.0, "Engine: fixedHz=%f must be positive", config.fixedHz);
+    OLY_ASSERT(config.fixedHz > 0.0, "Engine: fixedHz={:f} must be positive", config.fixedHz);
     OLY_ASSERT(config.maxStepsPerFrame > 0, "Engine: maxStepsPerFrame must be positive");
     OLY_ASSERT(config.maxEventRounds > 0, "Engine: maxEventRounds must be positive");
     OLY_ASSERT(!config.pipelined || OLY_HAS_THREADS == 1, "Engine: pipelined needs threads, which this build lacks");
@@ -113,14 +113,14 @@ namespace oly::app {
   }
 
   void Engine::requireOpenRegistration([[maybe_unused]] const char* operation, [[maybe_unused]] std::string_view name) const {
-    OLY_ASSERT(!registrationClosed_, "%s: \"%.*s\" registered after the first frame", operation, static_cast<int>(name.size()), name.data());
+    OLY_ASSERT(!registrationClosed_, "{}: \"{}\" registered after the first frame", operation, name);
   }
 
   void Engine::claimKey([[maybe_unused]] const char* operation, ScheduleKey key, KeyKind kind) {
     for (const auto& [claimedKey, claimedKind] : keyKinds_) {
       if (claimedKey == key) {
         [[maybe_unused]] const std::string_view name = detail::scheduleName(key);
-        OLY_ASSERT(claimedKind == kind, "%s: type \"%.*s\" is used as both a phase and a set", operation, static_cast<int>(name.size()), name.data());
+        OLY_ASSERT(claimedKind == kind, "{}: type \"{}\" is used as both a phase and a set", operation, name);
 
         return;
       }
@@ -148,7 +148,7 @@ namespace oly::app {
     requireOpenRegistration("addPhase", name);
 
     PhaseEntry& entry = phases_[ensurePhaseEntry("addPhase", key)];
-    OLY_ASSERT(!entry.declared, "addPhase: phase \"%.*s\" already declared", static_cast<int>(name.size()), name.data());
+    OLY_ASSERT(!entry.declared, "addPhase: phase \"{}\" already declared", name);
 
     entry.declared = true;
     entry.schedule = schedule;
@@ -173,24 +173,24 @@ namespace oly::app {
   PhaseId Engine::declaredPhaseId(ScheduleKey key) const {
     for (uint32_t index = 0; index < phases_.size(); ++index) {
       if (phases_[index].key == key) {
-        OLY_ASSERT(phases_[index].declared, "phaseId: phase \"%s\" not declared", phases_[index].name.c_str());
+        OLY_ASSERT(phases_[index].declared, "phaseId: phase \"{}\" not declared", phases_[index].name);
 
         return index;
       }
     }
 
     [[maybe_unused]] const std::string_view name = detail::scheduleName(key);
-    OLY_ASSERT(false, "phaseId: phase \"%.*s\" not declared", static_cast<int>(name.size()), name.data());
+    OLY_ASSERT(false, "phaseId: phase \"{}\" not declared", name);
 
     return MissingIndex;
   }
 
   SystemId Engine::addSystemEntry(ScheduleKey phaseKey, std::string_view name, SystemEntry entry) {
-    OLY_ASSERT(!inFrame(), "addSystem: system \"%.*s\" registered during frame", static_cast<int>(name.size()), name.data());
+    OLY_ASSERT(!inFrame(), "addSystem: system \"{}\" registered during frame", name);
     requireOpenRegistration("addSystem", name);
 
     for ([[maybe_unused]] const SystemEntry& registered : systems_) {
-      OLY_ASSERT(registered.name != name, "addSystem: system \"%.*s\" already registered", static_cast<int>(name.size()), name.data());
+      OLY_ASSERT(registered.name != name, "addSystem: system \"{}\" already registered", name);
     }
 
     ensurePhaseEntry("addSystem", phaseKey);
@@ -210,7 +210,7 @@ namespace oly::app {
   }
 
   void Engine::orderSystems(SystemId first, SystemId second) {
-    OLY_ASSERT(first < systems_.size() && second < systems_.size(), "orderSystems: system=%u or %u out of range (%zu systems)", first, second, systems_.size());
+    OLY_ASSERT(first < systems_.size() && second < systems_.size(), "orderSystems: system={} or {} out of range ({} systems)", first, second, systems_.size());
     requireOpenRegistration("orderSystems", systems_[first].name);
 
     constraints_.push_back(detail::OrderConstraint{detail::OrderTarget{detail::TargetKind::System, first, systems_[first].name}, detail::OrderTarget{detail::TargetKind::System, second, systems_[second].name}});
@@ -222,7 +222,7 @@ namespace oly::app {
     SystemEntry& entry = systemEntry(system);
 
     for ([[maybe_unused]] const PhaseEntry& phase : phases_) {
-      OLY_ASSERT(phase.key != entry.phaseKey || phase.schedule == ScheduleKind::FixedStep, "setWhilePaused: %s system \"%s\" cannot be whilePaused", scheduleWord(phase.schedule), entry.name.c_str());
+      OLY_ASSERT(phase.key != entry.phaseKey || phase.schedule == ScheduleKind::FixedStep, "setWhilePaused: {} system \"{}\" cannot be whilePaused", scheduleWord(phase.schedule), entry.name);
     }
 
     entry.whilePaused = whilePaused;
@@ -382,14 +382,14 @@ namespace oly::app {
         text += "frame: " + error;
       }
 
-      OLY_ASSERT(false, "%s", text.c_str());
+      OLY_ASSERT(false, "{}", text);
     }
   }
 
   EventTypeId Engine::declareEventType(EventKey key, std::string_view name, uint32_t size) {
     waitForSimulation();
-    OLY_ASSERT(!inFrame(), "declareEvent: event \"%.*s\" declared during frame", static_cast<int>(name.size()), name.data());
-    OLY_ASSERT(queues_.typeOf(key) == InvalidEventType, "declareEvent: event \"%.*s\" already declared", static_cast<int>(name.size()), name.data());
+    OLY_ASSERT(!inFrame(), "declareEvent: event \"{}\" declared during frame", name);
+    OLY_ASSERT(queues_.typeOf(key) == InvalidEventType, "declareEvent: event \"{}\" already declared", name);
 
     const EventTypeId type = queues_.declare(key, name, size);
     handlers_.emplace_back();
@@ -399,8 +399,8 @@ namespace oly::app {
 
   HandlerId Engine::onById(EventTypeId type, std::string_view name, HandlerFunction function, void* userData) {
     waitForSimulation();
-    OLY_ASSERT(!inFrame(), "on: handler \"%.*s\" registered during frame", static_cast<int>(name.size()), name.data());
-    OLY_ASSERT(type < queues_.typeCount(), "on: handler \"%.*s\" for event type %u not declared", static_cast<int>(name.size()), name.data(), type);
+    OLY_ASSERT(!inFrame(), "on: handler \"{}\" registered during frame", name);
+    OLY_ASSERT(type < queues_.typeCount(), "on: handler \"{}\" for event type {} not declared", name, type);
 
     const HandlerId id = static_cast<HandlerId>(handlerLocations_.size());
     handlerLocations_.emplace_back(type, static_cast<uint32_t>(handlers_[type].size()));
@@ -411,7 +411,7 @@ namespace oly::app {
 
   void Engine::emitById(EventTypeId type, const void* event) {
     waitForSimulation();
-    OLY_ASSERT(type < queues_.typeCount(), "emit: event type %u not declared", type);
+    OLY_ASSERT(type < queues_.typeCount(), "emit: event type {} not declared", type);
 
     queues_.push(type, event);
   }
@@ -564,7 +564,7 @@ namespace oly::app {
 
   void Engine::recordStep(FrameRecord& record, uint64_t start, uint64_t end) {
     const uint32_t step = record.stepCount_++;
-    OLY_ASSERT(step < record.maxSteps_, "recordStep: step %u of at most %u", step, record.maxSteps_);
+    OLY_ASSERT(step < record.maxSteps_, "recordStep: step {} of at most {}", step, record.maxSteps_);
 
     const uint32_t firstPhase = fixedStepPhases_.front();
     const uint32_t systemCount = record.stepSystemCount_;
@@ -578,7 +578,7 @@ namespace oly::app {
 
     for (uint32_t slot = 0; slot < systemCount; ++slot) {
       const std::vector<BlockTiming>& blocks = systemBlockTimings_[systems[slot].system];
-      OLY_ASSERT(blocks.size() <= record.threadCount_, "recordStep: system \"%.*s\" has %zu block records for %u threads", static_cast<int>(systems[slot].name.size()), systems[slot].name.data(), blocks.size(), record.threadCount_);
+      OLY_ASSERT(blocks.size() <= record.threadCount_, "recordStep: system \"{}\" has {} block records for {} threads", systems[slot].name, blocks.size(), record.threadCount_);
 
       const size_t entry = static_cast<size_t>(step) * systemCount + slot;
       record.stepBlockCounts_[entry] = static_cast<uint32_t>(blocks.size());
@@ -783,7 +783,7 @@ namespace oly::app {
   }
 
   uint32_t Engine::planSteps(double nowSeconds) {
-    OLY_ASSERT(nowSeconds >= lastTime_, "frame: time %f less than the previous %f", nowSeconds, lastTime_);
+    OLY_ASSERT(nowSeconds >= lastTime_, "frame: time {:f} less than the previous {:f}", nowSeconds, lastTime_);
 
     accumulator_ += nowSeconds - lastTime_;
     lastTime_ = nowSeconds;
@@ -860,7 +860,7 @@ namespace oly::app {
   void Engine::dispatchEvents() {
     while (queues_.beginRound()) {
       if (eventRoundsThisStep_ == config_.maxEventRounds) {
-        OLY_ASSERT(false, "dispatchEvents: limit of %u event rounds exceeded; pending: %s", config_.maxEventRounds, queues_.pendingNames().c_str());
+        OLY_ASSERT(false, "dispatchEvents: limit of {} event rounds exceeded; pending: {}", config_.maxEventRounds, queues_.pendingNames());
 
         // Without asserts, discards what is left so the step continues in a defined state.
         queues_.clear();

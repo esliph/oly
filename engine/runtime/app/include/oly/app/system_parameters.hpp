@@ -347,7 +347,7 @@ namespace oly::app {
     // Deferred like add: the machine's scope tag lands at the flush, and the entity is destroyed when the machine changes state or stops.
     // The machine must be active when the system runs (OLY_ASSERT).
     void scopeTo(ecs::Entity entity, Machine machine) {
-      OLY_ASSERT(step_->state(machine).index != NoStateIndex, "scopeTo e=%u:%u machine=\"%.*s\": the machine is not active", entity.index, entity.generation, static_cast<int>(machineName(machine).size()), machineName(machine).data());
+      OLY_ASSERT(step_->state(machine).index != NoStateIndex, "scopeTo e={}:{} machine=\"{}\": the machine is not active", entity.index, entity.generation, machineName(machine));
       commands_->addById(entity, machineScopeTag(machine), nullptr);
     }
     void destroy(ecs::Entity entity) {
@@ -370,11 +370,11 @@ namespace oly::app {
     // One owner lease more or less, applied at the flush after the structural changes; a count that reaches 0 frees the asset at
     // the next apply point. A stale handle stops the flush (OLY_ASSERT).
     void acquire(assets::UntypedHandle handle) {
-      OLY_ASSERT(leases_ != nullptr, "acquire handle=%u:%u: Commands outside an Engine's system run", handle.slot, handle.generation);
+      OLY_ASSERT(leases_ != nullptr, "acquire handle={}:{}: Commands outside an Engine's system run", handle.slot, handle.generation);
       leases_->push_back(assets::LeaseChange{handle, +1});
     }
     void release(assets::UntypedHandle handle) {
-      OLY_ASSERT(leases_ != nullptr, "release handle=%u:%u: Commands outside an Engine's system run", handle.slot, handle.generation);
+      OLY_ASSERT(leases_ != nullptr, "release handle={}:{}: Commands outside an Engine's system run", handle.slot, handle.generation);
       leases_->push_back(assets::LeaseChange{handle, -1});
     }
     template <class T>
