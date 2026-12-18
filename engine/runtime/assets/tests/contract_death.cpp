@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <expected>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -55,13 +57,14 @@ namespace {
     std::_Exit(0);
   }
 
-  bool loadNote(LoadContext&, assets_death::Note&) {
-    return true;
+  std::expected<void, std::string> loadNote(LoadContext&, assets_death::Note&) {
+    return {};
   }
 
-  bool loadNoteWithDependency(LoadContext& context, assets_death::Note&) {
+  std::expected<void, std::string> loadNoteWithDependency(LoadContext& context, assets_death::Note&) {
     context.dependOn<assets_death::Note>("a.txt");
-    return true;
+
+    return {};
   }
 
   struct Fixture {

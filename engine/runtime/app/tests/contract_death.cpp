@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <expected>
 #include <string>
 #include <vector>
 
@@ -988,8 +989,8 @@ namespace {
     engine.chooseService<Greeter>("plain");
   }
 
-  bool loadDeathText(oly::assets::LoadContext&, DeathText&) {
-    return true;
+  std::expected<void, std::string> loadDeathText(oly::assets::LoadContext&, DeathText&) {
+    return {};
   }
 
   void twoAssetSourcesWithoutChoice() {

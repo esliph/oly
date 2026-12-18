@@ -1,6 +1,7 @@
 #include "oly/assets/server.hpp"
 
 #include <algorithm>
+#include <expected>
 #include <optional>
 #include <string>
 #include <utility>
@@ -83,12 +84,11 @@ namespace oly::assets {
     }
   }
 
-  UntypedHandle AssetServer::restoreAsset(core::StableId type, std::string_view path, uint32_t ownerLeases, std::string& error) {
+  std::expected<UntypedHandle, std::string> AssetServer::restoreAsset(core::StableId type, std::string_view path, uint32_t ownerLeases) {
     const auto knownType = std::find_if(types_.begin(), types_.end(), [type](const AssetType& candidate) { return candidate.stableId == type; });
 
     if (knownType == types_.end()) {
-      error = "this build has no loader for its asset type";
-      return {};
+      return std::unexpected("this build has no loader for its asset type");
     }
 
     const std::string_view typeName = knownType->name;
@@ -98,18 +98,15 @@ namespace oly::assets {
       const LoaderEntry* loader = findLoader(path, typeName);
 
       if (loader == nullptr) {
-        error = "this build has no loader for the extension \"" + std::string(extensionOf(path)) + "\" and the asset type " + std::string(typeName);
-        return {};
+        return std::unexpected("this build has no loader for the extension \"" + std::string(extensionOf(path)) + "\" and the asset type " + std::string(typeName));
       }
 
       resolveSource("restoreAsset", path, typeName);
       handle = startLoad(path, *loader);
     } else if (types_[slots_[handle.slot].typeIndex].stableId != type) {
-      error = "the path is loaded as the asset type " + std::string(types_[slots_[handle.slot].typeIndex].name);
-      return {};
+      return std::unexpected("the path is loaded as the asset type " + std::string(types_[slots_[handle.slot].typeIndex].name));
     } else if (ownerLeases > UINT32_MAX - slots_[handle.slot].ownerCount) {
-      error = "its owner leases would pass UINT32_MAX (" + std::to_string(slots_[handle.slot].ownerCount) + " held, " + std::to_string(ownerLeases) + " saved)";
-      return {};
+      return std::unexpected("its owner leases would pass UINT32_MAX (" + std::to_string(slots_[handle.slot].ownerCount) + " held, " + std::to_string(ownerLeases) + " saved)");
     }
 
     Slot& slot = slots_[handle.slot];
@@ -266,8 +263,8 @@ namespace oly::assets {
         }
       }
     };
-    applyWhere([](int32_t delta) { return delta > 0; });
-    applyWhere([](int32_t delta) { return delta < 0; });
+    applyWhere([](int32_t delta) static { return delta > 0; });
+    applyWhere([](int32_t delta) static { return delta < 0; });
 
     stagedLeases_.clear();
   }
@@ -313,24 +310,24 @@ namespace oly::assets {
       queueReloads(loaderThreads_->takeChangedFiles());
       std::vector<detail::LoadResult> results = loaderThreads_->collect(waitForEveryLoad);
       // Threads finish in any order; the request order keeps the events the same in every run.
-      std::sort(results.begin(), results.end(), [](const detail::LoadResult& left, const detail::LoadResult& right) { return left.sequence < right.sequence; });
+      std::sort(results.begin(), results.end(), [](const detail::LoadResult& left, const detail::LoadResult& right) static { return left.sequence < right.sequence; });
       receivedLoads_ += results.size();
       std::vector<std::pair<uint32_t, const std::vector<detail::DependencyRequest>*>> parents;
 
       const auto take = [&](detail::LoadResult& result) {
         Slot& slot = slots_[result.handle.slot];
-        if (!result.succeeded) {
+        if (!result.loaded) {
           // A reload that fails keeps the data of the last good load behind the handle.
           if (!result.reload) {
             slot.state = LoadState::Failed;
           }
-          slot.error = std::move(result.error);
+          slot.error = std::move(result.loaded.error());
           events_.push_back(AssetEvent{result.handle, AssetEventKind::Failed});
           return;
         }
 
         const AssetType& type = types_[slot.typeIndex];
-        type.place(type.store, result.handle, result.asset.release());
+        type.place(type.store, result.handle, result.loaded->asset.release());
         if (result.reload) {
           slot.error.clear();
           // The new load names its dependencies again: the list is replaced, not appended to.
@@ -342,8 +339,8 @@ namespace oly::assets {
           watchFile(result.handle.slot, result.stamp);
           events_.push_back(AssetEvent{result.handle, AssetEventKind::Loaded});
         }
-        if (!result.dependencies.empty()) {
-          parents.emplace_back(result.handle.slot, &result.dependencies);
+        if (!result.loaded->dependencies.empty()) {
+          parents.emplace_back(result.handle.slot, &result.loaded->dependencies);
         }
       };
 
@@ -364,7 +361,7 @@ namespace oly::assets {
 
       while (!parents.empty()) {
         // Slots are given in (parent slot, index) order, so they depend only on which results this apply point takes.
-        std::sort(parents.begin(), parents.end(), [](const auto& left, const auto& right) { return left.first < right.first; });
+        std::sort(parents.begin(), parents.end(), [](const auto& left, const auto& right) static { return left.first < right.first; });
         const auto round = std::exchange(parents, {});
         for (const auto& [parentSlot, requests] : round) {
           loadDependencies(parentSlot, *requests);

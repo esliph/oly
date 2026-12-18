@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -71,15 +72,18 @@ namespace {
     return bytes;
   }
 
-  bool loadText(oly::assets::LoadContext& context, Text& asset) {
-    std::vector<std::byte> bytes;
-    if (!context.readAll(bytes)) {
-      return false;
+  std::expected<void, std::string> loadText(oly::assets::LoadContext& context, Text& asset) {
+    const auto bytes = context.readAll();
+
+    if (!bytes) {
+      return std::unexpected(bytes.error());
     }
-    for (const std::byte byte : bytes) {
+
+    for (const std::byte byte : *bytes) {
       asset.value.push_back(static_cast<char>(byte));
     }
-    return true;
+
+    return {};
   }
 
   // What the systems of a test share with it.

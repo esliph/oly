@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -29,7 +30,7 @@ namespace oly::assets {
 
     void remove(std::string_view path);
 
-    bool read(std::string_view path, uint64_t offset, uint64_t size, std::vector<std::byte>& bytes, std::string& error) override;
+    std::expected<std::vector<std::byte>, std::string> read(std::string_view path, uint64_t offset, uint64_t size) override;
 
     std::optional<uint64_t> modificationStamp(std::string_view path) override;
   };

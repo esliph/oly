@@ -132,20 +132,16 @@ namespace oly::assets::detail {
   }
 
   LoadResult LoaderThreads::run(const LoadRequest& request) {
-    LoadResult result{request.sequence, request.handle, ErasedAsset(request.job.create(), request.job.destroy), {}, {}, std::nullopt, false, request.reload};
     const std::string_view filePart = std::string_view(request.path).substr(0, request.path.find('#'));
-    result.stamp = source_.modificationStamp(filePart);
+    const std::optional<uint64_t> stamp = source_.modificationStamp(filePart);
     LoadContext context(source_, request.path);
+    ErasedAsset asset(request.job.create(), request.job.destroy);
 
-    result.succeeded = request.job.run(request.job.loader, context, result.asset.get());
+    std::expected<LoadedAsset, std::string> loaded = request.job.run(request.job.loader, context, asset.get()).transform([&] {
+      return LoadedAsset{std::move(asset), context.takeDependencies()};
+    });
 
-    if (result.succeeded) {
-      result.dependencies = context.takeDependencies();
-    } else {
-      result.asset.reset();
-      result.error = context.error().empty() ? "the loader of \"" + request.path + "\" returned false without calling fail" : context.error();
-    }
-    return result;
+    return LoadResult{request.sequence, request.handle, std::move(loaded), stamp, request.reload};
   }
 
   void LoaderThreads::runQueuedHere() {

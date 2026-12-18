@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <expected>
 #include <memory>
 #include <span>
 #include <string>
@@ -248,18 +249,18 @@ namespace {
     return nullptr;
   }
 
-  bool loadText(oly::assets::LoadContext& context, tests::Text& asset) {
-    std::vector<std::byte> bytes;
+  std::expected<void, std::string> loadText(oly::assets::LoadContext& context, tests::Text& asset) {
+    const auto bytes = context.readAll();
 
-    if (!context.readAll(bytes)) {
-      return false;
+    if (!bytes) {
+      return std::unexpected(bytes.error());
     }
 
-    for (const std::byte byte : bytes) {
+    for (const std::byte byte : *bytes) {
       asset.value.push_back(static_cast<char>(byte));
     }
 
-    return true;
+    return {};
   }
 
   // Serves "a.txt" and "b.txt" from memory and loads them as tests::Text.

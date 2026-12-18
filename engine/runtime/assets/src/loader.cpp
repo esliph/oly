@@ -1,7 +1,5 @@
 #include "oly/assets/loader.hpp"
 
-#include <utility>
-
 namespace oly::assets {
   LoadContext::LoadContext(AssetSource& source, std::string_view path)
     : source_(source),
@@ -12,16 +10,12 @@ namespace oly::assets {
     }
   }
 
-  bool LoadContext::read(uint64_t offset, uint64_t size, std::vector<std::byte>& bytes) {
-    return source_.read(filePart_, offset, size, bytes, error_);
+  std::expected<std::vector<std::byte>, std::string> LoadContext::read(uint64_t offset, uint64_t size) {
+    return source_.read(filePart_, offset, size);
   }
 
-  bool LoadContext::readAll(std::vector<std::byte>& bytes) {
-    return read(0, AssetSource::WholeFile, bytes);
-  }
-
-  void LoadContext::fail(std::string message) {
-    error_ = std::move(message);
+  std::expected<std::vector<std::byte>, std::string> LoadContext::readAll() {
+    return read(0, AssetSource::WholeFile);
   }
 
   uint32_t LoadContext::dependOnUntyped(std::string_view path, std::string_view typeName) {

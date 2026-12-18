@@ -2,6 +2,7 @@
 
 #include <charconv>
 #include <cstddef>
+#include <expected>
 #include <optional>
 #include <string>
 #include <utility>
@@ -11,25 +12,23 @@
 
 namespace enxame {
   namespace {
-    bool loadTileset(oly::assets::LoadContext& context, game::Tileset& tileset) {
-      std::vector<std::byte> bytes;
+    std::expected<void, std::string> loadTileset(oly::assets::LoadContext& context, game::Tileset& tileset) {
+      const auto bytes = context.readAll();
 
-      if (!context.readAll(bytes)) {
-        return false;
+      if (!bytes) {
+        return std::unexpected(bytes.error());
       }
 
-      std::optional<TilesetData> data = decodeTileset(bytes);
+      std::optional<TilesetData> data = decodeTileset(*bytes);
 
       if (!data) {
-        context.fail("the tileset is truncated or malformed");
-
-        return false;
+        return std::unexpected("the tileset is truncated or malformed");
       }
 
       tileset.sprites = std::move(data->spriteOfTerrain);
       context.dependOn<oly::render2d::Atlas>(data->atlasPath);
 
-      return true;
+      return {};
     }
 
     std::optional<uint32_t> entryOfLabel(std::string_view label) {
@@ -43,39 +42,35 @@ namespace enxame {
       return entry;
     }
 
-    bool loadChunk(oly::assets::LoadContext& context, game::Chunk& chunk) {
+    std::expected<void, std::string> loadChunk(oly::assets::LoadContext& context, game::Chunk& chunk) {
       const std::optional<uint32_t> entry = entryOfLabel(context.label());
 
       if (!entry) {
-        context.fail("a chunk path ends in #<entry>, the chunk's index in its region, below " + std::to_string(workloads::S7RegionChunks * workloads::S7RegionChunks));
-
-        return false;
+        return std::unexpected("a chunk path ends in #<entry>, the chunk's index in its region, below " + std::to_string(workloads::S7RegionChunks * workloads::S7RegionChunks));
       }
 
-      std::vector<std::byte> bytes;
+      const auto entryBytes = context.read(regionEntryPosition(*entry), 8);
 
-      if (!context.read(regionEntryPosition(*entry), 8, bytes)) {
-        return false;
+      if (!entryBytes) {
+        return std::unexpected(entryBytes.error());
       }
 
-      const std::optional<RegionEntry> region = decodeRegionEntry(bytes);
+      const std::optional<RegionEntry> region = decodeRegionEntry(*entryBytes);
 
       if (!region) {
-        context.fail("bad index entry " + std::to_string(*entry));
-
-        return false;
+        return std::unexpected("bad index entry " + std::to_string(*entry));
       }
 
-      if (!context.read(region->offset, region->size, bytes)) {
-        return false;
+      const auto payload = context.read(region->offset, region->size);
+
+      if (!payload) {
+        return std::unexpected(payload.error());
       }
 
-      std::optional<ChunkData> data = decodeChunk(bytes);
+      std::optional<ChunkData> data = decodeChunk(*payload);
 
       if (!data) {
-        context.fail("the payload of entry " + std::to_string(*entry) + " is truncated or malformed");
-
-        return false;
+        return std::unexpected("the payload of entry " + std::to_string(*entry) + " is truncated or malformed");
       }
 
       chunk.layers = std::move(data->layers);
@@ -83,7 +78,7 @@ namespace enxame {
       chunk.openness = std::move(data->openness);
       context.dependOn<game::Tileset>(TilesetPath);
 
-      return true;
+      return {};
     }
   }
 

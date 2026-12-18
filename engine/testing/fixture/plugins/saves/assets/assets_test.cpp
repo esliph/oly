@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <expected>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -45,14 +46,14 @@ namespace {
   }
 
   // A text that starts with '@' names the path of a dependency.
-  bool loadText(oly::assets::LoadContext& context, Text& asset) {
-    std::vector<std::byte> bytes;
+  std::expected<void, std::string> loadText(oly::assets::LoadContext& context, Text& asset) {
+    const auto bytes = context.readAll();
 
-    if (!context.readAll(bytes)) {
-      return false;
+    if (!bytes) {
+      return std::unexpected(bytes.error());
     }
 
-    for (const std::byte byte : bytes) {
+    for (const std::byte byte : *bytes) {
       asset.value.push_back(static_cast<char>(byte));
     }
 
@@ -60,7 +61,7 @@ namespace {
       context.dependOn<Text>(std::string_view(asset.value).substr(1));
     }
 
-    return true;
+    return {};
   }
 
   struct SavedAssetsFixture {

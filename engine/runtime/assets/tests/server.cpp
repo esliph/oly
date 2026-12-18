@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -53,20 +54,22 @@ namespace {
     return bytes;
   }
 
-  bool loadText(oly::assets::LoadContext& context, Text& asset) {
-    std::vector<std::byte> bytes;
-    if (!context.readAll(bytes)) {
-      return false;
+  std::expected<void, std::string> loadText(oly::assets::LoadContext& context, Text& asset) {
+    const auto bytes = context.readAll();
+
+    if (!bytes) {
+      return std::unexpected(bytes.error());
     }
-    for (const std::byte byte : bytes) {
+
+    for (const std::byte byte : *bytes) {
       asset.value.push_back(static_cast<char>(byte));
     }
-    return true;
+
+    return {};
   }
 
-  bool rejectText(oly::assets::LoadContext& context, Text&) {
-    context.fail("rejected " + std::string(context.path()));
-    return false;
+  std::expected<void, std::string> rejectText(oly::assets::LoadContext& context, Text&) {
+    return std::unexpected("rejected " + std::string(context.path()));
   }
 
   struct ServerFixture {
@@ -256,7 +259,7 @@ TEST_CASE("a missing file fails with the source's error and a Failed event") {
   fixture.stepUntilIdle();
 
   CHECK(fixture.server.state(handle.untyped) == oly::assets::LoadState::Failed);
-  CHECK(fixture.server.error(handle.untyped).find("no file \"missing.txt\" in the memory source") != std::string_view::npos);
+  CHECK(fixture.server.error(handle.untyped).contains("no file \"missing.txt\" in the memory source"));
   CHECK(hasEvent(fixture.server, handle.untyped, oly::assets::AssetEventKind::Failed));
   CHECK(fixture.get(handle) == nullptr);
 }
@@ -299,13 +302,16 @@ TEST_CASE("events last until the next apply point") {
 }
 
 TEST_CASE("a label after # is given to the loader, and the file part is read") {
-  ServerFixture fixture({.loaderThreads = 1, .deterministic = true}, [](oly::assets::LoadContext& context, Text& asset) {
-    std::vector<std::byte> bytes;
-    if (!context.read(1, 3, bytes)) {
-      return false;
+  ServerFixture fixture({.loaderThreads = 1, .deterministic = true}, [](oly::assets::LoadContext& context, Text& asset) static -> std::expected<void, std::string> {
+    const auto bytes = context.read(1, 3);
+
+    if (!bytes) {
+      return std::unexpected(bytes.error());
     }
-    asset.value = std::string(context.label()) + ":" + std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size());
-    return true;
+
+    asset.value = std::string(context.label()) + ":" + std::string(reinterpret_cast<const char*>(bytes->data()), bytes->size());
+
+    return {};
   });
   fixture.source.write("a.txt", bytesOf("alpha"));
 
@@ -375,28 +381,25 @@ TEST_CASE("destroying the server with 100 loads in flight joins its threads and 
 TEST_CASE("restoreAsset gives a saved path its owner leases at once and loads it") {
   ServerFixture fixture;
   fixture.source.write("a.txt", bytesOf("alpha"));
-  std::string error;
 
-  const oly::assets::UntypedHandle handle = fixture.server.restoreAsset(oly::core::stableIdOf("assets_test::Text"), "a.txt", 3, error);
+  const std::expected<oly::assets::UntypedHandle, std::string> handle = fixture.server.restoreAsset(oly::core::stableIdOf("assets_test::Text"), "a.txt", 3);
   fixture.server.waitForLoads();
 
-  CHECK(error.empty());
-  CHECK(fixture.server.leaseCount(handle) == 3);
-  CHECK(fixture.get(oly::assets::typed<Text>(handle))->value == "alpha");
+  REQUIRE(handle.has_value());
+  CHECK(fixture.server.leaseCount(*handle) == 3);
+  CHECK(fixture.get(oly::assets::typed<Text>(*handle))->value == "alpha");
 }
 
 TEST_CASE("restoreAsset names why it gives no handle: an unknown asset type, no loader for the extension, another type") {
   ServerFixture fixture;
-  std::string unknownType;
-  std::string noLoader;
 
-  const oly::assets::UntypedHandle unknown = fixture.server.restoreAsset(oly::core::stableIdOf("assets_test::Gone"), "a.txt", 1, unknownType);
-  const oly::assets::UntypedHandle wrongExtension = fixture.server.restoreAsset(oly::core::stableIdOf("assets_test::Text"), "a.png", 1, noLoader);
+  const std::expected<oly::assets::UntypedHandle, std::string> unknown = fixture.server.restoreAsset(oly::core::stableIdOf("assets_test::Gone"), "a.txt", 1);
+  const std::expected<oly::assets::UntypedHandle, std::string> wrongExtension = fixture.server.restoreAsset(oly::core::stableIdOf("assets_test::Text"), "a.png", 1);
 
-  CHECK(unknown.isNull());
-  CHECK_MESSAGE(unknownType.find("no loader for its asset type") != std::string::npos, unknownType);
-  CHECK(wrongExtension.isNull());
-  CHECK_MESSAGE(noLoader.find("\".png\"") != std::string::npos, noLoader);
+  REQUIRE_FALSE(unknown.has_value());
+  CHECK_MESSAGE(unknown.error().contains("no loader for its asset type"), unknown.error());
+  REQUIRE_FALSE(wrongExtension.has_value());
+  CHECK_MESSAGE(wrongExtension.error().contains("\".png\""), wrongExtension.error());
   CHECK(fixture.server.liveAssetCount() == 0);
 }
 
@@ -404,16 +407,14 @@ TEST_CASE("restoreAsset refuses owner leases that would pass UINT32_MAX and keep
   ServerFixture fixture;
   fixture.source.write("a.txt", bytesOf("alpha"));
   const oly::core::StableId text = oly::core::stableIdOf("assets_test::Text");
-  std::string firstError;
-  std::string overflowError;
 
-  const oly::assets::UntypedHandle handle = fixture.server.restoreAsset(text, "a.txt", UINT32_MAX - 1, firstError);
-  const oly::assets::UntypedHandle overflow = fixture.server.restoreAsset(text, "a.txt", 2, overflowError);
+  const std::expected<oly::assets::UntypedHandle, std::string> handle = fixture.server.restoreAsset(text, "a.txt", UINT32_MAX - 1);
+  const std::expected<oly::assets::UntypedHandle, std::string> overflow = fixture.server.restoreAsset(text, "a.txt", 2);
 
-  CHECK(firstError.empty());
-  CHECK(overflow.isNull());
-  CHECK_MESSAGE(overflowError.find("UINT32_MAX") != std::string::npos, overflowError);
-  CHECK(fixture.server.leaseCount(handle) == UINT32_MAX - 1);
+  REQUIRE(handle.has_value());
+  REQUIRE_FALSE(overflow.has_value());
+  CHECK_MESSAGE(overflow.error().contains("UINT32_MAX"), overflow.error());
+  CHECK(fixture.server.leaseCount(*handle) == UINT32_MAX - 1);
 }
 
 #if !OLY_ENABLE_ASSERTS

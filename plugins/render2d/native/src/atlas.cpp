@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstring>
+#include <expected>
 #include <memory>
 #include <span>
 #include <string>
@@ -43,25 +44,20 @@ namespace oly::render2d {
       return static_cast<uint16_t>(static_cast<uint32_t>(bytes[offset]) | static_cast<uint32_t>(bytes[offset + 1]) << 8);
     }
 
-    bool failWithSdlError(assets::LoadContext& context, const char* operation) {
-      context.fail(std::string(operation) + ": " + SDL_GetError());
-
-      return false;
+    std::unexpected<std::string> sdlError(const char* operation) {
+      return std::unexpected(std::string(operation) + ": " + SDL_GetError());
     }
 
-    bool readRectangles(assets::LoadContext& context, std::span<const std::byte> bytes, Atlas& atlas, size_t& bitmapOffset) {
+    // Returns the offset of the bitmap, which follows the rectangles.
+    std::expected<size_t, std::string> readRectangles(std::span<const std::byte> bytes, Atlas& atlas) {
       if (bytes.size() < HeaderBytes || readU32(bytes, 0) != AtlasMagic) {
-        context.fail("the atlas is truncated or malformed");
-
-        return false;
+        return std::unexpected("the atlas is truncated or malformed");
       }
 
       const uint32_t count = readU32(bytes, 4);
 
       if ((bytes.size() - HeaderBytes) / RectangleBytes < count) {
-        context.fail("the atlas is truncated or malformed");
-
-        return false;
+        return std::unexpected("the atlas is truncated or malformed");
       }
 
       atlas.rectangles.reserve(count);
@@ -71,22 +67,20 @@ namespace oly::render2d {
         atlas.rectangles.push_back({readU16(bytes, offset), readU16(bytes, offset + 2), readU16(bytes, offset + 4), readU16(bytes, offset + 6)});
       }
 
-      bitmapOffset = HeaderBytes + static_cast<size_t>(count) * RectangleBytes;
-
-      return true;
+      return HeaderBytes + static_cast<size_t>(count) * RectangleBytes;
     }
 
-    bool decodePixels(assets::LoadContext& context, std::span<const std::byte> bitmap, Atlas& atlas) {
+    std::expected<void, std::string> decodePixels(std::span<const std::byte> bitmap, Atlas& atlas) {
       const Surface loaded(SDL_LoadBMP_IO(SDL_IOFromConstMem(bitmap.data(), bitmap.size()), true));
 
       if (!loaded) {
-        return failWithSdlError(context, "the atlas bitmap does not load");
+        return sdlError("the atlas bitmap does not load");
       }
 
       const Surface converted(SDL_ConvertSurface(loaded.get(), SDL_PIXELFORMAT_RGBA32));
 
       if (!converted) {
-        return failWithSdlError(context, "the atlas bitmap does not convert to RGBA8");
+        return sdlError("the atlas bitmap does not convert to RGBA8");
       }
 
       const size_t rowBytes = static_cast<size_t>(converted->w) * 4;
@@ -98,31 +92,33 @@ namespace oly::render2d {
         std::memcpy(atlas.pixels.data() + row * rowBytes, static_cast<const uint8_t*>(converted->pixels) + static_cast<size_t>(row) * converted->pitch, rowBytes);
       }
 
-      return true;
+      return {};
     }
 
-    bool loadAtlas(assets::LoadContext& context, Atlas& atlas) {
+    std::expected<void, std::string> loadAtlas(assets::LoadContext& context, Atlas& atlas) {
       static std::atomic<uint64_t> revisions{0};
 
-      std::vector<std::byte> bytes;
+      const auto bytes = context.readAll();
 
-      if (!context.readAll(bytes)) {
-        return false;
+      if (!bytes) {
+        return std::unexpected(bytes.error());
       }
 
-      size_t bitmapOffset = 0;
+      const std::expected<size_t, std::string> bitmapOffset = readRectangles(*bytes, atlas);
 
-      if (!readRectangles(context, bytes, atlas, bitmapOffset)) {
-        return false;
+      if (!bitmapOffset) {
+        return std::unexpected(bitmapOffset.error());
       }
 
-      if (!decodePixels(context, std::span<const std::byte>(bytes).subspan(bitmapOffset), atlas)) {
-        return false;
+      const std::expected<void, std::string> decoded = decodePixels(std::span<const std::byte>(*bytes).subspan(*bitmapOffset), atlas);
+
+      if (!decoded) {
+        return decoded;
       }
 
       atlas.revision = ++revisions;
 
-      return true;
+      return {};
     }
   }
 
