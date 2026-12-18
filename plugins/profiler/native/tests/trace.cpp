@@ -134,7 +134,7 @@ TEST_CASE("the events of one thread nest or lie apart, in both modes") {
     }
 
     for (auto& [thread, spans] : byThread) {
-      std::sort(spans.begin(), spans.end(), [](const auto& left, const auto& right) {
+      std::sort(spans.begin(), spans.end(), [](const auto& left, const auto& right) static {
         return left.first != right.first ? left.first < right.first : left.second > right.second;
       });
       std::vector<uint64_t> open;
@@ -313,8 +313,8 @@ TEST_CASE("a control character in a name is escaped") {
   fixture.profiler.writeTrace(out);
   const std::string text = out.str();
 
-  CHECK(text.find("tab\\u0009here") != std::string::npos);
-  CHECK(text.find('\t') == std::string::npos);
+  CHECK(text.contains("tab\\u0009here"));
+  CHECK_FALSE(text.contains('\t'));
 }
 
 TEST_CASE("times are exact microseconds, padded to three decimals") {

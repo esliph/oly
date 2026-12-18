@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <ranges>
 #include <span>
 #include <utility>
 
@@ -95,8 +96,12 @@ namespace oly::inspector {
       return WriteError::None;
     }
 
+    std::string_view componentName(ecs::ComponentId component) {
+      return ecs::typeInfo(component).name;
+    }
+
     bool sameComponents(const ecs::ArchetypeImage& archetype, const std::vector<std::string_view>& components) {
-      return std::ranges::equal(archetype.signature, components, {}, [](ecs::ComponentId component) { return ecs::typeInfo(component).name; });
+      return std::ranges::equal(archetype.signature, components, {}, componentName);
     }
 
     // The qualified name ends at the first '.' or '['.
@@ -121,13 +126,7 @@ namespace oly::inspector {
     listing.archetypes.reserve(image.archetypes.size());
 
     for (const ecs::ArchetypeImage& archetype : image.archetypes) {
-      ArchetypeSummary summary{archetype.id, {}, static_cast<uint32_t>(archetype.entities.size())};
-
-      for (const ecs::ComponentId component : archetype.signature) {
-        summary.components.push_back(ecs::typeInfo(component).name);
-      }
-
-      listing.archetypes.push_back(std::move(summary));
+      listing.archetypes.push_back({archetype.id, archetype.signature | std::views::transform(componentName) | std::ranges::to<std::vector>(), static_cast<uint32_t>(archetype.entities.size())});
     }
 
     for (const ecs::ResourceId resource : engine_->world().insertedResources()) {

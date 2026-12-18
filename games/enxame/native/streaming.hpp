@@ -16,7 +16,7 @@
 
 namespace enxame {
   struct FileCloser {
-    void operator()(std::FILE* file) const {
+    static void operator()(std::FILE* file) {
       std::fclose(file);
     }
   };

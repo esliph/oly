@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <expected>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -63,7 +64,7 @@ namespace oly::essentials3d {
     void install(app::Engine& engine) override;
 
     // For tests: whether the children index and the HasChildren markers agree with the Parent components of the world.
-    bool checkHierarchy(ecs::World& world, std::string* why = nullptr) const;
+    std::expected<void, std::string> checkHierarchy(ecs::World& world) const;
 
    private:
     static void onParentAdded(ecs::ObserverContext& context);

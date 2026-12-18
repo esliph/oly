@@ -16,7 +16,7 @@
 inline constexpr oly::physics2d::Collider AcceptAll{UINT32_MAX, UINT32_MAX};
 
 inline std::vector<oly::ecs::Entity> sortedByKey(std::vector<oly::ecs::Entity> entities) {
-  std::sort(entities.begin(), entities.end(), [](oly::ecs::Entity first, oly::ecs::Entity second) {
+  std::sort(entities.begin(), entities.end(), [](oly::ecs::Entity first, oly::ecs::Entity second) static {
     return first.index != second.index ? first.index < second.index : first.generation < second.generation;
   });
 

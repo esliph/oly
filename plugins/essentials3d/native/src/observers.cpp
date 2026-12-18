@@ -125,7 +125,7 @@ namespace oly::essentials3d {
     hierarchy.children.erase(found);
 
     // Ascending index, so a restored World, whose list is rebuilt without the order of adding, frees the same slots as one that never saved.
-    std::sort(children.begin(), children.end(), [](ecs::Entity left, ecs::Entity right) { return left.index < right.index; });
+    std::sort(children.begin(), children.end(), [](ecs::Entity left, ecs::Entity right) static { return left.index < right.index; });
 
     for (const ecs::Entity child : children) {
       context.commands().destroy(child);

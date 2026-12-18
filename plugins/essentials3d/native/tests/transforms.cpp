@@ -63,7 +63,7 @@ namespace {
   }
 
   std::vector<Entity> sorted(std::vector<Entity> entities) {
-    std::ranges::sort(entities, [](Entity left, Entity right) { return left.index < right.index; });
+    std::ranges::sort(entities, [](Entity left, Entity right) static { return left.index < right.index; });
 
     return entities;
   }
@@ -407,8 +407,8 @@ TEST_CASE("incremental propagation equals a full recompute over random changes")
     }
   }
 
-  std::string why;
-  CHECK_MESSAGE(incremental.plugin.checkHierarchy(incremental.world, &why), why);
+  const auto hierarchy = incremental.plugin.checkHierarchy(incremental.world);
+  CHECK_MESSAGE(hierarchy.has_value(), hierarchy.error_or(""));
   CHECK_INVARIANTS(incremental.world);
   CHECK_INVARIANTS(full.world);
 }

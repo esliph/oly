@@ -122,7 +122,7 @@ namespace oly::physics2d {
         }
       }
 
-      std::sort(scratch.deepestFirst.begin(), scratch.deepestFirst.end(), [](const PairDepth& pair, const PairDepth& other) {
+      std::sort(scratch.deepestFirst.begin(), scratch.deepestFirst.end(), [](const PairDepth& pair, const PairDepth& other) static {
         return pair.depth != other.depth ? pair.depth > other.depth : pair.pair < other.pair;
       });
     }
