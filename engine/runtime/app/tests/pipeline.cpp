@@ -540,6 +540,24 @@ TEST_CASE("a pipelined frame records the steps it joined") {
   }
 }
 
+TEST_CASE("steps launched with the timing off are not counted when it turns on") {
+  oly::ecs::World world;
+  EngineConfig config;
+  config.pipelined = true;
+  Engine engine(world, config);
+  engine.addSystem<&idleSystemA>(Update{}, "idle");
+  engine.frame(0.0);
+  engine.frame(3.0 / 60);
+  engine.setTimingEnabled(true);
+
+  engine.frame(3.0 / 60);
+
+  CHECK(engine.lastFrameRecord().steps().size() == 0);
+  CHECK(engine.frameTiming().steps == 0);
+  CHECK(engine.frameTiming().stepsStartNanoseconds == 0);
+  CHECK(engine.frameTiming().stepsEndNanoseconds == 0);
+}
+
 TEST_CASE("no step is recorded twice or lost") {
   for (const uint32_t threadCount : {1u, 4u}) {
     CAPTURE(threadCount);

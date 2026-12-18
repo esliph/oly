@@ -459,7 +459,11 @@ namespace oly::app {
     std::fill(requestedStates_.begin(), requestedStates_.end(), NoStateIndex);
     scheduler_.queue_.recoverFromInterruptedRun();
     launchedSteps_ = 0;
-    frameRecords_[launchedRecord_].stepCount_ = 0;
+
+    if (timingEnabled_) {
+      frameRecords_[launchedRecord_].stepCount_ = 0;
+    }
+
     inFrame_ = false;
     actions_.setDeclarationsLocked(false);
     restartClock();
@@ -621,8 +625,9 @@ namespace oly::app {
       launchedRecord_ = 3 - writingRecord_ - finishedRecord_;
     }
 
-    if (timingEnabled_ && launchedSteps_ > 0) {
-      timing.steps = launchedSteps_;
+    // Steps launched while the timing was off were not recorded: the frame reports only the steps its record holds.
+    if (timingEnabled_ && frameRecords_[writingRecord_].stepCount_ > 0) {
+      timing.steps = frameRecords_[writingRecord_].stepCount_;
       timing.stepsStartNanoseconds = stepsStartNanoseconds_;
       timing.stepsEndNanoseconds = stepsEndNanoseconds_;
     }
@@ -652,7 +657,10 @@ namespace oly::app {
     launchInterpolation_ = accumulator_ / fixedDeltaTime_;
     renderStep_.launchedSteps = launched;
     launchedSteps_ = launched;
-    frameRecords_[launchedRecord_].stepCount_ = 0;
+
+    if (timingEnabled_) {
+      frameRecords_[launchedRecord_].stepCount_ = 0;
+    }
 
     if (launched > 0) {
       stepsRunning_ = true;
