@@ -31,6 +31,14 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 - **A game first fetches the engine at a real tag after the release is published.** The release's consumer test fetches the commit being released instead.
 - **`oly` has no help text of its own.** `oly` with no command lists the commands; [The `oly` command](cli.md) describes them.
 
+## The crash log
+
+- **Desktop only.** `installCrashHandler` is in the native host; a web game has no crash log.
+- **It catches a fatal signal or exception, nothing else.** A contract violation that corrupts state without crashing (asserts are off in a distribution), a process killed from outside and a stack overflow on a thread other than the one that installed the handler (Linux) are not logged. A `std::exception` that `runGame` catches is not a crash: it gets the message box.
+- **The stack walk is the system's.** A crash inside the allocator or the loader may deadlock or lose the log.
+- **Frames in a library loaded after the install have no module.** They print as `unknown+<address>`.
+- **A stack overflow under Wine leaves no log.** Wine does not run the handler; the Windows case is checked by hand only.
+
 ## The web
 
 - **One thread.** A web build runs the systems of a phase on one thread: `threadCount` above 1 stops on `OLY_ASSERT`, and `0` means 1.

@@ -91,6 +91,46 @@ A build configured with `OLY_DISTRIBUTION` ([CMake](cmake.md#oly_distribution)) 
 
 `assetRoot` is UTF-8 on every platform, so a game in `C:\Usuários\João\Meu jogo` loads its assets. In a build that is not a distribution nothing changes. On Windows a distribution has no console: its target is a `WIN32_EXECUTABLE`.
 
+### The crash log
+
+```cpp
+#include "oly/native_host/crash_handler.hpp"
+
+void installCrashHandler();
+```
+
+Installs the handler that writes a log when the process dies of a fatal signal on Linux (`SIGSEGV`, `SIGBUS`, `SIGFPE`, `SIGILL`, `SIGABRT`), or of an unhandled exception or `abort` on Windows. `std::terminate` arrives through `abort`. It catches the crash of any thread. Afterwards the process ends as it would have without the handler, so the system's own report still happens. A second call does nothing. `runGame` calls it first thing in a [distribution](#a-distribution); a game that drives the loop itself calls it by hand, in any build.
+
+The log is `crash-<date and time>.log` (UTC, `crash-20261217-140534.log`) beside the executable, or in the user's data folder (`SDL_GetPrefPath("oly", <game>)`) when a file cannot be created in the executable's folder. The call chooses the folder, since a crashed process cannot safely ask for one. A log with that name already there, from a crash in the same second, is never overwritten: the new one ends in `-2.log`, `-3.log`. Two threads that crash at once write one log.
+
+```
+oly crash log 1
+game: meu_jogo
+version: 1.0.0
+engine: 0.2.0 829e67d...
+platform: windows-x64
+module: meu_jogo.exe
+build id: 274625d2b8df7d24cea2221b0290de34
+date: 2026-12-17T14:05:34Z
+error: exception 0xc0000005 at 0x0
+thread: 1234
+frame 0: meu_jogo.exe+0x1690
+frame 1: KERNEL32.dll+0x14819
+```
+
+| Line | Holds |
+|---|---|
+| `game`, `version` | the CMake target and `OLY_GAME_VERSION` ([`BuildInfo`](cpp/engine-and-systems.md#buildinfo)) |
+| `engine` | the engine's version and commit |
+| `platform` | `linux-x64` or `windows-x64` |
+| `module` | the executable's file name |
+| `build id` | what the symbols of this build are named after: the GNU build id on Linux, the GUID of the `RSDS` debug entry on Windows, printed as `objdump -p` prints it. `none` when the executable has none |
+| `error` | `signal <number> at <address>` on Linux; `exception <code> at <address>` or `abort` on Windows |
+| `thread` | the thread id of the thread that crashed |
+| `frame <n>` | `<module>+<offset>`, from the crash site (`frame 0`) outwards, at most 64. The offset is from the module's load base, which is what `addr2line` takes on Linux; `unknown+<address>` for code in no module the handler knew at install. Frames above 0 hold return addresses |
+
+The log holds no user name, environment variable, command line or full path. The handler allocates nothing and takes no lock itself; the stack walk is the system's. A crash inside the handler ends the process.
+
 ## The window
 
 ### `WindowConfig`

@@ -14,6 +14,7 @@
 #include "oly/app/build_info.hpp"
 #include "oly/app/game.hpp"
 #include "oly/ecs/world.hpp"
+#include "oly/native_host/crash_handler.hpp"
 #include "oly/native_host/detail/distribution.hpp"
 #include "oly/native_host/window.hpp"
 
@@ -73,6 +74,7 @@ namespace oly::native_host {
     oly::app::EngineConfig config = game.engineConfig();
 
     if (oly::app::buildInfo().distribution) {
+      installCrashHandler();
       config = detail::distributionConfig(std::move(config), detail::executableFolder());
     }
 
@@ -95,6 +97,10 @@ namespace oly::native_host {
       if (!frames) {
         std::fprintf(stderr, "usage: %s [--frames <n>]\n", name.c_str());
         return UsageExitCode;
+      }
+
+      if (oly::app::buildInfo().distribution) {
+        installCrashHandler();
       }
 
       // Outside the try, so it outlives the Game, which may hold SDL objects.

@@ -35,7 +35,8 @@ namespace oly::native_host {
     virtual void onStart(oly::app::Engine& engine, Window& window) = 0;
   };
 
-  // In a distribution (oly::app::buildInfo().distribution) the Engine gets the configuration of detail::distributionConfig. Builds the World and the Engine, opens the window, calls configurePlugins, sets up the game, calls onStart and runs the loop. Does not
+  // In a distribution (oly::app::buildInfo().distribution) the crash handler is installed and the Engine gets the configuration of
+  // detail::distributionConfig. Builds the World and the Engine, opens the window, calls configurePlugins, sets up the game, calls onStart and runs the loop. Does not
   // catch: whatever the game throws reaches the caller. Does not call SDL_Quit: the caller does, before the process ends.
   int runGame(Game& game, RunOptions options = {});
 
