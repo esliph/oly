@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <optional>
+#include <string>
 
 #include "oly/app/task_context.hpp"
 #include "oly/assets/source.hpp"
@@ -65,7 +67,7 @@ namespace oly::app {
     const assets::AssetServerConfig assetConfig{config.assetLoaderThreads, config.deterministicAssets, config.assetPollMilliseconds};
     assets_ = std::make_unique<assets::AssetServer>(world_, assetConfig, [this] { return service<assets::AssetSource>(); });
 #if OLY_ASSETS_FILE_SOURCE
-    provideService<assets::AssetSource>("file", std::make_unique<assets::FileSource>(config.assetRoot));
+    provideService<assets::AssetSource>("file", std::make_unique<assets::FileSource>(std::filesystem::path(std::u8string(config.assetRoot.begin(), config.assetRoot.end()))));
 #endif
 
     display_ = &insertFrameResource(config.display);

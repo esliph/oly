@@ -182,6 +182,10 @@ namespace oly::app {
 
   if(OLY_DISTRIBUTION)
     target_compile_definitions(${target} PRIVATE OLY_DEV_PLUGINS=0)
+
+    if(GAME_ENVIRONMENT STREQUAL "native")
+      set_target_properties(${target} PROPERTIES WIN32_EXECUTABLE TRUE)
+    endif()
   else()
     target_compile_definitions(${target} PRIVATE OLY_DEV_PLUGINS=1)
   endif()

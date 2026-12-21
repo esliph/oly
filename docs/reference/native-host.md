@@ -76,9 +76,20 @@ int runGame(Game& game, RunOptions options = {});
 | `64` | an unknown argument, a `--frames` with no value, or a value that is not a whole number above 0; `G` is not constructed | `usage: <program> [--frames <n>]` |
 | `1` | a `std::exception` escaped, from the constructor of `G` or later | `<title>: <message>`, where `<title>` is the window title, or the program name when the constructor threw |
 
+In a distribution (`oly::app::buildInfo().distribution`), a `std::exception` that escapes also opens an SDL message box, with the window title (or the program name) as its title and the message as its text, since a game without a console has nowhere else to show it. A run with `--frames` opens none: it is for automated runs that nobody can click.
+
 A thrown value that is not a `std::exception` ends the process.
 
 `runGame(Game&, RunOptions)` catches nothing. In order, it creates the `World`, creates the `Engine` with `game.engineConfig()`, opens a `Window` with `game.windowConfig()` and installs it with [`installWindow`](#installwindow), calls `game.configurePlugins(configs)` on an empty `PluginConfigs`, calls `oly::app::setUpGame(engine, configs)`, calls `game.onStart(engine, window)`, and returns `run(engine, window, options)`. When it returns or throws, the `Engine` is destroyed first, with the `Window` it owns, then the `World`. `runGame<G>` destroys the `Game` after them. This overload does not call `SDL_Quit`: a program that uses it calls `SDL_Quit` itself before it ends.
+
+### A distribution
+
+A build configured with `OLY_DISTRIBUTION` ([CMake](cmake.md#oly_distribution)) tells the host so through `oly::app::buildInfo()`, and both `runGame` overloads then change the `EngineConfig` they build the `Engine` with, a copy of `game.engineConfig()`:
+
+- A relative `assetRoot` is under the folder of the executable (`SDL_GetBasePath`), not under the working folder, so the game finds its assets when started from any folder. An absolute `assetRoot` is kept, and so is a relative one when SDL cannot tell the folder.
+- `assetPollMilliseconds` is 0: the files of a player do not change while the game runs.
+
+`assetRoot` is UTF-8 on every platform, so a game in `C:\Usuários\João\Meu jogo` loads its assets. In a build that is not a distribution nothing changes. On Windows a distribution has no console: its target is a `WIN32_EXECUTABLE`.
 
 ## The window
 

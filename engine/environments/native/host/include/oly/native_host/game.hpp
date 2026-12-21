@@ -5,6 +5,7 @@
 
 #include "oly/app/engine.hpp"
 #include "oly/app/plugin_configs.hpp"
+#include "oly/native_host/detail/distribution.hpp"
 #include "oly/native_host/run.hpp"
 #include "oly/native_host/window.hpp"
 
@@ -34,13 +35,9 @@ namespace oly::native_host {
     virtual void onStart(oly::app::Engine& engine, Window& window) = 0;
   };
 
-  // Builds the World and the Engine, opens the window, calls configurePlugins, sets up the game, calls onStart and runs the loop. Does not
+  // In a distribution (oly::app::buildInfo().distribution) the Engine gets the configuration of detail::distributionConfig. Builds the World and the Engine, opens the window, calls configurePlugins, sets up the game, calls onStart and runs the loop. Does not
   // catch: whatever the game throws reaches the caller. Does not call SDL_Quit: the caller does, before the process ends.
   int runGame(Game& game, RunOptions options = {});
-
-  namespace detail {
-    int runGameFromCommandLine(int argumentCount, char** arguments, std::unique_ptr<Game> (*construct)());
-  }
 
   // Parses --frames, then constructs G and runs it. Returns 64 on a wrong command line and 1 when a std::exception escapes,
   // the constructor's included; otherwise what run returns. Any other thrown value ends the process. Calls SDL_Quit after the game

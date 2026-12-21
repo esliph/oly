@@ -62,7 +62,7 @@ Many assets can share one file: a path `file#label` reads `file`, and the loader
 
 ## 3. Register the loaders and point the source at the files
 
-Register each loader by extension, before the first frame. A native Engine reads files under `EngineConfig::assetRoot` (`assets` by default, from the working folder). To read from another folder, provide a `FileSource` there and choose it:
+Register each loader by extension, before the first frame. A native Engine reads files under `EngineConfig::assetRoot` (`assets` by default, from the working folder; in a [distribution](../reference/native-host.md#a-distribution), from the folder of the executable). `assetRoot` is UTF-8. To read from another folder, provide a `FileSource` there and choose it:
 
 ```cpp
 void readAssetsFrom(oly::app::Engine& engine, const std::string& directory) {

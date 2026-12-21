@@ -14,6 +14,7 @@
 #include "oly/app/host_devices.hpp"
 #include "oly/app/plugin.hpp"
 #include "oly/app/system_parameters.hpp"
+#include "oly/native_host/detail/distribution.hpp"
 #include "oly/native_host/window.hpp"
 
 using oly::app::Engine;
@@ -202,6 +203,36 @@ namespace {
 
     return runGame<G>(static_cast<int>(pointers.size()), pointers.data());
   }
+
+  struct Shown {
+    static inline int calls = 0;
+    static inline std::string title;
+    static inline std::string message;
+  };
+
+  void recordShown(const char* title, const char* message) {
+    ++Shown::calls;
+    Shown::title = title;
+    Shown::message = message;
+  }
+
+  template <class G>
+  int runShowing(std::vector<std::string> arguments, bool distribution) {
+    Shown::calls = 0;
+    currentBuildInfo.distribution = distribution;
+    std::vector<char*> pointers;
+
+    for (std::string& argument : arguments) {
+      pointers.push_back(argument.data());
+    }
+
+    const int code = oly::native_host::detail::runGameFromCommandLine(
+      static_cast<int>(pointers.size()), pointers.data(), []() -> std::unique_ptr<Game> { return std::make_unique<G>(); }, &recordShown);
+
+    currentBuildInfo.distribution = false;
+
+    return code;
+  }
 }
 
 namespace oly::app {
@@ -349,4 +380,30 @@ TEST_CASE("buildInfo returns the value the game's target defines") {
   CHECK(info.distribution);
 
   currentBuildInfo = {"native_host_test", "", "0.0.0", "unknown", false};
+}
+
+TEST_CASE("an exception in a distribution shows a message with the window's title and what() once") {
+  Probe::reset();
+
+  CHECK(runShowing<ThrowingStartGame>({"probe"}, true) == 1);
+
+  CHECK(Shown::calls == 1);
+  CHECK(Shown::title == "throwing");
+  CHECK(Shown::message == "start failed");
+}
+
+TEST_CASE("an exception in a distribution run with --frames shows no message") {
+  Probe::reset();
+
+  CHECK(runShowing<ThrowingStartGame>({"probe", "--frames", "1"}, true) == 1);
+
+  CHECK(Shown::calls == 0);
+}
+
+TEST_CASE("an exception outside a distribution shows no message") {
+  Probe::reset();
+
+  CHECK(runShowing<ThrowingStartGame>({"probe"}, false) == 1);
+
+  CHECK(Shown::calls == 0);
 }

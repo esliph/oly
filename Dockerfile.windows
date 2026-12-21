@@ -14,7 +14,7 @@ RUN found=$(x86_64-w64-mingw32-g++-posix -dumpfullversion) \
     echo "MinGW GCC $found is older than MINGW_GCC_MINIMUM $MINGW_GCC_MINIMUM (toolchain.env)" >&2; exit 1; \
   fi
 
-ENV WINEPREFIX=/opt/wine WINEDEBUG=-all
+ENV WINEPREFIX=/opt/wine WINEDEBUG=-all LANG=C.UTF-8
 
 # Created once at image build: the first Wine start takes many seconds and would otherwise land inside a ctest timeout.
 RUN wineboot --init

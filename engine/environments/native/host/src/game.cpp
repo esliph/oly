@@ -11,8 +11,10 @@
 #include <string_view>
 #include <utility>
 
+#include "oly/app/build_info.hpp"
 #include "oly/app/game.hpp"
 #include "oly/ecs/world.hpp"
+#include "oly/native_host/detail/distribution.hpp"
 #include "oly/native_host/window.hpp"
 
 namespace oly::native_host {
@@ -68,7 +70,13 @@ namespace oly::native_host {
 
   int runGame(Game& game, RunOptions options) {
     oly::ecs::World world;
-    oly::app::Engine engine(world, game.engineConfig());
+    oly::app::EngineConfig config = game.engineConfig();
+
+    if (oly::app::buildInfo().distribution) {
+      config = detail::distributionConfig(std::move(config), detail::executableFolder());
+    }
+
+    oly::app::Engine engine(world, config);
     Window& window = installWindow(engine, Window(game.windowConfig()));
     oly::app::PluginConfigs configs;
     game.configurePlugins(configs);
@@ -79,7 +87,7 @@ namespace oly::native_host {
   }
 
   namespace detail {
-    int runGameFromCommandLine(int argumentCount, char** arguments, std::unique_ptr<Game> (*construct)()) {
+    int runGameFromCommandLine(int argumentCount, char** arguments, std::unique_ptr<Game> (*construct)(), ShowMessage show) {
       std::string name = argumentCount > 0 && arguments[0] != nullptr ? arguments[0] : FallbackProgramName;
 
       std::optional<uint64_t> frames = parseFrames(argumentCount, arguments);
@@ -106,6 +114,11 @@ namespace oly::native_host {
         return runGame(*game, options);
       } catch (const std::exception& error) {
         std::fprintf(stderr, "%s: %s\n", name.c_str(), error.what());
+
+        if (oly::app::buildInfo().distribution && *frames == 0) {
+          show(name.c_str(), error.what());
+        }
+
         return ExceptionExitCode;
       }
     }
