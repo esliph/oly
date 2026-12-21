@@ -44,6 +44,7 @@ Inside a game, the launcher finds the game by walking up from the current folder
 | `oly test [options]` | builds the game, then runs `ctest --output-on-failure --no-tests=error` in its build folder |
 | `oly run [options] [arguments]` | builds the game and runs it |
 | `oly package [options]` | desktop game only: writes the folder, the `.zip` and the symbols of a distribution to `dist/` ([`oly package`](#oly-package)) |
+| `oly symbolize <crash.log> [--symbols <folder>] [--docker\|--host]` | prints a crash log with the function, file and line of each frame of the game ([`oly symbolize`](#oly-symbolize)) |
 | `oly clean` | removes `build/` |
 | `oly sync` | installs the npm packages of a web game, as `package.json` and the mode ask ([Local mode](#local-mode)); `oly build` runs it |
 | `oly platform` | prints the host platform: `linux-x64` or `windows-x64` |
@@ -127,6 +128,18 @@ It configures `build/cmake-distribution` (`-windows` and `-docker` as in [`oly b
 | `dist/<name>-symbols/<build id>/` | the debug information of this build. Keep it: `oly symbolize` reads the crash log of a player with it |
 
 The three paths are printed. The run builds in `dist/.staging-<pid>/` and moves the result in at the end, so a failure leaves the previous package as it was. A new build of the same version replaces the folder and the zip and adds its own folder to the symbols; the symbols of the earlier builds stay. `oly clean` removes `build/` and keeps `dist/`.
+
+### `oly symbolize`
+
+`oly symbolize <crash.log>` prints the log ([the crash log](native-host.md#the-crash-log)) with each frame of the game's module followed by ` <function> <file>:<line>`. A frame that `addr2line` reports as inlined adds one indented line for each caller. Frames of other modules, and every other line, stay as they are. The options may come before or after the log.
+
+The symbols are in `dist/<game>-<version>-<platform>-symbols/<build id>/`, named after the `game`, `version`, `platform` and `build id` lines of the log. `--symbols <folder>` looks in `<folder>` instead of `dist/`; `<folder>` may also be a `...-symbols` folder, with `<build id>/` right under it. The command exits with 1, naming the build id, when there are no symbols of that build: a wrong line is worse than none.
+
+A frame above 0 holds a return address, so its offset is looked up minus 1. A Windows log adds the `ImageBase` of the symbols file. That needs `x86_64-w64-mingw32-addr2line`, or an `addr2line` that lists `pei-x86-64` in `--help`; without one the command exits with 1 and suggests `--docker`.
+
+`--docker` copies the log, and the symbols when `--symbols` is given, to `build/symbolize/` and runs the command in the `dev` image, which reads both formats. The container sees only the game folder.
+
+The command checks every field of the log before it names a file or runs a tool. A field that does not fit stops it with 64, and no tool runs.
 
 ### `oly upgrade`
 

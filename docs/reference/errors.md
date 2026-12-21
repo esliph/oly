@@ -357,6 +357,11 @@ The launcher's messages start with `oly: `; a command's start with `oly <command
 | `oly.env has no OLY_GAME_VERSION`, `OLY_GAME_VERSION must match [0-9A-Za-z][0-9A-Za-z.+-]*: <version>` | `oly package` | the key is missing, or the version has a character the file name must not carry | set it in `oly.env`, as `1.0.0` |
 | `building the package failed (see above)`, `the install wrote no symbols: <folder> is empty`, `creating <name>.zip failed` | `oly package` | a step of the build or of the install failed; the lines above say which | fix that step and run it again. The previous package is intact |
 | `could not remove dist/<name>: close the game if it runs. The old zip is kept` | `oly package` | on Windows, a running game holds the old folder | close the game |
+| `usage: oly symbolize <crash.log> [--symbols <folder>] [--docker\|--host]`, `--symbols needs a folder`, `--symbols is not a folder: <path>` | `oly symbolize` | no log, two logs, or `--symbols` without a folder | pass one log and a folder |
+| `cannot read the crash log: <path>`, `not an Oly crash log: the first line of <path> is not 'oly crash log 1'`, `the crash log has an invalid <field>: <value>`, `the crash log has an invalid frame line` | `oly symbolize` | the file is missing, is not a log of this format, or a field has a character that no log of the engine writes | pass the log the game wrote, unchanged |
+| `the crash log has no build id: the executable had none, so no symbols can match it` | `oly symbolize` | the crashed executable had no build id | package the game with `oly package`, which links one |
+| `no symbols of build id <id>: looked for <path>. The folder is made by oly package` | `oly symbolize` | `dist/` has no symbols of that build: a clean checkout, another machine, or another version | pass the folder with `--symbols`, or find the `...-symbols` folder of that package |
+| `no addr2line reads Windows files: install mingw-w64, or use --docker`, `no objdump reads Windows files: ...`, `could not read the ImageBase of <file>` | `oly symbolize` | a Windows log on a host with no MinGW binutils | install `mingw-w64`, or run with `--docker` |
 | `a desktop window cannot open in the container: run <path> on the host` | `oly run` | `oly run --docker` on a native game | run it on the host: `oly run --host` |
 
 ## See also

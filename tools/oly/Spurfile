@@ -221,6 +221,109 @@ _package() {
   printf 'symbols: dist/%s-symbols/%s/\n' "$_name" "$_buildId"
 }
 
+# _symbolize_field <field> <log>: the value of a "<field>: <value>" line of a crash log, without CR.
+_symbolize_field() {
+  tr -d '\r' < "$2" | sed -n "s/^$1: //p" | head -n 1
+}
+
+# _symbolize_check <field> <value> <pattern>: every field is checked before it names a file or reaches a tool.
+_symbolize_check() {
+  printf '%s' "$2" | LC_ALL=C grep -Eq "$3" || _fail 64 "the crash log has an invalid $1: $2"
+}
+
+# Reads the fields of the crash log <log> into _log_*, and stops with 64 when one does not fit its pattern.
+_symbolize_read() {
+  [ -f "$1" ] || _fail 64 "cannot read the crash log: $1"
+  [ "$(tr -d '\r' < "$1" | head -n 1)" = "oly crash log 1" ] || _fail 64 "not an Oly crash log: the first line of $1 is not 'oly crash log 1'"
+
+  _log_game=$(_symbolize_field game "$1")
+  _log_version=$(_symbolize_field version "$1")
+  _log_platform=$(_symbolize_field platform "$1")
+  _log_module=$(_symbolize_field module "$1")
+  _log_buildId=$(_symbolize_field "build id" "$1")
+
+  _symbolize_check game "$_log_game" '^[A-Za-z_][A-Za-z0-9_]*$'
+  _symbolize_check version "$_log_version" '^[0-9A-Za-z][0-9A-Za-z.+-]*$'
+  _symbolize_check platform "$_log_platform" '^(linux|windows)-x64$'
+  _symbolize_check module "$_log_module" '^[A-Za-z0-9_][A-Za-z0-9_.+-]*$'
+  _symbolize_check "build id" "$_log_buildId" '^([0-9a-f]+|none)$'
+
+  if tr -d '\r' < "$1" | grep '^frame ' | LC_ALL=C grep -Evq '^frame [0-9]+: .+\+0x[0-9a-f]+$'; then
+    _fail 64 "the crash log has an invalid frame line"
+  fi
+}
+
+# _symbolize_find_tool <tool>: the tool for the log's platform, in _tool. A Windows log needs one that reads PE files.
+_symbolize_find_tool() {
+  _tool=
+
+  if [ "$_log_platform" = linux-x64 ]; then
+    _tool=$1
+    return 0
+  fi
+
+  if command -v "x86_64-w64-mingw32-$1" > /dev/null 2>&1; then
+    _tool=x86_64-w64-mingw32-$1
+  elif command -v "$1" > /dev/null 2>&1 && "$1" --help 2> /dev/null | grep -q pei-x86-64; then
+    _tool=$1
+  else
+    _fail 1 "no $1 reads Windows files: install mingw-w64, or use --docker"
+  fi
+}
+
+# Runs the tools on the crash log <log>, with the symbols in <symbols folder, may be empty>, and prints the log with the
+# function, file and line of each frame of the game's module.
+_symbolize() {
+  _folder=${2:-dist}
+  _id=$_log_buildId
+  _name=$_log_game-$_log_version-$_log_platform
+
+  [ "$_id" != none ] || _fail 1 "the crash log has no build id: the executable had none, so no symbols can match it"
+
+  _symbols=$_folder/$_id/$_log_module.debug
+
+  if [ ! -f "$_symbols" ]; then
+    _symbols=$_folder/$_name-symbols/$_id/$_log_module.debug
+  fi
+
+  [ -f "$_symbols" ] || _fail 1 "no symbols of build id $_id: looked for $_folder/$_name-symbols/$_id/$_log_module.debug. The folder is made by oly package"
+
+  _symbolize_find_tool addr2line
+  _addr2line=$_tool
+  _imageBase=0
+
+  if [ "$_log_platform" = windows-x64 ]; then
+    _objdump=objdump
+
+    case $_addr2line in
+      x86_64-w64-mingw32-*) _objdump=x86_64-w64-mingw32-objdump ;;
+    esac
+
+    _imageBase=0x$("$_objdump" -p "$_symbols" | sed -n 's/^ImageBase[[:space:]]*//p' | head -n 1 | tr -d '\r')
+    [ "$_imageBase" != 0x ] || _fail 1 "could not read the ImageBase of $_symbols"
+  fi
+
+  tr -d '\r' < "$1" | while IFS= read -r _line; do
+    case $_line in
+      "frame "*": $_log_module+0x"*)
+        _number=${_line#frame }
+        _number=${_number%%:*}
+        _offset=$((${_line##*+} + _imageBase))
+
+        if [ "$_number" -gt 0 ]; then
+          _offset=$((_offset - 1))
+        fi
+
+        _address=$(printf '0x%x' "$_offset")
+        _answer=$("$_addr2line" -f -C -i -e "$_symbols" "$_address") || exit 1
+        printf '%s' "$_line"
+        printf '%s\n' "$_answer" | sed 'N;s/\n/ /' | sed -e '1s/^/ /' -e '2,$s/^/    /'
+        ;;
+      *) printf '%s\n' "$_line" ;;
+    esac
+  done
+}
+
 # local when OLY_ENGINE_DIR names a checkout, else pinned.
 _mode() {
   if [ -n "${OLY_ENGINE_DIR:-}" ]; then
@@ -741,6 +844,57 @@ package: ## package a desktop game: a folder, a .zip and the symbols, in dist/
   _start "$@"
   shift "$_consumed"
   _package
+
+## Print a crash log with the function, file and line of each frame of the game. The symbols come from dist/ by the
+## name, version, platform and build id of the log, or from --symbols. With --docker the log and the symbols are copied to
+## build/symbolize/ for the container.
+##
+##   oly symbolize crash-20261217-140534.log
+symbolize: ## print a crash log with functions and lines: symbolize <crash.log> [--symbols <folder>] [--docker|--host]
+  _log=
+  _symbols_folder=
+  _runner=
+
+  while [ "$#" -gt 0 ]; do
+    case $1 in
+      --symbols)
+        [ "$#" -ge 2 ] || _fail 64 "--symbols needs a folder"
+        _symbols_folder=$2
+        shift 2
+        ;;
+      --docker | --host)
+        _runner=${1#--}
+        shift
+        ;;
+      -*) _fail 64 "unknown option: $1" ;;
+      *)
+        [ -z "$_log" ] || _fail 64 "usage: oly symbolize <crash.log> [--symbols <folder>] [--docker|--host]"
+        _log=$1
+        shift
+        ;;
+    esac
+  done
+
+  [ -n "$_log" ] || _fail 64 "usage: oly symbolize <crash.log> [--symbols <folder>] [--docker|--host]"
+  _symbolize_read "$_log"
+  _runner=${_runner:-$(_runner_of_game)}
+
+  if [ "$_runner" = docker ]; then
+    rm -rf build/symbolize
+    mkdir -p build/symbolize
+    cp "$_log" build/symbolize/crash.log || _fail 1 "could not copy the crash log to build/symbolize/"
+    set -- build/symbolize/crash.log
+
+    if [ -n "$_symbols_folder" ]; then
+      [ -d "$_symbols_folder" ] || _fail 64 "--symbols is not a folder: $_symbols_folder"
+      cp -R "$_symbols_folder" build/symbolize/symbols || _fail 1 "could not copy the symbols to build/symbolize/"
+      set -- "$@" --symbols build/symbolize/symbols
+    fi
+
+    _dispatch_docker dev "$@"
+  fi
+
+  _symbolize "$_log" "$_symbols_folder"
 
 ## Build the game and run it; the arguments go to the game.
 ##
