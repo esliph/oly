@@ -40,14 +40,14 @@ The `./spur` tasks of the engine repository, run from Git Bash at the repository
 | `subproject-package` | `dev` | builds, installs and checks the package of `cmake/tests/package` as a distribution: its three entries, the symbols under the build id, no `libstdc++` or `libgcc_s` at run time, and the failure of an asset folder that does not exist |
 | `subproject-test` | `dev`, `wasm` | builds `cmake/tests/consumer`, a project outside the engine tree that fetches the engine with `FetchContent` |
 | `oly-tools-test` | `wasm` | the shell tests of `tools/oly/` |
-| `consumer-test` | `dev`, `wasm`, host | creates a game from the template in local mode, then builds and tests it |
+| `consumer-test` | `dev`, `wasm`, `windows`, host | creates a game from the template in local mode, then builds and tests it; `package` packages it and runs the package as a player would |
 | `release-test` | `dev` | the shell tests of `tools/release/` |
 | `release` | host | writes a version into the tree and commits it |
 | `stage-npm` | `wasm` | packs `@oly/core` and `@oly/web-host` into a folder |
 | `stage` | host | builds the release assets of a version into `build/release/<version>/` |
 | `staged-test` | `dev`, `wasm`, host | creates, builds and tests a game from the staged release |
 
-`subproject-test`, `consumer-test` and `staged-test` run one task per half: `subproject-native` and `subproject-web`; `consumer-native`, `consumer-web` and `consumer-docker`; `staged-native`, `staged-web` and `staged-docker`. The half is the argument of the parent task (`./spur consumer-test web`).
+`subproject-test`, `consumer-test` and `staged-test` run one task per half: `subproject-native` and `subproject-web`; `consumer-native`, `consumer-package`, `consumer-package-windows`, `consumer-web` and `consumer-docker`; `staged-native`, `staged-web` and `staged-docker`. The half is the argument of the parent task (`./spur consumer-test web`).
 
 `format` and `format-check` with no argument list the files with git, which fails in a git worktree (the container mounts only the checkout); there, pass the files.
 
@@ -164,15 +164,17 @@ A `wasm-games*` configure runs `build/schema-tool/bin/oly-schema`, which `./spur
 
 ```sh
 ./spur oly-tools-test             # the shell tests of tools/oly/, in the wasm container
-./spur consumer-test              # native, web, then docker
+./spur consumer-test              # native, package, web, then docker
 ./spur consumer-test native       # in the dev container
 ./spur consumer-test web          # in the wasm container
 ./spur consumer-test docker       # on the host
+./spur consumer-test package      # Linux in the dev container, then Windows under Wine in the windows container
 ```
 
 `consumer-test` creates `consumer-game` with the checkout's launcher in `build/consumer/<environment>/`, with `OLY_ENGINE_DIR` set to the checkout ([local mode](../cli.md#local-mode)), then runs its `./oly test`.
 
 - `web` packs `@oly/core` and `@oly/web-host` into `build/consumer/release/download/v<version>/` and serves them on `127.0.0.1:8765` through `OLY_RELEASE_URL`. It then checks that a pinned `oly sync` replaces the checkout's packages with the tarballs, and that a changed `package.json` rewrites the lock.
+- `package` creates `packaged-game` in `build/consumer/package-<platform>/` and copies `tools/oly/tests/fixture/package_game/` over it: a game that loads `greeting.txt` through the default `assetRoot`, sets a development plugin's `Config` inside `#if OLY_DEV_PLUGINS`, and crashes as `OLY_TEST_CRASH=main|pool|abort` says, in `crashOnPurpose`. `tools/oly/tests/package_run.sh` runs `oly test` and `oly package` on it, extracts the zip into `/tmp/João jogo/` and runs it from `/`. It checks that the asset loads, that each crash mode leaves a log that `oly symbolize` turns into `crashOnPurpose` and `main.cpp:`, that a log of the first build stays readable after a second package and is refused once its symbols are deleted, and that a plugin in both lists, and a `PLUGINS` entry that needs a development plugin, stop the configure. On Linux it also runs the package as user 65534 beside a folder it cannot write, and the log must be in the data folder; on Windows it checks that no MinGW DLL is imported. Both run in `release.yml` as `engine` tasks.
 - `docker` needs the games of `native` and `web`. It tags the local `oly-engine-*` images as `oly-local/oly-*:<version>`, runs `test --docker` in both games and `test --docker --platform windows` in the native one, then `test --host` of the native game, and checks that the host and Docker build folders are separate.
 
 ## The release tasks

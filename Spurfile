@@ -496,12 +496,18 @@ consumer-test: ## create, build and test a game from the template, in local mode
     native) spur consumer-native ;;
     web) spur consumer-web ;;
     docker) spur consumer-docker ;;
+    package)
+      spur consumer-package
+      spur consumer-package-windows
+      ;;
     "")
       spur consumer-native
+      spur consumer-package
+      spur consumer-package-windows
       spur consumer-web
       spur consumer-docker
       ;;
-    *) _fail 64 "usage: ./spur consumer-test [native|web|docker]" ;;
+    *) _fail 64 "usage: ./spur consumer-test [native|web|docker|package]" ;;
   esac
 
 consumer-native: ## the native half of consumer-test
@@ -517,6 +523,18 @@ consumer-native: ## the native half of consumer-test
   (cd "$directory" && sh "$launcher" new consumer-game --environment native --version "$version")
   cmp -s "$directory/consumer-game/oly" "$launcher" || _fail 1 "$directory/consumer-game/oly is not the checkout's launcher"
   (cd "$directory/consumer-game" && sh ./oly test)
+
+## A game made by oly new, packaged and run as a player would: from a folder with a space and an accent, from another working
+## folder, crashing on purpose and read with oly symbolize.
+consumer-package: ## the Linux package half of consumer-test
+  _in dev -- "$@"
+
+  sh tools/oly/tests/package_run.sh linux
+
+consumer-package-windows: ## the Windows package half of consumer-test, under Wine
+  _in windows -- "$@"
+
+  sh tools/oly/tests/package_run.sh windows
 
 consumer-web: ## the web half of consumer-test
   _in wasm -- "$@"

@@ -138,6 +138,10 @@ jobs:
             images: windows
           - task: subproject-test
             images: dev wasm
+          - task: consumer-package
+            images: dev
+          - task: consumer-package-windows
+            images: windows
     name: engine (${{ matrix.task }})
     env:
       GH_TOKEN: ${{ github.token }}
