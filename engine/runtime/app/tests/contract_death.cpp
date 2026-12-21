@@ -14,6 +14,7 @@
 #include "oly/app/handler.hpp"
 #include "oly/app/host_devices.hpp"
 #include "oly/app/plugin.hpp"
+#include "oly/app/plugin_configs.hpp"
 #include "oly/app/service.hpp"
 #include "oly/app/state_context.hpp"
 #include "oly/app/system_descriptor.hpp"
@@ -849,6 +850,25 @@ namespace {
     engine.installPlugin<ProbePlugin>();
   }
 
+  struct ConfiguredPluginConfig {
+    uint32_t slots = 4;
+  };
+
+  struct ConfiguredPlugin : oly::app::Plugin {
+    using Config = ConfiguredPluginConfig;
+
+    explicit ConfiguredPlugin(Config = {}) {}
+
+    void install(Engine&) override {}
+  };
+
+  void configLeftOver() {
+    oly::app::PluginConfigs configs;
+    configs.set<ConfiguredPlugin>({});
+
+    configs.checkAllTaken();
+  }
+
   void pluginNotInstalled() {
     oly::ecs::World world;
     Engine engine(world);
@@ -1212,6 +1232,7 @@ int main(int argumentCount, char** arguments) {
     {"install_plugin_after_first_frame", installPluginAfterFirstFrame, {"installPlugin", "ProbePlugin", "frame"}},
     {"declare_reflection_twice", declareReflectionTwice, {"declareReflection", "already declared"}},
     {"declare_reflection_after_first_frame", declareReflectionAfterFirstFrame, {"declareReflection", "after the first frame call"}},
+    {"config_left_over", configLeftOver, {"setUpGame", "config set for plugin", "ConfiguredPlugin"}},
     {"plugin_not_installed", pluginNotInstalled, {"plugin", "MissingPlugin", "not installed"}},
     {"save_inside_system", saveInsideSystem, {"save", "inside a frame"}},
     {"save_without_reflection", saveWithoutReflection, {"save", "no reflection table"}},

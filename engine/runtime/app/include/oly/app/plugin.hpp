@@ -7,6 +7,9 @@ namespace oly::app {
 
   using PluginKey = uint32_t;
 
+  template <class P>
+  concept HasPluginConfig = requires { typename P::Config; };
+
   // A unit of engine functionality that installs itself into an Engine: install registers its systems, handlers,
   // hooks and observers, and keeps its state as World resources, which reach its systems as parameters. The Engine owns the
   // instance and destroys it in reverse install order, after discarding the pending tasks, so a task's discard may still

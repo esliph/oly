@@ -7,6 +7,7 @@
 #include "log.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/plugin.hpp"
+#include "oly/app/plugin_configs.hpp"
 
 using oly::app::Engine;
 using oly::app::Plugin;
@@ -22,6 +23,21 @@ namespace {
     void install(Engine&) override {
       ++installs;
     }
+  };
+
+  struct ConfiguredPluginConfig {
+    uint32_t slots = 4;
+  };
+
+  struct ConfiguredPlugin : Plugin {
+    using Config = ConfiguredPluginConfig;
+
+    Config received;
+
+    explicit ConfiguredPlugin(Config config = {})
+      : received(config) {}
+
+    void install(Engine&) override {}
   };
 
   struct FirstPlugin : Plugin {
@@ -103,6 +119,64 @@ TEST_CASE("installPlugin runs install once and plugin<P> returns the same instan
 
   CHECK(installed.installs == 1);
   CHECK(&engine.plugin<InstallCounter>() == &installed);
+}
+
+TEST_CASE("installPlugin passes the config to the plugin") {
+  oly::ecs::World world;
+  Engine engine(world);
+
+  ConfiguredPlugin& installed = engine.installPlugin<ConfiguredPlugin>({.slots = 9});
+
+  CHECK(installed.received.slots == 9);
+}
+
+TEST_CASE("installPlugin with no config gives the plugin its defaults") {
+  oly::ecs::World world;
+  Engine engine(world);
+
+  ConfiguredPlugin& installed = engine.installPlugin<ConfiguredPlugin>();
+
+  CHECK(installed.received.slots == 4);
+}
+
+TEST_CASE("PluginConfigs take returns the config set, then the default") {
+  oly::app::PluginConfigs configs;
+  configs.set<ConfiguredPlugin>({.slots = 2});
+
+  CHECK(configs.take<ConfiguredPlugin>().slots == 2);
+  CHECK(configs.take<ConfiguredPlugin>().slots == 4);
+}
+
+TEST_CASE("PluginConfigs set replaces an earlier config for the same plugin") {
+  oly::app::PluginConfigs configs;
+  configs.set<ConfiguredPlugin>({.slots = 2});
+  configs.set<ConfiguredPlugin>({.slots = 3});
+
+  CHECK(configs.take<ConfiguredPlugin>().slots == 3);
+  configs.checkAllTaken();
+}
+
+TEST_CASE("installPluginFrom installs a plugin without a Config the usual way") {
+  oly::ecs::World world;
+  Engine engine(world);
+  oly::app::PluginConfigs configs;
+
+  InstallCounter& installed = oly::app::installPluginFrom<InstallCounter>(engine, configs);
+
+  CHECK(installed.installs == 1);
+  CHECK(&engine.plugin<InstallCounter>() == &installed);
+}
+
+TEST_CASE("installPluginFrom gives a plugin with a Config the config set for it") {
+  oly::ecs::World world;
+  Engine engine(world);
+  oly::app::PluginConfigs configs;
+  configs.set<ConfiguredPlugin>({.slots = 6});
+
+  ConfiguredPlugin& installed = oly::app::installPluginFrom<ConfiguredPlugin>(engine, configs);
+
+  CHECK(installed.received.slots == 6);
+  configs.checkAllTaken();
 }
 
 TEST_CASE("plugins are destroyed in reverse install order") {

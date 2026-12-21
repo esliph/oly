@@ -368,11 +368,19 @@ namespace oly::app {
     P& installPlugin() {
       static_assert(std::is_base_of_v<Plugin, P>, "installPlugin: the plugin must derive from oly::app::Plugin");
       static_assert(std::is_default_constructible_v<P>, "installPlugin: the plugin must be default constructible");
-      [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<P>();
-      OLY_ASSERT(!inFrame() && !started_, "installPlugin: plugin \"{}\" installed after the first frame call", typeName);
-      OLY_ASSERT(findPlugin(pluginKey<P>()) == nullptr, "installPlugin: plugin \"{}\" already installed", typeName);
+      assertInstallable<P>();
 
       return static_cast<P&>(addPlugin(pluginKey<P>(), std::make_unique<P>()));
+    }
+    // Same as installPlugin<P>(), for a plugin that declares a Config: the plugin reads it once, here.
+    template <class P>
+      requires HasPluginConfig<P>
+    P& installPlugin(typename P::Config config) {
+      static_assert(std::is_base_of_v<Plugin, P>, "installPlugin: the plugin must derive from oly::app::Plugin");
+      static_assert(std::is_constructible_v<P, typename P::Config>, "installPlugin: the plugin must be constructible from its Config");
+      assertInstallable<P>();
+
+      return static_cast<P&>(addPlugin(pluginKey<P>(), std::make_unique<P>(std::move(config))));
     }
     // The plugin must be installed (OLY_ASSERT).
     template <class P>
@@ -699,6 +707,13 @@ namespace oly::app {
     std::span<const BlockTiming> blockTimings(SystemId system) const;
 
    private:
+    template <class P>
+    void assertInstallable() {
+      [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<P>();
+      OLY_ASSERT(!inFrame() && !started_, "installPlugin: plugin \"{}\" installed after the first frame call", typeName);
+      OLY_ASSERT(findPlugin(pluginKey<P>()) == nullptr, "installPlugin: plugin \"{}\" already installed", typeName);
+    }
+
     EventTypeId declareEventType(EventKey key, std::string_view name, uint32_t size);
     SystemEntry& systemEntry(SystemId system);
     Plugin* findPlugin(PluginKey key) noexcept;
