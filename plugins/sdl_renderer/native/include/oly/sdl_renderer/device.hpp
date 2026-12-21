@@ -24,7 +24,7 @@ namespace oly::sdl_renderer {
 
     SDL_Renderer* renderer() const noexcept;
 
-    // The Engine passes DisplaySettings::vsync here before each beginFrame, which applies it. A mode the driver refuses is
+    // The Engine passes DisplaySettings::vsync here before the first beginFrame and whenever it changes; a game that calls this directly leaves the device and DisplaySettings disagreeing. A mode the driver refuses is
     // dropped: vsync() is the mode in effect.
     void setVsync(bool enabled) noexcept override;
     bool vsync() const noexcept override;

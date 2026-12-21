@@ -57,7 +57,7 @@ namespace oly::render2d {
     // frame's GPU time, with the queue wait and the CPU time between the two calls. 0 before the first measurement.
     uint64_t lastGpuNanoseconds() const noexcept;
 
-    // The Engine passes DisplaySettings::vsync here before each beginFrame, which applies it. Off presents in mailbox mode, or
+    // The Engine passes DisplaySettings::vsync here before the first beginFrame and whenever it changes; a game that calls this directly leaves the device and DisplaySettings disagreeing. Off presents in mailbox mode, or
     // immediate where the window has no mailbox; a window with neither keeps vsync: vsync() is the mode in effect.
     void setVsync(bool enabled) noexcept override;
     bool vsync() const noexcept override;

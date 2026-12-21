@@ -56,7 +56,7 @@ void configurePlugins(oly::app::PluginConfigs& configs) override {
 }
 ```
 
-A game that drives the loop itself builds a `PluginConfigs` and passes it to `setUpGame(engine, std::move(configs))` ([Drive the loop yourself](drive-the-loop-yourself.md)). A config set for a plugin the game does not list in `PLUGINS` stops `setUpGame` with `OLY_ASSERT`, so a mistake in the plugin's name does not go unnoticed. A game fixes its own defaults in these values, in C++: options never go in the `.oly`.
+A game that drives the loop itself builds a `PluginConfigs` and passes it to `setUpGame(engine, std::move(configs))` ([Drive the loop yourself](drive-the-loop-yourself.md)). A config set for a plugin the game does not turn on stops `setUpGame` with `OLY_ASSERT`, so a mistake in the plugin's name does not go unnoticed. A game fixes its own defaults in these values, in C++: options never go in the `.oly`.
 
 To change a `Settings` while the game runs, as an options menu does, write it on the side where the plugin applies it:
 
