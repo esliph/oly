@@ -71,9 +71,20 @@ TEST_CASE("a step system changes the simulation-side settings") {
   oly::app::setUpGame(engine);
   engine.addSystem<&raiseStep>(Update{}, "raiseStep").before("tuning.addStep");
 
-  runFrames(engine, 4);
+  double now = 0.0;
+  const auto frame = [&] {
+    engine.frame(now);
+    now += 1.0 / 60;
+  };
+  const oly::tuning::Total& total = world.resource<oly::tuning::Total>();
 
-  const int32_t total = world.resource<oly::tuning::Total>().value;
-  CHECK(total >= 5);
-  CHECK(total % 5 == 0);
+  while (total.value == 0) {
+    frame();
+    REQUIRE(now < 1.0);
+  }
+
+  const int32_t before = total.value;
+  frame();
+
+  CHECK(total.value - before == 5);
 }
