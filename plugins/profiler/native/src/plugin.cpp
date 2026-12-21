@@ -91,15 +91,16 @@ namespace oly::profiler {
     }
   }
 
+  Plugin::Plugin(Config config)
+    : config_(config) {}
+
   void Plugin::install(app::Engine& engine) {
     engine_ = &engine;
   }
 
-  void Plugin::start(const Options& options) {
+  void Plugin::start() {
     OLY_ASSERT(!engine_->registrationClosed(), "profiler::Plugin::start: called after the first frame");
-    OLY_ASSERT(options.frames >= 1, "profiler::Plugin::start: frames must be at least 1");
-
-    options_ = options;
+    OLY_ASSERT(config_.frames >= 1, "profiler::Plugin::start: Config::frames must be at least 1");
 
     if (started_) {
       return;
@@ -143,8 +144,8 @@ namespace oly::profiler {
     const size_t step = 1 + systems + systems * engine_->threadCount() + record.stepFlushCount();
     const size_t outsideSteps = 3 + record.frameSystems().size() + record.frameFlushes().size();
 
-    intervals_.resize(options_.frames * (step + outsideSteps) + (record.maxSteps() - 1) * step);
-    slots_.resize(options_.frames);
+    intervals_.resize(config_.frames * (step + outsideSteps) + (record.maxSteps() - 1) * step);
+    slots_.resize(config_.frames);
   }
 
   void Plugin::evictOldest() {

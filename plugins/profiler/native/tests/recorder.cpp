@@ -50,9 +50,9 @@ namespace {
     Plugin& profiler;
     int frames = 0;
 
-    explicit Fixture(EngineConfig config = {})
+    explicit Fixture(EngineConfig config = {}, oly::profiler::Config profilerConfig = {})
       : engine(world, config),
-        profiler(engine.installPlugin<Plugin>()) {
+        profiler(engine.installPlugin<Plugin>(profilerConfig)) {
       engine.addSystem<&idle>(Update{}, "update");
       engine.addSystem<&idle>(Extract{}, "extract");
     }
@@ -75,10 +75,10 @@ namespace {
   }
 
   size_t allocationsOfWarmFrames(bool profiled) {
-    Fixture fixture;
+    Fixture fixture({}, {.frames = 4});
 
     if (profiled) {
-      fixture.profiler.start({.frames = 4});
+      fixture.profiler.start();
     } else {
       fixture.engine.setTimingEnabled(true);
     }
@@ -107,8 +107,8 @@ TEST_CASE("installed and not started, the profiler changes nothing") {
 }
 
 TEST_CASE("started, it keeps one sample per finished frame") {
-  Fixture fixture;
-  fixture.profiler.start({.frames = 4});
+  Fixture fixture({}, {.frames = 4});
+  fixture.profiler.start();
   fixture.run(2);
   const FrameTiming second = fixture.engine.lastFrameRecord().frame();
 
@@ -320,8 +320,8 @@ TEST_CASE("a frame that throws is not copied twice") {
 }
 
 TEST_CASE("the ring keeps the last N frames") {
-  Fixture fixture;
-  fixture.profiler.start({.frames = 3});
+  Fixture fixture({}, {.frames = 3});
+  fixture.profiler.start();
 
   fixture.run(10);
 
@@ -332,8 +332,8 @@ TEST_CASE("the ring keeps the last N frames") {
 }
 
 TEST_CASE("a hitch evicts the oldest frames instead of overflowing") {
-  Fixture fixture;
-  fixture.profiler.start({.frames = 4});
+  Fixture fixture({}, {.frames = 4});
+  fixture.profiler.start();
   fixture.run(8);
 
   for (int hitch = 1; hitch <= 6; ++hitch) {
@@ -360,8 +360,8 @@ TEST_CASE("a hitch evicts the oldest frames instead of overflowing") {
 }
 
 TEST_CASE("frozen, it keeps its frames") {
-  Fixture fixture;
-  fixture.profiler.start({.frames = 3});
+  Fixture fixture({}, {.frames = 3});
+  fixture.profiler.start();
   fixture.run(5);
   const uint64_t newest = fixture.profiler.frame(2).number;
 
@@ -381,4 +381,15 @@ TEST_CASE("a warm copy allocates nothing") {
   const size_t profiled = allocationsOfWarmFrames(true);
 
   CHECK(profiled == unprofiled);
+}
+
+TEST_CASE("Config::frames sizes the ring") {
+  Fixture fixture({}, {.frames = 3});
+  fixture.profiler.start();
+
+  fixture.run(5);
+
+  REQUIRE(fixture.profiler.frameCount() == 3);
+  CHECK(fixture.profiler.frame(0).number == 2);
+  CHECK(fixture.profiler.frame(2).number == 4);
 }

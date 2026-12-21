@@ -187,12 +187,12 @@ namespace {
     ButtonAction fire;
     PanelText* pendingText = nullptr;
 
-    Session() {
+    explicit Session(oly::profiler::Config profilerConfig = {}) {
       startEngine();
       fire = engine().actions().declareButton("fire");
       engine().actions().bind(fire, MouseButton::Left);
       engine().installPlugin<oly::inspector::Plugin>();
-      engine().installPlugin<oly::profiler::Plugin>();
+      engine().installPlugin<oly::profiler::Plugin>(profilerConfig);
       engine().installPlugin<oly::inspector_imgui::Plugin>();
     }
 
@@ -610,9 +610,8 @@ TEST_CASE("with a Window the profiler records and the Profiler window is drawn")
   CHECK(ImGui::FindWindowByName("Profiler") != nullptr);
 }
 
-TEST_CASE("a game that starts the profiler after the plugins keeps its frames") {
-  Session session;
-  session.profiler().start({.frames = 7});
+TEST_CASE("a game that configures the profiler keeps its frames") {
+  Session session({.frames = 7});
 
   session.frames(20);
 
@@ -625,7 +624,7 @@ TEST_CASE("a game that started the profiler before the overlay keeps its frames"
   installWindow(engine, Window({"overlay", WindowWidth, WindowHeight})).setLogicalSize({LogicalSize, LogicalSize});
   engine.installPlugin<oly::render2d::Plugin>();
   engine.installPlugin<oly::inspector::Plugin>();
-  engine.installPlugin<oly::profiler::Plugin>().start({.frames = 7});
+  engine.installPlugin<oly::profiler::Plugin>({.frames = 7}).start();
   engine.installPlugin<oly::inspector_imgui::Plugin>();
 
   run(engine, engine.frameResource<Window>(), {.maxFrames = 20});

@@ -24,7 +24,8 @@ namespace oly::profiler {
   // The extraction phase, before app::Extract, where the profiler copies the frame that finished.
   struct Record {};
 
-  struct Options {
+  // Read once, when the plugin is installed: a change applies at the next start of the game.
+  struct Config {
     uint32_t frames = 600;
   };
 
@@ -69,7 +70,7 @@ namespace oly::profiler {
     };
 
     app::Engine* engine_ = nullptr;
-    Options options_{};
+    profiler::Config config_;
     bool started_ = false;
     bool frozen_ = false;
     bool copiedAny_ = false;
@@ -81,11 +82,15 @@ namespace oly::profiler {
     uint32_t kept_ = 0;
 
    public:
+    using Config = profiler::Config;
+
+    explicit Plugin(Config config = {});
+
     void install(app::Engine& engine) override;
 
-    // Turns timing on and registers the copy system. Nothing else may turn timing off or on again while it records.
-    // A call after a start and before the first frame only replaces the options, so a game can size the ring after a plugin started it.
-    void start(const Options& options = {});
+    // Turns timing on and registers the copy system; the ring holds Config::frames frames. Nothing else may turn timing off or on
+    // again while it records.
+    void start();
     bool started() const noexcept {
       return started_;
     }
