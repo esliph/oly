@@ -6,13 +6,14 @@
 
 **Architecture:** CMake describes the package (install rules per game target); `oly package` configures, builds, installs and zips. The engine's libraries stay the same: a generated source file, `buildInfo()`, tells `native_host` at run time that this is a distribution. The crash handler writes module offsets plus a build id, and the symbols folder is keyed by that build id.
 
-**Tech Stack:** C++20, CMake 3.25+, POSIX sh, GCC 14, MinGW, SDL3, binutils, doctest, Wine.
+**Tech Stack:** C++23 (the features `engine/runtime/core/tests/cpp23.cpp` probes), CMake 3.25+, POSIX sh, GCC 14, MinGW, SDL3, binutils, doctest, Wine.
 
 **Spec:** `docs/superpowers/specs/2026-12-17-phase7b-distribution-design.md`. Executors read both.
 
 ## Before Task 1
 
-- Phase 7a must be closed. On `a1bf53f`, its tasks 6 (Profiler window), 7 (`--trace`) and 8 (gate) have no commit, and `overlay.cpp` has uncommitted work. Task 9 here needs 7a's task 7.
+- Phase 7a is closed: its gate is recorded in `ab8598d`, and its last fix is `1d53075`. `--trace` exists in `games/enxame/native/command_line.cpp` and `native/headless.cpp`, which Task 9 needs.
+- Since this plan was first written (`6699e41`), `develop` moved to C++23 (`3e8d2f0`) and plugins take a `Config` (`c87b908`, `d027cde`). `runGame` now calls `game.configurePlugins(configs)` before `setUpGame(engine, std::move(configs))`, and `PluginConfigs::checkAllTaken` asserts when a config is left for a plugin the game does not turn on. Tasks 1, 3, 8 and 9 below account for it.
 
 ## What I tested in the images, and what it decides
 
@@ -65,7 +66,8 @@
   - `dev_listed_twice`: `a` in both → `development plugin a is also in PLUGINS`
   - `dev_needed`: PLUGINS `b`, DEV `a`, distribution off → `plugin b is in PLUGINS and depends on the development plugin a`
 - [ ] **Step 2: Run** `./spur test -R '^oly\.cmake\.plugin_order'`. Expected: the four new cases FAIL.
-- [ ] **Step 3: Implement.** The dimension's plugin counts as the first of `PLUGINS`. The refusal of `essentials2d` and `essentials3d` also covers `DEV_PLUGINS`. Both conflict checks run in every build.
+- [ ] **Step 3: Implement.** The dimension's plugin counts as the first of `PLUGINS`. The refusal of `essentials2d` and `essentials3d` also covers `DEV_PLUGINS`. Both conflict checks run in every build. The generated `setUpGame` emits `installPluginFrom<P>` only for the selected plugins, so a development plugin left out never takes its `Config`.
+- [ ] **Step 3b: Docs note.** `use-a-plugin.md` says that a `configurePlugins` setting the `Config` of a development plugin goes inside `#if OLY_DEV_PLUGINS`: outside it, the distribution does not compile, since the plugin's headers are not linked.
 - [ ] **Step 4: Run** the same command. Expected: PASS.
 - [ ] **Step 5: Docs, then commit** `feat(cmake): leave development plugins out of a distribution`.
 
@@ -124,11 +126,11 @@ namespace oly::app {
 
 - [ ] **Step 1: Write the failing tests:**
   - `distributionConfig` turns `"assets"` into `<folder>/assets`, keeps an absolute root, sets `assetPollMilliseconds` to 0, and keeps the root when the folder is empty
-  - with a folder named `João jogo`, a `FileSource` on the resulting `assetRoot` reads a file
+  - with a folder named `João jogo`, a `FileSource` on the resulting `assetRoot` reads a file (the read returns `std::expected` since `4463602`: check `has_value()`)
   - an exception in a distribution without `--frames` calls `show` once with the window's title and `what()`
   - with `--frames 1`, or outside a distribution, `show` is never called; all cases return 1
 - [ ] **Step 2: Run** `./spur native-games-test -R '^native_host\.'`. Expected: FAIL to compile.
-- [ ] **Step 3: Implement.** `runGame(Game&, RunOptions)` applies `distributionConfig`, so both overloads get it. Convert SDL's UTF-8 path through `char8_t`, and write `assetRoot` back as UTF-8. `oly_add_game` sets `WIN32_EXECUTABLE` in a native distribution.
+- [ ] **Step 3: Implement.** `runGame(Game&, RunOptions)` applies `distributionConfig` to a copy of `game.engineConfig()` before it builds the `Engine`, so both overloads get it; the order `installWindow`, `configurePlugins`, `setUpGame`, `onStart` stays as it is. Convert SDL's UTF-8 path through `char8_t`, and write `assetRoot` back as UTF-8. `oly_add_game` sets `WIN32_EXECUTABLE` in a native distribution.
 - [ ] **Step 4: Run** the same command and `./spur windows-test -R '^native_host\.'`. Expected: PASS.
 - [ ] **Step 5: Docs, then commit** `feat(native_host): find the assets beside a packaged game`.
 
@@ -260,6 +262,7 @@ frame 1: KERNEL32.dll+0x14819
   - Linux: as user 65534 with a read-only folder, the log is in the data folder
   - Windows: `objdump -p` lists no MinGW DLL
   - a plugin in both lists, and a `PLUGINS` entry that needs a development plugin, stop the configure
+  - the fixture's `configurePlugins` sets a development plugin's `Config` inside `#if OLY_DEV_PLUGINS`; `oly test` passes (no leftover config) and the package builds
 - [ ] **Step 2: Run** `./spur consumer-package`, then `./spur consumer-package-windows`. Fix what fails in the task that owns it. Expected: PASS.
 - [ ] **Step 3: Run** `./spur consumer-test native`. Expected: PASS.
 - [ ] **Step 4: Docs, then commit** `test(oly): package a game and run it as a player`.
@@ -280,7 +283,7 @@ frame 1: KERNEL32.dll+0x14819
   - `--trace` exits 64 with `this build has no profiler`
   - Linux only: `--frames 120` from `/` with `SDL_VIDEO_DRIVER=offscreen` exits 0, and `--frame-report` writes its file
 - [ ] **Step 2: Run** `./spur dev sh games/enxame/tests/package_gate.sh linux`. Expected: FAIL, no `OLY_GAME_VERSION`.
-- [ ] **Step 3: Implement.** Add `OLY_GAME_VERSION=0.1.0`. Move `inspector_imgui` and `profiler` to `DEV_PLUGINS` in the native target; in the web one, only `profiler`. Declare the assets as `$<TARGET_FILE_DIR:enxame>/assets` with `DEPENDS enxame_assets`. Put `#if OLY_DEV_PLUGINS` around plugin code. Without plugins, `ReportFrame` comes after `oly::app::Render`.
+- [ ] **Step 3: Implement.** Add `OLY_GAME_VERSION=0.1.0`. Move `inspector_imgui` and `profiler` to `DEV_PLUGINS` in the native target; in the web one, only `profiler`. Declare the assets as `$<TARGET_FILE_DIR:enxame>/assets` with `DEPENDS enxame_assets`. Put `#if OLY_DEV_PLUGINS` around plugin code: the includes and uses in `frame_report.cpp` and `headless.cpp`, and any `Config` of `profiler` or `inspector_imgui` a `configurePlugins` sets (none today, but `fb0ce72` and `96e0aca` added them). Without plugins, `ReportFrame` comes after `oly::app::Render`.
 - [ ] **Step 4: Run** the gate on both platforms, and the Enxame's own tests with `oly test` and `oly test --release`. Expected: PASS, with every recorded hash unchanged.
 - [ ] **Step 5: Commit** `feat(enxame): package the game without its development plugins`.
 
