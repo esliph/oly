@@ -4,6 +4,7 @@ project(Oly VERSION 0.2.0 LANGUAGES CXX C)
 list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 
 include(OlyOptions)
+include(OlyBuildInfo)
 include(OlyWarnings)
 include(OlyWasm)
 include(Dependencies)
@@ -13,6 +14,11 @@ include(OlyGame)
 include(OlyToolchain)
 
 oly_check_build_toolchain()
+
+# oly_add_game runs in the game's scope, where PROJECT_VERSION and PROJECT_SOURCE_DIR are the game's.
+oly_engine_commit(olyEngineCommit ${PROJECT_SOURCE_DIR})
+set(OLY_ENGINE_COMMIT "${olyEngineCommit}" CACHE INTERNAL "The commit of the engine's source, for the build information of a game")
+set(OLY_ENGINE_VERSION "${PROJECT_VERSION}" CACHE INTERNAL "The engine's version, for the build information of a game")
 
 enable_testing()
 
@@ -58,6 +64,28 @@ if(OLY_BUILD_TESTS)
     add_test(NAME oly.cmake.dimension.${caseName}
       COMMAND ${CMAKE_COMMAND} -DCASE=${caseName} -P ${PROJECT_SOURCE_DIR}/cmake/tests/dimension.cmake)
     set_tests_properties(oly.cmake.dimension.${caseName} PROPERTIES PASS_REGULAR_EXPRESSION "${expected}")
+  endforeach()
+
+  set(buildInfoCases
+    "commit_clean|commit=clean-ok"
+    "commit_dirty|commit=dirty-ok"
+    "commit_untracked_file_is_clean|commit=untracked-ok"
+    "commit_inside_another_repository|commit=unknown"
+    "commit_no_repository|commit=unknown"
+    "version_crlf|version=\\[1\\.0\\.0\\+b1\\]"
+    "version_last_line_without_newline|version=\\[1\\.2\\.3\\]"
+    "version_missing_key|version=\\[\\]"
+    "version_missing_file|version=\\[\\]"
+    "version_invalid_slash|OLY_GAME_VERSION"
+    "version_invalid_semicolon|OLY_GAME_VERSION")
+
+  foreach(buildInfoCase IN LISTS buildInfoCases)
+    string(REPLACE "|" ";" fields "${buildInfoCase}")
+    list(GET fields 0 caseName)
+    list(GET fields 1 expected)
+    add_test(NAME oly.cmake.build_info.${caseName}
+      COMMAND ${CMAKE_COMMAND} -DCASE=${caseName} -DSCRATCH=${CMAKE_CURRENT_BINARY_DIR}/build_info_${caseName} -P ${PROJECT_SOURCE_DIR}/cmake/tests/build_info.cmake)
+    set_tests_properties(oly.cmake.build_info.${caseName} PROPERTIES PASS_REGULAR_EXPRESSION "${expected}")
   endforeach()
 
   set(toolchainCases

@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "oly/app/build_info.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/game.hpp"
 #include "oly/app/host_devices.hpp"
@@ -29,6 +30,8 @@ using oly::native_host::Window;
 using oly::native_host::WindowConfig;
 
 namespace {
+  oly::app::BuildInfo currentBuildInfo{"native_host_test", "", "0.0.0", "unknown", false};
+
   struct Probe {
     static inline int constructed = 0;
     static inline int setUpCalls = 0;
@@ -326,4 +329,24 @@ TEST_CASE("a game that does not override configurePlugins gets the plugins' defa
   CHECK(runWith<ProbeGame>({"probe", "--frames", "1"}) == 0);
 
   CHECK(Probe::slotsAtSetUp == 4);
+}
+
+namespace oly::app {
+  const BuildInfo& buildInfo() noexcept {
+    return currentBuildInfo;
+  }
+}
+
+TEST_CASE("buildInfo returns the value the game's target defines") {
+  currentBuildInfo = {"probe", "1.0.0", "0.2.0", "abc", true};
+
+  const oly::app::BuildInfo& info = oly::app::buildInfo();
+
+  CHECK(std::string(info.game) == "probe");
+  CHECK(std::string(info.gameVersion) == "1.0.0");
+  CHECK(std::string(info.engineVersion) == "0.2.0");
+  CHECK(std::string(info.engineCommit) == "abc");
+  CHECK(info.distribution);
+
+  currentBuildInfo = {"native_host_test", "", "0.0.0", "unknown", false};
 }

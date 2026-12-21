@@ -41,6 +41,11 @@ The call:
 6. With `ENVIRONMENT web`: compiles the schema registry, links `oly::web_host`, and makes the target a WASM module with the suffix `.mjs`, an ES module factory that runs in Node.js and in the browser, with memory growth on. With `ENVIRONMENT native`: `SOURCES` holds `main`, which calls `oly::native_host::runGame` ([Native host](native-host.md)) or calls `setUpGame` and drives the loop itself.
 7. With `TYPESCRIPT`: writes the same schema as TypeScript into the directory, one module per namespace: `app.generated.ts`, `game.generated.ts` and `<plugin>.generated.ts` for each plugin with a schema.
 
+`oly_add_game` also writes `build_info.generated.cpp`, which defines `oly::app::buildInfo()` ([`BuildInfo`](cpp/engine-and-systems.md#buildinfo)). It is a file of its own, so a new commit of the engine does not regenerate the schema.
+
+- **Game version.** `OLY_GAME_VERSION` in the `oly.env` of the top-level project, matching `[0-9A-Za-z][0-9A-Za-z.+-]*`. The key is optional: with no file or no key the version is empty. A line that repeats the key counts if it is the last one. Another value stops the configure with `OLY_GAME_VERSION in <file> is '<value>'`. The file is a configure dependency.
+- **Engine commit.** The 40 hex digits of the commit of the engine's source folder, with `-dirty` added when a tracked file changed. It is `unknown` when git is missing, when git cannot read the folder (a checkout owned by another user in a container) and when the folder is not the root of its repository: a copy of the engine without `.git`, inside the game's repository, never reports the game's commit. CMake reads it at each configure.
+
 `declareSchema` declares the events, actions and machines of the schema, then the reflection table. For `DIMENSION 2d` and `PLUGINS physics2d`, `game_setup.generated.cpp` is:
 
 ```cpp

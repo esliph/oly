@@ -105,6 +105,24 @@ oly::app::Engine& engineOf(OlyEngine* engine) noexcept;
 
 The `Engine` behind a C API handle, for C++ code a client calls ([Export your own C functions](../../how-to/web/export-your-own-c-functions.md)).
 
+### `BuildInfo`
+
+```cpp
+#include "oly/app/build_info.hpp"
+
+struct BuildInfo {
+  const char* game;
+  const char* gameVersion;
+  const char* engineVersion;
+  const char* engineCommit;
+  bool distribution;
+};
+
+const BuildInfo& buildInfo() noexcept;
+```
+
+What the game's build knows about itself. `oly_add_game` defines `buildInfo()` in a generated file ([CMake](../cmake.md#oly_add_game)), so a game that links `app` finds it. `game` is the CMake target, `gameVersion` is `OLY_GAME_VERSION` or empty, `engineVersion` is the engine's, `engineCommit` is 40 hex digits, with `-dirty` after them when the source had uncommitted changes, or `unknown`, and `distribution` is true in a build configured with `OLY_DISTRIBUTION`. A game may print its version from it. The strings live as long as the program.
+
 ## The loop
 
 ### `Engine::frame`
