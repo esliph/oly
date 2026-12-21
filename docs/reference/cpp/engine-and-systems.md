@@ -20,6 +20,7 @@ struct EngineConfig {
   uint32_t assetPollMilliseconds = 250;
   std::string assetRoot = "assets";
   bool pipelined = false;
+  DisplaySettings display = {};
 };
 
 explicit Engine(ecs::World& world, EngineConfig config = {});
@@ -36,6 +37,8 @@ auto& assets(this auto& self) noexcept; // assets::AssetServer&, const on a cons
 
 The four `asset` fields configure the `Engine`'s [asset server](#engineassets): `assetLoaderThreads` is the number of loader threads, outside the threads of the systems, with 0 loading inside the apply point (a web build always uses 0); `deterministicAssets` makes the apply point of step N + 1 wait for every load requested up to the end of step N, for replay and tests; `assetPollMilliseconds` is the interval of hot reload, 0 turning it off; `assetRoot` is the folder the `"file"` source reads under. The C API's `olyEngineCreate` keeps the defaults.
 
+`display` is the initial [`DisplaySettings`](#displaysettings) of the `Engine`.
+
 ```cpp
 oly::ecs::World world;
 oly::app::Engine engine(world, oly::app::EngineConfig{.threadCount = 0});
@@ -43,7 +46,19 @@ oly::app::Engine engine(world, oly::app::EngineConfig{.threadCount = 0});
 oly::app::setUpGame(engine);
 ```
 
-[`setUpGame`](schema.md#olyappsetupgame) declares the schema and installs the plugins. Register systems, handlers and hooks after it and before the first `frame`. On the desktop, `runGame` creates both ([Native host](../native-host.md)); on the web, the host does ([TypeScript](../typescript/engine-and-systems.md)).
+[`setUpGame`](schema.md#olyappsetupgame) declares the schema and installs the plugins. A game that sets options of its plugins passes a [`PluginConfigs`](plugins.md#pluginconfigs) as its second argument. Register systems, handlers and hooks after it and before the first `frame`. On the desktop, `runGame` creates both ([Native host](../native-host.md)); on the web, the host does ([TypeScript](../typescript/engine-and-systems.md)).
+
+### `DisplaySettings`
+
+```cpp
+struct DisplaySettings {
+  bool vsync = true;
+};
+```
+
+Header `oly/app/host_devices.hpp`. The `Engine` inserts it as a [frame resource](#engineinsertframeresource) when it is constructed, with the value of `EngineConfig::display`. A render system writes it through `FrameRes<DisplaySettings>`; between frames, a game writes `engine.frameResource<DisplaySettings>()`.
+
+`DisplaySettings` is the request, whichever renderer the game chose. Before each `beginFrame` of the resolved [`GpuDevice`](../../explanation/architecture/host-devices.md#the-frame-bracket), the `Engine` calls `GpuDevice::setVsync` when `vsync` differs from the value it last passed, and always on the first frame: a change written during frame N reaches the device at the start of frame N + 1, once, with the last value written. A frame the device skips (`beginFrame` returns false) still takes the request. With no `GpuDevice` (a headless run) nothing applies it. The mode in effect is `GpuDevice::vsync()`, which can differ from the request when the window or the driver refuses it.
 
 ### `Engine::assets`
 

@@ -44,6 +44,31 @@ oly::inspector::Plugin& inspector = engine.plugin<oly::inspector::Plugin>();
 
 A plugin's phase is a type of its header, in `oly/physics2d/plugin.hpp`, so a phase of the game, an empty `struct Steering {};`, orders itself against it: `engine.addPhase<Steering>(oly::app::FixedStep{}).after<oly::app::Update>().before<oly::physics2d::Physics>()`.
 
+## 4. Set its options
+
+A plugin that takes options has a `Config`, read once when the plugin is installed, and may have a `Settings`, which the plugin applies while the game runs. The plugin's page in [Plugins](../reference/plugins/README.md) lists them and says on which side of the frame it applies its `Settings`.
+
+To set a `Config`, override `configurePlugins` in the `Game`. It runs before `setUpGame` installs the plugins, and a plugin you do not set gets its defaults:
+
+```cpp
+void configurePlugins(oly::app::PluginConfigs& configs) override {
+  configs.set<oly::profiler::Plugin>({.frames = 1200});
+}
+```
+
+A game that drives the loop itself builds a `PluginConfigs` and passes it to `setUpGame(engine, std::move(configs))` ([Drive the loop yourself](drive-the-loop-yourself.md)). A config set for a plugin the game does not list in `PLUGINS` stops `setUpGame` with `OLY_ASSERT`, so a mistake in the plugin's name does not go unnoticed. A game fixes its own defaults in these values, in C++: options never go in the `.oly`.
+
+To change a `Settings` while the game runs, as an options menu does, write it on the side where the plugin applies it:
+
+- A render system takes `oly::app::FrameRes<example::Settings>` for a frame-side `Settings`, which an ImGui menu can write. Between frames, `engine.frameResource<example::Settings>()` is the same object.
+- A system of `Update` takes `oly::app::Res<example::Settings>` for a simulation-side `Settings`. Between frames, `world.resource<example::Settings>()`.
+
+A frame-side system cannot change a simulation-side `Settings`, and a step system cannot change a frame-side one. The plugin applies the change at the point its page documents, usually the next frame or the next step.
+
+Vsync is an option of the engine, not of a renderer: write `oly::app::DisplaySettings::vsync` through `FrameRes<oly::app::DisplaySettings>`, or set `EngineConfig::display` to start with it off. A change reaches the `GpuDevice` at the start of the next frame ([`DisplaySettings`](../reference/cpp/engine-and-systems.md#displaysettings)).
+
+The player's choices are the game's to save: read your own file before `configurePlugins` returns, and write it from the options menu.
+
 ## In TypeScript
 
 A web game also imports the plugin's generated module and passes its namespace to the runtime. In `web/src/game.ts`:
@@ -60,6 +85,6 @@ Tests that call `loadRuntime` pass the same list.
 
 - [Plugins](../reference/plugins/README.md): every plugin, what it adds and how to turn it on.
 - [CMake](../reference/cmake.md): `oly_add_game` and `PLUGINS`.
-- [Plugins in C++](../reference/cpp/plugins.md): `plugin<P>()`.
+- [Plugins in C++](../reference/cpp/plugins.md): `plugin<P>()`, `Config`, `Settings` and `PluginConfigs`.
 - [Plugins](../explanation/plugins.md): when a plugin installs and who owns it.
 - [Write a plugin](write-a-plugin.md).

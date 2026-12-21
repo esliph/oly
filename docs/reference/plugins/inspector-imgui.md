@@ -6,7 +6,7 @@ The inspector panel: a Dear ImGui window over the game, on the desktop host, tha
 
 ## Turn it on
 
-`PLUGINS inspector_imgui` in `oly_add_game` of a `native` game ([CMake](../cmake.md)). It depends on `inspector` and [`profiler`](profiler.md): turning it on also turns both on, installed before it. With a `Window`, installing it calls `profiler::Plugin::start` with the default `Options` unless the profiler is already started, so the game runs with timing on. A game that wants its own number of frames calls `profiler.start({.frames = 1200})` after `setUpGame` and before the first `frame`: the second call replaces the options.
+`PLUGINS inspector_imgui` in `oly_add_game` of a `native` game ([CMake](../cmake.md)). It depends on `inspector` and [`profiler`](profiler.md): turning it on also turns both on, installed before it. With a `Window`, installing it calls `profiler::Plugin::start` unless the profiler is already started, so the game runs with timing on. A game that wants its own number of frames sets [`profiler::Config::frames`](profiler.md#config) before `setUpGame`, with `configs.set<oly::profiler::Plugin>({.frames = 1200})`.
 
 ```cmake
 oly_add_game(<target>

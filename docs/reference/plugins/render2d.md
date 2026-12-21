@@ -32,8 +32,8 @@ class Device final : public app::GpuDevice {
   app::Extent logicalSize() const noexcept;
   void setMeasureGpu(bool measure) noexcept;
   uint64_t lastGpuNanoseconds() const noexcept;
-  void setVsync(bool enabled) noexcept;
-  bool vsync() const noexcept;
+  void setVsync(bool enabled) noexcept override;
+  bool vsync() const noexcept override;
   bool beginFrame() override;
   void present() override;
 };
@@ -45,7 +45,7 @@ A draw system takes `FrameRes<oly::render2d::Device>`. Every pass of a frame dra
 - `beginFrame` and `present` throw `std::runtime_error` when SDL fails to change the present mode, to acquire the swapchain texture or to submit the frame ([Errors](../errors.md#render2d)).
 - The device asks for SPIR-V shaders only, and opens with vsync on: `present` waits for the display's refresh and the loop runs at its rate.
 - `setVsync(false)` presents in mailbox mode, or in immediate mode, which can tear, where the window has no mailbox; both let the loop run as fast as the frames allow. A window with neither keeps vsync. `setVsync(true)` turns it back on.
-- The request takes effect at the next `beginFrame`, on the thread that calls `frame`, so a draw system may call it. `vsync()` is the mode in effect, not the last request. A game sets it at start the way [`sdl_renderer`](sdl-renderer.md#vsync) shows, with `oly::render2d::Device`.
+- A game does not call `setVsync`: it writes [`DisplaySettings::vsync`](../cpp/engine-and-systems.md#displaysettings), and the `Engine` passes a change to the device before the next `beginFrame`, on the thread that calls `frame`. `vsync()` is the mode in effect, not the last request. A game sets it at start the way [`sdl_renderer`](sdl-renderer.md#vsync) shows.
 - With `setMeasureGpu(true)`, `present` takes a fence and the next `beginFrame` waits on it. `lastGpuNanoseconds` is the time from the submit until that wait returned: an upper bound of the frame's GPU time, with the queue wait and the CPU time between the two calls, because SDL 3.2's GPU API has no timestamp query. `render2d.drawFrame` sets it from `Statistics::measureGpu`.
 - The device dies after the plugins and before the window it draws on.
 

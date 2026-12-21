@@ -102,7 +102,45 @@ namespace lifetime {
 
 `engine.plugin<Q>()` reaches, inside `install`, a plugin listed in `PLUGINS`. A plugin that registers observers keeps their ids and removes them in its destructor with `World::removeObserver`, because the `World` outlives the plugin.
 
-## 6. Turn it on in the game
+## 6. Give it options
+
+A plugin whose behavior a game or a player tunes declares a `Config` and, for what changes while the game runs, a `Settings`, in its namespace next to `Plugin` ([Plugins in C++](../reference/cpp/plugins.md#config-and-settings)). In `plugins/lifetime/include/lifetime/plugin.hpp`:
+
+```cpp
+namespace lifetime {
+  struct Settings {
+    float speed = 1.0f;
+  };
+
+  struct Config {
+    uint32_t capacity = 1024;
+    Settings settings = {};
+  };
+
+  class Plugin final : public oly::app::Plugin {
+   private:
+    Config config_;
+
+   public:
+    using Config = lifetime::Config;
+
+    explicit Plugin(Config config = {});
+
+    void install(oly::app::Engine& engine) override;
+  };
+}
+```
+
+- `Config` holds what is read once, at install, and the initial `Settings`. `Settings` holds only what the plugin applies while the game runs: a field that applies only at install does not belong in it, because a change would do nothing.
+- Declare `Config` in the namespace and name it as `lifetime::Config` for the member: a nested type with default values cannot be a default argument of its own class.
+- `Plugin` stays default constructible, so a game that sets nothing gets the defaults.
+- In `install`, insert the `Settings` from `config_.settings` on the side where the plugin applies it: `engine.insertFrameResource(config_.settings)` for a frame-side plugin, `engine.world().insertResource(config_.settings)` for a simulation-side one. The systems read it as `FrameRes<const Settings>` or `Res<const Settings>`. The game writes the same resource with a mutable parameter.
+- Apply a change at a point you document, and compare with the last value you applied when applying has a cost. Stop with `OLY_ASSERT` on an invalid value, naming the `Settings` type and the field.
+- Keep `Config` and `Settings` out of the `.oly`: the schema declares the game's data, not how a plugin is tuned.
+
+Document both on the plugin's reference page, with the side of the `Settings` and when a change applies ([Use a plugin](use-a-plugin.md#4-set-its-options) shows the game's side).
+
+## 7. Turn it on in the game
 
 In `cmake/game.cmake`, add the folder before `oly_add_game` and list the plugin in `PLUGINS`:
 
@@ -124,13 +162,13 @@ Build with `./oly build`. The game's code names the types as `lifetime::Lifetime
 commands.spawn(oly::essentials2d::Position{0.0f, 0.0f}, lifetime::Lifetime{2.0f});
 ```
 
-## 7. Share it between games
+## 8. Share it between games
 
-Give each game the same plugin folder, for example a repository of its own added as a git submodule at `plugins/lifetime`, and repeat step 6 in each game. Move a game's `.oly` entries into the plugin's `.oly` and its systems into `install`; the game's code changes only in the namespace of the types.
+Give each game the same plugin folder, for example a repository of its own added as a git submodule at `plugins/lifetime`, and repeat step 7 in each game. Move a game's `.oly` entries into the plugin's `.oly` and its systems into `install`; the game's code changes only in the namespace of the types.
 
 A web game lists the plugin the same way, imports `../schema/lifetime.generated.js` and passes `lifetime` in `namespaces` ([Use a plugin](use-a-plugin.md#in-typescript)). It uses the plugin's types through the generated schema and writes no install code: the plugin's systems run in the WASM.
 
-## 8. Follow the rules for plugin code
+## 9. Follow the rules for plugin code
 
 - Include only the public headers of the modules in `DEPENDS` and of the plugins in `PLUGINS`, never a `detail/` folder.
 - Never name a game: the plugin serves every game that lists it.
@@ -138,7 +176,7 @@ A web game lists the plugin the same way, imports `../schema/lifetime.generated.
 
 ## See also
 
-- [Plugins in C++](../reference/cpp/plugins.md): `oly::app::Plugin`, `installPlugin` and `plugin`.
+- [Plugins in C++](../reference/cpp/plugins.md): `oly::app::Plugin`, `installPlugin`, `plugin`, `Config` and `Settings`.
 - [CMake](../reference/cmake.md): `oly_add_plugin` and its arguments.
 - [Loop](../reference/contract/loop.md): phases and their order.
 - [Known limitations](../reference/limits.md): what a plugin cannot give the C API and TypeScript.

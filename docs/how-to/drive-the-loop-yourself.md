@@ -18,6 +18,17 @@ engine.frame(0.0);
 
 Register the game's systems, handlers and hooks between `setUpGame` and the first `frame`. The first `frame` closes the registration and only records the time.
 
+To set the `Config` of the plugins, build a `PluginConfigs` and pass it as the second argument; a plugin you do not set gets its defaults, and a config set for a plugin the game does not turn on stops `setUpGame` with `OLY_ASSERT` ([Plugins in C++](../reference/cpp/plugins.md#pluginconfigs)):
+
+```cpp
+oly::app::PluginConfigs configs;
+configs.set<oly::profiler::Plugin>({.frames = 1200});
+
+oly::app::setUpGame(engine, std::move(configs));
+```
+
+The vsync of a headless engine is `EngineConfig::display`, which nothing applies: no `GpuDevice` runs ([`DisplaySettings`](../reference/cpp/engine-and-systems.md#displaysettings)).
+
 ## 2. Call `frame` once per step
 
 With the default `fixedHz` of 60, a time that grows by `1 / 60` per call runs one fixed step per call. Ten seconds of game take 600 calls:

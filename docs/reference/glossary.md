@@ -142,7 +142,7 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | stable id: a 64-bit id computed from the qualified name, the same in every build and process | `core::stableIdOf`, `ecs::findComponentId(stableId)` | `olyResolveComponent`, `olyResolveEvent`, `olyResolveAction`, `olyResolveMachine`, `olyResolveState` (two `uint32_t` halves) | `stableId` of an entry |
 | reflection table: the constant data that describes every type of the game's schema, plugins first | `oly::app::reflectionTable()` | `olyReflection*` | — |
 | type descriptor: one entry of the reflection table: qualified name, stable id, kind, size, alignment, padding, fields and enum values | `core::TypeDescriptor`, `core::FieldDescriptor`, `core::findTypeDescriptor` | `olyReflection*` | — |
-| set up the game: declare the schema, then install the plugins | `oly::app::setUpGame(engine)`, which calls `oly::app::declareSchema(engine)` | done by `olyEngineCreate` | done by `Runtime.createEngine` |
+| set up the game: declare the schema, then install the plugins | `oly::app::setUpGame(engine, configs)`, which calls `oly::app::declareSchema(engine)` | done by `olyEngineCreate` | done by `Runtime.createEngine` |
 
 ## Save and restore
 
@@ -159,6 +159,8 @@ The names of the docs and of the code. One concept has one name, the same in C++
 |---|---|---|---|
 | plugin: engine-level features a game turns on in its build | `oly::app::Plugin` (`install(engine)`); `oly_add_plugin`, `oly_add_engine_plugin`, `oly_add_game(... PLUGINS ...)` | — | — |
 | install a plugin / reach an installed plugin | `Engine::installPlugin<P>()` / `Engine::plugin<P>()` | — | — |
+| plugin config: the options a plugin reads once, when it installs; a change applies at the next start of the game | `P::Config`, `oly::app::PluginConfigs`, `Engine::installPlugin<P>(config)`, `Game::configurePlugins` | — | — |
+| plugin settings: the options a plugin applies while the game runs, a resource on the side of the frame where the plugin applies it | `P::Settings`, `FrameRes<P::Settings>`, `Res<P::Settings>` | — | — |
 | service: an implementation of a role that a plugin provides and the game chooses; read as a `World` resource | `Engine::provideService<Role>`, `Engine::chooseService<Role>`, `Engine::service<Role>`, `oly::app::Service<Role>` | — | — |
 | role: the class a service implements and others use through its interface | the `Role` type argument | — | — |
 | provider: a named implementation of a role | the `provider` name of `provideService` and `chooseService`; `Service<Role>::provider` | — | — |
@@ -225,7 +227,8 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | desktop window and loop | `oly::native_host::Window`, `WindowConfig`, `run`, `RunOptions` | — | `runInBrowser`, `attachBrowserInput` (`@oly/web-host`) |
 | host device: a hardware resource the operating system hands to the program and the game uses to show, play or receive the player: the window, the GPU, audio, input devices; only the window and the GPU have code | `oly::app::HostWindow`, `oly::app::GpuDevice` | — | — |
 | host window: the role of the window the host opens; the native host provides it as `"sdl"` | `oly::app::HostWindow`, `oly::native_host::Window`, `installWindow` | — | — |
-| GPU device: the role that opens and presents the frame; a plugin provides it and the game chooses | `oly::app::GpuDevice`, `oly::sdl_renderer::Device` | — | — |
+| GPU device: the role that opens and presents the frame; a plugin provides it and the game chooses | `oly::app::GpuDevice`, `oly::sdl_renderer::Device`, `oly::render2d::Device` | — | — |
+| display settings: the engine's settings for the screen, the request that the `Engine` passes to the chosen GPU device before the next frame | `oly::app::DisplaySettings`, `EngineConfig::display`, `GpuDevice::setVsync`, `GpuDevice::vsync` | — | — |
 | event filter: a function that sees every SDL event before the action map and may withhold a key press, a mouse motion or a mouse press | `Window::addEventFilter`, `removeEventFilter`, `EventFilter` | — | — |
 | script invoker: the function a client installs to run its script systems, handlers, tasks and hooks | — | `olyEngineSetScriptInvoker` | installed by `Runtime.createEngine` |
 | game template: the files `oly new` copies into a new game | `templates/game/` | — | — |

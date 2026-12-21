@@ -24,11 +24,14 @@ class Game {
   const WindowConfig& windowConfig() const noexcept;
   const oly::app::EngineConfig& engineConfig() const noexcept;
 
+  virtual void configurePlugins(oly::app::PluginConfigs& configs);
   virtual void onStart(oly::app::Engine& engine, Window& window) = 0;
 };
 ```
 
 The base class of a desktop game: it holds the window configuration, the engine configuration and the game's own state. A `Game` cannot be copied. The default engine configuration has `threadCount = 0`, every core of the machine ([Engine, loop and systems in C++](cpp/engine-and-systems.md)).
+
+`runGame` calls `configurePlugins` once, after the `Window` is installed and before `setUpGame`, with an empty [`PluginConfigs`](cpp/plugins.md#pluginconfigs): the game sets the `Config` of the plugins it turns on. The default sets none, so every plugin gets its defaults, and a game that does not override it compiles unchanged. A config set for a plugin the game does not turn on stops `setUpGame` with `OLY_ASSERT`. A game reads the player's options file in its constructor or in `configurePlugins`.
 
 `runGame` calls `onStart` once, with the window open, on an `Engine` that `setUpGame` has set up, before the first frame.
 
@@ -37,6 +40,10 @@ class MyGame : public oly::native_host::Game {
  public:
   MyGame()
     : Game({"<game>", 640, 360}) {}
+
+  void configurePlugins(oly::app::PluginConfigs& configs) override {
+    configs.set<oly::profiler::Plugin>({.frames = 1200});
+  }
 
   void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
     engine.addSystem<&draw>(oly::app::Render{}, "draw");
@@ -71,7 +78,7 @@ int runGame(Game& game, RunOptions options = {});
 
 A thrown value that is not a `std::exception` ends the process.
 
-`runGame(Game&, RunOptions)` catches nothing. In order, it creates the `World`, creates the `Engine` with `game.engineConfig()`, opens a `Window` with `game.windowConfig()` and installs it with [`installWindow`](#installwindow), calls `oly::app::setUpGame`, calls `game.onStart(engine, window)`, and returns `run(engine, window, options)`. When it returns or throws, the `Engine` is destroyed first, with the `Window` it owns, then the `World`. `runGame<G>` destroys the `Game` after them. This overload does not call `SDL_Quit`: a program that uses it calls `SDL_Quit` itself before it ends.
+`runGame(Game&, RunOptions)` catches nothing. In order, it creates the `World`, creates the `Engine` with `game.engineConfig()`, opens a `Window` with `game.windowConfig()` and installs it with [`installWindow`](#installwindow), calls `game.configurePlugins(configs)` on an empty `PluginConfigs`, calls `oly::app::setUpGame(engine, configs)`, calls `game.onStart(engine, window)`, and returns `run(engine, window, options)`. When it returns or throws, the `Engine` is destroyed first, with the `Window` it owns, then the `World`. `runGame<G>` destroys the `Game` after them. This overload does not call `SDL_Quit`: a program that uses it calls `SDL_Quit` itself before it ends.
 
 ## The window
 

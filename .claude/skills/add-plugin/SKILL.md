@@ -26,13 +26,14 @@ Most of what a plugin needs fails loudly: a wrong `DEPENDS` does not link, a bad
 | belongs to one game or to a third party | that game's repository, `oly_add_plugin` | `docs/how-to/write-a-plugin.md`, and stop here |
 | exists only to test the plugin mechanism | `engine/testing/fixture/plugins/` | the plugins beside it, and stop here |
 
-A new plugin is new public API, so `docs/how-to/contributor/make-a-change.md` asks for an agreed design first. With no spec, plan or clear description from the user, propose these five answers in a few lines and wait for a yes. They are expensive to change once games use them:
+A new plugin is new public API, so `docs/how-to/contributor/make-a-change.md` asks for an agreed design first. With no spec, plan or clear description from the user, propose these six answers in a few lines and wait for a yes. They are expensive to change once games use them:
 
 1. the name, `[a-z][a-z0-9_]*`, with the suffix `2d` or `3d` when it works in one dimension only;
 2. what the `.oly` declares, if anything;
 3. the phase its systems run in (step 4);
 4. the modules (`DEPENDS`) and plugins (`PLUGINS`) it uses;
 5. where it builds: everywhere, native only, or only with the native host.
+6. its options, if any: a `Config` read once at install and a `Settings` applied while the game runs, and the side of the frame where it applies the `Settings` (`docs/reference/cpp/plugins.md#config-and-settings`). Options never go in the `.oly`.
 
 ## 2. Copy the shape of the closest plugin
 
@@ -45,6 +46,7 @@ Read one existing plugin whole before writing. It shows the current conventions 
 | types and functions only, nothing to install | `plugins/shapes2d/` |
 | a dependency on other plugins, and benchmarks | `plugins/physics2d/` |
 | a window or a GPU device | `plugins/sdl_renderer/`, `plugins/render2d/` |
+| a `Config` or a `Settings` | `plugins/profiler/` (a `Config`), `engine/testing/fixture/plugins/tuning/` (both, one on each side) |
 
 ```
 plugins/<name>/
@@ -140,7 +142,7 @@ The `dev` preset does not build the native host, so there the first form does no
 
 | File | What goes in |
 |---|---|
-| `docs/reference/plugins/<name>.md` | the reference page; the file name uses `-` where the plugin name has `_` |
+| `docs/reference/plugins/<name>.md` | the reference page, with its `Config` and `Settings`, the side of the `Settings` and when a change applies; the file name uses `-` where the plugin name has `_` |
 | `docs/reference/plugins/README.md` | a row: what it adds, how to turn it on, environments |
 | `docs/README.md` | a row in the Plugins table |
 | `docs/explanation/architecture/plugins.md` | a `## <name>` section on how it works inside, and a row in the phase table for each phase it adds |

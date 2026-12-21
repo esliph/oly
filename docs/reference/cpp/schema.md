@@ -189,7 +189,7 @@ The stable id of a qualified name: the 64-bit FNV-1a of its bytes, the same in e
 ### `oly::app::setUpGame`
 
 ```cpp
-void setUpGame(Engine& engine);
+void setUpGame(Engine& engine, PluginConfigs configs = {});
 ```
 
-Defined by `game_setup.generated.cpp`. It calls `declareSchema`, then installs the game's plugins in dependency order, the dimension's plugin first ([Plugins in C++](plugins.md)). Call it once per `Engine`, before anything else is registered. `runGame` on the desktop and `olyEngineCreate` on the web call it ([Native host](../native-host.md), [C API](../c-api.md)); a `main` that drives the loop itself calls it.
+Defined by `game_setup.generated.cpp`. It calls `declareSchema`, then installs the game's plugins in dependency order, the dimension's plugin first, each with the `Config` set for it in `configs` or its defaults, and stops with `OLY_ASSERT` when `configs` holds a config for a plugin the game does not turn on ([Plugins in C++](plugins.md#pluginconfigs)). Call it once per `Engine`, before anything else is registered. `runGame` on the desktop and `olyEngineCreate` on the web call it ([Native host](../native-host.md), [C API](../c-api.md)); a `main` that drives the loop itself calls it.

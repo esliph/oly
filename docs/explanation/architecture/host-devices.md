@@ -25,7 +25,13 @@ A factory may read another role with `engine.frameService<OtherRole>()`: the `Gp
 
 ## The frame bracket
 
-`Engine::frame` owns the present. With a resolved `GpuDevice`, it calls `beginFrame()`, runs the frame phases (`Render`, `Overlay` and any other `Frame` phase), then calls `present()`. A `beginFrame` that returns `false` skips the frame phases of that frame, not the fixed steps and not the extraction. With no `GpuDevice` (headless, web, a test with no render) the phases run unbracketed.
+`Engine::frame` owns the present. With a resolved `GpuDevice`, it calls `setVsync(bool)` when [`DisplaySettings::vsync`](../../reference/cpp/engine-and-systems.md#displaysettings) changed, then `beginFrame()`, runs the frame phases (`Render`, `Overlay` and any other `Frame` phase), then calls `present()`. A `beginFrame` that returns `false` skips the frame phases of that frame, not the fixed steps and not the extraction. With no `GpuDevice` (headless, web, a test with no render) the phases run unbracketed.
+
+## The display request
+
+`GpuDevice` has two calls for vsync: `setVsync(bool)`, the request, and `vsync()`, the mode in effect. The game writes the request in one place, the frame resource `DisplaySettings`, whichever renderer it chose: with one field per renderer, a write to the field of the renderer the game did not choose would do nothing. The `Engine` passes a changed value to the chosen device before `beginFrame`, so a change written during frame N applies at frame N + 1, and a device that refuses the mode (a window with neither mailbox nor immediate presentation, a driver with no vsync) keeps its own mode, which `vsync()` reports.
+
+The `Engine` remembers the last value it passed instead of asking the device, so a request that the device dropped is not repeated every frame. It passes the request before `beginFrame` and not after, so a frame the device skips (a minimized window) still takes it.
 
 The render system does not present: `inspector_imgui` draws in `Overlay`, after `Render`, so a present inside `Render` would land before its draw. One owner of the bracket also means a second render enters as a plugin with no change to the host.
 

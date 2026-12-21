@@ -25,8 +25,8 @@ class Device final : public app::GpuDevice {
  public:
   explicit Device(app::HostWindow& window); // throws std::runtime_error with SDL's message
   SDL_Renderer* renderer() const noexcept;
-  void setVsync(bool enabled) noexcept;
-  bool vsync() const noexcept;
+  void setVsync(bool enabled) noexcept override;
+  bool vsync() const noexcept override;
   bool beginFrame() override;
   void present() override;
 };
@@ -42,17 +42,18 @@ A draw system takes `FrameRes<oly::sdl_renderer::Device>` and draws on `renderer
 
 The renderer opens with vsync on, so `present` waits for the display's refresh and the loop runs at its rate. Where the driver has no vsync, the dummy video driver included, SDL emulates it with a sleep at the display's refresh interval, 60 Hz with no display: a headless run is paced too.
 
-- `setVsync(false)` turns vsync off and the loop runs as fast as the frames allow; `setVsync(true)` turns it back on.
-- The request takes effect at the next `beginFrame`, on the thread that calls `frame`, so a draw system may call it. A mode the driver refuses is dropped.
+A game asks for a mode through [`DisplaySettings::vsync`](../cpp/engine-and-systems.md#displaysettings), the same field for every renderer, and does not call `setVsync`.
+
+- `DisplaySettings::vsync = false` turns vsync off and the loop runs as fast as the frames allow; `true` turns it back on.
+- The `Engine` passes a change to `setVsync` before the next `beginFrame`, on the thread that calls `frame`, so a draw system may write it. A mode the driver refuses is dropped.
 - `vsync()` is the mode in effect, not the last request.
 
 ```cpp
 void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
-  engine.frameService<oly::app::GpuDevice>();
-  engine.frameResource<oly::sdl_renderer::Device>().setVsync(false);
+  engine.frameResource<oly::app::DisplaySettings>().vsync = false;
 }
 ```
 
-`frameService<GpuDevice>()` resolves the role, which opens the device before the first `frame`.
+To start with vsync off, set `EngineConfig::display` instead.
 
 The device dies after the plugins and before the window it draws on ([Frame services](../cpp/engine-and-systems.md#frame-services)).
