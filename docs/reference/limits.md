@@ -10,7 +10,8 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 |---|---|
 | sparse storage, relations between entities | a later phase |
 | world streaming (cells loaded around a source) | a later phase |
-| MSVC | 7c |
+| prebuilt engine, so a game compiles no engine source | 7c |
+| MSVC | 7d |
 
 - **Solid bodies are kinematic.** `physics2d` separates colliders and removes the velocity between them; it has no mass, friction, bounce, rotation or continuous collision ([physics2d](plugins/physics2d.md#limits)).
 - **The engine draws sprites and tile chunks, on `native` only.** [`render2d`](plugins/render2d.md) draws them on the desktop, over Vulkan; anything else the game draws in a `Render` system, from the snapshots its `Extract` systems fill ([Native host](native-host.md)). There is no `render2d` on `web`: a TypeScript system draws on the canvas in `Extract`, because it takes the `World`.
@@ -25,6 +26,9 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 
 - **`oly` runs on Linux and on Windows in Git Bash only.** No MSVC (a Windows game builds with MinGW), no macOS, no PowerShell and no `cmd` ([The `oly` command](cli.md)).
 - **`oly build --release` builds desktop games only.** On a web game it exits with 64.
+- **`oly package` is for desktop games.** A web game exits with 64; it has no crash log, no symbols and no `dist/`.
+- **The Linux package needs glibc 2.38 or newer.** Measured on 2026-12-21 from the symbol versions that `objdump -T` lists in the packaged Enxame and in a template game, the highest of which is `GLIBC_2.38`. The build image has glibc 2.41, so the number is a property of the symbols the engine and SDL3 use, not of the image. `libstdc++` and `libgcc` are linked statically. A Windows package loads only system DLLs.
+- **The package holds no installer, signature, icon or updater.** It is a folder and a zip.
 - **No shared library for foreign clients.** The C API headers are valid C and a C test drives an engine through them, but no build makes a `.so` or `.dll`.
 - **Windows is checked under Wine and by hand only.** The test suite runs under Wine (`./spur windows-test`); no Windows machine runs it.
 - **The Linux window is checked by hand only.** The tests use SDL's `dummy` video driver.

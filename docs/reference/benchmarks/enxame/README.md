@@ -436,6 +436,31 @@ Not gated (design §6.7): the ratios are recorded, with no target. A is phase 4 
 - With the pipeline on, 297 of the first 300 `step` marks overlap a `render` mark: the overlap of the section "Phase 6a", read in the trace file. That reading predates the review fix that moved the pipelined `step` marks from the `frames` lane to the `simulation` lane, where they no longer cross the `render` marks.
 - **Not recorded: the trace opened in ui.perfetto.dev and the Profiler window on Windows.** Both are for the user to look at.
 
+## Phase 7b (the distribution build)
+
+### The packaged Enxame against the measurement build
+
+- Command: `./spur dev sh games/enxame/tests/package_gate.sh linux` and `./spur windows sh games/enxame/tests/package_gate.sh windows` (Wine), 2026-12-21. The script builds `--release` and `oly package`, extracts the zip into `/tmp/Enxame jogo/` and runs both executables from `/` with 1 and 8 threads.
+- Every scenario gave one `measures.worldHash` on the four runs (the `--release` executable and the packaged one, 1 and 8 threads), on Linux and under Wine. This is the hash of the roadmap's row 16 for the distribution build: leaving `inspector_imgui` and `profiler` out, the `-g` split and the host's changes do not move the simulation.
+
+| scenario | size | steps |
+|---|---|---|
+| S1 | 1000 | 120 |
+| S2 | 50000 | 120 |
+| S3 | 10000 | 120 |
+| S5 | 2000 | 10000 |
+| S6 | 1000 | 120 |
+| S7 | 10000 | 1700 |
+| S8 | 2000 | 50 |
+| S8w | 2000 | 100 |
+
+- S8 runs 50 steps, not 120: the first wave is cleared at step 60, and from there the world is empty and its hash is `0xcbf29ce484222325`, which any two executables share. The gate fails if S8 gives that hash.
+- S4 at 1000 restores both worlds like the saved ones in the package.
+- `nm -C` on the symbols finds the game's own symbols and no `oly::inspector`, `oly::profiler` or `ImGui`.
+- `--trace` exits with 64 and `this build has no profiler`. On Linux, `--frames 120` from `/` with `SDL_VIDEO_DRIVER=offscreen` exits 0 and `--frame-report` writes its file.
+- `oly test` and `oly test --release` of the Enxame pass every `enxame.hash.*`, `enxame.run.*` and `enxame.save.*` test, so the hashes recorded in `game.cmake` are unchanged. `enxame.phase_order` (a `physics2d::Collision` flush the test does not list) fails in both builds and `enxame.railgun` aborts in `Debug`; both fail without the changes of this phase too.
+- Not recorded: the window on a real GPU and on Windows from Explorer. Both are for the user to look at.
+
 ## Limits
 
 - Absolute numbers are context; compare ratios measured in the same session.

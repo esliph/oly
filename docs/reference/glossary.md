@@ -242,6 +242,12 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | pinned version | the `OLY_VERSION` of a game's `oly.env`: the engine release the game builds with |
 | local mode | `OLY_ENGINE_DIR` names an engine checkout, and `oly` takes the tools, the template, the C++ source, `oly-schema` and the npm packages from it |
 | `toolchain.env` | the file at the engine root with the toolchain versions; the Dockerfiles, `oly doctor` and the configure check read it |
+| distribution | a build configured with `OLY_DISTRIBUTION`: the game the player gets. Its development plugins are out, and the host reads `oly::app::buildInfo().distribution` to resolve assets beside the executable, write a crash log and open no console |
+| development plugin | a plugin a game lists in `DEV_PLUGINS`: in the game outside a distribution, absent from a package. Code that names one is inside `#if OLY_DEV_PLUGINS` |
+| package | what `oly package` writes in `dist/`: the folder, the `.zip` and the symbols folder of one game, version and platform |
+| symbols | the debug information of a package, split from the executable into `<package>-symbols/<build id>/`; `oly symbolize` reads it |
+| build id | the identifier of one executable that the crash log and the symbols folder repeat: the GNU build id on Linux, the GUID of the `RSDS` debug entry on Windows |
+| crash log | the `crash-<date and time>.log` that a distribution writes when the process dies of a fatal signal or exception |
 | consumer test | the test that creates a game with `oly new` in local mode and builds and tests it |
 | staged release | the release files written to `build/release/<version>/` by `./spur stage`, in GitHub's layout |
 

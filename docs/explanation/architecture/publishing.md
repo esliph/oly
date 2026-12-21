@@ -147,7 +147,20 @@ flowchart TD
 
 ## Game builds are `Debug`
 
-`oly build`, `oly test` and `oly run` configure with `CMAKE_BUILD_TYPE=Debug`, so `OLY_ASSERT` stops a contract violation in a game. Debug stays the default. `--release` configures `Release` in its own directory (`build/cmake-release`), for measuring and not for shipping: shipping builds are phase 7 of the roadmap. The engine's release presets are for measuring, not for the game's everyday loop.
+`oly build`, `oly test` and `oly run` configure with `CMAKE_BUILD_TYPE=Debug`, so `OLY_ASSERT` stops a contract violation in a game. Debug stays the default. `--release` configures `Release` in its own directory (`build/cmake-release`), for measuring: it is the same game with no asserts and no packaging. The engine's release presets are for measuring, not for the game's everyday loop.
+
+Shipping has its own build, `oly package`: `Release` with debug information, in `build/cmake-distribution`, configured with `OLY_DISTRIBUTION=ON`. The build does three things that `--release` does not: the game's `DEV_PLUGINS` leave the build, the executable is stripped and its debug information goes to a symbols folder named by the build id, and the host behaves as a player's game (assets beside the executable, no hot reload, a crash log, no console on Windows). The first two are rules of the game's CMake. The third is data that the game's build gives the host through `oly::app::buildInfo()`, so the engine's libraries are the same in every `Release` build.
+
+### How a distribution differs from a measurement build
+
+| | `oly build --release` | `oly package` |
+|---|---|---|
+| Directory | `build/cmake-release` | `build/cmake-distribution` |
+| Development plugins | in the game | out of the game |
+| Debug information | none | in the symbols folder, not in the executable |
+| `assetRoot` | the working folder | the executable's folder |
+| Crash log | none | yes |
+| World hash of a scenario | the same | the same |
 
 ## The engine as a subproject
 

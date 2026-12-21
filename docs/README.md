@@ -69,6 +69,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [Load assets](how-to/load-assets.md) | How do I read an atlas or the chunks of a map from files, free what left, and see an edited file without a restart? |
 | [Use a plugin](how-to/use-a-plugin.md) | How do I turn on a plugin that already exists? |
 | [Write a plugin](how-to/write-a-plugin.md) | How do I move components, events and systems into a plugin and share it between games? |
+| [Package a game](how-to/package-a-game.md) | How do I turn a desktop game into a folder and a zip for players, and read the crash log they send back? |
 | [Upgrade the engine](how-to/upgrade-the-engine.md) | How do I move a game to another engine release? |
 | [Set up the CI of a game](how-to/set-up-game-ci.md) | How do I run the tests of a game on every push? |
 | [Build with an engine checkout](how-to/build-with-an-engine-checkout.md) | How do I change the engine and a game together? |
