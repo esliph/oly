@@ -206,3 +206,29 @@ TEST_CASE("a headless engine keeps DisplaySettings and applies nothing") {
 
   CHECK_FALSE(engine.frameResource<DisplaySettings>().vsync);
 }
+
+TEST_CASE("a pipelined engine passes a vsync change to the device once, and nothing without a change") {
+  DeviceLog log;
+  oly::ecs::World world;
+  Engine engine(world, EngineConfig{.threadCount = 2, .pipelined = true, .display = {}});
+  engine.provideFrameService<GpuDevice, RecordingDevice>("recording", [&log](Engine&) { return std::make_unique<RecordingDevice>(log); });
+  double now = 0.0;
+
+  const auto frame = [&] {
+    now += 1.0 / 60;
+    engine.frame(now);
+    engine.waitForSimulation();
+  };
+
+  frame();
+  frame();
+
+  CHECK(log.events == std::vector<std::string>{"vsync on", "begin", "begin"});
+
+  log.events.clear();
+  engine.frameResource<DisplaySettings>().vsync = false;
+  frame();
+  frame();
+
+  CHECK(log.events == std::vector<std::string>{"vsync off", "begin", "begin"});
+}
