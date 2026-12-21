@@ -43,6 +43,7 @@ Inside a game, the launcher finds the game by walking up from the current folder
 | `oly build [options]` | builds the game |
 | `oly test [options]` | builds the game, then runs `ctest --output-on-failure --no-tests=error` in its build folder |
 | `oly run [options] [arguments]` | builds the game and runs it |
+| `oly package [options]` | desktop game only: writes the folder, the `.zip` and the symbols of a distribution to `dist/` ([`oly package`](#oly-package)) |
 | `oly clean` | removes `build/` |
 | `oly sync` | installs the npm packages of a web game, as `package.json` and the mode ask ([Local mode](#local-mode)); `oly build` runs it |
 | `oly platform` | prints the host platform: `linux-x64` or `windows-x64` |
@@ -104,6 +105,7 @@ The build folder depends on the options:
 | `build/cmake` | the default |
 | `build/cmake-release` | `--release` |
 | `build/cmake-windows` | `--platform windows` on Linux |
+| `build/cmake-distribution` | `oly package` (`-windows` and `-docker` as above) |
 | `<folder>-docker` | the same build in a container, for example `build/cmake-release-docker` |
 
 The game executable is `<folder>/games/<target>` (`.exe` on Windows). A web build also writes `build/web/`: `index.html`, the bundled `main.js`, `<target>.mjs` and `<target>.wasm`.
@@ -111,6 +113,20 @@ The game executable is `<folder>/games/<target>` (`.exe` on Windows). A web buil
 `oly test` ignores the arguments after the options. `oly run` on a desktop game runs the executable with the arguments after the options; on a web game it serves `build/web/` on port 8000 and ignores them.
 
 A web build always builds `Debug`. It stops when `EMSDK` is not set, and when `package.json` names `@oly` tarballs of another version than `oly.env`.
+
+### `oly package`
+
+`oly package` takes `--docker`, `--host` and `--platform windows`, as `oly build` does. It does not take `--release`: a package is always a release, and the option stops the command with `a package is always a release: drop --release`. It stops for a web game, and when `OLY_GAME_VERSION` of `oly.env` is missing or has a character other than a letter, a digit, `.`, `+` or `-`.
+
+It configures `build/cmake-distribution` (`-windows` and `-docker` as in [`oly build`](#oly-build-oly-test-and-oly-run)) with `CMAKE_BUILD_TYPE=Release`, `OLY_DISTRIBUTION=ON` and `-g` added to `CMAKE_C_FLAGS_RELEASE` and `CMAKE_CXX_FLAGS_RELEASE`, builds the target `<game>_package` and installs its component ([`OLY_DISTRIBUTION`](cmake.md#oly_distribution)). With `<name>` as `<game>-<version>-<platform>`, where the platform is `linux-x64` or `windows-x64`, it writes:
+
+| Path | What it holds |
+|---|---|
+| `dist/<name>/` | the stripped executable, `assets/` and `LICENSES.txt` |
+| `dist/<name>.zip` | the same folder, zipped |
+| `dist/<name>-symbols/<build id>/` | the debug information of this build. Keep it: `oly symbolize` reads the crash log of a player with it |
+
+The three paths are printed. The run builds in `dist/.staging-<pid>/` and moves the result in at the end, so a failure leaves the previous package as it was. A new build of the same version replaces the folder and the zip and adds its own folder to the symbols; the symbols of the earlier builds stay. `oly clean` removes `build/` and keeps `dist/`.
 
 ### `oly upgrade`
 

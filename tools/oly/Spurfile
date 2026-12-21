@@ -107,6 +107,9 @@ _target=
 # Set by _start: 1 for --release, or empty.
 _release=
 
+# Set by oly package before _start: 1 for a distribution build, or empty.
+_distribution=
+
 # The container sees the game at /game, the host at its own path: one CMake cache cannot serve both, so each runner
 # and each target platform has its own build directory.
 _cmake_directory() {
@@ -114,6 +117,10 @@ _cmake_directory() {
 
   if [ -n "$_release" ]; then
     _directory=$_directory-release
+  fi
+
+  if [ -n "$_distribution" ]; then
+    _directory=$_directory-distribution
   fi
 
   if [ "$_target" = windows ]; then
@@ -153,6 +160,65 @@ _build_native() {
   _directory=$(_cmake_directory)
   cmake -S . -B "$_directory" $(_generator_arguments) $(_toolchain_arguments) -DCMAKE_BUILD_TYPE=$(_build_type) -DOLY_BUILD_NATIVE_HOST=ON "-DFETCHCONTENT_SOURCE_DIR_OLY=$_source"
   cmake --build "$_directory" -j "$_build_jobs"
+}
+
+# The platform a package is for: windows-x64 for --platform windows, else the host's.
+_package_platform() {
+  if [ "$_target" = windows ]; then
+    echo windows-x64
+  else
+    _platform
+  fi
+}
+
+# Removes what the run left in dist/ before failing, so that no half package stays: _package_fail <message>
+_package_fail() {
+  rm -rf "$_staging"
+  _fail 1 "$1"
+}
+
+# The package is built, installed and zipped in dist/.staging-<pid>/ and moved in whole at the end: a failure before the move
+# leaves the previous package as it was. The symbols of earlier builds stay, one folder per build id, so the crash logs of an
+# earlier zip stay readable.
+_package() {
+  _name=$_game-$_version-$(_package_platform)
+  _staging=dist/.staging-$$
+  _stage=$_staging/stage
+  _source=$(_engine_source)
+  _directory=$(_cmake_directory)
+  _flags="-O3 -DNDEBUG -g"
+
+  # -g goes in CMAKE_*_FLAGS_RELEASE, not CMAKE_*_FLAGS, which would erase the -D__USE_MINGW_ANSI_STDIO=1 of the MinGW toolchain file.
+  mkdir -p "$_stage" || _fail 1 "could not create $_staging"
+  cmake -S . -B "$_directory" $(_generator_arguments) $(_toolchain_arguments) -DCMAKE_BUILD_TYPE=Release -DOLY_DISTRIBUTION=ON -DOLY_BUILD_NATIVE_HOST=ON \
+    "-DCMAKE_C_FLAGS_RELEASE=$_flags" "-DCMAKE_CXX_FLAGS_RELEASE=$_flags" "-DFETCHCONTENT_SOURCE_DIR_OLY=$_source" \
+    && cmake --build "$_directory" --target "${_game}_package" -j "$_build_jobs" \
+    && cmake --install "$_directory" --component "${_game}_package" --prefix "$_stage" \
+    || _package_fail "building the package failed (see above)"
+
+  _buildId=$(ls "$_stage/symbols" 2> /dev/null | head -n 1)
+  [ -n "$_buildId" ] || _package_fail "the install wrote no symbols: $_stage/symbols is empty"
+
+  mv "$_stage/package" "$_staging/$_name" || _package_fail "the install wrote no package folder"
+  mkdir "$_staging/$_name-symbols" && mv "$_stage/symbols/$_buildId" "$_staging/$_name-symbols/$_buildId" || _package_fail "could not stage the symbols"
+  (cd "$_staging" && cmake -E tar cf "$_name.zip" --format=zip "$_name") || _package_fail "creating $_name.zip failed"
+
+  # An executable that runs holds its folder on Windows: the zip of the old package stays until the folder is gone.
+  if [ -e "dist/$_name" ] && ! rm -rf "dist/$_name"; then
+    _package_fail "could not remove dist/$_name: close the game if it runs. The old zip is kept"
+  fi
+
+  mv "$_staging/$_name" "dist/$_name" || _package_fail "could not move the package to dist/$_name"
+  rm -f "dist/$_name.zip"
+  mv "$_staging/$_name.zip" "dist/$_name.zip" || _package_fail "could not move the zip to dist/$_name.zip"
+  mkdir -p "dist/$_name-symbols"
+  rm -rf "dist/$_name-symbols/$_buildId"
+  mv "$_staging/$_name-symbols/$_buildId" "dist/$_name-symbols/$_buildId" || _package_fail "could not move the symbols to dist/$_name-symbols"
+  rm -rf "$_staging"
+
+  printf 'package: dist/%s/\n' "$_name"
+  printf 'zip: dist/%s.zip\n' "$_name"
+  printf 'symbols: dist/%s-symbols/%s/\n' "$_name" "$_buildId"
 }
 
 # local when OLY_ENGINE_DIR names a checkout, else pinned.
@@ -643,6 +709,38 @@ test: ## build the game and run its tests
   shift "$_consumed"
   _build
   ctest --test-dir "$(_cmake_directory)" --output-on-failure --no-tests=error
+
+## Package a desktop game for one platform: dist/<game>-<version>-<platform>/, its .zip and the symbols of this build in
+## dist/<game>-<version>-<platform>-symbols/<build id>/. The version is OLY_GAME_VERSION of oly.env. It takes the options of
+## build except --release: a package is always a release.
+##
+##   oly package --platform windows
+package: ## package a desktop game: a folder, a .zip and the symbols, in dist/
+  _expecting_platform=
+
+  for _argument in "$@"; do
+    if [ -n "$_expecting_platform" ]; then
+      _expecting_platform=
+      continue
+    fi
+
+    case $_argument in
+      --docker | --host) ;;
+      --platform) _expecting_platform=1 ;;
+      --release) _fail 64 "a package is always a release: drop --release" ;;
+      *) _fail 64 "unknown option: $_argument" ;;
+    esac
+  done
+
+  [ "$(_env_value OLY_ENVIRONMENT)" = native ] || _fail 64 "oly package is for native games"
+  _game=$(_env_value OLY_GAME)
+  _version=$(_env_value OLY_GAME_VERSION)
+  printf '%s' "$_version" | LC_ALL=C grep -Eq '^[0-9A-Za-z][0-9A-Za-z.+-]*$' || _fail 64 "OLY_GAME_VERSION must match [0-9A-Za-z][0-9A-Za-z.+-]*: $_version"
+
+  _distribution=1
+  _start "$@"
+  shift "$_consumed"
+  _package
 
 ## Build the game and run it; the arguments go to the game.
 ##

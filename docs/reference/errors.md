@@ -352,6 +352,11 @@ The launcher's messages start with `oly: `; a command's start with `oly <command
 | `the host tools do not match toolchain.env (see above)` | `oly build`, `oly test`, `oly run` (on the host) | a line of the check above it is not `ok` | install what that line says, or build with `--docker` |
 | `--platform is windows` | `oly build`, `oly test`, `oly run` | `--platform` with another value, or none | pass `--platform windows` |
 | `--platform windows is for native games`, `--release is for native games` | `oly build`, `oly test`, `oly run` | the option on a web game | build a web game without it |
+| `a package is always a release: drop --release` | `oly package` | `--release` was passed | remove it |
+| `oly package is for native games` | `oly package` | the game is a web game | package a native game |
+| `oly.env has no OLY_GAME_VERSION`, `OLY_GAME_VERSION must match [0-9A-Za-z][0-9A-Za-z.+-]*: <version>` | `oly package` | the key is missing, or the version has a character the file name must not carry | set it in `oly.env`, as `1.0.0` |
+| `building the package failed (see above)`, `the install wrote no symbols: <folder> is empty`, `creating <name>.zip failed` | `oly package` | a step of the build or of the install failed; the lines above say which | fix that step and run it again. The previous package is intact |
+| `could not remove dist/<name>: close the game if it runs. The old zip is kept` | `oly package` | on Windows, a running game holds the old folder | close the game |
 | `a desktop window cannot open in the container: run <path> on the host` | `oly run` | `oly run --docker` on a native game | run it on the host: `oly run --host` |
 
 ## See also

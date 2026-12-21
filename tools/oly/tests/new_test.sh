@@ -16,6 +16,8 @@ check "native game: exit 0" exit_is 0
 check "native game: oly.env has the target" has_line OLY_GAME=meu_jogo "$work/meu-jogo/oly.env"
 check "native game: oly.env has the environment" has_line OLY_ENVIRONMENT=native "$work/meu-jogo/oly.env"
 check "native game: oly.env has the version" has_line OLY_VERSION=0.1.0 "$work/meu-jogo/oly.env"
+check "native game: oly.env has the game's own version" has_line OLY_GAME_VERSION=0.1.0 "$work/meu-jogo/oly.env"
+check "native game: .gitignore ignores dist/" has_line "dist/" "$work/meu-jogo/.gitignore"
 check "native game: the schema is renamed" test -f "$work/meu-jogo/meu-jogo.oly"
 check "native game: no placeholder is left" no_placeholder_left "$work/meu-jogo"
 check "native game: .gitignore exists" test -f "$work/meu-jogo/.gitignore"

@@ -25,7 +25,7 @@ Both environments get these files.
 | `common/oly.env` | `oly.env` | the keys of [`oly.env`](#olyenv); `OLY_RUNNER=host` |
 | `common/CMakeLists.txt` | `CMakeLists.txt` | reads `OLY_VERSION` from `oly.env` (configure stops with `oly.env has no OLY_VERSION` without it), fetches the engine at the tag `v<version>` with `FetchContent` and includes `cmake/game.cmake` |
 | `common/game.oly` | `<game>.oly` | the schema: `tag Player` and `action move: axis2d` |
-| `common/gitignore` | `.gitignore` | `build/`, `node_modules/`, `web/dist/`, `web/schema/` and `*.tsbuildinfo` |
+| `common/gitignore` | `.gitignore` | `build/`, `dist/`, `node_modules/`, `web/dist/`, `web/schema/` and `*.tsbuildinfo` |
 | `common/gitattributes` | `.gitattributes` | `oly text eol=lf` |
 | `common/native/movement.cpp` | `native/movement.cpp` | the system `movePlayer`, registered with `OLY_SYSTEM(movePlayer);`: moves every `game::Player` by the `game::move` action at 200 pixels per second |
 | `common/native/systems.hpp` | `native/systems.hpp` | the declaration of `movePlayer`, for a shell that adds it with `Engine::addSystem` |
@@ -49,6 +49,7 @@ void movePlayer(oly::app::Query<oly::essentials2d::Position, oly::ecs::With<game
 | `OLY_VERSION` | the engine release the game builds with; `oly upgrade` changes it ([`oly upgrade`](cli.md#oly-upgrade)) |
 | `OLY_ENVIRONMENT` | `web` or `native` |
 | `OLY_GAME` | the CMake target |
+| `OLY_GAME_VERSION` | the game's own version, in the name of the package of `oly package` and in `buildInfo().version`. `0.1.0` in a new game. It may use a letter, a digit, `.`, `+` and `-` |
 | `OLY_RUNNER` | `host` or `docker`: where `oly build`, `oly test` and `oly run` run ([Docker](cli.md#docker)). Default: `host` |
 
 A web game names the version a second time, in the `@oly/core` and `@oly/web-host` URLs of `package.json`. `oly build` stops when the two differ.
