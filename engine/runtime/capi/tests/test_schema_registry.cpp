@@ -37,7 +37,7 @@ namespace {
 }
 
 namespace oly::app {
-  void setUpGame(Engine& engine) {
+  void setUpGame(Engine& engine, PluginConfigs) {
     engine.declareEvent<CapiTestEvent>("CapiTestEvent");
     engine.declareAction(capiJump().id);
     engine.declareAction(capiMove().id);

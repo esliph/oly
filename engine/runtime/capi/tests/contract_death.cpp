@@ -17,7 +17,7 @@
 #include "test_machines.hpp"
 
 namespace oly::app {
-  void setUpGame(Engine& engine) {
+  void setUpGame(Engine& engine, PluginConfigs) {
     engine.declareAction(oly::input::buttonAction("jump").id);
     engine.declareAction(oly::input::axis2dAction("move").id);
     engine.declareMachine(capiGame());

@@ -8,6 +8,7 @@
 
 #include "oly/app/engine.hpp"
 #include "oly/app/game.hpp"
+#include "oly/app/plugin_configs.hpp"
 #include "oly/app/schema.hpp"
 #include "oly/app/system_parameters.hpp"
 #include "oly/assets/handle.hpp"
@@ -56,6 +57,15 @@ TEST_CASE("setUpGame installs the dependency before the plugin that needs it") {
   Engine engine(world);
 
   oly::app::setUpGame(engine);
+
+  CHECK(engine.plugin<oly::counting::Plugin>().system() < engine.plugin<oly::doubling::Plugin>().system());
+}
+
+TEST_CASE("setUpGame with an empty PluginConfigs installs the same plugins") {
+  oly::ecs::World world;
+  Engine engine(world);
+
+  oly::app::setUpGame(engine, oly::app::PluginConfigs{});
 
   CHECK(engine.plugin<oly::counting::Plugin>().system() < engine.plugin<oly::doubling::Plugin>().system());
 }

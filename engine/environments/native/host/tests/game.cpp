@@ -163,7 +163,7 @@ namespace {
 }
 
 namespace oly::app {
-  void setUpGame(Engine& engine) {
+  void setUpGame(Engine& engine, PluginConfigs) {
     ++Probe::setUpCalls;
     const native_host::Window* window = engine.tryFrameResource<native_host::Window>();
     Probe::windowAtSetUp = window != nullptr && window->window() != nullptr;
