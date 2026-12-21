@@ -8,6 +8,7 @@
 #include <exception>
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -74,6 +75,8 @@ namespace oly::app {
     // caller reads its World between two frames only after Engine::waitForSimulation. Needs threads (OLY_ASSERT on a build
     // without them).
     bool pipelined = false;
+    // The initial DisplaySettings, inserted as a frame resource when the Engine is constructed.
+    DisplaySettings display = {};
   };
 
   class Engine {
@@ -217,6 +220,7 @@ namespace oly::app {
     // the frame resources.
     detail::FrameServiceRegistry frameServices_;
     GpuDevice* gpuDevice_ = nullptr; // the chosen device, set when registration closes; null when the role has no provider
+    std::optional<bool> passedVsync_; // the DisplaySettings::vsync last passed to gpuDevice_; empty before the first frame
     // Declared before plugins_: the plugins are destroyed first and may still reach a service.
     detail::ServiceRegistry services_;
     std::vector<std::pair<PluginKey, std::unique_ptr<Plugin>>> plugins_; // install order
@@ -724,6 +728,7 @@ namespace oly::app {
     void runFixedSteps(uint32_t count, FrameRecord& record);
     void recordStep(FrameRecord& record, uint64_t start, uint64_t end);
     void finishFrameRecord(const FrameTiming& timing);
+    void passVsyncToDevice();
     void runPhase(uint32_t phase);
     void runRebuild();
     uint32_t planSteps(double nowSeconds);

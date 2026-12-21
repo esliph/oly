@@ -64,6 +64,12 @@ namespace {
     }
 
     void present() override {}
+
+    void setVsync(bool) override {}
+
+    bool vsync() const override {
+      return true;
+    }
   };
 
   Log* pluginLog = nullptr; // installPlugin needs a default-constructible plugin
@@ -207,6 +213,12 @@ namespace {
 
     void present() override {
       bracketLog.push_back("present");
+    }
+
+    void setVsync(bool) override {}
+
+    bool vsync() const override {
+      return true;
     }
   };
 

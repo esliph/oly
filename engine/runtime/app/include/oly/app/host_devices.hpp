@@ -29,6 +29,13 @@ namespace oly::app {
     virtual void setLogicalSize(Extent size) = 0;
   };
 
+  // The player's display options, a frame resource the Engine inserts from EngineConfig::display. It is the request: the
+  // Engine hands a changed vsync to the GpuDevice before the next beginFrame, so a change written in frame N applies at the
+  // start of frame N + 1. The mode in effect is GpuDevice::vsync().
+  struct DisplaySettings {
+    bool vsync = true;
+  };
+
   class GpuDevice {
    public:
     virtual ~GpuDevice() = default;
@@ -36,5 +43,9 @@ namespace oly::app {
     // False when there is nothing to draw on (the window is minimized); the frame phases are then skipped.
     virtual bool beginFrame() = 0;
     virtual void present() = 0;
+    // The request applies at the next beginFrame; the device may refuse it (the window or the driver).
+    virtual void setVsync(bool enabled) = 0;
+    // The mode in effect, which may differ from the last request.
+    virtual bool vsync() const = 0;
   };
 }

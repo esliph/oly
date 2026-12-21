@@ -907,6 +907,12 @@ namespace {
     }
 
     void present() override {}
+
+    void setVsync(bool) override {}
+
+    bool vsync() const override {
+      return true;
+    }
   };
 
   void provideDeathDevice(Engine& engine, std::string_view provider) {
