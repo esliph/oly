@@ -25,7 +25,8 @@ if(enxameEnvironment STREQUAL "web")
     SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/enxame.oly
     SOURCES ${simulationSources}
     DEPENDS ecs assets app input capi
-    PLUGINS physics2d camera2d waves railgun profiler)
+    PLUGINS physics2d camera2d waves railgun
+    DEV_PLUGINS profiler)
   target_include_directories(enxame_s5 PRIVATE native native/workloads)
   target_compile_definitions(enxame_s5 PRIVATE ENXAME_HAS_ASSET_LOADERS=0)
   target_link_libraries(enxame_s5 PRIVATE enxame_core)
@@ -53,7 +54,8 @@ else()
     SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/enxame.oly
     SOURCES ${gameSources}
     DEPENDS ecs assets app input native_host
-    PLUGINS physics2d camera2d waves railgun render2d profiler inspector_imgui)
+    PLUGINS physics2d camera2d waves railgun render2d
+    DEV_PLUGINS inspector_imgui profiler)
   target_include_directories(enxame PRIVATE native native/workloads desktop)
   target_link_libraries(enxame PRIVATE enxame_core)
   target_compile_definitions(enxame PRIVATE ENXAME_HAS_ASSET_LOADERS=1)
@@ -68,6 +70,7 @@ else()
     COMMENT "Writing the asset files of the Enxame")
   add_custom_target(enxame_assets ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/assets.stamp)
   add_dependencies(enxame_assets enxame)
+  oly_game_assets(enxame DIRECTORY ${enxameAssetDirectory} DEPENDS enxame_assets)
 
   # The asset tests need the game's schema header and the libraries it names, so they borrow the game's include folders and
   # libraries, and build after it.

@@ -8,8 +8,11 @@
 
 #include "frame_samples.hpp"
 #include "oly/app/system_parameters.hpp"
-#include "oly/inspector_imgui/plugin.hpp"
 #include "oly/render2d/plugin.hpp"
+
+#if OLY_DEV_PLUGINS
+#include "oly/inspector_imgui/plugin.hpp"
+#endif
 
 namespace enxame {
   namespace {
@@ -86,7 +89,11 @@ namespace enxame {
 
   void addFrameReport(oly::app::Engine& engine, std::string path) {
     engine.insertFrameResource(FrameReport(std::move(path)));
+#if OLY_DEV_PLUGINS
     engine.addPhase<ReportFrame>(oly::app::Frame{}).after<oly::inspector_imgui::Overlay>();
+#else
+    engine.addPhase<ReportFrame>(oly::app::Frame{}).after<oly::app::Render>();
+#endif
     engine.addSystem<&recordFrame>(ReportFrame{}, "recordFrame");
   }
 }

@@ -177,6 +177,12 @@ namespace enxame {
       return refuse("--resave needs --restore");
     }
 
+#if !OLY_DEV_PLUGINS
+    if (options.trace) {
+      return refuse("--trace needs the profiler, and this build has no profiler");
+    }
+#endif
+
     if (options.trace && !options.headless) {
       return refuse("--trace is for --headless");
     }

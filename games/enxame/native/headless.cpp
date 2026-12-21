@@ -28,7 +28,6 @@
 #include "oly/ecs/diagnostics.hpp"
 #include "oly/ecs/world.hpp"
 #include "oly/input/physical_button.hpp"
-#include "oly/profiler/plugin.hpp"
 #include "render_workload.hpp"
 #include "scenario.hpp"
 #include "schema.generated.hpp"
@@ -38,6 +37,10 @@
 #include "workloads/s4_save.hpp"
 #include "workloads/s5_replay.hpp"
 #include "workloads/s7_streaming.hpp"
+
+#if OLY_DEV_PLUGINS
+#include "oly/profiler/plugin.hpp"
+#endif
 #include "world_hash.hpp"
 
 namespace enxame {
@@ -539,6 +542,7 @@ namespace enxame {
       return closeJson(file, options);
     }
 
+#if OLY_DEV_PLUGINS
     // The trace is written to <file>.tmp and renamed over its file, so a failed write leaves no partial trace; the destructor removes what is left of the temporary file.
     class TraceTemporary {
      private:
@@ -573,6 +577,7 @@ namespace enxame {
         return !error;
       }
     };
+#endif
   }
 
   int runHeadless(const LaunchOptions& options) {
@@ -626,6 +631,7 @@ namespace enxame {
     }
 
     // The trace is written after the run, so its folder is tried first: a run that cannot write it writes nothing at all.
+#if OLY_DEV_PLUGINS
     std::optional<TraceTemporary> traceTemporary;
 
     if (options.trace) {
@@ -637,6 +643,7 @@ namespace enxame {
         return 1;
       }
     }
+#endif
 
     File file(std::fopen(options.out.c_str(), "w"));
 
@@ -684,9 +691,11 @@ namespace enxame {
 
     engine.setTimingEnabled(options.timing);
 
+#if OLY_DEV_PLUGINS
     if (options.trace) {
       engine.plugin<oly::profiler::Plugin>().start();
     }
+#endif
 
     Measurements measurements;
 
@@ -796,11 +805,13 @@ namespace enxame {
       }
     }
 
+#if OLY_DEV_PLUGINS
     if (options.trace && !traceTemporary->commit(engine.plugin<oly::profiler::Plugin>(), *options.trace)) {
       std::fprintf(stderr, "enxame: cannot write %s\n", options.trace->c_str());
 
       return 1;
     }
+#endif
 
     return closeJson(file, options);
   }
