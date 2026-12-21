@@ -4,6 +4,7 @@
 #include <type_traits>
 
 #include "oly/app/engine.hpp"
+#include "oly/app/plugin_configs.hpp"
 #include "oly/native_host/run.hpp"
 #include "oly/native_host/window.hpp"
 
@@ -25,11 +26,15 @@ namespace oly::native_host {
     const WindowConfig& windowConfig() const noexcept;
     const oly::app::EngineConfig& engineConfig() const noexcept;
 
+    // Called once, after the Window is installed and before setUpGame: the game sets the Config of the plugins it turns on. The
+    // default sets none, so every plugin gets its defaults.
+    virtual void configurePlugins(oly::app::PluginConfigs& configs);
+
     // Called once, on a set-up Engine, before the first frame.
     virtual void onStart(oly::app::Engine& engine, Window& window) = 0;
   };
 
-  // Builds the World and the Engine, sets up the game, opens the window, calls onStart and runs the loop. Does not
+  // Builds the World and the Engine, opens the window, calls configurePlugins, sets up the game, calls onStart and runs the loop. Does not
   // catch: whatever the game throws reaches the caller. Does not call SDL_Quit: the caller does, before the process ends.
   int runGame(Game& game, RunOptions options = {});
 

@@ -64,11 +64,15 @@ namespace oly::native_host {
     return engine_;
   }
 
+  void Game::configurePlugins(oly::app::PluginConfigs&) {}
+
   int runGame(Game& game, RunOptions options) {
     oly::ecs::World world;
     oly::app::Engine engine(world, game.engineConfig());
     Window& window = installWindow(engine, Window(game.windowConfig()));
-    oly::app::setUpGame(engine);
+    oly::app::PluginConfigs configs;
+    game.configurePlugins(configs);
+    oly::app::setUpGame(engine, std::move(configs));
     game.onStart(engine, window);
 
     return run(engine, window, options);

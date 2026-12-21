@@ -20,6 +20,7 @@ using oly::app::FrameRes;
 using oly::app::FrameService;
 using oly::app::GpuDevice;
 using oly::app::HostWindow;
+using oly::app::PluginConfigs;
 using oly::app::Render;
 using oly::app::Update;
 using oly::native_host::Game;
@@ -43,6 +44,9 @@ namespace {
     static inline bool windowAliveAtPluginDestruction = false;
     static inline bool noGpuDeviceAtPluginDestruction = false;
     static inline std::string hostWindowProvider;
+    static inline std::vector<std::string> order;
+    static inline uint32_t slotsAtSetUp = 0;
+    static inline uint32_t slotsAtStart = 0;
 
     static void reset() {
       constructed = 0;
@@ -59,7 +63,26 @@ namespace {
       windowAliveAtPluginDestruction = false;
       noGpuDeviceAtPluginDestruction = false;
       hostWindowProvider.clear();
+      order.clear();
+      slotsAtSetUp = 0;
+      slotsAtStart = 0;
     }
+  };
+
+  struct ConfiguredProbeConfig {
+    uint32_t slots = 4;
+  };
+
+  class ConfiguredProbe : public oly::app::Plugin {
+   public:
+    using Config = ConfiguredProbeConfig;
+
+    uint32_t slots;
+
+    explicit ConfiguredProbe(Config config = {})
+      : slots(config.slots) {}
+
+    void install(Engine&) override {}
   };
 
   class ProbePlugin : public oly::app::Plugin {
@@ -116,6 +139,22 @@ namespace {
     }
   };
 
+  class ConfiguringGame : public Game {
+   public:
+    ConfiguringGame()
+      : Game({"configuring", 64, 64}) {}
+
+    void configurePlugins(PluginConfigs& configs) override {
+      Probe::order.push_back("configurePlugins");
+      configs.set<ConfiguredProbe>({.slots = 11});
+    }
+
+    void onStart(Engine& engine, Window&) override {
+      Probe::order.push_back("onStart");
+      Probe::slotsAtStart = engine.plugin<ConfiguredProbe>().slots;
+    }
+  };
+
   class WindowProbeGame : public Game {
    public:
     WindowProbeGame()
@@ -163,8 +202,11 @@ namespace {
 }
 
 namespace oly::app {
-  void setUpGame(Engine& engine, PluginConfigs) {
+  void setUpGame(Engine& engine, PluginConfigs configs) {
     ++Probe::setUpCalls;
+    Probe::order.push_back("setUpGame");
+    Probe::slotsAtSetUp = installPluginFrom<ConfiguredProbe>(engine, configs).slots;
+    configs.checkAllTaken();
     const native_host::Window* window = engine.tryFrameResource<native_host::Window>();
     Probe::windowAtSetUp = window != nullptr && window->window() != nullptr;
     Probe::windowInWorldAtSetUp = engine.world().tryResource<native_host::Window>() != nullptr;
@@ -265,4 +307,22 @@ TEST_CASE("an exception from onStart returns 1 and still destroys the game") {
 
   CHECK(runWith<ThrowingStartGame>({"probe", "--frames", "1"}) == 1);
   CHECK(Probe::gameDestroyed);
+}
+
+TEST_CASE("runGame calls configurePlugins after the window and before setUpGame, and its configs reach setUpGame") {
+  Probe::reset();
+
+  CHECK(runWith<ConfiguringGame>({"probe", "--frames", "1"}) == 0);
+
+  CHECK(Probe::order == std::vector<std::string>{"configurePlugins", "setUpGame", "onStart"});
+  CHECK(Probe::slotsAtSetUp == 11);
+  CHECK(Probe::slotsAtStart == 11);
+}
+
+TEST_CASE("a game that does not override configurePlugins gets the plugins' defaults") {
+  Probe::reset();
+
+  CHECK(runWith<ProbeGame>({"probe", "--frames", "1"}) == 0);
+
+  CHECK(Probe::slotsAtSetUp == 4);
 }
