@@ -37,6 +37,7 @@ The `./spur` tasks of the engine repository, run from Git Bash at the repository
 | `schema-tool` | `wasm` | builds `oly-schema` for the machine (preset `schema-tool`) |
 | `ts` | `wasm` | builds `oly-schema`, configures `$PRESET` (default `wasm-games`), writes the TypeScript schema of each test game and of each test-only schema, and compiles the TypeScript |
 | `games-test` | `wasm` | `ts`, then `test` on a `wasm-games*` preset (default `wasm-games`) |
+| `subproject-package` | `dev` | builds, installs and checks the package of `cmake/tests/package` as a distribution: its three entries, the symbols under the build id, no `libstdc++` or `libgcc_s` at run time, and the failure of an asset folder that does not exist |
 | `subproject-test` | `dev`, `wasm` | builds `cmake/tests/consumer`, a project outside the engine tree that fetches the engine with `FetchContent` |
 | `oly-tools-test` | `wasm` | the shell tests of `tools/oly/` |
 | `consumer-test` | `dev`, `wasm`, host | creates a game from the template in local mode, then builds and tests it |

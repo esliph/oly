@@ -10,6 +10,7 @@ include(OlyWasm)
 include(Dependencies)
 include(OlyModule)
 include(OlyPlugin)
+include(OlyPackage)
 include(OlyGame)
 include(OlyToolchain)
 

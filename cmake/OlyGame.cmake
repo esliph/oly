@@ -185,6 +185,8 @@ namespace oly::app {
 
     if(GAME_ENVIRONMENT STREQUAL "native")
       set_target_properties(${target} PROPERTIES WIN32_EXECUTABLE TRUE)
+      set_property(TARGET ${target} PROPERTY OLY_SELECTED_PLUGINS "${plugins}")
+      oly_package_game(${target})
     endif()
   else()
     target_compile_definitions(${target} PRIVATE OLY_DEV_PLUGINS=1)

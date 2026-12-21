@@ -69,6 +69,16 @@ namespace oly::app {
 
 How a game turns a plugin on: [Use a plugin](../how-to/use-a-plugin.md).
 
+## `oly_game_assets`
+
+```cmake
+oly_game_assets(<target>
+  DIRECTORY <folder>
+  [DEPENDS <targets...>])
+```
+
+Declares the folder that goes to the `assets/` of the package of a desktop game. Call it after `oly_add_game`. `<folder>` may hold generator expressions, such as `$<TARGET_FILE_DIR:game>/assets`. The targets in `DEPENDS` fill the folder, and the package target waits for them. Without the call, the `assets/` folder at the root of the top-level project is used when it exists. A folder that was declared and does not exist stops the install with `the asset folder <folder>, declared with oly_game_assets, does not exist`.
+
 ## `oly_add_plugin` and `oly_add_engine_plugin`
 
 ```cmake
@@ -124,3 +134,13 @@ Every configure checks the toolchain against `toolchain.env`: Emscripten at exac
 ## OLY_DISTRIBUTION
 
 `-DOLY_DISTRIBUTION=ON` configures a distribution: the game targets leave their `DEV_PLUGINS` out and get `OLY_DEV_PLUGINS=0`. It is off by default. The configure stops under Emscripten and when `CMAKE_BUILD_TYPE` is not `Release`. The engine's libraries get no definition and no generated code from it.
+
+With `OLY_DISTRIBUTION` on, `oly_add_game` also gives each native game the package rules, written at the end of the game's directory so that `oly_game_assets` may come after it:
+
+- **Link options**, on the game's target only: `-Wl,--build-id=sha1`, and `-static-libstdc++ -static-libgcc` on Linux or `-static` on Windows, so the player needs only the system's C library. The engine's libraries are the same as in any `Release` build; `oly package` adds `-g` to every target ([The `oly` command](cli.md)).
+- **The target `<target>_package`**, which builds the game and the targets that fill its assets.
+- **The install component `<target>_package`.** `cmake --install <build> --component <target>_package --prefix <stage>` writes `<stage>/package/`, with the executable, `assets/` and `LICENSES.txt`, and `<stage>/symbols/<build id>/<executable>.debug`.
+
+The executable in `package/` is stripped. Its debug information is in the symbols file, and both hold the same build id: the GNU build id on Linux, the signature of the `RSDS` entry on Windows. The install stops, naming the variable, when the executable has no build id or when `CMAKE_OBJCOPY`, `CMAKE_STRIP` or `CMAKE_OBJDUMP` is not set.
+
+`LICENSES.txt` holds the license of the engine, of SDL3, of the compiler's runtime (the GCC Runtime Library Exception; the mingw-w64 license too on Windows) and of each plugin that ships and recorded one with the global property `OLY_PLUGIN_LICENSE_<name>`: a game that ships `inspector_imgui` gets Dear ImGui's.
