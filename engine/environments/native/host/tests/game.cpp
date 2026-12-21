@@ -315,6 +315,7 @@ TEST_CASE("runGame calls configurePlugins after the window and before setUpGame,
   CHECK(runWith<ConfiguringGame>({"probe", "--frames", "1"}) == 0);
 
   CHECK(Probe::order == std::vector<std::string>{"configurePlugins", "setUpGame", "onStart"});
+  CHECK(Probe::windowAtSetUp);
   CHECK(Probe::slotsAtSetUp == 11);
   CHECK(Probe::slotsAtStart == 11);
 }
