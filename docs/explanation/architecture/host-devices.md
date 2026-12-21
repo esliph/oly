@@ -29,7 +29,7 @@ A factory may read another role with `engine.frameService<OtherRole>()`: the `Gp
 
 ## The display request
 
-`GpuDevice` has two calls for vsync: `setVsync(bool)`, the request, and `vsync()`, the mode in effect. The game writes the request in one place, the frame resource `DisplaySettings`, whichever renderer it chose: with one field per renderer, a write to the field of the renderer the game did not choose would do nothing. The `Engine` passes a changed value to the chosen device before `beginFrame`, so a change written during frame N applies at frame N + 1, and a device that refuses the mode (a window with neither mailbox nor immediate presentation, a driver with no vsync) keeps its own mode, which `vsync()` reports.
+`GpuDevice` has two calls for vsync: `setVsync(bool)`, the request, and `vsync()`, the mode in effect. The game writes the request in one place, the frame resource `DisplaySettings`, whichever renderer it chose: with one field per renderer, a write to the field of the renderer the game did not choose would do nothing. The `Engine` passes a changed value to the chosen device before `beginFrame`, so a change written by an extraction system applies in the same frame, one written by a render system or between frames in the next, and a device that refuses the mode (a window with neither mailbox nor immediate presentation, a driver with no vsync) keeps its own mode, which `vsync()` reports.
 
 The `Engine` remembers the last value it passed instead of asking the device, so a request that the device dropped is not repeated every frame. It passes the request before `beginFrame` and not after, so a frame the device skips (a minimized window) still takes it.
 

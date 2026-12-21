@@ -30,8 +30,8 @@ namespace oly::app {
   };
 
   // The player's display options, a frame resource the Engine inserts from EngineConfig::display. It is the request: the
-  // Engine hands a changed vsync to the GpuDevice before the next beginFrame, so a change written in frame N applies at the
-  // start of frame N + 1. The mode in effect is GpuDevice::vsync().
+  // Engine hands a changed vsync to the GpuDevice before the next beginFrame, so a change written by an extraction system reaches it in
+  // the same frame, and one written by a render system or between frames at the start of the next frame. The mode in effect is GpuDevice::vsync().
   struct DisplaySettings {
     bool vsync = true;
   };

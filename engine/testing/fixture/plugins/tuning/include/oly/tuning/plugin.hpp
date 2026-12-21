@@ -5,8 +5,8 @@
 #include "oly/app/plugin.hpp"
 
 namespace oly::tuning {
-  // Frame side: the plugin copies gain to AppliedGain at the start of each frame, so a change written in frame N shows in
-  // AppliedGain in frame N + 1.
+  // Frame side: the plugin copies gain to AppliedGain in its render system, so a system ordered after it sees a change
+  // one frame later.
   struct FrameSettings {
     float gain = 1.0f;
   };

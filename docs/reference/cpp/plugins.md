@@ -124,7 +124,7 @@ P& installPluginFrom(Engine& engine, PluginConfigs& configs);
 
 Header `oly/app/plugin_configs.hpp`. One `Config` per plugin type, which the game sets before `setUpGame` installs the plugins.
 
-`set<P>` stores a copy; a second `set` for the same `P` replaces the first. It does not compile when `P` has no `Config`. `take<P>` removes the stored config and returns it, or returns `P::Config{}` when none was set. `checkAllTaken` stops with `OLY_ASSERT` when a config is left over (`setUpGame: config set for plugin "<type>", which the game does not turn on`).
+`set<P>` stores a copy; a second `set` for the same `P` replaces the first. It does not compile when `P` has no `Config`. `take<P>` removes the stored config and returns it, or returns `P::Config{}` when none was set. `checkAllTaken` stops with `OLY_ASSERT`, in builds with asserts on, when a config is left over (`setUpGame: config set for plugin "<type>", which the game does not turn on`).
 
 `installPluginFrom<P>` installs `P` with `configs.take<P>()` when `P` has a `Config`, and with `installPlugin<P>()` otherwise. The generated `setUpGame` calls it for every plugin, then `checkAllTaken`.
 

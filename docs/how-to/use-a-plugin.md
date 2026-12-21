@@ -56,7 +56,7 @@ void configurePlugins(oly::app::PluginConfigs& configs) override {
 }
 ```
 
-A game that drives the loop itself builds a `PluginConfigs` and passes it to `setUpGame(engine, std::move(configs))` ([Drive the loop yourself](drive-the-loop-yourself.md)). A config set for a plugin the game does not turn on stops `setUpGame` with `OLY_ASSERT`, so a mistake in the plugin's name does not go unnoticed. A game fixes its own defaults in these values, in C++: options never go in the `.oly`.
+A game that drives the loop itself builds a `PluginConfigs` and passes it to `setUpGame(engine, std::move(configs))` ([Drive the loop yourself](drive-the-loop-yourself.md)). A config set for a plugin the game does not turn on stops `setUpGame` with `OLY_ASSERT`, in builds with asserts on. A game fixes its own defaults in these values, in C++: options never go in the `.oly`.
 
 To change a `Settings` while the game runs, as an options menu does, write it on the side where the plugin applies it:
 
@@ -65,7 +65,7 @@ To change a `Settings` while the game runs, as an options menu does, write it on
 
 A frame-side system cannot change a simulation-side `Settings`, and a step system cannot change a frame-side one. The plugin applies the change at the point its page documents, usually the next frame or the next step.
 
-Vsync is an option of the engine, not of a renderer: write `oly::app::DisplaySettings::vsync` through `FrameRes<oly::app::DisplaySettings>`, or set `EngineConfig::display` to start with it off. A change reaches the `GpuDevice` at the start of the next frame ([`DisplaySettings`](../reference/cpp/engine-and-systems.md#displaysettings)).
+Vsync is an option of the engine, not of a renderer: write `oly::app::DisplaySettings::vsync` through `FrameRes<oly::app::DisplaySettings>`, or set `EngineConfig::display` to start with it off. A change written by an extraction system reaches the `GpuDevice` in the same frame, and one written by a render system or between frames at the start of the next frame ([`DisplaySettings`](../reference/cpp/engine-and-systems.md#displaysettings)).
 
 The player's choices are the game's to save: read your own file before `configurePlugins` returns, and write it from the options menu.
 
