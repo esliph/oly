@@ -57,10 +57,10 @@ namespace oly::render2d {
     // frame's GPU time, with the queue wait and the CPU time between the two calls. 0 before the first measurement.
     uint64_t lastGpuNanoseconds() const noexcept;
 
-    // Takes effect at the next beginFrame, on the thread that calls frame. Off presents in mailbox mode, or immediate where
-    // the window has no mailbox; a window with neither keeps vsync: vsync() is the mode in effect.
-    void setVsync(bool enabled) noexcept;
-    bool vsync() const noexcept;
+    // The Engine passes DisplaySettings::vsync here before each beginFrame, which applies it. Off presents in mailbox mode, or
+    // immediate where the window has no mailbox; a window with neither keeps vsync: vsync() is the mode in effect.
+    void setVsync(bool enabled) noexcept override;
+    bool vsync() const noexcept override;
 
     // False when no swapchain texture is acquired (minimized, swapchain recreated): the command buffer is cancelled.
     // Otherwise re-creates the target if the window's pixel size changed and clears it to black. Throws std::runtime_error

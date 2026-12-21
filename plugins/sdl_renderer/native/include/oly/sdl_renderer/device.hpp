@@ -24,10 +24,10 @@ namespace oly::sdl_renderer {
 
     SDL_Renderer* renderer() const noexcept;
 
-    // Takes effect at the next beginFrame, on the thread that calls frame. A mode the driver refuses is dropped: vsync()
-    // is the mode in effect.
-    void setVsync(bool enabled) noexcept;
-    bool vsync() const noexcept;
+    // The Engine passes DisplaySettings::vsync here before each beginFrame, which applies it. A mode the driver refuses is
+    // dropped: vsync() is the mode in effect.
+    void setVsync(bool enabled) noexcept override;
+    bool vsync() const noexcept override;
 
     // False when the window is minimized or has no pixels. Otherwise applies the window's logical size, if it changed, and clears.
     bool beginFrame() override;

@@ -11,6 +11,7 @@
 #include "oly/app/host_devices.hpp"
 #include "oly/sdl_renderer/plugin.hpp"
 
+using oly::app::DisplaySettings;
 using oly::app::Engine;
 using oly::app::Extent;
 using oly::app::FrameRes;
@@ -155,13 +156,14 @@ TEST_CASE("vsync turned off applies at the next frame and turns back on") {
   engine.installPlugin<oly::sdl_renderer::Plugin>();
   engine.frame(0.0);
   oly::sdl_renderer::Device& device = engine.frameResource<oly::sdl_renderer::Device>();
-  const bool vsyncAtOpen = device.vsync();
+  const GpuDevice& gpu = *engine.frameService<GpuDevice>();
+  const bool vsyncAtOpen = gpu.vsync();
 
-  device.setVsync(false);
-  const bool vsyncBeforeFrame = device.vsync();
+  engine.frameResource<DisplaySettings>().vsync = false;
+  const bool vsyncBeforeFrame = gpu.vsync();
   engine.frame(1.0 / 60);
-  const bool vsyncWhenOff = device.vsync();
-  device.setVsync(true);
+  const bool vsyncWhenOff = gpu.vsync();
+  engine.frameResource<DisplaySettings>().vsync = true;
   engine.frame(2.0 / 60);
 
   int interval = -2;
@@ -169,7 +171,7 @@ TEST_CASE("vsync turned off applies at the next frame and turns back on") {
   CHECK(vsyncAtOpen);
   CHECK(vsyncBeforeFrame);
   CHECK_FALSE(vsyncWhenOff);
-  CHECK(device.vsync());
+  CHECK(gpu.vsync());
   CHECK(interval == 1);
 }
 
@@ -179,15 +181,15 @@ TEST_CASE("vsync turned off before the first frame applies at the first frame") 
   Engine engine(world);
   provideWindow(engine, opened, {160, 200});
   engine.installPlugin<oly::sdl_renderer::Plugin>();
-  engine.frameService<GpuDevice>();
+  const GpuDevice& gpu = *engine.frameService<GpuDevice>();
   oly::sdl_renderer::Device& device = engine.frameResource<oly::sdl_renderer::Device>();
 
-  device.setVsync(false);
+  engine.frameResource<DisplaySettings>().vsync = false;
   engine.frame(0.0);
 
   int interval = -2;
   REQUIRE(SDL_GetRenderVSync(device.renderer(), &interval));
-  CHECK_FALSE(device.vsync());
+  CHECK_FALSE(gpu.vsync());
   CHECK(interval == 0);
 }
 
