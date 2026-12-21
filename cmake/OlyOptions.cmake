@@ -10,6 +10,7 @@ option(OLY_WERROR "Warnings become errors" ${PROJECT_IS_TOP_LEVEL})
 option(OLY_VEC_REPORT "Vectorization report in the benchmarks" OFF)
 option(OLY_BUILD_GAMES "Build the games (requires ./spur ts first)" OFF)
 option(OLY_BUILD_NATIVE_HOST "Build the native host (fetches SDL3)" OFF)
+option(OLY_DISTRIBUTION "Configure a distribution: game targets leave their development plugins out and get a package" OFF)
 option(OLY_ALLOW_UNTESTED_TOOLCHAIN "An Emscripten that is not the tested one only warns" OFF)
 set(OLY_ENABLE_ASSERTS "" CACHE STRING "0/1; empty = 0 with NDEBUG, otherwise 1")
 
@@ -34,6 +35,14 @@ endif()
 
 if(OLY_BUILD_GAMES AND OLY_ENVIRONMENT STREQUAL "native" AND NOT OLY_BUILD_NATIVE_HOST)
   message(FATAL_ERROR "OLY_BUILD_GAMES on a native build requires OLY_BUILD_NATIVE_HOST")
+endif()
+
+if(OLY_DISTRIBUTION AND EMSCRIPTEN)
+  message(FATAL_ERROR "OLY_DISTRIBUTION is for native builds, not for Emscripten")
+endif()
+
+if(OLY_DISTRIBUTION AND NOT CMAKE_BUILD_TYPE STREQUAL "Release")
+  message(FATAL_ERROR "OLY_DISTRIBUTION needs CMAKE_BUILD_TYPE Release, not '${CMAKE_BUILD_TYPE}'")
 endif()
 
 if(EMSCRIPTEN)

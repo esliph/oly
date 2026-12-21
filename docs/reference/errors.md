@@ -25,8 +25,11 @@ CMake stops the configure with `CMake Error at <file>:<line> (message):` followe
 | `<target>: oly_add_game needs DIMENSION 2d\|3d` | `oly_add_game` | the call has no `DIMENSION` | add `DIMENSION 2d` or `DIMENSION 3d` |
 | `<value>: DIMENSION is 2d or 3d` | `oly_add_game` | `DIMENSION` has another value | write `2d` or `3d` |
 | `<target>: oly_add_game needs ENVIRONMENT web\|native` | `oly_add_game` | the call has no `ENVIRONMENT` | add `ENVIRONMENT web` or `ENVIRONMENT native` |
-| `<target>: <plugin> comes from DIMENSION; do not list it in PLUGINS` | `oly_add_game` | `essentials2d` or `essentials3d` is in `PLUGINS` | remove it from `PLUGINS` |
 | `<target> is a <environment> game, but this build is <environment>` | `oly_add_game` | the game's `ENVIRONMENT` is not the environment of the configure | build the game with `oly build`, or guard the call with `if(OLY_ENVIRONMENT STREQUAL "<environment>")` |
+| `<target>: <plugin> comes from DIMENSION; do not list it in PLUGINS or DEV_PLUGINS` | `oly_add_game` | `essentials2d` or `essentials3d` is in `PLUGINS` or `DEV_PLUGINS` | remove it from the list |
+| `development plugin <plugin> is also in PLUGINS` | `oly_add_game` | a plugin is in both lists | keep it in one list |
+| `plugin <plugin> is in PLUGINS and depends on the development plugin <dev>` | `oly_add_game` | a `PLUGINS` entry reaches a `DEV_PLUGINS` entry, so a distribution would ship it | move `<plugin>` to `DEV_PLUGINS`, or `<dev>` to `PLUGINS` |
+| `OLY_DISTRIBUTION is for native builds, not for Emscripten`, `OLY_DISTRIBUTION needs CMAKE_BUILD_TYPE Release, not '<type>'` | configure | the option is on in a web build or in another build type | configure a native `Release` build |
 | `unknown plugin <plugin>` | `oly_add_game` | a name in `PLUGINS` has no `oly_add_plugin` before the game, or names a plugin this build leaves out (`inspector` in a web build, `inspector_imgui` without the native host) | fix the name, or turn the plugin on only in a build that has it |
 | `plugin <name>: unknown plugin <dependency>` | `oly_add_plugin` | a name in the plugin's `PLUGINS` has no `oly_add_plugin` before it | add the dependency's folder to the build before the plugin |
 | `plugin cycle: <a> -> <b> -> <a>` | `oly_add_game` | the plugins named depend on each other in a loop | remove one dependency of the loop |

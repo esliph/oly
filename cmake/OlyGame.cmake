@@ -5,8 +5,10 @@ set(OLY_SCHEMA_TOOL ${PROJECT_SOURCE_DIR}/build/schema-tool/bin/oly-schema CACHE
 add_custom_target(oly_typescript_schemas)
 
 # oly_add_game(<target> ENVIRONMENT web|native DIMENSION 2d|3d SCHEMA <file.oly> SOURCES <cpp...> DEPENDS <m...>
-#              [PLUGINS <p...>] [TYPESCRIPT <directory>])
-# DIMENSION turns the matching essentials plugin on, installed before the ones in PLUGINS; listing it there is an error.
+#              [PLUGINS <p...>] [DEV_PLUGINS <p...>] [TYPESCRIPT <directory>])
+# DIMENSION turns the matching essentials plugin on, installed before the ones in PLUGINS; listing it there or in DEV_PLUGINS
+# is an error. DEV_PLUGINS behave as PLUGINS, installed after them, except in a distribution (OLY_DISTRIBUTION), which leaves
+# them out; the game's target gets OLY_DEV_PLUGINS=1|0, for the code that uses one.
 # Generates the schema structs and declaration with oly-schema, merging the .oly of every plugin turned on, and
 # game_setup.generated.cpp, which defines oly::app::setUpGame(engine, configs): declare the schema, then install the plugins in dependency
 # order. Compiles the game with the modules and plugins. On web it also generates the registry and links the WASM module
@@ -15,7 +17,7 @@ add_custom_target(oly_typescript_schemas)
 # that directory, one <namespace>.generated.ts for the game, for app and for each plugin with a schema, so the TS client
 # names what the WASM module declares.
 function(oly_add_game target)
-  cmake_parse_arguments(GAME "" "ENVIRONMENT;DIMENSION;SCHEMA;TYPESCRIPT" "SOURCES;DEPENDS;PLUGINS" ${ARGN})
+  cmake_parse_arguments(GAME "" "ENVIRONMENT;DIMENSION;SCHEMA;TYPESCRIPT" "SOURCES;DEPENDS;PLUGINS;DEV_PLUGINS" ${ARGN})
 
   if(NOT GAME_DIMENSION)
     message(FATAL_ERROR "${target}: oly_add_game needs DIMENSION 2d|3d")
@@ -24,8 +26,8 @@ function(oly_add_game target)
   oly_dimension_plugin(dimensionPlugin ${GAME_DIMENSION})
 
   foreach(listed essentials2d essentials3d)
-    if(listed IN_LIST GAME_PLUGINS)
-      message(FATAL_ERROR "${target}: ${listed} comes from DIMENSION; do not list it in PLUGINS")
+    if(listed IN_LIST GAME_PLUGINS OR listed IN_LIST GAME_DEV_PLUGINS)
+      message(FATAL_ERROR "${target}: ${listed} comes from DIMENSION; do not list it in PLUGINS or DEV_PLUGINS")
     endif()
   endforeach()
 
@@ -41,6 +43,7 @@ function(oly_add_game target)
     SOURCES ${GAME_SOURCES}
     DEPENDS ${GAME_DEPENDS}
     PLUGINS ${dimensionPlugin} ${GAME_PLUGINS}
+    DEV_PLUGINS ${GAME_DEV_PLUGINS}
     ${typescript})
 endfunction()
 
@@ -51,7 +54,7 @@ function(oly_add_engine_test_game target)
 endfunction()
 
 function(_oly_add_game_target target)
-  cmake_parse_arguments(GAME "" "ENVIRONMENT;SCHEMA;TYPESCRIPT" "SOURCES;DEPENDS;PLUGINS" ${ARGN})
+  cmake_parse_arguments(GAME "" "ENVIRONMENT;SCHEMA;TYPESCRIPT" "SOURCES;DEPENDS;PLUGINS;DEV_PLUGINS" ${ARGN})
 
   if(NOT GAME_ENVIRONMENT)
     message(FATAL_ERROR "${target}: oly_add_game needs ENVIRONMENT web|native")
@@ -64,7 +67,7 @@ function(_oly_add_game_target target)
   endif()
 
   oly_schema_tool(schemaTool schemaToolDependency)
-  oly_plugin_order(plugins ${GAME_PLUGINS})
+  oly_select_plugins(plugins "${OLY_DISTRIBUTION}" PLUGINS ${GAME_PLUGINS} DEV_PLUGINS ${GAME_DEV_PLUGINS})
 
   oly_app_schema(appSchema)
   oly_plugin_schema_arguments(pluginArguments pluginSchemas ${plugins})
@@ -149,6 +152,12 @@ ${pluginInstalls}    configs.checkAllTaken();
   foreach(pluginTarget IN LISTS pluginTargets)
     target_link_libraries(${target} PRIVATE ${pluginTarget})
   endforeach()
+
+  if(OLY_DISTRIBUTION)
+    target_compile_definitions(${target} PRIVATE OLY_DEV_PLUGINS=0)
+  else()
+    target_compile_definitions(${target} PRIVATE OLY_DEV_PLUGINS=1)
+  endif()
 
   oly_warnings(${target})
   set_target_properties(${target} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/games)

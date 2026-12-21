@@ -14,6 +14,7 @@ oly_add_game(<target>
   SOURCES <cpp...>
   DEPENDS <modules...>
   [PLUGINS <plugins...>]
+  [DEV_PLUGINS <plugins...>]
   [TYPESCRIPT <directory>])
 ```
 
@@ -22,16 +23,17 @@ Defines the executable `<target>` in `games/` of the build folder.
 | Argument | Meaning |
 |---|---|
 | `ENVIRONMENT` | `web` or `native`. It must be the environment of the build: `web` under Emscripten, `native` otherwise |
-| `DIMENSION` | `2d` or `3d`. Turns on [`essentials2d`](plugins/essentials2d.md) or [`essentials3d`](plugins/essentials3d.md); `PLUGINS` must not list either |
+| `DIMENSION` | `2d` or `3d`. Turns on [`essentials2d`](plugins/essentials2d.md) or [`essentials3d`](plugins/essentials3d.md); `PLUGINS` and `DEV_PLUGINS` must not list either |
 | `SCHEMA` | the game's `.oly` file |
 | `SOURCES` | the game's `.cpp` files |
 | `DEPENDS` | the modules the game links: `ecs app capi` for a web game, `ecs app input native_host` for a desktop game |
 | `PLUGINS` | the other plugins to turn on ([Plugins](plugins/README.md)) |
+| `DEV_PLUGINS` | plugins for development, such as `inspector_imgui` and `profiler`. They behave as `PLUGINS`, installed after them, except in a distribution, which leaves them out |
 | `TYPESCRIPT` | web games: the directory where the build writes the schema as TypeScript |
 
 The call:
 
-1. Puts the plugin of `DIMENSION` first, then the plugins of `PLUGINS`.
+1. Puts the plugin of `DIMENSION` first, then the plugins of `PLUGINS`, then those of `DEV_PLUGINS`. With `OLY_DISTRIBUTION` on, the last ones, and the dependencies only they reach, are left out: not linked, not installed, not merged into the schema. The target always gets the definition `OLY_DEV_PLUGINS`, `1` or `0`, for the code that uses a development plugin: wrap it in `#if OLY_DEV_PLUGINS`.
 2. Orders the list: each plugin after the plugins it depends on, each plugin once, and independent plugins in the order of the list. A game that lists only `inspector_imgui` also gets `inspector`, before it.
 3. Runs `oly-schema` on the game's `.oly`, with the engine's `app.oly` and the `.oly` of each plugin that has one. It writes `schema.generated.hpp`, `schema_declaration.generated.cpp` (`oly::app::declareSchema`), `schema_reflection.generated.cpp` (`oly::app::reflectionTable`) and `schema_registry.generated.cpp` into `<build folder>/<target>_generated/`, which is on the include path of the target.
 4. Writes `game_setup.generated.cpp`, which defines `oly::app::setUpGame(Engine&, PluginConfigs)`: it calls `declareSchema`, then installs each plugin that has a `plugin.hpp`, in the order of step 2, through `installPluginFrom`, which gives a plugin with a `Config` the one set for it in the `PluginConfigs` ([Plugins in C++](cpp/plugins.md#pluginconfigs)). It ends with `configs.checkAllTaken()`: a config set for a plugin the game does not turn on stops with `OLY_ASSERT`, in builds with asserts on.
@@ -113,3 +115,7 @@ A game sets these options when it configures. `oly build` and the other game tas
 | `OLY_SCHEMA_TOOL` | `build/schema-tool/bin/oly-schema` in the engine's source folder | the `oly-schema` that `oly_add_game` and `oly_add_plugin` run when the build has no `oly-schema` target, as in a web build. It must run on the machine that builds. The configure stops when the file does not exist |
 
 Every configure checks the toolchain against `toolchain.env`: Emscripten at exactly `EMSDK_VERSION`; GCC at `GCC_MINIMUM` or newer (`MINGW_GCC_MINIMUM` when the target is Windows); CMake at `CMAKE_MINIMUM` or newer; Ninja, when it is the generator, at `NINJA_MINIMUM` or newer. Clang is not checked.
+
+## OLY_DISTRIBUTION
+
+`-DOLY_DISTRIBUTION=ON` configures a distribution: the game targets leave their `DEV_PLUGINS` out and get `OLY_DEV_PLUGINS=0`. It is off by default. The configure stops under Emscripten and when `CMAKE_BUILD_TYPE` is not `Release`. The engine's libraries get no definition and no generated code from it.

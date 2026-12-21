@@ -265,3 +265,35 @@ function(oly_dimension_plugin outputVariable dimension)
     message(FATAL_ERROR "${dimension}: DIMENSION is 2d or 3d")
   endif()
 endfunction()
+
+# oly_select_plugins(<outputVariable> <distribution> PLUGINS <p...> DEV_PLUGINS <p...>): the install order of the plugins a
+# game turns on: PLUGINS, then DEV_PLUGINS, which a distribution leaves out together with the dependencies only they reach.
+# Both conflicts are checked in every build, so a game cannot pass a configure here and fail in a distribution.
+function(oly_select_plugins outputVariable distribution)
+  cmake_parse_arguments(SELECT "" "" "PLUGINS;DEV_PLUGINS" ${ARGN})
+
+  foreach(plugin IN LISTS SELECT_DEV_PLUGINS)
+    if(plugin IN_LIST SELECT_PLUGINS)
+      message(FATAL_ERROR "development plugin ${plugin} is also in PLUGINS")
+    endif()
+  endforeach()
+
+  foreach(plugin IN LISTS SELECT_PLUGINS)
+    oly_plugin_order(closure ${plugin})
+    list(REMOVE_ITEM closure ${plugin})
+
+    foreach(developmentPlugin IN LISTS SELECT_DEV_PLUGINS)
+      if(developmentPlugin IN_LIST closure)
+        message(FATAL_ERROR "plugin ${plugin} is in PLUGINS and depends on the development plugin ${developmentPlugin}")
+      endif()
+    endforeach()
+  endforeach()
+
+  if(distribution)
+    oly_plugin_order(selected ${SELECT_PLUGINS})
+  else()
+    oly_plugin_order(selected ${SELECT_PLUGINS} ${SELECT_DEV_PLUGINS})
+  endif()
+
+  set(${outputVariable} "${selected}" PARENT_SCOPE)
+endfunction()

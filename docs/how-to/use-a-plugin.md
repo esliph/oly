@@ -56,6 +56,16 @@ void configurePlugins(oly::app::PluginConfigs& configs) override {
 }
 ```
 
+A plugin you list in `DEV_PLUGINS` is not in a distribution ([CMake](../reference/cmake.md#oly_add_game)): a `configurePlugins` that sets the `Config` of one goes inside `#if OLY_DEV_PLUGINS`, because outside it the distribution does not compile, since the plugin's headers are not linked:
+
+```cpp
+void configurePlugins(oly::app::PluginConfigs& configs) override {
+#if OLY_DEV_PLUGINS
+  configs.set<oly::profiler::Plugin>({.frames = 1200});
+#endif
+}
+```
+
 A game that drives the loop itself builds a `PluginConfigs` and passes it to `setUpGame(engine, std::move(configs))` ([Drive the loop yourself](drive-the-loop-yourself.md)). A config set for a plugin the game does not turn on stops `setUpGame` with `OLY_ASSERT`, in builds with asserts on. A game fixes its own defaults in these values, in C++: options never go in the `.oly`.
 
 To change a `Settings` while the game runs, as an options menu does, write it on the side where the plugin applies it:

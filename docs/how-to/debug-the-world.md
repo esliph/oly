@@ -45,6 +45,8 @@ oly_add_game(<target>
   PLUGINS inspector_imgui)
 ```
 
+To keep the panel out of the build you give to players, list it in `DEV_PLUGINS` instead of `PLUGINS`, and wrap the code that uses it in `#if OLY_DEV_PLUGINS` ([CMake](../reference/cmake.md#oly_add_game)).
+
 Run the game with `./oly run`. The panel lists the resources, the archetypes and the entities of each, shows the fields of the selected entity, and edits a field you change. Its `Pause` box pauses the game.
 
 From code, the `inspector` plugin, which `inspector_imgui` turns on, reads and writes a field by path ([inspector](../reference/plugins/inspector.md)):

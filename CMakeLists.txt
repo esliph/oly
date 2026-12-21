@@ -31,7 +31,11 @@ if(OLY_BUILD_TESTS)
     "name_oly|plugin name oly is reserved: game, app and oly"
     "name_capital|plugin name Bad must match \\[a-z\\]\\[a-z0-9_\\]\\*"
     "name_digit_first|plugin name 2d must match \\[a-z\\]\\[a-z0-9_\\]\\*"
-    "name_ok|order=\\[ok\\]")
+    "name_ok|order=\\[ok\\]"
+    "dev_after_plugins|order=\\[c,a,b\\]"
+    "dev_left_out|order=\\[c\\]"
+    "dev_listed_twice|development plugin a is also in PLUGINS"
+    "dev_needed|plugin b is in PLUGINS and depends on the development plugin a")
 
   foreach(pluginOrderCase IN LISTS pluginOrderCases)
     string(REPLACE "|" ";" fields "${pluginOrderCase}")
