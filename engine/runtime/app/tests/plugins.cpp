@@ -40,6 +40,12 @@ namespace {
     void install(Engine&) override {}
   };
 
+  struct UnrelatedConfigPlugin : Plugin {
+    struct Config {};
+
+    void install(Engine&) override {}
+  };
+
   struct FirstPlugin : Plugin {
     ~FirstPlugin() override {
       g_events.push_back("first");
@@ -177,6 +183,22 @@ TEST_CASE("installPluginFrom gives a plugin with a Config the config set for it"
 
   CHECK(installed.received.slots == 6);
   configs.checkAllTaken();
+}
+
+TEST_CASE("installPluginFrom installs a plugin whose Config it cannot be built from the usual way") {
+  oly::ecs::World world;
+  Engine engine(world);
+  oly::app::PluginConfigs configs;
+
+  UnrelatedConfigPlugin& installed = oly::app::installPluginFrom<UnrelatedConfigPlugin>(engine, configs);
+
+  CHECK(&engine.plugin<UnrelatedConfigPlugin>() == &installed);
+}
+
+TEST_CASE("HasPluginConfig needs a plugin constructible from its Config") {
+  static_assert(oly::app::HasPluginConfig<ConfiguredPlugin>);
+  static_assert(!oly::app::HasPluginConfig<UnrelatedConfigPlugin>);
+  static_assert(!oly::app::HasPluginConfig<InstallCounter>);
 }
 
 TEST_CASE("plugins are destroyed in reverse install order") {

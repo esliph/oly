@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <type_traits>
 
 namespace oly::app {
   class Engine;
@@ -8,7 +9,7 @@ namespace oly::app {
   using PluginKey = uint32_t;
 
   template <class P>
-  concept HasPluginConfig = requires { typename P::Config; };
+  concept HasPluginConfig = requires { typename P::Config; } && std::is_constructible_v<P, typename P::Config>;
 
   // A unit of engine functionality that installs itself into an Engine: install registers its systems, handlers,
   // hooks and observers, and keeps its state as World resources, which reach its systems as parameters. The Engine owns the

@@ -381,7 +381,6 @@ namespace oly::app {
       requires HasPluginConfig<P>
     P& installPlugin(typename P::Config config) {
       static_assert(std::is_base_of_v<Plugin, P>, "installPlugin: the plugin must derive from oly::app::Plugin");
-      static_assert(std::is_constructible_v<P, typename P::Config>, "installPlugin: the plugin must be constructible from its Config");
       assertInstallable<P>();
 
       return static_cast<P&>(addPlugin(pluginKey<P>(), std::make_unique<P>(std::move(config))));

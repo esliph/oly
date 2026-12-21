@@ -83,7 +83,7 @@ P& installPlugin(typename P::Config config);
 
 Constructs `P`, keeps it, runs its `install` once and returns it. `setUpGame` calls it through [`installPluginFrom`](#pluginconfigs) for each plugin the game turns on, in dependency order. `P` must derive from `oly::app::Plugin` (`installPlugin: the plugin must derive from oly::app::Plugin`) or it does not compile.
 
-The first form needs `P` default constructible (`installPlugin: the plugin must be default constructible`). The second form is enabled when `P::Config` exists (`HasPluginConfig<P>`, in `oly/app/plugin.hpp`): it constructs `P` with `config`, and `P` must be constructible from it (`installPlugin: the plugin must be constructible from its Config`). A plugin whose constructor is `explicit Plugin(Config config = {})` takes both forms, and the first gives it its defaults.
+The first form needs `P` default constructible (`installPlugin: the plugin must be default constructible`). The second form is enabled when `P::Config` exists and `P` is constructible from it (`HasPluginConfig<P>`, in `oly/app/plugin.hpp`): it constructs `P` with `config`. A plugin whose constructor is `explicit Plugin(Config config = {})` takes both forms, and the first gives it its defaults.
 
 Both forms stop with `OLY_ASSERT` after the first `frame` call (`installPlugin: plugin "<type>" installed after the first frame call`) and for a type already installed (`installPlugin: plugin "<type>" already installed`).
 
