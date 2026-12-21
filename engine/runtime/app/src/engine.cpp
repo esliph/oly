@@ -68,7 +68,7 @@ namespace oly::app {
     provideService<assets::AssetSource>("file", std::make_unique<assets::FileSource>(config.assetRoot));
 #endif
 
-    insertFrameResource(config.display);
+    display_ = &insertFrameResource(config.display);
 
     controls_.entries = {{{ecs::resourceId<PauseRequest>(), &pauseRequest_}, {ecs::resourceId<input::ActionMap>(), &actions_}, {ecs::resourceId<Scheduler>(), &scheduler_}, {ecs::resourceId<assets::AssetServer>(), assets_.get()}}};
   }
@@ -692,7 +692,7 @@ namespace oly::app {
   }
 
   void Engine::passVsyncToDevice() {
-    const bool requested = frameResource<DisplaySettings>().vsync;
+    const bool requested = display_->vsync;
     if (passedVsync_ == requested) {
       return;
     }

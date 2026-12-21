@@ -220,6 +220,7 @@ namespace oly::app {
     // the frame resources.
     detail::FrameServiceRegistry frameServices_;
     GpuDevice* gpuDevice_ = nullptr; // the chosen device, set when registration closes; null when the role has no provider
+    DisplaySettings* display_ = nullptr;
     std::optional<bool> passedVsync_; // the DisplaySettings::vsync last passed to gpuDevice_; empty before the first frame
     // Declared before plugins_: the plugins are destroyed first and may still reach a service.
     detail::ServiceRegistry services_;
