@@ -42,6 +42,7 @@ test_mode() {
   [ "$status" -eq 0 ] || tail -n 30 "$work/modes-$name.log"
   check "$name: the cache names the engine's source" cache_is FETCHCONTENT_SOURCE_DIR_OLY "$4"
   check "$name: the cache names the package" cache_is oly_DIR "$5"
+  check "$name: CMake warns about nothing" sh -c "! grep -A 8 'CMake Warning' '$work/modes-$name.log'"
 }
 
 package_config=$OLY_HOME/versions/$version/package/linux-x64/lib/cmake/Oly

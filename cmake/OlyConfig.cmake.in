@@ -12,7 +12,12 @@ oly_probe_compiler(olyCompiler)
 set(olyCheckOptions "")
 
 if(OLY_USE_SYSTEM_SDL3)
-  set(olyCheckOptions SYSTEM_SDL3)
+  list(APPEND olyCheckOptions SYSTEM_SDL3)
+endif()
+
+# CMake 3.31 warns about a keyword with an empty value (CMP0174).
+if(NOT "${OLY_ENABLE_ASSERTS}" STREQUAL "")
+  list(APPEND olyCheckOptions ENABLE_ASSERTS "${OLY_ENABLE_ASSERTS}")
 endif()
 
 oly_package_refusal(olyRefusal
@@ -20,7 +25,6 @@ oly_package_refusal(olyRefusal
   GLIBCXX_RELEASE @OLY_PACKAGE_GLIBCXX_RELEASE@
   GLIBC_MINIMUM @OLY_TOOLCHAIN_GLIBC_PACKAGE_MINIMUM@
   MACROS "${olyCompiler_MACROS}"
-  ENABLE_ASSERTS "${OLY_ENABLE_ASSERTS}"
   ${olyCheckOptions})
 
 if(olyRefusal)
