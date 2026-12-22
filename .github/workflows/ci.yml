@@ -1,7 +1,8 @@
 name: ci
 
-# The checks every pull request must pass: formatting, the native tests and the WASM and TypeScript tests. The Windows
-# cross-build, the subproject and the consumer tests stay in the release workflow, which runs them before publishing.
+# The checks every pull request must pass: formatting, the native tests under ASan + UBSan, under ThreadSanitizer and in
+# the release preset, and the WASM and TypeScript tests. The Windows cross-build, the subproject and the consumer tests
+# stay in the release workflow, which runs them before publishing.
 on:
   pull_request:
     branches: [develop, master]
@@ -48,6 +49,49 @@ jobs:
         run: ./spur format-check
       - name: Native tests (ASan + UBSan)
         run: ./spur test
+      - name: Compiler cache statistics
+        run: ./spur dev ccache --show-stats
+
+  tsan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Let the runner write what the containers create
+        run: |
+          mkdir -p build
+          sudo setfacl -R -m "u:$(id -un):rwX" -m "d:u:$(id -un):rwX" .
+      - uses: actions/cache@v6
+        with:
+          path: build/.ccache
+          key: ccache-tsan-${{ hashFiles('toolchain.env', 'Dockerfile') }}-${{ github.run_id }}
+          restore-keys: ccache-tsan-${{ hashFiles('toolchain.env', 'Dockerfile') }}-
+      - name: Build the dev image
+        run: ./spur images dev
+      - name: ThreadSanitizer tests
+        run: ./spur tsan-test
+      - name: Compiler cache statistics
+        run: ./spur dev ccache --show-stats
+
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Let the runner write what the containers create
+        run: |
+          mkdir -p build
+          sudo setfacl -R -m "u:$(id -un):rwX" -m "d:u:$(id -un):rwX" .
+      - uses: actions/cache@v6
+        with:
+          path: build/.ccache
+          key: ccache-release-${{ hashFiles('toolchain.env', 'Dockerfile') }}-${{ github.run_id }}
+          restore-keys: ccache-release-${{ hashFiles('toolchain.env', 'Dockerfile') }}-
+      - name: Build the dev image
+        run: ./spur images dev
+      # No other test run has asserts off: here the preset is built and a failed registration is tested without them.
+      - name: Release tests (asserts off)
+        run: PRESET=release ./spur test -LE '^slow$'
       - name: Compiler cache statistics
         run: ./spur dev ccache --show-stats
 
