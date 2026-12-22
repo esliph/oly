@@ -95,7 +95,7 @@ engine.actions.bind(zoomOut, "KeyQ");
 
 TypeScript has no call that reads a resource: a C++ system reads `Camera` ([Schema in TypeScript](../typescript/schema.md#resourcetype)).
 
-A TypeScript system conflicts with every system of its phase, so with `camera2d` on it names the plugin's system: `"extractCamera"` in `Phase.Extract` and `"moveCamera"` in `Phase.Update` ([`before` and `after`](../typescript/engine-and-systems.md#systemregistrationbefore-and-systemregistrationafter)). With no order, the first `frame` stops. The draw system of a web game:
+A TypeScript system conflicts with every system of its phase, so with `camera2d` on it names the plugin's system: `"extractCamera"` in `Phase.Extract` and `"moveCamera"` in `Phase.Update` ([`before` and `after`](../typescript/engine-and-systems.md#systemregistrationbefore-and-systemregistrationafter)). With no order, the first `frame` stops. The draw system below shows only the ordering and draws in world coordinates. Applying the camera takes C++, since TypeScript cannot read a resource: a C++ system that draws, or one that copies the camera into a component of the game that `draw` queries.
 
 ```ts
 engine

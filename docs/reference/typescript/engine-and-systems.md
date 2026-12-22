@@ -168,7 +168,7 @@ Makes this system run before, or after, `other`: in the same phase, or in phases
 
 A name that no system has, and a system ordered against its own name, stop the first `frame` ([`Engine.frame`](#engineframe)): `frame: constraint names system "<name>", which is not registered`, `frame: cycle of system constraints in phase "<phase>": <name> -> <name>`.
 
-A TypeScript system is exclusive: it conflicts with every other system of its phase. A C++ system in the same phase as a TypeScript system needs `before` or `after` against it, or the first `frame` stops ([Declared access and parallel systems](../contract/parallel.md)). The TypeScript systems of a phase keep the order of their registration, so one constraint covers several of them: `after` on the first one puts all of them after the C++ system, and `before` on the last one puts all of them before it.
+A TypeScript system is exclusive: it conflicts with every other system of its phase. A C++ system in the same phase as a TypeScript system needs `before` or `after` against it, or the first `frame` stops ([Declared access and parallel systems](../contract/parallel.md)). The TypeScript systems of a phase keep the order of their registration, so one constraint covers several of them: `after` on the first one puts all of them after the C++ system, and `before` on the last one puts all of them before it. Register script systems in the order they run: a constraint that contradicts the order of registration stops the first `frame` with a cycle, which may include that implicit order, an edge the game never wrote.
 
 ```ts
 const integrate = engine.addNativeSystem(Phase.Update, "integrate");

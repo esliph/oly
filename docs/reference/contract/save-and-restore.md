@@ -19,13 +19,13 @@ A save is bytes in a self-describing format, version 4. It holds:
 | machines | each active machine with its state, by qualified name |
 | assets | every live asset of the asset server, in slot order: its asset type, its path and its owner lease count |
 
-- A version 1 save, which has no ids, restores with ids in listed order, no free ids, the collection count at 0 and every empty archetype marked at 0. A restore that drops a component the build no longer has, and so merges archetypes, also uses that rule. A save restored by the build that wrote it continues bit-equal to a game never saved, removals and id reuse included.
+- A version 1 save, which has no ids, restores with ids in listed order, no free ids, the collection count at 0 and every empty archetype marked at 0. A restore that drops a component the build no longer has, and so merges archetypes, also uses that rule. A save restored by the build that wrote it continues bit-equal to a game never saved, removals and id reuse included. The one exception is [`ColliderIndex`](../plugins/physics2d.md#colliderindex) of `physics2d`: until the first `Collision` after the restore it holds the saved poses, so a query in that window can answer differently, and the game can diverge from there.
 - The components are those of the schema, tags and the scope tags of machines included: an entity keeps its scope.
 - Padding bytes are written as zero: the same `World` gives the same bytes.
 - A handle field is written as an index into the assets, not as its slot; a null handle, and a stale one, as null. The leases an asset's parents hold are not written: the parents' loads take them again.
 - A version 2 save has no assets and no handle field.
 - A version 1, 2 or 3 save has no C++ resource.
-- The bytes of a C++ resource are opaque to the engine: `write` chooses them, so equal bytes for equal `World`s are its job, and an asset handle in them is not rewritten. An `Entity` in them stays valid, since every entity comes back with its handle.
+- The bytes of a C++ resource are opaque to the engine: `write` chooses them, so equal bytes for equal `World`s are its job, and an asset handle in them is not rewritten. An `Entity` in a save the engine wrote keeps its meaning, since every entity comes back with its handle. In a damaged file it may name an entity that is not alive, and `read` gets only the bytes: code that takes an `Entity` from the resource checks `World::isAlive`.
 
 ## What a save does not hold
 
@@ -34,6 +34,7 @@ A save is bytes in a self-describing format, version 4. It holds:
 - The data of the assets: a restore loads their paths again.
 - Systems, handlers, state hooks, observers, plugins, implications and bindings: the game registers them again before it restores.
 - The input state, the time of the last `frame` call and the interpolation.
+- The `ColliderIndex` of `physics2d`. The first `frame` builds it from the saved poses, while the game never saved holds the poses before the last contact response until the next `Collision` ([`ColliderIndex`](../plugins/physics2d.md#colliderindex)): a query in that window can answer differently, and the game can diverge from there.
 
 ## When save may be called
 
