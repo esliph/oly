@@ -805,18 +805,20 @@ _new_conflicts() {
   fi
 }
 
-# Entry by entry: GNU cp -R refuses a target folder that is a symbolic link.
+# Entry by entry: GNU cp -R refuses a target folder that is a symbolic link. Each step exits by itself: the caller's ||
+# turns set -e off in here.
 _copy_game() {
   _game_entries "$1" | while IFS= read -r _entry; do
     _path=$2/${_entry#./}
 
     if [ -d "$1/$_entry" ]; then
-      mkdir -p "$_path"
+      mkdir -p "$_path" || exit 1
     elif [ "$_entry" = ./oly ]; then
-      # Through mv: the old ./oly may be the file that is running.
-      cp "$1/$_entry" "$_path.oly-new" && chmod 755 "$_path.oly-new" && mv "$_path.oly-new" "$_path"
+      # Through mv: the old ./oly may be the file that is running. mktemp: a fixed name could be a file of the user's.
+      _temporary=$(mktemp "$2/.oly-new.XXXXXX") || exit 1
+      cp "$1/$_entry" "$_temporary" && chmod 755 "$_temporary" && mv "$_temporary" "$_path" || { rm -f "$_temporary"; exit 1; }
     else
-      cp "$1/$_entry" "$_path"
+      cp "$1/$_entry" "$_path" || exit 1
     fi
   done
 }
@@ -895,7 +897,7 @@ new: ## create a game: new <directory> --environment web|native [--name <name>]
   fi
 
   mkdir -p "$directory" || _fail 1 "could not create $directory"
-  _copy_game "$staging" "$directory" || _fail 1 "could not copy the game into $directory"
+  _copy_game "$staging" "$directory" || _fail 1 "could not copy the game into $directory: delete what oly new wrote there, then run it again"
 
   if [ "$environment" = web ]; then
     (cd "$directory" && _npm install --no-audit --no-fund && printf '%s pinned\n' "$(_platform)" > node_modules/.oly-install) \

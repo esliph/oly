@@ -205,6 +205,33 @@ check "interrupted: exit 1" exit_is 1
 check "interrupted: no game folder" test ! -e "$work/killed-game"
 check "temporary folder: removed after an interruption" tmp_is_empty
 
+mkdir "$work/spare-game" "$work/linked-spare-game"
+printf 'mine\n' > "$work/spare-game/oly.oly-new"
+printf 'mine\n' > "$work/outside"
+ln -s "$work/outside" "$work/linked-spare-game/oly.oly-new"
+
+run_task "$work" new spare-game --environment native
+check "a file named oly.oly-new: exit 0" exit_is 0
+check "a file named oly.oly-new: unchanged" has_line mine "$work/spare-game/oly.oly-new"
+check "a file named oly.oly-new: no temporary file is left" test -z "$(find "$work/spare-game" -name '.oly-new.*')"
+
+run_task "$work" new linked-spare-game --environment native
+check "a link named oly.oly-new: exit 0" exit_is 0
+check "a link named oly.oly-new: the linked file is unchanged" has_line mine "$work/outside"
+check "a link named oly.oly-new: ./oly is a file" test ! -L "$work/linked-spare-game/oly"
+
+# Root writes into a folder without write permission.
+if [ "$(id -u)" -ne 0 ]; then
+  mkdir -p "$work/shut-game/desktop"
+  chmod a-w "$work/shut-game/desktop"
+  run_task "$work" new shut-game --environment native
+  chmod u+w "$work/shut-game/desktop"
+  check "a file cannot be copied: exit 1" exit_is 1
+  check "a file cannot be copied: message" stderr_has "could not copy the game into $work/shut-game"
+  check "a file cannot be copied: says to clean up" stderr_has "delete what oly new wrote there"
+  check "a file cannot be copied: not reported as created" test ! -s "$logs/out"
+fi
+
 tools=$work/tools
 work_pinned=$work/pinned
 mkdir -p "$tools" "$work_pinned"
