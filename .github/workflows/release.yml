@@ -61,7 +61,7 @@ jobs:
   build:
     needs: check
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - name: Free disk space
@@ -142,6 +142,10 @@ jobs:
             images: dev
           - task: consumer-package-windows
             images: windows
+          - task: engine-package-test linux-x64
+            images: dev
+          - task: engine-package-test windows-x64-msvcrt
+            images: windows
     name: engine (${{ matrix.task }})
     env:
       GH_TOKEN: ${{ github.token }}
@@ -161,7 +165,8 @@ jobs:
             rm -rf "build/images/$image"
           done
       - name: Engine tests
-        run: ./spur "$TASK"
+        # Unquoted: a task may carry an argument.
+        run: ./spur $TASK
 
   # The consumer test against the staged release, the files a game downloads. It also builds, from the saved images and
   # the staged oly-tools, the images the publish job pushes.
@@ -257,6 +262,11 @@ jobs:
             *":$HOME/bin:"*) ;;
             *) echo "~/bin is not on the PATH of a login shell" && exit 1 ;;
           esac
+      # The one engine package no container builds. It joins the staged tree here and the release in the publish job.
+      - name: Build the UCRT engine package
+        run: sh tools/release/build_engine_package.sh windows-x64-ucrt "$VERSION" "build/release/$VERSION/download/v$VERSION"
+      - name: Test the UCRT engine package
+        run: sh tools/release/tests/engine_package_run.sh windows-x64-ucrt "build/release/$VERSION/download/v$VERSION"
       - name: Consumer test, staged, on Windows
         run: |
           python -m http.server 8766 --bind 127.0.0.1 --directory "build/release/$VERSION" > server.log 2>&1 &
@@ -276,11 +286,15 @@ jobs:
             sleep 0.5
           done
 
-          export OLY_RELEASE_URL=http://127.0.0.1:8766 OLY_ENGINE_SOURCE_DIR="$PWD"
-
-          for environment in web native; do
-            sh tools/release/staged_consumer_test.sh "$VERSION" "$environment" "$PWD/build/staged/$environment"
-          done
+          export OLY_RELEASE_URL=http://127.0.0.1:8766
+          OLY_ENGINE_SOURCE_DIR=$PWD sh tools/release/staged_consumer_test.sh "$VERSION" web "$PWD/build/staged/web"
+          sh tools/release/staged_consumer_test.sh "$VERSION" native "$PWD/build/staged/native"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: engine-package-ucrt
+          path: build/release/${{ inputs.version }}/download/v${{ inputs.version }}/oly-${{ inputs.version }}-windows-x64-ucrt.tar.gz
+          compression-level: 0
+          if-no-files-found: error
 
   publish:
     if: ${{ !inputs.dry_run }}
@@ -300,6 +314,10 @@ jobs:
         with:
           name: release-tree
           path: build/release/${{ inputs.version }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: engine-package-ucrt
+          path: build/release/${{ inputs.version }}/download/v${{ inputs.version }}
       - uses: actions/download-artifact@v8
         with:
           name: images

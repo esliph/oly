@@ -16,6 +16,14 @@ case $platform in
     binutils=
     other_platform=windows-x64-msvcrt
     ;;
+  windows-x64-ucrt)
+    toolchain="-G Ninja"
+    runner=
+    executable_suffix=.exe
+    binutils=
+    other_platform=windows-x64-msvcrt
+    export SDL_VIDEO_DRIVER=dummy
+    ;;
   windows-x64-msvcrt)
     toolchain=-DCMAKE_TOOLCHAIN_FILE=$repository/cmake/toolchains/mingw-w64.cmake
     runner=wine
@@ -27,9 +35,19 @@ case $platform in
     wineboot --init > /dev/null 2>&1
     ;;
   *)
-    echo "platform is linux-x64 or windows-x64-msvcrt: $platform" >&2
+    echo "platform is linux-x64, windows-x64-msvcrt or windows-x64-ucrt: $platform" >&2
     exit 64
     ;;
+esac
+
+# Git Bash's /d/... means nothing to CMake, and no file of a package names it.
+if command -v cygpath > /dev/null 2>&1; then
+  repository=$(cygpath -m "$repository")
+fi
+
+case $repository in
+  /*) repository_url=file://$repository ;;
+  *) repository_url=file:///$repository ;;
 esac
 
 version=$(sed -n 's/^project(Oly VERSION \([0-9.]*\).*/\1/p' "$repository/CMakeLists.txt")
@@ -45,7 +63,8 @@ jobs=${OLY_BUILD_JOBS:-3}
 
 rm -rf "$work"
 mkdir -p "$work"
-tar -xzf "$archive" -C "$work" || exit 1
+# From the standard input: tar takes D:/... for a remote host.
+tar -xzf - -C "$work" < "$archive" || exit 1
 
 # git reads the checkout, which belongs to another user in the container, for the engine's commit and to clone it. A file and not
 # GIT_CONFIG_COUNT, which a clone does not hand to the side that serves it.
@@ -172,7 +191,7 @@ check "RelWithDebInfo does not link liboly_appd.a" sh -c "! grep -rqF liboly_app
 check "oly new makes the template game" test $? -eq 0
 start_both template "$work/template-game" Debug -DOLY_BUILD_NATIVE_HOST=ON
 start_build distribution "$repository/cmake/tests/package" Release package -DOLY_DISTRIBUTION=ON
-start_build asserts "$consumer" Release package -DOLY_ENABLE_ASSERTS=1 "-DOLY_TEST_REPOSITORY=file://$repository" "-DOLY_TEST_TAG=$commit"
+start_build asserts "$consumer" Release package -DOLY_ENABLE_ASSERTS=1 "-DOLY_TEST_REPOSITORY=$repository_url" "-DOLY_TEST_TAG=$commit"
 wait_builds
 
 for mode in source package; do
@@ -231,7 +250,8 @@ check "addr2line names engine.cpp for Engine::frame in Release" sh -c "'${binuti
 # names_folder <folder>: some file of the package holds an absolute path under <folder>. The character before it tells /app/
 # from the oly/app/ of an include.
 names_folder() {
-  LC_ALL=C grep -rlaE "(^|[^A-Za-z0-9_.-])$1/" "$package" > "$work/paths.txt"
+  folder_pattern=$(printf '%s/' "$1" | sed 's|/|[/\\\\]|g')
+  LC_ALL=C grep -rlaE "(^|[^A-Za-z0-9_.-])$folder_pattern" "$package" > "$work/paths.txt"
 }
 
 names_no_build_folder() {
@@ -267,7 +287,7 @@ check "find_package(Oly COMPONENTS nope) says why" grep -qF "Oly has no plugin n
 other_name=oly-$version-$other_platform
 
 if [ -f "$archives/$other_name.tar.gz" ]; then
-  tar -xzf "$archives/$other_name.tar.gz" -C "$work" "$other_name/lib/cmake"
+  tar -xzf - -C "$work" "$other_name/lib/cmake" < "$archives/$other_name.tar.gz"
   find_component essentials2d "$work/$other_name"
   check "the $other_platform package is refused" test $? -ne 0
   check "the $other_platform package says why" grep -qF "the prebuilt package is not used: it is built for $other_platform" "$work/components-essentials2d.log"

@@ -31,12 +31,12 @@ Merge the branch into `master`: releases are cut from `master`.
 ./spur staged-test <version>
 ```
 
-`stage` builds the release assets into `build/release/<version>`, laid out as GitHub serves them. `staged-test` creates, builds and tests a web game, a native game and both with `--docker`, from those assets.
+`stage` builds the release assets into `build/release/<version>`, laid out as GitHub serves them. They include the engine packages of `linux-x64` and `windows-x64-msvcrt`; `windows-x64-ucrt` needs a Windows host, so only the workflow builds it. `staged-test` creates, builds and tests a web game, a native game and both with `--docker`, from those assets.
 
 ## 4. Run the release workflow
 
 1. In GitHub: Actions, `release`, `Run workflow` on `master`, with the `version` input. `dry_run` starts true: the jobs `check`, `build`, `engine`, `staged-linux` and `windows` run and `publish` is skipped. A dry run may also start from another branch, to try a change to the workflow.
-2. Run it again with `dry_run` false. `publish` pushes the images `ghcr.io/esliph/oly-dev`, `oly-wasm` and `oly-windows` with the tag `<version>`, tags `v<version>` on the tested commit and creates the release with its assets.
+2. Run it again with `dry_run` false. `publish` adds the `windows-x64-ucrt` engine package that the job `windows` built and tested, pushes the images `ghcr.io/esliph/oly-dev`, `oly-wasm` and `oly-windows` with the tag `<version>`, tags `v<version>` on the tested commit and creates the release with its assets.
 
 ## 5. Make the images public
 

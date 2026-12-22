@@ -3,8 +3,9 @@
 # OLY_RELEASE_URL serves. It creates a game with an oly installed on the PATH, checks the host, builds the game and runs
 # its tests with the game's own ./oly, then repairs that ./oly with oly upgrade. It also creates a game with a launcher
 # downloaded into its folder, and one through the pipe.
-# OLY_ENGINE_SOURCE_DIR is the commit being released: its tag does not exist yet. OLY_ENGINE_DIR must be unset, or the
-# run would use the checkout's tools and prove nothing about the downloaded ones.
+# A web game compiles the engine from OLY_ENGINE_SOURCE_DIR, the commit being released: its tag does not exist yet. A native
+# game takes the engine package of the release, so the variable is refused. OLY_ENGINE_DIR must be unset, or the run would use
+# the checkout's tools and prove nothing about the downloaded ones.
 
 version=${1:-}
 environment=${2:-}
@@ -31,7 +32,12 @@ case $environment in
 esac
 [ -z "${OLY_ENGINE_DIR:-}" ] || fail 64 "OLY_ENGINE_DIR is set: this run proves the downloaded tools, not the checkout's"
 [ -n "${OLY_RELEASE_URL:-}" ] || fail 64 "OLY_RELEASE_URL is not set"
-[ -n "${OLY_ENGINE_SOURCE_DIR:-}" ] || fail 64 "OLY_ENGINE_SOURCE_DIR is not set"
+
+if [ "$environment" = web ]; then
+  [ -n "${OLY_ENGINE_SOURCE_DIR:-}" ] || fail 64 "OLY_ENGINE_SOURCE_DIR is not set"
+else
+  [ -z "${OLY_ENGINE_SOURCE_DIR:-}" ] || fail 64 "OLY_ENGINE_SOURCE_DIR is set: this run proves the engine package, not a build from source"
+fi
 
 mkdir -p "$work" || fail 1 "could not create $work"
 [ -z "$(ls -A "$work")" ] || fail 64 "$work is not empty: a stale launcher or game would be tested instead"
@@ -73,6 +79,9 @@ cmp -s "$game/oly" "$OLY_HOME/versions/$version/oly" || fail 1 "the game's ./oly
 if [ "$environment" = web ]; then
   grep -q ' pinned$' "$game/node_modules/.oly-install" || fail 1 "node_modules/.oly-install is not a pinned install: $(cat "$game/node_modules/.oly-install")"
   grep -qF "$(host_path "$OLY_HOME")/versions/$version/bin/oly-schema" "$game/build/cmake/CMakeCache.txt" || fail 1 "the game was not built with the downloaded oly-schema"
+else
+  grep -q "^oly_DIR:[A-Z]*=$(host_path "$OLY_HOME")/versions/$version/package/" "$game/build/cmake/CMakeCache.txt" || fail 1 "the game was not built with the downloaded engine package"
+  [ ! -e "$game/build/cmake/_deps/oly-src" ] || fail 1 "the game fetched the engine's source"
 fi
 
 vendored=$work/vendored-$environment

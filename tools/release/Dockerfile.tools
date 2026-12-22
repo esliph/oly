@@ -1,7 +1,14 @@
-# An engine image plus the linux-x64 oly-tools of the release, where `oly <task> --docker` looks for them. The build
-# context is a folder holding the extracted archive as oly-tools/.
+# An engine image plus what `oly <task> --docker` looks for in it: the linux-x64 oly-tools of the release and, in the images of
+# desktop games, the engine package of the image's compiler. The build context holds the extracted archives, as oly-tools/ and
+# oly-<version>-<platform>/. The wasm image is the target "tools", the others the target "desktop".
 ARG BASE
-FROM ${BASE}
+FROM ${BASE} AS tools
 
 COPY oly-tools/ /oly-tools/
 ENV OLY_TOOLS_DIR=/oly-tools
+
+FROM tools AS desktop
+
+ARG ENGINE_PACKAGE
+COPY ${ENGINE_PACKAGE}/ /oly-package/
+ENV OLY_PACKAGE_DIR=/oly-package

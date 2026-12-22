@@ -48,8 +48,10 @@ assets() {
   (cd "$release" && ls | LC_ALL=C sort)
 }
 
-check "the release holds the six assets and nothing else" test "$(assets)" = "VERSION
+check "the release holds the eight assets and nothing else" test "$(assets)" = "VERSION
 oly
+oly-$version-linux-x64.tar.gz
+oly-$version-windows-x64-msvcrt.tar.gz
 oly-core-$version.tgz
 oly-tools-$version-linux-x64.tar.gz
 oly-tools-$version-windows-x64.tar.gz
@@ -58,6 +60,17 @@ check "the release's oly is latest's" cmp -s "$release/oly" "$latest/oly"
 check "the release's VERSION is latest's" cmp -s "$release/VERSION" "$latest/VERSION"
 check "the linux-x64 archive has the layout" test "$(listing linux-x64)" = "$(expected_listing '')"
 check "the windows-x64 archive has the layout" test "$(listing windows-x64)" = "$(expected_listing .exe)"
+
+# is_engine_package <platform>: one root folder with the name of the archive, and the file find_package reads.
+is_engine_package() {
+  engine_package=oly-$version-$1
+  tar -tzf "$release/$engine_package.tar.gz" > "$logs/engine-package" || return 1
+  [ "$(cut -d / -f 1 "$logs/engine-package" | sort -u)" = "$engine_package" ] && grep -qxF "$engine_package/lib/cmake/Oly/OlyConfig.cmake" "$logs/engine-package"
+}
+
+for platform in linux-x64 windows-x64-msvcrt; do
+  check "the engine package of $platform has the layout" is_engine_package "$platform"
+done
 
 extracted=$(mktemp -d)
 mkdir "$extracted/linux" "$extracted/windows"
