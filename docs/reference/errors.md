@@ -204,6 +204,8 @@ The access conflicts between systems are in [registration and the schedule](#app
 | Message | Origin | In TypeScript | Cause | Fix |
 |---|---|---|---|---|
 | `eachParallel/eachBlockParallel: nested inside a parallel loop of the same system (query <Query type>); a block cannot start a parallel loop` | `Query::eachParallel`, `Query::eachBlockParallel` | none | a parallel loop started from inside a block of another parallel loop of the same system | run the inner loop after the outer one returns |
+| `<operation> e=<index>:<generation> type=<Type>: the running parallel loop writes this component; its blocks read it only through the reference or span they receive` | `Lookup::get`, `Lookup::tryGet`, `Lookup::changed` | none | a callback of `eachParallel` or `eachBlockParallel` reads, through a `Lookup`, a component its loop iterates without `const` | use the reference or span of the callback for its own row; to read a neighbour, copy the component before the loop ([Read a neighbour](../how-to/run-systems-in-parallel.md#5-read-a-neighbour)) |
+| `<operation>: <Query type> type=<Type>: the running parallel loop writes this component; its blocks read it only through the reference or span they receive` | `Query::each`, `eachBlock`, `single`, `trySingle` | none | the same read through another `Query` of the system, which iterates the component or filters by its `Changed` | the same |
 | `eachParallel: the Query does not come from a system parameter`, `eachBlockParallel: the Query does not come from a system parameter` | `Query` | none | a parallel loop on a query that is not a system parameter | take the query as a system parameter |
 
 #### `app`: save and restore

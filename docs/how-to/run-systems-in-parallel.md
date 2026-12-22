@@ -86,7 +86,47 @@ OLY_SYSTEM(moveSwarm);
 
 The callback reads `target` and `deltaTime`, copied before the loop, and writes only its own row. A value the rest of the system needs after the loop goes out through `block.output`, with the type as the template argument: `eachParallel<Hit>(...)` returns the outputs of every block, in block order.
 
-## 5. See where the time goes
+## 5. Read a neighbour
+
+A callback cannot read a component its loop writes through a `Lookup` or another `Query`: another thread may be writing that row. A debug build stops with a message; a release build does not check. Copy the component before the loop, and read the copy.
+
+With this in `<game>.oly`:
+
+```
+component PreviousPosition { x: f32, y: f32 }
+component Follower { leader: entity, speed: f32 }
+```
+
+Each follower moves toward its leader, which may be a follower too:
+
+```cpp
+void followLeaders(
+  oly::app::Query<const oly::essentials2d::Position, game::PreviousPosition> copies,
+  oly::app::Query<oly::essentials2d::Position, const game::Follower> followers,
+  oly::app::Lookup<const game::PreviousPosition> previousPositions,
+  const oly::app::StepInfo& step) {
+  const float deltaTime = step.fixedDeltaTime;
+
+  copies.eachParallel([](oly::app::BlockContext<oly::app::NoOutput>&, const oly::essentials2d::Position& position, game::PreviousPosition& previous) {
+    previous = {position.x, position.y};
+  });
+
+  followers.eachParallel([&](oly::app::BlockContext<oly::app::NoOutput>&, oly::essentials2d::Position& position, const game::Follower& follower) {
+    const game::PreviousPosition* leader = previousPositions.tryGet(follower.leader);
+
+    if (leader == nullptr) {
+      return;
+    }
+
+    position.x += (leader->x - position.x) * follower.speed * deltaTime;
+    position.y += (leader->y - position.y) * follower.speed * deltaTime;
+  });
+}
+```
+
+The second loop writes `Position` and only reads `PreviousPosition`, so its blocks may read the copy of any entity. Every entity that can be a leader needs a `PreviousPosition`. When the loop needs one value for all rows, such as the position of the player, copy it into a local variable or a resource instead, as in step 4.
+
+## 6. See where the time goes
 
 Turn timing on and read, after a frame, the thread and the time of each system:
 

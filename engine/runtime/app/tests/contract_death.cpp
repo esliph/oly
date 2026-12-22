@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <expected>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -355,6 +356,61 @@ namespace {
 
     world.spawn(BlockCell{});
     engine.addSystem<&nestsParallelLoops>(Update{}, "nester");
+    engine.frame(0.0);
+    engine.frame(1.0 / 60.0);
+  }
+
+  using BlockCells = oly::app::Query<BlockCell>;
+  using CellBlock = oly::app::BlockContext<oly::app::NoOutput>;
+
+  struct Neighbour {
+    oly::ecs::Entity entity;
+  };
+
+  void getsWritten(BlockCells cells, oly::app::Lookup<const BlockCell> lookup, Res<const Neighbour> neighbour) {
+    cells.eachParallel([&](CellBlock&, BlockCell& cell) { cell.x = lookup.get(neighbour->entity).x; });
+  }
+
+  void triesToGetWritten(BlockCells cells, oly::app::Lookup<BlockCell> lookup, Res<const Neighbour> neighbour) {
+    cells.eachParallel([&](CellBlock&, BlockCell& cell) { cell.x = lookup.tryGet(neighbour->entity)->x; });
+  }
+
+  void asksChangedOfWritten(BlockCells cells, oly::app::Lookup<const BlockCell> lookup, Res<const Neighbour> neighbour) {
+    cells.eachParallel([&](CellBlock&, BlockCell&) { (void)lookup.changed(neighbour->entity); });
+  }
+
+  void getsWrittenByBlockLoop(BlockCells cells, oly::app::Lookup<const BlockCell> lookup, Res<const Neighbour> neighbour) {
+    cells.eachBlockParallel([&](CellBlock&, std::span<BlockCell> span) { span[0].x = lookup.get(neighbour->entity).x; });
+  }
+
+  void iteratesWritten(BlockCells cells, oly::app::Query<const BlockCell> others) {
+    cells.eachParallel([&](CellBlock&, BlockCell&) { others.each([](const BlockCell&) {}); });
+  }
+
+  void iteratesBlocksOfWritten(BlockCells cells, oly::app::Query<const BlockCell> others) {
+    cells.eachParallel([&](CellBlock&, BlockCell&) { others.eachBlock([](std::span<const BlockCell>) {}); });
+  }
+
+  void takesSingleWritten(BlockCells cells, oly::app::Query<const BlockCell> others) {
+    cells.eachParallel([&](CellBlock&, BlockCell&) { (void)others.single(); });
+  }
+
+  void triesToTakeSingleWritten(BlockCells cells, oly::app::Query<const BlockCell> others) {
+    cells.eachParallel([&](CellBlock&, BlockCell&) { (void)others.trySingle(); });
+  }
+
+  void filtersByChangedWritten(BlockCells cells, oly::app::Query<const Vitality, oly::ecs::Changed<BlockCell>> others) {
+    cells.eachParallel([&](CellBlock&, BlockCell&) { others.each([](const Vitality&) {}); });
+  }
+
+  // One row, so no assert about the number of rows can fire before the one under test.
+  template <auto System>
+  void readInsideWritingLoop() {
+    oly::ecs::World world;
+    Engine engine(world);
+
+    world.insertResource(Neighbour{world.spawn(BlockCell{}, Vitality{1})});
+    engine.addSystem<System>(Update{}, "reader");
     engine.frame(0.0);
     engine.frame(1.0 / 60.0);
   }
@@ -1202,6 +1258,15 @@ int main(int argumentCount, char** arguments) {
     {"emit_undeclared_event", emitUndeclaredEvent, {"emit", "not declared"}},
     {"block_emit_undeclared", blockEmitUndeclared, {"emit", "Ping", "not declared"}},
     {"nested_parallel_query", nestedParallelQuery, {"eachParallel", "nested", "parallel loop"}},
+    {"parallel_lookup_get_written", readInsideWritingLoop<&getsWritten>, {"get e=", "BlockCell", "the running parallel loop writes"}},
+    {"parallel_lookup_try_get_written", readInsideWritingLoop<&triesToGetWritten>, {"tryGet e=", "BlockCell", "the running parallel loop writes"}},
+    {"parallel_lookup_changed_written", readInsideWritingLoop<&asksChangedOfWritten>, {"changed e=", "BlockCell", "the running parallel loop writes"}},
+    {"parallel_block_lookup_get_written", readInsideWritingLoop<&getsWrittenByBlockLoop>, {"get e=", "BlockCell", "the running parallel loop writes"}},
+    {"parallel_query_each_written", readInsideWritingLoop<&iteratesWritten>, {"each: ", "BlockCell", "the running parallel loop writes"}},
+    {"parallel_query_each_block_written", readInsideWritingLoop<&iteratesBlocksOfWritten>, {"eachBlock: ", "BlockCell", "the running parallel loop writes"}},
+    {"parallel_query_single_written", readInsideWritingLoop<&takesSingleWritten>, {"single: ", "BlockCell", "the running parallel loop writes"}},
+    {"parallel_query_try_single_written", readInsideWritingLoop<&triesToTakeSingleWritten>, {"trySingle: ", "BlockCell", "the running parallel loop writes"}},
+    {"parallel_query_changed_written", readInsideWritingLoop<&filtersByChangedWritten>, {"each: ", "BlockCell", "the running parallel loop writes"}},
     {"lookup_changed_dead_entity", lookupChangedDeadEntity, {"changeTickOf", "e=", "Vitality"}},
     {"on_undeclared_event", onUndeclaredEvent, {"on", "not declared"}},
     {"declare_event_twice", declareEventTwice, {"declareEvent", "already declared"}},

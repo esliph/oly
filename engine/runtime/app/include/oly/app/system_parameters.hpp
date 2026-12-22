@@ -80,6 +80,16 @@ namespace oly::app {
     template <class T>
     inline constexpr bool IsChanged<ecs::Changed<T>> = true;
 
+    // The component whose rows or ticks a parameter of Query<Ts...> reads; void for a filter that only matches archetypes.
+    template <class T>
+    struct ReadOf {
+      using Component = std::conditional_t<IsFilter<T>::value, void, std::remove_const_t<T>>;
+    };
+    template <class T>
+    struct ReadOf<ecs::Changed<T>> {
+      using Component = T;
+    };
+
     // Splits the parameters of Query<Ts...> into the components it iterates and the filters it only matches.
     template <class Components, class Filters, class... Rest>
     struct SplitQuery;
@@ -132,6 +142,8 @@ namespace oly::app {
     // Inside a system, every iteration marks with the system's tick and `Changed<T>` compares with its last run.
     template <class F>
     void each(F&& callback) {
+      assertNotWritten("each");
+
       if (const ecs::ChangeTicks* ticks = ticksOrNull()) {
         query_->each(*ticks, std::forward<F>(callback));
       } else {
@@ -142,6 +154,8 @@ namespace oly::app {
     void eachBlock(F&& callback)
       requires(!HasChanged)
     {
+      assertNotWritten("eachBlock");
+
       if (const ecs::ChangeTicks* ticks = ticksOrNull()) {
         query_->eachBlock(*ticks, std::forward<F>(callback));
       } else {
@@ -151,6 +165,8 @@ namespace oly::app {
     auto single()
       requires(!HasChanged)
     {
+      assertNotWritten("single");
+
       if (const ecs::ChangeTicks* ticks = ticksOrNull()) {
         return query_->single(*ticks);
       }
@@ -160,6 +176,8 @@ namespace oly::app {
     auto trySingle()
       requires(!HasChanged)
     {
+      assertNotWritten("trySingle");
+
       if (const ecs::ChangeTicks* ticks = ticksOrNull()) {
         return query_->trySingle(*ticks);
       }
@@ -178,6 +196,7 @@ namespace oly::app {
 
    private:
     const ecs::ChangeTicks* ticksOrNull() const noexcept;
+    void assertNotWritten(const char* operation) const noexcept;
   };
 
   // Lookup<const Tag> gives has only; a tag cannot be written.
@@ -188,21 +207,27 @@ namespace oly::app {
    private:
     ecs::World* world_;
     ecs::ChangeTicks ticks_;
+    const detail::ParallelScratch* scratch_;
 
    public:
-    Lookup(ecs::World& world, ecs::ChangeTicks ticks) noexcept
+    Lookup(ecs::World& world, ecs::ChangeTicks ticks, const detail::ParallelScratch* scratch = nullptr) noexcept
       : world_(&world),
-        ticks_(ticks) {}
+        ticks_(ticks),
+        scratch_(scratch) {}
 
     // A mutable Lookup marks the component with the tick of its system; Lookup<const T> never marks.
     T& get(ecs::Entity entity) const
       requires(!detail::IsTag<T>)
     {
+      assertNotWritten("get", entity);
+
       return world_->template get<T>(entity, ticks_.current);
     }
     T* tryGet(ecs::Entity entity) const noexcept
       requires(!detail::IsTag<T>)
     {
+      assertNotWritten("tryGet", entity);
+
       return world_->template tryGet<T>(entity, ticks_.current);
     }
     // Whether the component changed since the last run of the system that holds this Lookup. A dead entity or one without
@@ -210,10 +235,17 @@ namespace oly::app {
     bool changed(ecs::Entity entity) const
       requires(!detail::IsTag<T>)
     {
+      assertNotWritten("changed", entity);
+
       return world_->template changeTickOf<T>(entity) > ticks_.lastRun;
     }
     bool has(ecs::Entity entity) const noexcept {
       return world_->template has<T>(entity);
+    }
+
+   private:
+    void assertNotWritten([[maybe_unused]] const char* operation, [[maybe_unused]] ecs::Entity entity) const noexcept {
+      OLY_ASSERT(scratch_ == nullptr || !scratch_->isWriting(ecs::componentId<T>()), "{} e={}:{} type={}: the running parallel loop writes this component; its blocks read it only through the reference or span they receive", operation, entity.index, entity.generation, core::typeName<std::remove_const_t<T>>());
     }
   };
 
@@ -517,6 +549,19 @@ namespace oly::app {
   }
 
   template <class... Ts>
+  void Query<Ts...>::assertNotWritten([[maybe_unused]] const char* operation) const noexcept {
+    (
+      [&] {
+        using Component = typename detail::ReadOf<Ts>::Component;
+
+        if constexpr (!std::is_void_v<Component>) {
+          OLY_ASSERT(context_ == nullptr || !context_->scratch.isWriting(ecs::componentId<Component>()), "{}: {} type={}: the running parallel loop writes this component; its blocks read it only through the reference or span they receive", operation, core::typeName<Query<Ts...>>(), core::typeName<Component>());
+        }
+      }(),
+      ...);
+  }
+
+  template <class... Ts>
   template <class Output, class F>
   BlockOutputs<Output> Query<Ts...>::eachBlockParallel(F&& callback)
     requires(!HasChanged)
@@ -616,7 +661,7 @@ namespace oly::app {
         return &context.world;
       }
       static Lookup<T> fetch(void* slot, RunContext& context) {
-        return Lookup<T>(*static_cast<ecs::World*>(slot), context.ticks);
+        return Lookup<T>(*static_cast<ecs::World*>(slot), context.ticks, &context.scratch);
       }
     };
 

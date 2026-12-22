@@ -5,6 +5,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 ## Unreleased
 
 ### Breaking
+- A callback of `Query::eachParallel` or `eachBlockParallel` that reads a component its loop writes, through `Lookup::get`, `tryGet` or `changed` or through another `Query` of the system, stops with `OLY_ASSERT` in a build with asserts on; before, it was a data race with no message. Read the reference or span the callback receives, or copy the component before the loop ([The callback of a parallel query](docs/reference/contract/parallel.md#the-callback-of-a-parallel-query)).
 - Oly compiles as C++23 and its modules export `cxx_std_23`, so a game and a plugin compile as C++23 with GCC 14 or newer.
 - `OLY_ASSERT` takes a `std::format` format string instead of a `printf` format, checked at compile time: `%u` and `%s` become `{}`, `"%.*s", static_cast<int>(name.size()), name.data()` becomes `"{}", name`, and a literal `{` or `}` is doubled. A `printf` format no longer compiles ([Errors](docs/reference/errors.md#at-run-time)).
 - `checkInvariants(const World&, std::string* why)` becomes `std::expected<void, std::string> checkInvariants(const World&)`: `checkInvariants(world, &why)` becomes `auto result = checkInvariants(world)`, with the message in `result.error()` ([World](docs/reference/cpp/world-and-entities.md)).

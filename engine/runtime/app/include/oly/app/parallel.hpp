@@ -191,6 +191,19 @@ namespace oly::app {
       }
     }
 
+    template <class... Components>
+    void collectWritten(const ecs::Query<Components...>&, std::vector<ecs::ComponentId>& written) {
+      written.clear();
+
+      (
+        [&] {
+          if constexpr (!std::is_const_v<Components>) {
+            written.push_back(ecs::componentId<Components>());
+          }
+        }(),
+        ...);
+    }
+
     // Runs body(block, rows) for every block of the query: through the pool when it has threads and there is more than one
     // block, otherwise inline in block order. After the join, the blocks' commands and events join the system's, in block order.
     // With blockTimings set, each thread also records the span of the blocks it took, merged into blockTimings after the join.
@@ -199,6 +212,8 @@ namespace oly::app {
       static_assert(std::is_trivially_copyable_v<Output>, "eachParallel/eachBlockParallel: the Output must be trivially copyable");
 
       OLY_ASSERT(!scratch.running, "eachParallel/eachBlockParallel: nested inside a parallel loop of the same system (query {}); a block cannot start a parallel loop", core::typeName<EcsQuery>());
+
+      collectWritten(query, scratch.written);
 
       struct Running {
         bool& flag;

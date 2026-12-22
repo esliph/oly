@@ -64,10 +64,13 @@ A system declares what it reads and writes through the types of its parameters. 
 
 ## The callback of a parallel query
 
-The callback runs on several threads at once, and the engine does not check what it touches:
+The callback runs on several threads at once, and the engine checks only the second rule, in a build with asserts on:
 
 - **It writes only the rows of its block**: through the references or spans it receives, or through a `Lookup<T>` on an entity of its block. A write to a resource, a captured variable or a row of another block is a data race and corrupts the result with no message.
-- **It reads what its system declared.**
+- **It reads what its system declared, except a component its loop writes**, one the `Query` of the loop iterates without `const`. It reads that component only through the reference or span it receives, its own row included.
+  - `Lookup::get`, `tryGet` and `changed` of that component, and `each`, `eachBlock`, `single` and `trySingle` of a `Query` that iterates it or filters by its `Changed`, are contract errors inside the loop ([Errors](../errors.md#app-parallel-queries)). `Lookup::has` is allowed.
+  - To read a neighbour, copy the component into another one, or into a resource, before the loop ([Read a neighbour](../../how-to/run-systems-in-parallel.md#5-read-a-neighbour)).
+  - A debug build stops on `OLY_ASSERT`. A release build does not check, and the read is a data race. A read through `ecs::World&` or a kept pointer is never checked.
 - **Every other effect goes through the block**: its commands, `emit` and `output`.
 - **Every type it names is registered before the first `frame` call.** A component type and an event type register on their first use, in one table for the process that two threads cannot fill at once. A schema registers its own types; a type outside a schema is named once before the loop can run, for example `oly::ecs::componentId<T>()` in a plugin's `install`.
 
