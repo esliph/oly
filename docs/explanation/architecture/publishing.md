@@ -184,7 +184,7 @@ A game fetches the engine with `FetchContent`; `oly_add_game` and the `oly::` ta
 
 ## The consumer test
 
-The consumer test creates a game with `oly new`, for `web` and for `native`, builds it and runs its test: a node smoke test against the real WASM for the web game, a headless run (`--frames`, `SDL_VIDEO_DRIVER=dummy`) for the native one. It runs in three ways:
+The consumer test creates a game with `oly new`, for `web` and for `native`, builds it and runs its test: a node smoke test against the real WASM for the web game, a headless run (`--frames`, `SDL_VIDEO_DRIVER=dummy`) for the native one. The staged runs create a game in the three ways a user has: an `oly` installed on the `PATH`, an `oly` downloaded into the game's folder, and the pipe into `sh`. It runs in three ways:
 
 | Run | Where | What it proves |
 |---|---|---|
