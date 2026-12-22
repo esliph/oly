@@ -7,6 +7,7 @@
 #include <functional>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -77,7 +78,7 @@ namespace {
     engine.addSystem<&lookAlongX>(oly::app::Update{}, "test.lookAlongX");
   }
 
-  // Where the pairs of the contacts start in a save, after their name and their size.
+  // Where the bytes of the contacts start in a save, after their name and their size: the layout version, then the pairs.
   size_t contactBytesOffset(const std::vector<std::byte>& save) {
     constexpr std::string_view name = "physics2d::Contacts";
     const std::span<const std::byte> nameBytes = std::as_bytes(std::span(name));
@@ -97,6 +98,19 @@ namespace {
     REQUIRE(fixture.contacts().pairs().size() == 2);
 
     return fixture.engine.save();
+  }
+
+  std::vector<std::byte> withContactByteCount(std::vector<std::byte> save, uint32_t byteCount) {
+    const size_t offset = contactBytesOffset(save);
+    uint32_t savedByteCount = 0;
+    std::memcpy(&savedByteCount, save.data() + offset - sizeof savedByteCount, sizeof savedByteCount);
+    REQUIRE(byteCount < savedByteCount);
+
+    const auto contacts = save.begin() + static_cast<std::ptrdiff_t>(offset);
+    save.erase(contacts + byteCount, contacts + savedByteCount);
+    std::memcpy(save.data() + offset - sizeof byteCount, &byteCount, sizeof byteCount);
+
+    return save;
   }
 
   void checkRefused(const std::vector<std::byte>& save, std::string_view cause) {
@@ -228,7 +242,7 @@ TEST_CASE("a new game with overlapping colliders emits ContactBegan on its first
 
 TEST_CASE("a raycast in Update of the first step of a new game hits") {
   CollisionFixture fixture(1, [](oly::app::Engine& engine) {
-    engine.world().spawn(oly::essentials2d::Position{0.0f, 0.0f}, oly::shapes2d::CircleShape{oly::shapes2d::Circle{1.0f}}, AcceptAll);
+    engine.world().spawn(oly::essentials2d::Position{5.0f, 0.0f}, oly::shapes2d::CircleShape{oly::shapes2d::Circle{1.0f}}, AcceptAll);
     addSighting(engine);
   });
 
@@ -236,7 +250,7 @@ TEST_CASE("a raycast in Update of the first step of a new game hits") {
 
   const std::optional<oly::physics2d::RaycastHit> hit = fixture.world.resource<Sighting>().firstHit;
   REQUIRE(hit.has_value());
-  CHECK(hit->distance == doctest::Approx(9.0f));
+  CHECK(hit->distance == doctest::Approx(14.0f));
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -260,19 +274,34 @@ TEST_CASE("a raycast in Update of the first step after a restore hits the saved 
 }
 
 TEST_CASE("saved contacts that are not a whole number of pairs refuse the save") {
-  std::vector<std::byte> save = saveOfTwoPairs();
-  const size_t offset = contactBytesOffset(save);
-  const uint32_t cutSize = 2 * sizeof(ContactPair) - 1;
-
-  save.erase(save.begin() + static_cast<std::ptrdiff_t>(offset + cutSize));
-  std::memcpy(save.data() + offset - sizeof cutSize, &cutSize, sizeof cutSize);
+  const std::vector<std::byte> save = withContactByteCount(saveOfTwoPairs(), sizeof(uint32_t) + 2 * sizeof(ContactPair) - 1);
 
   checkRefused(save, "31 bytes");
 }
 
+TEST_CASE("saved contacts too short for the layout version refuse the save") {
+  for (const uint32_t byteCount : {0u, 1u, 3u}) {
+    CAPTURE(byteCount);
+
+    checkRefused(withContactByteCount(saveOfTwoPairs(), byteCount), "too few for the layout version");
+  }
+}
+
+TEST_CASE("saved contacts of another layout version refuse the save") {
+  std::vector<std::byte> save = saveOfTwoPairs();
+  const size_t offset = contactBytesOffset(save);
+
+  for (const uint32_t version : {0u, 2u, 4000000000u}) {
+    CAPTURE(version);
+    std::memcpy(save.data() + offset, &version, sizeof version);
+
+    checkRefused(save, "layout version " + std::to_string(version));
+  }
+}
+
 TEST_CASE("saved contacts out of order refuse the save") {
   const std::vector<std::byte> save = saveOfTwoPairs();
-  const size_t offset = contactBytesOffset(save);
+  const size_t offset = contactBytesOffset(save) + sizeof(uint32_t);
   ContactPair pairs[2];
   std::memcpy(pairs, save.data() + offset, sizeof pairs);
 

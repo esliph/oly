@@ -41,8 +41,8 @@ namespace oly::physics2d {
     return firstKey != otherFirstKey ? firstKey < otherFirstKey : entityKey(pair.second) < entityKey(other.second);
   }
 
-  // The bytes of the contacts in a save: the pairs in order, each as first.index, first.generation, second.index and
-  // second.generation, u32 little-endian.
+  // The bytes of the contacts in a save, all u32 little-endian: the layout version, 1, then the pairs in order, each as
+  // first.index, first.generation, second.index and second.generation. Another layout is a new version.
   void writeContacts(const Contacts& contacts, std::vector<std::byte>& bytes);
   std::expected<Contacts, std::string> readContacts(std::span<const std::byte> bytes);
 

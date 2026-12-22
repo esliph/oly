@@ -91,6 +91,8 @@ State you derive from the saved state, such as an index in a C++ resource, is no
 engine.addSystem<&rebuildEnemyIndex>(oly::app::RebuildDerived{}, "rebuildEnemyIndex");
 ```
 
+With `physics2d` on, a system there may need a `before` or an `after` against `physics2d.rebuildColliderIndex` ([Systems of physics2d](../reference/plugins/physics2d.md#systems)).
+
 ## 5. Read a save from another build
 
 A save from an older or newer build loads when its types can be matched by name. Check the lists of the report after `restore` to see what changed: `droppedTypes`, `droppedFields`, `zeroedFields`, `droppedMachines`, `startedMachines` and `failedAssets`. A field that changed its type refuses the whole save.
