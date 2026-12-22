@@ -48,7 +48,7 @@ Inside a game, the launcher finds the game by walking up from the current folder
 | `oly clean` | removes `build/` |
 | `oly sync` | installs the npm packages of a web game, as `package.json` and the mode ask ([Local mode](#local-mode)); `oly build` runs it |
 | `oly platform` | prints the host platform: `linux-x64` or `windows-x64` |
-| `oly upgrade <version>` | moves the game to another engine release ([`oly upgrade`](#oly-upgrade)) |
+| `oly upgrade [<version>]` | moves the game to another engine release ([`oly upgrade`](#oly-upgrade)) |
 | `oly self-update` | replaces the launcher that is running with the one of the latest release ([`oly self-update`](#oly-self-update)) |
 | `oly --version` | prints `oly <launcher version>` and, inside a game, `engine <version> (oly.env)` or, in local mode, `engine <checkout> (local)` |
 
@@ -149,7 +149,7 @@ The command checks every field of the log before it names a file or runs a tool.
 
 ### `oly upgrade`
 
-`oly upgrade <version>` moves the game to the release `<version>`:
+`oly upgrade [<version>]` moves the game to the release `<version>`, or to the latest release without it. Without `<version>`, a game that pins a version newer than the latest release stops with 64, and nothing changes.
 
 1. Downloads the tools of `<version>`. A version that does not exist leaves the game unchanged.
 2. Prints `already on <version>` and stops when `oly.env` pins `<version>`, `./oly` is that version's launcher, and `package.json` (when there is one) names that version's tarballs.

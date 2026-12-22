@@ -265,14 +265,23 @@ self_update_command() {
   exit 0
 }
 
+# oly upgrade [<version>]: without a version, to the latest release.
 upgrade_command() {
-  target=${1:-}
-  [ -n "$target" ] || fail 64 "usage: oly upgrade <version>"
-  valid_version "$target" || fail 64 "$target is not a valid version"
-
   root=$(find_game_root)
   [ -n "$root" ] || fail 64 "not inside an Oly game: no oly.env in $PWD or above"
   current=$(pinned_version "$root") || exit $?
+  target=${1:-}
+
+  if [ -z "$target" ]; then
+    target=$(latest_version) || exit $?
+  fi
+
+  valid_version "$target" || fail 64 "$target is not a valid version"
+
+  # A downgrade is only ever asked for by name.
+  if [ -z "${1:-}" ] && is_newer "$current" "$target"; then
+    fail 64 "$root pins $current, newer than the latest release $target: pass the version, as oly upgrade <version>"
+  fi
 
   # Fetched before anything is rewritten, local mode included: a version that does not exist leaves the game as it was.
   # It also comes before the test below, which reads the version's launcher from the cache.

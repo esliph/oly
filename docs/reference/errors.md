@@ -331,8 +331,8 @@ The launcher's messages start with `oly: `; a command's start with `oly <command
 | `not inside an Oly game: no oly.env in <folder> or above` | launcher, `oly upgrade` | the current folder is not inside a game | `cd` into the game, or make one with `oly new` |
 | `<folder>/oly.env has no OLY_VERSION`, `OLY_VERSION in <folder>/oly.env is not a valid version: <version>` | launcher | `oly.env` lost the line, or the version has a character other than a letter, a digit, `.` or `-` | write `OLY_VERSION=<version>` |
 | `<version> is not a valid version`, `--version needs a value` | `oly new`, `oly upgrade`, `oly self-update` | the version has a character other than a letter, a digit, `.` or `-`, or is missing | pass a release version |
-| `usage: oly upgrade <version>` | `oly upgrade` | no version | pass the version ([`oly upgrade`](cli.md#oly-upgrade)) |
-| `could not read the latest version from <url>` | `oly new`, `oly doctor` outside a game, `oly self-update` | the latest release could not be reached | check the network, or pass `oly new --version <version>` |
+| `<folder> pins <version>, newer than the latest release <latest>: pass the version, as oly upgrade <version>` | `oly upgrade` | no version was passed, and the game is ahead of the latest release | pass the version ([`oly upgrade`](cli.md#oly-upgrade)) |
+| `could not read the latest version from <url>` | `oly new`, `oly doctor` outside a game, `oly upgrade`, `oly self-update` | the latest release could not be reached | check the network, or name the version: `oly new --version <version>`, `oly upgrade <version>` |
 | `could not read the version from project(Oly VERSION) in <checkout>/CMakeLists.txt` | launcher, [local mode](cli.md#local-mode) | `OLY_ENGINE_DIR` names a folder that is not an engine checkout | point `OLY_ENGINE_DIR` at the checkout |
 | `OLY_ENGINE_DIR is not a directory: <path>` | launcher, every command | the checkout path is wrong | fix the path |
 | `could not install oly-tools <version> from <url>` | launcher | the download failed: no network, a version that was never released, or a wrong `OLY_RELEASE_URL` | check the network and that release `v<version>` exists |

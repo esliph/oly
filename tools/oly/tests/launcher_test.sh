@@ -377,4 +377,38 @@ if [ "$(id -u)" -ne 0 ]; then
   check "self-update in a locked folder: unchanged" unchanged "$work/locked/oly"
 fi
 
+make_game behind 0.1.0
+run_oly "$work/behind" upgrade
+check "upgrade to the latest: exit 0" exit_is 0
+check "upgrade to the latest: oly.env pins it" grep -qxF OLY_VERSION=0.2.0 "$work/behind/oly.env"
+check "upgrade to the latest: ./oly is its launcher" cmp -s "$work/behind/oly" "$home/versions/0.2.0/oly"
+
+run_oly "$work/behind" upgrade
+check "upgrade on the latest: exit 0" exit_is 0
+check "upgrade on the latest: message" stdout_is "already on 0.2.0"
+
+make_game ahead 0.5.0
+cp "$home/versions/0.5.0/oly" "$work/ahead/oly"
+keep "$work/ahead/oly"
+cp "$work/ahead/oly.env" "$work/ahead.env"
+run_oly "$work/ahead" upgrade
+check "upgrade of a newer pin: exit 64" exit_is 64
+check "upgrade of a newer pin: names the pin" stderr_has "pins 0.5.0"
+check "upgrade of a newer pin: names the latest release" stderr_has "0.2.0"
+check "upgrade of a newer pin: asks for a version" stderr_has "oly upgrade <version>"
+check "upgrade of a newer pin: oly.env unchanged" cmp -s "$work/ahead/oly.env" "$work/ahead.env"
+check "upgrade of a newer pin: ./oly unchanged" unchanged "$work/ahead/oly"
+
+run_oly "$work/ahead" upgrade 0.2.0
+check "explicit downgrade: exit 0" exit_is 0
+check "explicit downgrade: oly.env pins it" grep -qxF OLY_VERSION=0.2.0 "$work/ahead/oly.env"
+
+# No release tree: the latest version cannot be read.
+released=$tree
+tree=$work/nowhere
+run_oly "$work/empty" upgrade
+tree=$released
+check "upgrade to the latest outside a game: exit 64" exit_is 64
+check "upgrade to the latest outside a game: message" stderr_has "not inside an Oly game"
+
 finish
