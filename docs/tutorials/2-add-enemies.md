@@ -4,7 +4,7 @@
 
 ## What we will build
 
-Three red enemies that bounce off the walls of the arena, next to the white player, who now stays inside the arena too. We declare a new tag and our first component with fields, write a second gameplay system, and draw two kinds of entity.
+Three red enemies that bounce off the walls of the arena, next to the white player, who now stays inside the arena too. We declare a new tag and our first component with fields, write a second gameplay system, and copy and draw two kinds of entity.
 
 ## Before you start
 
@@ -115,6 +115,8 @@ We replace `desktop/main.cpp` with:
 ```cpp
 #include <SDL3/SDL.h>
 
+#include <vector>
+
 #include "arena.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/system_descriptor.hpp"
@@ -126,22 +128,39 @@ We replace `desktop/main.cpp` with:
 #include "systems.hpp"
 
 namespace {
+  // What the draw reads: filled in Extract, where a system may read the World, and read in Render, where it may not.
+  struct SceneSnapshot {
+    std::vector<oly::essentials2d::Position> players;
+    std::vector<oly::essentials2d::Position> enemies;
+  };
+
   template <class Kind>
-  void fillSquares(SDL_Renderer* renderer, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<Kind>>& squares, float size) {
-    squares.each([renderer, size](const oly::essentials2d::Position& position) {
-      const SDL_FRect box{position.x - size / 2, position.y - size / 2, size, size};
-      SDL_RenderFillRect(renderer, &box);
-    });
+  void copyPositions(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<Kind>>& entities, std::vector<oly::essentials2d::Position>& positions) {
+    positions.clear();
+
+    entities.each([&](const oly::essentials2d::Position& position) { positions.push_back(position); });
   }
 
-  void draw(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
+  void extractScene(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::ExtractInto<SceneSnapshot> scene) {
+    copyPositions(players, scene->players);
+    copyPositions(enemies, scene->enemies);
+  }
+
+  void fillSquares(SDL_Renderer* renderer, const std::vector<oly::essentials2d::Position>& positions, float size) {
+    for (const oly::essentials2d::Position& position : positions) {
+      const SDL_FRect box{position.x - size / 2, position.y - size / 2, size, size};
+      SDL_RenderFillRect(renderer, &box);
+    }
+  }
+
+  void draw(oly::app::Extracted<SceneSnapshot> scene, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
     SDL_Renderer* renderer = device->renderer();
 
     SDL_SetRenderDrawColor(renderer, 230, 70, 70, 255);
-    fillSquares(renderer, enemies, EnemySize);
+    fillSquares(renderer, scene->enemies, EnemySize);
 
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-    fillSquares(renderer, players, PlayerSize);
+    fillSquares(renderer, scene->players, PlayerSize);
   }
 
   class MyGame : public oly::native_host::Game {
@@ -151,8 +170,10 @@ namespace {
 
     void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
       engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
+      engine.addSnapshot<SceneSnapshot>();
       engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
       engine.addSystem<&moveEnemies>(oly::app::Update{}, "moveEnemies").after("movePlayer");
+      engine.addSystem<&extractScene>(oly::app::Extract{}, "extractScene");
       engine.addSystem<&draw>(oly::app::Render{}, "draw");
 
       engine.world().spawn(game::Player{}, oly::essentials2d::Position{ArenaWidth / 2, ArenaHeight / 2});
@@ -171,7 +192,8 @@ int main(int argumentCount, char** arguments) {
 What changed:
 
 - The window takes its size from `arena.hpp`, and `PlayerSize` moved there.
-- `fillSquares` draws one square per entity of a query. `draw` now takes two queries, one per kind, and fills the enemies in red and the player in white.
+- The snapshot now holds two kinds of entity, so `PlayerSnapshot` becomes `SceneSnapshot`, with one list per kind, and `extractPlayers` becomes `extractScene`, with one query per kind.
+- `copyPositions` copies the positions of one query into one list, and `fillSquares` draws one square per position of a list. `draw` fills the enemies in red and the player in white.
 - `onStart` adds `moveEnemies` with `.after("movePlayer")`. Both systems write `Position`, so the engine needs to know which one runs first; without an order, the first frame stops with a message that names the two systems ([Parallel systems](../explanation/parallel-systems.md)).
 - `onStart` spawns three enemies, each with a position and a velocity in pixels per second.
 
@@ -179,7 +201,7 @@ We run `./oly run`. We see three red squares that move in straight lines and bou
 
 ## What we built
 
-The schema declares a second kind of entity, with a component of its own. A second system moves every entity that has that component, in a fixed order after the first, and one draw system shows both kinds.
+The schema declares a second kind of entity, with a component of its own. A second system moves every entity that has that component, in a fixed order after the first, and one snapshot carries both kinds to one draw system.
 
 - [Schema](../explanation/schema.md): tags, components and the generated structs.
 - [The ECS model](../explanation/ecs-model.md): why a query names components and filters.

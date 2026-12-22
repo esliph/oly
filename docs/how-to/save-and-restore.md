@@ -9,7 +9,7 @@ Write the game to bytes when the player leaves, and load them into a new game th
 A save holds only what the schema declares ([What a save holds](../reference/contract/save-and-restore.md#what-a-save-holds)).
 
 - Keep timers in components or `.oly` resources, not in scheduled tasks: `save` stops on `OLY_ASSERT` while a task is pending (`engine.schedule().pendingCount()` counts them).
-- Emit no event from a `Render` system: it stays pending until the next step, and `save` stops on a pending event or state request too.
+- Emit no event from an `Extract` system: it stays pending until the next step, and `save` stops on a pending event or state request too.
 
 ## 2. Save between frames
 
@@ -62,7 +62,9 @@ Where you own the loop ([Drive the loop yourself](drive-the-loop-yourself.md)), 
 ```cpp
 void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
   engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
+  engine.addSnapshot<PlayerSnapshot>();
   engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
+  engine.addSystem<&extractPlayers>(oly::app::Extract{}, "extractPlayers");
   engine.addSystem<&draw>(oly::app::Render{}, "draw");
   engine.frameResource<oly::native_host::Window>().addEventFilter(saveOnClose, &engine);
 

@@ -170,8 +170,11 @@ We replace `desktop/main.cpp` with:
 ```cpp
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <format>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "arena.hpp"
 #include "oly/app/engine.hpp"
@@ -184,25 +187,53 @@ We replace `desktop/main.cpp` with:
 #include "systems.hpp"
 
 namespace {
+  struct Hud {
+    int32_t health;
+    uint32_t score;
+  };
+
+  // What the draw reads: filled in Extract, where a system may read the World, and read in Render, where it may not.
+  struct SceneSnapshot {
+    std::vector<oly::essentials2d::Position> players;
+    std::vector<oly::essentials2d::Position> enemies;
+    std::vector<oly::essentials2d::Position> pickups;
+    std::optional<Hud> hud;
+  };
+
   template <class Kind>
-  void fillSquares(SDL_Renderer* renderer, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<Kind>>& squares, float size) {
-    squares.each([renderer, size](const oly::essentials2d::Position& position) {
-      const SDL_FRect box{position.x - size / 2, position.y - size / 2, size, size};
-      SDL_RenderFillRect(renderer, &box);
-    });
+  void copyPositions(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<Kind>>& entities, std::vector<oly::essentials2d::Position>& positions) {
+    positions.clear();
+
+    entities.each([&](const oly::essentials2d::Position& position) { positions.push_back(position); });
   }
 
-  void draw(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Pickup>> pickups, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
+  void extractScene(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Pickup>> pickups, oly::app::Query<const game::Health, const game::Score, oly::ecs::With<game::Player>> statuses, oly::app::ExtractInto<SceneSnapshot> scene) {
+    copyPositions(players, scene->players);
+    copyPositions(enemies, scene->enemies);
+    copyPositions(pickups, scene->pickups);
+
+    scene->hud.reset();
+    statuses.each([&](const game::Health& health, const game::Score& score) { scene->hud = Hud{health.points, score.points}; });
+  }
+
+  void fillSquares(SDL_Renderer* renderer, const std::vector<oly::essentials2d::Position>& positions, float size) {
+    for (const oly::essentials2d::Position& position : positions) {
+      const SDL_FRect box{position.x - size / 2, position.y - size / 2, size, size};
+      SDL_RenderFillRect(renderer, &box);
+    }
+  }
+
+  void draw(oly::app::Extracted<SceneSnapshot> scene, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
     SDL_Renderer* renderer = device->renderer();
 
     SDL_SetRenderDrawColor(renderer, 240, 200, 60, 255);
-    fillSquares(renderer, pickups, PickupSize);
+    fillSquares(renderer, scene->pickups, PickupSize);
 
     SDL_SetRenderDrawColor(renderer, 230, 70, 70, 255);
-    fillSquares(renderer, enemies, EnemySize);
+    fillSquares(renderer, scene->enemies, EnemySize);
 
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-    fillSquares(renderer, players, PlayerSize);
+    fillSquares(renderer, scene->players, PlayerSize);
   }
 
   void drawCenteredText(SDL_Renderer* renderer, float y, const std::string& text) {
@@ -212,10 +243,12 @@ namespace {
     SDL_RenderDebugText(renderer, (ArenaWidth - width) / 2, y, text.c_str());
   }
 
-  void drawHud(oly::app::Query<const game::Health, const game::Score, oly::ecs::With<game::Player>> players, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
-    players.each([&](const game::Health& health, const game::Score& score) {
-      drawCenteredText(device->renderer(), 8.0f, std::format("HEALTH {}   SCORE {}", health.points, score.points));
-    });
+  void drawHud(oly::app::Extracted<SceneSnapshot> scene, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
+    if (!scene->hud) {
+      return;
+    }
+
+    drawCenteredText(device->renderer(), 8.0f, std::format("HEALTH {}   SCORE {}", scene->hud->health, scene->hud->score));
   }
 
   class MyGame : public oly::native_host::Game {
@@ -225,14 +258,16 @@ namespace {
 
     void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
       engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
+      engine.addSnapshot<SceneSnapshot>();
       engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
       engine.addSystem<&chasePlayer>(oly::app::Update{}, "chasePlayer").after("movePlayer");
       engine.addSystem<&moveEnemies>(oly::app::Update{}, "moveEnemies").after("chasePlayer");
       engine.addSystem<&touchEnemies>(oly::app::UpdateAfter{}, "touchEnemies");
       engine.addSystem<&collectPickups>(oly::app::UpdateAfter{}, "collectPickups");
       engine.on<game::Hit>("applyDamage", [](oly::app::HandlerContext& context) { applyDamage(context, context.events<game::Hit>()); });
+      engine.addSystem<&extractScene>(oly::app::Extract{}, "extractScene");
       engine.addSystem<&draw>(oly::app::Render{}, "draw");
-      engine.addSystem<&drawHud>(oly::app::Render{}, "drawHud");
+      engine.addSystem<&drawHud>(oly::app::Render{}, "drawHud").after("draw");
 
       startRound(engine);
     }
@@ -247,7 +282,8 @@ int main(int argumentCount, char** arguments) {
 What changed:
 
 - `drawCenteredText` writes a line of text in the middle of the arena with the debug font of SDL, whose characters are `SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE` pixels wide.
-- `drawHud` is a third `Render` system. It reads the `Health` and the `Score` of the player and writes them at the top.
+- `SceneSnapshot` also carries the `Health` and the `Score` of the player, in `hud`, which `extractScene` fills with a fourth query. `hud` is empty when there is no player.
+- `drawHud` is a second `Render` system. It writes the two values of the snapshot at the top. Both `Render` systems draw on the device, so they need an order: `.after("draw")` draws the text over the squares.
 - `onStart` adds `touchEnemies` and `collectPickups` to `UpdateAfter`, which runs after `Update`, so both see the positions of this step. They touch no component in common, so they need no order.
 - `engine.on<game::Hit>` adds `applyDamage` as the handler of `Hit`. The lambda passes the batch of the round to the function.
 

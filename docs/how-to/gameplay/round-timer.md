@@ -37,17 +37,24 @@ OLY_STATE_HOOK(startClock) {
 }
 ```
 
-A render system in `desktop/main.cpp`, next to the template's `draw`, shows the seconds left:
+A render system shows the seconds left. It cannot read the World, so an `Extract` system copies the end time into a snapshot first. In `desktop/main.cpp`, next to the template's `draw`:
 
 ```cpp
-void drawClock(oly::app::Query<const game::Round> rounds, oly::app::FrameRes<oly::sdl_renderer::Device> device, const oly::app::StepInfo& step) {
-  auto current = rounds.trySingle();
+struct ClockSnapshot {
+  std::optional<double> endTime;
+};
 
-  if (!current) {
+void extractClock(oly::app::Query<const game::Round> rounds, oly::app::ExtractInto<ClockSnapshot> snapshot) {
+  snapshot->endTime.reset();
+  rounds.each([&](const game::Round& round) { snapshot->endTime = round.endTime; });
+}
+
+void drawClock(oly::app::Extracted<ClockSnapshot> snapshot, oly::app::FrameRes<oly::sdl_renderer::Device> device, const oly::app::StepInfo& step) {
+  if (!snapshot->endTime) {
     return;
   }
 
-  const double remaining = std::max(0.0, std::get<1>(*current).endTime - step.time);
+  const double remaining = std::max(0.0, *snapshot->endTime - step.time);
   char text[16];
 
   std::snprintf(text, sizeof(text), "%.0f", std::ceil(remaining));
@@ -56,14 +63,18 @@ void drawClock(oly::app::Query<const game::Round> rounds, oly::app::FrameRes<oly
 }
 ```
 
-It needs `<algorithm>`, `<cmath>`, `<cstdio>` and `<tuple>`.
+It needs `<algorithm>`, `<cmath>`, `<cstdio>` and `<optional>`.
 
 **Where you own the `Engine`** (native):
 
 ```cpp
 engine.onEnter(game::playing, "startClock", startClock);
-engine.addSystem<&drawClock>(oly::app::Render{}, "drawClock");
+engine.addSnapshot<ClockSnapshot>();
+engine.addSystem<&extractClock>(oly::app::Extract{}, "extractClock");
+engine.addSystem<&drawClock>(oly::app::Render{}, "drawClock").after("draw");
 ```
+
+`.after("draw")` draws over the template's squares; two render systems that draw on the device need an order between them.
 
 The task and `step.time` both run on the game clock, so the round stops while the game is paused.
 

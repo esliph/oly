@@ -73,13 +73,15 @@ engine.actions().bind(game::confirm, oly::input::Key::Enter);
 engine.addSystem<&startOnConfirm>(oly::app::UpdateBefore{}, "startOnConfirm").inStates({game::menu, game::gameOver});
 engine.setHandlerStates(engine.on<game::PlayerDied>("endRound", [](oly::app::HandlerContext& context) { endRound(context, context.events<game::PlayerDied>()); }), {game::playing});
 engine.onEnter(game::playing, "startRound", startRound);
-engine.addSystem<&drawStateText>(oly::app::Render{}, "drawStateText");
+engine.addSystem<&drawStateText>(oly::app::Render{}, "drawStateText").after("draw");
 ```
+
+`.after("draw")` draws over the template's squares; two render systems that draw on the device need an order between them.
 
 The hook spawns the player, so remove the template's own `spawn` of the player from `onStart`. Restrict every gameplay system to `playing` with `.inStates({game::playing})`; a system with no restriction runs in every state.
 
 - No code destroys the enemies or cancels the tasks of a round: what the round scoped to `flow` goes when `flow` leaves `playing`.
-- To pause inside `playing`, add [Pause the game](pause-screen.md), with its hook that resumes on the way out.
+- To pause inside `playing`, add [Pause the game](pause-screen.md), with its hook that resumes on the way out, and order its message with `.after("drawStateText")` instead of `.after("draw")`.
 
 ## In TypeScript
 

@@ -15,7 +15,7 @@ component Health { value: i32 }
 
 ## Code
 
-Add the rows of each table instead of visiting each entity: `eachBlock` calls back once per table, with one span per component.
+A render system cannot read the World, so an `Extract` system counts and the render system writes the number. Add the rows of each table instead of visiting each entity: `eachBlock` calls back once per table, with one span per component.
 
 ```cpp
 size_t countEnemies(oly::app::Query<const game::Health, oly::ecs::With<game::Enemy>>& enemies) {
@@ -28,10 +28,18 @@ size_t countEnemies(oly::app::Query<const game::Health, oly::ecs::With<game::Ene
   return total;
 }
 
-void drawEnemyCount(oly::app::Query<const game::Health, oly::ecs::With<game::Enemy>> enemies, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
+struct EnemyCountSnapshot {
+  size_t total = 0;
+};
+
+void extractEnemyCount(oly::app::Query<const game::Health, oly::ecs::With<game::Enemy>> enemies, oly::app::ExtractInto<EnemyCountSnapshot> snapshot) {
+  snapshot->total = countEnemies(enemies);
+}
+
+void drawEnemyCount(oly::app::Extracted<EnemyCountSnapshot> snapshot, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
   char text[32];
 
-  std::snprintf(text, sizeof(text), "enemies %zu", countEnemies(enemies));
+  std::snprintf(text, sizeof(text), "enemies %zu", snapshot->total);
   SDL_SetRenderDrawColor(device->renderer(), 255, 255, 255, 255);
   SDL_RenderDebugText(device->renderer(), 8.0f, 8.0f, text);
 }
@@ -42,8 +50,12 @@ It needs `<cstddef>`, `<cstdio>` and `<span>`.
 **Where you own the `Engine`** (native):
 
 ```cpp
-engine.addSystem<&drawEnemyCount>(oly::app::Render{}, "drawEnemyCount");
+engine.addSnapshot<EnemyCountSnapshot>();
+engine.addSystem<&extractEnemyCount>(oly::app::Extract{}, "extractEnemyCount");
+engine.addSystem<&drawEnemyCount>(oly::app::Render{}, "drawEnemyCount").after("draw");
 ```
+
+`.after("draw")` draws over the template's squares; two render systems that draw on the device need an order between them.
 
 The query needs at least one component to receive spans: a query of filters only has nothing to count.
 

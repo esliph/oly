@@ -34,21 +34,23 @@ void followPlayer(oly::app::Query<const oly::essentials2d::Position, oly::ecs::W
 OLY_SYSTEM(followPlayer);
 ```
 
-The engine does not draw, so the camera reaches the screen through the drawing code. In `desktop/main.cpp`, the template's `draw` with the camera applied:
+The engine does not draw, so the camera reaches the screen through the drawing code. A render system cannot read `Camera`, a World resource; `camera2d` publishes it to the render phases as the frame resource `LateCamera` ([The late camera](../../reference/plugins/camera2d.md#the-late-camera)). In `desktop/main.cpp`, replace the template's `draw` with one that applies it:
 
 ```cpp
-void draw(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::FrameRes<oly::sdl_renderer::Device> device, oly::app::Res<const oly::camera2d::Camera> camera) {
+void draw(oly::app::Extracted<PlayerSnapshot> snapshot, oly::app::FrameRes<oly::sdl_renderer::Device> device, oly::app::FrameRes<const oly::camera2d::LateCamera> late) {
   SDL_Renderer* renderer = device->renderer();
-  const float zoom = camera->zoom;
-  const float originX = LogicalWidth / 2.0f - camera->x * zoom;
-  const float originY = LogicalHeight / 2.0f - camera->y * zoom;
+  const oly::camera2d::Camera& camera = late->camera;
+  const float zoom = camera.zoom;
+  const float originX = LogicalWidth / 2.0f - camera.x * zoom;
+  const float originY = LogicalHeight / 2.0f - camera.y * zoom;
 
   SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-  players.each([&](const oly::essentials2d::Position& position) {
+
+  for (const oly::essentials2d::Position& position : snapshot->positions) {
     const float size = PlayerSize * zoom;
     const SDL_FRect box{originX + position.x * zoom - size / 2, originY + position.y * zoom - size / 2, size, size};
     SDL_RenderFillRect(renderer, &box);
-  });
+  }
 }
 ```
 
