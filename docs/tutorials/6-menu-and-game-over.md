@@ -151,6 +151,7 @@ In `desktop/main.cpp`, two new `Render` systems write the text of the menu and o
     void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
       engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
       engine.actions().bind(game::start, oly::input::Key::Enter);
+      engine.addSnapshot<SceneSnapshot>();
 
       engine.addSystem<&startPlaying>(oly::app::Update{}, "startPlaying").inStates({game::menu, game::gameOver});
       engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer").inStates({game::playing});
@@ -161,10 +162,11 @@ In `desktop/main.cpp`, two new `Render` systems write the text of the menu and o
       engine.on<game::Hit>("applyDamage", [](oly::app::HandlerContext& context) { applyDamage(context, context.events<game::Hit>()); });
       engine.onEnter(game::playing, "startRound", startRound);
 
+      engine.addSystem<&extractScene>(oly::app::Extract{}, "extractScene");
       engine.addSystem<&draw>(oly::app::Render{}, "draw");
-      engine.addSystem<&drawHud>(oly::app::Render{}, "drawHud");
-      engine.addSystem<&drawMenu>(oly::app::Render{}, "drawMenu").inStates({game::menu});
-      engine.addSystem<&drawGameOver>(oly::app::Render{}, "drawGameOver").inStates({game::gameOver});
+      engine.addSystem<&drawHud>(oly::app::Render{}, "drawHud").after("draw");
+      engine.addSystem<&drawMenu>(oly::app::Render{}, "drawMenu").after("drawHud").inStates({game::menu});
+      engine.addSystem<&drawGameOver>(oly::app::Render{}, "drawGameOver").after("drawMenu").inStates({game::gameOver});
     }
 ```
 
@@ -172,7 +174,8 @@ What changed:
 
 - `onStart` binds `Enter` to `start`, and no longer starts the round: `engine.onEnter` runs `startRound` each time `flow` enters `playing`.
 - `.inStates(...)` restricts a system to the listed states. The gameplay systems run only in `playing`, so `chasePlayer` and the others never look for a player who is not there. `startPlaying` runs only in `menu` and `gameOver`, and each screen text only in its state.
-- `draw` and `drawHud` run in every state. Out of `playing` there are no entities, so they draw nothing.
+- `extractScene`, `draw` and `drawHud` run in every state. Out of `playing` there are no entities, so the snapshot is empty and they draw nothing.
+- The new systems draw on the device too, so each one is ordered after the `Render` system before it. The engine requires the order even between `drawMenu` and `drawGameOver`, which never run in the same state.
 
 We run `./oly run`. We see `PRESS ENTER TO PLAY` on a black arena. We press `Enter`, and the round starts with `HEALTH 3   SCORE 0`. At `HEALTH 0` everything stops, as in part 5: the handler still pauses the game.
 

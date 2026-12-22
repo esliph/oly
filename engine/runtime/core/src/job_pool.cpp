@@ -12,7 +12,7 @@ namespace oly::core {
     thread_local const JobPool* workerPool = nullptr;
     thread_local uint32_t workerIndex = 0;
 
-    constexpr uint32_t MaxThreads = 1024;
+    [[maybe_unused]] constexpr uint32_t MaxThreads = 1024;
 
     uint32_t resolveThreadCount(uint32_t requested) {
       if (requested == 0) {

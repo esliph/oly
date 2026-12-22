@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <expected>
+#include <functional>
 #include <initializer_list>
 #include <memory>
 #include <optional>
@@ -40,8 +42,10 @@
 #include "oly/assets/lease.hpp"
 #include "oly/assets/server.hpp"
 #include "oly/core/assert.hpp"
+#include "oly/core/identity.hpp"
 #include "oly/core/job_pool.hpp"
 #include "oly/core/reflection.hpp"
+#include "oly/core/stable_id.hpp"
 #include "oly/core/type_name.hpp"
 #include "oly/ecs/world.hpp"
 #include "oly/input/action_map.hpp"
@@ -140,6 +144,7 @@ namespace oly::app {
     std::vector<SystemEntry> systems_; // [SystemId]
     std::vector<detail::OrderConstraint> constraints_;
     bool registrationClosed_ = false; // set by the first frame call, which builds the schedule below
+    std::string registrationError_; // one line per problem; while it holds text, registration never closes and every frame fails
     std::vector<uint32_t> fixedStepPhases_; // run order
     std::vector<uint32_t> framePhases_;
     std::vector<uint32_t> rebuildPhases_;
@@ -153,7 +158,6 @@ namespace oly::app {
     std::vector<assets::LeaseChange> leases_; // the phase's, in dispatch order, handed to the asset server at the flush
     std::vector<detail::ParallelScratch> systemScratch_; // [SystemId]
     std::unique_ptr<detail::PhaseRuns> runs_; // the segments of each phase, built when registration closes
-    bool registrationFailed_ = false; // with asserts off a conflicting pair still runs, and only one thread keeps it deterministic
 
     detail::EventQueues queues_;
     std::vector<std::vector<HandlerEntry>> handlers_; // [EventTypeId]
@@ -206,6 +210,23 @@ namespace oly::app {
     // Pipelined: the interpolation of the latest launch. The next frame extracts, renders and launches its steps with it, as the
     // sequential mode gives each frame's steps the interpolation of the frame before.
     double launchInterpolation_ = 0.0;
+
+    // The functions of saveResource<T> with T erased.
+    struct CppResourceEntry {
+      std::string name;
+      core::StableId stableId;
+      ecs::ResourceId resource;
+      std::function<void(const void* resource, std::vector<std::byte>& bytes)> write;
+      std::function<std::expected<std::shared_ptr<void>, std::string>(std::span<const std::byte> bytes)> read; // the T it made
+      void (*assign)(void* resource, void* value); // moves the T that read made into the resource of the World
+    };
+
+    struct ReadCppResource {
+      const CppResourceEntry* entry;
+      std::shared_ptr<void> value;
+    };
+
+    std::vector<CppResourceEntry> cppResources_; // registration order
 
     std::span<const core::TypeDescriptor> reflection_;
     bool reflectionDeclared_ = false;
@@ -357,10 +378,29 @@ namespace oly::app {
       return reflection_;
     }
 
-    // Everything the schema reflects, as bytes: the entities, the resources the schema declares, the clock and the active machines.
-    // Between frames only, after declareReflection, with no event, state request or scheduled task pending, and with every
-    // component in the World a schema type with a stable id (OLY_ASSERT naming the operation and the type). Tasks and anything
-    // the schema does not declare are not saved.
+    // Saves a C++ resource the schema cannot describe, such as a list of variable length. `read` runs before anything is
+    // written, so its error refuses the save and changes nothing. Its bytes come from a file: check them before use. Before the
+    // first frame call and before restore, once per type and per name, with a name no schema type has; the resource must be in
+    // the World at save and at restore, and its bytes must fit a u32 count (OLY_ASSERT naming the operation and the name).
+    template <class T>
+    void saveResource(std::string_view qualifiedName, void (*write)(const T& resource, std::vector<std::byte>& bytes), std::expected<T, std::string> (*read)(std::span<const std::byte> bytes)) {
+      static_assert(!core::HasIdentity<T>, "saveResource: a resource of the schema is saved without it");
+
+      addCppResource(CppResourceEntry{
+        std::string(qualifiedName),
+        core::stableIdOf(qualifiedName),
+        ecs::resourceId<T>(),
+        [write](const void* resource, std::vector<std::byte>& bytes) { write(*static_cast<const T*>(resource), bytes); },
+        [read](std::span<const std::byte> bytes) -> std::expected<std::shared_ptr<void>, std::string> {
+          return read(bytes).transform([](T&& value) { return std::shared_ptr<void>(std::make_shared<T>(std::move(value))); });
+        },
+        [](void* resource, void* value) { *static_cast<T*>(resource) = std::move(*static_cast<T*>(value)); }});
+    }
+
+    // Everything the schema reflects, as bytes: the entities, the resources the schema declares, the clock and the active machines;
+    // and the C++ resources given to saveResource. Between frames only, after declareReflection, with no event, state request or
+    // scheduled task pending, and with every component in the World a schema type with a stable id (OLY_ASSERT naming the
+    // operation and the type). Tasks and any other C++ resource are not saved.
     std::vector<std::byte> save() const;
     // Loads a save into a fresh World and Engine: before the first frame call, once, on a World that never held an entity
     // (OLY_ASSERT). A save this build cannot read is a refusal in the report, never an assert, and changes nothing. The machines
@@ -415,7 +455,8 @@ namespace oly::app {
       services_.choose(role, provider);
     }
     // Resolves the role on the first call and inserts Service<Role> as a World resource; nullptr, and no resource, when the
-    // role has no provider. The first frame call resolves every role the same way.
+    // role has no provider. The first frame call resolves every role the same way. Outside systems only, on the thread that
+    // calls frame and never while a phase runs: it is not synchronized. A system takes Res<Service<Role>> or Res<const Service<Role>>.
     template <class Role>
     Role* service() {
       waitForSimulation();
@@ -582,6 +623,8 @@ namespace oly::app {
     // once; the whole steps that did not fit are discarded and only the fraction stays accumulated. The first frame only
     // records the time. If the previous frame was interrupted by an exception, this one discards the pending commands, events
     // and state request (including those emitted after the exception) and also only records the time; scheduled tasks stay.
+    // With asserts off, a registration with a problem makes this call and every later one throw std::runtime_error with the
+    // text of the OLY_ASSERT, before anything runs: destroy the Engine.
     void frame(double nowSeconds);
     // While hidden, frame does nothing; on showing, the next frame only records the time. Does not touch the game pause.
     // Hiding releases all buttons (the player may release them while the tab is out of focus).
@@ -769,6 +812,7 @@ namespace oly::app {
     PhaseId declaredPhaseId(ScheduleKey key) const;
     SystemId addSystemEntry(ScheduleKey phaseKey, std::string_view name, SystemEntry entry);
     void closeRegistration();
+    [[noreturn]] void failRegistration() const;
     void dispatchEvents();
     void runDueSchedule();
 
@@ -784,6 +828,9 @@ namespace oly::app {
     // The saved machines this build declares with their saved states, or why the save cannot be loaded; the others go to droppedMachines.
     std::string mapSavedMachines(const detail::SaveReader& reader, std::vector<std::pair<MachineId, uint32_t>>& machines, std::vector<std::string>& droppedMachines) const;
     void applySavedMachines(const std::vector<std::pair<MachineId, uint32_t>>& machines, std::vector<std::string>& startedMachines);
+    void addCppResource(CppResourceEntry entry);
+    // Runs `read` of each saved C++ resource this build registers, or returns why the save cannot be loaded; the others go to droppedTypes.
+    std::string readCppResources(const detail::SaveReader& reader, std::vector<ReadCppResource>& readResources, std::vector<std::string>& droppedTypes) const;
     void enterMachine(MachineId machine, uint32_t to, uint32_t from);
     void stopMachine(MachineId machine);
     void transitionMachine(MachineId machine, uint32_t to);

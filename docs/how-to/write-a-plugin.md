@@ -96,7 +96,7 @@ namespace lifetime {
 ```
 
 - Insert the plugin's resources only when the `World` has none, so a value the game inserted first stays.
-- Give the systems a phase of their own. A TypeScript system is exclusive and cannot be ordered against a system it did not register, so a plugin system in `Update` or `UpdateAfter` conflicts with every TypeScript system there.
+- Give the systems a phase of their own. A TypeScript system is exclusive, so a plugin system in `Update` or `UpdateAfter` conflicts with every TypeScript system there, and the game has to order them against it by name.
 - Order the phase against every phase of its schedule, those of the engine's plugins included: two phases with no order between them stop the first frame. `after<oly::app::UpdateAfter>()` is ordered against all of them.
 - Prefix the system names with the plugin's name: a name is unique in the `Engine`.
 
@@ -140,7 +140,51 @@ namespace lifetime {
 
 Document both on the plugin's reference page, with the side of the `Settings` and when a change applies ([Use a plugin](use-a-plugin.md#4-set-its-options) shows the game's side).
 
-## 7. Turn it on in the game
+## 7. Save what the schema cannot describe
+
+A save holds the plugin's components and `.oly` resources with no code. A C++ resource is left out, and most hold what a `RebuildDerived` system builds again. For one that nothing can rebuild and whose length varies, such as the entities that expired in the last step, register two functions. In `src/plugin.cpp`, with `struct RecentlyExpired { std::vector<oly::ecs::Entity> entities; };` in the plugin's header:
+
+```cpp
+#include <cstring>
+#include <expected>
+#include <span>
+#include <string>
+#include <vector>
+
+void writeExpired(const RecentlyExpired& expired, std::vector<std::byte>& bytes) {
+  const std::span<const std::byte> entities = std::as_bytes(std::span(expired.entities));
+
+  bytes.insert(bytes.end(), entities.begin(), entities.end());
+}
+
+std::expected<RecentlyExpired, std::string> readExpired(std::span<const std::byte> bytes) {
+  if (bytes.size() % sizeof(oly::ecs::Entity) != 0) {
+    return std::unexpected("the size is not a whole number of entities");
+  }
+
+  RecentlyExpired expired{std::vector<oly::ecs::Entity>(bytes.size() / sizeof(oly::ecs::Entity))};
+
+  if (!bytes.empty()) {
+    std::memcpy(expired.entities.data(), bytes.data(), bytes.size());
+  }
+
+  return expired;
+}
+```
+
+In `install`, after the resource is in the `World`:
+
+```cpp
+engine.world().insertResource(RecentlyExpired{});
+engine.saveResource("lifetime::RecentlyExpired", writeExpired, readExpired);
+```
+
+- Check every size and count in `read` before you use it: the bytes come from a file. An error refuses the save and changes nothing.
+- Write no padding, and nothing that depends on the thread count, so that equal games give equal saves.
+- An `Entity` keeps its meaning after a restore. An asset handle does not: keep it in a `.oly` type.
+- When the layout changes, keep `read` able to load the old bytes, for example with a version number in front.
+
+## 8. Turn it on in the game
 
 In `cmake/game.cmake`, add the folder before `oly_add_game` and list the plugin in `PLUGINS`:
 
@@ -162,13 +206,13 @@ Build with `./oly build`. The game's code names the types as `lifetime::Lifetime
 commands.spawn(oly::essentials2d::Position{0.0f, 0.0f}, lifetime::Lifetime{2.0f});
 ```
 
-## 8. Share it between games
+## 9. Share it between games
 
-Give each game the same plugin folder, for example a repository of its own added as a git submodule at `plugins/lifetime`, and repeat step 7 in each game. Move a game's `.oly` entries into the plugin's `.oly` and its systems into `install`; the game's code changes only in the namespace of the types.
+Give each game the same plugin folder, for example a repository of its own added as a git submodule at `plugins/lifetime`, and repeat step 8 in each game. Move a game's `.oly` entries into the plugin's `.oly` and its systems into `install`; the game's code changes only in the namespace of the types.
 
 A web game lists the plugin the same way, imports `../schema/lifetime.generated.js` and passes `lifetime` in `namespaces` ([Use a plugin](use-a-plugin.md#in-typescript)). It uses the plugin's types through the generated schema and writes no install code: the plugin's systems run in the WASM.
 
-## 9. Follow the rules for plugin code
+## 10. Follow the rules for plugin code
 
 - Include only the public headers of the modules in `DEPENDS` and of the plugins in `PLUGINS`, never a `detail/` folder.
 - Never name a game: the plugin serves every game that lists it.
@@ -177,6 +221,7 @@ A web game lists the plugin the same way, imports `../schema/lifetime.generated.
 ## See also
 
 - [Plugins in C++](../reference/cpp/plugins.md): `oly::app::Plugin`, `installPlugin`, `plugin`, `Config` and `Settings`.
+- [Engine and systems in C++](../reference/cpp/engine-and-systems.md#enginesaveresource): `saveResource`.
 - [CMake](../reference/cmake.md): `oly_add_plugin` and its arguments.
 - [Loop](../reference/contract/loop.md): phases and their order.
 - [Known limitations](../reference/limits.md): what a plugin cannot give the C API and TypeScript.

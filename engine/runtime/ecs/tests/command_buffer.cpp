@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <random>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "model.hpp"
@@ -24,6 +25,10 @@ namespace {
     } else {
       commandBuffer.add(entity, LifeCounter{value});
     }
+  }
+
+  void countRemoval(oly::ecs::ObserverContext& context) {
+    ++*static_cast<int*>(context.userData());
   }
 }
 
@@ -280,6 +285,59 @@ TEST_CASE("R-CB-4: destroy discards earlier commands; spawn+destroy releases the
   CHECK_INVARIANTS(world);
 }
 
+TEST_CASE("R-CB-4: a repeated destroy is ignored") {
+  oly::ecs::World coalesced, sequential;
+  int coalescedRemovals = 0, sequentialRemovals = 0;
+
+  coalesced.onRemove<A>(&countRemoval, &coalescedRemovals);
+  sequential.onRemove<A>(&countRemoval, &sequentialRemovals);
+
+  auto record = [](oly::ecs::World& world, oly::ecs::CommandBuffer& commandBuffer) {
+    auto live = world.spawn(A{1});
+    auto spawned = commandBuffer.spawn();
+
+    // Destroyed in the order the two first appear in the buffer: the coalesced flush frees the slots in that order.
+    commandBuffer.destroy(spawned);
+    commandBuffer.destroy(live);
+    commandBuffer.destroy(spawned);
+    commandBuffer.destroy(live);
+
+    return std::pair{live, spawned};
+  };
+
+  auto coalescedCommands = coalesced.commands();
+  auto sequentialCommands = sequential.commands();
+  const auto [live, spawned] = record(coalesced, coalescedCommands);
+  const auto entities = record(sequential, sequentialCommands);
+
+  REQUIRE(entities == std::pair{live, spawned});
+
+  coalesced.flush(coalescedCommands);
+  oly::ecs::detail::WorldTestAccess::flushSequential(sequential, sequentialCommands);
+  CHECK_INVARIANTS(coalesced);
+  CHECK_INVARIANTS(sequential);
+
+  for (oly::ecs::World* world : {&coalesced, &sequential}) {
+    CHECK_FALSE(world->isAlive(live));
+    CHECK_FALSE(world->isAlive(spawned));
+  }
+
+  CHECK(coalescedRemovals == 1);
+  CHECK(sequentialRemovals == 1);
+
+  // A slot freed twice would hand the same index out twice.
+  const auto first = coalesced.spawn(), second = coalesced.spawn(), third = coalesced.spawn();
+
+  CHECK(first == sequential.spawn());
+  CHECK(second == sequential.spawn());
+  CHECK(third == sequential.spawn());
+  CHECK(first.index != second.index);
+  CHECK(third.index != first.index);
+  CHECK(third.index != second.index);
+  CHECK_INVARIANTS(coalesced);
+  CHECK_INVARIANTS(sequential);
+}
+
 TEST_CASE("R-CB-3: a single transition per entity") {
   oly::ecs::World world;
   auto entity = world.spawn();
@@ -383,8 +441,12 @@ TEST_CASE("fuzz: coalesced flush == flushSequential") {
           coalescedCommands.destroy(coalescedEntity);
           sequentialCommands.destroy(sequentialEntity);
           destroyedNow.push_back(live[i]);
-          live[i] = live.back(); // no commands after destroy
+          live[i] = live.back(); // only destroy may follow a destroy
           live.pop_back();
+        } else if (roll < 30 && !destroyedNow.empty()) {
+          auto [coalescedEntity, sequentialEntity] = destroyedNow[generator() % destroyedNow.size()];
+          coalescedCommands.destroy(coalescedEntity);
+          sequentialCommands.destroy(sequentialEntity);
         } else if (roll < 70) {
           size_t i = generator() % live.size();
           auto [coalescedEntity, sequentialEntity] = live[i];

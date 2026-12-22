@@ -46,6 +46,8 @@ class MyGame : public oly::native_host::Game {
   }
 
   void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
+    engine.addSnapshot<PlayerSnapshot>();
+    engine.addSystem<&extractPlayers>(oly::app::Extract{}, "extractPlayers");
     engine.addSystem<&draw>(oly::app::Render{}, "draw");
   }
 };

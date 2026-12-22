@@ -5,9 +5,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <expected>
+#include <span>
 #include <string>
 #include <vector>
 
+#include "clock_table.hpp"
 #include "machines.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/frame_service.hpp"
@@ -355,6 +357,61 @@ namespace {
 
     world.spawn(BlockCell{});
     engine.addSystem<&nestsParallelLoops>(Update{}, "nester");
+    engine.frame(0.0);
+    engine.frame(1.0 / 60.0);
+  }
+
+  using BlockCells = oly::app::Query<BlockCell>;
+  using CellBlock = oly::app::BlockContext<oly::app::NoOutput>;
+
+  struct Neighbour {
+    oly::ecs::Entity entity;
+  };
+
+  void getsWritten(BlockCells cells, oly::app::Lookup<const BlockCell> lookup, Res<const Neighbour> neighbour) {
+    cells.eachParallel([&](CellBlock&, BlockCell& cell) { cell.x = lookup.get(neighbour->entity).x; });
+  }
+
+  void triesToGetWritten(BlockCells cells, oly::app::Lookup<BlockCell> lookup, Res<const Neighbour> neighbour) {
+    cells.eachParallel([&](CellBlock&, BlockCell& cell) { cell.x = lookup.tryGet(neighbour->entity)->x; });
+  }
+
+  void asksChangedOfWritten(BlockCells cells, oly::app::Lookup<const BlockCell> lookup, Res<const Neighbour> neighbour) {
+    cells.eachParallel([&](CellBlock&, BlockCell&) { (void)lookup.changed(neighbour->entity); });
+  }
+
+  void getsWrittenByBlockLoop(BlockCells cells, oly::app::Lookup<const BlockCell> lookup, Res<const Neighbour> neighbour) {
+    cells.eachBlockParallel([&](CellBlock&, std::span<BlockCell> span) { span[0].x = lookup.get(neighbour->entity).x; });
+  }
+
+  void iteratesWritten(BlockCells cells, oly::app::Query<const BlockCell> others) {
+    cells.eachParallel([&](CellBlock&, BlockCell&) { others.each([](const BlockCell&) {}); });
+  }
+
+  void iteratesBlocksOfWritten(BlockCells cells, oly::app::Query<const BlockCell> others) {
+    cells.eachParallel([&](CellBlock&, BlockCell&) { others.eachBlock([](std::span<const BlockCell>) {}); });
+  }
+
+  void takesSingleWritten(BlockCells cells, oly::app::Query<const BlockCell> others) {
+    cells.eachParallel([&](CellBlock&, BlockCell&) { (void)others.single(); });
+  }
+
+  void triesToTakeSingleWritten(BlockCells cells, oly::app::Query<const BlockCell> others) {
+    cells.eachParallel([&](CellBlock&, BlockCell&) { (void)others.trySingle(); });
+  }
+
+  void filtersByChangedWritten(BlockCells cells, oly::app::Query<const Vitality, oly::ecs::Changed<BlockCell>> others) {
+    cells.eachParallel([&](CellBlock&, BlockCell&) { others.each([](const Vitality&) {}); });
+  }
+
+  // One row, so no assert about the number of rows can fire before the one under test.
+  template <auto System>
+  void readInsideWritingLoop() {
+    oly::ecs::World world;
+    Engine engine(world);
+
+    world.insertResource(Neighbour{world.spawn(BlockCell{}, Vitality{1})});
+    engine.addSystem<System>(Update{}, "reader");
     engine.frame(0.0);
     engine.frame(1.0 / 60.0);
   }
@@ -749,17 +806,6 @@ namespace {
     engine.declareReflection({});
   }
 
-  // The smallest table a save can be written with: the engine's own Clock.
-  constexpr oly::core::FieldDescriptor clockFields[] = {
-    {"steps", oly::core::FieldType::U64, 0, 0, oly::core::NoStableId},
-    {"accumulator", oly::core::FieldType::F64, 8, 0, oly::core::NoStableId},
-    {"paused", oly::core::FieldType::U8, 16, 0, oly::core::NoStableId},
-  };
-
-  constexpr oly::core::TypeDescriptor clockTable[] = {
-    {"app::Clock", oly::core::stableIdOf("app::Clock"), oly::core::DescriptorKind::Struct, 24, 8, true, clockFields, {}},
-  };
-
   void saveFromSystem(Res<EngineHandle> handle) {
     handle->engine->save();
   }
@@ -840,6 +886,96 @@ namespace {
     engine.restore(bytes);
 
     engine.restore(bytes);
+  }
+
+  struct Journal {
+    std::vector<uint32_t> lines;
+  };
+
+  void writeJournal(const Journal&, std::vector<std::byte>&) {}
+
+  std::expected<Journal, std::string> readJournal(std::span<const std::byte>) {
+    return Journal{};
+  }
+
+  struct Diary {};
+
+  void writeDiary(const Diary&, std::vector<std::byte>&) {}
+
+  std::expected<Diary, std::string> readDiary(std::span<const std::byte>) {
+    return Diary{};
+  }
+
+  void saveResourceAfterFirstFrame() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.frame(0.0);
+
+    engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
+  }
+
+  void saveResourceAfterRestore() {
+    oly::ecs::World source;
+    Engine sourceEngine(source);
+    sourceEngine.declareReflection(clockTable);
+    const std::vector<std::byte> bytes = sourceEngine.save();
+
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareReflection(clockTable);
+    engine.restore(bytes);
+
+    engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
+  }
+
+  void saveResourceTypeTwice() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
+
+    engine.saveResource<Journal>("app_death::Other", writeJournal, readJournal);
+  }
+
+  void saveResourceNameTwice() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
+
+    engine.saveResource<Diary>("app_death::Journal", writeDiary, readDiary);
+  }
+
+  void saveResourceNamedAsSchemaType() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareReflection(clockTable);
+
+    engine.saveResource<Journal>("app::Clock", writeJournal, readJournal);
+  }
+
+  void schemaTypeNamedAsSavedResource() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.saveResource<Journal>("app::Clock", writeJournal, readJournal);
+
+    engine.declareReflection(clockTable);
+  }
+
+  void saveWithoutSavedResource() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareReflection(clockTable);
+    engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
+
+    engine.save();
+  }
+
+  void restoreWithoutSavedResource() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareReflection(clockTable);
+    engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
+
+    engine.restore({});
   }
 
   void installPluginAfterFirstFrame() {
@@ -1202,6 +1338,15 @@ int main(int argumentCount, char** arguments) {
     {"emit_undeclared_event", emitUndeclaredEvent, {"emit", "not declared"}},
     {"block_emit_undeclared", blockEmitUndeclared, {"emit", "Ping", "not declared"}},
     {"nested_parallel_query", nestedParallelQuery, {"eachParallel", "nested", "parallel loop"}},
+    {"parallel_lookup_get_written", readInsideWritingLoop<&getsWritten>, {"get e=", "BlockCell", "the running parallel loop writes"}},
+    {"parallel_lookup_try_get_written", readInsideWritingLoop<&triesToGetWritten>, {"tryGet e=", "BlockCell", "the running parallel loop writes"}},
+    {"parallel_lookup_changed_written", readInsideWritingLoop<&asksChangedOfWritten>, {"changed e=", "BlockCell", "the running parallel loop writes"}},
+    {"parallel_block_lookup_get_written", readInsideWritingLoop<&getsWrittenByBlockLoop>, {"get e=", "BlockCell", "the running parallel loop writes"}},
+    {"parallel_query_each_written", readInsideWritingLoop<&iteratesWritten>, {"each: ", "BlockCell", "the running parallel loop writes"}},
+    {"parallel_query_each_block_written", readInsideWritingLoop<&iteratesBlocksOfWritten>, {"eachBlock: ", "BlockCell", "the running parallel loop writes"}},
+    {"parallel_query_single_written", readInsideWritingLoop<&takesSingleWritten>, {"single: ", "BlockCell", "the running parallel loop writes"}},
+    {"parallel_query_try_single_written", readInsideWritingLoop<&triesToTakeSingleWritten>, {"trySingle: ", "BlockCell", "the running parallel loop writes"}},
+    {"parallel_query_changed_written", readInsideWritingLoop<&filtersByChangedWritten>, {"each: ", "BlockCell", "the running parallel loop writes"}},
     {"lookup_changed_dead_entity", lookupChangedDeadEntity, {"changeTickOf", "e=", "Vitality"}},
     {"on_undeclared_event", onUndeclaredEvent, {"on", "not declared"}},
     {"declare_event_twice", declareEventTwice, {"declareEvent", "already declared"}},
@@ -1248,6 +1393,14 @@ int main(int argumentCount, char** arguments) {
     {"restore_after_first_frame", restoreAfterFirstFrame, {"restore", "after the first frame call"}},
     {"restore_on_used_world", restoreOnUsedWorld, {"restore", "already held an entity"}},
     {"restore_twice", restoreTwice, {"restore", "already restored"}},
+    {"save_resource_after_first_frame", saveResourceAfterFirstFrame, {"saveResource: ", "app_death::Journal", "after the first frame call"}},
+    {"save_resource_after_restore", saveResourceAfterRestore, {"saveResource: ", "app_death::Journal", "after restore"}},
+    {"save_resource_type_twice", saveResourceTypeTwice, {"saveResource: ", "app_death::Other", "Journal is already saved as \"app_death::Journal\""}},
+    {"save_resource_name_twice", saveResourceNameTwice, {"saveResource: ", "app_death::Journal", "name is already registered"}},
+    {"save_resource_named_as_schema_type", saveResourceNamedAsSchemaType, {"saveResource: ", "app::Clock", "names a schema type"}},
+    {"schema_type_named_as_saved_resource", schemaTypeNamedAsSavedResource, {"saveResource: ", "app::Clock", "names a schema type"}},
+    {"save_without_saved_resource", saveWithoutSavedResource, {"save: ", "app_death::Journal", "not in the World"}},
+    {"restore_without_saved_resource", restoreWithoutSavedResource, {"restore: ", "app_death::Journal", "not in the World"}},
     {"two_providers_without_choice", twoProvidersWithoutChoice, {"service", "Greeter", "loud", "plain"}},
     {"two_frame_providers_without_choice", twoFrameProvidersWithoutChoice, {"frameService", "GpuDevice", "first", "second", "chose none"}},
     {"choose_absent_frame_provider", chooseAbsentFrameProvider, {"frameService", "GpuDevice", "ghost", "no provider"}},

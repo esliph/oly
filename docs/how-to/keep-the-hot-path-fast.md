@@ -43,7 +43,7 @@ A system whose rows are independent can run its query on every thread with `each
 
 ## 6. Keep render cheap
 
-The `Render` phase runs once per display frame, which may be more often than the fixed step. Draw from queries, and allocate nothing per entity there.
+The `Render` phase runs once per display frame, which may be more often than the fixed step. A render system reads no query: an `Extract` system fills a snapshot from queries, and the `Render` system draws the snapshot ([Snapshots](../reference/cpp/engine-and-systems.md#snapshots)). Allocate nothing per entity in either.
 
 ## 7. Measure a release build
 

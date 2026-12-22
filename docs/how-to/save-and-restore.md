@@ -6,10 +6,11 @@ Write the game to bytes when the player leaves, and load them into a new game th
 
 ## 1. Keep what must survive in the schema
 
-A save holds only what the schema declares ([What a save holds](../reference/contract/save-and-restore.md#what-a-save-holds)).
+A save holds what the schema declares, and the C++ resources a plugin registers for it ([What a save holds](../reference/contract/save-and-restore.md#what-a-save-holds)).
 
 - Keep timers in components or `.oly` resources, not in scheduled tasks: `save` stops on `OLY_ASSERT` while a task is pending (`engine.schedule().pendingCount()` counts them).
-- Emit no event from a `Render` system: it stays pending until the next step, and `save` stops on a pending event or state request too.
+- Emit no event from an `Extract` system: it stays pending until the next step, and `save` stops on a pending event or state request too.
+- Give a C++ resource that no `.oly` can describe and no system can rebuild, such as a list of variable length, its own write and read functions with `saveResource` ([Write a plugin](write-a-plugin.md#7-save-what-the-schema-cannot-describe)).
 
 ## 2. Save between frames
 
@@ -62,7 +63,9 @@ Where you own the loop ([Drive the loop yourself](drive-the-loop-yourself.md)), 
 ```cpp
 void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
   engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
+  engine.addSnapshot<PlayerSnapshot>();
   engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
+  engine.addSystem<&extractPlayers>(oly::app::Extract{}, "extractPlayers");
   engine.addSystem<&draw>(oly::app::Render{}, "draw");
   engine.frameResource<oly::native_host::Window>().addEventFilter(saveOnClose, &engine);
 
@@ -87,6 +90,8 @@ State you derive from the saved state, such as an index in a C++ resource, is no
 ```cpp
 engine.addSystem<&rebuildEnemyIndex>(oly::app::RebuildDerived{}, "rebuildEnemyIndex");
 ```
+
+With `physics2d` on, a system there may need a `before` or an `after` against `physics2d.rebuildColliderIndex` ([Systems of physics2d](../reference/plugins/physics2d.md#systems)).
 
 ## 5. Read a save from another build
 
@@ -141,4 +146,4 @@ window.addEventListener("pagehide", () => localStorage.setItem(SaveKey, encode(e
 - [Engine and systems in TypeScript](../reference/typescript/engine-and-systems.md) and [C API](../reference/c-api.md): the same calls.
 - [Native host](../reference/native-host.md): `Window` and event filters.
 - [Errors](../reference/errors.md): the refusal texts.
-- [Save and reflection](../explanation/save-and-reflection.md): why a save holds what the schema reflects.
+- [Save and reflection](../explanation/save-and-reflection.md): why a save holds what the schema reflects, and what a C++ resource pays to join it.

@@ -70,8 +70,8 @@ Every preset builds in `build/<preset>/`, with `OLY_WERROR=ON` except where the 
 |---|---|---|
 | `debug-asan` (default) | Debug, ASan + UBSan, asserts on, Ninja | the tests of `./spur test`, and CI |
 | `dev` | Debug, no sanitizer, asserts on, Ninja and lld | `./spur check`, the loop of an edit |
-| `debug-tsan` | Debug, TSan, asserts on | `./spur tsan-test` |
-| `release` | Release, asserts off, tests and benchmarks | tests and benchmarks |
+| `debug-tsan` | Debug, TSan, asserts on | `./spur tsan-test`, and CI |
+| `release` | Release, asserts off, tests and benchmarks | tests and benchmarks; CI runs the tests without the `slow` label |
 | `relwithdebinfo` | RelWithDebInfo, asserts off, benchmarks, no tests | benchmarks under `perf` |
 | `schema-tool` | Release, target `oly-schema`, no tests, `OLY_WERROR=OFF` | `oly-schema` for the machine, in the `wasm` image |
 | `schema-tool-linux`, `schema-tool-windows` | the same, static: linux-x64, and windows-x64 with MinGW | the `oly-schema` of a release; `./spur stage` builds both |

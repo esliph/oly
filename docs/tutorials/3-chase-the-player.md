@@ -66,12 +66,14 @@ We run `./oly build`. We see the build finish; nothing adds the system yet.
 
 ## 2. Add the chase between the two moves
 
-In `desktop/main.cpp`, `onStart` adds the systems in this order:
+In `desktop/main.cpp`, `onStart` adds the snapshot and the systems in this order:
 
 ```cpp
+      engine.addSnapshot<SceneSnapshot>();
       engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
       engine.addSystem<&chasePlayer>(oly::app::Update{}, "chasePlayer").after("movePlayer");
       engine.addSystem<&moveEnemies>(oly::app::Update{}, "moveEnemies").after("chasePlayer");
+      engine.addSystem<&extractScene>(oly::app::Extract{}, "extractScene");
       engine.addSystem<&draw>(oly::app::Render{}, "draw");
 ```
 

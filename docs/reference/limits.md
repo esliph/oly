@@ -15,6 +15,7 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 
 - **Solid bodies are kinematic.** `physics2d` separates colliders and removes the velocity between them; it has no mass, friction, bounce, rotation or continuous collision ([physics2d](plugins/physics2d.md#limits)).
 - **The engine draws sprites and tile chunks, on `native` only.** [`render2d`](plugins/render2d.md) draws them on the desktop, over Vulkan; anything else the game draws in a `Render` system, from the snapshots its `Extract` systems fill ([Native host](native-host.md)). There is no `render2d` on `web`: a TypeScript system draws on the canvas in `Extract`, because it takes the `World`.
+- **`render2d` does not interpolate.** It draws each sprite and tile chunk at the `WorldTransform` of the last step, so on a display faster than the fixed step an entity moves in jumps of one step.
 
 ## Not planned
 
@@ -54,8 +55,8 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 - **No inspector.** `inspector` is not built under Emscripten, and `inspector_imgui` needs the native host.
 - **TypeScript cannot read or write a resource.** A `resource` of the schema reaches TypeScript for the load check only.
 - **Time per system is C++ only.** The C API and the TypeScript client do not expose it.
-- **A phase a plugin declares is not reachable from the C API or TypeScript.** They register in the five built-in phases, by number.
-- **A TypeScript system cannot be ordered against a plugin's system.** A script system is exclusive, and TypeScript orders only the registrations it holds, so a script system in a phase where a plugin has a system stops the first `frame`.
+- **A phase a plugin declares is not reachable from the C API or TypeScript.** They register in the six built-in phases, by number.
+- **The C API and TypeScript order one system against one system.** A constraint names a system, by its id or registration or by its name; a set and a function are C++ only. A script system is exclusive, so it needs an order against every system a plugin has in its phase.
 - **The C API and TypeScript parts of a plugin have no build support.** A plugin's `.oly` reaches TypeScript; its own C functions and TypeScript code do not.
 
 ## The ECS
@@ -79,7 +80,7 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 - **Handlers, state hooks, scheduled tasks and observers run in registration order.** Only systems are ordered by constraints and names; the install order of the plugins moves the others.
 - **A machine has at most 32 states.** The number of machines is not limited.
 - **Two `Engine`s on one `World` share the scope tag of each machine.** A change of state in one destroys the entities scoped to that machine in the other. `olyEngineCreate` creates one `World` per `OlyEngine` ([Scope and clean-up](contract/states.md#scope-and-clean-up)).
-- **A save holds only what the schema reflects.** What it leaves out: [Save and restore](contract/save-and-restore.md).
+- **A save holds what the schema reflects, and the C++ resources given to `saveResource`.** What it leaves out: [Save and restore](contract/save-and-restore.md).
 
 ## Plugins
 

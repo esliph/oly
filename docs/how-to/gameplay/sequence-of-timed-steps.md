@@ -58,32 +58,45 @@ OLY_STATE_HOOK(startCountdown) {
 }
 ```
 
-A render system in `desktop/main.cpp`, next to the template's `draw`, shows the number:
+A render system shows the number. It cannot read the World, so an `Extract` system copies the number into a snapshot first. In `desktop/main.cpp`, next to the template's `draw`:
 
 ```cpp
-void drawBanner(oly::app::Query<const game::Banner> banners, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
-  auto banner = banners.trySingle();
+struct BannerSnapshot {
+  std::optional<uint8_t> number;
+};
 
-  if (!banner) {
+void extractBanner(oly::app::Query<const game::Banner> banners, oly::app::ExtractInto<BannerSnapshot> snapshot) {
+  snapshot->number.reset();
+  banners.each([&](const game::Banner& banner) { snapshot->number = banner.number; });
+}
+
+void drawBanner(oly::app::Extracted<BannerSnapshot> snapshot, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
+  if (!snapshot->number) {
     return;
   }
 
   char text[4];
 
-  std::snprintf(text, sizeof(text), "%u", static_cast<unsigned>(std::get<1>(*banner).number));
+  std::snprintf(text, sizeof(text), "%u", static_cast<unsigned>(*snapshot->number));
   SDL_SetRenderDrawColor(device->renderer(), 255, 255, 255, 255);
   SDL_RenderDebugText(device->renderer(), LogicalWidth / 2.0f, LogicalHeight / 2.0f, text);
 }
 ```
 
+It needs `<cstdio>` and `<optional>`.
+
 **Where you own the `Engine`** (native):
 
 ```cpp
 engine.onEnter(game::countdown, "startCountdown", startCountdown);
-engine.addSystem<&drawBanner>(oly::app::Render{}, "drawBanner");
+engine.addSnapshot<BannerSnapshot>();
+engine.addSystem<&extractBanner>(oly::app::Extract{}, "extractBanner");
+engine.addSystem<&drawBanner>(oly::app::Render{}, "drawBanner").after("draw");
 ```
 
-The menu requests `countdown` instead of `playing`. A task created inside another task runs from the next step on, so a chain cannot loop within one step.
+`.after("draw")` draws over the template's squares, and the device [requires an order](../../reference/plugins/sdl-renderer.md#device).
+
+The menu requests `countdown` instead of `playing`. With the text of [Move between menu, playing and game over](menu-playing-game-over.md), order `drawBanner` with `.after("drawStateText")` instead. A task created inside another task runs from the next step on, so a chain cannot loop within one step.
 
 A sequence driven by gameplay, not by time, is a machine with one state per step: [Move between menu, playing and game over](menu-playing-game-over.md).
 

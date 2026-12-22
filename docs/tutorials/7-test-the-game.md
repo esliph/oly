@@ -63,6 +63,7 @@ In `desktop/main.cpp`, the includes name `gameplay.hpp` instead of `systems.hpp`
 #include "oly/ecs/query.hpp"
 #include "oly/ecs/world.hpp"
 #include "oly/native_host/game.hpp"
+#include "oly/sdl_renderer/device.hpp"
 #include "schema.generated.hpp"
 ```
 
@@ -72,10 +73,12 @@ and `onStart` becomes:
     void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
       addGameplay(engine);
 
+      engine.addSnapshot<SceneSnapshot>();
+      engine.addSystem<&extractScene>(oly::app::Extract{}, "extractScene");
       engine.addSystem<&draw>(oly::app::Render{}, "draw");
-      engine.addSystem<&drawHud>(oly::app::Render{}, "drawHud");
-      engine.addSystem<&drawMenu>(oly::app::Render{}, "drawMenu").inStates({game::menu});
-      engine.addSystem<&drawGameOver>(oly::app::Render{}, "drawGameOver").inStates({game::gameOver});
+      engine.addSystem<&drawHud>(oly::app::Render{}, "drawHud").after("draw");
+      engine.addSystem<&drawMenu>(oly::app::Render{}, "drawMenu").after("drawHud").inStates({game::menu});
+      engine.addSystem<&drawGameOver>(oly::app::Render{}, "drawGameOver").after("drawMenu").inStates({game::gameOver});
     }
 ```
 

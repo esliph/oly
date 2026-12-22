@@ -93,4 +93,23 @@ engine.actions.bind(zoomIn, "KeyE");
 engine.actions.bind(zoomOut, "KeyQ");
 ```
 
-TypeScript has no call that reads a resource: a C++ system reads `Camera` ([Schema in TypeScript](../typescript/schema.md#resourcetype)). `moveCamera` runs in `Update` and has no `SystemRegistration` in TypeScript, so a TypeScript system of `Phase.Update` cannot be ordered against it ([Engine, loop and systems in TypeScript](../typescript/engine-and-systems.md#systemregistrationbefore-and-systemregistrationafter)).
+TypeScript has no call that reads a resource: a C++ system reads `Camera` ([Schema in TypeScript](../typescript/schema.md#resourcetype)).
+
+A TypeScript system conflicts with every system of its phase, so with `camera2d` on it names the plugin's system: `"extractCamera"` in `Phase.Extract` and `"moveCamera"` in `Phase.Update` ([`before` and `after`](../typescript/engine-and-systems.md#systemregistrationbefore-and-systemregistrationafter)). With no order, the first `frame` stops. The draw system below shows only the ordering and draws in world coordinates. Applying the camera takes C++, since TypeScript cannot read a resource: a C++ system that draws, or one that copies the camera into a component of the game that `draw` queries.
+
+```ts
+engine
+  .addSystem(Phase.Extract, "draw", (context) => {
+    drawer.clear();
+    context.query({ read: [Position], with: [Player] }).eachBlock((block) => {
+      const position = block.read(Position);
+
+      for (let row = 0; row < block.count; ++row) {
+        drawer.square(position.x.get(row), position.y.get(row), PlayerSize);
+      }
+    });
+  })
+  .after("extractCamera");
+```
+
+A TypeScript system added to `Phase.Extract` after `draw` runs after it, so it needs no order against `extractCamera`.

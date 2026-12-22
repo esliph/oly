@@ -31,12 +31,17 @@ namespace oly::physics2d {
     }
   }
 
-  void UniformGrid::findCandidates(const ColliderSet& colliders, float cellSize, CandidateLists& candidates) {
+  void UniformGrid::build(const ColliderSet& colliders, float cellSize) {
     cellSize_ = cellSize;
 
-    candidates.clear();
     collectEntries(colliders);
     sortIntoBuckets();
+  }
+
+  void UniformGrid::findCandidates(const ColliderSet& colliders, float cellSize, CandidateLists& candidates) {
+    build(colliders, cellSize);
+
+    candidates.clear();
     reportGridPairs(colliders, candidates);
     reportLargePairs(colliders, candidates);
   }

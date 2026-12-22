@@ -10,3 +10,4 @@ oly_add_test(MODULE physics2d NAME determinism SOURCES determinism.cpp ../../../
 set_tests_properties(physics2d.determinism PROPERTIES LABELS slow)
 oly_add_test(MODULE physics2d NAME response SOURCES response.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE physics2d NAME response_steps SOURCES response_steps.cpp SUPPORT engine/runtime/ecs/tests/support)
+oly_add_test(MODULE physics2d NAME restore SOURCES restore.cpp SUPPORT engine/runtime/ecs/tests/support)

@@ -14,10 +14,35 @@ namespace oly::app {
   using ServiceKey = uint32_t;
 
   // The World resource of a role that has a provider, inserted when the role resolves; a role with none inserts nothing.
+  // Systems that take Res<const Service<Role>> run side by side, so a const method of a role must be safe to call concurrently.
   template <class Role>
-  struct Service {
-    Role* implementation;
-    std::string_view provider;
+  class Service {
+   private:
+    Role* implementation_;
+    std::string_view provider_;
+
+   public:
+    Service(Role& implementation, std::string_view provider) noexcept
+      : implementation_(&implementation),
+        provider_(provider) {}
+
+    // A copy of a const Service would hand out the mutable role.
+    Service(const Service&) = delete;
+    Service& operator=(const Service&) = delete;
+    Service(Service&&) noexcept = default;
+    Service& operator=(Service&&) noexcept = default;
+
+    Role& get() noexcept {
+      return *implementation_;
+    }
+
+    const Role& get() const noexcept {
+      return *implementation_;
+    }
+
+    std::string_view provider() const noexcept {
+      return provider_;
+    }
   };
 
   namespace detail {
@@ -85,7 +110,7 @@ namespace oly::app {
       role.implementation = picked->implementation.get();
       // A second Engine over the same World (each native Engine provides the "file" asset source) keeps the first one's resource.
       if (world.tryResource<Service<Role>>() == nullptr) {
-        world.insertResource(Service<Role>{static_cast<Role*>(role.implementation), picked->name});
+        world.insertResource(Service<Role>(*static_cast<Role*>(role.implementation), picked->name));
       }
     }
   }

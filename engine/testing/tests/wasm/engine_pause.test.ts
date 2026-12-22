@@ -44,7 +44,7 @@ test("paused: only whilePaused runs, time freezes, render continues", () => {
     const calls: string[] = [];
     engine.addSystem(Phase.Update, "u", () => calls.push("u"));
     engine.addSystem(Phase.Update, "p", () => calls.push("p")).whilePaused();
-    engine.addSystem(Phase.Extract, "r", () => calls.push("r"));
+    engine.addSystem(Phase.Extract, "r", () => calls.push("r")).after("counting.extractTotal");
     const step = stepper(engine);
 
     engine.pause();
@@ -95,7 +95,7 @@ test("whilePaused() on an Extract system is ContractError", () => {
 
 test("whilePaused() on a Render system is ContractError", () => {
   withEngine((engine) => {
-    const registration = engine.addSystem(Phase.Render, "r", () => {});
+    const registration = engine.addNativeSystem(Phase.Render, "noop");
 
     assert.throws(() => registration.whilePaused(), ContractError);
   });
@@ -105,7 +105,7 @@ test("setHidden(true) ignores frames; after setHidden(false) the 1st frame runs 
   withEngine((engine) => {
     const calls: string[] = [];
     engine.addSystem(Phase.Update, "u", () => calls.push("u"));
-    engine.addSystem(Phase.Extract, "r", () => calls.push("r"));
+    engine.addSystem(Phase.Extract, "r", () => calls.push("r")).after("counting.extractTotal");
 
     engine.setHidden(true);
     engine.frame(1);

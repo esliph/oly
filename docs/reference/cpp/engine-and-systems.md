@@ -131,7 +131,7 @@ What the game's build knows about itself. `oly_add_game` defines `buildInfo()` i
 void frame(double nowSeconds);
 ```
 
-Runs one frame: the steps the elapsed time holds, then the extraction phases and the render phases ([The order of a frame](../contract/loop.md#the-order-of-a-frame)). The first call closes registration and reports every problem at once, as one `OLY_ASSERT` with one line per problem, each starting with `frame: ` ([Errors](../errors.md)). A time below the previous one stops with `OLY_ASSERT` (`frame: time <now> less than the previous <previous>`). A host calls it; to call it yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md).
+Runs one frame: the steps the elapsed time holds, then the extraction phases and the render phases ([The order of a frame](../contract/loop.md#the-order-of-a-frame)). The first call closes registration and reports every problem at once, as one `OLY_ASSERT` with one line per problem, each starting with `frame: ` ([Errors](../errors.md)); with asserts off, it throws `std::runtime_error` with that text, and so does every later call ([The first frame](../contract/loop.md#the-first-frame)). A time below the previous one stops with `OLY_ASSERT` (`frame: time <now> less than the previous <previous>`). A host calls it; to call it yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md).
 
 ### `Engine::registrationClosed`
 
@@ -139,7 +139,7 @@ Runs one frame: the steps the elapsed time holds, then the extraction phases and
 bool registrationClosed() const noexcept;
 ```
 
-`true` once the first `frame` call built the schedule. A plugin that must act before that call, such as `profiler::Plugin::start`, asserts on it.
+`true` once the first `frame` call built the schedule; it stays `false` after a registration that failed. A plugin that must act before that call, such as `profiler::Plugin::start`, asserts on it.
 
 ### The pipelined mode
 
@@ -433,7 +433,7 @@ template <class... Ts>
 class Query;
 ```
 
-`Ts` are `T`, `const T`, `ecs::With<...>`, `ecs::Without<...>` and `ecs::Changed<T>`, in any order. It forwards to the `ecs::Query` the `World` caches for the components and filters ([Queries in C++](queries.md)), with the ticks of its system ([The ticks of a system](../contract/changes.md#the-ticks-of-a-system)), and adds the parallel loops. With a `Changed`, `eachBlock`, `eachBlockParallel`, `single` and `trySingle` do not compile.
+`Ts` are `T`, `const T`, `ecs::With<...>`, `ecs::Without<...>` and `ecs::Changed<T>`, in any order. It forwards to the `ecs::Query` the `World` caches for the components and filters ([Queries in C++](queries.md)), with the ticks of its system ([The ticks of a system](../contract/changes.md#the-ticks-of-a-system)), and adds the parallel loops. With a `Changed`, `eachBlock`, `eachBlockParallel`, `single` and `trySingle` do not compile. Inside a parallel loop of the system whose `Query` writes a component, `each`, `eachBlock`, `single` and `trySingle` of a `Query` that reads it stop with `OLY_ASSERT` ([The callback of a parallel query](../contract/parallel.md#the-callback-of-a-parallel-query)).
 
 ### `Lookup`
 
@@ -448,7 +448,7 @@ class Lookup {
 };
 ```
 
-One component of any entity, as `World::get`, `tryGet` and `has` ([World and entities in C++](world-and-entities.md#read-and-write-values)). `Lookup<T>::get` and `tryGet` mark with the tick of the system, and `Lookup<const T>` never marks. `changed` tells whether the component changed since the system last ran; a dead entity or one without `T` stops with `OLY_ASSERT` (`changeTickOf e=<index>:<generation> type=<T>`). A tag takes only `Lookup<const Tag>`, with `has` alone: `Lookup<Tag>` does not compile (`Lookup<Tag> is not allowed; use Lookup<const Tag>, which gives has only`).
+One component of any entity, as `World::get`, `tryGet` and `has` ([World and entities in C++](world-and-entities.md#read-and-write-values)). `Lookup<T>::get` and `tryGet` mark with the tick of the system, and `Lookup<const T>` never marks. `changed` tells whether the component changed since the system last ran; a dead entity or one without `T` stops with `OLY_ASSERT` (`changeTickOf e=<index>:<generation> type=<T>`). Inside a parallel loop of the system whose `Query` writes `T`, `get`, `tryGet` and `changed` stop with `OLY_ASSERT` ([The callback of a parallel query](../contract/parallel.md#the-callback-of-a-parallel-query)). A tag takes only `Lookup<const Tag>`, with `has` alone: `Lookup<Tag>` does not compile (`Lookup<Tag> is not allowed; use Lookup<const Tag>, which gives has only`).
 
 ### `Res`
 
@@ -727,15 +727,26 @@ template <class Role>
 Role* service();
 
 template <class Role>
-struct Service {
-  Role* implementation;
-  std::string_view provider;
+class Service {
+ public:
+  Service(Role& implementation, std::string_view provider) noexcept;
+  Service(const Service&) = delete;
+  Service& operator=(const Service&) = delete;
+  Service(Service&&) noexcept = default;
+  Service& operator=(Service&&) noexcept = default;
+  Role& get() noexcept;
+  const Role& get() const noexcept;
+  std::string_view provider() const noexcept;
 };
 ```
 
 `provideService` registers the `implementation` under the name `provider`; the `Engine` owns it and destroys it after the plugins. `chooseService` names the provider the role uses, whatever the order the plugins installed in, and may be called before or after the providers are provided.
 
 A role resolves once, at the first `service<Role>()` call or at the first `frame`, which resolves every role. It resolves to the chosen provider, or to the only one when none was chosen, and inserts a `Service<Role>` resource in the `World`: a system reads it as `Res<const Service<Role>>`. A second `Engine` over the same `World` leaves the resource the first one inserted; its own provider stays reachable through its `service<Role>()`. A role with no provider resolves to `nullptr` and inserts no resource, so a system that takes `Res<Service<Role>>` for it stops the first `frame` (`system "<name>" needs resource`).
+
+`get` gives the implementation and `provider` the name it was provided under. Take a `Service` by reference: it cannot be copied, because a copy of a `const Service` would reach every method of the role. `Res<const Service<Role>>` declares a read and reaches only the `const` methods of the role. `Res<Service<Role>>` reaches all of them and declares a write, so it [conflicts](../contract/parallel.md#conflicts) with every other system that takes the service. A `const` method of a role may be called by several systems at the same time: the author of the role keeps it safe for that, because the engine cannot check it.
+
+Call `service<Role>()` only outside systems, on the thread that calls `frame`, and not while a phase runs: it is not synchronized, and neither is the pointer it returns. A system reaches the role through `Res<Service<Role>>` or `Res<const Service<Role>>`.
 
 `OLY_ASSERT`: `provideService: role "<Role>" already provided by "<provider>"`; `provideService` and `chooseService` after the role resolved (`... after the role was resolved`); at resolution, several providers and no choice (`service: role "<Role>" has several providers (<names>) and the game chose none`) and a choice no one provided (`service: role "<Role>" has no provider "<name>" to use as the choice`).
 
@@ -813,7 +824,7 @@ What a save holds and when each call is allowed: [Save and restore](../contract/
 std::vector<std::byte> save() const;
 ```
 
-Returns the save of the `World` and the `Engine`. Stops with `OLY_ASSERT` (`save: called inside a frame`, `save: no reflection table declared; setUpGame declares it, or call declareReflection`, `save: events pending: <types>`, `save: <n> scheduled tasks pending; tasks are not saved`, `save: machine "<name>" has a state request pending`, `save: type=<name> has no stable id: only schema types are saved`, `save: type=<name> is not in the reflection table`, `image: e=<index>:<generation> is reserved, flush the command buffer first`).
+Returns the save of the `World` and the `Engine`. Stops with `OLY_ASSERT` (`save: called inside a frame`, `save: no reflection table declared; setUpGame declares it, or call declareReflection`, `save: events pending: <types>`, `save: <n> scheduled tasks pending; tasks are not saved`, `save: machine "<name>" has a state request pending`, `save: type=<name> has no stable id: only schema types are saved`, `save: type=<name> is not in the reflection table`, `save: the resource "<name>" is not in the World`, `save: the resource "<name>" wrote <n> bytes, more than the 4294967295 a save holds for one`, `image: e=<index>:<generation> is reserved, flush the command buffer first`).
 
 ### `Engine::restore`
 
@@ -821,7 +832,7 @@ Returns the save of the `World` and the `Engine`. Stops with `OLY_ASSERT` (`save
 LoadReport restore(std::span<const std::byte> bytes);
 ```
 
-Loads a save into a fresh `World` and `Engine` and returns what it did. Stops with `OLY_ASSERT` (`restore: called after the first frame call`, `restore: the Engine was already restored`, `restore: no reflection table declared; setUpGame declares it, or call declareReflection`, `restore: the World already held an entity`). A save this build cannot read is a refusal in the report, never an `OLY_ASSERT`, and changes nothing.
+Loads a save into a fresh `World` and `Engine` and returns what it did. Stops with `OLY_ASSERT` (`restore: called after the first frame call`, `restore: the Engine was already restored`, `restore: no reflection table declared; setUpGame declares it, or call declareReflection`, `restore: the World already held an entity`, `restore: the resource "<name>" is not in the World`). A save this build cannot read is a refusal in the report, never an `OLY_ASSERT`, and changes nothing.
 
 ```cpp
 oly::ecs::World world;
@@ -831,6 +842,17 @@ oly::app::setUpGame(engine);
 
 const oly::app::LoadReport report = engine.restore(bytes);
 ```
+
+### `Engine::saveResource`
+
+```cpp
+template <class T>
+void saveResource(std::string_view qualifiedName, void (*write)(const T& resource, std::vector<std::byte>& bytes), std::expected<T, std::string> (*read)(std::span<const std::byte> bytes));
+```
+
+Saves a C++ resource that the schema cannot describe, such as a list of variable length. `save` calls `write`, which appends the bytes of the resource to an empty vector. `restore` calls `read` with those bytes, and the value it returns replaces the resource; an error refuses the save, before anything is written, with the text `the C++ resource <name> of the save cannot be read: <error>`. The bytes come from a file, so `read` checks them before it uses them. A `T` that a `.oly` declares does not compile: `save` already holds it.
+
+Call it before the first `frame` and before `restore`, once per type and once per name; `qualifiedName` is `<plugin>::<Type>` and names no schema type. It stops with `OLY_ASSERT` (`saveResource: "<name>" registered after the first frame call`, `saveResource: "<name>" registered after restore`, `saveResource: "<name>": type <Type> is already saved as "<name>"`, `saveResource: "<name>": the name is already registered`, `saveResource: "<name>" names a schema type`). The resource must be in the `World` at `save` and at `restore`. An example: [Write a plugin](../../how-to/write-a-plugin.md#7-save-what-the-schema-cannot-describe).
 
 ### `LoadReport`
 
@@ -985,6 +1007,8 @@ struct FrameService {
 template <class Provider>
 using FrameServiceFactory = std::function<std::unique_ptr<Provider>(Engine& engine)>;
 ```
+
+`FrameService` exposes a `Role*` with no `const` view, unlike [`Service`](#services), because one thread runs the frame side.
 
 The choice rules are those of [Services](#services): a provider name once per role, a choice before the role resolves, one provider resolves with no choice, and several with no choice stop with `OLY_ASSERT` naming the role and the providers. The choice never depends on the install order. `Provider` must derive from `Role`.
 

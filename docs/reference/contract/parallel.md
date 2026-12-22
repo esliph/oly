@@ -55,7 +55,7 @@ A system declares what it reads and writes through the types of its parameters. 
 
 - `eachParallel` and `eachBlockParallel` exist only on the `Query` parameter of a system; on any other query they are a contract error.
 - A block holds at most `ParallelBlockRows` (1024) rows of one table. Tables are never merged into one block. The blocks follow the tables in matched order and the rows in order, and their index is that order. The matched order is ascending archetype id, and a removed archetype's id is reused by the next one created, so the order is a function of the `World`'s state, not of when the query was created.
-- In a frame phase, with one thread, or with one block, the blocks run in block order on the thread that runs the system.
+- In an extraction phase, with one thread, or with one block, the blocks run in block order on the thread that runs the system.
 - The commands and events of each block join the system's own after the loop, in block order: after what the system recorded before the loop, and before what it records after it.
 - The outputs of the blocks are read after the loop, in block order, each block's in the order of its output calls. They stay valid until the system's next parallel query.
 - A block records commands on entities that exist (`add`, `remove`, `destroy`); it cannot `spawn`.
@@ -64,10 +64,16 @@ A system declares what it reads and writes through the types of its parameters. 
 
 ## The callback of a parallel query
 
-The callback runs on several threads at once, and the engine does not check what it touches:
+The callback runs on several threads at once, and a build with asserts on checks only a part of the second rule:
 
 - **It writes only the rows of its block**: through the references or spans it receives, or through a `Lookup<T>` on an entity of its block. A write to a resource, a captured variable or a row of another block is a data race and corrupts the result with no message.
-- **It reads what its system declared.**
+- **It reads what its system declared, except a component its loop writes**, through the `Query` of the loop or through a `Lookup<T>`. Any other read of that component is a data race.
+  - A component the `Query` of the loop iterates without `const` is read only through the reference or span the callback receives, its own row included.
+  - A component the callback writes through a `Lookup<T>` is read only on the entities of its block.
+  - `Lookup::has` is allowed on any entity.
+  - To read a neighbour, copy the component into another one, or into a resource, before the loop ([Read a neighbour](../../how-to/run-systems-in-parallel.md#5-read-a-neighbour)).
+  - Checked, in a debug build: inside the loop, `Lookup::get`, `tryGet` and `changed` of a component the `Query` of the loop iterates without `const`, and `each`, `eachBlock`, `single` and `trySingle` of another `Query` that iterates it or filters by its `Changed`, stop on `OLY_ASSERT` ([Errors](../errors.md#app-parallel-queries)). A release build does not check.
+  - Never checked: a read of another block's entity, of a component the loop writes through a `Lookup<T>`; a read through `ecs::World&` or a kept pointer.
 - **Every other effect goes through the block**: its commands, `emit` and `output`.
 - **Every type it names is registered before the first `frame` call.** A component type and an event type register on their first use, in one table for the process that two threads cannot fill at once. A schema registers its own types; a type outside a schema is named once before the loop can run, for example `oly::ecs::componentId<T>()` in a plugin's `install`.
 

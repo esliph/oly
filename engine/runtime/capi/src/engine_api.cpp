@@ -9,6 +9,7 @@
 #include "handles.hpp"
 #include "oly/app/game.hpp"
 #include "oly/app/handler.hpp"
+#include "oly/app/order.hpp"
 #include "oly/app/state_context.hpp"
 #include "oly/app/system.hpp"
 #include "oly/app/system_descriptor.hpp"
@@ -108,7 +109,7 @@ namespace oly::capi {
     }
 
     // The phase numbers of the C API: the six built-in phases, in the order of olyEngineAddNativeSystem.
-    constexpr uint32_t BuiltInPhaseCount = 6;
+    [[maybe_unused]] constexpr uint32_t BuiltInPhaseCount = 6;
 
     oly::app::ScheduleKey builtInPhase(uint32_t phase, [[maybe_unused]] const char* operation) {
       OLY_ASSERT(phase < BuiltInPhaseCount, "{}: phase={} out of range (0..{})", operation, phase, BuiltInPhaseCount - 1);
@@ -246,6 +247,18 @@ uint32_t olyEngineAddScriptSystem(OlyEngine* engine, uint32_t phase, const char*
 
 void olyEngineOrderSystems(OlyEngine* engine, uint32_t firstSystemId, uint32_t secondSystemId) {
   engine->engine.orderSystems(firstSystemId, secondSystemId);
+}
+
+void olyEngineOrderSystemByName(OlyEngine* engine, uint32_t systemId, int32_t before, const char* otherSystem) {
+  OLY_ASSERT(otherSystem != nullptr, "olyEngineOrderSystemByName system={}: null otherSystem", systemId);
+
+  oly::app::SystemBuilder system(engine->engine, systemId);
+
+  if (before != 0) {
+    system.before(otherSystem);
+  } else {
+    system.after(otherSystem);
+  }
 }
 
 void olyEngineSetWhilePaused(OlyEngine* engine, uint32_t systemId, int32_t whilePaused) {

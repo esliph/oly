@@ -2,12 +2,15 @@
 
 #include <doctest/doctest.h>
 
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "components.hpp"
+#include "oly/app/engine.hpp"
 #include "oly/app/handler.hpp"
+#include "oly/app/plugin.hpp"
 #include "oly/app/system.hpp"
 #include "oly/app/system_descriptor.hpp"
 #include "oly/app/system_parameters.hpp"
@@ -246,6 +249,63 @@ TEST_CASE("a script system is ordered against a native one") {
   CHECK(g_order == std::vector<std::string>{"s", "n"});
   CHECK(fixture.invariantsHold());
 }
+
+namespace {
+  void recordPluginSystem() {
+    g_order.push_back("p");
+  }
+
+  // A plugin's system reaches a client by its name only: no olyEngineAdd* call returned its id.
+  struct RecordingPlugin : oly::app::Plugin {
+    void install(oly::app::Engine& engine) override {
+      engine.addSystem<&recordPluginSystem>(oly::app::Update{}, "recording.record");
+    }
+  };
+}
+
+TEST_CASE("olyEngineOrderSystemByName orders script systems around a plugin's system") {
+  EngineFixture fixture;
+  oly::capi::engineOf(fixture.engine).installPlugin<RecordingPlugin>();
+  const uint32_t last = olyEngineAddScriptSystem(fixture.engine, 1, "a.last");
+  const uint32_t first = olyEngineAddScriptSystem(fixture.engine, 1, "z.first");
+
+  olyEngineOrderSystemByName(fixture.engine, last, 0, "recording.record");
+  olyEngineOrderSystemByName(fixture.engine, first, 1, "recording.record");
+  fixture.step();
+
+  CHECK(g_order == std::vector<std::string>{"s", "p", "s"});
+  REQUIRE(g_invocations.size() == 2);
+  CHECK(g_invocations[0].second == first);
+  CHECK(g_invocations[1].second == last);
+  CHECK(fixture.invariantsHold());
+}
+
+TEST_CASE("olyEngineOrderSystemByName copies the name, of a system registered later") {
+  EngineFixture fixture;
+  const uint32_t script = olyEngineAddScriptSystem(fixture.engine, 1, "z.script");
+  std::string name = "recording.record";
+
+  olyEngineOrderSystemByName(fixture.engine, script, 1, name.c_str());
+  name.assign(name.size(), '?');
+  oly::capi::engineOf(fixture.engine).installPlugin<RecordingPlugin>();
+  fixture.step();
+
+  CHECK(g_order == std::vector<std::string>{"s", "p"});
+  CHECK(fixture.invariantsHold());
+}
+
+// With asserts on, the first frame stops the process (contract_death). A web build compiles the Engine without exceptions.
+#if !OLY_ENABLE_ASSERTS && !defined(__EMSCRIPTEN__)
+TEST_CASE("olyEngineOrderSystemByName with a name no system has makes the first frame throw") {
+  EngineFixture fixture;
+  const uint32_t script = olyEngineAddScriptSystem(fixture.engine, 1, "s");
+
+  olyEngineOrderSystemByName(fixture.engine, script, 1, "typo");
+
+  CHECK_THROWS_WITH_AS(olyEngineFrame(fixture.engine, 0.0), "frame: constraint names system \"typo\", which is not registered", std::runtime_error);
+  CHECK(g_order.empty());
+}
+#endif
 
 TEST_CASE("unknown native name returns OLY_INVALID_SYSTEM") {
   EngineFixture fixture;

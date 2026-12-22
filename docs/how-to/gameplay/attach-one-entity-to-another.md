@@ -24,24 +24,39 @@ Give the child a `Parent` that names the owner. Its `Position` becomes an offset
 const oly::ecs::Entity player = engine.world().spawn(game::Player{}, oly::essentials2d::Position{LogicalWidth / 2.0f, LogicalHeight / 2.0f});
 engine.world().spawn(game::Shield{}, oly::essentials2d::Position{0.0f, -12.0f}, oly::essentials2d::Parent{player});
 
-engine.addSystem<&drawShields>(oly::app::Render{}, "drawShields");
+engine.addSnapshot<ShieldSnapshot>();
+engine.addSystem<&extractShields>(oly::app::Extract{}, "extractShields");
+engine.addSystem<&drawShields>(oly::app::Render{}, "drawShields").after("draw");
 ```
 
-Draw the child from `WorldTransform`, not from `Position`. In `desktop/main.cpp`, next to the template's `draw`:
+Draw the child from `WorldTransform`, not from `Position`. A render system cannot read the World, so an `Extract` system copies the transforms into a snapshot and the render system reads the copy. In `desktop/main.cpp`, next to the template's `draw`:
 
 ```cpp
 constexpr float ShieldSize = 6.0f;
 
-void drawShields(oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Shield>> shields, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
+struct ShieldSnapshot {
+  std::vector<oly::essentials2d::WorldTransform> transforms;
+};
+
+void extractShields(oly::app::Query<const oly::essentials2d::WorldTransform, oly::ecs::With<game::Shield>> shields, oly::app::ExtractInto<ShieldSnapshot> snapshot) {
+  snapshot->transforms.clear();
+
+  shields.each([&](const oly::essentials2d::WorldTransform& transform) { snapshot->transforms.push_back(transform); });
+}
+
+void drawShields(oly::app::Extracted<ShieldSnapshot> snapshot, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
   SDL_Renderer* renderer = device->renderer();
 
   SDL_SetRenderDrawColor(renderer, 64, 160, 255, 255);
-  shields.each([renderer](const oly::essentials2d::WorldTransform& transform) {
+
+  for (const oly::essentials2d::WorldTransform& transform : snapshot->transforms) {
     const SDL_FRect box{transform.x - ShieldSize / 2, transform.y - ShieldSize / 2, ShieldSize, ShieldSize};
     SDL_RenderFillRect(renderer, &box);
-  });
+  }
 }
 ```
+
+`.after("draw")` draws over the template's squares, and the device [requires an order](../../reference/plugins/sdl-renderer.md#device).
 
 Destroying the player destroys the shield. `remove<oly::essentials2d::Parent>` detaches it, and it keeps its local values. A system spawns a child the same way, through `Commands::spawn`.
 
@@ -56,7 +71,7 @@ const player = engine.world.spawn([Player, Position], { "essentials2d::Position"
 engine.world.spawn([Shield, Position, Parent], { "essentials2d::Position": { x: 0, y: -12 }, "essentials2d::Parent": { entity: player } });
 ```
 
-The render system reads `WorldTransform` with `with: [Shield]`.
+The drawing system, in `Phase.Extract`, reads `WorldTransform` with `with: [Shield]`.
 
 ## See also
 

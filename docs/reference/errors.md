@@ -113,7 +113,7 @@ These come from a `static_assert` in a public header: the compiler shows the tex
 
 ### At run time
 
-In a build with asserts on, a contract violation stops the process on `OLY_ASSERT`, which writes `OLY_ASSERT failed: <condition> | <message> (<file>:<line>)` to stderr and aborts. A game's own `OLY_ASSERT(condition, format, arguments...)` takes a `std::format` format string, checked at compile time, and formats it only when the condition fails. `oly build`, `oly test` and `oly run` build in `Debug`, with asserts on. `oly build --release` builds in `Release`: the contract is not checked and a violation is undefined behaviour. The engine's presets are in [Commands](contributor/commands.md).
+In a build with asserts on, a contract violation stops the process on `OLY_ASSERT`, which writes `OLY_ASSERT failed: <condition> | <message> (<file>:<line>)` to stderr and aborts. A game's own `OLY_ASSERT(condition, format, arguments...)` takes a `std::format` format string, checked at compile time, and formats it only when the condition fails. `oly build`, `oly test` and `oly run` build in `Debug`, with asserts on. `oly build --release` builds in `Release`: the contract is not checked and a violation is undefined behaviour, except the problems that the checks of [the first frame](contract/loop.md#the-first-frame) find, which fail in every build. A role with several providers and no choice, or with a choice nobody provided, is not one of them: with asserts off it resolves to null. The engine's presets are in [Commands](contributor/commands.md).
 
 The table gives the `<message>` part.
 
@@ -123,7 +123,7 @@ The table gives the `<message>` part.
 |---|---|---|---|---|
 | `get e=<index>:<generation> type=<Type>`, `getById e=<index>:<generation> type=<Type>` | `World::get`, `Lookup::get` | `<operation> e=<index>:<generation> type=<Type>: dead entity`, `...: entity does not have the component` | `get` on a dead entity or on one without the component | check `isAlive` and `has`, or use `tryGet` |
 | `add e=<index>:<generation> type=<Type>`, `remove e=<index>:<generation> type=<Type>`, `destroy e=<index>:<generation> during iteration=<n>`, `spawn during iteration=<n>` | `World` | `<operation> e=... type=...: dead entity`, `...: structural change during eachBlock` | a change to a dead entity, or a direct structural change inside a query loop or an observer | record the change with `Commands` (in an observer, `ObserverContext::commands()`) |
-| `command after destroy e=<index>:<generation>` | `CommandBuffer` | none | a change recorded for an entity after its `destroy`, in the same flush | record nothing for an entity after destroying it |
+| `command after destroy e=<index>:<generation>` | `CommandBuffer` | none | an `add` or a `remove` recorded for an entity after its `destroy`, in the same flush; a repeated `destroy` is ignored | record no `add` or `remove` for an entity after destroying it |
 | `remove e=<index>:<generation> type=<Type> implied by <Type>` | `World` | none | removing an implied component while its implier stays | remove the implying component |
 | `onAdd type=<Type> during iteration=<n>`, `onRemove type=<Type> during iteration=<n>`, `observeById type=<Type> during iteration=<n>`, `removeObserver id=<id> during iteration=<n>` | `World` | none | an observer registered or removed inside a query loop or another observer | register observers at start-up |
 | `removeObserver id=<id>: unknown or already removed` | `World` | none | the `ObserverId` was removed before, or does not come from this `World` | remove each id once |
@@ -138,13 +138,15 @@ The table gives the `<message>` part.
 
 #### `app`: registration and the schedule
 
-The schedule is built at the first `frame` call. Each problem it finds is one line that starts with `frame: `, and all of them are in one message.
+The schedule is built at the first `frame` call. Each problem it finds is one line that starts with `frame: `, and all of them are in one message: an `OLY_ASSERT` with asserts on, a `std::runtime_error` from every `frame` call with asserts off.
 
 | Message | Origin | In TypeScript | Cause | Fix |
 |---|---|---|---|---|
 | `addSystem: system "<name>" registered during frame`, `on: handler "<name>" registered during frame`, `declareEvent: event "<name>" declared during frame`, `declareMachine: machine "<name>" declared during frame`, `onEnter: hook "<name>" registered during frame` (also `onExit`) | `Engine` | `<operation> system=<name>: registration during frame` (`handler=<name>`, `hook=<name>`) | the call ran inside a system, handler, hook or task | register at start-up |
 | `setSystemStates: state restriction during frame`, `setHandlerStates: state restriction during frame` | `Engine` | `inState <subject>: state restriction during frame` | `inState` inside a frame | restrict at start-up |
 | `<operation>: "<name>" registered after the first frame` (`addSystem`, `addPhase`, `phase`, `set`, `inSet`, `orderSystems`), `declareMachine: machine "<name>" declared after the first frame`, `bindSubMachine: binding after the first frame` | `Engine` | `<operation> system=<name>: registration after the first frame`, `bindSubMachine machine=<name>: binding after the first frame` | the call ran after the first `frame` | register before the first `frame` |
+| `before/after: system=<id> out of range (<n> systems)` | `SystemBuilder`, `olyEngineOrderSystemByName` | none | a `systemId` that no `olyEngineAdd...System` call of this engine returned | pass the id the call returned |
+| `olyEngineOrderSystemByName system=<id>: null otherSystem` | `olyEngineOrderSystemByName` | none | a `NULL` name | pass the name of the other system |
 | `addSystem: system "<name>" already registered` | `Engine` | none | two systems of one `Engine` share a name | give each system its own name |
 | `declareEvent: event "<name>" already declared`, `declareMachine: machine "<name>" already declared`, `declare: action "<name>" already declared in this Engine` | `Engine`, `ActionMap` | none | a schema declaration made by hand after `setUpGame` | declare nothing by hand |
 | `declareSchema: the Engine already declares events, actions or machines` | `setUpGame` (generated) | none | `setUpGame` called twice, or after a declaration by hand | call `setUpGame` once, first |
@@ -158,7 +160,7 @@ The schedule is built at the first `frame` call. Each problem it finds is one li
 | `<operation>: type "<Type>" is used as both a phase and a set` (`set`, `inSet`, `addSystem`), `frame: "<Type>" is both a phase and a set` | `Engine` | none | one type used as a phase and as a system set | use two types |
 | `setWhilePaused: frame system "<name>" cannot be whilePaused` (also `rebuild system`) | `Engine` | `whilePaused system=<name>: not valid for a system in the render phase` (also `the rebuild phase`) | `whilePaused` on a system of a `Frame` or `Rebuild` phase | keep the system out of `whilePaused` |
 | `frame: system "<name>" of phase "<P>" of the frame cannot be whilePaused` (also `of the rebuild`) | `Engine` | none | the same, when `addPhase` declared the phase after the `whilePaused` call | keep the system out of `whilePaused` |
-| `frame: cycle of system constraints in phase "<P>": <a> -> <b> -> <a>` | `Engine` | none | the constraints of a phase's systems form a loop | remove one `before`/`after` of the loop |
+| `frame: cycle of system constraints in phase "<P>": <a> -> <b> -> <a>` | `Engine` | none | the constraints of a phase's systems form a loop; the script systems of a phase of a TypeScript game are also ordered by registration, so the loop may include an edge no `before`/`after` wrote | remove one `before`/`after` of the loop, and register script systems in the order they run |
 | `frame: cycle of phase constraints: <A> -> <B> -> <A>` | `Engine` | none | the constraints between phases form a loop | remove one `before`/`after` of the loop |
 | `frame: phases "<A>" and "<B>" of the fixed step have no order between them` (also `of the frame`, `of the rebuild`) | `Engine` | none | two phases of one schedule have no path of constraints between them | add `before` or `after` to one of them |
 | `frame: phases "<A>" and "<B>" are in different schedules` | `Engine` | none | a constraint joins phases of two schedules | order phases only inside one schedule |
@@ -204,6 +206,8 @@ The access conflicts between systems are in [registration and the schedule](#app
 | Message | Origin | In TypeScript | Cause | Fix |
 |---|---|---|---|---|
 | `eachParallel/eachBlockParallel: nested inside a parallel loop of the same system (query <Query type>); a block cannot start a parallel loop` | `Query::eachParallel`, `Query::eachBlockParallel` | none | a parallel loop started from inside a block of another parallel loop of the same system | run the inner loop after the outer one returns |
+| `<operation> e=<index>:<generation> type=<Type>: the running parallel loop writes this component; its blocks read it only through the reference or span they receive` | `Lookup::get`, `Lookup::tryGet`, `Lookup::changed` | none | a callback of `eachParallel` or `eachBlockParallel` reads, through a `Lookup`, a component its loop iterates without `const` | use the reference or span of the callback for its own row; to read a neighbour, copy the component before the loop ([Read a neighbour](../how-to/run-systems-in-parallel.md#5-read-a-neighbour)) |
+| `<operation>: <Query type> type=<Type>: the running parallel loop writes this component; its blocks read it only through the reference or span they receive` | `Query::each`, `eachBlock`, `single`, `trySingle` | none | the same read through another `Query` of the system, which iterates the component or filters by its `Changed` | the same |
 | `eachParallel: the Query does not come from a system parameter`, `eachBlockParallel: the Query does not come from a system parameter` | `Query` | none | a parallel loop on a query that is not a system parameter | take the query as a system parameter |
 
 #### `app`: save and restore
@@ -214,6 +218,10 @@ The access conflicts between systems are in [registration and the schedule](#app
 | `save: no reflection table declared; setUpGame declares it, or call declareReflection`, `restore: no reflection table declared; setUpGame declares it, or call declareReflection` | `Engine` | none | `save` or `restore` before `setUpGame` | call `setUpGame` first |
 | `save: events pending: <types>`, `save: <n> scheduled tasks pending; tasks are not saved`, `save: machine "<machine>" has a state request pending` | `Engine::save` | none (the same assert stops the WASM) | an event, a task or a state request has not run | save when nothing is pending |
 | `save: type=<Type> has no stable id: only schema types are saved`, `save: type=<Type> is not in the reflection table` | `Engine::save` | none | a component or resource that is not a schema type | declare it in the `.oly` |
+| `save: the resource "<name>" is not in the World`, `restore: the resource "<name>" is not in the World` | `Engine::save`, `Engine::restore` | none | a resource given to `saveResource` was never inserted | insert the resource where you call `saveResource` |
+| `save: the resource "<name>" wrote <n> bytes, more than the 4294967295 a save holds for one` | `Engine::save` | none | the `write` given to `saveResource` made too many bytes | save less, or split the resource in two |
+| `saveResource: "<name>" registered after the first frame call`, `saveResource: "<name>" registered after restore` | `Engine::saveResource` | none | `saveResource`, or the plugin that calls it, comes after `frame` or `restore`, so the save could not give the resource back | call it in the plugin's `install`, and install every plugin before `restore` |
+| `saveResource: "<name>": type <Type> is already saved as "<name>"`, `saveResource: "<name>": the name is already registered`, `saveResource: "<name>" names a schema type` | `Engine::saveResource`, `Engine::declareReflection` | none | the type or the name is already in use | register each type once, under its own `<plugin>::<Type>` name |
 | `restore: called after the first frame call` | `Engine::restore` | `restore: called after the first frame; restore before the first frame` | `restore` after `frame` | restore into a new `World` and `Engine` before the first `frame` |
 | `restore: the Engine was already restored`, `restore: the World already held an entity` | `Engine::restore` | none | a second `restore`, or a `World` that spawned an entity | restore once, into a `World` that never held an entity |
 
@@ -222,8 +230,8 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 | Refusal | Cause | Fix |
 |---|---|---|
 | `not a save: the magic is wrong` | the bytes are not a save | pass the bytes `save` returned |
-| `the save is format version <n> and this build reads version <n>` | the save comes from an engine with another save format | load it with an engine of that format |
-| `the save is truncated: it ends inside <part>` (`the header`, `the type table`, `the allocator`, `the engine part`, `the assets`, `the resources`, `the archetypes`), `the save has <n> bytes after its last section` | the bytes were cut or appended to | store and read the save whole |
+| `the save is format version <n> and this build reads versions <n> to <n>` | the save comes from an engine with another save format | load it with an engine of that format |
+| `the save is truncated: it ends inside <part>` (`the header`, `the type table`, `the allocator`, `the engine part`, `the assets`, `the resources`, `the C++ resources`, `the archetypes`), `the save has <n> bytes after its last section` | the bytes were cut or appended to | store and read the save whole |
 | `the clock of the save is not valid` | the bytes of the clock are damaged | load another save |
 | `the type <Type> is a <kind> in the save and a <kind> in this build` | a component became a tag, a resource or the reverse | keep the kind, or start without the save |
 | `the field <Type>.<field> changed its type, which a load does not convert` | a field kept its name and changed its scalar type, array length, struct or the asset type of its handle | give the field a new name |
@@ -233,6 +241,7 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 | `the saved machine <machine> is bound under a state that its parent machine is not in` | the sub-machine bindings changed since the save | restore the binding, or start without the save |
 | `the field <Type>.<field> holds the handle <slot>:<generation>, which is not an index into the <n> assets of the save`, `the field <Type>.<field> holds a handle to the saved asset <path>, which is of another asset type`, `the save names the asset <path> twice` | the handles or the assets of the save are damaged | load another save |
 | `the save names the asset path <path>, which leaves the asset root` | a saved path is absolute or has a `..` component | load another save |
+| `the C++ resource <name> of the save cannot be read: <error>` | the `read` given to `saveResource` refused the saved bytes | load another save, or make `read` accept the bytes older builds wrote |
 | any other text | the save is damaged | load another save |
 
 #### `input`
@@ -294,7 +303,9 @@ An `.atlas` file that does not load fails its asset with one of the messages of 
 | `<operation> machine=<qualified name>: machine is not active` | contexts, `Scheduler` | `scopeTo: machine "<name>" is not active` | `scopeTo` a machine that is in no state | scope to a machine that is active |
 | `<operation> system=<name>: registration during frame` (also `handler=<name>`, `hook=<name>`) | `Engine` | `addSystem: system "<name>" registered during frame` | `addSystem`, `on`, `onEnter` or `onExit` inside a frame | register at start-up |
 | `<operation> system=<name>: registration after the first frame` | `Engine` | `<operation>: "<name>" registered after the first frame` | `addSystem`, `before` or `after` after the first `frame` | register before the first `frame` |
+| `addSystem system=<name>: a TypeScript system takes the World, which Phase.Render does not reach; draw in Phase.Extract` | `Engine` | `frame: system "<name>" of phase "<P>" of the frame takes "<parameter>", which reaches the World; ...` | `addSystem` with `Phase.Render` | register the system in `Phase.Extract` |
 | `<operation> system=<name>: a system cannot be ordered against itself`, `<operation> system=<name>: the other registration belongs to another Engine` | `SystemRegistration` | `frame: cycle of system constraints in phase "<P>": ...` | `before`/`after` with the same registration, or with one of another `Engine` | order against another system of the same `Engine` |
+| `<operation> system=<name>: the name of the other system is empty` | `SystemRegistration` | `frame: constraint names system "", which is not registered` | `before("")` or `after("")` | pass the name of a system |
 | `<operation> system=<name>: invalid phase=<phase>` | `Engine` | none | a phase that is not a `Phase` value | pass a `Phase` value |
 | `whilePaused system=<name>: not valid for a system in the render phase` (also `the rebuild phase`) | `SystemRegistration` | `setWhilePaused: frame system "<name>" cannot be whilePaused` | `whilePaused` on a `Render` or `RebuildDerived` system | keep the system out of `whilePaused` |
 | `inState <subject>: state restriction during frame` | registrations | `setSystemStates: state restriction during frame` | `inState` inside a frame | restrict at start-up |

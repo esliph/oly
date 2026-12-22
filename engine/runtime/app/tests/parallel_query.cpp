@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <span>
 #include <stdexcept>
 #include <thread>
 #include <vector>
@@ -22,6 +23,7 @@ using oly::app::EngineConfig;
 using oly::app::Events;
 using oly::app::Extract;
 using oly::app::HandlerContext;
+using oly::app::Lookup;
 using oly::app::ParallelBlockRows;
 using oly::app::Query;
 using oly::app::Render;
@@ -265,6 +267,56 @@ namespace {
     runSteps(engine, 3);
 
     return pings.values;
+  }
+
+  struct Rows {
+    std::vector<oly::ecs::Entity> entities;
+  };
+
+  // A holds the index of its row, and the neighbour is the next row: the last row of a block reads a row of another block.
+  void sumWithNeighbour(Query<Cell, const A> cells, Lookup<const A> lookup, Lookup<const Cell> written, Res<const Rows> rows) {
+    cells.eachParallel([&](BlockContext<oly::app::NoOutput>&, Cell& cell, const A& a) {
+      const oly::ecs::Entity neighbour = rows->entities[(a.value + 1) % rows->entities.size()];
+
+      cell.x = static_cast<float>(a.value + lookup.get(neighbour).value);
+      cell.y = written.has(neighbour) ? 1.0f : 0.0f;
+    });
+  }
+
+  void writeOwnRowByLookup(Query<Cell> cells, Lookup<B> lookup) {
+    cells.eachParallel([&](BlockContext<oly::app::NoOutput>&, oly::ecs::Entity entity, Cell& cell) {
+      B& own = lookup.get(entity);
+
+      own.second = own.first + 1;
+      cell.x = static_cast<float>(own.second);
+    });
+  }
+
+  // The second loop writes A, not Cell, so its blocks may read any Cell the first one wrote.
+  void writeThenReadNeighbour(Query<Cell, const A> writer, Query<A> reader, Lookup<const Cell> lookup, Res<const Rows> rows) {
+    writer.eachParallel([](BlockContext<oly::app::NoOutput>&, Cell& cell, const A& a) { cell.x = static_cast<float>(a.value); });
+
+    reader.eachParallel([&](BlockContext<oly::app::NoOutput>&, A& a) {
+      const oly::ecs::Entity neighbour = rows->entities[(a.value + 1) % rows->entities.size()];
+
+      a.value = static_cast<uint64_t>(lookup.get(neighbour).x);
+    });
+  }
+
+  constexpr uint32_t NeighbourRows = ParallelBlockRows * 3 + 7;
+
+  template <auto System>
+  void runOnRows(oly::ecs::World& world, uint32_t threadCount) {
+    Engine engine(world, threads(threadCount));
+    Rows& rows = world.insertResource(Rows());
+
+    for (uint64_t index = 0; index < NeighbourRows; ++index) {
+      rows.entities.push_back(world.spawn(Cell{}, A{index}, B{index, 0}));
+    }
+
+    engine.addSystem<System>(Update{}, "rows");
+    runSteps(engine, 1);
+    CHECK_INVARIANTS(world);
   }
 }
 
@@ -528,6 +580,42 @@ TEST_CASE("an unfiltered eachParallel marks every row of its blocks") {
     }
 
     CHECK_INVARIANTS(world);
+  }
+}
+
+TEST_CASE("a block reads through a Lookup the component its loop only reads, of any entity") {
+  for (const uint32_t threadCount : {1u, 8u}) {
+    oly::ecs::World world;
+
+    runOnRows<&sumWithNeighbour>(world, threadCount);
+
+    world.query<const Cell, const A>().each([](const Cell& cell, const A& a) {
+      CHECK(cell.x == static_cast<float>(a.value + (a.value + 1) % NeighbourRows));
+      CHECK(cell.y == 1.0f);
+    });
+  }
+}
+
+TEST_CASE("a block writes its own entities through a mutable Lookup of a component its loop does not iterate") {
+  for (const uint32_t threadCount : {1u, 8u}) {
+    oly::ecs::World world;
+
+    runOnRows<&writeOwnRowByLookup>(world, threadCount);
+
+    world.query<const Cell, const B>().each([](const Cell& cell, const B& b) {
+      CHECK(b.second == b.first + 1);
+      CHECK(cell.x == static_cast<float>(b.second));
+    });
+  }
+}
+
+TEST_CASE("a parallel loop reads any row of what an earlier loop of the system wrote") {
+  for (const uint32_t threadCount : {1u, 8u}) {
+    oly::ecs::World world;
+
+    runOnRows<&writeThenReadNeighbour>(world, threadCount);
+
+    world.query<const A, const B>().each([](const A& a, const B& b) { CHECK(a.value == (b.first + 1) % NeighbourRows); });
   }
 }
 #endif

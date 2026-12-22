@@ -55,8 +55,12 @@ Run the checks that CI runs:
 ```sh
 ./spur format-check
 ./spur test
+./spur tsan-test
+PRESET=release ./spur test -LE '^slow$'
 ./spur games-test
 ```
+
+`tsan-test` runs the `core`, `ecs`, `app` and `assets` suites under ThreadSanitizer, which reports data races. The `release` line is the only test run with asserts off, and some cases of `app.registration_failure` exist only there.
 
 If the change touches `cmake/`, `tools/`, `templates/` or the native host, also run the Windows, subproject and consumer tests ([Commands](../../reference/contributor/commands.md)): CI runs them only at release time.
 

@@ -95,10 +95,10 @@ A chunk that left the radius is freed at the next step's apply point, and so are
 
 ## 5. Read the data
 
-`Assets<T>` is a resource. `get` is `nullptr` until the asset is `Loaded`, so a reader skips what has not arrived:
+`Assets<T>` is a resource. `get` is `nullptr` until the asset is `Loaded`, so a reader skips what has not arrived. A render system cannot read a resource, so the drawing data is copied into a snapshot in `Extract` ([Snapshots](../reference/cpp/engine-and-systems.md#snapshots)). `SpriteSnapshot` is the game's snapshot type, registered with `addSnapshot` and read by its `Render` system:
 
 ```cpp
-void drawAtlas(oly::app::Res<const oly::assets::Assets<game::Atlas>> atlases, oly::app::Res<const SpriteCache> cache) {
+void extractAtlas(oly::app::Res<const oly::assets::Assets<game::Atlas>> atlases, oly::app::Res<const SpriteCache> cache, oly::app::ExtractInto<SpriteSnapshot> snapshot) {
   const game::Atlas* atlas = atlases->get(cache->atlas);
 
   if (atlas == nullptr) {

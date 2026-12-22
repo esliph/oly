@@ -152,20 +152,33 @@ We run `./oly build`. We see the build finish. We do not run the game yet: the c
 
 ## 4. Start the round from the shell
 
-In `desktop/main.cpp`, `draw` takes a third query and fills the pickups in yellow, first, so the other squares cover them:
+In `desktop/main.cpp`, `SceneSnapshot` gets a list of pickups, `extractScene` takes a third query to fill it, and `draw` fills the pickups in yellow, first, so the other squares cover them:
 
 ```cpp
-  void draw(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Pickup>> pickups, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
+  // What the draw reads: filled in Extract, where a system may read the World, and read in Render, where it may not.
+  struct SceneSnapshot {
+    std::vector<oly::essentials2d::Position> players;
+    std::vector<oly::essentials2d::Position> enemies;
+    std::vector<oly::essentials2d::Position> pickups;
+  };
+
+  void extractScene(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Pickup>> pickups, oly::app::ExtractInto<SceneSnapshot> scene) {
+    copyPositions(players, scene->players);
+    copyPositions(enemies, scene->enemies);
+    copyPositions(pickups, scene->pickups);
+  }
+
+  void draw(oly::app::Extracted<SceneSnapshot> scene, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
     SDL_Renderer* renderer = device->renderer();
 
     SDL_SetRenderDrawColor(renderer, 240, 200, 60, 255);
-    fillSquares(renderer, pickups, PickupSize);
+    fillSquares(renderer, scene->pickups, PickupSize);
 
     SDL_SetRenderDrawColor(renderer, 230, 70, 70, 255);
-    fillSquares(renderer, enemies, EnemySize);
+    fillSquares(renderer, scene->enemies, EnemySize);
 
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-    fillSquares(renderer, players, PlayerSize);
+    fillSquares(renderer, scene->players, PlayerSize);
   }
 ```
 
@@ -174,9 +187,11 @@ In `desktop/main.cpp`, `draw` takes a third query and fills the pickups in yello
 ```cpp
     void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
       engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
+      engine.addSnapshot<SceneSnapshot>();
       engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
       engine.addSystem<&chasePlayer>(oly::app::Update{}, "chasePlayer").after("movePlayer");
       engine.addSystem<&moveEnemies>(oly::app::Update{}, "moveEnemies").after("chasePlayer");
+      engine.addSystem<&extractScene>(oly::app::Extract{}, "extractScene");
       engine.addSystem<&draw>(oly::app::Render{}, "draw");
 
       startRound(engine);

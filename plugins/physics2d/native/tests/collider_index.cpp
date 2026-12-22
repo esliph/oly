@@ -57,7 +57,7 @@ namespace {
   }
 }
 
-TEST_CASE("the index is empty before the first Collision") {
+TEST_CASE("a collider spawned after the first frame is not in the index before the next Collision") {
   CollisionFixture fixture;
 
   fixture.spawnCircle(0.0f, 0.0f, 1.0f);

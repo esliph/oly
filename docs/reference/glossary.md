@@ -84,7 +84,7 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | runs alone: a system that takes `Commands`, `Tasks` or `ecs::World&`; it runs with no other system of its phase at the same time, on the calling thread | `Commands`, `Tasks`, `ecs::World&` parameters | every script system | every script system |
 | dispatch order: the order in which the systems of a phase are started and their deferred changes joined | — | — | — |
 | segment: the systems of a phase's dispatch order between two systems that run alone; a segment of several systems runs as one job | — | — | — |
-| constraint: one `before` or `after` that orders two phases, sets, functions or systems; systems with no path of constraints run in name order | `PhaseBuilder`, `SetBuilder`, `SystemBuilder::before/after`, `Engine::orderSystems` | `olyEngineOrderSystems` | `SystemRegistration.before` / `after` |
+| constraint: one `before` or `after` that orders two phases, sets, functions or systems; systems with no path of constraints run in name order | `PhaseBuilder`, `SetBuilder`, `SystemBuilder::before/after`, `Engine::orderSystems` | `olyEngineOrderSystems`, `olyEngineOrderSystemByName` | `SystemRegistration.before` / `after` |
 | system set: a type that groups systems, so one constraint names them all | `Engine::set<S>()`, `SystemBuilder::inSet<S>()` | — | — |
 | `StepInfo`, `SystemInfo`: the clock, states and pause at the start of the phase; the system's name and id | `StepInfo`, `SystemInfo` | — | — |
 | engine control: the request to change state or to pause from a system | `StateRequest<M>`, `Res<PauseRequest>` | — | — |
@@ -148,7 +148,8 @@ The names of the docs and of the code. One concept has one name, the same in C++
 
 | Term: meaning | C++ | C API | TypeScript |
 |---|---|---|---|
-| save: the bytes of the state the schema reflects, between two frames | `Engine::save()` | `olyEngineSave`, `olyEngineSaveData` | `engine.save()` |
+| save: the bytes of the state the schema reflects and of the C++ resources given to `saveResource`, between two frames | `Engine::save()` | `olyEngineSave`, `olyEngineSaveData` | `engine.save()` |
+| saved C++ resource: a resource outside the schema that a save holds through its own write and read functions | `Engine::saveResource<T>(name, write, read)` | — | — |
 | true state: what a save holds, such as the `Parent` components; derived state is rebuilt from it in the rebuild phase | — | — | — |
 | restore: load a save into a fresh `World` and `Engine`, before the first frame; a refused save changes nothing | `Engine::restore(bytes)` | `olyEngineRestore` | `engine.restore(bytes)` |
 | load report: what a restore dropped, zeroed or started, or why it refused | `LoadReport` | `olyEngineLoadRefusal`, `olyEngineLoadReportCount`, `olyEngineLoadReportItem` | `LoadReport` |
@@ -163,7 +164,7 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | plugin settings: the options a plugin applies while the game runs, a resource on the side of the frame where the plugin applies it | `P::Settings`, `FrameRes<P::Settings>`, `Res<P::Settings>` | — | — |
 | service: an implementation of a role that a plugin provides and the game chooses; read as a `World` resource | `Engine::provideService<Role>`, `Engine::chooseService<Role>`, `Engine::service<Role>`, `oly::app::Service<Role>` | — | — |
 | role: the class a service implements and others use through its interface | the `Role` type argument | — | — |
-| provider: a named implementation of a role | the `provider` name of `provideService` and `chooseService`; `Service<Role>::provider` | — | — |
+| provider: a named implementation of a role | the `provider` name of `provideService` and `chooseService`; `Service<Role>::provider()` | — | — |
 | frame service: a role whose chosen provider is built by a factory and lives on the frame side | `Engine::provideFrameService<Role, Provider>`, `Engine::chooseFrameService<Role>`, `Engine::frameService<Role>`, `oly::app::FrameService<Role>` | — | — |
 | dimension: `2d` or `3d`, which turns on `essentials2d` or `essentials3d` | `oly_add_game(... DIMENSION 2d\|3d ...)` | — | — |
 | transform: the components that place an entity and nest it | `Position`, `Rotation`, `Scale`, `Parent`, `WorldTransform`, `HasChildren` | the same names in the schema | the same names |

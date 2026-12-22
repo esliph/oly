@@ -55,7 +55,7 @@ The engine follows the same split: `EngineConfig` is its `Config`, and `DisplayS
 
 ## A plugin provides a role
 
-A plugin that offers an implementation others may swap, such as an asset source, provides it as a service: a role (a class others use through its interface) and a named provider of that role. `install` calls `provideService<Role>("name", implementation)`. Two plugins may provide the same role, and the game picks with `chooseService<Role>("name")`, so the choice never depends on the install order. One provider needs no choice; several with none stop the first `frame`, naming the role and the providers. The role resolves once, and then `Service<Role>` is a resource of the `World` that systems read as `Res<const Service<Role>>` ([Services](../reference/cpp/engine-and-systems.md#services)). The cost of the choice is paid once, at resolution, never per call.
+A plugin that offers an implementation others may swap, such as an asset source, provides it as a service: a role (a class others use through its interface) and a named provider of that role. `install` calls `provideService<Role>("name", implementation)`. Two plugins may provide the same role, and the game picks with `chooseService<Role>("name")`, so the choice never depends on the install order. One provider needs no choice; several with none stop the first `frame`, naming the role and the providers. The role resolves once, and then `Service<Role>` is a resource of the `World` that systems read as `Res<const Service<Role>>`, which reaches only the `const` methods of the role ([Services](../reference/cpp/engine-and-systems.md#services)). The cost of the choice is paid once, at resolution, never per call.
 
 ## Engine plugins and a game's own
 

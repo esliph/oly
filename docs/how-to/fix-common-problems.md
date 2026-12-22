@@ -16,7 +16,7 @@ Find the cause when a game runs with no message but does not do what you expect,
 | entities disappear on a state change | they were scoped with `scopeTo` to a machine that changed state or stopped; scope only what the state creates ([States](../reference/contract/states.md)) |
 | a task stopped firing | it was scoped to a machine that changed state or stopped, or the game is paused: tasks run only in unpaused steps ([Schedule](../reference/contract/schedule.md)) |
 | a handler sees the same entity twice | two emitters reported it: batches have no deduplication, so deduplicate in the handler ([Events](../reference/contract/events.md)) |
-| an event emitted in `Render` arrives late | it is dispatched in the next fixed step ([Events](../reference/contract/events.md)) |
+| an event emitted in `Extract` arrives late | it is dispatched in the next fixed step ([Events](../reference/contract/events.md)) |
 | a key does nothing | the binding: `engine.actions().isBound(button)` in C++, `engine.actions.isBound("KeyX")` in TypeScript; on the web, the page must have focus ([Input](../reference/contract/input.md)) |
 | `pressed` is never true in a test | input is captured at the start of a step: deliver the input, then call `frame` ([Input](../reference/contract/input.md)) |
 | a web game jumps after the tab was hidden | the loop must call `setHidden`: `runInBrowser` does ([The web host in TypeScript](../reference/typescript/web-host.md)) |
@@ -35,7 +35,7 @@ It regenerates the C++ and TypeScript schemas, builds the executable or the WASM
 
 ## 3. Keep the asserts on
 
-A contract violation in C++ stops on `OLY_ASSERT` only when asserts are compiled in. `oly build`, `oly test` and `oly run` build in `Debug`, which has them; `--release` (desktop games only) builds without them, and a violation there is undefined behaviour. Reproduce a problem without `--release`.
+A contract violation in C++ stops on `OLY_ASSERT` only when asserts are compiled in. `oly build`, `oly test` and `oly run` build in `Debug`, which has them; `--release` (desktop games only) builds without them, and a violation there is undefined behaviour, except a registration problem that the first `frame` finds, which throws `std::runtime_error` ([The first frame](../reference/contract/loop.md#the-first-frame)). Reproduce a problem without `--release`.
 
 ## 4. Check what the engine does not do
 

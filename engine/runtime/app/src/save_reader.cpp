@@ -67,6 +67,10 @@ namespace oly::app::detail {
       readResources(reader);
     }
 
+    if (ok() && version >= 4) {
+      readCppResources(reader);
+    }
+
     if (ok()) {
       readArchetypes(reader, version);
     }
@@ -362,6 +366,37 @@ namespace oly::app::detail {
       }
 
       resources_.push_back(resource);
+    }
+  }
+
+  void SaveReader::readCppResources(ByteReader& reader) {
+    const uint32_t count = reader.u32();
+
+    if (reader.failed() || !reader.fits(count, sizeof(uint64_t) + 2 * sizeof(uint32_t))) {
+      refuse("the save is truncated: it ends inside the C++ resources");
+      return;
+    }
+
+    std::set<core::StableId> stableIds;
+
+    for (uint32_t index = 0; index < count; ++index) {
+      SavedCppResource resource{};
+      resource.stableId = reader.u64();
+      resource.qualifiedName = reader.string();
+      const uint32_t size = reader.u32();
+      resource.bytes = reader.take(size);
+
+      if (reader.failed()) {
+        refuse("the save is truncated: it ends inside the C++ resources");
+        return;
+      }
+
+      if (!stableIds.insert(resource.stableId).second) {
+        refuse("the save names the C++ resource " + resource.qualifiedName + " twice");
+        return;
+      }
+
+      cppResources_.push_back(std::move(resource));
     }
   }
 

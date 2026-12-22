@@ -31,8 +31,8 @@ The host needs only Git Bash and Docker. Never install a compiler on the host: [
 
 1. Fork the repository and create a branch from **`develop`**. `master` only receives releases.
 2. Make the change, with its tests and documentation (below).
-3. Run the checks of [the pull request template](.github/pull_request_template.md) locally.
-4. Open the pull request against `develop`. CI (`.github/workflows/ci.yml`) builds the `dev` and `wasm` images and runs `./spur format-check`, `./spur test` and `./spur games-test`. The Windows cross-build, the subproject and the consumer tests run in the release workflow; when a change touches them (`cmake/`, `tools/`, `templates/`, the native host), run them locally too ([commands](docs/reference/contributor/commands.md)).
+3. Run [the checks that CI runs](docs/how-to/contributor/make-a-change.md#4-verify) locally.
+4. Open the pull request against `develop` and fill in [the template](.github/pull_request_template.md). CI (`.github/workflows/ci.yml`) runs the same checks. The Windows cross-build, the subproject and the consumer tests run in the release workflow; when a change touches them (`cmake/`, `tools/`, `templates/`, the native host), run them locally too ([commands](docs/reference/contributor/commands.md)).
 
 Keep one change per pull request. A refactoring that a fix needs goes in its own commit, before the fix.
 

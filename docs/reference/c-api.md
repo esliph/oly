@@ -4,7 +4,7 @@
 
 The C API `oly*` is what a client in another language calls to reach the core. Include `oly/capi/c_api.h` for the world, the schema and reflection, and `oly/capi/engine_api.h` for the engine; both are valid C11 and C++20. This page lists every function, type and macro of the two headers.
 
-A **contract violation** stops on `OLY_ASSERT` in a build with asserts on. In a build with asserts off the contract is not checked and a violation is undefined behaviour ([Errors](errors.md#c)). A call that says "unchecked" does not check its argument even with asserts on.
+A **contract violation** stops on `OLY_ASSERT` in a build with asserts on. In a build with asserts off the contract is not checked and a violation is undefined behaviour ([Errors](errors.md#c)), except the problems found when registration closes, which leave [`olyEngineFrame`](#olyengineframe) as an exception. A call that says "unchecked" does not check its argument even with asserts on.
 
 Every function carries the export mark `OLY_API`, left out of the signatures below. It is `EMSCRIPTEN_KEEPALIVE` on `web`, `__declspec(dllexport)` on Windows and `__attribute__((visibility("default")))` elsewhere. A game's own exported functions use it too ([Export your own C functions](../how-to/web/export-your-own-c-functions.md)).
 
@@ -322,6 +322,11 @@ void olyEngineFrame(OlyEngine* engine, double nowSeconds);
 
 Runs one frame at the real time `nowSeconds`: the fixed steps that are due, then the `Extract` and `Render` phases ([Loop](contract/loop.md)). The first call closes registration, runs the `RebuildDerived` phase and starts the root machines; it runs no fixed step, and still runs `Extract` and `Render`. A `nowSeconds` lower than the previous one is a contract violation.
 
+In a build with asserts off, a problem that [the first frame](contract/loop.md#the-first-frame) finds when it closes registration leaves this call as a C++ exception.
+
+- On `native` it is a `std::runtime_error`, whose text has one line per problem. Every later call throws it again, and `olyEngineDestroy` stays valid. A C++ caller catches it; with no C++ caller the process ends.
+- On `web` the module is compiled without exception catching, so JavaScript catches a number, the address of the C++ exception, and the text is lost. A build with asserts on shows the text. The exception does not restore the WASM stack pointer, so each failed call loses stack, and after enough of them a later call, `olyEngineDestroy` included, fails with `memory access out of bounds`: after the first failure, stop calling `olyEngineFrame` and destroy the engine.
+
 ### `olyEngineSetHidden`
 
 ```c
@@ -388,7 +393,7 @@ Returns how far the real time is between the last fixed step and the next one, f
 uint32_t olyEngineAddNativeSystem(OlyEngine* engine, uint32_t phase, const char* name);
 ```
 
-Registers in `phase` the C++ system that `OLY_SYSTEM` defined under `name`, and returns its system id. Returns `OLY_INVALID_SYSTEM` if no native system has that name; `phase` is checked first. The system carries the access its parameters declare: it must be ordered, with `olyEngineOrderSystems`, against every system of its phase whose access conflicts with it ([Parallel systems](contract/parallel.md)).
+Registers in `phase` the C++ system that `OLY_SYSTEM` defined under `name`, and returns its system id. Returns `OLY_INVALID_SYSTEM` if no native system has that name; `phase` is checked first. The system carries the access its parameters declare: it must be ordered, with `olyEngineOrderSystems` or `olyEngineOrderSystemByName`, against every system of its phase whose access conflicts with it ([Parallel systems](contract/parallel.md)).
 
 ### `olyEngineAddScriptSystem`
 
@@ -398,6 +403,8 @@ uint32_t olyEngineAddScriptSystem(OlyEngine* engine, uint32_t phase, const char*
 
 Registers a script system in `phase` and returns its system id. The invoker receives that id with `OLY_SCRIPT_SYSTEM` each time the system runs. A script system is exclusive: it conflicts with every other system of its phase, so it must be ordered against each of them, and it runs alone on the thread that calls `olyEngineFrame`.
 
+A system of a render phase takes no parameter that reaches the `World` ([A render phase](cpp/engine-and-systems.md#a-render-phase)), and a script system takes it. In phase `3` (`Render`) this call returns an id, and the first `olyEngineFrame` always refuses the system (`frame: system "<name>" of phase "<P>" of the frame takes "<parameter>", which reaches the World; ...`). A script system draws in phase `5` (`Extract`).
+
 ### `olyEngineOrderSystems`
 
 ```c
@@ -405,6 +412,16 @@ void olyEngineOrderSystems(OlyEngine* engine, uint32_t firstSystemId, uint32_t s
 ```
 
 Makes `firstSystemId` run before `secondSystemId`: in the same phase, or in phases in that order. A system id out of range, or a call after the first `olyEngineFrame`, is a contract violation. The constraints are checked when registration closes, at the first `olyEngineFrame`: a cycle, or two systems of a phase whose access conflicts and that no chain of constraints orders, is a contract violation.
+
+### `olyEngineOrderSystemByName`
+
+```c
+void olyEngineOrderSystemByName(OlyEngine* engine, uint32_t systemId, int32_t before, const char* otherSystem);
+```
+
+Makes `systemId` run before the system named `otherSystem` (`before` is 1) or after it (`before` is 0): in the same phase, or in phases in that order. It orders a system against one whose id the client does not have, such as a plugin's: the page of each [plugin](plugins/README.md) lists the names of its systems. `otherSystem` may be registered after this call. The engine copies the name, so the string only has to live until the call returns.
+
+A `NULL` `otherSystem` is a contract violation (`olyEngineOrderSystemByName system=<id>: null otherSystem`). A `systemId` out of range (`before/after: system=<id> out of range (<n> systems)`), or a call after the first `olyEngineFrame`, is a contract violation. A name that no system has is found when registration closes, at the first `olyEngineFrame`: `frame: constraint names system "<name>", which is not registered`.
 
 ### `olyEngineSetWhilePaused`
 

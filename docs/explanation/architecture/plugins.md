@@ -46,7 +46,7 @@ Plugins install before the game registers its systems, so the engine never order
 | `physics2d` | `Collision` | fixed step | after `essentials2d::Propagation`, before `UpdateAfter` |
 | `inspector_imgui` | `Overlay` | frame | after `Render`; only with a `native_host::Window` frame resource |
 
-- The C API and the TS client order script systems with `olyEngineOrderSystems`; a script system is exclusive ([capi.md](capi.md)).
+- The C API and the TS client order script systems with `olyEngineOrderSystems`, and against the system of a plugin, by its name, with `olyEngineOrderSystemByName`; a script system is exclusive ([capi.md](capi.md)).
 
 ## The schema of a plugin
 
@@ -97,7 +97,7 @@ The measured cost of propagation is in [Transforms](../transforms.md#what-it-cos
 
 ## physics2d
 
-`plugins/physics2d/` declares the component `physics2d::Body { velocityX, velocityY }` and the `Physics` phase. Its system `physics2d.integrate` adds the `Body` velocity times the fixed step to `essentials2d::Position` for every entity with both. It also declares the component `Collider { layer, mask }`, the tag `Sensor`, the resource `ColliderSettings { cellSize, penetrationSlop }`, the events `ContactBegan` and `ContactEnded` and the `Collision` phase, whose system `physics2d.detectContacts` finds every pair of colliders that touch with a hashed uniform grid and `shapes2d::overlaps`, keeps them in the C++ resource `Contacts` and emits the events when a pair starts or stops touching. The same grid, owned by the C++ resource `ColliderIndex`, answers `raycast`, `overlapping` and `containing` from any system, in parallel. After detection, in the same phase, `physics2d.resolveContacts` separates the solid colliders and removes the velocity between them, and `physics2d.propagateCorrected` recomputes the `WorldTransform` of the corrected bodies with `essentials2d::propagateFrom`. Its `CMakeLists.txt` declares `PLUGINS essentials2d shapes2d`.
+`plugins/physics2d/` declares the component `physics2d::Body { velocityX, velocityY }` and the `Physics` phase. Its system `physics2d.integrate` adds the `Body` velocity times the fixed step to `essentials2d::Position` for every entity with both. It also declares the component `Collider { layer, mask }`, the tag `Sensor`, the resource `ColliderSettings { cellSize, penetrationSlop }`, the events `ContactBegan` and `ContactEnded` and the `Collision` phase, whose system `physics2d.detectContacts` finds every pair of colliders that touch with a hashed uniform grid and `shapes2d::overlaps`, keeps them in the C++ resource `Contacts` and emits the events when a pair starts or stops touching. The same grid, owned by the C++ resource `ColliderIndex`, answers `raycast`, `overlapping` and `containing` from any system, in parallel. `physics2d.rebuildColliderIndex` fills it once in `RebuildDerived`, before the root machines start, so a query before the first `Collision` finds the colliders that exist then. `Contacts` cannot be rebuilt from the poses, since the response moves the bodies after detection, so `install` gives it to `Engine::saveResource`: its bytes are a `u32` layout version and the pairs in order, each as two entities, and a load refuses another version and pairs out of order. After detection, in the same phase, `physics2d.resolveContacts` separates the solid colliders and removes the velocity between them, and `physics2d.propagateCorrected` recomputes the `WorldTransform` of the corrected bodies with `essentials2d::propagateFrom`. Its `CMakeLists.txt` declares `PLUGINS essentials2d shapes2d`.
 
 ## camera2d
 
@@ -121,7 +121,7 @@ Six engine plugins in `engine/testing/fixture/plugins/` prove the mechanism. The
 
 | Plugin | `.oly` | Install |
 |---|---|---|
-| `counting` | `Counter`, event `Counted`, action `poke`, struct `Tally` | `count` in its own `CountingPhase` (fixed step, after `Update`, before `UpdateAfter`), in the set `Counting`, adds 1 to every `Counter` |
+| `counting` | `Counter`, event `Counted`, action `poke`, struct `Tally` | `count` in its own `CountingPhase` (fixed step, after `Update`, before `UpdateAfter`), in the set `Counting`, adds 1 to every `Counter`; `counting.extractTotal` in `Extract` sums them into the resource `CounterTotal` |
 | `doubling` (`PLUGINS counting`) | `Doubled`, `Ledger { tallies: [counting::Tally; 2] }` | `writeDoubles` in `counting::CountingPhase`, after the set `counting::Counting`, writes `Doubled.value = 2 * Counter.value` |
 | `kinematics` | `Body { speed }` | an engine plugin with an install |
 | `thruster` | `Body { thrust }` | a public plugin with no `src/`: schema only, no install |

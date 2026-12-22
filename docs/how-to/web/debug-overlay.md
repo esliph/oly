@@ -4,9 +4,9 @@
 
 Show the number of enemies, the game time and the pause on the canvas while you play in the browser. It assumes a web game made by `oly new <game> --environment web` whose drawer has a `text` method ([Show the score and a HUD](score-and-hud.md)). On the desktop, the inspector shows the whole world instead: [Debug the world](../debug-the-world.md).
 
-## 1. Count and draw in a render system
+## 1. Count and draw in an `Extract` system
 
-In `web/src/gameplay.ts`, inside `startGameplay`, after the other render systems:
+In `web/src/gameplay.ts`, inside `startGameplay`, after the other drawing systems:
 
 ```ts
 engine.addSystem(Phase.Extract, "debugOverlay", (context) => {

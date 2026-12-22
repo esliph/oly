@@ -26,11 +26,15 @@ namespace oly::render2d::detail {
 
   static_assert(sizeof(SpriteInstance) == 32);
 
-  struct DrawnSprite {
-    SpriteInstance instance;
-    assets::UntypedHandle atlas;
+  // Apart from the instance, so the sort reads 24 bytes a sprite and not 56.
+  struct SpriteKey {
     int16_t layer;
+    uint32_t depthOrder;
+    assets::UntypedHandle atlas;
+    ecs::Entity entity;
   };
+
+  static_assert(sizeof(SpriteKey) == 24);
 
   struct ExtractedChunk {
     ecs::Entity entity;
@@ -54,7 +58,8 @@ namespace oly::render2d::detail {
   };
 
   struct DrawList {
-    std::vector<DrawnSprite> sprites;
+    std::vector<SpriteInstance> sprites;
+    std::vector<SpriteKey> spriteKeys; // by index in sprites
     std::vector<ExtractedChunk> chunks;
     std::unordered_map<uint64_t, uint32_t> chunkOfEntity; // keyed by entityKey, the index in chunks
     std::vector<ExtractedAtlas> atlases;

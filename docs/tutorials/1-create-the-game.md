@@ -147,6 +147,8 @@ The engine does not draw. The shell, `desktop/main.cpp`, owns the window and dra
 ```cpp
 #include <SDL3/SDL.h>
 
+#include <vector>
+
 #include "oly/app/engine.hpp"
 #include "oly/app/system_descriptor.hpp"
 #include "oly/ecs/query.hpp"
@@ -161,14 +163,26 @@ namespace {
   constexpr int LogicalHeight = 360;
   constexpr float PlayerSize = 16.0f;
 
-  void draw(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
+  // What the draw reads: filled in Extract, where a system may read the World, and read in Render, where it may not.
+  struct PlayerSnapshot {
+    std::vector<oly::essentials2d::Position> positions;
+  };
+
+  void extractPlayers(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::ExtractInto<PlayerSnapshot> snapshot) {
+    snapshot->positions.clear();
+
+    players.each([&](const oly::essentials2d::Position& position) { snapshot->positions.push_back(position); });
+  }
+
+  void draw(oly::app::Extracted<PlayerSnapshot> snapshot, oly::app::FrameRes<oly::sdl_renderer::Device> device) {
     SDL_Renderer* renderer = device->renderer();
 
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-    players.each([renderer](const oly::essentials2d::Position& position) {
+
+    for (const oly::essentials2d::Position& position : snapshot->positions) {
       const SDL_FRect box{position.x - PlayerSize / 2, position.y - PlayerSize / 2, PlayerSize, PlayerSize};
       SDL_RenderFillRect(renderer, &box);
-    });
+    }
   }
 
   class MyGame : public oly::native_host::Game {
@@ -178,7 +192,9 @@ namespace {
 
     void onStart(oly::app::Engine& engine, oly::native_host::Window& window) override {
       engine.actions().bind(game::move, {oly::input::Key::W, oly::input::Key::S, oly::input::Key::A, oly::input::Key::D});
+      engine.addSnapshot<PlayerSnapshot>();
       engine.addSystem<&movePlayer>(oly::app::Update{}, "movePlayer");
+      engine.addSystem<&extractPlayers>(oly::app::Extract{}, "extractPlayers");
       engine.addSystem<&draw>(oly::app::Render{}, "draw");
 
       engine.world().spawn(game::Player{}, oly::essentials2d::Position{LogicalWidth / 2.0f, LogicalHeight / 2.0f});
@@ -193,17 +209,19 @@ int main(int argumentCount, char** arguments) {
 
 In the file, in order:
 
-- `draw` takes `FrameRes<oly::sdl_renderer::Device>`, the GPU device the `sdl_renderer` plugin provides. `renderer()` returns the SDL renderer to draw on. The template already declares the plugin in `cmake/game.cmake`.
-- `draw` is a second system. It reads the positions of the players, with `const`, and fills one white square per player.
+- `PlayerSnapshot` is a snapshot: what the drawing needs, copied out of the World. Here it is the position of each player.
+- `extractPlayers` is a second system. It reads the positions of the players, with `const`, and copies them into the snapshot, which it takes as `ExtractInto<PlayerSnapshot>`. It clears the list first, because the snapshot still holds the positions of an earlier frame.
+- `draw` is a third system. It reads the copy, as `Extracted<PlayerSnapshot>`, and fills one white square per position. It cannot take a `Query`: a system of the `Render` phase reads snapshots, not the World ([A render phase](../reference/cpp/engine-and-systems.md#a-render-phase)).
+- `draw` also takes `FrameRes<oly::sdl_renderer::Device>`, the GPU device the `sdl_renderer` plugin provides. `renderer()` returns the SDL renderer to draw on. The template already declares the plugin in `cmake/game.cmake`.
 - `MyGame` is our game. Its constructor gives the window title and the logical size, 640 by 360 pixels: the game draws in that area, and the window scales it.
-- `onStart` runs once, before the first frame. It binds `W`, `S`, `A` and `D` to the up, down, left and right of `move`, adds `movePlayer` to the `Update` phase and `draw` to the `Render` phase. Then it spawns the player: an entity with the tag `Player` and a `Position` in the middle of the arena.
+- `onStart` runs once, before the first frame. It binds `W`, `S`, `A` and `D` to the up, down, left and right of `move`, and creates the snapshot with `addSnapshot`. It adds `movePlayer` to the `Update` phase, `extractPlayers` to the `Extract` phase, which runs after the steps of a frame, and `draw` to the `Render` phase, which runs after `Extract`. Then it spawns the player: an entity with the tag `Player` and a `Position` in the middle of the arena.
 - `main` hands `MyGame` to `runGame`, which opens the window and runs the loop until we close it.
 
 We run `./oly run` again and resize the window. We see the square and the arena grow with the window, and black bars fill the sides when its shape differs from 640 by 360.
 
 ## What we built
 
-A game in its own folder, built and run by `./oly`. Its data is declared in the schema, its gameplay is a system in `native/` that reads an action and writes positions, and its shell in `desktop/` opens the window, draws and spawns the player.
+A game in its own folder, built and run by `./oly`. Its data is declared in the schema, its gameplay is a system in `native/` that reads an action and writes positions, and its shell in `desktop/` opens the window, copies the positions into a snapshot, draws from it and spawns the player.
 
 - [Environments and hosts](../explanation/environments-and-hosts.md): why the shell draws and the engine does not.
 - [Schema](../explanation/schema.md): why the data is declared once, in the `.oly`.

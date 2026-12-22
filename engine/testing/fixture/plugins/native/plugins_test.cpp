@@ -85,7 +85,7 @@ TEST_CASE("the dispatch order does not depend on the install order") {
 
   const std::vector<std::string> doublingFirst = dispatchOrder<oly::doubling::Plugin, oly::counting::Plugin>();
 
-  CHECK(countingFirst == std::vector<std::string>{"count", "writeDoubles"});
+  CHECK(countingFirst == std::vector<std::string>{"count", "writeDoubles", "counting.extractTotal"});
   CHECK(doublingFirst == countingFirst);
 }
 
@@ -113,11 +113,13 @@ TEST_CASE("the Engine times a plugin's systems like the game's") {
   engine.frame(1.0 / 60);
 
   const std::span<const oly::app::SystemTiming> timings = engine.systemTimings();
-  REQUIRE(timings.size() == 2);
+  REQUIRE(timings.size() == 3);
   CHECK(timings[0].name == "count");
   CHECK(timings[0].ran);
   CHECK(timings[1].name == "writeDoubles");
   CHECK(timings[1].ran);
+  CHECK(timings[2].name == "counting.extractTotal");
+  CHECK(timings[2].ran);
 }
 
 TEST_CASE("a plugin's component holds an array of a dependency's struct, laid out as in oly-schema") {

@@ -1,6 +1,6 @@
 #pragma once
 
-// The save format, version 3. Little-endian and fixed width; a string is a u32 length and the bytes. The sections, in order:
+// The save format, version 4. Little-endian and fixed width; a string is a u32 length and the bytes. The sections, in order:
 //
 //   header      the magic "OLYS", then u32 version.
 //   types       u32 count; per type: u64 stable id, string qualified name, u8 kind, u32 size, u32 alignment, u8 padding flag,
@@ -16,6 +16,8 @@
 //               lease count (the leases its parents hold are taken again by their loads). A handle field holds no slot: its
 //               slot is the asset's index in this table plus 1 and its generation 0; a null or stale handle is all zeros.
 //   resources   u32 count; per resource: u64 stable id, u32 byte count, the bytes (padding zeroed), in insertion order.
+//   C++ resources  u32 count; per resource given to Engine::saveResource: u64 stable id, string qualified name (for the load
+//               report), u32 byte count and the bytes its `write` made, in registration order.
 //   archetypes  u64 collections (the calls to World::collectArchetypes), u32 free count and u32 per free archetype id (ascending;
 //               the slot count is the free count plus the archetype count, so every count is bounded by the file), u32 count, in ascending id; per archetype: u32 id, u64 empty since (the collection count when
 //               its table last became empty; read only when it has no rows), u32 component count, u64 stable id per component
@@ -24,7 +26,8 @@
 //
 // Version 1 has the archetypes section as u32 count and, per archetype, only what follows "empty since" above, in creation order.
 // Version 2 has no assets section, no asset type and no handle field.
-// A new format version is a new number: a build reads versions 1, 2 and 3 and writes 3. A version 1 save restores with ids in
+// Version 3 has no C++ resources section.
+// A new format version is a new number: a build reads versions 1 to 4 and writes 4. A version 1 save restores with ids in
 // listed order, no free ids, collections 0 and every empty since 0.
 
 #include <array>
@@ -46,7 +49,7 @@ namespace oly::app::detail {
   static_assert(std::endian::native == std::endian::little, "the save format is little-endian: a big-endian host needs byte swaps");
 
   inline constexpr char SaveMagic[4] = {'O', 'L', 'Y', 'S'};
-  inline constexpr uint32_t SaveVersion = 3;
+  inline constexpr uint32_t SaveVersion = 4;
   inline constexpr uint32_t OldestReadableSaveVersion = 1;
 
   class ByteWriter {
@@ -196,6 +199,13 @@ namespace oly::app::detail {
     std::span<const std::byte> bytes;
   };
 
+  // A resource of the World that only its own `read` understands.
+  struct SavedCppResource {
+    core::StableId stableId;
+    std::string qualifiedName;
+    std::span<const std::byte> bytes;
+  };
+
   struct SavedArchetype {
     uint32_t id;
     uint64_t emptySince;
@@ -219,6 +229,7 @@ namespace oly::app::detail {
     std::vector<SavedMachine> machines_;
     std::vector<SavedAsset> assets_;
     std::vector<SavedResource> resources_;
+    std::vector<SavedCppResource> cppResources_;
     std::vector<SavedArchetype> archetypes_;
     uint64_t collections_ = 0;
     uint32_t archetypeSlots_ = 0;
@@ -268,6 +279,10 @@ namespace oly::app::detail {
       return resources_;
     }
 
+    const std::vector<SavedCppResource>& cppResources() const noexcept {
+      return cppResources_;
+    }
+
     const std::vector<SavedArchetype>& archetypes() const noexcept {
       return archetypes_;
     }
@@ -287,6 +302,7 @@ namespace oly::app::detail {
     void readEngine(ByteReader& reader);
     void readAssets(ByteReader& reader);
     void readResources(ByteReader& reader);
+    void readCppResources(ByteReader& reader);
     void readArchetypes(ByteReader& reader, uint32_t version);
     void refuse(std::string reason);
     bool checkAllocator();

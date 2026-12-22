@@ -5,7 +5,7 @@ import { ContractError, Phase } from "@oly/core";
 import type { Engine, SystemContext } from "@oly/core";
 import { moduleOf } from "@oly/core/internal";
 
-import { Position, Trace, loadFixture } from "./fixture.js";
+import { Counter, Position, Trace, loadFixture } from "./fixture.js";
 
 const { runtime, fixture } = await loadFixture();
 
@@ -112,6 +112,60 @@ test("before with a registration of another engine is ContractError", () => {
   }
 });
 
+test("a system ordered after a plugin's extraction system by name sees what it extracted this frame", () => {
+  withEngine((engine) => {
+    const entity = engine.world.spawn([Counter], { "counting::Counter": { value: 5 } });
+    const seen: [number, number][] = [];
+
+    engine
+      .addSystem(Phase.Extract, "draw", (context) => {
+        seen.push([context.get(entity, Counter).value, fixture.fixtureCounterTotal(engine.world.handle)]);
+      })
+      .after("counting.extractTotal");
+
+    stepper(engine)();
+
+    assert.deepEqual(seen, [[5, 5], [6, 6]]);
+  });
+});
+
+test("script systems keep their declaration order when the last one is ordered by name", () => {
+  withEngine((engine) => {
+    engine.world.spawn([Counter], { "counting::Counter": { value: 5 } });
+    const calls: [string, number][] = [];
+    const recordAs = (name: string) => (): void => {
+      calls.push([name, fixture.fixtureCounterTotal(engine.world.handle)]);
+    };
+
+    engine.addSystem(Phase.Extract, "z", recordAs("z"));
+    engine.addSystem(Phase.Extract, "a", recordAs("a")).before("counting.extractTotal");
+
+    stepper(engine)();
+
+    assert.deepEqual(calls, [["z", 0], ["a", 0], ["z", 5], ["a", 5]]);
+  });
+});
+
+test("ordering by an empty name is ContractError", () => {
+  withEngine((engine) => {
+    const registration = engine.addSystem(Phase.Update, "u", () => {});
+
+    assert.throws(() => registration.before(""), ContractError);
+    assert.throws(() => registration.after(""), ContractError);
+  });
+});
+
+test("addSystem in Phase.Render is ContractError and names Phase.Extract; a native system is accepted", () => {
+  withEngine((engine) => {
+    assert.throws(() => engine.addSystem(Phase.Render, "draw", () => {}), (error: unknown) => {
+      return error instanceof ContractError && error.message.includes("system=draw") && error.message.includes("Phase.Extract");
+    });
+
+    engine.addNativeSystem(Phase.Render, "noop");
+    stepper(engine)();
+  });
+});
+
 test("registering or ordering a system after the first frame is ContractError", () => {
   withEngine((engine) => {
     const early = engine.addSystem(Phase.Update, "early", () => {});
@@ -121,6 +175,7 @@ test("registering or ordering a system after the first frame is ContractError", 
     assert.throws(() => engine.addSystem(Phase.Update, "late", () => {}), ContractError);
     assert.throws(() => engine.addNativeSystem(Phase.Update, "noop"), ContractError);
     assert.throws(() => early.before(other), ContractError);
+    assert.throws(() => early.before("other"), ContractError);
   });
 });
 

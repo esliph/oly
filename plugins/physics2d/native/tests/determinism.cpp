@@ -18,6 +18,7 @@
 #include "oly/app/system_parameters.hpp"
 #include "oly/ecs/diagnostics.hpp"
 #include "oly/shapes2d/geometry.hpp"
+#include "reflection_table.hpp"
 
 namespace {
   using oly::physics2d::Body;
@@ -807,6 +808,24 @@ TEST_CASE("queries equal a brute-force scan in negative cells far from the origi
 
   stepScene(fixture, asSensors(makeScene(false, FarOffsetX, FarOffsetY)), 4.0f);
   checkAnswers(fixture.index(), probes, bruteForceAnswers(poseAll(fixture.world), probes));
+}
+
+TEST_CASE("the saved contacts do not depend on the thread count" * doctest::skip(!HasThreads)) {
+  std::vector<std::vector<std::byte>> saves;
+
+  for (const uint32_t threadCount : {1u, 4u}) {
+    CollisionFixture fixture(threadCount, [](oly::app::Engine& engine) { engine.declareReflection(reflection_table::table); });
+
+    for (int column = 0; column < 64; ++column) {
+      fixture.spawnCircle(1.5f * static_cast<float>(column), 0.0f, 1.0f);
+    }
+
+    fixture.step(2);
+    REQUIRE(fixture.contacts().pairs().size() == 63);
+    saves.push_back(fixture.engine.save());
+  }
+
+  CHECK(saves[0] == saves[1]);
 }
 
 TEST_CASE("queries do not depend on the thread count" * doctest::skip(!HasThreads)) {

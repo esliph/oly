@@ -2,13 +2,20 @@
 
 #include <memory>
 #include <string_view>
+#include <type_traits>
+#include <utility>
+#include <vector>
 
 #include "components.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/plugin.hpp"
 #include "oly/app/service.hpp"
+#include "oly/app/system_descriptor.hpp"
 #include "oly/core/assert.hpp"
 
+using oly::app::Access;
+using oly::app::Conflict;
+using oly::app::ConflictKind;
 using oly::app::Engine;
 using oly::app::Plugin;
 using oly::app::Res;
@@ -54,8 +61,32 @@ namespace {
   };
 
   void listen(Res<const Service<Greeter>> greeter, Res<Heard> heard) {
-    heard->greeting = greeter->implementation->greet();
-    heard->provider = greeter->provider;
+    heard->greeting = greeter->get().greet();
+    heard->provider = greeter->provider();
+  }
+
+  void retune(Res<Service<Greeter>>) {}
+
+  void overhear(Res<const Service<Greeter>>) {}
+
+  static_assert(std::is_same_v<decltype(std::declval<const Service<Greeter>&>().get()), const Greeter&>);
+  static_assert(std::is_same_v<decltype(std::declval<Service<Greeter>&>().get()), Greeter&>);
+
+  // A copy or a move of a const Service would give its mutable role back.
+  static_assert(!std::is_copy_constructible_v<Service<Greeter>>);
+  static_assert(!std::is_copy_assignable_v<Service<Greeter>>);
+  static_assert(!std::is_constructible_v<Service<Greeter>, const Service<Greeter>&&>);
+  static_assert(!std::is_assignable_v<Service<Greeter>&, const Service<Greeter>&&>);
+  static_assert(std::is_nothrow_move_constructible_v<Service<Greeter>>);
+  static_assert(std::is_nothrow_move_assignable_v<Service<Greeter>>);
+
+  template <auto Function>
+  Access accessOf() {
+    Access access;
+
+    oly::app::systemDescriptor<Function>().declare(access);
+
+    return access;
   }
 }
 
@@ -67,7 +98,7 @@ TEST_CASE("one provider is used without a choice") {
   Greeter* greeter = engine.service<Greeter>();
 
   REQUIRE(greeter != nullptr);
-  CHECK(world.resource<Service<Greeter>>().provider == "plain");
+  CHECK(world.resource<Service<Greeter>>().provider() == "plain");
 }
 
 TEST_CASE("the chosen provider wins whatever the install order") {
@@ -79,8 +110,8 @@ TEST_CASE("the chosen provider wins whatever the install order") {
 
   engine.frame(0.0);
 
-  CHECK(world.resource<Service<Greeter>>().provider == "plain");
-  CHECK(world.resource<Service<Greeter>>().implementation->greet() == 1);
+  CHECK(world.resource<Service<Greeter>>().provider() == "plain");
+  CHECK(world.resource<Service<Greeter>>().get().greet() == 1);
 }
 
 TEST_CASE("a role with no provider resolves to nullptr and inserts no resource") {
@@ -128,6 +159,21 @@ TEST_CASE("a system reads the service resource of its role") {
   CHECK(world.resource<Heard>().greeting == 2);
   CHECK(world.resource<Heard>().provider == "loud");
   CHECK_INVARIANTS(world);
+}
+
+TEST_CASE("a system that takes a mutable service conflicts with every other reader of it") {
+  const auto conflictsWithRetune = [](const Access& other) {
+    const std::vector<Conflict> conflicts = oly::app::conflictsBetween(accessOf<&retune>(), other);
+
+    return conflicts.size() == 1 && conflicts[0].kind == ConflictKind::Resource && conflicts[0].id == oly::ecs::resourceId<Service<Greeter>>();
+  };
+
+  CHECK(conflictsWithRetune(accessOf<&retune>()));
+  CHECK(conflictsWithRetune(accessOf<&listen>()));
+}
+
+TEST_CASE("two systems that only read a service do not conflict") {
+  CHECK(oly::app::conflictsBetween(accessOf<&overhear>(), accessOf<&overhear>()).empty());
 }
 
 #if !OLY_ENABLE_ASSERTS

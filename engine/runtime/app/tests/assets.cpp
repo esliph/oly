@@ -339,7 +339,7 @@ TEST_CASE("a first load outside a frame resolves the asset source") {
   fixture.engine.assets().load<Text>("a.txt");
 
   REQUIRE(fixture.world.tryResource<oly::app::Service<oly::assets::AssetSource>>() != nullptr);
-  CHECK(fixture.world.resource<oly::app::Service<oly::assets::AssetSource>>().provider == "memory");
+  CHECK(fixture.world.resource<oly::app::Service<oly::assets::AssetSource>>().provider() == "memory");
 }
 
 #if OLY_ASSETS_FILE_SOURCE
@@ -357,7 +357,7 @@ TEST_CASE("an Engine with no other provider loads from the file source under ass
   engine.frame(0.0);
   engine.frame(1.0 / 60);
 
-  CHECK(world.resource<oly::app::Service<oly::assets::AssetSource>>().provider == "file");
+  CHECK(world.resource<oly::app::Service<oly::assets::AssetSource>>().provider() == "file");
   REQUIRE(engine.assets().state(handle.untyped) == LoadState::Loaded);
   CHECK(world.resource<oly::assets::Assets<Text>>().get(handle)->value == "from disk");
   std::filesystem::remove_all(root);

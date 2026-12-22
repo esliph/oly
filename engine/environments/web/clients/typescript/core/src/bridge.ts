@@ -378,6 +378,12 @@ export class Bridge {
     this.sync();
   }
 
+  // The first frame refuses a name no system has.
+  orderSystemByName(engine: number, systemId: number, before: boolean, otherSystem: string): void {
+    this.module._olyEngineOrderSystemByName(engine, systemId, before ? 1 : 0, this.writeString(otherSystem));
+    this.sync();
+  }
+
   // 0xFFFFFFFF (OLY_INVALID_HANDLER) if the native name does not exist; 0xFFFFFFFE (OLY_HANDLER_TYPE_MISMATCH) if it is of another type.
   addNativeHandler(engine: number, eventType: number, name: string): number {
     const id = this.module._olyEngineAddNativeHandler(engine, eventType, this.writeString(name)) >>> 0;
