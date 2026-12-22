@@ -729,6 +729,11 @@ Role* service();
 template <class Role>
 class Service {
  public:
+  Service(Role& implementation, std::string_view provider) noexcept;
+  Service(const Service&) = delete;
+  Service& operator=(const Service&) = delete;
+  Service(Service&&) noexcept = default;
+  Service& operator=(Service&&) noexcept = default;
   Role& get() noexcept;
   const Role& get() const noexcept;
   std::string_view provider() const noexcept;
@@ -739,7 +744,9 @@ class Service {
 
 A role resolves once, at the first `service<Role>()` call or at the first `frame`, which resolves every role. It resolves to the chosen provider, or to the only one when none was chosen, and inserts a `Service<Role>` resource in the `World`: a system reads it as `Res<const Service<Role>>`. A second `Engine` over the same `World` leaves the resource the first one inserted; its own provider stays reachable through its `service<Role>()`. A role with no provider resolves to `nullptr` and inserts no resource, so a system that takes `Res<Service<Role>>` for it stops the first `frame` (`system "<name>" needs resource`).
 
-`get` gives the implementation and `provider` the name it was provided under. `Res<const Service<Role>>` declares a read and reaches only the `const` methods of the role. `Res<Service<Role>>` reaches all of them and declares a write, so it [conflicts](../contract/parallel.md#conflicts) with every other system that takes the service. A `const` method of a role may be called by several systems at the same time: the author of the role keeps it safe for that, because the engine cannot check it.
+`get` gives the implementation and `provider` the name it was provided under. Take a `Service` by reference: it cannot be copied, because a copy of a `const Service` would reach every method of the role. `Res<const Service<Role>>` declares a read and reaches only the `const` methods of the role. `Res<Service<Role>>` reaches all of them and declares a write, so it [conflicts](../contract/parallel.md#conflicts) with every other system that takes the service. A `const` method of a role may be called by several systems at the same time: the author of the role keeps it safe for that, because the engine cannot check it.
+
+Call `service<Role>()` only outside systems, on the thread that calls `frame`, and not while a phase runs: it is not synchronized, and neither is the pointer it returns. A system reaches the role through `Res<Service<Role>>` or `Res<const Service<Role>>`.
 
 `OLY_ASSERT`: `provideService: role "<Role>" already provided by "<provider>"`; `provideService` and `chooseService` after the role resolved (`... after the role was resolved`); at resolution, several providers and no choice (`service: role "<Role>" has several providers (<names>) and the game chose none`) and a choice no one provided (`service: role "<Role>" has no provider "<name>" to use as the choice`).
 

@@ -67,12 +67,23 @@ namespace {
 
   void retune(Res<Service<Greeter>>) {}
 
+  void overhear(Res<const Service<Greeter>>) {}
+
   static_assert(std::is_same_v<decltype(std::declval<const Service<Greeter>&>().get()), const Greeter&>);
   static_assert(std::is_same_v<decltype(std::declval<Service<Greeter>&>().get()), Greeter&>);
+
+  // A copy or a move of a const Service would give its mutable role back.
+  static_assert(!std::is_copy_constructible_v<Service<Greeter>>);
+  static_assert(!std::is_copy_assignable_v<Service<Greeter>>);
+  static_assert(!std::is_constructible_v<Service<Greeter>, const Service<Greeter>&&>);
+  static_assert(!std::is_assignable_v<Service<Greeter>&, const Service<Greeter>&&>);
+  static_assert(std::is_nothrow_move_constructible_v<Service<Greeter>>);
+  static_assert(std::is_nothrow_move_assignable_v<Service<Greeter>>);
 
   template <auto Function>
   Access accessOf() {
     Access access;
+
     oly::app::systemDescriptor<Function>().declare(access);
 
     return access;
@@ -159,6 +170,10 @@ TEST_CASE("a system that takes a mutable service conflicts with every other read
 
   CHECK(conflictsWithRetune(accessOf<&retune>()));
   CHECK(conflictsWithRetune(accessOf<&listen>()));
+}
+
+TEST_CASE("two systems that only read a service do not conflict") {
+  CHECK(oly::app::conflictsBetween(accessOf<&overhear>(), accessOf<&overhear>()).empty());
 }
 
 #if !OLY_ENABLE_ASSERTS

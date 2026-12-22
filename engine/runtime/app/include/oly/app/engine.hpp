@@ -455,7 +455,8 @@ namespace oly::app {
       services_.choose(role, provider);
     }
     // Resolves the role on the first call and inserts Service<Role> as a World resource; nullptr, and no resource, when the
-    // role has no provider. The first frame call resolves every role the same way.
+    // role has no provider. The first frame call resolves every role the same way. Outside systems only, on the thread that
+    // calls frame and never while a phase runs: it is not synchronized. A system takes Res<Service<Role>> or Res<const Service<Role>>.
     template <class Role>
     Role* service() {
       waitForSimulation();

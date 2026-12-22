@@ -26,6 +26,12 @@ namespace oly::app {
       : implementation_(&implementation),
         provider_(provider) {}
 
+    // A copy of a const Service would hand out the mutable role.
+    Service(const Service&) = delete;
+    Service& operator=(const Service&) = delete;
+    Service(Service&&) noexcept = default;
+    Service& operator=(Service&&) noexcept = default;
+
     Role& get() noexcept {
       return *implementation_;
     }
