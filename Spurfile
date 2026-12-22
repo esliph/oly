@@ -11,6 +11,14 @@ _image_for() {
   esac
 }
 
+_engine_package_image() {
+  case $1 in
+    linux-x64) echo dev ;;
+    windows-x64-msvcrt) echo windows ;;
+    *) _fail 64 "platform is linux-x64 or windows-x64-msvcrt: $1" ;;
+  esac
+}
+
 # _list_tracked_sources <file>: writes the tracked .cpp and .hpp files to <file>, NUL-separated. Fails when git cannot
 # list them (a git worktree: the container mounts only the checkout) or lists none, so a check never passes on nothing.
 _list_tracked_sources() {
@@ -623,6 +631,29 @@ consumer-docker: ## the Docker half of consumer-test, on the host
 
   [ -d "$native/build/cmake" ] && [ -d "$native/build/cmake-docker" ] || _fail 1 "the host and Docker builds do not have their own directories"
   [ -f "$native/build/cmake-windows-docker/games/consumer_game.exe" ] || _fail 1 "the Windows build left no consumer_game.exe"
+
+## Build the engine package of a platform, which a game finds with find_package(Oly): the libraries in Debug and Release, the
+## headers, SDL3 and the CMake functions. windows-x64-ucrt is built by the release pipeline, on a Windows host.
+##
+##   ./spur engine-package linux-x64
+engine-package: ## build the prebuilt engine of <platform> [<version> <out folder>]
+  [ "$#" -eq 1 ] || [ "$#" -eq 3 ] || _fail 64 "usage: ./spur engine-package <linux-x64|windows-x64-msvcrt> [<version> <out folder>]"
+  image=$(_engine_package_image "$1") || exit $?
+  _in "$image" -- "$@"
+
+  version=$(sed -n 's/^project(Oly VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+  sh tools/release/build_engine_package.sh "$1" "${2:-$version}" "${3:-build/engine-package}"
+
+## Build the engine package of a platform, then build and run games against it and against this checkout.
+##
+##   ./spur engine-package-test linux-x64
+engine-package-test: ## build the engine package of <platform> and test games against it
+  [ "$#" -eq 1 ] || _fail 64 "usage: ./spur engine-package-test <linux-x64|windows-x64-msvcrt>"
+  image=$(_engine_package_image "$1") || exit $?
+  _in "$image" -- "$@"
+
+  spur engine-package "$1"
+  sh tools/release/tests/engine_package_run.sh "$1" build/engine-package
 
 ##@ Release
 

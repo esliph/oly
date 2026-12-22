@@ -98,6 +98,21 @@ function(oly_plugin_schema_arguments outputVariable outputSchemas)
   set(${outputSchemas} ${schemas} PARENT_SCOPE)
 endfunction()
 
+# _oly_declare_plugin(NAME <p> TARGET <target> ENGINE <bool> [SCHEMA <file>] [DEPENDENCIES <plugins...>] [INSTALL <header>]
+# [LICENSE <file>]): the registry oly_add_game and oly_plugin_order read. _oly_add_plugin_target fills it in a source build, and
+# the OlyPlugins.cmake of the package for the plugins it holds.
+function(_oly_declare_plugin)
+  cmake_parse_arguments(PLUGIN "" "NAME;TARGET;ENGINE;SCHEMA;INSTALL;LICENSE" "DEPENDENCIES" ${ARGN})
+
+  foreach(property TARGET ENGINE SCHEMA INSTALL DEPENDENCIES)
+    set_property(GLOBAL PROPERTY OLY_PLUGIN_${property}_${PLUGIN_NAME} "${PLUGIN_${property}}")
+  endforeach()
+
+  if(PLUGIN_LICENSE)
+    set_property(GLOBAL PROPERTY OLY_PLUGIN_LICENSE_${PLUGIN_NAME} ${PLUGIN_LICENSE})
+  endif()
+endfunction()
+
 # _oly_add_plugin_target(<isEngine> NAME <p> [SCHEMA <file.oly>] DEPENDS <modules...> [PLUGINS <plugins...>])
 # An engine plugin is target oly_<p> (alias oly::<p>), namespace oly::<p>, header include/oly/<p>/plugin.hpp and generated
 # oly/<p>/schema.generated.hpp. It has src/*.cpp when it has a plugin.hpp; with neither it is an INTERFACE library. A public plugin is target <p>, namespace <p>, include/<p>/plugin.hpp and
@@ -193,11 +208,7 @@ function(_oly_add_plugin_target isEngine)
     target_include_directories(${target} ${scope} $<BUILD_INTERFACE:${generatedRoot}>)
   endif()
 
-  set_property(GLOBAL PROPERTY OLY_PLUGIN_SCHEMA_${name} "${schemaFile}")
-  set_property(GLOBAL PROPERTY OLY_PLUGIN_DEPENDENCIES_${name} "${PLUGIN_PLUGINS}")
-  set_property(GLOBAL PROPERTY OLY_PLUGIN_TARGET_${name} ${target})
-  set_property(GLOBAL PROPERTY OLY_PLUGIN_ENGINE_${name} ${isEngine})
-  set_property(GLOBAL PROPERTY OLY_PLUGIN_INSTALL_${name} "${installInclude}")
+  _oly_declare_plugin(NAME ${name} TARGET ${target} ENGINE ${isEngine} SCHEMA ${schemaFile} DEPENDENCIES ${PLUGIN_PLUGINS} INSTALL ${installInclude})
   oly_register_target(OLY_PLUGINS ${name} ${CMAKE_CURRENT_SOURCE_DIR} ${PLUGIN_DEPENDS} ${PLUGIN_PLUGINS})
 endfunction()
 

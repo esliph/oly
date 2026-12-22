@@ -12,7 +12,7 @@ Dockerfile  Dockerfile.wasm  Dockerfile.windows       the images of the dev, was
 docker-compose.yaml  docker-compose.tsan.yaml         the services; the TSan override of ./spur tsan-test
 toolchain.env                                         the toolchain versions
 package.json  tsconfig.base.json  tsconfig.json       npm workspaces and TypeScript project references
-cmake/            the build functions (Oly*.cmake, Dependencies.cmake), toolchains/mingw-w64.cmake, tests/
+cmake/            the build functions (Oly*.cmake, Dependencies.cmake), the engine package (OlyInstall.cmake, OlyConfig.cmake.in), toolchains/mingw-w64.cmake, tests/
 engine/
   runtime/        the C++ core, one module per folder
     core/         utilities with no dependency: assert, stable ids, reflection descriptors, the job pool
@@ -36,7 +36,7 @@ plugins/          one folder per plugin: essentials2d, essentials3d, physics2d, 
 games/            the validation game, built with oly in local mode; the engine does not depend on it
 tools/
   oly/            the launcher, the game Spurfile, docker-compose.yaml of --docker, and their shell tests
-  release/        the release scripts: version check and set, images, oly-tools archive, stage, staged consumer test
+  release/        the release scripts: version check and set, images, oly-tools archive, engine package, stage, staged consumer test
   *.py, *.sh      measurement and lint scripts
 templates/
   game/           what oly new copies: common/, web/ and native/

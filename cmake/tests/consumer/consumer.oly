@@ -1,1 +1,2 @@
 tag Player
+component Badge { mark: tagger::Mark }

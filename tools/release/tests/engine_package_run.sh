@@ -1,0 +1,217 @@
+# engine_package_run.sh <platform> <folder of the archive>: builds games against an engine package and against this checkout,
+# runs both and compares them, and checks what the package holds. It runs where the package was built (./spur
+# engine-package-test).
+. "$(dirname "$0")/../../oly/tests/assert.sh"
+
+platform=${1:-}
+archives=${2:-}
+
+[ "$#" -eq 2 ] || { echo "usage: engine_package_run.sh <platform> <folder of the archive>" >&2; exit 64; }
+
+case $platform in
+  linux-x64)
+    toolchain=
+    runner=
+    executable_suffix=
+    binutils=
+    ;;
+  *)
+    echo "platform is linux-x64: $platform" >&2
+    exit 64
+    ;;
+esac
+
+version=$(sed -n 's/^project(Oly VERSION \([0-9.]*\).*/\1/p' "$repository/CMakeLists.txt")
+name=oly-$version-$platform
+archive=$archives/$name.tar.gz
+[ -f "$archive" ] || { echo "no archive at $archive" >&2; exit 1; }
+
+builds=$repository/build/engine-package/$platform
+work=$repository/build/engine-package/test-$platform
+package=$work/$name
+# Four builds run at the same time.
+jobs=${OLY_BUILD_JOBS:-3}
+
+rm -rf "$work"
+mkdir -p "$work"
+tar -xzf "$archive" -C "$work" || exit 1
+
+# The source build reads the engine's commit from the checkout, which belongs to another user in the container.
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*'
+
+# configure <build> <project> <configuration> <source|package> [arguments...]
+configure() {
+  directory=$work/$1
+  project=$2
+  configuration=$3
+  mode=$4
+  shift 4
+
+  if [ "$mode" = package ]; then
+    source_directory=
+    package_config=$package/lib/cmake/Oly
+  else
+    source_directory=$repository
+    package_config=
+  fi
+
+  cmake -S "$project" -B "$directory" $toolchain "-DCMAKE_BUILD_TYPE=$configuration" "-DFETCHCONTENT_SOURCE_DIR_OLY=$source_directory" \
+    "-Doly_DIR=$package_config" "-DFETCHCONTENT_SOURCE_DIR_SDL3=$builds/Debug/_deps/sdl3-src" \
+    "-DFETCHCONTENT_SOURCE_DIR_IMGUI=$builds/Debug/_deps/imgui-src" "$@" > "$directory.log" 2>&1
+}
+
+# build <build> <project> <configuration> <source|package> [arguments...]
+build() {
+  configure "$@" && cmake --build "$directory" -j "$jobs" >> "$directory.log" 2>&1
+}
+
+started=
+
+# start_build <build> <project> <configuration> <source|package> [arguments...]: build, in the background.
+start_build() {
+  started="$started $1"
+  rm -f "$work/$1.built"
+  (build "$@" && touch "$work/$1.built") &
+}
+
+# start_both <build prefix> <project> <configuration> [arguments...]: from source and against the package.
+start_both() {
+  prefix=$1
+  project=$2
+  configuration=$3
+  shift 3
+  start_build "$prefix-source" "$project" "$configuration" source "$@"
+  start_build "$prefix-package" "$project" "$configuration" package "$@"
+}
+
+# wait_builds: a failed build prints the end of its log.
+wait_builds() {
+  wait
+
+  for started_build in $started; do
+    check "$started_build builds" test -f "$work/$started_build.built"
+    [ -f "$work/$started_build.built" ] || tail -n 40 "$work/$started_build.log"
+  done
+
+  started=
+}
+
+# run_game <build> <executable> [arguments...]: the output is in $work/run.out, with the \r of a Windows program removed.
+run_game() {
+  program=$work/$1/games/$2$executable_suffix
+  shift 2
+  $runner "$program" "$@" > "$work/run.raw" 2>&1
+  code=$?
+  tr -d '\r' < "$work/run.raw" > "$work/run.out"
+
+  return "$code"
+}
+
+consumer_prints() {
+  expected=$1
+  shift
+  run_game "$@" && [ "$(cat "$work/run.out")" = "$expected" ]
+}
+
+stops_on_the_contract() {
+  ! run_game "$1" consumer --break-contract && grep -q 'advanceChangeTick count=0' "$work/run.out"
+}
+
+no_engine_source() {
+  [ ! -e "$work/$1/_deps/oly-src" ] && [ ! -e "$work/$1/_deps/oly-build" ]
+}
+
+# links <build> <library>: the link line of the game names the library.
+links() {
+  grep -rqF --include=link.txt --include='*.rsp' --include=build.ninja "$2" "$work/$1"
+}
+
+consumer=$repository/cmake/tests/consumer
+
+start_both consumer-Debug "$consumer" Debug
+start_both consumer-Release "$consumer" Release
+wait_builds
+
+for configuration in Debug Release; do
+  for mode in source package; do
+    check "consumer $configuration $mode: prints consumer ok" consumer_prints "consumer ok" "consumer-$configuration-$mode" consumer
+  done
+
+  check "consumer $configuration package: no engine source" no_engine_source "consumer-$configuration-package"
+  commit=$(git -C "$repository" rev-parse HEAD)
+  run_game "consumer-$configuration-source" consumer --info
+  information=$(cat "$work/run.out")
+  check "consumer $configuration: the build information names $version and the commit" sh -c "case '$information' in '$version $commit'*) ;; *) exit 1 ;; esac"
+  check "consumer $configuration: both modes have the same build information" consumer_prints "$information" "consumer-$configuration-package" consumer --info
+done
+
+for mode in source package; do
+  check "consumer Debug $mode: a broken contract stops in the compiled engine" stops_on_the_contract "consumer-Debug-$mode"
+  check "consumer Release $mode: no contract is checked" consumer_prints "consumer ok" "consumer-Release-$mode" consumer --break-contract
+done
+
+check "Debug links liboly_appd.a" links consumer-Debug-package liboly_appd.a
+configure consumer-RelWithDebInfo-package "$consumer" RelWithDebInfo package
+check "RelWithDebInfo links liboly_app.a" links consumer-RelWithDebInfo-package liboly_app.a
+check "RelWithDebInfo does not link liboly_appd.a" sh -c "! grep -rqF liboly_appd.a --include=link.txt --include='*.rsp' --include=build.ninja '$work/consumer-RelWithDebInfo-package'"
+
+(cd "$work" && OLY_ENGINE_DIR=$repository sh "$repository/tools/oly/oly" new template-game --environment native --version "$version") > "$work/new.log" 2>&1
+check "oly new makes the template game" test $? -eq 0
+start_both template "$work/template-game" Debug -DOLY_BUILD_NATIVE_HOST=ON
+start_build distribution "$repository/cmake/tests/package" Release package -DOLY_DISTRIBUTION=ON
+wait_builds
+
+for mode in source package; do
+  check "template $mode: ctest passes" ctest --test-dir "$work/template-$mode" --no-tests=error --output-on-failure -O "$work/template-$mode.ctest.log" -Q
+done
+
+check "template package: no engine source" no_engine_source template-package
+
+cmake --build "$work/distribution" --target packaged_package > "$work/distribution.package.log" 2>&1
+cmake --install "$work/distribution" --component packaged_package --prefix "$work/distribution/stage" > "$work/distribution.install.log" 2>&1
+check "a distribution installs in package mode" test $? -eq 0
+
+for notice in Oly SDL3 "GCC RUNTIME LIBRARY EXCEPTION"; do
+  check "a distribution's LICENSES.txt holds $notice" grep -qF "$notice" "$work/distribution/stage/package/LICENSES.txt"
+done
+
+release_game=$work/consumer-Release-package/games/consumer$executable_suffix
+address=$("${binutils}nm" -C "$release_game" | sed -n 's/^\([0-9a-f]*\) T oly::app::Engine::frame(.*/\1/p' | head -n 1)
+check "addr2line names engine.cpp for Engine::frame in Release" sh -c "'${binutils}addr2line' -e '$release_game' 0x$address | grep -Eq 'engine\.cpp:[0-9]+'"
+
+# names_folder <folder>: some file of the package holds an absolute path under <folder>. The character before it tells /app/
+# from the oly/app/ of an include.
+names_folder() {
+  LC_ALL=C grep -rlaE "(^|[^A-Za-z0-9_.-])$1/" "$package" > "$work/paths.txt"
+}
+
+names_no_build_folder() {
+  ! names_folder "$1" || { cat "$work/paths.txt"; return 1; }
+}
+
+printf 'a\0%s/engine/x.cpp\0' "$repository" > "$package/planted"
+check "the search for paths finds a planted one" names_folder "$repository"
+rm "$package/planted"
+
+for folder in "$repository" "$builds/Debug" "$builds/Release"; do
+  check "no file of the package names $folder" names_no_build_folder "$folder"
+done
+
+mkdir "$work/components"
+cat > "$work/components/CMakeLists.txt" << 'EOT'
+cmake_minimum_required(VERSION 3.25)
+project(Components LANGUAGES CXX C)
+find_package(Oly CONFIG REQUIRED COMPONENTS ${OLY_TEST_COMPONENT})
+EOT
+
+# find_component <plugin>: a bare find_package, with no oly and no FetchContent.
+find_component() {
+  cmake -S "$work/components" -B "$work/components-$1" $toolchain "-DOly_DIR=$package/lib/cmake/Oly" "-DOLY_TEST_COMPONENT=$1" > "$work/components-$1.log" 2>&1
+}
+
+check "find_package(Oly COMPONENTS render2d) configures" find_component render2d
+find_component nope
+check "find_package(Oly COMPONENTS nope) fails" test $? -ne 0
+check "find_package(Oly COMPONENTS nope) says why" grep -qF "Oly has no plugin nope" "$work/components-nope.log"
+
+finish

@@ -1,5 +1,7 @@
 # Writes the TS schema of every game declared with TYPESCRIPT; ./spur ts builds it before tsc.
-add_custom_target(oly_typescript_schemas)
+if(NOT TARGET oly_typescript_schemas)
+  add_custom_target(oly_typescript_schemas)
+endif()
 
 # oly_add_game(<target> ENVIRONMENT web|native DIMENSION 2d|3d SCHEMA <file.oly> SOURCES <cpp...> DEPENDS <m...>
 #              [PLUGINS <p...>] [DEV_PLUGINS <p...>] [TYPESCRIPT <directory>])

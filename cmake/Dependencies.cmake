@@ -37,6 +37,11 @@ if(OLY_BUILD_NATIVE_HOST)
     set(SDL_${subsystem} OFF CACHE BOOL "" FORCE)
   endforeach()
 
+  if(OLY_INSTALL)
+    set(SDL_INSTALL ON CACHE BOOL "" FORCE)
+    set(SDL_INSTALL_CPACK OFF CACHE BOOL "" FORCE)
+  endif()
+
   FetchContent_Declare(SDL3
     GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
     GIT_TAG release-3.2.30

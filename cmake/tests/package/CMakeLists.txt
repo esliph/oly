@@ -4,10 +4,12 @@ project(OlyPackageTest LANGUAGES CXX C)
 option(PACKAGE_TEST_MISSING_ASSETS "Declare an asset folder that does not exist" OFF)
 
 include(FetchContent)
-# Never fetched: ./spur subproject-package sets FETCHCONTENT_SOURCE_DIR_OLY to the checkout.
+# Never fetched: ./spur subproject-package sets FETCHCONTENT_SOURCE_DIR_OLY to the checkout, and engine-package-test sets
+# oly_DIR.
 FetchContent_Declare(oly
   GIT_REPOSITORY https://github.com/esliph/oly.git
-  GIT_TAG v0.0.0)
+  GIT_TAG v0.0.0
+  FIND_PACKAGE_ARGS CONFIG NAMES Oly)
 FetchContent_MakeAvailable(oly)
 
 oly_add_game(packaged

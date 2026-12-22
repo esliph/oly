@@ -42,6 +42,8 @@ The `./spur` tasks of the engine repository, run from Git Bash at the repository
 | `subproject-test` | `dev`, `wasm` | builds `cmake/tests/consumer`, a project outside the engine tree that fetches the engine with `FetchContent` |
 | `oly-tools-test` | `wasm` | the shell tests of `tools/oly/` |
 | `consumer-test` | `dev`, `wasm`, `windows`, host | creates a game from the template in local mode, then builds and tests it; `package` packages it and runs the package as a player would |
+| `engine-package` | `dev`, `windows` | `engine-package <platform> [<version> <folder>]` compiles the engine in Debug and Release and writes `oly-<version>-<platform>.tar.gz`, which a game finds with `find_package(Oly)`; the platform is `linux-x64` or `windows-x64-msvcrt`, the folder `build/engine-package` by default |
+| `engine-package-test` | `dev`, `windows` | builds the engine package of a platform, then builds and runs games against it and against the checkout, and compares them |
 | `release-test` | `dev` | the shell tests of `tools/release/` |
 | `release` | host | writes a version into the tree and commits it |
 | `stage-npm` | `wasm` | packs `@oly/core` and `@oly/web-host` into a folder |
@@ -98,6 +100,7 @@ The presets set these CMake options. The options a game sets are in [CMake](../c
 | `OLY_SANITIZE_THREAD` | `OFF` | builds with TSan, dependencies included; ignored when the engine is not the top-level project; with `OLY_SANITIZE` it stops the configure |
 | `OLY_BUILD_BENCH` | `OFF` | builds the benchmarks |
 | `OLY_VEC_REPORT` | `OFF` | adds the compiler's vectorization report to the benchmarks |
+| `OLY_INSTALL` | `OFF` | adds the install rules of the engine package, for the platform in `OLY_PACKAGE_PLATFORM`; needs `OLY_BUILD_NATIVE_HOST` |
 | `OLY_BUILD_GAMES` | `OFF` | builds the engine's test games; needs `./spur ts` first, and `OLY_BUILD_NATIVE_HOST` on a native build |
 
 ## Native C++
@@ -160,6 +163,17 @@ A `wasm-games*` configure runs `build/schema-tool/bin/oly-schema`, which `./spur
 ```
 
 `cmake/tests/consumer` fetches the engine with `FetchContent` from this checkout (`FETCHCONTENT_SOURCE_DIR_OLY`) and builds one game with `oly_add_game`. Each half fails unless the game prints `consumer ok`. The native half also fails when the consumer's own warning is missing from the build log (an engine subproject must not add `-Werror` to a game), when the configure fetched doctest, or when it registered engine tests. The web half fails when the link has no `-sALLOW_MEMORY_GROWTH=1`.
+
+## The engine package
+
+```sh
+./spur engine-package linux-x64            # build/engine-package/oly-<version>-linux-x64.tar.gz
+./spur engine-package-test linux-x64       # builds it, then the games
+```
+
+`engine-package` runs `tools/release/build_engine_package.sh`, which builds in `build/engine-package/<platform>/Debug` and `Release` and installs both into one prefix. It stops when git cannot read the commit of the checkout. The third platform, `windows-x64-ucrt`, needs MSYS2 UCRT64 on a Windows host and is built by `release.yml`.
+
+`engine-package-test` runs `tools/release/tests/engine_package_run.sh`. It builds `cmake/tests/consumer` in Debug and Release and a game of the template from the checkout and against the package, and fails when a pair differs. It also checks the asserts of each configuration, a distribution, the components, and that no file of the package names a build folder.
 
 ## The game tasks and the consumer test
 

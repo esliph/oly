@@ -128,6 +128,11 @@ if(NOT EMSCRIPTEN OR OLY_BUILD_GAMES OR NOT PROJECT_IS_TOP_LEVEL)
   add_subdirectory(plugins)
 endif()
 
+if(OLY_INSTALL)
+  include(OlyInstall)
+  oly_install_package(${OLY_PACKAGE_PLATFORM})
+endif()
+
 if(PROJECT_IS_TOP_LEVEL)
   # Boundary manifest for oly.lint.boundaries: modules, plugins and games with their DEPENDS.
   function(oly_manifest_entries property outputVariable)

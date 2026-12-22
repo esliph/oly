@@ -11,6 +11,7 @@ option(OLY_VEC_REPORT "Vectorization report in the benchmarks" OFF)
 option(OLY_BUILD_GAMES "Build the games (requires ./spur ts first)" OFF)
 option(OLY_BUILD_NATIVE_HOST "Build the native host (fetches SDL3)" OFF)
 option(OLY_DISTRIBUTION "Configure a distribution: game targets leave their development plugins out and get a package" OFF)
+option(OLY_INSTALL "Install rules of the engine package" OFF)
 option(OLY_ALLOW_UNTESTED_TOOLCHAIN "An Emscripten that is not the tested one only warns" OFF)
 set(OLY_ENABLE_ASSERTS "" CACHE STRING "0/1; empty = 0 with NDEBUG, otherwise 1")
 
@@ -24,6 +25,14 @@ set(OLY_ENVIRONMENT "${OLY_ENVIRONMENT}" CACHE INTERNAL "The environment this bu
 
 if(OLY_BUILD_NATIVE_HOST AND EMSCRIPTEN)
   message(FATAL_ERROR "OLY_BUILD_NATIVE_HOST is for native builds, not for Emscripten")
+endif()
+
+if(OLY_INSTALL AND NOT OLY_BUILD_NATIVE_HOST)
+  message(FATAL_ERROR "OLY_INSTALL requires OLY_BUILD_NATIVE_HOST: the package holds the native host and every plugin")
+endif()
+
+if(OLY_INSTALL AND NOT OLY_PACKAGE_PLATFORM MATCHES "^(linux-x64|windows-x64-msvcrt|windows-x64-ucrt)$")
+  message(FATAL_ERROR "OLY_INSTALL requires OLY_PACKAGE_PLATFORM: linux-x64, windows-x64-msvcrt or windows-x64-ucrt")
 endif()
 
 if(OLY_BUILD_GAMES AND OLY_ENVIRONMENT STREQUAL "native" AND NOT OLY_BUILD_NATIVE_HOST)
