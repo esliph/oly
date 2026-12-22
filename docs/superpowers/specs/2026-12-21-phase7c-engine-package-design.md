@@ -10,6 +10,40 @@ Order: 7c starts after 7b is implemented and closed **[user decision]**. On `c37
 (`a1bf53f`, `6699e41`): there is no `oly package`, no `DEV_PLUGINS` and no `OLY_DISTRIBUTION` **[fact]**. This design
 assumes 7b as its spec describes it. Where 7b's implementation differs, 7c's plan follows the code and says so.
 
+**Revision of 2026-12-22.** 7b is implemented, and this design was read against `61741a7` and tried in a throwaway copy:
+a package for Linux and one cross-built for Windows, and a template game built and run against each. Where this list and a
+section below disagree, this list wins.
+
+1. **Shaders are compiled once, in the repository [user decision].** `plugins/render2d` calls `find_program(glslangValidator
+   REQUIRED)`, so every native game built from source stops at configure without that tool, with or without `render2d`
+   **[fact: reproduced]**. The three SPIR-V headers are committed, and a test compiles the shaders again and compares. It
+   comes first, because the next release's `windows` job installs no `glslangValidator` **[inference: it would stop there]**.
+2. **The compiler rule of §5.1 compares major versions of libstdc++ [user decision].** The images have GCC 14.4, and the
+   exact rule would refuse the 14.2 of Ubuntu 24.04 and Debian 13. `_GLIBCXX_RELEASE` is what is compared, so Clang with
+   libstdc++ passes and libc++ does not **[author decision]**.
+3. **The staged test of a native game does not set `OLY_ENGINE_SOURCE_DIR` [user decision].** `FETCHCONTENT_SOURCE_DIR_OLY`
+   comes before `find_package` in `FetchContent` **[fact]**, so the test would build from source and pass without the package.
+4. **The package carries what 7b added [user decision]:** the engine's commit and version for `buildInfo()`, the license
+   files, the license of each plugin and `cmake/package/split_symbols.cmake`. §5.3's registry gains the plugin's license.
+5. **`oly` passes `-Doly_DIR=<package>/lib/cmake/Oly`, and neither `CMAKE_PREFIX_PATH` nor
+   `FETCHCONTENT_TRY_FIND_PACKAGE_MODE` [author decision].** `FetchContent` calls `find_package(oly NAMES Oly)`, so the
+   variable is `oly_DIR`, not the `Oly_DIR` of §5.5. The MinGW toolchain file looks for packages only under its own root, so
+   a prefix path is not found there **[fact]**. The mode is not needed: a source directory already wins over the package, and a
+   web game gets an empty `oly_DIR` and a package that refuses Emscripten.
+6. **The Docker cross-build runs the package's `oly-schema.exe` under `CMAKE_CROSSCOMPILING_EMULATOR` [author decision]**, as
+   the source build does today, instead of the Linux one of §5.3.
+7. **The glibc risk of §8 is confirmed [fact].** The static SDL3 uses `strlcpy` and `__isoc23_*`, both of glibc 2.38. The
+   package is refused below 2.38.
+8. **A refusal says why.** A package that did not load in the trial fell back to source in silence. `OlyConfig` prints the
+   reason, and the staged tests fail when a game was built from source.
+9. **Gate 6 looks for the checkout and the build folders.** The `-g` information also names the compiler's own headers
+   (`/usr/include`, `/usr/local/include/c++`), which are not project paths and stay.
+10. `oly doctor` reports a package that is not there yet as `ok ... (the next build downloads it)`: a status other than `ok`
+    would stop `oly build`, which runs the same checks.
+
+Measured in the trial: `linux-x64` with both configurations is 475 MB, 107 MB as `.tar.gz`; the
+consumer fixture built against it in 14 s, with no engine source compiled.
+
 ## 1. Intent
 
 A game developer gets the engine as an ordinary CMake library. Two things change for them **[user decision]**:
