@@ -25,7 +25,7 @@ flowchart TD
   cmake --> games["the test games, as executables or .mjs + .wasm<br/>run by ctest and the boundary benchmark"]
 ```
 
-A task that needs another image calls `spur` again, and that call goes through the same dispatch: `configure` on a `wasm*` preset builds `schema-tool` first, and `subproject-test`, `consumer-test` and `staged-test` run one task per environment. A task started in the wrong image stops and names both images instead of re-dispatching. CI runs `./spur format-check` and `./spur test` in the `dev` image and `./spur games-test` in the `wasm` image. The game side of the same path is in [Publishing](publishing.md#when-docker-is-used).
+A task that needs another image calls `spur` again, and that call goes through the same dispatch: `configure` on a `wasm*` preset builds `schema-tool` first, and `subproject-test`, `consumer-test` and `staged-test` run one task per environment. A task started in the wrong image stops and names both images instead of re-dispatching. [The checks that CI runs](../../how-to/contributor/make-a-change.md#4-verify) use the `dev` image, except `./spur games-test`, which uses the `wasm` image. The game side of the same path is in [Publishing](publishing.md#when-docker-is-used).
 
 ## Toolchain
 

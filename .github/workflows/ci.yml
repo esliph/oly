@@ -89,7 +89,7 @@ jobs:
           restore-keys: ccache-release-${{ hashFiles('toolchain.env', 'Dockerfile') }}-
       - name: Build the dev image
         run: ./spur images dev
-      # No other test run has asserts off: here the preset is built and a failed registration is tested without them.
+      # The only test run with asserts off: some cases of app.registration_failure exist only there.
       - name: Release tests (asserts off)
         run: PRESET=release ./spur test -LE '^slow$'
       - name: Compiler cache statistics
