@@ -108,7 +108,7 @@ namespace oly::capi {
     }
 
     // The phase numbers of the C API: the six built-in phases, in the order of olyEngineAddNativeSystem.
-    constexpr uint32_t BuiltInPhaseCount = 6;
+    [[maybe_unused]] constexpr uint32_t BuiltInPhaseCount = 6;
 
     oly::app::ScheduleKey builtInPhase(uint32_t phase, [[maybe_unused]] const char* operation) {
       OLY_ASSERT(phase < BuiltInPhaseCount, "{}: phase={} out of range (0..{})", operation, phase, BuiltInPhaseCount - 1);

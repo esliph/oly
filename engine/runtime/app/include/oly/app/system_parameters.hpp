@@ -357,7 +357,7 @@ namespace oly::app {
     ecs::CommandBuffer* commands_;
     std::vector<assets::LeaseChange>* leases_;
     const ecs::World* world_;
-    const StepInfo* step_;
+    [[maybe_unused]] const StepInfo* step_;
 
    public:
     Commands(ecs::CommandBuffer& commands, std::vector<assets::LeaseChange>* leases, const ecs::World& world, const StepInfo& step) noexcept
