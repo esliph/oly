@@ -79,6 +79,7 @@ export interface OlyModule {
   _olyEngineAddNativeSystem(engine: number, phase: number, name: number): number;
   _olyEngineAddScriptSystem(engine: number, phase: number, name: number): number;
   _olyEngineOrderSystems(engine: number, firstSystemId: number, secondSystemId: number): void;
+  _olyEngineOrderSystemByName(engine: number, systemId: number, before: number, otherSystem: number): void;
   _olyEngineSetWhilePaused(engine: number, systemId: number, whilePaused: number): void;
   _olyEngineRequestState(engine: number, machine: number, state: number): void;
   _olyEngineState(engine: number, machine: number): number;

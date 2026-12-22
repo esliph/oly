@@ -76,12 +76,15 @@ addSystem(phase: Phase, name: string, system: SystemFunction): SystemRegistratio
 
 Registers a TypeScript system in `phase` and returns its registration. `name` names the system in error messages and in the schedule; it is unique among the engine's systems. The TypeScript systems of one phase run in the order of their registration.
 
+A system of a render phase takes no parameter that reaches the `World` ([A render phase](../cpp/engine-and-systems.md#a-render-phase)), and a TypeScript system takes it, so `addSystem` refuses `Phase.Render`: draw in `Phase.Extract`. A C++ system that `addNativeSystem` registers may run in `Phase.Render`.
+
 | Error | When |
 |---|---|
 | `ContractError` `addSystem system=<name>: registration during frame` | called during a frame |
 | `ContractError` `addSystem system=<name>: registration after the first frame` | called after the first `frame` |
 | `ContractError` `addSystem system=<name>: the last frame was interrupted by an exception; call frame before registering` | the last frame threw |
 | `ContractError` `addSystem system=<name>: invalid phase=<phase>` | `phase` is not a value of `Phase` |
+| `ContractError` `addSystem system=<name>: a TypeScript system takes the World, which Phase.Render does not reach; draw in Phase.Extract` | `phase` is `Phase.Render` |
 | the WASM module stops: `addSystem: system "<name>" already registered` | another system has the same name |
 
 ```ts
@@ -109,8 +112,8 @@ interface SystemRegistration {
   readonly id: number;
   whilePaused(): SystemRegistration;
   inState(...states: State[]): SystemRegistration;
-  before(other: SystemRegistration): SystemRegistration;
-  after(other: SystemRegistration): SystemRegistration;
+  before(other: SystemRegistration | string): SystemRegistration;
+  after(other: SystemRegistration | string): SystemRegistration;
 }
 ```
 
@@ -150,24 +153,28 @@ The built-in phases ([The loop](../contract/loop.md)). A phase that a plugin dec
 ### `SystemRegistration.before` and `SystemRegistration.after`
 
 ```ts
-before(other: SystemRegistration): SystemRegistration;
-after(other: SystemRegistration): SystemRegistration;
+before(other: SystemRegistration | string): SystemRegistration;
+after(other: SystemRegistration | string): SystemRegistration;
 ```
 
-Makes this system run before, or after, `other`: in the same phase, or in phases in that order. Both systems are registrations of the same engine.
+Makes this system run before, or after, `other`: in the same phase, or in phases in that order. `other` is a registration of the same engine, or the name of a system registered now or later. A name reaches a system that a plugin registers, which has no `SystemRegistration` in TypeScript: the page of each [plugin](../plugins/README.md) lists the names of its systems.
 
 | `ContractError` | When |
 |---|---|
 | `<before\|after> system=<name>: the other registration belongs to another Engine` | `other` comes from another engine |
 | `<before\|after> system=<name>: a system cannot be ordered against itself` | `other` is the same registration |
+| `<before\|after> system=<name>: the name of the other system is empty` | `other` is `""` |
 | `<before\|after> system=<name>: registration after the first frame` | called during or after the first `frame` |
 
-A TypeScript system is exclusive: it conflicts with every other system of its phase. A C++ system in the same phase as a TypeScript system needs `before` or `after` against it, or the first `frame` stops ([Declared access and parallel systems](../contract/parallel.md)). A system that a plugin registers has no `SystemRegistration` in TypeScript.
+A name that no system has, and a system ordered against its own name, stop the first `frame` ([`Engine.frame`](#engineframe)): `frame: constraint names system "<name>", which is not registered`, `frame: cycle of system constraints in phase "<phase>": <name> -> <name>`.
+
+A TypeScript system is exclusive: it conflicts with every other system of its phase. A C++ system in the same phase as a TypeScript system needs `before` or `after` against it, or the first `frame` stops ([Declared access and parallel systems](../contract/parallel.md)). The TypeScript systems of a phase keep the order of their registration, so one constraint covers several of them: `after` on the first one puts all of them after the C++ system, and `before` on the last one puts all of them before it.
 
 ```ts
 const integrate = engine.addNativeSystem(Phase.Update, "integrate");
 
 engine.addSystem(Phase.Update, "steer", steer).before(integrate);
+engine.addSystem(Phase.Extract, "draw", draw).after("extractCamera");
 ```
 
 ## C++ systems, handlers and hooks

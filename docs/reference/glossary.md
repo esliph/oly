@@ -84,7 +84,7 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | runs alone: a system that takes `Commands`, `Tasks` or `ecs::World&`; it runs with no other system of its phase at the same time, on the calling thread | `Commands`, `Tasks`, `ecs::World&` parameters | every script system | every script system |
 | dispatch order: the order in which the systems of a phase are started and their deferred changes joined | — | — | — |
 | segment: the systems of a phase's dispatch order between two systems that run alone; a segment of several systems runs as one job | — | — | — |
-| constraint: one `before` or `after` that orders two phases, sets, functions or systems; systems with no path of constraints run in name order | `PhaseBuilder`, `SetBuilder`, `SystemBuilder::before/after`, `Engine::orderSystems` | `olyEngineOrderSystems` | `SystemRegistration.before` / `after` |
+| constraint: one `before` or `after` that orders two phases, sets, functions or systems; systems with no path of constraints run in name order | `PhaseBuilder`, `SetBuilder`, `SystemBuilder::before/after`, `Engine::orderSystems` | `olyEngineOrderSystems`, `olyEngineOrderSystemByName` | `SystemRegistration.before` / `after` |
 | system set: a type that groups systems, so one constraint names them all | `Engine::set<S>()`, `SystemBuilder::inSet<S>()` | — | — |
 | `StepInfo`, `SystemInfo`: the clock, states and pause at the start of the phase; the system's name and id | `StepInfo`, `SystemInfo` | — | — |
 | engine control: the request to change state or to pause from a system | `StateRequest<M>`, `Res<PauseRequest>` | — | — |

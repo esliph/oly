@@ -18,6 +18,7 @@ export interface FixtureExports {
   fixtureSumPositionX(world: number): number;
   fixtureMarkChanges(world: number): void;
   fixtureCountChangedPositions(world: number): number;
+  fixtureCounterTotal(world: number): number;
   fixtureMixedChecksum(world: number, index: number, generation: number): number;
   fixtureSetPingCount(count: number): void;
   fixtureTakePingSum(): number;
@@ -30,6 +31,7 @@ interface FixtureModule extends OlyModule {
   _fixtureSumPositionX(world: number): number;
   _fixtureMarkChanges(world: number): void;
   _fixtureCountChangedPositions(world: number): number;
+  _fixtureCounterTotal(world: number): number;
   _fixtureMixedChecksum(world: number, index: number, generation: number): number;
   _fixtureSetPingCount(count: number): void;
   _fixtureTakePingSum(): number;
@@ -62,6 +64,7 @@ export async function loadFixture(): Promise<{ runtime: Runtime; fixture: Fixtur
       fixtureSumPositionX: (world) => module._fixtureSumPositionX(world),
       fixtureMarkChanges: (world) => module._fixtureMarkChanges(world),
       fixtureCountChangedPositions: (world) => module._fixtureCountChangedPositions(world),
+      fixtureCounterTotal: (world) => module._fixtureCounterTotal(world),
       fixtureMixedChecksum: (world, index, generation) => module._fixtureMixedChecksum(world, index, generation),
       fixtureSetPingCount: (count) => module._fixtureSetPingCount(count),
       fixtureTakePingSum: () => module._fixtureTakePingSum(),

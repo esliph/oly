@@ -66,7 +66,7 @@ To follow inside `Update`, order the camera after each system that moves the pla
 
 ## In TypeScript
 
-A TypeScript system runs after another one of its phase with the registration it returns: `engine.addSystem(Phase.Update, "followPlayer", follow).after(movement)`, where `movement` is what `addNativeSystem(Phase.Update, "movePlayer")` returned.
+A TypeScript system runs after another one of its phase with the registration it returns: `engine.addSystem(Phase.Update, "followPlayer", follow).after(movement)`, where `movement` is what `addNativeSystem(Phase.Update, "movePlayer")` returned. `after` also takes a name: with `camera2d` on, a TypeScript system of `Phase.Update` needs an order against `"moveCamera"`.
 
 ## See also
 

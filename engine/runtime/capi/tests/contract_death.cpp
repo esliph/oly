@@ -182,6 +182,21 @@ namespace {
     olyEngineFrame(engine, 0.0);
   }
 
+  void orderSystemByNameOutOfRange() {
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
+    olyEngineAddScriptSystem(engine, 1, "only");
+
+    olyEngineOrderSystemByName(engine, 7, 1, "only");
+  }
+
+  void orderSystemByUnknownName() {
+    OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
+    const uint32_t script = olyEngineAddScriptSystem(engine, 1, "script");
+
+    olyEngineOrderSystemByName(engine, script, 0, "typo");
+    olyEngineFrame(engine, 0.0);
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -207,6 +222,8 @@ int main(int argumentCount, char** arguments) {
     {"set_script_invoker_null", setScriptInvokerNull, {"olyEngineSetScriptInvoker", "null"}},
     {"script_without_invoker", scriptWithoutInvoker, {"no invoker", "kind=0"}},
     {"order_systems_cycle", orderSystemsCycle, {"frame: cycle of system constraints"}},
+    {"order_system_by_name_out_of_range", orderSystemByNameOutOfRange, {"before/after", "system=7", "out of range"}},
+    {"order_system_by_unknown_name", orderSystemByUnknownName, {"frame: constraint names system \"typo\", which is not registered"}},
   };
 
   if (argumentCount != 2) {

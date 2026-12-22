@@ -44,13 +44,14 @@ export interface SystemRegistration {
   /** Like `HandlerRegistration.inState`, for the system; applies in every phase, including render. */
   inState(...states: State[]): SystemRegistration;
   /**
-   * Makes this system run before `other`: in the same phase, or in phases in that order. Throws ContractError for a
-   * registration of another Engine and after the first `frame` call. A cycle or an unordered conflict is raised by the
-   * first `frame`.
+   * Makes this system run before `other`: in the same phase, or in phases in that order. `other` is a registration, or the
+   * name of a system registered now or later, a plugin's included. Throws ContractError for a registration of another
+   * Engine, an empty name and after the first `frame` call. A name no system has, a cycle or an unordered conflict is raised
+   * by the first `frame`.
    */
-  before(other: SystemRegistration): SystemRegistration;
+  before(other: SystemRegistration | string): SystemRegistration;
   /** Makes this system run after `other`; see `before`. */
-  after(other: SystemRegistration): SystemRegistration;
+  after(other: SystemRegistration | string): SystemRegistration;
 }
 
 const InvalidSystem = 0xffffffff;
@@ -310,6 +311,10 @@ export class Engine {
   addSystem(phase: Phase, name: string, system: SystemFunction): SystemRegistration {
     this.#assertCanRegister("addSystem", phase, name);
 
+    if (phase === Phase.Render) {
+      throw new ContractError(`addSystem system=${name}: a TypeScript system takes the World, which Phase.Render does not reach; draw in Phase.Extract`);
+    }
+
     const id = this.#bridge.addScriptSystem(this.#handle, phase, name);
     const context = new SystemContext(phase, name, this.#runtime, this.#bridge, this.#handle, this.world, this.#actions, this.#scheduler);
     this.#scriptSystems.set(id, { function: system, context });
@@ -412,12 +417,12 @@ export class Engine {
         return registration;
       },
       before: (other) => {
-        this.#orderSystems("before", name, registration, other, registration, other);
+        this.#orderSystem("before", name, registration, other);
 
         return registration;
       },
       after: (other) => {
-        this.#orderSystems("after", name, registration, other, other, registration);
+        this.#orderSystem("after", name, registration, other);
 
         return registration;
       },
@@ -428,8 +433,18 @@ export class Engine {
     return registration;
   }
 
-  #orderSystems(operation: string, name: string, self: SystemRegistration, other: SystemRegistration, first: SystemRegistration, second: SystemRegistration): void {
+  #orderSystem(operation: "before" | "after", name: string, self: SystemRegistration, other: SystemRegistration | string): void {
     this.#assertUsable(operation);
+
+    if (this.#started || this.#inFrame) {
+      throw new ContractError(`${operation} system=${name}: registration after the first frame`);
+    }
+
+    if (typeof other === "string") {
+      this.#orderSystemByName(operation, name, self, other);
+
+      return;
+    }
 
     if (registrationOwners.get(other) !== this) {
       throw new ContractError(`${operation} system=${name}: the other registration belongs to another Engine`);
@@ -437,11 +452,17 @@ export class Engine {
     if (self === other) {
       throw new ContractError(`${operation} system=${name}: a system cannot be ordered against itself`);
     }
-    if (this.#started || this.#inFrame) {
-      throw new ContractError(`${operation} system=${name}: registration after the first frame`);
+
+    const [first, second] = operation === "before" ? [self, other] : [other, self];
+    this.#bridge.orderSystems(this.#handle, first.id, second.id);
+  }
+
+  #orderSystemByName(operation: "before" | "after", name: string, self: SystemRegistration, otherName: string): void {
+    if (otherName === "") {
+      throw new ContractError(`${operation} system=${name}: the name of the other system is empty`);
     }
 
-    this.#bridge.orderSystems(this.#handle, first.id, second.id);
+    this.#bridge.orderSystemByName(this.#handle, self.id, operation === "before", otherName);
   }
 
   #handlerRegistration(id: number, name: string): HandlerRegistration {

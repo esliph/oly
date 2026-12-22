@@ -260,6 +260,7 @@ namespace oly::app {
   }
 
   void SystemBuilder::constrain(bool selfFirst, detail::OrderTarget other) {
+    OLY_ASSERT(system_ < engine_->systems_.size(), "before/after: system={} out of range ({} systems)", system_, engine_->systems_.size());
     engine_->requireOpenRegistration("addSystem", engine_->systems_[system_].name);
 
     if (other.kind == detail::TargetKind::Set) {

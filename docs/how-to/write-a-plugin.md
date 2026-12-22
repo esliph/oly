@@ -96,7 +96,7 @@ namespace lifetime {
 ```
 
 - Insert the plugin's resources only when the `World` has none, so a value the game inserted first stays.
-- Give the systems a phase of their own. A TypeScript system is exclusive and cannot be ordered against a system it did not register, so a plugin system in `Update` or `UpdateAfter` conflicts with every TypeScript system there.
+- Give the systems a phase of their own. A TypeScript system is exclusive, so a plugin system in `Update` or `UpdateAfter` conflicts with every TypeScript system there, and the game has to order them against it by name.
 - Order the phase against every phase of its schedule, those of the engine's plugins included: two phases with no order between them stop the first frame. `after<oly::app::UpdateAfter>()` is ordered against all of them.
 - Prefix the system names with the plugin's name: a name is unique in the `Engine`.
 

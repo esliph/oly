@@ -54,8 +54,8 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 - **No inspector.** `inspector` is not built under Emscripten, and `inspector_imgui` needs the native host.
 - **TypeScript cannot read or write a resource.** A `resource` of the schema reaches TypeScript for the load check only.
 - **Time per system is C++ only.** The C API and the TypeScript client do not expose it.
-- **A phase a plugin declares is not reachable from the C API or TypeScript.** They register in the five built-in phases, by number.
-- **A TypeScript system cannot be ordered against a plugin's system.** A script system is exclusive, and TypeScript orders only the registrations it holds, so a script system in a phase where a plugin has a system stops the first `frame`.
+- **A phase a plugin declares is not reachable from the C API or TypeScript.** They register in the six built-in phases, by number.
+- **The C API and TypeScript order one system against one system.** A constraint names a system, by its id or registration or by its name; a set and a function are C++ only. A script system is exclusive, so it needs an order against every system a plugin has in its phase.
 - **The C API and TypeScript parts of a plugin have no build support.** A plugin's `.oly` reaches TypeScript; its own C functions and TypeScript code do not.
 
 ## The ECS

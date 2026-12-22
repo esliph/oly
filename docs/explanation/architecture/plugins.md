@@ -46,7 +46,7 @@ Plugins install before the game registers its systems, so the engine never order
 | `physics2d` | `Collision` | fixed step | after `essentials2d::Propagation`, before `UpdateAfter` |
 | `inspector_imgui` | `Overlay` | frame | after `Render`; only with a `native_host::Window` frame resource |
 
-- The C API and the TS client order script systems with `olyEngineOrderSystems`; a script system is exclusive ([capi.md](capi.md)).
+- The C API and the TS client order script systems with `olyEngineOrderSystems`, and against the system of a plugin, by its name, with `olyEngineOrderSystemByName`; a script system is exclusive ([capi.md](capi.md)).
 
 ## The schema of a plugin
 
@@ -121,7 +121,7 @@ Six engine plugins in `engine/testing/fixture/plugins/` prove the mechanism. The
 
 | Plugin | `.oly` | Install |
 |---|---|---|
-| `counting` | `Counter`, event `Counted`, action `poke`, struct `Tally` | `count` in its own `CountingPhase` (fixed step, after `Update`, before `UpdateAfter`), in the set `Counting`, adds 1 to every `Counter` |
+| `counting` | `Counter`, event `Counted`, action `poke`, struct `Tally` | `count` in its own `CountingPhase` (fixed step, after `Update`, before `UpdateAfter`), in the set `Counting`, adds 1 to every `Counter`; `counting.extractTotal` in `Extract` sums them into the resource `CounterTotal` |
 | `doubling` (`PLUGINS counting`) | `Doubled`, `Ledger { tallies: [counting::Tally; 2] }` | `writeDoubles` in `counting::CountingPhase`, after the set `counting::Counting`, writes `Doubled.value = 2 * Counter.value` |
 | `kinematics` | `Body { speed }` | an engine plugin with an install |
 | `thruster` | `Body { thrust }` | a public plugin with no `src/`: schema only, no install |

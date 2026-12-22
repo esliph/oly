@@ -393,7 +393,7 @@ Returns how far the real time is between the last fixed step and the next one, f
 uint32_t olyEngineAddNativeSystem(OlyEngine* engine, uint32_t phase, const char* name);
 ```
 
-Registers in `phase` the C++ system that `OLY_SYSTEM` defined under `name`, and returns its system id. Returns `OLY_INVALID_SYSTEM` if no native system has that name; `phase` is checked first. The system carries the access its parameters declare: it must be ordered, with `olyEngineOrderSystems`, against every system of its phase whose access conflicts with it ([Parallel systems](contract/parallel.md)).
+Registers in `phase` the C++ system that `OLY_SYSTEM` defined under `name`, and returns its system id. Returns `OLY_INVALID_SYSTEM` if no native system has that name; `phase` is checked first. The system carries the access its parameters declare: it must be ordered, with `olyEngineOrderSystems` or `olyEngineOrderSystemByName`, against every system of its phase whose access conflicts with it ([Parallel systems](contract/parallel.md)).
 
 ### `olyEngineAddScriptSystem`
 
@@ -403,6 +403,8 @@ uint32_t olyEngineAddScriptSystem(OlyEngine* engine, uint32_t phase, const char*
 
 Registers a script system in `phase` and returns its system id. The invoker receives that id with `OLY_SCRIPT_SYSTEM` each time the system runs. A script system is exclusive: it conflicts with every other system of its phase, so it must be ordered against each of them, and it runs alone on the thread that calls `olyEngineFrame`.
 
+A system of a render phase takes no parameter that reaches the `World` ([A render phase](cpp/engine-and-systems.md#a-render-phase)), and a script system takes it. In phase `3` (`Render`) this call returns an id, and the first `olyEngineFrame` always refuses the system (`frame: system "<name>" of phase "<P>" of the frame takes "<parameter>", which reaches the World; ...`). A script system draws in phase `5` (`Extract`).
+
 ### `olyEngineOrderSystems`
 
 ```c
@@ -410,6 +412,16 @@ void olyEngineOrderSystems(OlyEngine* engine, uint32_t firstSystemId, uint32_t s
 ```
 
 Makes `firstSystemId` run before `secondSystemId`: in the same phase, or in phases in that order. A system id out of range, or a call after the first `olyEngineFrame`, is a contract violation. The constraints are checked when registration closes, at the first `olyEngineFrame`: a cycle, or two systems of a phase whose access conflicts and that no chain of constraints orders, is a contract violation.
+
+### `olyEngineOrderSystemByName`
+
+```c
+void olyEngineOrderSystemByName(OlyEngine* engine, uint32_t systemId, int32_t before, const char* otherSystem);
+```
+
+Makes `systemId` run before the system named `otherSystem` (`before` is 1) or after it (`before` is 0): in the same phase, or in phases in that order. It orders a system against one whose id the client does not have, such as a plugin's: the page of each [plugin](plugins/README.md) lists the names of its systems. `otherSystem` may be registered after this call. The engine copies the name, so the string only has to live until the call returns.
+
+A `systemId` out of range (`before/after: system=<id> out of range (<n> systems)`), or a call after the first `olyEngineFrame`, is a contract violation. A name that no system has is found when registration closes, at the first `olyEngineFrame`: `frame: constraint names system "<name>", which is not registered`.
 
 ### `olyEngineSetWhilePaused`
 

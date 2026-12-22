@@ -9,6 +9,7 @@
 #include "oly/capi/c_api.h"
 #include "oly/capi/engine.hpp"
 #include "oly/capi/world.hpp"
+#include "oly/counting/plugin.hpp"
 #include "oly/ecs/entity.hpp"
 #include "oly/input/action_map.hpp"
 #include "schema.generated.hpp"
@@ -62,6 +63,10 @@ OLY_API uint32_t fixtureCountChangedPositions(OlyWorld* world) {
   ecsWorld.query<const game::Position>(oly::ecs::Changed<game::Position>{}).each(oly::ecs::ChangeTicks{ecsWorld.changeTick(), fixtureMarkedTick}, [&count](const game::Position&) { ++count; });
 
   return count;
+}
+
+OLY_API uint32_t fixtureCounterTotal(OlyWorld* world) {
+  return oly::capi::worldOf(world).resource<oly::counting::CounterTotal>().value;
 }
 
 OLY_API void fixtureSetPingCount(uint32_t count) {

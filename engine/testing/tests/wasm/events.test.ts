@@ -165,7 +165,7 @@ test("TS handler destroys directly; repeated event does not break", () => {
 test("event emitted in Extract is dispatched in the next step", () => {
   withEngine((engine) => {
     let calls = 0;
-    engine.addSystem(Phase.Extract, "emit", (context) => context.emit(Ping, { value: 1 }));
+    engine.addSystem(Phase.Extract, "emit", (context) => context.emit(Ping, { value: 1 })).after("counting.extractTotal");
     engine.on(Ping, "count", () => {
       ++calls;
     });
