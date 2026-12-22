@@ -20,7 +20,25 @@ The versions are in [`toolchain.env`](../../toolchain.env).
 
 ## The launcher
 
-The launcher is the script `oly`. `oly new` copies it into the game as `./oly`, mode 755. The launcher of the latest release is served at `https://github.com/esliph/oly/releases/latest/download/oly`, and piping it into `sh` runs `new` with nothing installed:
+The launcher is the script `oly`. `oly new` copies it into the game as `./oly`, mode 755. The launcher of the latest release is served at `https://github.com/esliph/oly/releases/latest/download/oly`.
+
+To create a game, install the launcher once, in a folder on the `PATH` (`~/.local/bin` on Linux, `~/bin` on Git Bash):
+
+```sh
+mkdir -p ~/.local/bin
+curl -fsSL https://github.com/esliph/oly/releases/latest/download/oly -o ~/.local/bin/oly && chmod +x ~/.local/bin/oly
+oly new <game> --environment native
+```
+
+Or, with nothing installed, download it into the folder of the game:
+
+```sh
+mkdir <game> && cd <game>
+curl -fsSLO https://github.com/esliph/oly/releases/latest/download/oly
+sh oly new . --environment native
+```
+
+To uninstall, delete the file; the downloaded versions stay in `$OLY_HOME`. [`oly self-update`](#oly-self-update) updates an installed launcher. Piping the launcher into `sh` also works, with nothing left on the machine but the game:
 
 ```sh
 curl -fsSL https://github.com/esliph/oly/releases/latest/download/oly | sh -s -- new <game> --environment native

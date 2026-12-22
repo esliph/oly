@@ -34,15 +34,35 @@ Oly does not draw or play audio, and its physics does not collide yet: the game 
 
 ## Create a game
 
+Install `oly` once. It is one file in a folder on the `PATH`, here `~/.local/bin`; on Git Bash, use `~/bin`:
+
 ```sh
-curl -fsSL https://github.com/esliph/oly/releases/latest/download/oly | sh -s -- new my-game --environment web   # or: --environment native
+mkdir -p ~/.local/bin
+curl -fsSL https://github.com/esliph/oly/releases/latest/download/oly -o ~/.local/bin/oly && chmod +x ~/.local/bin/oly
+command -v oly
+```
+
+When `command -v oly` prints nothing, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.bashrc` and open a new shell.
+
+Then create a game and run it:
+
+```sh
+oly doctor --environment web                # or: --environment native
+oly new my-game --environment web
 cd my-game
-./oly doctor
 ./oly test
 ./oly run
 ```
 
-Nothing is installed first: the game holds its own launcher as `./oly`. The details are in [The `oly` command](docs/reference/cli.md#oly-new).
+With nothing installed, download `oly` into the folder of the game:
+
+```sh
+mkdir my-game && cd my-game
+curl -fsSLO https://github.com/esliph/oly/releases/latest/download/oly
+sh oly new . --environment web
+```
+
+Either way, the game holds its own launcher as `./oly`. The details are in [The `oly` command](docs/reference/cli.md#the-launcher).
 
 ## Minimal example
 
