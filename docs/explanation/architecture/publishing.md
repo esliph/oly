@@ -83,13 +83,21 @@ The archives are built in the `dev` container, because Git Bash on Windows canno
 
 A game holds its own copy as `./oly`: `oly new` copies the launcher of the version from `oly-tools`, and `oly upgrade` replaces it. A game is created by piping `latest/download/oly` into `sh`, so nothing is installed on the machine and nothing touches the `PATH`.
 
+A launcher may also be installed outside a game, on the `PATH`. Inside a game that has a `./oly`, it runs that file with the same arguments, so one command gives one result whichever launcher starts it. Three reasons keep the hand-over off:
+
+- `self-update`, `new`, `--version` and `upgrade` are about the running file or about the game's launcher itself. `upgrade` in particular must repair a `./oly` that is broken or too old to know the command.
+- In local mode the checkout's launcher is the one being developed.
+- A game without `./oly` runs the version it pins, as before.
+
+The launcher tells whether it is the game's `./oly` by the folder and the name of `$0`, without following a link at `$0`: a `./oly` that links to a global `oly` would otherwise hand over to itself forever.
+
 Its contract with a version, for a command inside a game:
 
-1. Walk up from the current folder to `oly.env` and read `OLY_VERSION`. Outside a game only `new`, `--version` and `doctor` run.
+1. Walk up from the current folder to `oly.env` and read `OLY_VERSION`. Outside a game only `new`, `self-update`, `--version` and `doctor` run.
 2. If `~/.oly/versions/<version>/spur` is missing, download `oly-tools-<version>-<platform>.tar.gz` from `$OLY_RELEASE_URL/download/v<version>/` and extract it. The archive is extracted beside its final folder and moved in whole, so an interrupted run never leaves a half-filled version that the next run trusts.
 3. Run `sh <version>/spur -f <version>/Spurfile -C <game root> <task> [arguments]` with `OLY_GAME_DIR`, `OLY_TOOLS_DIR` and `OLY_VERSION` in the environment.
 
-The launcher keeps only three commands that cannot live in a version. `new` needs a version before there is a game, `upgrade` changes which version the game uses and replaces the launcher, and `--version` must answer when no tools are installed. `new` and `doctor` outside a game use the latest release, which the launcher reads from `latest/download/VERSION`; in local mode they use the version of `project(Oly VERSION)` in the checkout.
+The launcher keeps only four commands that cannot live in a version. `new` needs a version before there is a game, `upgrade` changes which version the game uses and replaces the launcher, `self-update` replaces the running launcher, and `--version` must answer when no tools are installed. `new` and `doctor` outside a game use the latest release, which the launcher reads from `latest/download/VERSION`; in local mode they use the version of `project(Oly VERSION)` in the checkout.
 
 `OLY_RELEASE_URL` (default `https://github.com/esliph/oly/releases`) is the base of every download. A folder served over HTTP, or over `file://`, with GitHub's layout (`download/v<version>/...` and `latest/download/...`) works as a release. This is what lets the staged tests run before anything exists on GitHub.
 

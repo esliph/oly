@@ -411,4 +411,83 @@ tree=$released
 check "upgrade to the latest outside a game: exit 64" exit_is 64
 check "upgrade to the latest outside a game: message" stderr_has "not inside an Oly game"
 
+# stub_game <name>: a game on 0.1.0 whose ./oly only says how it was called; doctor exits 7.
+stub_game() {
+  make_game "$1" 0.1.0
+  cat > "$work/$1/oly" << 'STUB'
+#!/bin/sh
+printf 'game-oly %s | %s\n' "$0" "$*"
+[ "${1:-}" != doctor ] || exit 7
+STUB
+}
+
+# from_version <version> <game root> <arguments>: what the stub spur prints when that version runs the task.
+from_version() {
+  printf 'tools=%s/versions/%s version=%s args=-f %s/versions/%s/Spurfile -C %s %s' "$home" "$1" "$1" "$home" "$1" "$2" "$3"
+}
+
+stub_game hand
+mkdir -p "$work/hand/a/b"
+install_global "$global" 0.1.0
+
+run_as "$global" "$work/hand/a/b" build --docker "a b"
+check "hand-over: exit 0" exit_is 0
+check "hand-over: the game's ./oly gets the arguments" stdout_is "game-oly $work/hand/oly | build --docker a b"
+
+run_as "$global" "$work/hand"
+check "hand-over without a command" stdout_is "game-oly $work/hand/oly | "
+
+run_as "$global" "$work/hand" doctor
+check "hand-over of doctor" stdout_is "game-oly $work/hand/oly | doctor"
+check "hand-over: the exit code of ./oly" exit_is 7
+
+run_as "$global" "$work/hand" --version
+check "no hand-over of --version" stdout_is "oly 0.1.0
+engine 0.1.0 (oly.env)"
+
+run_as "$global" "$work/hand" new demo --environment web
+check "no hand-over of new" stdout_is "$(from_version 0.2.0 "$work/hand" "new demo --environment web")"
+
+run_as "$global" "$work/hand" upgrade 0.2.0
+check "no hand-over of upgrade: exit 0" exit_is 0
+check "no hand-over of upgrade: ./oly is replaced" cmp -s "$work/hand/oly" "$home/versions/0.2.0/oly"
+
+stub_game hand-local
+LOCAL_ENGINE=$repository
+run_as "$global" "$work/hand-local" platform
+LOCAL_ENGINE=
+check "no hand-over in local mode" stdout_is linux-x64
+
+make_game bare 0.1.0
+run_as "$global" "$work/bare" build
+check "a game without ./oly: the pinned version runs" stdout_is "$(from_version 0.1.0 "$work/bare" build)"
+
+# run_timed <directory> <script> <arguments...>: a hand-over that loops fails instead of hanging.
+run_timed() {
+  directory=$1
+  shift
+  status=0
+  (cd "$directory" && env -u OLY_ENGINE_DIR OLY_HOME="$home" OLY_RELEASE_URL="file://$tree" timeout 10 sh "$@") > "$logs/out" 2> "$logs/err" || status=$?
+}
+
+make_game vendored 0.1.0
+mkdir -p "$work/vendored/a"
+install_global "$work/vendored/oly" 0.1.0
+
+for script in ./oly oly; do
+  run_timed "$work/vendored" "$script" build
+  check "sh $script: the pinned version answers" stdout_is "$(from_version 0.1.0 "$work/vendored" build)"
+done
+
+run_timed "$work/vendored/a" "$work/vendored/oly" build
+check "./oly by absolute path: the pinned version answers" stdout_is "$(from_version 0.1.0 "$work/vendored" build)"
+
+make_game linked-run 0.1.0
+ln -s "$global" "$work/linked-run/oly"
+
+for script in "$global" ./oly; do
+  run_timed "$work/linked-run" "$script" build
+  check "./oly linked to the global, run as $script: the pinned version answers" stdout_is "$(from_version 0.1.0 "$work/linked-run" build)"
+done
+
 finish

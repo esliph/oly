@@ -141,6 +141,12 @@ print_version() {
   fi
 }
 
+# True when $0 is <game root>/oly. A link at $0 is not followed: a ./oly linked to a global oly would never equal the
+# game's, and the hand-over would repeat forever.
+is_game_launcher() {
+  [ "${0##*/}" = oly ] && [ "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)" = "$(CDPATH= cd -- "$1" && pwd -P)" ]
+}
+
 # oly new <name> ...: strips --version <version>; the version's `new` task makes the game in the current folder.
 new_command() {
   version=
@@ -338,6 +344,11 @@ case ${1:-} in
 esac
 
 game_root=$(find_game_root)
+
+# Another launcher inside a game runs the game's own, so both give one result. Local mode keeps the checkout's.
+if [ -n "$game_root" ] && [ -z "${OLY_ENGINE_DIR:-}" ] && [ -f "$game_root/oly" ] && ! is_game_launcher "$game_root"; then
+  exec sh "$game_root/oly" "$@"
+fi
 
 if [ -n "$game_root" ]; then
   game_version=$(pinned_version "$game_root") || exit $?

@@ -30,7 +30,18 @@ A failed download creates nothing, and the pipe still exits 0. No command change
 
 Git on Windows records `./oly` without the executable bit. `sh ./oly` runs it without the bit; `git update-index --chmod=+x oly` records the bit.
 
-Inside a game, the launcher finds the game by walking up from the current folder to the nearest `oly.env`. It reads `OLY_VERSION` there, downloads `oly-tools-<version>-<platform>.tar.gz` into `$OLY_HOME/versions/<version>/` when that folder has no tools yet, and runs the task of that version. Outside a game, only `new`, `upgrade`, `self-update`, `doctor` and `--version` run; every other command stops with `not inside an Oly game`.
+Inside a game, the launcher finds the game by walking up from the current folder to the nearest `oly.env`. It reads `OLY_VERSION` there, downloads `oly-tools-<version>-<platform>.tar.gz` into `$OLY_HOME/versions/<version>/` when that folder has no tools yet, and runs the task of that version. Outside a game, only `new`, `self-update`, `doctor` and `--version` run; every other command stops with `not inside an Oly game`.
+
+Inside a game, a launcher that is not the game's `./oly` hands the command over to it, so `oly` and `./oly` give the same result. It does not hand over:
+
+| Case | What runs instead | Why |
+|---|---|---|
+| `self-update` | the launcher that is running | the command is about that file |
+| `new` | the launcher that is running | the command does not act on the current game |
+| `--version` | the launcher that is running | it answers which launcher runs |
+| `upgrade` | the launcher that is running | it repairs a broken `./oly`, and an older `./oly` needs a version |
+| local mode | the launcher that is running, with the checkout | the launcher of the checkout is the one under development |
+| the game has no `./oly` | the version the game pins | a game without `./oly` still works |
 
 `oly` with no command lists the commands. An unknown command stops with `unknown task: <command>` and exit code 67. Every other wrong use exits with 64, and a failure with 1.
 
