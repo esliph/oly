@@ -9,9 +9,9 @@
 #include <string>
 
 #include "oly/render2d/device.hpp"
-#include "sprite.frag.spv.hpp"
-#include "sprite.vert.spv.hpp"
-#include "tile.vert.spv.hpp"
+#include "sprite.frag.spv.h"
+#include "sprite.vert.spv.h"
+#include "tile.vert.spv.h"
 
 namespace oly::render2d::detail {
   namespace {

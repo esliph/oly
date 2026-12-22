@@ -300,6 +300,16 @@ clean: ## remove the build volumes of this checkout (on the host)
   key=$(_checkout_key)
   docker volume rm -f "oly-build-$key-dev" "oly-build-$key-debug-asan"
 
+## Compile the shaders of render2d into plugins/render2d/native/shaders/compiled/, which the build includes. Run it after
+## you change a shader and commit the headers: the test render2d.shaders_current compares them.
+##
+##   ./spur shaders
+shaders: ## compile the shaders of render2d into the headers the build includes
+  _in dev -- "$@"
+
+  native=plugins/render2d/native
+  cmake "-DGLSLANG=$(command -v glslangValidator)" "-DOUTPUT_DIRECTORY=$native/shaders/compiled" -P "$native/cmake/compile_shaders.cmake"
+
 ##@ Formatting
 
 ## Format with the dev image's clang-format, the one the CI checks against: the given files, or every tracked .cpp and

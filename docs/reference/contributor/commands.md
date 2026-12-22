@@ -34,6 +34,7 @@ The `./spur` tasks of the engine repository, run from Git Bash at the repository
 | `windows` | `windows` | a command, or a shell, in the `windows` container |
 | `format` | `dev` | clang-formats the given files or, with no argument, every tracked `.cpp` and `.hpp` |
 | `format-check` | `dev` | fails when a given file, or with no argument a tracked `.cpp` or `.hpp`, is not formatted |
+| `shaders` | `dev` | compiles the shaders of `render2d` into `plugins/render2d/native/shaders/compiled/`, which the build includes |
 | `schema-tool` | `wasm` | builds `oly-schema` for the machine (preset `schema-tool`) |
 | `ts` | `wasm` | builds `oly-schema`, configures `$PRESET` (default `wasm-games`), writes the TypeScript schema of each test game and of each test-only schema, and compiles the TypeScript |
 | `games-test` | `wasm` | `ts`, then `test` on a `wasm-games*` preset (default `wasm-games`) |

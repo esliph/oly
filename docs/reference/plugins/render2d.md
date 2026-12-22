@@ -174,4 +174,4 @@ Sprites of several atlases that alternate in depth cost one draw call for each c
 
 A game's own system in `app::Render` that takes `FrameRes<Device>` orders itself against it, with `.after("render2d.drawFrame")` or `.before(...)`; two writers of the device with no order stop the first frame.
 
-The build compiles the shaders with `glslangValidator`, which must be on the path of the machine that builds a game with `render2d`.
+The shaders are in the engine already compiled, so a build needs no shader compiler. Whoever changes a shader of `render2d` runs `./spur shaders`, which needs `glslangValidator` (the `dev` image has it), and commits the headers it writes; the test `render2d.shaders_current` fails when they differ.

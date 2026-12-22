@@ -25,4 +25,13 @@ if(NOT CMAKE_CROSSCOMPILING)
   oly_add_test(MODULE render2d NAME draw SOURCES draw.cpp support/atlas_file.cpp SUPPORT engine/runtime/ecs/tests/support)
   target_link_libraries(render2d_draw PRIVATE oly_render2d_test_support)
   set_tests_properties(render2d.draw PROPERTIES ENVIRONMENT "${oly_gpu_test_environment}")
+
+  find_program(OLY_GLSLANG glslangValidator)
+  add_test(NAME render2d.shaders_current
+    COMMAND ${CMAKE_COMMAND} -DGLSLANG=${OLY_GLSLANG} -DOUTPUT_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/shaders_current
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/shaders_current.cmake)
+
+  if(NOT OLY_GLSLANG)
+    set_tests_properties(render2d.shaders_current PROPERTIES DISABLED TRUE)
+  endif()
 endif()
