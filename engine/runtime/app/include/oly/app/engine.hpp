@@ -380,8 +380,8 @@ namespace oly::app {
 
     // Saves a C++ resource the schema cannot describe, such as a list of variable length. `read` runs before anything is
     // written, so its error refuses the save and changes nothing. Its bytes come from a file: check them before use. Before the
-    // first frame call, once per type and per name, with a name no schema type has; the resource must be in the World at save
-    // and at restore (OLY_ASSERT naming the operation and the name).
+    // first frame call and before restore, once per type and per name, with a name no schema type has; the resource must be in
+    // the World at save and at restore, and its bytes must fit a u32 count (OLY_ASSERT naming the operation and the name).
     template <class T>
     void saveResource(std::string_view qualifiedName, void (*write)(const T& resource, std::vector<std::byte>& bytes), std::expected<T, std::string> (*read)(std::span<const std::byte> bytes)) {
       static_assert(!core::HasIdentity<T>, "saveResource: a resource of the schema is saved without it");

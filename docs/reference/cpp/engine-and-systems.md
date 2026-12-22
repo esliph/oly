@@ -813,7 +813,7 @@ What a save holds and when each call is allowed: [Save and restore](../contract/
 std::vector<std::byte> save() const;
 ```
 
-Returns the save of the `World` and the `Engine`. Stops with `OLY_ASSERT` (`save: called inside a frame`, `save: no reflection table declared; setUpGame declares it, or call declareReflection`, `save: events pending: <types>`, `save: <n> scheduled tasks pending; tasks are not saved`, `save: machine "<name>" has a state request pending`, `save: type=<name> has no stable id: only schema types are saved`, `save: type=<name> is not in the reflection table`, `save: the resource "<name>" is not in the World`, `image: e=<index>:<generation> is reserved, flush the command buffer first`).
+Returns the save of the `World` and the `Engine`. Stops with `OLY_ASSERT` (`save: called inside a frame`, `save: no reflection table declared; setUpGame declares it, or call declareReflection`, `save: events pending: <types>`, `save: <n> scheduled tasks pending; tasks are not saved`, `save: machine "<name>" has a state request pending`, `save: type=<name> has no stable id: only schema types are saved`, `save: type=<name> is not in the reflection table`, `save: the resource "<name>" is not in the World`, `save: the resource "<name>" wrote <n> bytes, more than the 4294967295 a save holds for one`, `image: e=<index>:<generation> is reserved, flush the command buffer first`).
 
 ### `Engine::restore`
 
@@ -841,7 +841,7 @@ void saveResource(std::string_view qualifiedName, void (*write)(const T& resourc
 
 Saves a C++ resource that the schema cannot describe, such as a list of variable length. `save` calls `write`, which appends the bytes of the resource to an empty vector. `restore` calls `read` with those bytes, and the value it returns replaces the resource; an error refuses the save, before anything is written, with the text `the C++ resource <name> of the save cannot be read: <error>`. The bytes come from a file, so `read` checks them before it uses them. A `T` that a `.oly` declares does not compile: `save` already holds it.
 
-Call it before the first `frame` and before `restore`, once per type and once per name; `qualifiedName` is `<plugin>::<Type>` and names no schema type. It stops with `OLY_ASSERT` (`saveResource: "<name>" registered after the first frame call`, `saveResource: "<name>": type <Type> is already saved as "<name>"`, `saveResource: "<name>": the name is already registered`, `saveResource: "<name>" names a schema type`). The resource must be in the `World` at `save` and at `restore`. An example: [Write a plugin](../../how-to/write-a-plugin.md#7-save-what-the-schema-cannot-describe).
+Call it before the first `frame` and before `restore`, once per type and once per name; `qualifiedName` is `<plugin>::<Type>` and names no schema type. It stops with `OLY_ASSERT` (`saveResource: "<name>" registered after the first frame call`, `saveResource: "<name>" registered after restore`, `saveResource: "<name>": type <Type> is already saved as "<name>"`, `saveResource: "<name>": the name is already registered`, `saveResource: "<name>" names a schema type`). The resource must be in the `World` at `save` and at `restore`. An example: [Write a plugin](../../how-to/write-a-plugin.md#7-save-what-the-schema-cannot-describe).
 
 ### `LoadReport`
 

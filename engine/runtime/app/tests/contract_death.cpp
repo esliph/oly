@@ -914,6 +914,20 @@ namespace {
     engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
   }
 
+  void saveResourceAfterRestore() {
+    oly::ecs::World source;
+    Engine sourceEngine(source);
+    sourceEngine.declareReflection(clockTable);
+    const std::vector<std::byte> bytes = sourceEngine.save();
+
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareReflection(clockTable);
+    engine.restore(bytes);
+
+    engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
+  }
+
   void saveResourceTypeTwice() {
     oly::ecs::World world;
     Engine engine(world);
@@ -1380,6 +1394,7 @@ int main(int argumentCount, char** arguments) {
     {"restore_on_used_world", restoreOnUsedWorld, {"restore", "already held an entity"}},
     {"restore_twice", restoreTwice, {"restore", "already restored"}},
     {"save_resource_after_first_frame", saveResourceAfterFirstFrame, {"saveResource: ", "app_death::Journal", "after the first frame call"}},
+    {"save_resource_after_restore", saveResourceAfterRestore, {"saveResource: ", "app_death::Journal", "after restore"}},
     {"save_resource_type_twice", saveResourceTypeTwice, {"saveResource: ", "app_death::Other", "Journal is already saved as \"app_death::Journal\""}},
     {"save_resource_name_twice", saveResourceNameTwice, {"saveResource: ", "app_death::Journal", "name is already registered"}},
     {"save_resource_named_as_schema_type", saveResourceNamedAsSchemaType, {"saveResource: ", "app::Clock", "names a schema type"}},

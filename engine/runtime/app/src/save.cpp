@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <limits>
 #include <utility>
 
 #include "conversion.hpp"
@@ -165,6 +167,7 @@ namespace oly::app {
 
   void Engine::addCppResource(CppResourceEntry entry) {
     OLY_ASSERT(!inFrame() && !started_, "saveResource: \"{}\" registered after the first frame call", entry.name);
+    OLY_ASSERT(!restored_, "saveResource: \"{}\" registered after restore", entry.name);
     OLY_ASSERT(core::findTypeDescriptor(reflection_, entry.stableId) == nullptr, "saveResource: \"{}\" names a schema type", entry.name);
 
     for ([[maybe_unused]] const CppResourceEntry& other : cppResources_) {
@@ -285,6 +288,7 @@ namespace oly::app {
     for (const CppResourceEntry& entry : cppResources_) {
       std::vector<std::byte> bytes;
       entry.write(world_.tryResourceById(entry.resource), bytes);
+      OLY_ASSERT(std::in_range<uint32_t>(bytes.size()), "save: the resource \"{}\" wrote {} bytes, more than the {} a save holds for one", entry.name, bytes.size(), std::numeric_limits<uint32_t>::max());
 
       writer.u64(entry.stableId);
       writer.string(entry.name);

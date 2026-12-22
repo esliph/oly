@@ -44,7 +44,7 @@ A save is bytes in a self-describing format, version 4. It holds:
 - no event, no state request and no scheduled task is pending;
 - every component in the `World` is a schema type in the reflection table;
 - no entity is reserved by a `CommandBuffer` that was not flushed;
-- every resource registered with `saveResource` is in the `World`.
+- every resource registered with `saveResource` is in the `World`, and its `write` makes at most 4294967295 bytes.
 
 An event emitted by an extraction phase or outside `frame` stays pending until the next step dispatches it ([Events](events.md#when-events-are-dispatched)).
 
@@ -56,6 +56,8 @@ An event emitted by an extraction phase or outside `frame` stays pending until t
 - a reflection table is declared;
 - the `World` never held an entity;
 - every resource registered with `saveResource` is in the `World`.
+
+`saveResource` after `restore` is a contract error: the save could not give that resource back.
 
 The game configures the `Engine` first (`setUpGame`, resources, systems, bindings), then restores, then calls `frame`.
 
