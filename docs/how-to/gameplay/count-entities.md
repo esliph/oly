@@ -55,7 +55,7 @@ engine.addSystem<&extractEnemyCount>(oly::app::Extract{}, "extractEnemyCount");
 engine.addSystem<&drawEnemyCount>(oly::app::Render{}, "drawEnemyCount").after("draw");
 ```
 
-`.after("draw")` draws over the template's squares; two render systems that draw on the device need an order between them.
+`.after("draw")` draws over the template's squares, and the device [requires an order](../../reference/plugins/sdl-renderer.md#device).
 
 The query needs at least one component to receive spans: a query of filters only has nothing to count.
 

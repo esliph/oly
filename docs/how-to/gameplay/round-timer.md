@@ -74,7 +74,7 @@ engine.addSystem<&extractClock>(oly::app::Extract{}, "extractClock");
 engine.addSystem<&drawClock>(oly::app::Render{}, "drawClock").after("draw");
 ```
 
-`.after("draw")` draws over the template's squares; two render systems that draw on the device need an order between them.
+`.after("draw")` draws over the template's squares, and the device [requires an order](../../reference/plugins/sdl-renderer.md#device).
 
 The task and `step.time` both run on the game clock, so the round stops while the game is paused.
 
@@ -92,7 +92,7 @@ engine.onEnter(playing, "startClock", (context) => {
 });
 ```
 
-A render system reads `Math.max(0, roundEnd - context.time)` while `context.state(flow) === playing`.
+A TypeScript system of `Phase.Extract` reads `Math.max(0, roundEnd - context.time)` while `context.state(flow) === playing`.
 
 ## See also
 

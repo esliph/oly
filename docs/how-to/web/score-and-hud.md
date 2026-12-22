@@ -15,7 +15,7 @@ event EnemyDied { entity: entity }
 
 ## 2. Keep the score and draw it
 
-A rule that belongs to no entity, such as the score, can be a plain TypeScript object: a handler updates it and a render system draws it. `startGameplay` returns it, so a test reads it directly. The drawer gets a `text` method.
+A rule that belongs to no entity, such as the score, can be a plain TypeScript object: a handler updates it and an `Extract` system draws it. `startGameplay` returns it, so a test reads it directly. The drawer gets a `text` method.
 
 `web/src/gameplay.ts`, the template's file with the score and the HUD:
 

@@ -42,7 +42,7 @@ A save is bytes in a self-describing format, version 3. It holds:
 - every component in the `World` is a schema type in the reflection table;
 - no entity is reserved by a `CommandBuffer` that was not flushed.
 
-An event emitted by a frame phase or outside `frame` stays pending until the next step dispatches it ([Events](events.md#when-events-are-dispatched)).
+An event emitted by an extraction phase or outside `frame` stays pending until the next step dispatches it ([Events](events.md#when-events-are-dispatched)).
 
 ## When restore may be called
 

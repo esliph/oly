@@ -20,7 +20,7 @@ The three kinds of actions, when each value is true, and when the engine capture
 
 - The host delivers input between two `frame` calls: button down, button up, pointer move, release all.
 - The engine captures it once per fixed step, in stage 1, paused steps included ([The loop](loop.md#the-fixed-step)). Every task, system, handler and hook of that step reads the same values.
-- The frame phases read the values of the last step captured. A frame with no step shows the values of an earlier frame.
+- The extraction phases read the values of the last step captured; a render phase reads input as [`LateActions`](../cpp/engine-and-systems.md#lateactions). A frame with no step shows the values of an earlier frame.
 - Input delivered during a frame is captured by the next step.
 
 ## When a button action is true

@@ -76,7 +76,7 @@ engine.onEnter(game::playing, "startRound", startRound);
 engine.addSystem<&drawStateText>(oly::app::Render{}, "drawStateText").after("draw");
 ```
 
-`.after("draw")` draws over the template's squares; two render systems that draw on the device need an order between them.
+`.after("draw")` draws over the template's squares, and the device [requires an order](../../reference/plugins/sdl-renderer.md#device).
 
 The hook spawns the player, so remove the template's own `spawn` of the player from `onStart`. Restrict every gameplay system to `playing` with `.inStates({game::playing})`; a system with no restriction runs in every state.
 

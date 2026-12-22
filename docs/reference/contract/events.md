@@ -42,7 +42,7 @@ The engine delivers every event emitted. Two equal events in one round reach the
 | a handler | in the next round of the same step |
 | a state hook of a change in stage 5 | in the rounds that follow the changes of stage 5, in the same step |
 | a state hook of the first frame (a root machine starts) | in stage 4 of the first step |
-| a system of a frame phase (`Render`) | in stage 4 of the next step |
+| a system of an extraction phase (`Extract`) | in stage 4 of the next step |
 | outside `frame` (the code that owns the `Engine`) | in stage 4 of the next step |
 
 An event waits as long as no step runs: in a frame with no whole step, while hidden. A pending event makes `save` a contract error ([Save and restore](save-and-restore.md#when-save-may-be-called)).

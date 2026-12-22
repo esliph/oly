@@ -94,7 +94,7 @@ engine.addSystem<&extractBanner>(oly::app::Extract{}, "extractBanner");
 engine.addSystem<&drawBanner>(oly::app::Render{}, "drawBanner").after("draw");
 ```
 
-`.after("draw")` draws over the template's squares; two render systems that draw on the device need an order between them.
+`.after("draw")` draws over the template's squares, and the device [requires an order](../../reference/plugins/sdl-renderer.md#device).
 
 The menu requests `countdown` instead of `playing`. With the text of [Move between menu, playing and game over](menu-playing-game-over.md), order `drawBanner` with `.after("drawStateText")` instead. A task created inside another task runs from the next step on, so a chain cannot loop within one step.
 

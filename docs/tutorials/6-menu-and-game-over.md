@@ -175,7 +175,7 @@ What changed:
 - `onStart` binds `Enter` to `start`, and no longer starts the round: `engine.onEnter` runs `startRound` each time `flow` enters `playing`.
 - `.inStates(...)` restricts a system to the listed states. The gameplay systems run only in `playing`, so `chasePlayer` and the others never look for a player who is not there. `startPlaying` runs only in `menu` and `gameOver`, and each screen text only in its state.
 - `extractScene`, `draw` and `drawHud` run in every state. Out of `playing` there are no entities, so the snapshot is empty and they draw nothing.
-- The new systems draw on the device too, so each one is ordered after the `Render` system before it.
+- The new systems draw on the device too, so each one is ordered after the `Render` system before it. The engine requires the order even between `drawMenu` and `drawGameOver`, which never run in the same state.
 
 We run `./oly run`. We see `PRESS ENTER TO PLAY` on a black arena. We press `Enter`, and the round starts with `HEALTH 3   SCORE 0`. At `HEALTH 0` everything stops, as in part 5: the handler still pauses the game.
 

@@ -69,7 +69,7 @@ engine.addSystem<&extractShapes>(oly::app::Extract{}, "extractShapes");
 engine.addSystem<&drawShapes>(oly::app::Render{}, "drawShapes").after("draw");
 ```
 
-`.after("draw")` draws over the template's squares; two render systems that draw on the device need an order between them.
+`.after("draw")` draws over the template's squares, and the device [requires an order](../../reference/plugins/sdl-renderer.md#device).
 
 An invulnerable player is left out of `players`, so it is not drawn while it has the tag.
 

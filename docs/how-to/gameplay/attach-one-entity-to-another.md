@@ -56,7 +56,7 @@ void drawShields(oly::app::Extracted<ShieldSnapshot> snapshot, oly::app::FrameRe
 }
 ```
 
-`.after("draw")` draws over the template's squares; two render systems that draw on the device need an order between them.
+`.after("draw")` draws over the template's squares, and the device [requires an order](../../reference/plugins/sdl-renderer.md#device).
 
 Destroying the player destroys the shield. `remove<oly::essentials2d::Parent>` detaches it, and it keeps its local values. A system spawns a child the same way, through `Commands::spawn`.
 
@@ -71,7 +71,7 @@ const player = engine.world.spawn([Player, Position], { "essentials2d::Position"
 engine.world.spawn([Shield, Position, Parent], { "essentials2d::Position": { x: 0, y: -12 }, "essentials2d::Parent": { entity: player } });
 ```
 
-The render system reads `WorldTransform` with `with: [Shield]`.
+The drawing system, in `Phase.Extract`, reads `WorldTransform` with `with: [Shield]`.
 
 ## See also
 
