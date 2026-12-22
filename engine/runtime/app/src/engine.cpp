@@ -5,6 +5,7 @@
 #include <cmath>
 #include <filesystem>
 #include <optional>
+#include <stdexcept>
 #include <string>
 
 #include "oly/app/task_context.hpp"
@@ -288,7 +289,17 @@ namespace oly::app {
     return *this;
   }
 
+  void Engine::failRegistration() const {
+    OLY_ASSERT(false, "{}", registrationError_);
+
+    throw std::runtime_error(registrationError_);
+  }
+
   void Engine::closeRegistration() {
+    if (!registrationError_.empty()) {
+      failRegistration();
+    }
+
     detail::ScheduleInput input;
 
     for (const PhaseEntry& phase : phases_) {
@@ -352,6 +363,15 @@ namespace oly::app {
 
     buildMachineTree(errors);
 
+    if (!errors.empty()) {
+      for (const std::string& error : errors) {
+        registrationError_ += registrationError_.empty() ? "" : "\n";
+        registrationError_ += "frame: " + error;
+      }
+
+      failRegistration();
+    }
+
     registrationClosed_ = true;
     fixedStepPhases_ = plan.fixedStepPhases;
     framePhases_ = plan.framePhases;
@@ -374,19 +394,6 @@ namespace oly::app {
 
     if (timingEnabled_) {
       rebuildTimingSlots();
-    }
-
-    registrationFailed_ = !errors.empty();
-
-    if (!errors.empty()) {
-      std::string text;
-
-      for (const std::string& error : errors) {
-        text += text.empty() ? "" : "\n";
-        text += "frame: " + error;
-      }
-
-      OLY_ASSERT(false, "{}", text);
     }
   }
 
@@ -1073,7 +1080,7 @@ namespace oly::app {
     const ScheduleKind schedule = phases_[phase].schedule;
     const bool rendering = schedule == ScheduleKind::Frame;
     PhaseRun run{*this, phase, rendering ? renderStep_ : StepInfo{time(), static_cast<float>(fixedDeltaTime_), static_cast<float>(interpolation_), pauseRequest_.requested(), &machineStates_}, schedule == ScheduleKind::FixedStep, rendering || schedule == ScheduleKind::Extraction};
-    const bool sideBySide = !run.frameSchedule && !registrationFailed_ && pool_.threadCount() > 1;
+    const bool sideBySide = !run.frameSchedule && pool_.threadCount() > 1;
 
     if (rendering) {
       runRenderPhase<Timed>(run);

@@ -113,7 +113,7 @@ These come from a `static_assert` in a public header: the compiler shows the tex
 
 ### At run time
 
-In a build with asserts on, a contract violation stops the process on `OLY_ASSERT`, which writes `OLY_ASSERT failed: <condition> | <message> (<file>:<line>)` to stderr and aborts. A game's own `OLY_ASSERT(condition, format, arguments...)` takes a `std::format` format string, checked at compile time, and formats it only when the condition fails. `oly build`, `oly test` and `oly run` build in `Debug`, with asserts on. `oly build --release` builds in `Release`: the contract is not checked and a violation is undefined behaviour. The engine's presets are in [Commands](contributor/commands.md).
+In a build with asserts on, a contract violation stops the process on `OLY_ASSERT`, which writes `OLY_ASSERT failed: <condition> | <message> (<file>:<line>)` to stderr and aborts. A game's own `OLY_ASSERT(condition, format, arguments...)` takes a `std::format` format string, checked at compile time, and formats it only when the condition fails. `oly build`, `oly test` and `oly run` build in `Debug`, with asserts on. `oly build --release` builds in `Release`: the contract is not checked and a violation is undefined behaviour, except a registration with a problem, which fails in every build ([The first frame](contract/loop.md#the-first-frame)). The engine's presets are in [Commands](contributor/commands.md).
 
 The table gives the `<message>` part.
 
@@ -138,7 +138,7 @@ The table gives the `<message>` part.
 
 #### `app`: registration and the schedule
 
-The schedule is built at the first `frame` call. Each problem it finds is one line that starts with `frame: `, and all of them are in one message.
+The schedule is built at the first `frame` call. Each problem it finds is one line that starts with `frame: `, and all of them are in one message: an `OLY_ASSERT` with asserts on, a `std::runtime_error` from every `frame` call with asserts off.
 
 | Message | Origin | In TypeScript | Cause | Fix |
 |---|---|---|---|---|

@@ -30,6 +30,8 @@ The first `frame` call, before anything else:
 
 Then the call goes on with row 3 of [the order of a frame](#the-order-of-a-frame): it records the time, so the first call runs no step, and still extracts and renders. Steps 1 to 3 run even while the `Engine` is hidden.
 
+A registration with a problem fails in every build, before a system, a hook or a step runs. With asserts on it stops on `OLY_ASSERT`. With asserts off, `frame` throws `std::runtime_error` with the same text, one line per problem. Registration is not tried again: every later `frame` throws the same text, also after the cause is fixed. The `Engine` can still be destroyed.
+
 ## The fixed step
 
 | Stage | What runs | In a paused step |

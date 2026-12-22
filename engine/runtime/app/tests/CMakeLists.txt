@@ -27,6 +27,7 @@ oly_add_test(MODULE app NAME timing SOURCES timing.cpp SUPPORT engine/runtime/ec
 oly_add_test(MODULE app NAME frame_record SOURCES frame_record.cpp ../../ecs/tests/support/alloc_counter.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME system_parameters SOURCES system_parameters.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME system_order SOURCES system_order.cpp SUPPORT engine/runtime/ecs/tests/support)
+oly_add_test(MODULE app NAME registration_failure SOURCES registration_failure.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME parallel_schedule SOURCES parallel_schedule.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME change_detection SOURCES change_detection.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME parallel_query SOURCES parallel_query.cpp ../../ecs/tests/support/alloc_counter.cpp SUPPORT engine/runtime/ecs/tests/support)

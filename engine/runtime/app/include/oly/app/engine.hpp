@@ -140,6 +140,7 @@ namespace oly::app {
     std::vector<SystemEntry> systems_; // [SystemId]
     std::vector<detail::OrderConstraint> constraints_;
     bool registrationClosed_ = false; // set by the first frame call, which builds the schedule below
+    std::string registrationError_; // one line per problem; while it holds text, registration never closes and every frame fails
     std::vector<uint32_t> fixedStepPhases_; // run order
     std::vector<uint32_t> framePhases_;
     std::vector<uint32_t> rebuildPhases_;
@@ -153,7 +154,6 @@ namespace oly::app {
     std::vector<assets::LeaseChange> leases_; // the phase's, in dispatch order, handed to the asset server at the flush
     std::vector<detail::ParallelScratch> systemScratch_; // [SystemId]
     std::unique_ptr<detail::PhaseRuns> runs_; // the segments of each phase, built when registration closes
-    bool registrationFailed_ = false; // with asserts off a conflicting pair still runs, and only one thread keeps it deterministic
 
     detail::EventQueues queues_;
     std::vector<std::vector<HandlerEntry>> handlers_; // [EventTypeId]
@@ -582,6 +582,8 @@ namespace oly::app {
     // once; the whole steps that did not fit are discarded and only the fraction stays accumulated. The first frame only
     // records the time. If the previous frame was interrupted by an exception, this one discards the pending commands, events
     // and state request (including those emitted after the exception) and also only records the time; scheduled tasks stay.
+    // With asserts off, a registration with a problem makes this call and every later one throw std::runtime_error with the
+    // text of the OLY_ASSERT, before anything runs: destroy the Engine.
     void frame(double nowSeconds);
     // While hidden, frame does nothing; on showing, the next frame only records the time. Does not touch the game pause.
     // Hiding releases all buttons (the player may release them while the tab is out of focus).
@@ -769,6 +771,7 @@ namespace oly::app {
     PhaseId declaredPhaseId(ScheduleKey key) const;
     SystemId addSystemEntry(ScheduleKey phaseKey, std::string_view name, SystemEntry entry);
     void closeRegistration();
+    [[noreturn]] void failRegistration() const;
     void dispatchEvents();
     void runDueSchedule();
 

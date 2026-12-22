@@ -131,7 +131,7 @@ What the game's build knows about itself. `oly_add_game` defines `buildInfo()` i
 void frame(double nowSeconds);
 ```
 
-Runs one frame: the steps the elapsed time holds, then the extraction phases and the render phases ([The order of a frame](../contract/loop.md#the-order-of-a-frame)). The first call closes registration and reports every problem at once, as one `OLY_ASSERT` with one line per problem, each starting with `frame: ` ([Errors](../errors.md)). A time below the previous one stops with `OLY_ASSERT` (`frame: time <now> less than the previous <previous>`). A host calls it; to call it yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md).
+Runs one frame: the steps the elapsed time holds, then the extraction phases and the render phases ([The order of a frame](../contract/loop.md#the-order-of-a-frame)). The first call closes registration and reports every problem at once, as one `OLY_ASSERT` with one line per problem, each starting with `frame: ` ([Errors](../errors.md)); with asserts off, it throws `std::runtime_error` with that text, and so does every later call ([The first frame](../contract/loop.md#the-first-frame)). A time below the previous one stops with `OLY_ASSERT` (`frame: time <now> less than the previous <previous>`). A host calls it; to call it yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md).
 
 ### `Engine::registrationClosed`
 
@@ -139,7 +139,7 @@ Runs one frame: the steps the elapsed time holds, then the extraction phases and
 bool registrationClosed() const noexcept;
 ```
 
-`true` once the first `frame` call built the schedule. A plugin that must act before that call, such as `profiler::Plugin::start`, asserts on it.
+`true` once the first `frame` call built the schedule; it stays `false` after a registration that failed. A plugin that must act before that call, such as `profiler::Plugin::start`, asserts on it.
 
 ### The pipelined mode
 
