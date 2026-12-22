@@ -14,9 +14,20 @@ case $platform in
     runner=
     executable_suffix=
     binutils=
+    other_platform=windows-x64-msvcrt
+    ;;
+  windows-x64-msvcrt)
+    toolchain=-DCMAKE_TOOLCHAIN_FILE=$repository/cmake/toolchains/mingw-w64.cmake
+    runner=wine
+    executable_suffix=.exe
+    binutils=x86_64-w64-mingw32-
+    other_platform=linux-x64
+    export WINEDEBUG=-all SDL_VIDEO_DRIVER=dummy
+    # The first wine of a container makes its prefix, which programs that start together would make at the same time.
+    wineboot --init > /dev/null 2>&1
     ;;
   *)
-    echo "platform is linux-x64: $platform" >&2
+    echo "platform is linux-x64 or windows-x64-msvcrt: $platform" >&2
     exit 64
     ;;
 esac
@@ -186,9 +197,11 @@ configure own-sdl3 "$consumer" Debug package -DOLY_TEST_OWN_SDL3=ON
 check "a game with its own SDL3 target stops the configure" test $? -ne 0
 check "a game with its own SDL3 target reads the way out" sh -c "tr '\n' ' ' < '$work/own-sdl3.log' | tr -s ' ' | grep -qF 'the game already has an SDL3 target, and the prebuilt Oly brings its own: configure with -DOLY_USE_SYSTEM_SDL3=ON to build the engine against yours'"
 
-glibc_minimum=$(sed -n 's/^GLIBC_PACKAGE_MINIMUM=//p' "$repository/toolchain.env")
-glibc_needed=$(objdump -T "$work/template-package/games/template_game" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -V | tail -n 1)
-check "the template game needs glibc $glibc_needed, not above $glibc_minimum" test "$(printf '%s\n%s\n' "$glibc_needed" "$glibc_minimum" | sort -V | tail -n 1)" = "$glibc_minimum"
+if [ "$platform" = linux-x64 ]; then
+  glibc_minimum=$(sed -n 's/^GLIBC_PACKAGE_MINIMUM=//p' "$repository/toolchain.env")
+  glibc_needed=$(objdump -T "$work/template-package/games/template_game" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -V | tail -n 1)
+  check "the template game needs glibc $glibc_needed, not above $glibc_minimum" test "$(printf '%s\n%s\n' "$glibc_needed" "$glibc_minimum" | sort -V | tail -n 1)" = "$glibc_minimum"
+fi
 
 release_game=$work/consumer-Release-package/games/consumer$executable_suffix
 address=$("${binutils}nm" -C "$release_game" | sed -n 's/^\([0-9a-f]*\) T oly::app::Engine::frame(.*/\1/p' | head -n 1)
@@ -220,14 +233,25 @@ find_package(Oly CONFIG REQUIRED COMPONENTS ${OLY_TEST_COMPONENT})
 find_package(Oly CONFIG REQUIRED)
 EOT
 
-# find_component <plugin>: a bare find_package, with no oly and no FetchContent.
+# find_component <plugin> [package]: a bare find_package, with no oly and no FetchContent.
 find_component() {
-  cmake -S "$work/components" -B "$work/components-$1" $toolchain "-DOly_DIR=$package/lib/cmake/Oly" "-DOLY_TEST_COMPONENT=$1" > "$work/components-$1.log" 2>&1
+  cmake -S "$work/components" -B "$work/components-$1" $toolchain "-DOly_DIR=${2:-$package}/lib/cmake/Oly" "-DOLY_TEST_COMPONENT=$1" > "$work/components-$1.log" 2>&1
 }
 
 check "find_package(Oly COMPONENTS render2d), and a second find_package, configure" find_component render2d
 find_component nope
 check "find_package(Oly COMPONENTS nope) fails" test $? -ne 0
 check "find_package(Oly COMPONENTS nope) says why" grep -qF "Oly has no plugin nope" "$work/components-nope.log"
+
+other_name=oly-$version-$other_platform
+
+if [ -f "$archives/$other_name.tar.gz" ]; then
+  tar -xzf "$archives/$other_name.tar.gz" -C "$work" "$other_name/lib/cmake"
+  find_component essentials2d "$work/$other_name"
+  check "the $other_platform package is refused" test $? -ne 0
+  check "the $other_platform package says why" grep -qF "the prebuilt package is not used: it is built for $other_platform" "$work/components-essentials2d.log"
+else
+  echo "skip the $other_platform package is refused: no $archives/$other_name.tar.gz"
+fi
 
 finish

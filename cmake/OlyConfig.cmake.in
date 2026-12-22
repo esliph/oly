@@ -57,7 +57,14 @@ oly_set_engine_file(LICENSE ${olyPrefix}/share/oly/licenses/oly.txt)
 oly_set_engine_file(SDL3_LICENSE ${olyPrefix}/share/oly/licenses/sdl3.txt)
 oly_set_engine_file(TOOLCHAIN ${olyPrefix}/share/oly/toolchain.env)
 oly_set_engine_file(SCHEMA_TOOL ${olyPrefix}/bin/oly-schema@CMAKE_EXECUTABLE_SUFFIX@)
-oly_set_engine_file(SCHEMA_COMMAND ${olyPrefix}/bin/oly-schema@CMAKE_EXECUTABLE_SUFFIX@)
+set(olySchemaCommand ${olyPrefix}/bin/oly-schema@CMAKE_EXECUTABLE_SUFFIX@)
+
+# CMake runs a target it built through the emulator, but not a program it is given by path.
+if(CMAKE_CROSSCOMPILING)
+  list(PREPEND olySchemaCommand ${CMAKE_CROSSCOMPILING_EMULATOR})
+endif()
+
+oly_set_engine_file(SCHEMA_COMMAND "${olySchemaCommand}")
 
 oly_check_build_toolchain()
 
