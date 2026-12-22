@@ -88,7 +88,7 @@ The callback reads `target` and `deltaTime`, copied before the loop, and writes 
 
 ## 5. Read a neighbour
 
-A callback cannot read a component its loop writes through a `Lookup` or another `Query`: another thread may be writing that row. A debug build stops with a message; a release build does not check. Copy the component before the loop, and read the copy.
+A callback cannot read from another entity a component its loop writes: another thread may be writing that row. A debug build stops with a message when the `Query` of the loop writes the component, and never when the callback writes it through a `Lookup<T>`; a release build does not check. Copy the component before the loop, and read the copy.
 
 With this in `<game>.oly`:
 
@@ -122,6 +122,8 @@ void followLeaders(
     position.y += (leader->y - position.y) * follower.speed * deltaTime;
   });
 }
+
+OLY_SYSTEM(followLeaders);
 ```
 
 The second loop writes `Position` and only reads `PreviousPosition`, so its blocks may read the copy of any entity. Every entity that can be a leader needs a `PreviousPosition`. When the loop needs one value for all rows, such as the position of the player, copy it into a local variable or a resource instead, as in step 4.

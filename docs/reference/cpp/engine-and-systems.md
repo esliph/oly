@@ -433,7 +433,7 @@ template <class... Ts>
 class Query;
 ```
 
-`Ts` are `T`, `const T`, `ecs::With<...>`, `ecs::Without<...>` and `ecs::Changed<T>`, in any order. It forwards to the `ecs::Query` the `World` caches for the components and filters ([Queries in C++](queries.md)), with the ticks of its system ([The ticks of a system](../contract/changes.md#the-ticks-of-a-system)), and adds the parallel loops. With a `Changed`, `eachBlock`, `eachBlockParallel`, `single` and `trySingle` do not compile.
+`Ts` are `T`, `const T`, `ecs::With<...>`, `ecs::Without<...>` and `ecs::Changed<T>`, in any order. It forwards to the `ecs::Query` the `World` caches for the components and filters ([Queries in C++](queries.md)), with the ticks of its system ([The ticks of a system](../contract/changes.md#the-ticks-of-a-system)), and adds the parallel loops. With a `Changed`, `eachBlock`, `eachBlockParallel`, `single` and `trySingle` do not compile. Inside a parallel loop of the system whose `Query` writes a component, `each`, `eachBlock`, `single` and `trySingle` of a `Query` that reads it stop with `OLY_ASSERT` ([The callback of a parallel query](../contract/parallel.md#the-callback-of-a-parallel-query)).
 
 ### `Lookup`
 
@@ -448,7 +448,7 @@ class Lookup {
 };
 ```
 
-One component of any entity, as `World::get`, `tryGet` and `has` ([World and entities in C++](world-and-entities.md#read-and-write-values)). `Lookup<T>::get` and `tryGet` mark with the tick of the system, and `Lookup<const T>` never marks. `changed` tells whether the component changed since the system last ran; a dead entity or one without `T` stops with `OLY_ASSERT` (`changeTickOf e=<index>:<generation> type=<T>`). A tag takes only `Lookup<const Tag>`, with `has` alone: `Lookup<Tag>` does not compile (`Lookup<Tag> is not allowed; use Lookup<const Tag>, which gives has only`).
+One component of any entity, as `World::get`, `tryGet` and `has` ([World and entities in C++](world-and-entities.md#read-and-write-values)). `Lookup<T>::get` and `tryGet` mark with the tick of the system, and `Lookup<const T>` never marks. `changed` tells whether the component changed since the system last ran; a dead entity or one without `T` stops with `OLY_ASSERT` (`changeTickOf e=<index>:<generation> type=<T>`). Inside a parallel loop of the system whose `Query` writes `T`, `get`, `tryGet` and `changed` stop with `OLY_ASSERT` ([The callback of a parallel query](../contract/parallel.md#the-callback-of-a-parallel-query)). A tag takes only `Lookup<const Tag>`, with `has` alone: `Lookup<Tag>` does not compile (`Lookup<Tag> is not allowed; use Lookup<const Tag>, which gives has only`).
 
 ### `Res`
 

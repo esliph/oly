@@ -29,7 +29,7 @@ The pool has one outside caller at a time: the frame thread, or the simulation t
 A system parameter `Query` offers `eachParallel` and `eachBlockParallel`. `detail::runBlocks`:
 
 1. takes the iteration guard and asks the query for its blocks (`collectBlocks`): `ParallelBlockRows` (1024) rows at most, one table per block, tables in matched order and rows in order;
-2. gives each block its own command buffer, event staging and output bytes, reused from the system's `ParallelScratch` so a warm step allocates nothing;
+2. gives each block its own command buffer, event staging and output bytes, reused from the system's `ParallelScratch` so a warm step allocates nothing, and records there, in `written`, the components the query iterates mutably, which the asserts of `Lookup` and `Query` read while the blocks run;
 3. runs the blocks through `core::parallelFor`, a job whose pieces are handed out by one atomic counter, or inline in block order when the pool has one thread or there is one block;
 4. after the join, appends each block's commands and events to the system's buffers in block order, and returns the outputs as `BlockOutputs`, read in block order.
 

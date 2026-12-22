@@ -268,6 +268,56 @@ namespace {
 
     return pings.values;
   }
+
+  struct Rows {
+    std::vector<oly::ecs::Entity> entities;
+  };
+
+  // A holds the index of its row, and the neighbour is the next row: the last row of a block reads a row of another block.
+  void sumWithNeighbour(Query<Cell, const A> cells, Lookup<const A> lookup, Lookup<const Cell> written, Res<const Rows> rows) {
+    cells.eachParallel([&](BlockContext<oly::app::NoOutput>&, Cell& cell, const A& a) {
+      const oly::ecs::Entity neighbour = rows->entities[(a.value + 1) % rows->entities.size()];
+
+      cell.x = static_cast<float>(a.value + lookup.get(neighbour).value);
+      cell.y = written.has(neighbour) ? 1.0f : 0.0f;
+    });
+  }
+
+  void writeOwnRowByLookup(Query<Cell> cells, Lookup<B> lookup) {
+    cells.eachParallel([&](BlockContext<oly::app::NoOutput>&, oly::ecs::Entity entity, Cell& cell) {
+      B& own = lookup.get(entity);
+
+      own.second = own.first + 1;
+      cell.x = static_cast<float>(own.second);
+    });
+  }
+
+  // The second loop writes A, not Cell, so its blocks may read any Cell the first one wrote.
+  void writeThenReadNeighbour(Query<Cell, const A> writer, Query<A> reader, Lookup<const Cell> lookup, Res<const Rows> rows) {
+    writer.eachParallel([](BlockContext<oly::app::NoOutput>&, Cell& cell, const A& a) { cell.x = static_cast<float>(a.value); });
+
+    reader.eachParallel([&](BlockContext<oly::app::NoOutput>&, A& a) {
+      const oly::ecs::Entity neighbour = rows->entities[(a.value + 1) % rows->entities.size()];
+
+      a.value = static_cast<uint64_t>(lookup.get(neighbour).x);
+    });
+  }
+
+  constexpr uint32_t NeighbourRows = ParallelBlockRows * 3 + 7;
+
+  template <auto System>
+  void runOnRows(oly::ecs::World& world, uint32_t threadCount) {
+    Engine engine(world, threads(threadCount));
+    Rows& rows = world.insertResource(Rows());
+
+    for (uint64_t index = 0; index < NeighbourRows; ++index) {
+      rows.entities.push_back(world.spawn(Cell{}, A{index}, B{index, 0}));
+    }
+
+    engine.addSystem<System>(Update{}, "rows");
+    runSteps(engine, 1);
+    CHECK_INVARIANTS(world);
+  }
 }
 
 TEST_CASE("eachParallel moves every row and orders the draws by block, on any thread count") {
@@ -529,58 +579,6 @@ TEST_CASE("an unfiltered eachParallel marks every row of its blocks") {
       CHECK(world.changeTickOf<Cell>(entity) > 1);
     }
 
-    CHECK_INVARIANTS(world);
-  }
-}
-
-namespace {
-  struct Rows {
-    std::vector<oly::ecs::Entity> entities;
-  };
-
-  // A holds the index of its row, and the neighbour is the next row: the last row of a block reads a row of another block.
-  void sumWithNeighbour(Query<Cell, const A> cells, Lookup<const A> lookup, Lookup<const Cell> written, Res<const Rows> rows) {
-    cells.eachParallel([&](BlockContext<oly::app::NoOutput>&, Cell& cell, const A& a) {
-      const oly::ecs::Entity neighbour = rows->entities[(a.value + 1) % rows->entities.size()];
-
-      cell.x = static_cast<float>(a.value + lookup.get(neighbour).value);
-      cell.y = written.has(neighbour) ? 1.0f : 0.0f;
-    });
-  }
-
-  void writeOwnRowByLookup(Query<Cell> cells, Lookup<B> lookup) {
-    cells.eachParallel([&](BlockContext<oly::app::NoOutput>&, oly::ecs::Entity entity, Cell& cell) {
-      B& own = lookup.get(entity);
-
-      own.second = own.first + 1;
-      cell.x = static_cast<float>(own.second);
-    });
-  }
-
-  // The second loop writes A, not Cell, so its blocks may read any Cell the first one wrote.
-  void writeThenReadNeighbour(Query<Cell, const A> writer, Query<A> reader, Lookup<const Cell> lookup, Res<const Rows> rows) {
-    writer.eachParallel([](BlockContext<oly::app::NoOutput>&, Cell& cell, const A& a) { cell.x = static_cast<float>(a.value); });
-
-    reader.eachParallel([&](BlockContext<oly::app::NoOutput>&, A& a) {
-      const oly::ecs::Entity neighbour = rows->entities[(a.value + 1) % rows->entities.size()];
-
-      a.value = static_cast<uint64_t>(lookup.get(neighbour).x);
-    });
-  }
-
-  constexpr uint32_t NeighbourRows = ParallelBlockRows * 3 + 7;
-
-  template <auto System>
-  void runOnRows(oly::ecs::World& world, uint32_t threadCount) {
-    Engine engine(world, threads(threadCount));
-    Rows& rows = world.insertResource(Rows());
-
-    for (uint64_t index = 0; index < NeighbourRows; ++index) {
-      rows.entities.push_back(world.spawn(Cell{}, A{index}, B{index, 0}));
-    }
-
-    engine.addSystem<System>(Update{}, "rows");
-    runSteps(engine, 1);
     CHECK_INVARIANTS(world);
   }
 }
