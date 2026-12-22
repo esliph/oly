@@ -351,6 +351,8 @@ The launcher's messages start with `oly: `; a command's start with `oly <command
 | `could not read the latest version from <url>` | `oly new`, `oly doctor` outside a game, `oly upgrade`, `oly self-update` | the latest release could not be reached | check the network, or name the version: `oly new --version <version>`, `oly upgrade <version>` |
 | `could not read the version from project(Oly VERSION) in <checkout>/CMakeLists.txt` | launcher, [local mode](cli.md#local-mode) | `OLY_ENGINE_DIR` names a folder that is not an engine checkout | point `OLY_ENGINE_DIR` at the checkout |
 | `OLY_ENGINE_DIR is not a directory: <path>` | launcher, every command | the checkout path is wrong | fix the path |
+| `could not install the engine package from <url>` | `oly build`, `oly test`, `oly run`, `oly package` | the download failed or the archive is cut; nothing of it stays | check the network and that release `v<version>` has that file, then run the command again |
+| `OLY_PACKAGE_DIR has no engine package: <folder>` | the same commands | the variable names a folder with no `lib/cmake/Oly/OlyConfig.cmake` | unset it: only the images set it |
 | `could not install oly-tools <version> from <url>` | launcher | the download failed: no network, a version that was never released, or a wrong `OLY_RELEASE_URL` | check the network and that release `v<version>` exists |
 | `could not create <folder>`, `could not move oly-tools <version> into <folder>` | launcher | `~/.oly` is not writable | make `~/.oly` (or `OLY_HOME`) writable |
 | `oly-tools <version> has no launcher to copy into <folder>` | `oly upgrade` | the release predates the launcher in `oly-tools` | pick a newer version |

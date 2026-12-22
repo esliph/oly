@@ -90,6 +90,89 @@ _engine_source() {
   fi
 }
 
+# The platform of the engine package that the compiler of this build links. On Windows, MSYS2 has one MinGW per C runtime.
+_engine_package_platform() {
+  if [ "$(_platform)" = linux-x64 ]; then
+    if [ "$_target" = windows ]; then
+      echo windows-x64-msvcrt
+    else
+      echo linux-x64
+    fi
+  elif printf '#include <cstdlib>\n' | g++ -dM -E -x c++ - | tr -d '\r' | grep -Eq '^#define _UCRT( |$)'; then
+    echo windows-x64-ucrt
+  else
+    echo windows-x64-msvcrt
+  fi
+}
+
+# The engine package of an image is in OLY_PACKAGE_DIR; elsewhere each platform has its folder beside the tools.
+_engine_package_folder() {
+  printf '%s\n' "${OLY_PACKAGE_DIR:-${OLY_TOOLS_DIR:?}/package/$1}"
+}
+
+_has_engine_package() {
+  [ -f "$1/lib/cmake/Oly/OlyConfig.cmake" ]
+}
+
+# A CMakeLists.txt older than the prebuilt engine has no FIND_PACKAGE_ARGS, and CMake then ignores the package.
+_takes_engine_package() {
+  [ -z "$(_engine_source)" ] && grep -Eq '^[^#]*FIND_PACKAGE_ARGS' CMakeLists.txt 2> /dev/null
+}
+
+# _download_engine_package <platform> <folder>: extracted beside its final folder and moved in whole, as install_tools of the
+# launcher does.
+_download_engine_package() {
+  _package_name=oly-$(_env_value OLY_VERSION)-$1
+  _url=${OLY_RELEASE_URL:-https://github.com/esliph/oly/releases}/download/v$(_env_value OLY_VERSION)/$_package_name.tar.gz
+  _download=$(dirname "$2")/.download-$1-$$
+
+  mkdir -p "$_download" || _fail 1 "could not create $_download"
+  trap 'rm -rf "$_download"; exit 1' INT TERM HUP
+  printf 'downloading %s\n' "$_url"
+
+  # tar reads the archive by a relative path: an absolute one such as C:/... would be taken for a remote host.
+  if curl -fsSL "$_url" -o "$_download/package.tar.gz" && (cd "$_download" && tar -xzf package.tar.gz) && _has_engine_package "$_download/$_package_name"; then
+    # A complete folder from a parallel run stays, since mv would move the new one inside it.
+    if ! _has_engine_package "$2"; then
+      rm -rf "$2"
+      mv "$_download/$_package_name" "$2" || { rm -rf "$_download"; _fail 1 "could not move the engine package to $2"; }
+    fi
+
+    rm -rf "$_download"
+  else
+    rm -rf "$_download"
+    _fail 1 "could not install the engine package from $_url"
+  fi
+
+  trap - INT TERM HUP
+}
+
+# Sets what a desktop build passes on every configure, empty included, so that a build folder can change mode: _source, the
+# engine's source (local mode or a staged release), and _package_config, the folder of OlyConfig.cmake.
+_select_engine() {
+  _source=$(_engine_source)
+  _package_config=
+
+  if [ -n "$_source" ]; then
+    return 0
+  fi
+
+  if ! _takes_engine_package; then
+    echo 'this game builds the engine from source: see "Use the prebuilt engine" in upgrade-the-engine.md'
+    return 0
+  fi
+
+  _package_platform_name=$(_engine_package_platform)
+  _package_folder=$(_engine_package_folder "$_package_platform_name")
+
+  if ! _has_engine_package "$_package_folder"; then
+    [ -z "${OLY_PACKAGE_DIR:-}" ] || _fail 1 "OLY_PACKAGE_DIR has no engine package: $OLY_PACKAGE_DIR"
+    _download_engine_package "$_package_platform_name" "$_package_folder"
+  fi
+
+  _package_config=$(_host_path "$_package_folder/lib/cmake/Oly")
+}
+
 # An unbounded -j is unbounded with Makefiles: a native game built with --docker peaked
 # at 151 runnable processes, the 12 cores and 4.1 GiB of Docker Desktop (measured 2026-11-25).
 _build_jobs=6
@@ -156,9 +239,10 @@ _build_type() {
 }
 
 _build_native() {
-  _source=$(_engine_source)
+  _select_engine
   _directory=$(_cmake_directory)
-  cmake -S . -B "$_directory" $(_generator_arguments) $(_toolchain_arguments) -DCMAKE_BUILD_TYPE=$(_build_type) -DOLY_BUILD_NATIVE_HOST=ON "-DFETCHCONTENT_SOURCE_DIR_OLY=$_source"
+  cmake -S . -B "$_directory" $(_generator_arguments) $(_toolchain_arguments) -DCMAKE_BUILD_TYPE=$(_build_type) -DOLY_BUILD_NATIVE_HOST=ON \
+    "-DFETCHCONTENT_SOURCE_DIR_OLY=$_source" "-Doly_DIR=$_package_config"
   cmake --build "$_directory" -j "$_build_jobs"
 }
 
@@ -184,14 +268,14 @@ _package() {
   _name=$_game-$_version-$(_package_platform)
   _staging=dist/.staging-$$
   _stage=$_staging/stage
-  _source=$(_engine_source)
+  _select_engine
   _directory=$(_cmake_directory)
   _flags="-O3 -DNDEBUG -g"
 
   # -g goes in CMAKE_*_FLAGS_RELEASE, not CMAKE_*_FLAGS, which would erase the -D__USE_MINGW_ANSI_STDIO=1 of the MinGW toolchain file.
   mkdir -p "$_stage" || _fail 1 "could not create $_staging"
   cmake -S . -B "$_directory" $(_generator_arguments) $(_toolchain_arguments) -DCMAKE_BUILD_TYPE=Release -DOLY_DISTRIBUTION=ON -DOLY_BUILD_NATIVE_HOST=ON \
-    "-DCMAKE_C_FLAGS_RELEASE=$_flags" "-DCMAKE_CXX_FLAGS_RELEASE=$_flags" "-DFETCHCONTENT_SOURCE_DIR_OLY=$_source" \
+    "-DCMAKE_C_FLAGS_RELEASE=$_flags" "-DCMAKE_CXX_FLAGS_RELEASE=$_flags" "-DFETCHCONTENT_SOURCE_DIR_OLY=$_source" "-Doly_DIR=$_package_config" \
     && cmake --build "$_directory" --target "${_game}_package" -j "$_build_jobs" \
     && cmake --install "$_directory" --component "${_game}_package" --prefix "$_stage" \
     || _package_fail "building the package failed (see above)"
@@ -446,7 +530,7 @@ _build_web() {
   _directory=$(_cmake_directory)
   cmake -S . -B "$_directory" $(_generator_arguments) \
     "-DCMAKE_TOOLCHAIN_FILE=$(_host_path "$EMSDK")/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake" \
-    -DCMAKE_BUILD_TYPE=Debug "-DOLY_SCHEMA_TOOL=$_tool" "-DFETCHCONTENT_SOURCE_DIR_OLY=$_source"
+    -DCMAKE_BUILD_TYPE=Debug "-DOLY_SCHEMA_TOOL=$_tool" "-DFETCHCONTENT_SOURCE_DIR_OLY=$_source" -Doly_DIR=
   # The TS code imports the generated schema, so it exists before tsc.
   cmake --build "$_directory" --target oly_typescript_schemas
   cmake --build "$_directory" -j "$_build_jobs"
@@ -545,6 +629,21 @@ _doctor_native() {
     esac
   else
     _doctor_minimum g++ "$(g++ -dumpversion)" "$(_toolchain_value GCC_MINIMUM)" "install GCC $(_toolchain_value GCC_MINIMUM) or newer"
+  fi
+}
+
+# The engine package of a desktop game that uses one. No line on a host with no g++, which cannot tell the platform.
+_doctor_engine_package() {
+  if [ "$1" != native ] || [ ! -f oly.env ] || ! _takes_engine_package || ! command -v g++ > /dev/null 2>&1; then
+    return 0
+  fi
+
+  _package_platform_name=$(_engine_package_platform)
+
+  if _has_engine_package "$(_engine_package_folder "$_package_platform_name")"; then
+    _doctor_report ok "engine package $_package_platform_name $(_env_value OLY_VERSION) (present)"
+  else
+    _doctor_report ok "engine package $_package_platform_name $(_env_value OLY_VERSION) (the next build downloads it)"
   fi
 }
 
@@ -1059,7 +1158,14 @@ doctor: ## check the host tools against toolchain.env
     *) _fail 64 "--environment is web or native" ;;
   esac
 
-  _doctor "$environments" "$runner"
+  doctor_status=0
+  _doctor "$environments" "$runner" || doctor_status=$?
+
+  if [ "$runner" != docker ]; then
+    _doctor_engine_package "$environments"
+  fi
+
+  exit "$doctor_status"
 
 version-at-least: ## exit 0 when <found> is at least <minimum>
   _version_at_least "$1" "$2"

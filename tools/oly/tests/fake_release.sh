@@ -1,4 +1,4 @@
-# Sourced by launcher_test.sh: builds a release tree laid out as GitHub serves it, so OLY_RELEASE_URL=file://<tree> works.
+# Sourced by the tests that download: builds a release tree laid out as GitHub serves it, so OLY_RELEASE_URL=file://<tree> works.
 
 # The stub spur prints what the launcher handed it, so a test can read it back.
 write_stub_spur() {
@@ -54,4 +54,28 @@ add_release() {
 set_latest() {
   mkdir -p "$1/latest/download"
   printf '%s\n' "$2" > "$1/latest/download/VERSION"
+}
+
+# fake_engine_package <folder>: what oly reads of an engine package, and enough bytes for a cut archive to be broken.
+fake_engine_package() {
+  mkdir -p "$1/lib/cmake/Oly"
+  : > "$1/lib/cmake/Oly/OlyConfig.cmake"
+  head -c 65536 /dev/urandom > "$1/lib/filler"
+}
+
+# add_engine_package <tree> <version> <platform> [cut]: download/v<version>/oly-<version>-<platform>.tar.gz. cut keeps its first half.
+add_engine_package() {
+  staging=$(mktemp -d)
+  name=oly-$2-$3
+  archive=$1/download/v$2/$name.tar.gz
+  fake_engine_package "$staging/$name"
+  mkdir -p "$1/download/v$2"
+  tar -czf "$archive" -C "$staging" "$name"
+
+  if [ "${4:-}" = cut ]; then
+    head -c 32768 "$archive" > "$archive.cut"
+    mv "$archive.cut" "$archive"
+  fi
+
+  rm -rf "$staging"
 }

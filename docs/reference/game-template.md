@@ -23,7 +23,7 @@ Both environments get these files.
 | Template file | In `<game>/` | What it holds |
 |---|---|---|
 | `common/oly.env` | `oly.env` | the keys of [`oly.env`](#olyenv); `OLY_RUNNER=host` |
-| `common/CMakeLists.txt` | `CMakeLists.txt` | reads `OLY_VERSION` from `oly.env` (configure stops with `oly.env has no OLY_VERSION` without it), fetches the engine at the tag `v<version>` with `FetchContent` and includes `cmake/game.cmake` |
+| `common/CMakeLists.txt` | `CMakeLists.txt` | reads `OLY_VERSION` from `oly.env` (configure stops with `oly.env has no OLY_VERSION` without it), declares the engine at the tag `v<version>` with `FetchContent`, whose `FIND_PACKAGE_ARGS` lets the prebuilt engine of that version take its place ([The prebuilt engine](cmake.md#the-prebuilt-engine)), and includes `cmake/game.cmake` |
 | `common/game.oly` | `<game>.oly` | the schema: `tag Player` and `action move: axis2d` |
 | `common/gitignore` | `.gitignore` | `build/`, `dist/`, `node_modules/`, `web/dist/`, `web/schema/` and `*.tsbuildinfo` |
 | `common/gitattributes` | `.gitattributes` | `oly text eol=lf` |

@@ -1,4 +1,5 @@
 . "$(dirname "$0")/assert.sh"
+. "$(dirname "$0")/fake_release.sh"
 
 work=$(mktemp -d)
 trap 'rm -rf "$logs" "$work"' EXIT
@@ -21,6 +22,10 @@ echo 14.2.0
 chmod +x "$stubs/g++"
 export CMAKE_LOG=$work/cmake.log
 PATH=$stubs:$PATH
+
+# The engine package of an image, so that a pinned build downloads nothing.
+export OLY_PACKAGE_DIR=$work/engine-package
+fake_engine_package "$OLY_PACKAGE_DIR"
 
 run_task "$work" new meu-jogo --environment native
 

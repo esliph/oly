@@ -4,7 +4,7 @@
 . "$(dirname "$0")/../../oly/tests/assert.sh"
 
 platform=${1:-}
-archives=${2:-}
+archives=$(cd "${2:-.}" 2> /dev/null && pwd)
 
 [ "$#" -eq 2 ] || { echo "usage: engine_package_run.sh <platform> <folder of the archive>" >&2; exit 64; }
 
@@ -204,8 +204,24 @@ if [ "$platform" = linux-x64 ]; then
 fi
 
 if [ "$platform" = linux-x64 ]; then
-  sh "$repository/tools/release/tests/system_sdl3_run.sh" "$work" "$package" "$builds/Debug/_deps/sdl3-src" "$builds/Debug/_deps/imgui-src"
-  check "a game builds against an installed SDL3" test $? -eq 0
+  sdl3_source=$builds/Debug/_deps/sdl3-src
+  imgui_source=$builds/Debug/_deps/imgui-src
+  tests=$repository/tools/release/tests
+
+  sh "$tests/system_sdl3_run.sh" "$work" "$package" "$sdl3_source" "$imgui_source" > "$work/system-sdl3.log" 2>&1 &
+  system_sdl3_run=$!
+  sh "$tests/oly_modes_run.sh" "$work" "$package" "$archive" "$sdl3_source" "$imgui_source" > "$work/oly-modes.log" 2>&1 &
+  oly_modes_run=$!
+
+  wait "$system_sdl3_run"
+  system_sdl3_status=$?
+  cat "$work/system-sdl3.log"
+  check "a game builds against an installed SDL3" test "$system_sdl3_status" -eq 0
+
+  wait "$oly_modes_run"
+  oly_modes_status=$?
+  cat "$work/oly-modes.log"
+  check "a game changes the mode of its engine" test "$oly_modes_status" -eq 0
 fi
 
 release_game=$work/consumer-Release-package/games/consumer$executable_suffix

@@ -1,4 +1,5 @@
 . "$(dirname "$0")/assert.sh"
+. "$(dirname "$0")/fake_release.sh"
 
 work=$(mktemp -d)
 trap 'rm -rf "$logs" "$work"' EXIT
@@ -26,6 +27,10 @@ cp "$stubs/g++" "$stubs/x86_64-w64-mingw32-g++-posix"
 export DOCKER_LOG=$work/docker.log
 export CMAKE_LOG=$work/cmake.log
 PATH=$stubs:$PATH
+
+# The engine package of an image, so that a pinned build downloads nothing.
+export OLY_PACKAGE_DIR=$work/engine-package
+fake_engine_package "$OLY_PACKAGE_DIR"
 
 run_task "$work" new native-game --environment native
 mkdir "$work/web-game"

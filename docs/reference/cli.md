@@ -115,6 +115,7 @@ Each line starts with one status, then the tool and what to install:
 | `ninja` | on Windows | `NINJA_MINIMUM` or newer |
 | `g++` | desktop game | `GCC_MINIMUM` or newer; on Windows a MinGW `g++`, `MINGW_GCC_MINIMUM` or newer |
 | `emcc`, `node`, `npm` | web game | `emcc` at exactly `EMSDK_VERSION` |
+| `engine package` | a desktop game that uses the prebuilt engine, outside local mode | nothing: the line says `(present)` or `(the next build downloads it)` |
 | `docker compose` | with `--docker` | present; the other checks do not run |
 
 Inside a game, `oly doctor` checks the game's environment, and `OLY_RUNNER=docker` in `oly.env` makes it check only `docker compose`. Outside a game it checks both environments, with the tools of the latest release or, in local mode, of the checkout. `--environment`, `--docker` and `--host` override these. `oly doctor` does not check `curl`, `tar`, `git`, `make`, the X11 and Wayland headers or Wine.
@@ -148,7 +149,9 @@ The game executable is `<folder>/games/<target>` (`.exe` on Windows). A web buil
 
 `oly test` ignores the arguments after the options. `oly run` on a desktop game runs the executable with the arguments after the options; on a web game it serves `build/web/` on port 8000 and ignores them.
 
-A web build always builds `Debug`. It stops when `EMSDK` is not set, and when `package.json` names `@oly` tarballs of another version than `oly.env`.
+A desktop build of a pinned version uses the [prebuilt engine](cmake.md#the-prebuilt-engine). The first build downloads `oly-<version>-<platform>.tar.gz` into `$OLY_HOME/versions/<version>/package/<platform>/`; the images already hold it. The platform is `linux-x64` on Linux, `windows-x64-msvcrt` for `--platform windows` on Linux, and on Windows `windows-x64-ucrt` or `windows-x64-msvcrt`, as the C runtime of `g++`. The engine compiles from source in local mode, and in a game whose `CMakeLists.txt` has no `FIND_PACKAGE_ARGS` ([Use the prebuilt engine](../how-to/upgrade-the-engine.md#use-the-prebuilt-engine)).
+
+A web build always builds `Debug`, and compiles the engine from source. It stops when `EMSDK` is not set, and when `package.json` names `@oly` tarballs of another version than `oly.env`.
 
 ### `oly package`
 
@@ -217,9 +220,9 @@ When `OLY_ENGINE_DIR` names a checkout of the engine, `oly` runs in local mode. 
 | Part | Pinned version | Local mode |
 |---|---|---|
 | tools and template | `$OLY_HOME/versions/<version>/` | `tools/oly/` and `templates/game/` of the checkout |
-| C++ engine | fetched at the tag `v<version>` | the checkout |
+| C++ engine | desktop game: the prebuilt engine of the release; web game: fetched at the tag `v<version>` | the checkout |
 | `oly-schema` of a web game | prebuilt, in the tools of the version | built from the checkout into `build/oly-schema/` |
-| `oly-schema` of a desktop game | built with the game from the fetched source | built with the game from the checkout |
+| `oly-schema` of a desktop game | prebuilt, in the engine package | built with the game from the checkout |
 | npm packages | the tarballs of the release | the tarballs, with `@oly/core` and `@oly/web-host` compiled from the checkout over them |
 | Docker image | `ghcr.io/esliph/oly-*:<version>` | the same image, with the checkout mounted at `/oly` |
 
@@ -230,8 +233,9 @@ When `OLY_ENGINE_DIR` names a checkout of the engine, `oly` runs in local mode. 
 | Variable | Meaning |
 |---|---|
 | `OLY_ENGINE_DIR` | an engine checkout: [local mode](#local-mode) |
-| `OLY_HOME` | where `oly` keeps the downloaded versions. Default: `~/.oly` |
+| `OLY_HOME` | where `oly` keeps the downloaded versions, with their engine packages. Default: `~/.oly` |
 | `OLY_RELEASE_URL` | where `oly` downloads releases from. Default: `https://github.com/esliph/oly/releases` |
+| `OLY_PACKAGE_DIR` | set in the images `oly-dev` and `oly-windows`: the folder of their engine package. When it is set, `oly` never downloads one |
 | `EMSDK` | set by emsdk's `emsdk_env.sh`; a web build on the host needs it |
 
 The keys of `oly.env` are in [The game template](game-template.md#olyenv).

@@ -46,6 +46,20 @@ Make the changes `### Migration` lists, then:
 
 Commit `./oly`, `oly.env` and, for a web game, `package.json` and `package-lock.json` together.
 
+## Use the prebuilt engine
+
+A desktop game made before the prebuilt engine compiles the engine from source, and `oly build` prints `this game builds the engine from source`. To use the prebuilt one, add the last line below to `FetchContent_Declare` in the game's `CMakeLists.txt`:
+
+```cmake
+FetchContent_Declare(oly
+  GIT_REPOSITORY https://github.com/esliph/oly.git
+  GIT_TAG v${OLY_VERSION}
+  GIT_SHALLOW TRUE
+  FIND_PACKAGE_ARGS ${OLY_VERSION} EXACT CONFIG NAMES Oly)
+```
+
+The next `./oly build` downloads the engine package of the pinned version. It works in the same build folder. When the package does not fit the compiler, the configure says why and compiles the engine from source ([The reasons](../reference/cmake.md#the-prebuilt-engine)).
+
 ## See also
 
 - [The `oly` command](../reference/cli.md): every command and option.
