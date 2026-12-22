@@ -445,7 +445,6 @@ export class Engine {
 
     if (typeof other === "string") {
       this.#orderSystemByName(operation, name, self, other);
-
       return;
     }
 

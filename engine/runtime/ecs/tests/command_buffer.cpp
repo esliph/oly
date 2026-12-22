@@ -288,17 +288,20 @@ TEST_CASE("R-CB-4: destroy discards earlier commands; spawn+destroy releases the
 TEST_CASE("R-CB-4: a repeated destroy is ignored") {
   oly::ecs::World coalesced, sequential;
   int coalescedRemovals = 0, sequentialRemovals = 0;
+
   coalesced.onRemove<A>(&countRemoval, &coalescedRemovals);
   sequential.onRemove<A>(&countRemoval, &sequentialRemovals);
 
   auto record = [](oly::ecs::World& world, oly::ecs::CommandBuffer& commandBuffer) {
     auto live = world.spawn(A{1});
     auto spawned = commandBuffer.spawn();
+
     // Destroyed in the order the two first appear in the buffer: the coalesced flush frees the slots in that order.
     commandBuffer.destroy(spawned);
     commandBuffer.destroy(live);
     commandBuffer.destroy(spawned);
     commandBuffer.destroy(live);
+
     return std::pair{live, spawned};
   };
 
@@ -306,6 +309,7 @@ TEST_CASE("R-CB-4: a repeated destroy is ignored") {
   auto sequentialCommands = sequential.commands();
   const auto [live, spawned] = record(coalesced, coalescedCommands);
   const auto entities = record(sequential, sequentialCommands);
+
   REQUIRE(entities == std::pair{live, spawned});
 
   coalesced.flush(coalescedCommands);
@@ -323,6 +327,7 @@ TEST_CASE("R-CB-4: a repeated destroy is ignored") {
 
   // A slot freed twice would hand the same index out twice.
   const auto first = coalesced.spawn(), second = coalesced.spawn(), third = coalesced.spawn();
+
   CHECK(first == sequential.spawn());
   CHECK(second == sequential.spawn());
   CHECK(third == sequential.spawn());

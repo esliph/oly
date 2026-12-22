@@ -103,6 +103,7 @@ namespace {
   std::vector<std::byte> withContactByteCount(std::vector<std::byte> save, uint32_t byteCount) {
     const size_t offset = contactBytesOffset(save);
     uint32_t savedByteCount = 0;
+
     std::memcpy(&savedByteCount, save.data() + offset - sizeof savedByteCount, sizeof savedByteCount);
     REQUIRE(byteCount < savedByteCount);
 

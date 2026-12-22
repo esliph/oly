@@ -24,6 +24,7 @@ namespace oly::render2d::detail {
     template <class Before>
     size_t takeDisplaced(std::vector<uint32_t>& indices, size_t sortedCount, std::vector<uint32_t>& displaced, Before before) {
       size_t kept = sortedCount;
+
       displaced.clear();
 
       for (size_t position = sortedCount; position < indices.size(); ++position) {
