@@ -178,7 +178,7 @@ The command checks every field of the log before it names a file or runs a tool.
 
 ### `oly upgrade`
 
-`oly upgrade [<version>]` moves the game to the release `<version>`, or to the latest release without it. Without `<version>`, a game that pins a version newer than the latest release stops with 64, and nothing changes.
+`oly upgrade [<version>]` moves the game to the release `<version>`, or to the latest release without it. A pre-release such as `0.3.0-rc.1` is older than `0.3.0`. Without `<version>`, a game that pins a version newer than the latest release stops with 64, and nothing changes.
 
 1. Downloads the tools of `<version>`. A version that does not exist leaves the game unchanged.
 2. Prints `already on <version>` and stops when `oly.env` pins `<version>`, `./oly` is that version's launcher, and `package.json` (when there is one) names that version's tarballs.
@@ -189,7 +189,7 @@ The steps of a move: [Upgrade the engine](../how-to/upgrade-the-engine.md).
 
 ### `oly self-update`
 
-`oly self-update` replaces the file that is running with the launcher of the latest release, and prints `oly <old> -> <new>`. Through a symbolic link, it replaces the file the link names. It prints `already on <version>` when the launcher is the latest, and changes nothing when the launcher is newer than the latest release. A failure leaves the file as it was.
+`oly self-update` replaces the file that is running with the launcher of the latest release, and prints `oly <old> -> <new>`. Through a symbolic link, it replaces the file the link names. The new file keeps the permissions of the old one, and its owner can run it. It prints `already on <version>` when the launcher is the latest, and changes nothing when the launcher is newer than the latest release. A failure leaves the file as it was.
 
 | Refused | Exit | Do instead |
 |---|---|---|

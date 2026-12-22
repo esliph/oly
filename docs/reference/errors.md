@@ -338,13 +338,13 @@ The launcher's messages start with `oly: `; a command's start with `oly <command
 | `could not install oly-tools <version> from <url>` | launcher | the download failed: no network, a version that was never released, or a wrong `OLY_RELEASE_URL` | check the network and that release `v<version>` exists |
 | `could not create <folder>`, `could not move oly-tools <version> into <folder>` | launcher | `~/.oly` is not writable | make `~/.oly` (or `OLY_HOME`) writable |
 | `oly-tools <version> has no launcher to copy into <folder>` | `oly upgrade` | the release predates the launcher in `oly-tools` | pick a newer version |
-| `could not replace <folder>/oly with the launcher of <version>` | `oly upgrade` | the cached launcher is cut or does not parse, or the folder is read-only | delete `~/.oly/versions/<version>` and run `./oly upgrade <version>` again |
+| `could not replace <folder>/oly with the launcher of <version>` | `oly upgrade` | the cached launcher is cut or does not parse, the folder is read-only, or `<folder>/oly` is a folder | move a folder named `oly` away, or delete `~/.oly/versions/<version>`, then run `oly upgrade <version>` again |
 | `usage: oly self-update` | `oly self-update` | an argument | run it with none |
 | `this is a game's oly: run ./oly upgrade, which moves the launcher and the engine together` | `oly self-update` | the running file is a game's `./oly` | run `./oly upgrade` |
 | `there is no file to update: download oly to a file first` | `oly self-update` | the launcher came through a pipe | download `oly` to a file |
 | `this oly comes from a checkout of the engine: update the checkout with Git` | `oly self-update` | the launcher is the one of an engine checkout | update the checkout |
 | `could not replace <file>: its folder is not writable` | `oly self-update` | no write permission | make the folder writable |
-| `could not replace <file> with the launcher from <url>` | `oly self-update` | the download failed, or the copy is cut or does not parse; the file is unchanged | check the network and run it again |
+| `could not replace <file> with the launcher from <url>` | `oly self-update` | the temporary file beside `<file>` could not be made, the download failed, or the copy is cut or does not parse; the file is unchanged | check the network and the free disk space, then run it again |
 | `could not rewrite <file>` | `oly upgrade` | `oly.env` or `package.json` is read-only | make the file writable |
 | `usage: oly new <directory> --environment web\|native [--name <name>]` | `oly new` | no directory, or two | pass one directory |
 | `--name needs a value` | `oly new` | `--name` has no value or an empty one | pass `--name <name>` |

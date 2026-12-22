@@ -54,7 +54,12 @@ PATH=$work/bin:$PATH
 export PATH
 
 (cd "$work" && oly new "staged-$environment" --environment "$environment") || fail 1 "creating the game with the installed oly failed"
-(cd "$game" && oly platform) || fail 1 "the installed oly did not run the game's ./oly"
+
+# A stub for one run: without the hand-over, the installed oly runs the task itself and also succeeds.
+mv "$game/oly" "$work/game-oly" && printf 'echo stub "$@"\n' > "$game/oly" || fail 1 "could not stub $game/oly"
+[ "$(cd "$game" && oly platform)" = "stub platform" ] || fail 1 "the installed oly did not run the game's ./oly"
+mv "$work/game-oly" "$game/oly" || fail 1 "could not restore $game/oly"
+
 [ "$(cd "$work" && oly self-update)" = "already on $version" ] || fail 1 "oly self-update did not report the latest release $version"
 
 [ "$(cd "$game" && sh ./oly --version | head -n 1)" = "oly $version" ] || fail 1 "the game's ./oly is not oly $version"

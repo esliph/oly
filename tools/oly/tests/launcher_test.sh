@@ -269,7 +269,12 @@ keep() {
 }
 
 unchanged() {
-  cmp -s "$1" "$work/kept" && [ ! -e "$1.oly-new" ]
+  cmp -s "$1" "$work/kept" && no_temporary "$(dirname "$1")"
+}
+
+# no_temporary <folder>: the launcher left no temporary file in it, whether oly.oly-new or a mktemp .oly-new.XXXXXX.
+no_temporary() {
+  [ -z "$(find "$1" -maxdepth 1 -name '*.oly-new*')" ]
 }
 
 set_latest "$tree" 0.2.0
@@ -280,7 +285,7 @@ check "self-update: exit 0" exit_is 0
 check "self-update: names both versions" stdout_is "oly 0.1.0 -> 0.2.0"
 check "self-update: the file is the latest launcher" cmp -s "$global" "$tree/download/v0.2.0/oly"
 check "self-update: the file is executable" test -x "$global"
-check "self-update: no temporary file is left" test ! -e "$global.oly-new"
+check "self-update: no temporary file is left" no_temporary "$work/bin"
 
 keep "$global"
 run_as "$global" "$work/empty" self-update
@@ -377,6 +382,53 @@ if [ "$(id -u)" -ne 0 ]; then
   check "self-update in a locked folder: unchanged" unchanged "$work/locked/oly"
 fi
 
+for permissions in 077:755 022:700; do
+  mode=${permissions#*:}
+  install_global "$global" 0.1.0
+  chmod "$mode" "$global"
+  previous_umask=$(umask)
+  umask "${permissions%:*}"
+  run_as "$global" "$work/empty" self-update
+  umask "$previous_umask"
+  check "self-update of a $mode launcher: exit 0" exit_is 0
+  check "self-update of a $mode launcher: keeps its permissions" test "$(stat -c %a "$global")" = "$mode"
+done
+
+install_global "$global" 0.1.0
+printf 'mine\n' > "$global.oly-new"
+run_as "$global" "$work/empty" self-update
+check "self-update beside a file named oly.oly-new: exit 0" exit_is 0
+check "self-update beside a file named oly.oly-new: updated" cmp -s "$global" "$tree/download/v0.2.0/oly"
+check "self-update beside a file named oly.oly-new: that file is unchanged" test "$(cat "$global.oly-new" 2> /dev/null)" = mine
+rm -f "$global" "$global.oly-new"
+
+install_global "$global" 0.1.0
+printf 'mine\n' > "$work/outside"
+ln -s "$work/outside" "$global.oly-new"
+run_as "$global" "$work/empty" self-update
+check "self-update beside a link named oly.oly-new: exit 0" exit_is 0
+check "self-update beside a link named oly.oly-new: the linked file is unchanged" test "$(cat "$work/outside")" = mine
+check "self-update beside a link named oly.oly-new: the launcher is a file" test ! -L "$global"
+check "self-update beside a link named oly.oly-new: the link stays" test -L "$global.oly-new"
+rm -f "$global" "$global.oly-new"
+
+# This curl sends TERM to the launcher once the download is on disk, so the launcher stops with the temporary file there.
+mkdir "$work/interrupting"
+cat > "$work/interrupting/curl" << STUB
+#!/bin/sh
+"$(command -v curl)" "\$@" || exit
+[ "\${3:-}" != -o ] || kill -TERM "\$PPID"
+STUB
+chmod +x "$work/interrupting/curl"
+install_global "$global" 0.1.0
+keep "$global"
+previous_path=$PATH
+PATH=$work/interrupting:$PATH
+run_as "$global" "$work/empty" self-update
+PATH=$previous_path
+check "interrupted self-update: exit 1" exit_is 1
+check "interrupted self-update: unchanged" unchanged "$global"
+
 make_game behind 0.1.0
 run_oly "$work/behind" upgrade
 check "upgrade to the latest: exit 0" exit_is 0
@@ -402,6 +454,42 @@ check "upgrade of a newer pin: ./oly unchanged" unchanged "$work/ahead/oly"
 run_oly "$work/ahead" upgrade 0.2.0
 check "explicit downgrade: exit 0" exit_is 0
 check "explicit downgrade: oly.env pins it" grep -qxF OLY_VERSION=0.2.0 "$work/ahead/oly.env"
+
+add_release "$tree" 0.8.0
+set_latest "$tree" 0.8.0
+install_global "$global" 0.8.0-rc.1
+run_as "$global" "$work/empty" self-update
+check "self-update from a pre-release: exit 0" exit_is 0
+check "self-update from a pre-release: moves to the release" stdout_is "oly 0.8.0-rc.1 -> 0.8.0"
+
+make_game candidate 0.8.0-rc.1
+run_oly "$work/candidate" upgrade
+check "upgrade from a pre-release: exit 0" exit_is 0
+check "upgrade from a pre-release: moves to the release" grep -qxF OLY_VERSION=0.8.0 "$work/candidate/oly.env"
+
+set_latest "$tree" 0.8.0-rc.1
+install_global "$global" 0.8.0
+keep "$global"
+run_as "$global" "$work/empty" self-update
+check "self-update from a release to its pre-release: exit 0" exit_is 0
+check "self-update from a release to its pre-release: message" grep -qF "newer than the latest release 0.8.0-rc.1" "$logs/out"
+check "self-update from a release to its pre-release: unchanged" unchanged "$global"
+
+make_game released 0.8.0
+run_oly "$work/released" upgrade
+check "upgrade from a release to its pre-release: exit 64" exit_is 64
+check "upgrade from a release to its pre-release: names the pin" stderr_has "pins 0.8.0"
+set_latest "$tree" 0.2.0
+
+make_game folder-launcher 0.1.0
+mkdir "$work/folder-launcher/oly"
+cp "$work/folder-launcher/oly.env" "$work/folder-launcher.env"
+run_oly "$work/folder-launcher" upgrade 0.2.0
+check "./oly is a folder: exit 1" exit_is 1
+check "./oly is a folder: message" stderr_has "could not replace $work/folder-launcher/oly with the launcher of 0.2.0"
+check "./oly is a folder: oly.env unchanged" cmp -s "$work/folder-launcher/oly.env" "$work/folder-launcher.env"
+check "./oly is a folder: nothing is put in it" test -z "$(ls -A "$work/folder-launcher/oly")"
+check "./oly is a folder: no temporary file is left" no_temporary "$work/folder-launcher"
 
 # No release tree: the latest version cannot be read.
 released=$tree

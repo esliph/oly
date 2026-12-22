@@ -200,14 +200,14 @@ running_launcher() {
 }
 
 # place_launcher <temporary> <destination>: mv swaps the file whole, so the old one is never half written and the running
-# shell keeps reading it.
+# shell keeps reading it. -T: a folder at <destination> is an error, not a place to move the file into.
 place_launcher() {
-  sh -n "$1" && is_launcher "$1" && chmod +x "$1" && mv "$1" "$2"
+  sh -n "$1" && is_launcher "$1" && mv -T "$1" "$2"
 }
 
-# True when version $1 is later than $2.
+# True when version $1 is later than $2. With its first - written as ~, sort -V puts a pre-release before its release.
 is_newer() {
-  [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" = "$1" ]
+  [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sed 's/-/~/' | sort -V | tail -n 1 | sed 's/~/-/')" = "$1" ]
 }
 
 # True when package.json already names both tarballs of the version.
@@ -223,7 +223,7 @@ replace_launcher() {
 
   [ -f "$launcher_file" ] || fail 1 "oly-tools $version has no launcher to copy into $root"
 
-  if cp "$launcher_file" "$temporary" && place_launcher "$temporary" "$root/oly"; then
+  if cp "$launcher_file" "$temporary" && chmod +x "$temporary" && place_launcher "$temporary" "$root/oly"; then
     return 0
   fi
 
@@ -258,11 +258,14 @@ self_update_command() {
     exit 0
   fi
 
-  temporary=$file.oly-new
   url=$release_url/download/v$latest/oly
+  # mktemp: a fixed name could be a file, or a link, of the user's.
+  temporary=$(mktemp "$(dirname -- "$file")/.oly-new.XXXXXX") || fail 1 "could not replace $file with the launcher from $url"
   trap 'rm -f "$temporary"; exit 1' INT TERM HUP
 
-  if ! curl -fsSL "$url" -o "$temporary" || ! place_launcher "$temporary" "$file"; then
+  # mktemp makes the file 600: it takes the permissions of the one it replaces, and only the owner is sure to run it.
+  if ! curl -fsSL "$url" -o "$temporary" || ! chmod --reference="$file" "$temporary" || ! chmod u+x "$temporary" \
+    || ! place_launcher "$temporary" "$file"; then
     rm -f "$temporary"
     fail 1 "could not replace $file with the launcher from $url"
   fi
@@ -316,7 +319,6 @@ upgrade_command() {
     -e "s|/v[^/]*/oly-web-host-[^/]*\.tgz|/v$target/oly-web-host-$target.tgz|g"
   run_version "$target" "$root" sync
 }
-
 
 # With -C the Spurfile reads a relative checkout from the game root, not from where oly was run.
 if [ -n "${OLY_ENGINE_DIR:-}" ]; then
