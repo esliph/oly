@@ -65,6 +65,7 @@ Each row is a decision in force today: what was chosen, the reason, and the cost
 | Two plugin functions: `oly_add_engine_plugin` for the engine's (`oly::<name>`), `oly_add_plugin` for a game's and a third party's (`<name>`) | the engine's plugins keep their `oly::` names and a game's plugin needs no path in the repository root or `src/`; one CMake rule each | two conventions to document; a name that is `game`, `app` or `oly` is refused |
 
 | A game draws by components; `render2d` owns extraction and draw | a game says what is drawn with `Sprite` and `TileChunk`, so the snapshot layout, the batching and the chunk uploads change without touching a game | what the two components cannot say is drawn by the game's own system on the device, ordered against `render2d.drawFrame` |
+| Sprites of a layer are ordered by `depth`, atlas and entity, never by row | removing a row moves the last one into its place, so an order by rows swaps two overlapping sprites when an unrelated entity dies | 24 bytes of sort key for each extracted sprite; a sort in each frame whose order changed, about 0.4 ms for 100 000 sprites of which 100 die in the frame and 5 ms when every depth moves (2026-12-22); atlases that alternate in depth split the draw calls |
 
 ## Environments and clients
 

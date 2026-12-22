@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "draw_list.hpp"
+#include "draw_order.hpp"
 
 namespace oly::render2d {
   class Device;
@@ -45,8 +46,8 @@ namespace oly::render2d::detail {
     std::unordered_map<uint64_t, SDL_GPUBuffer*> chunks_; // keyed by entityKey
     std::unordered_map<uint64_t, AtlasTexture> atlases_; // keyed by the atlas handle
     std::unordered_map<uint64_t, uint64_t> rejectedRevisions_; // by atlas handle: a revision with no texture, not retried
-    std::vector<uint32_t> spriteOrder_;
-    std::vector<uint32_t> chunkOrder_;
+    DrawOrder spriteOrder_;
+    DrawOrder chunkOrder_;
 
    public:
     // Throws std::runtime_error with SDL's message when a pipeline or the sampler cannot be created.
@@ -69,7 +70,6 @@ namespace oly::render2d::detail {
     void releaseAtlas(const AtlasTexture& atlas) noexcept;
     void flushChunks(SDL_GPUCopyPass* pass);
     void uploadSprites(SDL_GPUCopyPass* pass, const DrawList& drawList);
-    void orderDraws(const DrawList& drawList);
     void drawLayers(Device& device, SDL_GPURenderPass* pass, const DrawList& drawList, const View& view);
     void drawChunk(Device& device, SDL_GPURenderPass* pass, const ExtractedChunk& chunk, const View& view);
     void drawSpriteRun(Device& device, SDL_GPURenderPass* pass, assets::UntypedHandle atlas, const View& view, uint32_t first, uint32_t count);

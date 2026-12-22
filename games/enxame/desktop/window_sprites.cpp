@@ -29,7 +29,7 @@ namespace enxame {
     void attach(Bare<Tag>& entities, oly::app::Commands& commands, const WindowAtlas& atlas, Kind kind, float size) {
       const uint16_t rectangle = std::to_underlying(kind) % PlaceholderRectangles;
 
-      entities.each([&](oly::ecs::Entity entity) { commands.add(entity, oly::render2d::Sprite{atlas.handle, rectangle, size, size, 255, 255, 255, 255, EntityLayer}); });
+      entities.each([&](oly::ecs::Entity entity) { commands.add(entity, oly::render2d::Sprite{atlas.handle, rectangle, size, size, 255, 255, 255, 255, EntityLayer, 0.0f}); });
     }
 
     void attachSprites(Bare<game::Enemy> enemies, Bare<game::Turret> turrets, Bare<game::Projectile> projectiles, Bare<game::BeltItem> beltItems, Bare<game::Assembler> assemblers, Bare<game::Vehicle> vehicles, Bare<game::VehicleTurret> vehicleTurrets, Bare<railgun::Body> slugs, oly::app::Res<const WindowAtlas> atlas, oly::app::Commands commands) {

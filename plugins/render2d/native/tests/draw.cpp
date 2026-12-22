@@ -99,8 +99,8 @@ namespace {
       green = engine.assets().load<Atlas>("green.atlas");
     }
 
-    void spawnSprite(Handle<Atlas> atlas, int16_t layer) {
-      world.spawn(Position{40.0f, 50.0f}, Sprite{atlas, 0, 10.0f, 10.0f, 255, 255, 255, 255, layer});
+    void spawnSprite(Handle<Atlas> atlas, int16_t layer, float depth = 0.0f) {
+      world.spawn(Position{40.0f, 50.0f}, Sprite{atlas, 0, 10.0f, 10.0f, 255, 255, 255, 255, layer, depth});
     }
 
     oly::ecs::Entity spawnChunk(uint16_t firstTile) {
@@ -176,6 +176,16 @@ TEST_CASE("a higher layer draws over a lower one whatever the spawn order") {
   session.frames(3);
 
   CHECK(session.pixel(LogicalLeft + 40, 50) == Green);
+}
+
+TEST_CASE("a higher depth draws over a lower one of another atlas in the same layer") {
+  Session session;
+  session.spawnSprite(session.red, 0, 2.0f);
+  session.spawnSprite(session.green, 0, 1.0f);
+
+  session.frames(3);
+
+  CHECK(session.pixel(LogicalLeft + 40, 50) == Red);
 }
 
 TEST_CASE("changing the atlas file redraws with its new pixels") {

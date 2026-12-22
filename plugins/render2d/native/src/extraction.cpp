@@ -6,6 +6,7 @@
 
 #include "chunk_versions.hpp"
 #include "draw_list.hpp"
+#include "draw_order.hpp"
 #include "oly/app/system_parameters.hpp"
 #include "oly/assets/store.hpp"
 #include "oly/essentials2d/schema.generated.hpp"
@@ -35,12 +36,13 @@ namespace oly::render2d::detail {
 
     void extractSprites(app::Query<const Sprite, const WorldTransform>& entities, const assets::Assets<Atlas>& atlases, ExtractionScratch& scratch, DrawList& drawList) {
       drawList.sprites.clear();
+      drawList.spriteKeys.clear();
 
       // Sprites of one atlas tend to sit together in a table, so the lookup runs once per run of them.
       std::optional<assets::UntypedHandle> lastHandle;
       const Atlas* atlas = nullptr;
 
-      entities.each([&](const Sprite& sprite, const WorldTransform& transform) {
+      entities.each([&](ecs::Entity entity, const Sprite& sprite, const WorldTransform& transform) {
         if (lastHandle != sprite.atlas.untyped) {
           lastHandle = sprite.atlas.untyped;
           atlas = atlases.get(sprite.atlas);
@@ -54,8 +56,8 @@ namespace oly::render2d::detail {
           return;
         }
 
-        const SpriteInstance instance{transform.x, transform.y, sprite.width * transform.scaleX, sprite.height * transform.scaleY, transform.angle, sprite.index, packTint(sprite), 0.0f};
-        drawList.sprites.push_back(DrawnSprite{instance, sprite.atlas.untyped, sprite.layer});
+        drawList.sprites.push_back(SpriteInstance{transform.x, transform.y, sprite.width * transform.scaleX, sprite.height * transform.scaleY, transform.angle, sprite.index, packTint(sprite), 0.0f});
+        drawList.spriteKeys.push_back(SpriteKey{sprite.layer, depthOrder(sprite.depth), sprite.atlas.untyped, entity});
       });
     }
 

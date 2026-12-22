@@ -5,10 +5,8 @@
 
 #include <algorithm>
 #include <cstring>
-#include <numeric>
 #include <stdexcept>
 #include <string>
-#include <tuple>
 
 #include "oly/render2d/device.hpp"
 #include "sprite.frag.spv.hpp"
@@ -252,7 +250,8 @@ namespace oly::render2d::detail {
   }
 
   void Renderer::draw(Device& device, const DrawList& drawList, const View& view) {
-    orderDraws(drawList);
+    orderSprites(drawList, spriteOrder_);
+    orderChunks(drawList, chunkOrder_);
 
     SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(device.commandBuffer());
     syncAtlases(copy, drawList);
@@ -436,58 +435,31 @@ namespace oly::render2d::detail {
     SpriteInstance* mapped = static_cast<SpriteInstance*>(map(gpu_, spriteTransfer_, true));
 
     for (uint32_t position = 0; position < count; ++position) {
-      mapped[position] = drawList.sprites[spriteOrder_[position]].instance;
+      mapped[position] = drawList.sprites[spriteOrder_.indices[position]];
     }
 
     SDL_UnmapGPUTransferBuffer(gpu_, spriteTransfer_);
     copyToBuffer(pass, spriteTransfer_, 0, sprites_, count * sizeof(SpriteInstance), true);
   }
 
-  void Renderer::orderDraws(const DrawList& drawList) {
-    spriteOrder_.resize(drawList.sprites.size());
-    std::iota(spriteOrder_.begin(), spriteOrder_.end(), 0u);
-
-    const auto spriteBefore = [&](uint32_t left, uint32_t right) {
-      const DrawnSprite& first = drawList.sprites[left];
-      const DrawnSprite& second = drawList.sprites[right];
-
-      return std::tuple(first.layer, handleKey(first.atlas), left) < std::tuple(second.layer, handleKey(second.atlas), right);
-    };
-
-    if (!std::is_sorted(spriteOrder_.begin(), spriteOrder_.end(), spriteBefore)) {
-      std::sort(spriteOrder_.begin(), spriteOrder_.end(), spriteBefore);
-    }
-
-    chunkOrder_.resize(drawList.chunks.size());
-    std::iota(chunkOrder_.begin(), chunkOrder_.end(), 0u);
-
-    const auto chunkBefore = [&](uint32_t left, uint32_t right) {
-      return std::tuple(drawList.chunks[left].layer, left) < std::tuple(drawList.chunks[right].layer, right);
-    };
-
-    if (!std::is_sorted(chunkOrder_.begin(), chunkOrder_.end(), chunkBefore)) {
-      std::sort(chunkOrder_.begin(), chunkOrder_.end(), chunkBefore);
-    }
-  }
-
   void Renderer::drawLayers(Device& device, SDL_GPURenderPass* pass, const DrawList& drawList, const View& view) {
     size_t chunk = 0;
     size_t sprite = 0;
 
-    while (chunk < chunkOrder_.size() || sprite < spriteOrder_.size()) {
-      const bool chunkNext = sprite == spriteOrder_.size() || (chunk < chunkOrder_.size() && drawList.chunks[chunkOrder_[chunk]].layer <= drawList.sprites[spriteOrder_[sprite]].layer);
+    while (chunk < chunkOrder_.indices.size() || sprite < spriteOrder_.indices.size()) {
+      const bool chunkNext = sprite == spriteOrder_.indices.size() || (chunk < chunkOrder_.indices.size() && drawList.chunks[chunkOrder_.indices[chunk]].layer <= drawList.spriteKeys[spriteOrder_.indices[sprite]].layer);
 
       if (chunkNext) {
-        drawChunk(device, pass, drawList.chunks[chunkOrder_[chunk]], view);
+        drawChunk(device, pass, drawList.chunks[chunkOrder_.indices[chunk]], view);
         ++chunk;
 
         continue;
       }
 
-      const DrawnSprite& first = drawList.sprites[spriteOrder_[sprite]];
+      const SpriteKey& first = drawList.spriteKeys[spriteOrder_.indices[sprite]];
       size_t end = sprite + 1;
 
-      while (end < spriteOrder_.size() && drawList.sprites[spriteOrder_[end]].layer == first.layer && drawList.sprites[spriteOrder_[end]].atlas == first.atlas) {
+      while (end < spriteOrder_.indices.size() && drawList.spriteKeys[spriteOrder_.indices[end]].layer == first.layer && drawList.spriteKeys[spriteOrder_.indices[end]].atlas == first.atlas) {
         ++end;
       }
 

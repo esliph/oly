@@ -88,7 +88,7 @@ A game says what is drawn with two components of `render2d.oly`:
 
 | Component | Fields | Drawn |
 |---|---|---|
-| `Sprite` | `atlas`, `index`, `width`, `height`, `red`, `green`, `blue`, `alpha`, `layer` | rectangle `index` of the atlas, `width` × `height` world units times the scale, at the entity's `WorldTransform` |
+| `Sprite` | `atlas`, `index`, `width`, `height`, `red`, `green`, `blue`, `alpha`, `layer`, `depth` | rectangle `index` of the atlas, `width` × `height` world units times the scale, centered on the entity's `WorldTransform`; `layer` and `depth` place it in [the draw order](#the-draw-order) |
 | `TileChunk` | `atlas`, `tileSize`, `tiles`, `layer` | 32 × 32 tiles (`ChunkSide`) of `tileSize` world units, from the corner at the entity's `WorldTransform` position; a tile is a rectangle index, `EmptyTile` (`0xFFFF`) draws nothing; angle and scale are ignored |
 
 An entity with no `WorldTransform` is not drawn. A sprite whose atlas is not loaded, or whose `index` is past the atlas's rectangles, is not drawn.
@@ -135,12 +135,42 @@ Adds the extraction, the chunk plan, `View` and `Statistics` with no device: not
 With a native window, `Plugin` also installs what `installWithoutDevice` does and the system `render2d.drawFrame` in `app::Render`. It uploads what the plan asks for and draws in one pass on `Device::target()`:
 
 - in logical units, inside the letterboxed viewport of `app::letterbox(targetSize, logicalSize)`; nothing is drawn on the bars
-- by `layer`, lower first; within a layer the chunks, then the sprites grouped by atlas
+- in [the draw order](#the-draw-order), with one draw call for each chunk and for each run of sprites that share a layer and an atlas
 - with nearest sampling and alpha blending; a sprite is multiplied by its tint
 
 An atlas texture is re-created when the asset's `revision` changes, so a hot reload is drawn without a restart. It is kept while the asset is loaded, also in frames where nothing names it.
 
 An atlas over 16384 pixels on a side, or one the GPU cannot create a texture for, is not drawn: `render2d` logs it once and draws the rest.
+
+### The draw order
+
+What is drawn later covers what is drawn before. The order comes from the components and the entities alone: a spawn, a destroy or a change of archetype of another entity never swaps two sprites.
+
+| Key | Order |
+|---|---|
+| 1. `layer` | lower first, chunks and sprites together |
+| 2. kind | the chunks of a layer, then its sprites |
+| 3. `depth`, sprites only | lower first; `-0.0` equals `0.0`, and a NaN is drawn last, after `+infinity` |
+| 4. atlas, sprites only | by handle, so the sprites of one atlas and one depth go in one draw call |
+| 5. entity | by index, then generation |
+
+`depth` compares sprites of one layer only. It is not a position: it moves and scales nothing. A save from before the field loads with `depth` 0 ([A save from another build](../contract/save-and-restore.md#a-save-from-another-build)).
+
+In a top-down game a sprite lower on the screen stands in front, and `y` grows downwards, so `depth` is `y`:
+
+```cpp
+void sortByY(oly::app::Query<oly::render2d::Sprite, const oly::essentials2d::WorldTransform> sprites) {
+  sprites.each([](oly::render2d::Sprite& sprite, const oly::essentials2d::WorldTransform& transform) { sprite.depth = transform.y; });
+}
+
+engine.addSystem<&sortByY>(oly::app::UpdateAfter{}, "sortByY");
+```
+
+A sprite is centered on its position, so with sprites of different heights the depth of the feet is `transform.y + sprite.height * transform.scaleY / 2`.
+
+Sprites of several atlases that alternate in depth cost one draw call for each change of atlas.
+
+### Order against `render2d.drawFrame`
 
 A game's own system in `app::Render` that takes `FrameRes<Device>` orders itself against it, with `.after("render2d.drawFrame")` or `.before(...)`; two writers of the device with no order stop the first frame.
 
