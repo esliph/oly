@@ -54,7 +54,7 @@ namespace oly::app::detail {
     sealed_ = true;
   }
 
-  size_t pickProviderIndex(std::string_view operation, const std::string& roleName, const std::string& chosen, const std::vector<std::string_view>& names) {
+  size_t pickProviderIndex([[maybe_unused]] std::string_view operation, [[maybe_unused]] const std::string& roleName, const std::string& chosen, const std::vector<std::string_view>& names) {
     if (!chosen.empty()) {
       for (size_t index = 0; index < names.size(); ++index) {
         if (names[index] == chosen) {
