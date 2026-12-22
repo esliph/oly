@@ -120,6 +120,35 @@ if(OLY_BUILD_TESTS)
       COMMAND ${CMAKE_COMMAND} -DCASE=${caseName} -DROOT=${PROJECT_SOURCE_DIR} -DSCRATCH=${CMAKE_CURRENT_BINARY_DIR}/toolchain_${caseName} -P ${PROJECT_SOURCE_DIR}/cmake/tests/toolchain.cmake)
     set_tests_properties(oly.cmake.toolchain.${caseName} PROPERTIES PASS_REGULAR_EXPRESSION "${expected}")
   endforeach()
+
+  set(packageCheckCases
+    "fits_linux|refusal=\\[\\]"
+    "fits_msvcrt|refusal=\\[\\]"
+    "fits_ucrt|refusal=\\[\\]"
+    "gcc_14_2_fits_a_14_4_package|refusal=\\[\\]"
+    "emscripten|refusal=\\[a web game builds the engine from source\\]"
+    "msvc|refusal=\\[it needs GCC's standard library [(]libstdc[+][+][)]\\]"
+    "libcxx|refusal=\\[it needs GCC's standard library [(]libstdc[+][+][)]\\]"
+    "no_macros|refusal=\\[it needs GCC's standard library [(]libstdc[+][+][)]\\]"
+    "other_processor|refusal=\\[it is built for linux-x64\\]"
+    "linux_package_on_windows|refusal=\\[it is built for linux-x64\\]"
+    "windows_package_on_linux|refusal=\\[it is built for windows-x64-msvcrt\\]"
+    "msvcrt_package_on_ucrt|refusal=\\[it uses the C runtime msvcrt, and this compiler the other one\\]"
+    "ucrt_package_on_msvcrt|refusal=\\[it uses the C runtime ucrt, and this compiler the other one\\]"
+    "older_gcc|refusal=\\[it needs GCC 14 or newer\\]"
+    "older_glibc|refusal=\\[it needs glibc 2[.]38 or newer, and this system has 2[.]36\\]"
+    "no_glibc|refusal=\\[it needs glibc 2[.]38 or newer, and this system has another C library\\]"
+    "enable_asserts|refusal=\\[OLY_ENABLE_ASSERTS=0 needs the engine compiled with it\\]"
+    "system_sdl3|refusal=\\[OLY_USE_SYSTEM_SDL3 needs the engine compiled against that SDL3\\]")
+
+  foreach(packageCheckCase IN LISTS packageCheckCases)
+    string(REPLACE "|" ";" fields "${packageCheckCase}")
+    list(GET fields 0 caseName)
+    list(GET fields 1 expected)
+    add_test(NAME oly.cmake.package_check.${caseName}
+      COMMAND ${CMAKE_COMMAND} -DCASE=${caseName} -P ${PROJECT_SOURCE_DIR}/cmake/tests/package_check.cmake)
+    set_tests_properties(oly.cmake.package_check.${caseName} PROPERTIES PASS_REGULAR_EXPRESSION "${expected}")
+  endforeach()
 endif()
 
 add_subdirectory(engine)

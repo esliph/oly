@@ -1,5 +1,6 @@
 # The install rules of the engine package (OLY_INSTALL): what tools/release/build_engine_package.sh archives.
 include(CMakePackageConfigHelpers)
+include(OlyPackageCheck)
 
 set(OLY_INSTALL_SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR})
 
@@ -105,6 +106,10 @@ function(oly_install_package platform)
   set(packageFolder lib/cmake/Oly)
   set(generated ${CMAKE_CURRENT_BINARY_DIR}/oly_package)
   set(OLY_PACKAGE_PLATFORM ${platform})
+  oly_probe_compiler(builder)
+  oly_macro(OLY_PACKAGE_GLIBCXX_RELEASE "${builder_MACROS}" _GLIBCXX_RELEASE)
+  oly_engine_file(toolchainFile TOOLCHAIN)
+  oly_read_toolchain(${toolchainFile})
   set(OLY_PACKAGE_FUNCTIONS EngineFiles Environment BuildInfo Warnings Module Plugin Package Game Toolchain)
   set(OLY_PACKAGE_TARGETS ${modules} ${OLY_PACKAGE_PLUGINS} imgui_backend)
   list(TRANSFORM OLY_PACKAGE_TARGETS PREPEND oly::)
@@ -120,6 +125,7 @@ function(oly_install_package platform)
     ${generated}/OlyConfig.cmake
     ${generated}/OlyConfigVersion.cmake
     ${generated}/OlyPlugins.cmake
+    ${OLY_INSTALL_SOURCE_DIR}/OlyPackageCheck.cmake
     DESTINATION ${packageFolder})
 
   foreach(functions IN LISTS OLY_PACKAGE_FUNCTIONS)

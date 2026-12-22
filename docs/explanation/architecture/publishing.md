@@ -111,7 +111,7 @@ A change to an engine Dockerfile reaches a game only with the next release, sinc
 
 ## `toolchain.env`
 
-One file at the engine root holds the toolchain versions: `EMSDK_VERSION`, `GCC_VERSION`, `GCC_MINIMUM`, `MINGW_GCC_MINIMUM`, `CMAKE_VERSION`, `CMAKE_MINIMUM` and `NINJA_MINIMUM`. A version is written there and nowhere else. Three readers:
+One file at the engine root holds the toolchain versions: `EMSDK_VERSION`, `GCC_VERSION`, `GCC_MINIMUM`, `MINGW_GCC_MINIMUM`, `CMAKE_VERSION`, `CMAKE_MINIMUM`, `NINJA_MINIMUM` and `GLIBC_PACKAGE_MINIMUM`. A version is written there and nowhere else. Three readers:
 
 | Reader | Use |
 |---|---|

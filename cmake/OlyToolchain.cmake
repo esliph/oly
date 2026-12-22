@@ -1,7 +1,7 @@
 # The toolchain check against toolchain.env. This file only defines functions, so cmake/tests/toolchain.cmake can include
 # it in script mode.
 
-set(_olyToolchainKeys EMSDK_VERSION GCC_VERSION GCC_MINIMUM MINGW_GCC_MINIMUM CMAKE_VERSION CMAKE_MINIMUM NINJA_MINIMUM)
+set(_olyToolchainKeys EMSDK_VERSION GCC_VERSION GCC_MINIMUM MINGW_GCC_MINIMUM CMAKE_VERSION CMAKE_MINIMUM NINJA_MINIMUM GLIBC_PACKAGE_MINIMUM)
 
 # oly_read_toolchain(<file>): sets OLY_TOOLCHAIN_<KEY> in the caller's scope for each KEY=VALUE line of the file.
 function(oly_read_toolchain file)

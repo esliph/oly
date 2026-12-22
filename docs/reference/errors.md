@@ -51,6 +51,9 @@ CMake stops the configure with `CMake Error at <file>:<line> (message):` followe
 | `Emscripten <found> is not the tested version <tested> (toolchain.env): install emsdk <tested>, or configure with -DOLY_ALLOW_UNTESTED_TOOLCHAIN=ON` | toolchain check | the Emscripten is not the one `toolchain.env` names | install emsdk `<tested>` |
 | `untested Emscripten <found> is not the tested version <tested> (toolchain.env)` (a `CMake Warning`) | toolchain check | the same, configured with `-DOLY_ALLOW_UNTESTED_TOOLCHAIN=ON`; the build goes on | install emsdk `<tested>` to remove the warning |
 | `<file> has no <key> (toolchain.env)` | toolchain check | the engine's `toolchain.env` lost a line | restore `toolchain.env` from the engine release |
+| `Oly <version>: the prebuilt package is not used: <reason>` | `find_package(Oly)` | the package does not fit the compiler or the options. Through `FetchContent` it is a status line and the engine is built from source; with `REQUIRED` it stops | nothing, or remove the cause in [the table of reasons](cmake.md#the-prebuilt-engine) |
+| `Oly has no plugin <name>` | `find_package(Oly COMPONENTS ...)` | a component that is not a plugin of the engine | fix the name ([Plugins](plugins/README.md)) |
+| `the game already has an SDL3 target, and the prebuilt Oly brings its own: configure with -DOLY_USE_SYSTEM_SDL3=ON to build the engine against yours` | `find_package(Oly)` | the game found or fetched SDL3 before the engine | remove the game's SDL3, or configure with `-DOLY_USE_SYSTEM_SDL3=ON` |
 | `oly.env has no OLY_VERSION` | the game's `CMakeLists.txt` | the game's `oly.env` has no `OLY_VERSION=` line | write `OLY_VERSION=<version>`, or run `./oly upgrade <version>` |
 
 #### oly-schema

@@ -131,6 +131,29 @@ A game sets these options when it configures. `oly build` and the other game tas
 
 Every configure checks the toolchain against `toolchain.env`: Emscripten at exactly `EMSDK_VERSION`; GCC at `GCC_MINIMUM` or newer (`MINGW_GCC_MINIMUM` when the target is Windows); CMake at `CMAKE_MINIMUM` or newer; Ninja, when it is the generator, at `NINJA_MINIMUM` or newer. Clang is not checked.
 
+## The prebuilt engine
+
+`find_package(Oly CONFIG)` loads an engine compiled in `Debug` and `Release` for one platform: `linux-x64`, `windows-x64-msvcrt` or `windows-x64-ucrt`. After it a native game calls the same functions and links the same names as after a `FetchContent` of the engine's source, and compiles no engine source.
+
+- **The build types.** `RelWithDebInfo` and `MinSizeRel` link the `Release` libraries; every other type links `Debug`. The value of `OLY_ASSERT` follows the same rule as in a source build.
+- **`COMPONENTS`.** `find_package(Oly COMPONENTS render2d)` stops when the package has no plugin of that name. The package has every plugin of the engine; `oly_add_game` still turns on only the ones it lists.
+- **Through `FetchContent`.** With `FIND_PACKAGE_ARGS <version> EXACT CONFIG NAMES Oly` in `FetchContent_Declare(oly ...)`, `-Doly_DIR=<package>/lib/cmake/Oly` names the package. `FETCHCONTENT_SOURCE_DIR_OLY` wins over it.
+- **SDL3.** The package brings its own static SDL3. The configure stops when the game already has a target `SDL3::SDL3-static` or `SDL3::SDL3`.
+
+The package reads what the compiler of the configure predefines, and does not load when it does not fit. It prints `Oly <version>: the prebuilt package is not used: <reason>`; `FetchContent` then builds the engine from source, and a plain `find_package(Oly REQUIRED)` stops. The first reason that holds is the one printed:
+
+| Reason | When |
+|---|---|
+| `a web game builds the engine from source` | the compiler is Emscripten |
+| `it needs GCC's standard library (libstdc++)` | the compiler is MSVC, or uses libc++ |
+| `it is built for <platform>` | another system or processor |
+| `it uses the C runtime <msvcrt\|ucrt>, and this compiler the other one` | a MinGW of the other C runtime |
+| `it needs GCC <n> or newer` | the libstdc++ is older than the one the package was compiled with |
+| `it needs glibc <minimum> or newer, and this system has <version>` | on Linux, a glibc below `GLIBC_PACKAGE_MINIMUM` of `toolchain.env` |
+| `OLY_ENABLE_ASSERTS=<value> needs the engine compiled with it` | `OLY_ENABLE_ASSERTS` is not empty |
+
+The compiler is not compared beyond its libstdc++, so a Clang that uses GCC's standard library fits.
+
 ## OLY_DISTRIBUTION
 
 `-DOLY_DISTRIBUTION=ON` configures a distribution: the game targets leave their `DEV_PLUGINS` out and get `OLY_DEV_PLUGINS=0`. It is off by default. The configure stops under Emscripten and when `CMAKE_BUILD_TYPE` is not `Release`. The engine's libraries get no definition and no generated code from it.

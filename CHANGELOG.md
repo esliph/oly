@@ -69,6 +69,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - `profiler::Options` and `profiler::Plugin::start(const Options&)` are removed: the ring size is `profiler::Config::frames`, set before `setUpGame`, and `start()` takes no argument. A second `start` before the first frame no longer replaces the options ([profiler](docs/reference/plugins/profiler.md#config)).
 
 ### Added
+- `find_package(Oly CONFIG)` loads an engine already compiled, in `Debug` and `Release`, for `linux-x64`, `windows-x64-msvcrt` or `windows-x64-ucrt`: a native game compiles no engine source and calls the same functions as before. A package that does not fit the compiler or the options says why, and `FetchContent` builds the engine from source ([The prebuilt engine](docs/reference/cmake.md#the-prebuilt-engine)).
 - An `oly` installed on the `PATH` works inside a game: it runs the game's own `./oly`, so both give the same result ([The launcher](docs/reference/cli.md#the-launcher)).
 - `oly upgrade` without a version moves the game to the latest release, and never to an older one ([`oly upgrade`](docs/reference/cli.md#oly-upgrade)).
 - `oly self-update` replaces the launcher that is running, one installed outside a game, with the one of the latest release ([`oly self-update`](docs/reference/cli.md#oly-self-update)).

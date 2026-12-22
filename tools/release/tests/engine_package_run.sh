@@ -36,8 +36,10 @@ rm -rf "$work"
 mkdir -p "$work"
 tar -xzf "$archive" -C "$work" || exit 1
 
-# The source build reads the engine's commit from the checkout, which belongs to another user in the container.
-export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*'
+# git reads the checkout, which belongs to another user in the container, for the engine's commit and to clone it. A file and not
+# GIT_CONFIG_COUNT, which a clone does not hand to the side that serves it.
+printf '[safe]\n\tdirectory = *\n' > "$work/gitconfig"
+export GIT_CONFIG_GLOBAL="$work/gitconfig"
 
 # configure <build> <project> <configuration> <source|package> [arguments...]
 configure() {
@@ -127,6 +129,7 @@ links() {
 }
 
 consumer=$repository/cmake/tests/consumer
+commit=$(git -C "$repository" rev-parse HEAD)
 
 start_both consumer-Debug "$consumer" Debug
 start_both consumer-Release "$consumer" Release
@@ -138,7 +141,6 @@ for configuration in Debug Release; do
   done
 
   check "consumer $configuration package: no engine source" no_engine_source "consumer-$configuration-package"
-  commit=$(git -C "$repository" rev-parse HEAD)
   run_game "consumer-$configuration-source" consumer --info
   information=$(cat "$work/run.out")
   check "consumer $configuration: the build information names $version and the commit" sh -c "case '$information' in '$version $commit'*) ;; *) exit 1 ;; esac"
@@ -159,6 +161,7 @@ check "RelWithDebInfo does not link liboly_appd.a" sh -c "! grep -rqF liboly_app
 check "oly new makes the template game" test $? -eq 0
 start_both template "$work/template-game" Debug -DOLY_BUILD_NATIVE_HOST=ON
 start_build distribution "$repository/cmake/tests/package" Release package -DOLY_DISTRIBUTION=ON
+start_build asserts "$consumer" Release package -DOLY_ENABLE_ASSERTS=1 "-DOLY_TEST_REPOSITORY=file://$repository" "-DOLY_TEST_TAG=$commit"
 wait_builds
 
 for mode in source package; do
@@ -174,6 +177,18 @@ check "a distribution installs in package mode" test $? -eq 0
 for notice in Oly SDL3 "GCC RUNTIME LIBRARY EXCEPTION"; do
   check "a distribution's LICENSES.txt holds $notice" grep -qF "$notice" "$work/distribution/stage/package/LICENSES.txt"
 done
+
+check "OLY_ENABLE_ASSERTS=1: the reason is printed" grep -qF -- "-- Oly $version: the prebuilt package is not used: OLY_ENABLE_ASSERTS=1 needs the engine compiled with it" "$work/asserts.log"
+check "OLY_ENABLE_ASSERTS=1: the engine comes from source" test -d "$work/asserts/_deps/oly-src"
+check "OLY_ENABLE_ASSERTS=1: a contract is checked in Release" stops_on_the_contract asserts
+
+configure own-sdl3 "$consumer" Debug package -DOLY_TEST_OWN_SDL3=ON
+check "a game with its own SDL3 target stops the configure" test $? -ne 0
+check "a game with its own SDL3 target reads the way out" sh -c "tr '\n' ' ' < '$work/own-sdl3.log' | tr -s ' ' | grep -qF 'the game already has an SDL3 target, and the prebuilt Oly brings its own: configure with -DOLY_USE_SYSTEM_SDL3=ON to build the engine against yours'"
+
+glibc_minimum=$(sed -n 's/^GLIBC_PACKAGE_MINIMUM=//p' "$repository/toolchain.env")
+glibc_needed=$(objdump -T "$work/template-package/games/template_game" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -V | tail -n 1)
+check "the template game needs glibc $glibc_needed, not above $glibc_minimum" test "$(printf '%s\n%s\n' "$glibc_needed" "$glibc_minimum" | sort -V | tail -n 1)" = "$glibc_minimum"
 
 release_game=$work/consumer-Release-package/games/consumer$executable_suffix
 address=$("${binutils}nm" -C "$release_game" | sed -n 's/^\([0-9a-f]*\) T oly::app::Engine::frame(.*/\1/p' | head -n 1)
@@ -202,6 +217,7 @@ cat > "$work/components/CMakeLists.txt" << 'EOT'
 cmake_minimum_required(VERSION 3.25)
 project(Components LANGUAGES CXX C)
 find_package(Oly CONFIG REQUIRED COMPONENTS ${OLY_TEST_COMPONENT})
+find_package(Oly CONFIG REQUIRED)
 EOT
 
 # find_component <plugin>: a bare find_package, with no oly and no FetchContent.
@@ -209,7 +225,7 @@ find_component() {
   cmake -S "$work/components" -B "$work/components-$1" $toolchain "-DOly_DIR=$package/lib/cmake/Oly" "-DOLY_TEST_COMPONENT=$1" > "$work/components-$1.log" 2>&1
 }
 
-check "find_package(Oly COMPONENTS render2d) configures" find_component render2d
+check "find_package(Oly COMPONENTS render2d), and a second find_package, configure" find_component render2d
 find_component nope
 check "find_package(Oly COMPONENTS nope) fails" test $? -ne 0
 check "find_package(Oly COMPONENTS nope) says why" grep -qF "Oly has no plugin nope" "$work/components-nope.log"
