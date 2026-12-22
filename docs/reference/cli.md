@@ -30,7 +30,7 @@ A failed download creates nothing, and the pipe still exits 0. No command change
 
 Git on Windows records `./oly` without the executable bit. `sh ./oly` runs it without the bit; `git update-index --chmod=+x oly` records the bit.
 
-Inside a game, the launcher finds the game by walking up from the current folder to the nearest `oly.env`. It reads `OLY_VERSION` there, downloads `oly-tools-<version>-<platform>.tar.gz` into `$OLY_HOME/versions/<version>/` when that folder has no tools yet, and runs the task of that version. Outside a game, only `new`, `upgrade`, `doctor` and `--version` run; every other command stops with `not inside an Oly game`.
+Inside a game, the launcher finds the game by walking up from the current folder to the nearest `oly.env`. It reads `OLY_VERSION` there, downloads `oly-tools-<version>-<platform>.tar.gz` into `$OLY_HOME/versions/<version>/` when that folder has no tools yet, and runs the task of that version. Outside a game, only `new`, `upgrade`, `self-update`, `doctor` and `--version` run; every other command stops with `not inside an Oly game`.
 
 `oly` with no command lists the commands. An unknown command stops with `unknown task: <command>` and exit code 67. Every other wrong use exits with 64, and a failure with 1.
 
@@ -49,6 +49,7 @@ Inside a game, the launcher finds the game by walking up from the current folder
 | `oly sync` | installs the npm packages of a web game, as `package.json` and the mode ask ([Local mode](#local-mode)); `oly build` runs it |
 | `oly platform` | prints the host platform: `linux-x64` or `windows-x64` |
 | `oly upgrade <version>` | moves the game to another engine release ([`oly upgrade`](#oly-upgrade)) |
+| `oly self-update` | replaces the launcher that is running with the one of the latest release ([`oly self-update`](#oly-self-update)) |
 | `oly --version` | prints `oly <launcher version>` and, inside a game, `engine <version> (oly.env)` or, in local mode, `engine <checkout> (local)` |
 
 ### `oly new`
@@ -157,6 +158,17 @@ The command checks every field of the log before it names a file or runs a tool.
 
 The steps of a move: [Upgrade the engine](../how-to/upgrade-the-engine.md).
 
+### `oly self-update`
+
+`oly self-update` replaces the file that is running with the launcher of the latest release, and prints `oly <old> -> <new>`. Through a symbolic link, it replaces the file the link names. It prints `already on <version>` when the launcher is the latest, and changes nothing when the launcher is newer than the latest release. A failure leaves the file as it was.
+
+| Refused | Exit | Do instead |
+|---|---|---|
+| the running file is a game's `./oly`: `oly.env` is beside it | 64 | `./oly upgrade` ([`oly upgrade`](#oly-upgrade)) |
+| there is no file, as in `curl ... \| sh` | 64 | download `oly` to a file |
+| the launcher comes from an engine checkout: its version is `dev` | 64 | update the checkout with Git |
+| the folder of the file is not writable | 1 | make it writable |
+
 ## Docker
 
 With `--docker`, or `OLY_RUNNER=docker` in `oly.env`, `oly build`, `oly test` and `oly run` run the same task, with `--host`, in the image `ghcr.io/esliph/oly-<image>:<version>` of the pinned version, with the game mounted at `/game`.
@@ -167,7 +179,7 @@ With `--docker`, or `OLY_RUNNER=docker` in `oly.env`, `oly build`, `oly test` an
 | desktop game | `oly-dev` |
 | desktop game with `--platform windows` | `oly-windows`; the tests run under Wine |
 
-`oly run --docker` on a desktop game stops with `a desktop window cannot open in the container`. `oly new`, `oly upgrade`, `oly sync`, `oly clean`, `oly platform` and `oly doctor` never start a container; `oly new` and `oly upgrade` of a web game run npm on the host.
+`oly run --docker` on a desktop game stops with `a desktop window cannot open in the container`. `oly new`, `oly upgrade`, `oly self-update`, `oly sync`, `oly clean`, `oly platform` and `oly doctor` never start a container; `oly new` and `oly upgrade` of a web game run npm on the host.
 
 ## Local mode
 

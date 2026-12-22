@@ -8,9 +8,21 @@ printf 'tools=%s version=%s args=%s\n' "$OLY_TOOLS_DIR" "$OLY_VERSION" "$*"
 STUB
 }
 
-# add_release <tree> <version> [truncated|no-launcher]: download/v<version>/oly-tools-<version>-linux-x64.tar.gz holding a
-# stub spur, an empty Spurfile and the repository's launcher stamped with the version. truncated keeps its first 200 lines;
-# no-launcher leaves it out.
+# stamp_launcher <path> <version>: the repository's launcher, stamped with the version as a release does.
+stamp_launcher() {
+  sed "s/^OLY_LAUNCHER_VERSION=.*/OLY_LAUNCHER_VERSION=$2/" "$repository/tools/oly/oly" > "$1"
+}
+
+# install_global <path> <version>: a launcher installed at the path, as `curl -o` and `chmod +x` leave one.
+install_global() {
+  mkdir -p "$(dirname "$1")"
+  stamp_launcher "$1" "$2"
+  chmod +x "$1"
+}
+
+# add_release <tree> <version> [truncated|no-launcher]: download/v<version>/ holding the launcher and
+# oly-tools-<version>-linux-x64.tar.gz, with a stub spur, an empty Spurfile and that launcher. truncated keeps its first
+# 200 lines; no-launcher leaves it out of both.
 add_release() {
   staging=$(mktemp -d)
   write_stub_spur "$staging"
@@ -18,7 +30,7 @@ add_release() {
   files="spur Spurfile"
 
   if [ "${3:-}" != no-launcher ]; then
-    sed "s/^OLY_LAUNCHER_VERSION=.*/OLY_LAUNCHER_VERSION=$2/" "$repository/tools/oly/oly" > "$staging/oly"
+    stamp_launcher "$staging/oly" "$2"
 
     if [ "${3:-}" = truncated ]; then
       head -n 200 "$staging/oly" > "$staging/oly.cut"
@@ -29,6 +41,11 @@ add_release() {
   fi
 
   mkdir -p "$1/download/v$2"
+
+  if [ -f "$staging/oly" ]; then
+    cp "$staging/oly" "$1/download/v$2/oly"
+  fi
+
   tar -czf "$1/download/v$2/oly-tools-$2-linux-x64.tar.gz" -C "$staging" $files
   rm -rf "$staging"
 }

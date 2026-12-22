@@ -330,15 +330,21 @@ The launcher's messages start with `oly: `; a command's start with `oly <command
 | `unsupported host <name>: oly runs on Linux and on Windows in Git Bash` | launcher, every command | macOS or another system | use Linux, or Git Bash on Windows |
 | `not inside an Oly game: no oly.env in <folder> or above` | launcher, `oly upgrade` | the current folder is not inside a game | `cd` into the game, or make one with `oly new` |
 | `<folder>/oly.env has no OLY_VERSION`, `OLY_VERSION in <folder>/oly.env is not a valid version: <version>` | launcher | `oly.env` lost the line, or the version has a character other than a letter, a digit, `.` or `-` | write `OLY_VERSION=<version>` |
-| `<version> is not a valid version`, `--version needs a value` | `oly new`, `oly upgrade` | the version has a character other than a letter, a digit, `.` or `-`, or is missing | pass a release version |
+| `<version> is not a valid version`, `--version needs a value` | `oly new`, `oly upgrade`, `oly self-update` | the version has a character other than a letter, a digit, `.` or `-`, or is missing | pass a release version |
 | `usage: oly upgrade <version>` | `oly upgrade` | no version | pass the version ([`oly upgrade`](cli.md#oly-upgrade)) |
-| `could not read the latest version from <url>` | `oly new`, `oly doctor` outside a game | the latest release could not be reached | check the network, or pass `oly new --version <version>` |
+| `could not read the latest version from <url>` | `oly new`, `oly doctor` outside a game, `oly self-update` | the latest release could not be reached | check the network, or pass `oly new --version <version>` |
 | `could not read the version from project(Oly VERSION) in <checkout>/CMakeLists.txt` | launcher, [local mode](cli.md#local-mode) | `OLY_ENGINE_DIR` names a folder that is not an engine checkout | point `OLY_ENGINE_DIR` at the checkout |
 | `OLY_ENGINE_DIR is not a directory: <path>` | launcher, every command | the checkout path is wrong | fix the path |
 | `could not install oly-tools <version> from <url>` | launcher | the download failed: no network, a version that was never released, or a wrong `OLY_RELEASE_URL` | check the network and that release `v<version>` exists |
 | `could not create <folder>`, `could not move oly-tools <version> into <folder>` | launcher | `~/.oly` is not writable | make `~/.oly` (or `OLY_HOME`) writable |
 | `oly-tools <version> has no launcher to copy into <folder>` | `oly upgrade` | the release predates the launcher in `oly-tools` | pick a newer version |
 | `could not replace <folder>/oly with the launcher of <version>` | `oly upgrade` | the cached launcher is cut or does not parse, or the folder is read-only | delete `~/.oly/versions/<version>` and run `./oly upgrade <version>` again |
+| `usage: oly self-update` | `oly self-update` | an argument | run it with none |
+| `this is a game's oly: run ./oly upgrade, which moves the launcher and the engine together` | `oly self-update` | the running file is a game's `./oly` | run `./oly upgrade` |
+| `there is no file to update: download oly to a file first` | `oly self-update` | the launcher came through a pipe | download `oly` to a file |
+| `this oly comes from a checkout of the engine: update the checkout with Git` | `oly self-update` | the launcher is the one of an engine checkout | update the checkout |
+| `could not replace <file>: its folder is not writable` | `oly self-update` | no write permission | make the folder writable |
+| `could not replace <file> with the launcher from <url>` | `oly self-update` | the download failed, or the copy is cut or does not parse; the file is unchanged | check the network and run it again |
 | `could not rewrite <file>` | `oly upgrade` | `oly.env` or `package.json` is read-only | make the file writable |
 | `usage: oly new <directory> --environment web\|native [--name <name>]` | `oly new` | no directory, or two | pass one directory |
 | `--name needs a value` | `oly new` | `--name` has no value or an empty one | pass `--name <name>` |
