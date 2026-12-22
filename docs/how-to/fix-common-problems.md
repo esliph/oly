@@ -35,7 +35,7 @@ It regenerates the C++ and TypeScript schemas, builds the executable or the WASM
 
 ## 3. Keep the asserts on
 
-A contract violation in C++ stops on `OLY_ASSERT` only when asserts are compiled in. `oly build`, `oly test` and `oly run` build in `Debug`, which has them; `--release` (desktop games only) builds without them, and a violation there is undefined behaviour. Reproduce a problem without `--release`.
+A contract violation in C++ stops on `OLY_ASSERT` only when asserts are compiled in. `oly build`, `oly test` and `oly run` build in `Debug`, which has them; `--release` (desktop games only) builds without them, and a violation there is undefined behaviour, except a registration problem that the first `frame` finds, which throws `std::runtime_error` ([The first frame](../reference/contract/loop.md#the-first-frame)). Reproduce a problem without `--release`.
 
 ## 4. Check what the engine does not do
 

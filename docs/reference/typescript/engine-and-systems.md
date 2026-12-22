@@ -56,7 +56,7 @@ Advances the fixed-step clock to `nowSeconds` and runs the phases ([The loop](..
 | `frame: time=<value> is not a finite number` | `nowSeconds` is `NaN` or infinite |
 | `frame: time=<value> less than the previous frame's (<previous>)` | the time goes back |
 
-The first `frame` builds the schedule. A cycle of constraints or two conflicting systems with no order stop the WASM module, with one line per problem: `frame: systems "<first>" and "<second>" of phase "<phase>" have no order and "<system>" is exclusive`.
+The first `frame` builds the schedule. A cycle of constraints or two conflicting systems with no order stop the WASM module, with one line per problem: `frame: systems "<first>" and "<second>" of phase "<phase>" have no order and "<system>" is exclusive`; in a module built with asserts off, `frame` throws a number instead ([`olyEngineFrame`](../c-api.md#olyengineframe), on `web`).
 
 ### `Engine.setHidden`
 
