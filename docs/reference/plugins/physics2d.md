@@ -102,6 +102,8 @@ The pairs of colliders that touch, in C++ only (it is not in the schema and Type
 
 `Contacts` is complete from `oly::app::UpdateAfter` on. A system in `oly::app::Update` reads the list of the previous step. A `ContactPair` is `{first, second}` and compares with `==`.
 
+A save holds `Contacts`, as the [C++ resource](../contract/save-and-restore.md#what-a-save-holds) `physics2d::Contacts`. A pair that was touching at the save emits no second `ContactBegan` after the restore, and one that stopped touching since emits its `ContactEnded` in the first step. A save of format version 3 or older has no contacts, so every pair that touches emits `ContactBegan` in the first step after its restore. A save whose pairs are damaged is refused.
+
 ### `ColliderIndex`
 
 The read-only view of the colliders of the last `Collision`, in C++ only (it is not in the schema and TypeScript does not see it). It answers raycast, overlap and point questions. The plugin inserts it empty, and a game reaches it as `oly::app::Res<const oly::physics2d::ColliderIndex>`.
@@ -121,7 +123,8 @@ The read-only view of the colliders of the last `Collision`, in C++ only (it is 
 - **Output.** The caller owns the vector. `overlapping` and `containing` append to it and never clear it, and each entity appears once. A vector that is reused makes a warm query allocate nothing.
 - **Order.** The append order of `overlapping` and `containing` is unspecified, and it is the same for the same scene on any thread count. Sort the vector when you need an order.
 - **Ties.** Two hits at the same distance resolve to the entity with the lower key.
-- **When it answers.** `Collision` rebuilds the index from the poses of detection, so a collider may be off by the correction of that step. A system in `oly::app::UpdateAfter` sees the colliders of this step, and a system in `oly::app::Update` or `Physics` sees those of the previous step. Before the first `Collision` it is empty. An entity in an answer may be destroyed after the index was built, so check `World::isAlive` before you read it.
+- **When it answers.** `Collision` rebuilds the index from the poses of detection, so a collider may be off by the correction of that step. A system in `oly::app::UpdateAfter` sees the colliders of this step, and a system in `oly::app::Update` or `Physics` sees those of the previous step. Before the first `Collision` it holds the colliders the `World` had in the first `frame` call, at the poses of their `WorldTransform` ([Systems](#systems)); one added after that call appears in the next `Collision`. An entity in an answer may be destroyed after the index was built, so check `World::isAlive` before you read it.
+- **After a restore.** The index is not in a save. Until the next `Collision` the index of a restored game holds the saved poses, while the one of the game never saved holds the poses before the last contact response.
 - **Errors.** A ray whose origin is not finite, a shape with a value that is not finite and a point that is not finite trigger `OLY_ASSERT`.
 - **Threads.** Every method is `const` and shares no mutable state, so any number of systems, and the blocks of an `eachParallel`, may query at once through `Res<const ColliderIndex>`.
 
@@ -179,6 +182,12 @@ A phase of the fixed step, after `oly::app::Update` and before [`oly::essentials
 A phase of the fixed step, after [`oly::essentials2d::Propagation`](essentials2d.md#olyessentials2dpropagation) and before `oly::app::UpdateAfter`. It holds `physics2d.detectContacts`, so the contacts use the `WorldTransform` of the same step. It also holds `physics2d.resolveContacts` and `physics2d.propagateCorrected`. A game that lists the flush entries of the `Engine` finds one more.
 
 ## Systems
+
+| Name | Runs in | What it does |
+|---|---|---|
+| `physics2d.rebuildColliderIndex` | `RebuildDerived`, after `rebuildHierarchy` | fills `ColliderIndex` on the first frame, in a new game and in a restored one |
+
+The system reads `WorldTransform`, `Collider`, the shapes and `ColliderSettings`, and writes `ColliderIndex`. It emits no event and leaves `Contacts` as it is. A game's system in `RebuildDerived` that reads `ColliderIndex`, that writes what this one reads or that takes the `World` needs a `before` or `after` against it. A `cellSize` that is not valid, or a collider whose bounds are not finite, stops the first `frame` with an `OLY_ASSERT`.
 
 | Name | Runs in | What it does |
 |---|---|---|

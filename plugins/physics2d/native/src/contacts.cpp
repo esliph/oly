@@ -1,5 +1,9 @@
 #include <algorithm>
+#include <bit>
 #include <cstdint>
+#include <cstring>
+#include <format>
+#include <type_traits>
 
 #include "detection.hpp"
 
@@ -13,6 +17,40 @@ namespace oly::physics2d {
     const ContactPair wanted{ordered ? first : second, ordered ? second : first};
 
     return std::binary_search(pairs_.begin(), pairs_.end(), wanted, pairKeyLess);
+  }
+
+  void writeContacts(const Contacts& contacts, std::vector<std::byte>& bytes) {
+    static_assert(std::has_unique_object_representations_v<ContactPair> && sizeof(ContactPair) == 4 * sizeof(uint32_t), "the pairs are saved as they are in memory: padding would reach the save");
+    static_assert(std::endian::native == std::endian::little, "the pairs are saved as they are in memory: a big-endian host needs byte swaps");
+
+    const std::span<const std::byte> pairs = std::as_bytes(contacts.pairs());
+
+    bytes.insert(bytes.end(), pairs.begin(), pairs.end());
+  }
+
+  std::expected<Contacts, std::string> readContacts(std::span<const std::byte> bytes) {
+    if (bytes.size() % sizeof(ContactPair) != 0) {
+      return std::unexpected(std::format("{} bytes are not a whole number of pairs of {} bytes", bytes.size(), sizeof(ContactPair)));
+    }
+
+    Contacts contacts;
+    std::vector<ContactPair>& pairs = detail::ContactsAccess::pairs(contacts);
+
+    pairs.resize(bytes.size() / sizeof(ContactPair));
+
+    if (!bytes.empty()) {
+      std::memcpy(pairs.data(), bytes.data(), bytes.size());
+    }
+
+    for (size_t index = 0; index < pairs.size(); ++index) {
+      const bool sidesOrdered = entityKey(pairs[index].first) < entityKey(pairs[index].second);
+
+      if (!sidesOrdered || (index > 0 && !pairKeyLess(pairs[index - 1], pairs[index]))) {
+        return std::unexpected(std::format("pair {} is out of order", index));
+      }
+    }
+
+    return contacts;
   }
 
   void emitChanges(std::span<const ContactPair> previous, std::span<const ContactPair> current, app::Events<ContactBegan>& began, app::Events<ContactEnded>& ended) {

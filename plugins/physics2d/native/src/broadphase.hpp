@@ -68,7 +68,10 @@ namespace oly::physics2d {
     float binnedMaxY_ = 0.0f;
 
    public:
-    // Every unordered pair whose AABBs touch (inclusive) and whose masks accept each other, once. cellSize > 0 and finite.
+    // Bins the colliders for the queries. cellSize > 0 and finite.
+    void build(const ColliderSet& colliders, float cellSize);
+
+    // Builds, then reports every unordered pair whose AABBs touch (inclusive) and whose masks accept each other, once. cellSize > 0 and finite.
     void findCandidates(const ColliderSet& colliders, float cellSize, CandidateLists& candidates);
 
     double cellSize() const noexcept {
