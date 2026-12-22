@@ -75,13 +75,14 @@ A `ctest` name starts with what it tests, so `-R` selects a part: `<module>.*` f
 
 ## The engine as a subproject, and the consumer tests
 
-A game fetches the engine with `FetchContent` ([Publishing](publishing.md#the-engine-as-a-subproject)). Three tasks check that path:
+A game fetches the engine with `FetchContent` ([Publishing](publishing.md#the-engine-as-a-subproject)). Three tasks check that path, and `engine-package-test` the compiled engine ([Publishing](publishing.md#the-engine-as-a-package)):
 
 | Task | What it checks |
 |---|---|
 | `./spur subproject-test` | `cmake/tests/consumer`, a CMake project outside the engine tree that fetches it from this checkout (`FETCHCONTENT_SOURCE_DIR_OLY`) and builds one game with `oly_add_game`, native and web. Each run must print `consumer ok`. It covers the subproject defaults: no tests, no benchmarks, no games, no lint, no `-Werror` |
 | `./spur consumer-test` | creates a game with the game tasks of this checkout (`oly new`, local mode), for `web` and for `native`, builds and tests it. `./spur consumer-test package` packages a game and runs the package from another folder, crashing on purpose and reading the log with `oly symbolize`, on Linux and under Wine. `./spur consumer-docker`, on the host, then runs both games with `--docker`, and the native one with `--platform windows` |
-| `./spur staged-test <version>` | the same against the tree `./spur stage <version>` built instead of the checkout: the launcher, `oly-schema` and the npm tarballs are the staged ones, served the way GitHub serves a release |
+| `./spur engine-package-test <platform>` | builds the engine package of a platform and, against it and from source, `cmake/tests/consumer` and the template game: both ways give the same output, a broken contract stops in `Debug`, no file of the package names a build folder, and a package that does not fit is refused with a reason |
+| `./spur staged-test <version>` | the same as `consumer-test` against the tree `./spur stage <version>` built instead of the checkout: the launcher, `oly-schema` and the npm tarballs are the staged ones, served the way GitHub serves a release |
 
 `./spur oly-tools-test` runs the shell tests of `tools/oly/` and `./spur release-test` those of `tools/release/`; neither needs an engine build. Why a release is tested this way: [Publishing](publishing.md#the-consumer-test).
 

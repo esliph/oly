@@ -461,6 +461,13 @@ Not gated (design §6.7): the ratios are recorded, with no target. A is phase 4 
 - `oly test` and `oly test --release` of the Enxame pass every `enxame.hash.*`, `enxame.run.*` and `enxame.save.*` test, so the hashes recorded in `game.cmake` are unchanged. `enxame.phase_order` (a `physics2d::Collision` flush the test does not list) fails in both builds and `enxame.railgun` aborts in `Debug`; both fail without the changes of this phase too.
 - Not recorded: the window on a real GPU and on Windows from Explorer. Both are for the user to look at.
 
+## Phase 7c (the prebuilt engine)
+
+- Command: `./spur dev sh games/enxame/tests/engine_package_gate.sh linux build/engine-package` and `./spur windows sh games/enxame/tests/engine_package_gate.sh windows build/engine-package` (Wine), 2026-12-22. The script builds the game from the checkout and against the engine package, in `Debug` and in `Release`.
+- Every scenario gave one `measures.worldHash` on the eight runs (engine from source and from the package, `Debug` and `Release`, 1 and 8 threads), and the same one on Linux and under Wine. S5 gives `0x21c16d888746fd84`, the hash recorded in the game's `CMakeLists.txt`.
+- The scenarios, sizes and steps are those of [the packaged Enxame](#the-packaged-enxame-against-the-measurement-build). S4 at 1000 restores both worlds like the saved ones in every build, and S8 is not the empty world.
+- Not measured: how long a game takes to build. The runs shared the machine with other builds.
+
 ## Limits
 
 - Absolute numbers are context; compare ratios measured in the same session.

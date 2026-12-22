@@ -9,8 +9,9 @@ How a game outside this repository gets the engine: a versioned release, the `ol
 ```
 engine repository                          a game's repository
 ──────────────────                         ──────────────────────────────
-tag v0.1.0 (the C++ package)               oly.env        OLY_VERSION=0.1.0
-GitHub Release v0.1.0                      CMakeLists.txt FetchContent at v0.1.0
+tag v0.1.0 (the C++ source)                oly.env        OLY_VERSION=0.1.0
+GitHub Release v0.1.0                      CMakeLists.txt the engine package, or FetchContent at v0.1.0
+  oly-0.1.0-<platform>.tar.gz         ◄──                 the engine compiled, for a desktop game
   oly-tools-0.1.0-<platform>.tar.gz   ◄──  oly           the launcher, committed; downloads and runs it
   oly-core-0.1.0.tgz, oly-web-host-…       package.json   the two tarballs
   oly, VERSION
@@ -25,7 +26,7 @@ ghcr.io/esliph/oly-{dev,wasm,windows}:0.1.0 ◄── --docker
 
 ## The tag comes last
 
-The tag **is** the C++ package: a game fetches the engine with `FetchContent` at `v<version>`, and no other file holds the C++ source. A tag pushed before the checks would be a published version that did not pass them, so the pipeline (`.github/workflows/release.yml`, started by hand with the version as input) creates the tag only at the end, on the commit it tested.
+The tag **is** the C++ source: `FetchContent` fetches the engine at `v<version>`, and no other file holds that source. It is no longer the only way a game gets the engine: a desktop game takes it compiled, from the release ([The engine as a package](#the-engine-as-a-package)). A tag pushed before the checks would be a published version that did not pass them, so the pipeline (`.github/workflows/release.yml`, started by hand with the version as input) creates the tag only at the end, on the commit it tested.
 
 The pipeline builds the release once and promotes it: the jobs after `build` test the files `build` made, never a rebuild of them, and `publish` pushes the very images and assets they tested.
 
@@ -33,9 +34,9 @@ The pipeline builds the release once and promotes it: the jobs after `build` tes
 |---|---|
 | `check` | the dispatch is on `master`; the input version equals the versions of the tree (`project(Oly VERSION)`, the root and the two web `package.json`, their dependency and the lock file entries); the tag does not exist |
 | `build` | builds the three images from `toolchain.env`; stages the release; tests the release scripts and archives; saves the images and the staged tree |
-| `engine` | one job per task, in parallel, each in the saved image it needs: `test`, `games-test`, `native-games-test`, `windows-test`, `subproject-test` |
+| `engine` | one job per task, in parallel, each in the saved image it needs: `test`, `games-test`, `native-games-test`, `windows-test`, `subproject-test`, `consumer-package`, and `engine-package-test` for each of the two platforms Docker builds |
 | `staged-linux` | runs the staged consumer test (`web`, `native`, `docker`) with the saved images, and saves the images it built over them for `publish` |
-| `windows` | runs the staged consumer test on `windows-latest`, with Git Bash, MSYS2 UCRT64, Ninja and emsdk |
+| `windows` | builds and tests the `windows-x64-ucrt` engine package, then runs the staged consumer test on `windows-latest`, with Git Bash, MSYS2 UCRT64, Ninja and emsdk |
 | `publish` | only without `dry_run`, and only if the others passed: loads the saved images and checks they are the tested ones, pushes them, tags the commit and creates the release |
 
 `dry_run` is on by default: everything runs and nothing is published. A dry run may start from any branch, and an existing tag is then only a warning, so a change to the pipeline can run before it reaches `master`. One release runs at a time. A failed `publish` is re-run as "Re-run failed jobs": the tag and the release are created only when missing.
@@ -47,11 +48,12 @@ The repository is public, so a game downloads every asset without a token. The f
 | Asset | Content |
 |---|---|
 | `oly-tools-<version>-linux-x64.tar.gz`, `oly-tools-<version>-windows-x64.tar.gz` | the tools of one platform ([below](#oly-tools)) |
+| `oly-<version>-linux-x64.tar.gz`, `oly-<version>-windows-x64-msvcrt.tar.gz`, `oly-<version>-windows-x64-ucrt.tar.gz` | the engine compiled in Debug and Release ([below](#the-engine-as-a-package)) |
 | `oly-core-<version>.tgz`, `oly-web-host-<version>.tgz` | `npm pack` of the two web packages; a game's `package.json` names their URLs |
 | `oly` | the launcher, stamped with the version; the pipe that creates a game and the launcher read it |
 | `VERSION` | the version as text, which `latest/download/VERSION` serves for "the latest release" |
 
-The images are `ghcr.io/esliph/oly-dev`, `oly-wasm` and `oly-windows`, tagged with the version. Each one has the linux-x64 `oly-tools` of its release baked at `/oly-tools` (`tools/release/Dockerfile.tools`).
+The images are `ghcr.io/esliph/oly-dev`, `oly-wasm` and `oly-windows`, tagged with the version. Each one has the linux-x64 `oly-tools` of its release baked at `/oly-tools`, and `oly-dev` and `oly-windows` have the engine package of their compiler at `/oly-package` (`tools/release/Dockerfile.tools`).
 
 ### `oly-tools`
 
@@ -79,6 +81,7 @@ The archives are built in the `dev` container, because Git Bash on Windows canno
 ```
 ~/.oly/
   versions/0.1.0/      an extracted oly-tools archive
+    package/linux-x64/ an extracted engine package, downloaded by the first desktop build
 ```
 
 A game holds its own copy as `./oly`: `oly new` copies the launcher of the version from `oly-tools`, and `oly upgrade` replaces it. A game is created by piping `latest/download/oly` into `sh`, so nothing is installed on the machine and nothing touches the `PATH`.
@@ -105,7 +108,7 @@ The launcher keeps only four commands that cannot live in a version. `new` needs
 
 `OLY_ENGINE_DIR=<checkout>` replaces every part of a version with the checkout, so a change in the engine shows in a game without a release. What each part is in a pinned version and in local mode is in [The `oly` command](../../reference/cli.md); this section says only why it works that way. The C++ engine comes from the checkout through `-DFETCHCONTENT_SOURCE_DIR_OLY=<checkout>`.
 
-`FETCHCONTENT_SOURCE_DIR_OLY` is passed on every configure, empty when there is no checkout: a value left in the CMake cache by an earlier local run would otherwise keep building the checkout. `node_modules/.oly-install` records the platform and the mode of the last install (`linux-x64 pinned`, `windows-x64 local`). When either changes, `node_modules` is removed and installed again: esbuild ships a binary per platform, and a checkout's packages must not outlive local mode.
+`FETCHCONTENT_SOURCE_DIR_OLY` and `oly_DIR`, the folder of the engine package, are passed on every configure, empty when they do not apply: a value left in the CMake cache by an earlier run would otherwise keep building the checkout, or keep linking the package. `node_modules/.oly-install` records the platform and the mode of the last install (`linux-x64 pinned`, `windows-x64 local`). When either changes, `node_modules` is removed and installed again: esbuild ships a binary per platform, and a checkout's packages must not outlive local mode.
 
 A change to an engine Dockerfile reaches a game only with the next release, since local mode uses the published image.
 
@@ -170,13 +173,25 @@ Shipping has its own build, `oly package`: `Release` with debug information, in 
 | Crash log | none | yes |
 | World hash of a scenario | the same | the same |
 
+## The engine as a package
+
+A desktop game changes its own code many times a day and the engine almost never, so compiling the engine in each game is wasted work. `oly-<version>-<platform>.tar.gz` is a CMake package: `find_package(Oly)` gives the same `oly::` targets and the same functions as the source does. One `FetchContent_Declare` with `FIND_PACKAGE_ARGS` covers both ways, so a game does not know which one it got.
+
+- **Debug and Release.** Debug is the everyday build, and its contracts are checked inside compiled functions, so the package needs Debug libraries as much as Release ones. Release is compiled with `-g`: a packaged game gets file and line inside the engine, and `-g` does not change the generated code.
+- **One package per C runtime on Windows.** A static library compiled for MSVCRT does not link into a UCRT program. Docker builds the first with Debian's MinGW; the second needs MSYS2 on a Windows host, so the job `windows` builds it.
+- **It refuses itself.** A C++ library fits a compiler, a standard library and a C library, and a wrong pair fails late, at link time or in a player's machine. `OlyPackageCheck.cmake` reads what the compiler predefines and says the reason at configure time; `FetchContent` then compiles the source. The web has no package: its flags change the whole program.
+- **SDL3 is inside.** The game gets the version the engine was tested with. A game that needs its own compiles the engine from source with `OLY_USE_SYSTEM_SDL3`; two SDL3s in one program would be two window systems.
+- **The functions a game calls are the same files.** `oly_add_game` finds the engine's own files (the schema of `app`, the licenses, `toolchain.env`) by a key (`OlyEngineFiles.cmake`), which the source configure points at the checkout and the package at its prefix. `OlyPlugins.cmake`, written at install time, fills the plugin registry that the source configure fills.
+
+`./spur engine-package-test` builds the same games both ways and compares them, and `games/enxame/tests/engine_package_gate.sh` compares the world hashes of a whole game ([Enxame baselines](../../reference/benchmarks/enxame/README.md#phase-7c-the-prebuilt-engine)).
+
 ## The engine as a subproject
 
-A game fetches the engine with `FetchContent`; `oly_add_game` and the `oly::` targets come with it. When the engine is not the top-level project:
+A web game, local mode and a desktop game with no package that fits compile the engine with `FetchContent`; `oly_add_game` and the `oly::` targets come with it. When the engine is not the top-level project:
 
 - `OLY_BUILD_TESTS`, `OLY_BUILD_BENCH` and `OLY_BUILD_GAMES` are off, the boundary lint is not registered and `OLY_SANITIZE` adds no global flags;
 - `OLY_WERROR` is off: `oly_warnings` still applies `-Wall -Wextra -Wpedantic` and `-ffp-contract=off` to the game target, and the game turns `-Werror` on if it wants;
-- `OLY_SCHEMA_TOOL` is an input: for a web game `oly` passes the prebuilt `oly-schema` of the version, or the one it built from the checkout. A desktop game builds `oly-schema` with itself from the engine source;
+- `OLY_SCHEMA_TOOL` is an input: for a web game `oly` passes the prebuilt `oly-schema` of the version, or the one it built from the checkout. A desktop game that compiles the engine builds `oly-schema` with itself;
 - `OLY_ENVIRONMENT` is derived where the game sees it, and a native game needs `OLY_BUILD_NATIVE_HOST`, which the game tasks turn on;
 - nothing a game calls uses a path relative to the engine root.
 
@@ -194,7 +209,7 @@ The consumer test creates a game with `oly new`, for `web` and for `native`, bui
 
 The pipeline runs only the staged ones. The staged tree is packed from the same checkout, so the template and the game tasks it runs are the checkout's: running them again in local mode would build the same games a second time and prove nothing more about the files the pipeline publishes. Local mode stays a task for changes to local mode itself.
 
-A staged release is the release files written to a folder with GitHub's layout (`./spur stage <version>`). `OLY_RELEASE_URL` points the launcher at it, and the engine source comes from the commit being released (`OLY_ENGINE_SOURCE_DIR`, passed as `FETCHCONTENT_SOURCE_DIR_OLY`), because the tag does not exist yet. The staged run sets the npm `@oly` registry to an address that refuses connections, so a game that tried to fetch an `@oly` package from the registry would fail.
+A staged release is the release files written to a folder with GitHub's layout (`./spur stage <version>`). `OLY_RELEASE_URL` points the launcher at it, and a native game downloads the staged engine package. A web game compiles the commit being released (`OLY_ENGINE_SOURCE_DIR`, passed as `FETCHCONTENT_SOURCE_DIR_OLY`), because the tag does not exist yet. The staged run sets the npm `@oly` registry to an address that refuses connections, so a game that tried to fetch an `@oly` package from the registry would fail.
 
 ## Limits
 

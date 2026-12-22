@@ -27,8 +27,10 @@ Oly does not draw or play audio, and its physics does not collide yet: the game 
 |---|---|---|
 | Shell | any POSIX shell | Git Bash |
 | Tools | `curl`, `tar` | `curl`, `tar` (Git Bash has them) |
-| `native` game | `cmake`, `git`, `make`, GCC, and the X11 and Wayland development headers that SDL3 needs to open a window | MSYS2 UCRT64 with GCC, CMake and Ninja |
+| `native` game | `cmake`, `git`, `make` and GCC | MSYS2 UCRT64 with GCC, CMake and Ninja |
 | `web` game | the same, plus Node.js and emsdk | the same, plus Node.js and emsdk |
+
+A `native` game downloads the engine compiled. To compile it from source on Linux, install the X11 and Wayland development headers that SDL3 needs too.
 
 `oly doctor` checks `cmake`, `ninja` (Windows only) and, for a `native` game, `g++` or, for a `web` game, `emcc`, `node` and `npm`, and says what is missing. It does not check `curl`, `tar`, `git`, `make` or the X11 and Wayland headers. The versions and the full table are in [The `oly` command](docs/reference/cli.md#host-requirements).
 
