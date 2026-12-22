@@ -207,6 +207,8 @@ TEST_CASE("a headless engine keeps DisplaySettings and applies nothing") {
   CHECK_FALSE(engine.frameResource<DisplaySettings>().vsync);
 }
 
+// A web build has no threads: a pipelined engine exists on native only.
+#if !defined(__EMSCRIPTEN__)
 TEST_CASE("a pipelined engine passes a vsync change to the device once, and nothing without a change") {
   DeviceLog log;
   oly::ecs::World world;
@@ -232,3 +234,4 @@ TEST_CASE("a pipelined engine passes a vsync change to the device once, and noth
 
   CHECK(log.events == std::vector<std::string>{"vsync off", "begin", "begin"});
 }
+#endif
