@@ -18,8 +18,10 @@ The versions are in [The `oly` command](../reference/cli.md).
 ## 1. Check the tools
 
 ```sh
-curl -fsSL https://github.com/esliph/oly/releases/latest/download/oly | sh -s -- doctor --environment web
+oly doctor --environment web
 ```
+
+`oly` is the launcher that [part 1](1-create-the-game.md#1-install-oly-and-check-the-tools) installed.
 
 We see one line per tool. We install what a line marks `old`, `missing` or `wrong`, until every line starts with `ok`.
 
@@ -28,7 +30,7 @@ We see one line per tool. We install what a line marks `old`, `missing` or `wron
 A game runs in one environment, so the browser version is a second game, next to the first:
 
 ```sh
-curl -fsSL https://github.com/esliph/oly/releases/latest/download/oly | sh -s -- new <game>-web --environment web
+oly new <game>-web --environment web
 ```
 
 We see `created <game>-web (web, oly <version>)`. The new folder has the same `native/` as a desktop game, and a `web/` folder in place of `desktop/`: `web/src/` holds the TypeScript of the game, `web/tests/` its test.

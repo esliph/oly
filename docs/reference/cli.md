@@ -20,7 +20,25 @@ The versions are in [`toolchain.env`](../../toolchain.env).
 
 ## The launcher
 
-The launcher is the script `oly`. `oly new` copies it into the game as `./oly`, mode 755. The launcher of the latest release is served at `https://github.com/esliph/oly/releases/latest/download/oly`, and piping it into `sh` runs `new` with nothing installed:
+The launcher is the script `oly`. `oly new` copies it into the game as `./oly`, mode 755. The launcher of the latest release is served at `https://github.com/esliph/oly/releases/latest/download/oly`.
+
+To create a game, install the launcher once, in a folder on the `PATH` (`~/.local/bin` on Linux, `~/bin` on Git Bash):
+
+```sh
+mkdir -p ~/.local/bin
+curl -fsSL https://github.com/esliph/oly/releases/latest/download/oly -o ~/.local/bin/oly && chmod +x ~/.local/bin/oly
+oly new <game> --environment native
+```
+
+Or, with nothing installed, download it into the folder of the game:
+
+```sh
+mkdir <game> && cd <game>
+curl -fsSLO https://github.com/esliph/oly/releases/latest/download/oly
+sh oly new . --environment native
+```
+
+To uninstall, delete the file; the downloaded versions stay in `$OLY_HOME`. [`oly self-update`](#oly-self-update) updates an installed launcher. Piping the launcher into `sh` also works, with nothing left on the machine but the game:
 
 ```sh
 curl -fsSL https://github.com/esliph/oly/releases/latest/download/oly | sh -s -- new <game> --environment native
@@ -30,7 +48,18 @@ A failed download creates nothing, and the pipe still exits 0. No command change
 
 Git on Windows records `./oly` without the executable bit. `sh ./oly` runs it without the bit; `git update-index --chmod=+x oly` records the bit.
 
-Inside a game, the launcher finds the game by walking up from the current folder to the nearest `oly.env`. It reads `OLY_VERSION` there, downloads `oly-tools-<version>-<platform>.tar.gz` into `$OLY_HOME/versions/<version>/` when that folder has no tools yet, and runs the task of that version. Outside a game, only `new`, `upgrade`, `doctor` and `--version` run; every other command stops with `not inside an Oly game`.
+Inside a game, the launcher finds the game by walking up from the current folder to the nearest `oly.env`. It reads `OLY_VERSION` there, downloads `oly-tools-<version>-<platform>.tar.gz` into `$OLY_HOME/versions/<version>/` when that folder has no tools yet, and runs the task of that version. Outside a game, only `new`, `self-update`, `doctor` and `--version` run; every other command stops with `not inside an Oly game`.
+
+Inside a game, a launcher that is not the game's `./oly` hands the command over to it, so `oly` and `./oly` give the same result. It does not hand over:
+
+| Case | What runs instead | Why |
+|---|---|---|
+| `self-update` | the launcher that is running | the command is about that file |
+| `new` | the launcher that is running | the command does not act on the current game |
+| `--version` | the launcher that is running | it answers which launcher runs |
+| `upgrade` | the launcher that is running | it repairs a broken `./oly`, and an older `./oly` needs a version |
+| local mode | the launcher that is running, with the checkout | the launcher of the checkout is the one under development |
+| the game has no `./oly` | the version the game pins | a game without `./oly` still works |
 
 `oly` with no command lists the commands. An unknown command stops with `unknown task: <command>` and exit code 67. Every other wrong use exits with 64, and a failure with 1.
 
@@ -38,7 +67,7 @@ Inside a game, the launcher finds the game by walking up from the current folder
 
 | Command | What it does |
 |---|---|
-| `oly new <game> --environment web\|native [--version <version>]` | creates `<game>/` in the current folder from the template of the engine release |
+| `oly new <directory> --environment web\|native [--name <name>] [--version <version>]` | creates a game in `<directory>` from the template of the engine release ([`oly new`](#oly-new)) |
 | `oly doctor [--environment web\|native] [--docker\|--host]` | checks the host tools against `toolchain.env`; exits 1 when a line is not `ok` |
 | `oly build [options]` | builds the game |
 | `oly test [options]` | builds the game, then runs `ctest --output-on-failure --no-tests=error` in its build folder |
@@ -48,19 +77,25 @@ Inside a game, the launcher finds the game by walking up from the current folder
 | `oly clean` | removes `build/` |
 | `oly sync` | installs the npm packages of a web game, as `package.json` and the mode ask ([Local mode](#local-mode)); `oly build` runs it |
 | `oly platform` | prints the host platform: `linux-x64` or `windows-x64` |
-| `oly upgrade <version>` | moves the game to another engine release ([`oly upgrade`](#oly-upgrade)) |
+| `oly upgrade [<version>]` | moves the game to another engine release ([`oly upgrade`](#oly-upgrade)) |
+| `oly self-update` | replaces the launcher that is running with the one of the latest release ([`oly self-update`](#oly-self-update)) |
 | `oly --version` | prints `oly <launcher version>` and, inside a game, `engine <version> (oly.env)` or, in local mode, `engine <checkout> (local)` |
 
 ### `oly new`
 
-`<game>` names the folder and the game. It matches `[a-z][a-z0-9-]*` and is not `test`, `all`, `clean`, `help`, `install`, `package`, `oly` or `oly-*`. The folder must not exist.
+`<directory>` is a name, `.`, or a relative or absolute path. A relative path starts at the folder where `oly` runs. Missing parent folders are created. A path, `.` and `--name` need version `0.3.0` or newer: with `--version 0.2.0`, the `oly new` of that release takes a name only.
+
+The game's name is `--name`, or else the last part of the directory's absolute path. It matches `[a-z][a-z0-9-]*` and is not `test`, `all`, `clean`, `help`, `install`, `package`, `oly` or `oly-*`.
+
+A directory that exists is accepted when nothing `oly new` writes is already there. Otherwise it lists every conflict, exits with 64 and writes nothing. In a web game, `package-lock.json` and `node_modules` also count, since `npm install` writes them. A file `oly` that is a launcher (a regular file whose last line is `# end of oly`) is not a conflict: it is replaced by the launcher of the game's version. A folder that is already a game conflicts on `oly.env`.
 
 | Option | Meaning |
 |---|---|
 | `--environment web\|native` | where the game runs. Required |
+| `--name <name>` | the game's name. Default: the last part of the directory |
 | `--version <version>` | the engine release to start from. Default: the latest release; in [local mode](#local-mode), the version in `project(Oly VERSION ...)` of the checkout |
 
-`oly new` writes the files of [The game template](game-template.md), copies the launcher as `./oly`, runs `npm install` in a web game, and prints `created <game> (<environment>, oly <version>)`.
+`oly new` writes the files of [The game template](game-template.md), copies the launcher as `./oly`, runs `npm install` in a web game, and prints `created <name> (<environment>, oly <version>)`. When `npm install` fails, the files stay and `oly new` exits with 1: run `./oly sync` in the directory.
 
 ### `oly doctor`
 
@@ -143,7 +178,7 @@ The command checks every field of the log before it names a file or runs a tool.
 
 ### `oly upgrade`
 
-`oly upgrade <version>` moves the game to the release `<version>`:
+`oly upgrade [<version>]` moves the game to the release `<version>`, or to the latest release without it. A pre-release such as `0.3.0-rc.1` is older than `0.3.0`. Without `<version>`, a game that pins a version newer than the latest release stops with 64, and nothing changes.
 
 1. Downloads the tools of `<version>`. A version that does not exist leaves the game unchanged.
 2. Prints `already on <version>` and stops when `oly.env` pins `<version>`, `./oly` is that version's launcher, and `package.json` (when there is one) names that version's tarballs.
@@ -151,6 +186,17 @@ The command checks every field of the log before it names a file or runs a tool.
 4. Desktop game: prints `oly.env now pins <version>`. Web game: rewrites the two `@oly` tarball URLs of `package.json` and runs `oly sync` of the new version.
 
 The steps of a move: [Upgrade the engine](../how-to/upgrade-the-engine.md).
+
+### `oly self-update`
+
+`oly self-update` replaces the file that is running with the launcher of the latest release, and prints `oly <old> -> <new>`. Through a symbolic link, it replaces the file the link names. The new file keeps the permissions of the old one, and its owner can run it. It prints `already on <version>` when the launcher is the latest, and changes nothing when the launcher is newer than the latest release. A failure leaves the file as it was.
+
+| Refused | Exit | Do instead |
+|---|---|---|
+| the running file is a game's `./oly`: `oly.env` is beside it | 64 | `./oly upgrade` ([`oly upgrade`](#oly-upgrade)) |
+| there is no file, as in `curl ... \| sh` | 64 | download `oly` to a file |
+| the launcher comes from an engine checkout: its version is `dev` | 64 | update the checkout with Git |
+| the folder of the file is not writable | 1 | make it writable |
 
 ## Docker
 
@@ -162,7 +208,7 @@ With `--docker`, or `OLY_RUNNER=docker` in `oly.env`, `oly build`, `oly test` an
 | desktop game | `oly-dev` |
 | desktop game with `--platform windows` | `oly-windows`; the tests run under Wine |
 
-`oly run --docker` on a desktop game stops with `a desktop window cannot open in the container`. `oly new`, `oly upgrade`, `oly sync`, `oly clean`, `oly platform` and `oly doctor` never start a container; `oly new` and `oly upgrade` of a web game run npm on the host.
+`oly run --docker` on a desktop game stops with `a desktop window cannot open in the container`. `oly new`, `oly upgrade`, `oly self-update`, `oly sync`, `oly clean`, `oly platform` and `oly doctor` never start a container; `oly new` and `oly upgrade` of a web game run npm on the host.
 
 ## Local mode
 

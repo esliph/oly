@@ -248,6 +248,15 @@ jobs:
         with:
           name: release-tree
           path: build/release/${{ inputs.version }}
+      # The docs install oly into ~/bin on Git Bash, so a login shell must have that folder on the PATH.
+      - name: Git Bash has ~/bin on the PATH
+        run: |
+          mkdir -p ~/bin
+
+          case ":$(bash -lc 'printf "%s" "$PATH"'):" in
+            *":$HOME/bin:"*) ;;
+            *) echo "~/bin is not on the PATH of a login shell" && exit 1 ;;
+          esac
       - name: Consumer test, staged, on Windows
         run: |
           python -m http.server 8766 --bind 127.0.0.1 --directory "build/release/$VERSION" > server.log 2>&1 &

@@ -244,8 +244,338 @@ check "version without a launcher: message" stderr_has "has no launcher"
 check "version without a launcher: ./oly unchanged" cmp -s "$work/old/oly" "$work/old-oly"
 check "version without a launcher: oly.env unchanged" cmp -s "$work/old/oly.env" "$work/old-oly.env"
 
+global=$work/bin/oly
+
+# run_as <launcher> <directory> <arguments...>: run_oly with another launcher than the checkout's.
+run_as() {
+  launcher=$1
+  shift
+  run_oly "$@"
+  launcher=$repository/tools/oly/oly
+}
+
+# run_piped <directory> <launcher> <arguments...>: the launcher arrives on stdin, as from `curl | sh`.
+run_piped() {
+  directory=$1
+  script=$2
+  shift 2
+  status=0
+  (cd "$directory" && env -u OLY_ENGINE_DIR OLY_HOME="$home" OLY_RELEASE_URL="file://$tree" sh -s -- "$@" < "$script") > "$logs/out" 2> "$logs/err" || status=$?
+}
+
+# unchanged <file>: the file is what `keep <file>` recorded.
+keep() {
+  cp "$1" "$work/kept"
+}
+
+unchanged() {
+  cmp -s "$1" "$work/kept" && no_temporary "$(dirname "$1")"
+}
+
+# no_temporary <folder>: the launcher left no temporary file in it, whether oly.oly-new or a mktemp .oly-new.XXXXXX.
+no_temporary() {
+  [ -z "$(find "$1" -maxdepth 1 -name '*.oly-new*')" ]
+}
+
+set_latest "$tree" 0.2.0
+
+install_global "$global" 0.1.0
+run_as "$global" "$work/empty" self-update
+check "self-update: exit 0" exit_is 0
+check "self-update: names both versions" stdout_is "oly 0.1.0 -> 0.2.0"
+check "self-update: the file is the latest launcher" cmp -s "$global" "$tree/download/v0.2.0/oly"
+check "self-update: the file is executable" test -x "$global"
+check "self-update: no temporary file is left" no_temporary "$work/bin"
+
+keep "$global"
+run_as "$global" "$work/empty" self-update
+check "self-update on the latest: exit 0" exit_is 0
+check "self-update on the latest: message" stdout_is "already on 0.2.0"
+check "self-update on the latest: unchanged" unchanged "$global"
+
+install_global "$global" 9.0.0
+keep "$global"
+run_as "$global" "$work/empty" self-update
+check "self-update of a newer launcher: exit 0" exit_is 0
+check "self-update of a newer launcher: message" grep -qF "newer than the latest release 0.2.0" "$logs/out"
+check "self-update of a newer launcher: unchanged" unchanged "$global"
+
+install_global "$work/real/oly" 0.1.0
+mkdir "$work/links"
+ln -s "$work/real/oly" "$work/links/oly"
+run_as "$work/links/oly" "$work/empty" self-update
+check "self-update through a link: exit 0" exit_is 0
+check "self-update through a link: the real file is updated" cmp -s "$work/real/oly" "$tree/download/v0.2.0/oly"
+check "self-update through a link: the link stays" test -L "$work/links/oly"
+
+make_game stubbed 0.1.0
+printf '#!/bin/sh\necho game-oly\n' > "$work/stubbed/oly"
+keep "$work/stubbed/oly"
+install_global "$global" 0.1.0
+run_as "$global" "$work/stubbed" self-update
+check "self-update inside a game: the running file is updated" cmp -s "$global" "$tree/download/v0.2.0/oly"
+check "self-update inside a game: ./oly unchanged" unchanged "$work/stubbed/oly"
+
+for bad in 0.6.0 0.7.0; do
+  set_latest "$tree" "$bad"
+  install_global "$global" 0.1.0
+  keep "$global"
+  run_as "$global" "$work/empty" self-update
+  check "self-update to the broken $bad: exit 1" exit_is 1
+  check "self-update to the broken $bad: message" stderr_has "could not replace $global"
+  check "self-update to the broken $bad: unchanged" unchanged "$global"
+done
+
+printf '<html>\n' > "$tree/latest/download/VERSION"
+install_global "$global" 0.1.0
+keep "$global"
+run_as "$global" "$work/empty" self-update
+check "self-update with a bad VERSION: exit 64" exit_is 64
+check "self-update with a bad VERSION: message" stderr_has "is not a valid version"
+check "self-update with a bad VERSION: unchanged" unchanged "$global"
+set_latest "$tree" 0.2.0
+
+run_as "$global" "$work/empty" self-update 0.2.0
+check "self-update with an argument: exit 64" exit_is 64
+check "self-update with an argument: usage" stderr_has "usage: oly self-update"
+check "self-update with an argument: unchanged" unchanged "$global"
+
+make_game own 0.1.0
+install_global "$work/own/oly" 0.1.0
+keep "$work/own/oly"
+run_as "$work/own/oly" "$work/own" self-update
+check "self-update of a game's ./oly: exit 64" exit_is 64
+check "self-update of a game's ./oly: points to upgrade" stderr_has "./oly upgrade"
+check "self-update of a game's ./oly: unchanged" unchanged "$work/own/oly"
+
+make_game linked 0.1.0
+ln -s "$global" "$work/linked/oly"
+keep "$global"
+run_as "$work/linked/oly" "$work/linked" self-update
+check "self-update of a ./oly linked to the global: exit 64" exit_is 64
+check "self-update of a ./oly linked to the global: global unchanged" unchanged "$global"
+
+run_piped "$work/empty" "$global" self-update
+check "self-update through a pipe: exit 64" exit_is 64
+check "self-update through a pipe: message" stderr_has "download oly"
+
+mkdir "$work/pipe-folder"
+printf 'mine\n' > "$work/pipe-folder/sh"
+keep "$work/pipe-folder/sh"
+run_piped "$work/pipe-folder" "$global" self-update
+check "piped beside a file named sh: exit 64" exit_is 64
+check "piped beside a file named sh: unchanged" unchanged "$work/pipe-folder/sh"
+
 run_oly "$work/empty" self-update
-check "self-update is gone: exit 64" exit_is 64
-check "self-update is gone: message" stderr_has "not inside an Oly game"
+check "self-update of a checkout: exit 64" exit_is 64
+check "self-update of a checkout: message" stderr_has "Git"
+
+# Root writes into a folder without write permission.
+if [ "$(id -u)" -ne 0 ]; then
+  install_global "$work/locked/oly" 0.1.0
+  keep "$work/locked/oly"
+  chmod a-w "$work/locked"
+  run_as "$work/locked/oly" "$work/empty" self-update
+  chmod u+w "$work/locked"
+  check "self-update in a locked folder: exit 1" exit_is 1
+  check "self-update in a locked folder: names the file" stderr_has "$work/locked/oly"
+  check "self-update in a locked folder: unchanged" unchanged "$work/locked/oly"
+fi
+
+for permissions in 077:755 022:700; do
+  mode=${permissions#*:}
+  install_global "$global" 0.1.0
+  chmod "$mode" "$global"
+  previous_umask=$(umask)
+  umask "${permissions%:*}"
+  run_as "$global" "$work/empty" self-update
+  umask "$previous_umask"
+  check "self-update of a $mode launcher: exit 0" exit_is 0
+  check "self-update of a $mode launcher: keeps its permissions" test "$(stat -c %a "$global")" = "$mode"
+done
+
+install_global "$global" 0.1.0
+printf 'mine\n' > "$global.oly-new"
+run_as "$global" "$work/empty" self-update
+check "self-update beside a file named oly.oly-new: exit 0" exit_is 0
+check "self-update beside a file named oly.oly-new: updated" cmp -s "$global" "$tree/download/v0.2.0/oly"
+check "self-update beside a file named oly.oly-new: that file is unchanged" test "$(cat "$global.oly-new" 2> /dev/null)" = mine
+rm -f "$global" "$global.oly-new"
+
+install_global "$global" 0.1.0
+printf 'mine\n' > "$work/outside"
+ln -s "$work/outside" "$global.oly-new"
+run_as "$global" "$work/empty" self-update
+check "self-update beside a link named oly.oly-new: exit 0" exit_is 0
+check "self-update beside a link named oly.oly-new: the linked file is unchanged" test "$(cat "$work/outside")" = mine
+check "self-update beside a link named oly.oly-new: the launcher is a file" test ! -L "$global"
+check "self-update beside a link named oly.oly-new: the link stays" test -L "$global.oly-new"
+rm -f "$global" "$global.oly-new"
+
+# This curl sends TERM to the launcher once the download is on disk, so the launcher stops with the temporary file there.
+mkdir "$work/interrupting"
+cat > "$work/interrupting/curl" << STUB
+#!/bin/sh
+"$(command -v curl)" "\$@" || exit
+[ "\${3:-}" != -o ] || kill -TERM "\$PPID"
+STUB
+chmod +x "$work/interrupting/curl"
+install_global "$global" 0.1.0
+keep "$global"
+previous_path=$PATH
+PATH=$work/interrupting:$PATH
+run_as "$global" "$work/empty" self-update
+PATH=$previous_path
+check "interrupted self-update: exit 1" exit_is 1
+check "interrupted self-update: unchanged" unchanged "$global"
+
+make_game behind 0.1.0
+run_oly "$work/behind" upgrade
+check "upgrade to the latest: exit 0" exit_is 0
+check "upgrade to the latest: oly.env pins it" grep -qxF OLY_VERSION=0.2.0 "$work/behind/oly.env"
+check "upgrade to the latest: ./oly is its launcher" cmp -s "$work/behind/oly" "$home/versions/0.2.0/oly"
+
+run_oly "$work/behind" upgrade
+check "upgrade on the latest: exit 0" exit_is 0
+check "upgrade on the latest: message" stdout_is "already on 0.2.0"
+
+make_game ahead 0.5.0
+cp "$home/versions/0.5.0/oly" "$work/ahead/oly"
+keep "$work/ahead/oly"
+cp "$work/ahead/oly.env" "$work/ahead.env"
+run_oly "$work/ahead" upgrade
+check "upgrade of a newer pin: exit 64" exit_is 64
+check "upgrade of a newer pin: names the pin" stderr_has "pins 0.5.0"
+check "upgrade of a newer pin: names the latest release" stderr_has "0.2.0"
+check "upgrade of a newer pin: asks for a version" stderr_has "oly upgrade <version>"
+check "upgrade of a newer pin: oly.env unchanged" cmp -s "$work/ahead/oly.env" "$work/ahead.env"
+check "upgrade of a newer pin: ./oly unchanged" unchanged "$work/ahead/oly"
+
+run_oly "$work/ahead" upgrade 0.2.0
+check "explicit downgrade: exit 0" exit_is 0
+check "explicit downgrade: oly.env pins it" grep -qxF OLY_VERSION=0.2.0 "$work/ahead/oly.env"
+
+add_release "$tree" 0.8.0
+set_latest "$tree" 0.8.0
+install_global "$global" 0.8.0-rc.1
+run_as "$global" "$work/empty" self-update
+check "self-update from a pre-release: exit 0" exit_is 0
+check "self-update from a pre-release: moves to the release" stdout_is "oly 0.8.0-rc.1 -> 0.8.0"
+
+make_game candidate 0.8.0-rc.1
+run_oly "$work/candidate" upgrade
+check "upgrade from a pre-release: exit 0" exit_is 0
+check "upgrade from a pre-release: moves to the release" grep -qxF OLY_VERSION=0.8.0 "$work/candidate/oly.env"
+
+set_latest "$tree" 0.8.0-rc.1
+install_global "$global" 0.8.0
+keep "$global"
+run_as "$global" "$work/empty" self-update
+check "self-update from a release to its pre-release: exit 0" exit_is 0
+check "self-update from a release to its pre-release: message" grep -qF "newer than the latest release 0.8.0-rc.1" "$logs/out"
+check "self-update from a release to its pre-release: unchanged" unchanged "$global"
+
+make_game released 0.8.0
+run_oly "$work/released" upgrade
+check "upgrade from a release to its pre-release: exit 64" exit_is 64
+check "upgrade from a release to its pre-release: names the pin" stderr_has "pins 0.8.0"
+set_latest "$tree" 0.2.0
+
+make_game folder-launcher 0.1.0
+mkdir "$work/folder-launcher/oly"
+cp "$work/folder-launcher/oly.env" "$work/folder-launcher.env"
+run_oly "$work/folder-launcher" upgrade 0.2.0
+check "./oly is a folder: exit 1" exit_is 1
+check "./oly is a folder: message" stderr_has "could not replace $work/folder-launcher/oly with the launcher of 0.2.0"
+check "./oly is a folder: oly.env unchanged" cmp -s "$work/folder-launcher/oly.env" "$work/folder-launcher.env"
+check "./oly is a folder: nothing is put in it" test -z "$(ls -A "$work/folder-launcher/oly")"
+check "./oly is a folder: no temporary file is left" no_temporary "$work/folder-launcher"
+
+# No release tree: the latest version cannot be read.
+released=$tree
+tree=$work/nowhere
+run_oly "$work/empty" upgrade
+tree=$released
+check "upgrade to the latest outside a game: exit 64" exit_is 64
+check "upgrade to the latest outside a game: message" stderr_has "not inside an Oly game"
+
+# stub_game <name>: a game on 0.1.0 whose ./oly only says how it was called; doctor exits 7.
+stub_game() {
+  make_game "$1" 0.1.0
+  cat > "$work/$1/oly" << 'STUB'
+#!/bin/sh
+printf 'game-oly %s | %s\n' "$0" "$*"
+[ "${1:-}" != doctor ] || exit 7
+STUB
+}
+
+# from_version <version> <game root> <arguments>: what the stub spur prints when that version runs the task.
+from_version() {
+  printf 'tools=%s/versions/%s version=%s args=-f %s/versions/%s/Spurfile -C %s %s' "$home" "$1" "$1" "$home" "$1" "$2" "$3"
+}
+
+stub_game hand
+mkdir -p "$work/hand/a/b"
+install_global "$global" 0.1.0
+
+run_as "$global" "$work/hand/a/b" build --docker "a b"
+check "hand-over: exit 0" exit_is 0
+check "hand-over: the game's ./oly gets the arguments" stdout_is "game-oly $work/hand/oly | build --docker a b"
+
+run_as "$global" "$work/hand"
+check "hand-over without a command" stdout_is "game-oly $work/hand/oly | "
+
+run_as "$global" "$work/hand" doctor
+check "hand-over of doctor" stdout_is "game-oly $work/hand/oly | doctor"
+check "hand-over: the exit code of ./oly" exit_is 7
+
+run_as "$global" "$work/hand" --version
+check "no hand-over of --version" stdout_is "oly 0.1.0
+engine 0.1.0 (oly.env)"
+
+run_as "$global" "$work/hand" new demo --environment web
+check "no hand-over of new" stdout_is "$(from_version 0.2.0 "$work/hand" "new demo --environment web")"
+
+run_as "$global" "$work/hand" upgrade 0.2.0
+check "no hand-over of upgrade: exit 0" exit_is 0
+check "no hand-over of upgrade: ./oly is replaced" cmp -s "$work/hand/oly" "$home/versions/0.2.0/oly"
+
+stub_game hand-local
+LOCAL_ENGINE=$repository
+run_as "$global" "$work/hand-local" platform
+LOCAL_ENGINE=
+check "no hand-over in local mode" stdout_is linux-x64
+
+make_game bare 0.1.0
+run_as "$global" "$work/bare" build
+check "a game without ./oly: the pinned version runs" stdout_is "$(from_version 0.1.0 "$work/bare" build)"
+
+# run_timed <directory> <script> <arguments...>: a hand-over that loops fails instead of hanging.
+run_timed() {
+  directory=$1
+  shift
+  status=0
+  (cd "$directory" && env -u OLY_ENGINE_DIR OLY_HOME="$home" OLY_RELEASE_URL="file://$tree" timeout 10 sh "$@") > "$logs/out" 2> "$logs/err" || status=$?
+}
+
+make_game vendored 0.1.0
+mkdir -p "$work/vendored/a"
+install_global "$work/vendored/oly" 0.1.0
+
+for script in ./oly oly; do
+  run_timed "$work/vendored" "$script" build
+  check "sh $script: the pinned version answers" stdout_is "$(from_version 0.1.0 "$work/vendored" build)"
+done
+
+run_timed "$work/vendored/a" "$work/vendored/oly" build
+check "./oly by absolute path: the pinned version answers" stdout_is "$(from_version 0.1.0 "$work/vendored" build)"
+
+make_game linked-run 0.1.0
+ln -s "$global" "$work/linked-run/oly"
+
+for script in "$global" ./oly; do
+  run_timed "$work/linked-run" "$script" build
+  check "./oly linked to the global, run as $script: the pinned version answers" stdout_is "$(from_version 0.1.0 "$work/linked-run" build)"
+done
 
 finish

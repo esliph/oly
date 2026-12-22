@@ -239,7 +239,7 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | Term | Meaning |
 |---|---|
 | `oly-tools` | the archive of one platform and one version that holds `spur`, the game `Spurfile`, `toolchain.env`, `bin/oly-schema`, `template/` and `docker-compose.yaml` |
-| launcher | the script `oly`, committed at the root of a game as `./oly`: finds the game, fetches the `oly-tools` of its version and runs that version's task |
+| launcher | the script `oly`, committed at the root of a game as `./oly` and optionally installed on the `PATH`: finds the game, fetches the `oly-tools` of its version and runs that version's task. A copy outside a game hands over to the game's `./oly` |
 | pinned version | the `OLY_VERSION` of a game's `oly.env`: the engine release the game builds with |
 | local mode | `OLY_ENGINE_DIR` names an engine checkout, and `oly` takes the tools, the template, the C++ source, `oly-schema` and the npm packages from it |
 | `toolchain.env` | the file at the engine root with the toolchain versions; the Dockerfiles, `oly doctor` and the configure check read it |

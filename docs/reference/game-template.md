@@ -2,7 +2,7 @@
 
 [Reference](../README.md#reference) · Why: [Environments and hosts](../explanation/environments-and-hosts.md)
 
-`oly new <game> --environment web|native` creates `<game>/` from `templates/game/` of the engine release. It copies `common/`, then the overlay of the environment (`web/` or `native/`) over it, and renames `gitignore` to `.gitignore`, `gitattributes` to `.gitattributes` and `game.oly` to `<game>.oly`. It replaces the placeholders in every copied file, then copies the launcher of the version as `./oly`, mode 755 ([The `oly` command](cli.md)).
+`oly new <directory> --environment web|native` creates a game in `<directory>` from `templates/game/` of the engine release ([`oly new`](cli.md#oly-new)). It copies `common/`, then the overlay of the environment (`web/` or `native/`) over it, and renames `gitignore` to `.gitignore`, `gitattributes` to `.gitattributes` and `game.oly` to `<game>.oly`. It replaces the placeholders in every copied file, then copies the launcher of the version as `./oly`, mode 755 ([The `oly` command](cli.md)).
 
 ## Placeholders
 

@@ -15,26 +15,56 @@ We need these tools. Step 1 checks the compiler and CMake for us.
 
 The versions are in [The `oly` command](../reference/cli.md).
 
-## 1. Check the tools
+## 1. Install `oly` and check the tools
+
+`oly` is one file. We download it into a folder on the `PATH`:
 
 ```sh
-curl -fsSL https://github.com/esliph/oly/releases/latest/download/oly | sh -s -- doctor --environment native
+mkdir -p ~/.local/bin
+curl -fsSL https://github.com/esliph/oly/releases/latest/download/oly -o ~/.local/bin/oly && chmod +x ~/.local/bin/oly
 ```
 
-The command downloads the `oly` launcher of the latest release and runs its `doctor`, which compares our tools with the versions the engine needs.
+On Git Bash that folder is `~/bin`:
+
+```sh
+mkdir -p ~/bin
+curl -fsSL https://github.com/esliph/oly/releases/latest/download/oly -o ~/bin/oly && chmod +x ~/bin/oly
+```
+
+`command -v oly` prints the path of the file. When it prints nothing on Linux, we add this line to `~/.bashrc` and open a new shell:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Then we check the tools:
+
+```sh
+oly doctor --environment native
+```
+
+`oly doctor` compares our tools with the versions the engine needs.
 
 We see one line per tool. A line that starts with `ok` is ready. A line that starts with `old`, `missing` or `wrong` names what to install; we install it and run the command again, until every line starts with `ok`.
 
 ## 2. Create the game
 
 ```sh
-curl -fsSL https://github.com/esliph/oly/releases/latest/download/oly | sh -s -- new <game> --environment native
+oly new <game> --environment native
 cd <game>
 ```
 
 `<game>` is the name of our game and of its folder: lowercase letters, digits and `-`, starting with a letter. The series writes it as `<game>`; we type our own name.
 
 We see `created <game> (native, oly <version>)`. The folder holds `oly`, `oly.env`, `<game>.oly`, `CMakeLists.txt`, `cmake/game.cmake`, `native/` and `desktop/`. `./oly` is the launcher of this game: from now on, every command runs through it.
+
+With nothing installed, the same game comes from an `oly` downloaded into its folder:
+
+```sh
+mkdir <game> && cd <game>
+curl -fsSLO https://github.com/esliph/oly/releases/latest/download/oly
+sh oly new . --environment native
+```
 
 ## 3. Run the game
 

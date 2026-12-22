@@ -19,8 +19,16 @@ In [`CHANGELOG.md`](../../CHANGELOG.md), read `### Breaking` and `### Migration`
 ## 3. Upgrade
 
 ```sh
+./oly upgrade
+```
+
+This moves the game to the latest release. To move to another one, name it:
+
+```sh
 ./oly upgrade <version>
 ```
+
+A game that pins a version newer than the latest release moves only with `<version>`.
 
 `oly upgrade` downloads the tools of `<version>` before it changes anything, so a version that does not exist leaves the game as it was. Then it replaces `./oly` with the launcher of `<version>`, rewrites `OLY_VERSION` in `oly.env` and, for a web game, the `@oly/core` and `@oly/web-host` URLs in `package.json`, and installs the npm packages again. A desktop game has no `package.json`: `oly` prints `oly.env now pins <version>` and stops there.
 
