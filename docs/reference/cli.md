@@ -38,7 +38,7 @@ Inside a game, the launcher finds the game by walking up from the current folder
 
 | Command | What it does |
 |---|---|
-| `oly new <game> --environment web\|native [--version <version>]` | creates `<game>/` in the current folder from the template of the engine release |
+| `oly new <directory> --environment web\|native [--name <name>] [--version <version>]` | creates a game in `<directory>` from the template of the engine release ([`oly new`](#oly-new)) |
 | `oly doctor [--environment web\|native] [--docker\|--host]` | checks the host tools against `toolchain.env`; exits 1 when a line is not `ok` |
 | `oly build [options]` | builds the game |
 | `oly test [options]` | builds the game, then runs `ctest --output-on-failure --no-tests=error` in its build folder |
@@ -53,14 +53,19 @@ Inside a game, the launcher finds the game by walking up from the current folder
 
 ### `oly new`
 
-`<game>` names the folder and the game. It matches `[a-z][a-z0-9-]*` and is not `test`, `all`, `clean`, `help`, `install`, `package`, `oly` or `oly-*`. The folder must not exist.
+`<directory>` is a name, `.`, or a relative or absolute path. A relative path starts at the folder where `oly` runs. Missing parent folders are created. A path, `.` and `--name` need version `0.3.0` or newer: with `--version 0.2.0`, the `oly new` of that release takes a name only.
+
+The game's name is `--name`, or else the last part of the directory's absolute path. It matches `[a-z][a-z0-9-]*` and is not `test`, `all`, `clean`, `help`, `install`, `package`, `oly` or `oly-*`.
+
+A directory that exists is accepted when nothing `oly new` writes is already there. Otherwise it lists every conflict, exits with 64 and writes nothing. In a web game, `package-lock.json` and `node_modules` also count, since `npm install` writes them. A file `oly` that is a launcher (a regular file whose last line is `# end of oly`) is not a conflict: it is replaced by the launcher of the game's version. A folder that is already a game conflicts on `oly.env`.
 
 | Option | Meaning |
 |---|---|
 | `--environment web\|native` | where the game runs. Required |
+| `--name <name>` | the game's name. Default: the last part of the directory |
 | `--version <version>` | the engine release to start from. Default: the latest release; in [local mode](#local-mode), the version in `project(Oly VERSION ...)` of the checkout |
 
-`oly new` writes the files of [The game template](game-template.md), copies the launcher as `./oly`, runs `npm install` in a web game, and prints `created <game> (<environment>, oly <version>)`.
+`oly new` writes the files of [The game template](game-template.md), copies the launcher as `./oly`, runs `npm install` in a web game, and prints `created <name> (<environment>, oly <version>)`. When `npm install` fails, the files stay and `oly new` exits with 1: run `./oly sync` in the directory.
 
 ### `oly doctor`
 

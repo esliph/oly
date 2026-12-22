@@ -727,14 +727,111 @@ case ${OLY_ENGINE_DIR:-} in
     ;;
 esac
 
+# Prints the path as an absolute one; the folder may not exist yet.
+_absolute_path() {
+  if [ -d "$1" ]; then
+    (CDPATH= cd -- "$1" && pwd)
+  else
+    _parent=$(_absolute_path "$(dirname -- "$1")") || return 1
+    printf '%s/%s\n' "${_parent%/}" "$(basename -- "$1")"
+  fi
+}
+
+# A launcher ends with its closing line; `oly new` may replace one, never another file named oly.
+_is_launcher() {
+  [ -f "$1" ] && [ ! -L "$1" ] && tail -n 1 "$1" | grep -qxF '# end of oly'
+}
+
+# _prepare_game <staging> <name> <environment>: writes the whole new game into the staging folder.
+_prepare_game() {
+  _template=$(_asset template templates/game)
+  [ -d "$_template/$3" ] || _fail 64 "the template has no $3 overlay: $_template"
+
+  _target_name=$(printf '%s' "$2" | tr - _)
+  _releases=${OLY_RELEASE_URL:-https://github.com/esliph/oly/releases}
+
+  cp -R "$_template/common/." "$1/"
+  cp -R "$_template/$3/." "$1/"
+  mv "$1/gitignore" "$1/.gitignore"
+  mv "$1/gitattributes" "$1/.gitattributes"
+  mv "$1/game.oly" "$1/$2.oly"
+
+  find "$1" -type f | while IFS= read -r _file; do
+    sed -e "s|@GAME_NAME@|$(_sed_replacement "$2")|g" \
+      -e "s|@GAME_TARGET@|$(_sed_replacement "$_target_name")|g" \
+      -e "s|@OLY_VERSION@|$(_sed_replacement "$OLY_VERSION")|g" \
+      -e "s|@OLY_ENVIRONMENT@|$3|g" \
+      -e "s|@OLY_RELEASE_URL@|$(_sed_replacement "$_releases")|g" \
+      "$_file" > "$_file.oly-new"
+    mv "$_file.oly-new" "$_file"
+  done
+
+  # After the loop, which rewrites each file through a temporary one and drops its mode; upgrade compares ./oly byte for byte with the version's launcher.
+  cp "$(_asset oly tools/oly/oly)" "$1/oly" && chmod 755 "$1/oly" || _fail 1 "could not copy the launcher of $OLY_VERSION"
+}
+
+# Every file and folder of the new game, folders before what they hold.
+_game_entries() {
+  (cd "$1" && find . -mindepth 1 | LC_ALL=C sort)
+}
+
+# _new_conflicts <staging> <directory> <environment>: the paths of the directory that `oly new` would overwrite.
+_new_conflicts() {
+  _game_entries "$1" | while IFS= read -r _entry; do
+    _path=$2/${_entry#./}
+
+    if [ ! -e "$_path" ] && [ ! -L "$_path" ]; then
+      continue
+    fi
+
+    if [ -d "$1/$_entry" ] && [ -d "$_path" ]; then
+      continue
+    fi
+
+    if [ "$_entry" = ./oly ] && _is_launcher "$_path"; then
+      continue
+    fi
+
+    printf '%s\n' "${_entry#./}"
+  done
+
+  # npm install writes these after the copy.
+  if [ "$3" = web ]; then
+    for _entry in package-lock.json node_modules; do
+      if [ -e "$2/$_entry" ] || [ -L "$2/$_entry" ]; then
+        printf '%s\n' "$_entry"
+      fi
+    done
+  fi
+}
+
+# Entry by entry: GNU cp -R refuses a target folder that is a symbolic link.
+_copy_game() {
+  _game_entries "$1" | while IFS= read -r _entry; do
+    _path=$2/${_entry#./}
+
+    if [ -d "$1/$_entry" ]; then
+      mkdir -p "$_path"
+    elif [ "$_entry" = ./oly ]; then
+      # Through mv: the old ./oly may be the file that is running.
+      cp "$1/$_entry" "$_path.oly-new" && chmod 755 "$_path.oly-new" && mv "$_path.oly-new" "$_path"
+    else
+      cp "$1/$_entry" "$_path"
+    fi
+  done
+}
+
 cd "${OLY_GAME_DIR:-$SPUR_INVOCATION_DIR}"
 
-## Create a game from the template.
+## Create a game from the template, in a folder that may already hold other files.
 ##
 ##   oly new meu-jogo --environment web
-new: ## create <name>/ from the template: new <name> --environment web|native
-  name=
+##   oly new . --environment native --name meu-jogo
+new: ## create a game: new <directory> --environment web|native [--name <name>]
+  usage="usage: oly new <directory> --environment web|native [--name <name>]"
+  directory=
   environment=
+  name=
 
   while [ "$#" -gt 0 ]; do
     case $1 in
@@ -743,21 +840,34 @@ new: ## create <name>/ from the template: new <name> --environment web|native
         environment=$2
         shift 2
         ;;
+      --name)
+        [ -n "${2:-}" ] || _fail 64 "--name needs a value"
+        name=$2
+        shift 2
+        ;;
       -*) _fail 64 "unknown option: $1" ;;
       *)
-        [ -z "$name" ] || _fail 64 "usage: oly new <name> --environment web|native"
-        name=$1
+        [ -z "$directory" ] || _fail 64 "$usage"
+        directory=$1
         shift
         ;;
     esac
   done
 
-  [ -n "$name" ] || _fail 64 "usage: oly new <name> --environment web|native"
-  printf '%s' "$name" | LC_ALL=C grep -Eq '^[a-z][a-z0-9-]*$' || _fail 64 "game name must match [a-z][a-z0-9-]*: $name"
+  [ -n "$directory" ] || _fail 64 "$usage"
+  directory=$(_absolute_path "$directory")
+  advice="pick another game name"
+
+  if [ -z "$name" ]; then
+    name=${directory##*/}
+    advice="pass --name <name>"
+  fi
+
+  printf '%s' "$name" | LC_ALL=C grep -Eq '^[a-z][a-z0-9-]*$' || _fail 64 "game name must match [a-z][a-z0-9-]*: $name ($advice)"
   # CMake reserves these as target names, and oly and oly_<module> are the engine's own targets.
   case $name in
     test | all | clean | help | install | package | oly | oly-*)
-      _fail 64 "$name is a CMake or engine target name: pick another game name"
+      _fail 64 "$name is a CMake or engine target name: $advice"
       ;;
   esac
   case $environment in
@@ -765,36 +875,31 @@ new: ## create <name>/ from the template: new <name> --environment web|native
     *) _fail 64 "--environment is web or native" ;;
   esac
   [ -n "${OLY_VERSION:-}" ] || _fail 64 "OLY_VERSION is not set"
-  [ ! -e "$name" ] || _fail 64 "$name already exists"
 
-  template=$(_asset template templates/game)
-  [ -d "$template/$environment" ] || _fail 64 "the template has no $environment overlay: $template"
+  if { [ -e "$directory" ] || [ -L "$directory" ]; } && [ ! -d "$directory" ]; then
+    _fail 64 "$directory is not a directory"
+  fi
 
-  target=$(printf '%s' "$name" | tr - _)
-  releaseUrl=${OLY_RELEASE_URL:-https://github.com/esliph/oly/releases}
+  staging=$(mktemp -d) || _fail 1 "could not create a temporary folder"
+  trap 'rm -rf "$staging"' EXIT
+  # dash does not run the EXIT trap when a signal kills it.
+  trap 'exit 1' INT TERM HUP
 
-  mkdir "$name"
-  cp -R "$template/common/." "$name/"
-  cp -R "$template/$environment/." "$name/"
-  mv "$name/gitignore" "$name/.gitignore"
-  mv "$name/gitattributes" "$name/.gitattributes"
-  mv "$name/game.oly" "$name/$name.oly"
+  _prepare_game "$staging" "$name" "$environment"
+  conflicts=$(_new_conflicts "$staging" "$directory" "$environment")
 
-  find "$name" -type f | while IFS= read -r file; do
-    sed -e "s|@GAME_NAME@|$(_sed_replacement "$name")|g" \
-      -e "s|@GAME_TARGET@|$(_sed_replacement "$target")|g" \
-      -e "s|@OLY_VERSION@|$(_sed_replacement "$OLY_VERSION")|g" \
-      -e "s|@OLY_ENVIRONMENT@|$environment|g" \
-      -e "s|@OLY_RELEASE_URL@|$(_sed_replacement "$releaseUrl")|g" \
-      "$file" > "$file.oly-new"
-    mv "$file.oly-new" "$file"
-  done
+  if [ -n "$conflicts" ]; then
+    printf 'oly new: %s already has files that oly new writes:\n' "$directory" >&2
+    printf '%s\n' "$conflicts" | sed 's/^/  /' >&2
+    exit 64
+  fi
 
-  # After the loop, which rewrites each file through a temporary one and drops its mode; upgrade compares ./oly byte for byte with the version's launcher.
-  cp "$(_asset oly tools/oly/oly)" "$name/oly" && chmod 755 "$name/oly" || _fail 1 "could not copy the launcher into $name"
+  mkdir -p "$directory" || _fail 1 "could not create $directory"
+  _copy_game "$staging" "$directory" || _fail 1 "could not copy the game into $directory"
 
   if [ "$environment" = web ]; then
-    (cd "$name" && _npm install --no-audit --no-fund && printf '%s pinned\n' "$(_platform)" > node_modules/.oly-install)
+    (cd "$directory" && _npm install --no-audit --no-fund && printf '%s pinned\n' "$(_platform)" > node_modules/.oly-install) \
+      || _fail 1 "npm install failed: the files are in $directory, run ./oly sync there"
   fi
 
   printf 'created %s (%s, oly %s)\n' "$name" "$environment" "$OLY_VERSION"

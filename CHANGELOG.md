@@ -63,6 +63,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - `profiler::Options` and `profiler::Plugin::start(const Options&)` are removed: the ring size is `profiler::Config::frames`, set before `setUpGame`, and `start()` takes no argument. A second `start` before the first frame no longer replaces the options ([profiler](docs/reference/plugins/profiler.md#config)).
 
 ### Added
+- `oly new <directory>` takes a name, `.` or a path, creates the missing parent folders, and takes `--name <name>` when the folder's name is not the game's ([`oly new`](docs/reference/cli.md#oly-new)).
 - `oly symbolize <crash.log> [--symbols <folder>] [--docker|--host]` prints a crash log with the function, file and line of each frame of the game, from the symbols that `oly package` kept. It reads Linux and Windows logs, and exits with 1, naming the build id, when the symbols of that build are missing ([The `oly` command](docs/reference/cli.md#oly-symbolize)).
 - `oly package` writes `dist/<game>-<version>-<platform>/`, its `.zip` and the symbols of the build in `dist/<game>-<version>-<platform>-symbols/<build id>/`, for a desktop game, on Linux or with `--platform windows`. A new game has `OLY_GAME_VERSION=0.1.0` in `oly.env` and `dist/` in `.gitignore` ([The `oly` command](docs/reference/cli.md#oly-package)).
 - `oly_game_assets(<target> DIRECTORY <folder> [DEPENDS <targets...>])` declares the assets of a package. With `OLY_DISTRIBUTION`, a native game gets the target `<target>_package` and the install component of the same name: the stripped executable, `assets/` and `LICENSES.txt` in `package/`, and its debug information in `symbols/<build id>/`. The game links `libstdc++` and `libgcc` statically on Linux and everything statically on Windows ([CMake](docs/reference/cmake.md#oly_game_assets)).
@@ -119,6 +120,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - `oly::profiler::Config` (`frames`) and `explicit profiler::Plugin(Config = {})` ([profiler](docs/reference/plugins/profiler.md#config)).
 
 ### Changed
+- `oly new` accepts a folder that exists when nothing it writes is already there, and keeps the other files. Before, any existing folder stopped it with `<name> already exists`; now it lists the conflicting paths and writes nothing ([`oly new`](docs/reference/cli.md#oly-new)).
 - The MinGW toolchain file links with `-Wl,--allow-multiple-definition`, because C++23's `<typeinfo>` and the static libstdc++ both define `std::type_info::operator==`, and the `windows` image sets `LANG=C.UTF-8`, so Wine opens files whose names have accents.
 - `render2d::Device` throws `std::runtime_error` when SDL fails to acquire the swapchain texture or to submit the frame; before, it skipped the frame in silence ([Errors](docs/reference/errors.md#render2d)).
 - `runGame<G>` calls `SDL_Quit` after the game is destroyed; a program that calls `runGame(Game&, RunOptions)` calls it itself ([`runGame`](docs/reference/native-host.md#rungame)).

@@ -340,12 +340,16 @@ The launcher's messages start with `oly: `; a command's start with `oly <command
 | `oly-tools <version> has no launcher to copy into <folder>` | `oly upgrade` | the release predates the launcher in `oly-tools` | pick a newer version |
 | `could not replace <folder>/oly with the launcher of <version>` | `oly upgrade` | the cached launcher is cut or does not parse, or the folder is read-only | delete `~/.oly/versions/<version>` and run `./oly upgrade <version>` again |
 | `could not rewrite <file>` | `oly upgrade` | `oly.env` or `package.json` is read-only | make the file writable |
-| `usage: oly new <name> --environment web\|native` | `oly new` | no name, or two | pass one name |
+| `usage: oly new <directory> --environment web\|native [--name <name>]` | `oly new` | no directory, or two | pass one directory |
+| `--name needs a value` | `oly new` | `--name` has no value or an empty one | pass `--name <name>` |
 | `--environment is web or native` | `oly new`, `oly doctor` | `--environment` is missing (`oly new`), has no value or another value | pass `--environment web` or `--environment native` |
 | `unknown option: <option>` | `oly new`, `oly doctor` | an option the command does not take | remove it |
-| `game name must match [a-z][a-z0-9-]*: <name>` | `oly new` | the name has a capital, a space or a `_`, or starts with a digit | rename the game |
-| `<name> is a CMake or engine target name: pick another game name` | `oly new` | `test`, `all`, `clean`, `help`, `install`, `package`, `oly` and `oly-*` are target names | pick another name |
-| `<name> already exists` | `oly new` | the folder exists | pick another name, or remove the folder |
+| `game name must match [a-z][a-z0-9-]*: <name> (pass --name <name>)`, or `(pick another game name)` after `--name` | `oly new` | the name has a capital, a space or a `_`, or starts with a digit | pass `--name`, or another name |
+| `<name> is a CMake or engine target name: pass --name <name>`, or `pick another game name` after `--name` | `oly new` | `test`, `all`, `clean`, `help`, `install`, `package`, `oly` and `oly-*` are target names | pass `--name`, or another name |
+| `<folder> already has files that oly new writes:`, then one path per line | `oly new` | the folder holds a file `oly new` would write; nothing is written | move those files, or pick another folder |
+| `<path> is not a directory` | `oly new` | the target is a file | pick another path |
+| `npm install failed: the files are in <folder>, run ./oly sync there` | `oly new` (web) | npm could not install the packages | fix what npm printed, then run `./oly sync` in the folder |
+| `could not create a temporary folder`, `could not create <folder>`, `could not copy the game into <folder>`, `could not copy the launcher of <version>` | `oly new` | a folder is not writable, or the disk is full | fix what the line above says and run it again |
 | `oly.env has no <key>`, `oly.env: OLY_ENVIRONMENT is web or native` | `oly build`, `oly test`, `oly run` | `oly.env` lost a line, or `OLY_ENVIRONMENT` has another value | restore the line from the [template](game-template.md) |
 | `oly.env pins <version> but package.json has other @oly tarballs: run oly upgrade <version>` | `oly build` (web) | the two files name different engine versions | run `oly upgrade <version>` ([Upgrade the engine](../how-to/upgrade-the-engine.md)) |
 | `EMSDK is not set: install emsdk <version> and source emsdk_env.sh` | `oly build` (web, on the host) | `emsdk_env.sh` was not sourced in this shell | run `source <emsdk>/emsdk_env.sh`, or build with `--docker` |
