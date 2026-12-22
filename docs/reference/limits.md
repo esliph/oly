@@ -29,6 +29,7 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 - **`oly build --release` builds desktop games only.** On a web game it exits with 64.
 - **`oly package` is for desktop games.** A web game exits with 64; it has no crash log, no symbols and no `dist/`.
 - **The Linux package needs glibc 2.38 or newer.** Measured on 2026-12-21 from the symbol versions that `objdump -T` lists in the packaged Enxame and in a template game, the highest of which is `GLIBC_2.38`. The build image has glibc 2.41, so the number is a property of the symbols the engine and SDL3 use, not of the image. `libstdc++` and `libgcc` are linked statically. A Windows package loads only system DLLs.
+- **An SDL3 other than the fetched release is untested.** `OLY_USE_SYSTEM_SDL3` accepts any `3.2` or newer; the tests use the fetched `3.2.30`, installed static and shared, on Linux only.
 - **The package holds no installer, signature, icon or updater.** It is a folder and a zip.
 - **No shared library for foreign clients.** The C API headers are valid C and a C test drives an engine through them, but no build makes a `.so` or `.dll`.
 - **Windows is checked under Wine and by hand only.** The test suite runs under Wine (`./spur windows-test`); no Windows machine runs it.

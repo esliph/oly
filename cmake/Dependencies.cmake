@@ -28,27 +28,33 @@ if(OLY_BUILD_BENCH)
 endif()
 
 if(OLY_BUILD_NATIVE_HOST)
-  # SDL ignores a misspelled option without a warning: check the configure summary when changing this list.
-  set(SDL_SHARED OFF CACHE BOOL "" FORCE)
-  set(SDL_STATIC ON CACHE BOOL "" FORCE)
-  set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+  if(OLY_USE_SYSTEM_SDL3)
+    include(OlySystemSdl3)
+    oly_find_system_sdl3()
+  else()
+    # SDL ignores a misspelled option without a warning: check the configure summary when changing this list.
+    set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+    set(SDL_STATIC ON CACHE BOOL "" FORCE)
+    set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
 
-  foreach(subsystem AUDIO CAMERA JOYSTICK HAPTIC HIDAPI SENSOR POWER)
-    set(SDL_${subsystem} OFF CACHE BOOL "" FORCE)
-  endforeach()
+    foreach(subsystem AUDIO CAMERA JOYSTICK HAPTIC HIDAPI SENSOR POWER)
+      set(SDL_${subsystem} OFF CACHE BOOL "" FORCE)
+    endforeach()
 
-  if(OLY_INSTALL)
-    set(SDL_INSTALL ON CACHE BOOL "" FORCE)
-    set(SDL_INSTALL_CPACK OFF CACHE BOOL "" FORCE)
+    if(OLY_INSTALL)
+      set(SDL_INSTALL ON CACHE BOOL "" FORCE)
+      set(SDL_INSTALL_CPACK OFF CACHE BOOL "" FORCE)
+    endif()
+
+    FetchContent_Declare(SDL3
+      GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+      GIT_TAG release-3.2.30
+      GIT_SHALLOW TRUE
+      SYSTEM)
+    FetchContent_MakeAvailable(SDL3)
+    oly_set_engine_file(SDL3_LICENSE ${sdl3_SOURCE_DIR}/LICENSE.txt)
+    set(OLY_SDL3_TARGET SDL3::SDL3-static CACHE INTERNAL "The SDL3 the native host and the plugins link")
   endif()
-
-  FetchContent_Declare(SDL3
-    GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-    GIT_TAG release-3.2.30
-    GIT_SHALLOW TRUE
-    SYSTEM)
-  FetchContent_MakeAvailable(SDL3)
-  oly_set_engine_file(SDL3_LICENSE ${sdl3_SOURCE_DIR}/LICENSE.txt)
 
   # Dear ImGui has no CMakeLists.txt, so this only fetches it. It is for plugins: engine/ never includes it.
   FetchContent_Declare(imgui
@@ -67,5 +73,5 @@ if(OLY_BUILD_NATIVE_HOST)
     ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
     ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlgpu3.cpp)
   target_include_directories(oly_imgui SYSTEM PUBLIC $<BUILD_INTERFACE:${imgui_SOURCE_DIR}> $<BUILD_INTERFACE:${imgui_SOURCE_DIR}/backends>)
-  target_link_libraries(oly_imgui PUBLIC SDL3::SDL3-static)
+  target_link_libraries(oly_imgui PUBLIC ${OLY_SDL3_TARGET})
 endif()

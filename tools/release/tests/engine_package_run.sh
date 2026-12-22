@@ -203,6 +203,11 @@ if [ "$platform" = linux-x64 ]; then
   check "the template game needs glibc $glibc_needed, not above $glibc_minimum" test "$(printf '%s\n%s\n' "$glibc_needed" "$glibc_minimum" | sort -V | tail -n 1)" = "$glibc_minimum"
 fi
 
+if [ "$platform" = linux-x64 ]; then
+  sh "$repository/tools/release/tests/system_sdl3_run.sh" "$work" "$package" "$builds/Debug/_deps/sdl3-src" "$builds/Debug/_deps/imgui-src"
+  check "a game builds against an installed SDL3" test $? -eq 0
+fi
+
 release_game=$work/consumer-Release-package/games/consumer$executable_suffix
 address=$("${binutils}nm" -C "$release_game" | sed -n 's/^\([0-9a-f]*\) T oly::app::Engine::frame(.*/\1/p' | head -n 1)
 check "addr2line names engine.cpp for Engine::frame in Release" sh -c "'${binutils}addr2line' -e '$release_game' 0x$address | grep -Eq 'engine\.cpp:[0-9]+'"

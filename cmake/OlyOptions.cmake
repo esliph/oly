@@ -10,10 +10,13 @@ option(OLY_WERROR "Warnings become errors" ${PROJECT_IS_TOP_LEVEL})
 option(OLY_VEC_REPORT "Vectorization report in the benchmarks" OFF)
 option(OLY_BUILD_GAMES "Build the games (requires ./spur ts first)" OFF)
 option(OLY_BUILD_NATIVE_HOST "Build the native host (fetches SDL3)" OFF)
+option(OLY_USE_SYSTEM_SDL3 "Build against an installed SDL3 instead of the fetched one" OFF)
 option(OLY_DISTRIBUTION "Configure a distribution: game targets leave their development plugins out and get a package" OFF)
 option(OLY_INSTALL "Install rules of the engine package" OFF)
 option(OLY_ALLOW_UNTESTED_TOOLCHAIN "An Emscripten that is not the tested one only warns" OFF)
 set(OLY_ENABLE_ASSERTS "" CACHE STRING "0/1; empty = 0 with NDEBUG, otherwise 1")
+
+set(OLY_SDL3_LICENSE_FILE "" CACHE FILEPATH "The license of the SDL3 of OLY_USE_SYSTEM_SDL3, when it was installed without one")
 
 find_program(OLY_NODE node)
 set(OLY_SCHEMA_TOOL ${PROJECT_SOURCE_DIR}/build/schema-tool/bin/oly-schema CACHE FILEPATH "oly-schema executable that WASM builds of oly_add_game run")
@@ -33,6 +36,10 @@ endif()
 
 if(OLY_INSTALL AND NOT OLY_PACKAGE_PLATFORM MATCHES "^(linux-x64|windows-x64-msvcrt|windows-x64-ucrt)$")
   message(FATAL_ERROR "OLY_INSTALL requires OLY_PACKAGE_PLATFORM: linux-x64, windows-x64-msvcrt or windows-x64-ucrt")
+endif()
+
+if(OLY_INSTALL AND OLY_USE_SYSTEM_SDL3)
+  message(FATAL_ERROR "the engine package bundles its own SDL3: turn OLY_USE_SYSTEM_SDL3 or OLY_INSTALL off")
 endif()
 
 if(OLY_BUILD_GAMES AND OLY_ENVIRONMENT STREQUAL "native" AND NOT OLY_BUILD_NATIVE_HOST)

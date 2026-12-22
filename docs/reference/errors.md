@@ -54,6 +54,8 @@ CMake stops the configure with `CMake Error at <file>:<line> (message):` followe
 | `Oly <version>: the prebuilt package is not used: <reason>` | `find_package(Oly)` | the package does not fit the compiler or the options. Through `FetchContent` it is a status line and the engine is built from source; with `REQUIRED` it stops | nothing, or remove the cause in [the table of reasons](cmake.md#the-prebuilt-engine) |
 | `Oly has no plugin <name>` | `find_package(Oly COMPONENTS ...)` | a component that is not a plugin of the engine | fix the name ([Plugins](plugins/README.md)) |
 | `the game already has an SDL3 target, and the prebuilt Oly brings its own: configure with -DOLY_USE_SYSTEM_SDL3=ON to build the engine against yours` | `find_package(Oly)` | the game found or fetched SDL3 before the engine | remove the game's SDL3, or configure with `-DOLY_USE_SYSTEM_SDL3=ON` |
+| `the SDL3 of OLY_USE_SYSTEM_SDL3 was installed without its license, which a distribution ships: pass -DOLY_SDL3_LICENSE_FILE=<file>` | configure | a distribution against an SDL3 with no `share/licenses/SDL3/LICENSE.txt` | pass the path of SDL3's `LICENSE.txt` |
+| `the engine package bundles its own SDL3: turn OLY_USE_SYSTEM_SDL3 or OLY_INSTALL off` | engine options | both options are on | turn one off |
 | `oly.env has no OLY_VERSION` | the game's `CMakeLists.txt` | the game's `oly.env` has no `OLY_VERSION=` line | write `OLY_VERSION=<version>`, or run `./oly upgrade <version>` |
 
 #### oly-schema

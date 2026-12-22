@@ -87,6 +87,26 @@ function(_oly_package_license_code outputVariable target licensesFile)
   set(${outputVariable} "${code}" PARENT_SCOPE)
 endfunction()
 
+# A shared SDL3 goes beside the executable, under the one name the loader asks for.
+function(_oly_package_shared_sdl3 target)
+  if(NOT TARGET ${OLY_SDL3_TARGET})
+    return()
+  endif()
+
+  get_target_property(libraryType ${OLY_SDL3_TARGET} TYPE)
+
+  if(NOT libraryType STREQUAL "SHARED_LIBRARY")
+    return()
+  endif()
+
+  if(WIN32)
+    install(FILES $<TARGET_FILE:${OLY_SDL3_TARGET}> DESTINATION package COMPONENT ${target}_package)
+  else()
+    install(FILES $<TARGET_FILE:${OLY_SDL3_TARGET}> DESTINATION package RENAME $<TARGET_SONAME_FILE_NAME:${OLY_SDL3_TARGET}> COMPONENT ${target}_package)
+    set_property(TARGET ${target} PROPERTY INSTALL_RPATH "$ORIGIN")
+  endif()
+endfunction()
+
 # Deferred to the end of the game's directory, so that oly_game_assets can come after oly_add_game.
 function(_oly_package_game target)
   set(component ${target}_package)
@@ -107,6 +127,7 @@ function(_oly_package_game target)
   # DESTDIR is in the environment of the install: cmake --install does not add it to CMAKE_INSTALL_PREFIX.
   set(prefix [[$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}]])
   install(TARGETS ${target} RUNTIME DESTINATION package COMPONENT ${component})
+  _oly_package_shared_sdl3(${target})
 
   if(assetsDirectory)
     install(CODE "

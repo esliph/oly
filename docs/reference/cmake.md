@@ -124,6 +124,8 @@ A game sets these options when it configures. `oly build` and the other game tas
 | Option | Default | What it does |
 |---|---|---|
 | `OLY_BUILD_NATIVE_HOST` | `OFF` | builds `oly::native_host` and fetches SDL3. A desktop game needs it. On Emscripten it stops the configure |
+| `OLY_USE_SYSTEM_SDL3` | `OFF` | builds the engine against an SDL3 `3.2` or newer that the game already has as a target, or that `find_package(SDL3)` finds, instead of the fetched one ([An installed SDL3](#an-installed-sdl3)) |
+| `OLY_SDL3_LICENSE_FILE` | empty | the license of that SDL3, for the `LICENSES.txt` of a distribution, when it was installed without `share/licenses/SDL3/LICENSE.txt` |
 | `OLY_BUILD_TESTS` | `ON` when the engine is the top-level project, `OFF` when a game fetches it | builds the engine's own tests |
 | `OLY_ENABLE_ASSERTS` | empty | `0` or `1`. Empty is `0` for the build types `Release`, `RelWithDebInfo` and `MinSizeRel`, and `1` otherwise. With `0`, `OLY_ASSERT` checks nothing |
 | `OLY_ALLOW_UNTESTED_TOOLCHAIN` | `OFF` | turns the error for an Emscripten other than `EMSDK_VERSION` of `toolchain.env` into a warning. The minimums of GCC, MinGW GCC, CMake and Ninja stay errors |
@@ -138,7 +140,7 @@ Every configure checks the toolchain against `toolchain.env`: Emscripten at exac
 - **The build types.** `RelWithDebInfo` and `MinSizeRel` link the `Release` libraries; every other type links `Debug`. The value of `OLY_ASSERT` follows the same rule as in a source build.
 - **`COMPONENTS`.** `find_package(Oly COMPONENTS render2d)` stops when the package has no plugin of that name. The package has every plugin of the engine; `oly_add_game` still turns on only the ones it lists.
 - **Through `FetchContent`.** With `FIND_PACKAGE_ARGS <version> EXACT CONFIG NAMES Oly` in `FetchContent_Declare(oly ...)`, `-Doly_DIR=<package>/lib/cmake/Oly` names the package. `FETCHCONTENT_SOURCE_DIR_OLY` wins over it.
-- **SDL3.** The package brings its own static SDL3. The configure stops when the game already has a target `SDL3::SDL3-static` or `SDL3::SDL3`.
+- **SDL3.** The package brings its own static SDL3. The configure stops when the game already has a target `SDL3::SDL3-static` or `SDL3::SDL3`: with `OLY_USE_SYSTEM_SDL3` the engine is built from source against it.
 
 The package reads what the compiler of the configure predefines, and does not load when it does not fit. It prints `Oly <version>: the prebuilt package is not used: <reason>`; `FetchContent` then builds the engine from source, and a plain `find_package(Oly REQUIRED)` stops. The first reason that holds is the one printed:
 
@@ -151,8 +153,15 @@ The package reads what the compiler of the configure predefines, and does not lo
 | `it needs GCC <n> or newer` | the libstdc++ is older than the one the package was compiled with |
 | `it needs glibc <minimum> or newer, and this system has <version>` | on Linux, a glibc below `GLIBC_PACKAGE_MINIMUM` of `toolchain.env` |
 | `OLY_ENABLE_ASSERTS=<value> needs the engine compiled with it` | `OLY_ENABLE_ASSERTS` is not empty |
+| `OLY_USE_SYSTEM_SDL3 needs the engine compiled against that SDL3` | `OLY_USE_SYSTEM_SDL3` is on |
 
 The compiler is not compared beyond its libstdc++, so a Clang that uses GCC's standard library fits.
+
+## An installed SDL3
+
+With `-DOLY_USE_SYSTEM_SDL3=ON` the engine compiles from source and links `SDL3::SDL3-static` when that target exists, else `SDL3::SDL3`. The targets are the game's own, when it defines them before the engine; otherwise they come from `find_package(SDL3 3.2 CONFIG REQUIRED)`, which reads `CMAKE_PREFIX_PATH` and `SDL3_DIR`.
+
+In a distribution, a shared SDL3 is copied beside the executable: `libSDL3.so.0` on Linux, where the executable gets the run path `$ORIGIN`, and the `.dll` on Windows. The license comes from the installed SDL3 or from `OLY_SDL3_LICENSE_FILE`; without either the configure stops.
 
 ## OLY_DISTRIBUTION
 

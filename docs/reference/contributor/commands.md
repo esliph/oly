@@ -173,7 +173,7 @@ A `wasm-games*` configure runs `build/schema-tool/bin/oly-schema`, which `./spur
 
 `engine-package` runs `tools/release/build_engine_package.sh`, which builds in `build/engine-package/<platform>/Debug` and `Release` and installs both into one prefix. It stops when git cannot read the commit of the checkout. The third platform, `windows-x64-ucrt`, needs MSYS2 UCRT64 on a Windows host and is built by `release.yml`.
 
-`engine-package-test` runs `tools/release/tests/engine_package_run.sh`. It builds `cmake/tests/consumer` in Debug and Release and a game of the template from the checkout and against the package, and fails when a pair differs. It also checks the asserts of each configuration, a distribution, the components, and that no file of the package names a build folder.
+`engine-package-test` runs `tools/release/tests/engine_package_run.sh`. It builds `cmake/tests/consumer` in Debug and Release and a game of the template from the checkout and against the package, and fails when a pair differs. On Linux it also builds the template game against an installed SDL3, static and shared (`tools/release/tests/system_sdl3_run.sh`). It checks the asserts of each configuration, a distribution, the components, and that no file of the package names a build folder.
 
 ## The game tasks and the consumer test
 
