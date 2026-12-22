@@ -31,7 +31,8 @@ A flush applies the commands of each entity as one change, the net change, with 
 
 - For each component, the last command wins: `add` then `remove` removes it, `remove` then `add` adds it, and repeated `add`s keep the last value.
 - `destroy` drops the commands recorded before it for that entity.
-- A command for an entity after its `destroy`, in the commands of one flush, is a contract error. In the phase's flush, the commands of all its systems count as one buffer. The commands that observers record ignore it instead.
+- A `destroy` of an entity already destroyed by the commands of the same flush is ignored, so two systems or two rows may destroy the same entity. On remove observers run once.
+- An `add` or a `remove` for an entity after its `destroy`, in the commands of one flush, is a contract error. In the phase's flush, the commands of all its systems count as one buffer. The commands that observers record ignore it instead.
 - A command for a handle that is dead when the flush runs is ignored.
 
 ## Entity handles

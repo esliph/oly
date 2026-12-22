@@ -121,6 +121,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 
 ### Changed
 - The MinGW toolchain file links with `-Wl,--allow-multiple-definition`, because C++23's `<typeinfo>` and the static libstdc++ both define `std::type_info::operator==`, and the `windows` image sets `LANG=C.UTF-8`, so Wine opens files whose names have accents.
+- A second `destroy` of an entity in one flush, from another system or another row, is ignored in every build; before, a build with asserts stopped with `command after destroy`. An `add` or a `remove` after a `destroy` still stops ([Changes and validity](docs/reference/contract/changes.md#how-deferred-changes-combine)).
 - `render2d::Device` throws `std::runtime_error` when SDL fails to acquire the swapchain texture or to submit the frame; before, it skipped the frame in silence ([Errors](docs/reference/errors.md#render2d)).
 - `runGame<G>` calls `SDL_Quit` after the game is destroyed; a program that calls `runGame(Game&, RunOptions)` calls it itself ([`runGame`](docs/reference/native-host.md#rungame)).
 - The web game template pins `esbuild` 0.28.2. Up to 0.24.2, any website open in the browser could read what `oly run` serves ([GHSA-67mh-4wv8-2f99](https://github.com/evanw/esbuild/security/advisories/GHSA-67mh-4wv8-2f99)): set the version in the `package.json` of an existing web game.

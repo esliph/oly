@@ -150,6 +150,15 @@ namespace {
     world.flush(commandBuffer);
   }
 
+  void removeAfterDestroy() {
+    oly::ecs::World world;
+    auto entity = world.spawn(A{1});
+    auto commandBuffer = world.commands();
+    commandBuffer.destroy(entity);
+    commandBuffer.remove<A>(entity);
+    world.flush(commandBuffer);
+  }
+
   void destroyDuringEachBlock() {
     oly::ecs::World world;
     auto entity = world.spawn(A{1});
@@ -571,6 +580,7 @@ int main(int argumentCount, char** arguments) {
     {"collect_during_each", collectDuringEach, {"collectArchetypes", "iteration"}},
     {"collect_in_observer_during_flush", collectDuringFlush, {"collectArchetypes", "iteration"}},
     {"command_after_destroy", commandAfterDestroy, {"after destroy"}},
+    {"remove_after_destroy", removeAfterDestroy, {"command after destroy", "e="}},
     {"destroy_during_each_block", destroyDuringEachBlock, {"destroy"}},
     {"each_block_with_changed", eachBlockWithChanged, {"eachBlock", "Changed"}},
     {"single_with_changed", singleWithChanged, {"single", "Changed"}},

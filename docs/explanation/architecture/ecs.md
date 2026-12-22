@@ -56,7 +56,7 @@ The templates in `world.hpp` are thin and delegate to non-template functions by 
 ## `CommandBuffer`
 
 - The buffer is its own block aligned to 64 B. When it grows, it relocates each payload through the `TypeInfo`, because copying the bytes of a non-trivial type (a `std::string` with SSO, for example) would be undefined behaviour.
-- The flush coalesces the commands of each entity (R-CB-4): the net change decides the destination archetype and which observers run. A command after `destroy` in a buffer the game owns is a contract violation; in the `World`'s own buffers that observers record into it is ignored, because independent observers cannot see each other's commands.
+- The flush coalesces the commands of each entity (R-CB-4): the net change decides the destination archetype and which observers run. A repeated `destroy` is ignored, because two systems or two rows may pick the same entity without seeing each other. An `add` or a `remove` after `destroy` in a buffer the game owns is a contract violation; in the `World`'s own buffers that observers record into it is ignored, because independent observers cannot see each other's commands.
 - A direct `destroy` of an entity with pending commands is resolved by the generation: the flush sees the stale handle and ignores its commands.
 
 ## Observers and implied components

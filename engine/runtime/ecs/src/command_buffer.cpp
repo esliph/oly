@@ -386,7 +386,7 @@ namespace oly::ecs {
       }
 
       if (out.destroyed) {
-        OLY_ASSERT(recordedByObservers_, "command after destroy e={}:{}", command.entity.index, command.entity.generation);
+        OLY_ASSERT(recordedByObservers_ || command.operation == detail::CommandOperation::Destroy, "command after destroy e={}:{}", command.entity.index, command.entity.generation);
         continue; // without asserts: ignored (R-CB-4)
       }
 

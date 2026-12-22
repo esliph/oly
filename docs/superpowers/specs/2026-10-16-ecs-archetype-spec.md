@@ -266,8 +266,8 @@ op ∈ { Spawn, Destroy, Add, Remove }
 - **R-CB-1.** `spawn()` reserves an index immediately, per R-EN-3, and returns an `Entity` that can be used in later commands of the same buffer.
 - **R-CB-2.** `add<T>(e, v)` move-constructs `T` inside the payload. If the buffer is discarded without a flush, the non-trivial payloads are destroyed.
 - **R-CB-3.** The flush runs in two passes. The first groups the commands by entity, preserving order, and computes each entity's final signature. The second performs **a single transition per entity**, straight to the final archetype.
-- **R-CB-4.** Conflict semantics, applied in recording order: `add` followed by `remove` of the same `T` leaves nothing; repeated `add` keeps the last value; `destroy` discards the entity's earlier commands; commands after `destroy` are ignored (with `assert` in debug, except in the buffer observers record into: observers of
-  independent plugins cannot see each other's commands, so two of them may destroy the same entity, R-OB-6).
+- **R-CB-4.** Conflict semantics, applied in recording order: `add` followed by `remove` of the same `T` leaves nothing; repeated `add` keeps the last value; `destroy` discards the entity's earlier commands; a repeated `destroy` is ignored; `add` and `remove` after `destroy` are ignored (with `assert` in debug, except in the buffer observers record into: observers of
+  independent plugins cannot see each other's commands, so one may change an entity that another destroyed, R-OB-6).
 - **R-CB-5.** Calling `flush` with `iterating_ > 0` is a contract error.
 
 ### 4.8 Observers and implications
