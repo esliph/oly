@@ -421,7 +421,7 @@ void olyEngineOrderSystemByName(OlyEngine* engine, uint32_t systemId, int32_t be
 
 Makes `systemId` run before the system named `otherSystem` (`before` is 1) or after it (`before` is 0): in the same phase, or in phases in that order. It orders a system against one whose id the client does not have, such as a plugin's: the page of each [plugin](plugins/README.md) lists the names of its systems. `otherSystem` may be registered after this call. The engine copies the name, so the string only has to live until the call returns.
 
-A `systemId` out of range (`before/after: system=<id> out of range (<n> systems)`), or a call after the first `olyEngineFrame`, is a contract violation. A name that no system has is found when registration closes, at the first `olyEngineFrame`: `frame: constraint names system "<name>", which is not registered`.
+A `NULL` `otherSystem` is a contract violation (`olyEngineOrderSystemByName system=<id>: null otherSystem`). A `systemId` out of range (`before/after: system=<id> out of range (<n> systems)`), or a call after the first `olyEngineFrame`, is a contract violation. A name that no system has is found when registration closes, at the first `olyEngineFrame`: `frame: constraint names system "<name>", which is not registered`.
 
 ### `olyEngineSetWhilePaused`
 

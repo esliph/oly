@@ -57,8 +57,9 @@ namespace oly::physics2d {
   }
 
   // A collider is seen when (collider.layer & mask) != 0. overlapping and containing append to out and never clear it. The
-  // answers hold the colliders as of the last Collision, or of the first frame before any, destroyed entities included. Raycast
-  // hits at the same distance resolve to the lower entity key.
+  // answers hold the colliders as of the last Collision, destroyed entities included; before any, those that exist when
+  // RebuildDerived runs, in the first frame before the root machines start. Raycast hits at the same distance resolve to the
+  // lower entity key.
   class ColliderIndex {
    private:
     friend class detail::ColliderIndexAccess;

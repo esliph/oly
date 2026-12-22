@@ -41,7 +41,10 @@ export interface SystemRegistration {
    * whilePaused systems; when not paused, those do not run. Throws ContractError for a system in the Render phase.
    */
   whilePaused(): SystemRegistration;
-  /** Like `HandlerRegistration.inState`, for the system; applies in every phase, including render. */
+  /**
+   * Like `HandlerRegistration.inState`, for the system; applies in every phase the system is in. A TypeScript system is
+   * never in `Phase.Render`, only a native registration can be.
+   */
   inState(...states: State[]): SystemRegistration;
   /**
    * Makes this system run before `other`: in the same phase, or in phases in that order. `other` is a registration, or the

@@ -250,6 +250,8 @@ void olyEngineOrderSystems(OlyEngine* engine, uint32_t firstSystemId, uint32_t s
 }
 
 void olyEngineOrderSystemByName(OlyEngine* engine, uint32_t systemId, int32_t before, const char* otherSystem) {
+  OLY_ASSERT(otherSystem != nullptr, "olyEngineOrderSystemByName system={}: null otherSystem", systemId);
+
   oly::app::SystemBuilder system(engine->engine, systemId);
 
   if (before != 0) {

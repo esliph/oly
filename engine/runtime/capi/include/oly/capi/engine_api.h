@@ -95,7 +95,7 @@ OLY_API uint32_t olyEngineAddScriptSystem(OlyEngine* engine, uint32_t phase, con
 // olyEngineFrame (a cycle or an unordered conflict is an OLY_ASSERT).
 OLY_API void olyEngineOrderSystems(OlyEngine* engine, uint32_t firstSystemId, uint32_t secondSystemId);
 // `otherSystem` is a name, of a system registered now or later, a plugin's included. `before` is 1 when the system runs before it
-// and 0 when it runs after it.
+// and 0 when it runs after it. `otherSystem` is not null (OLY_ASSERT).
 OLY_API void olyEngineOrderSystemByName(OlyEngine* engine, uint32_t systemId, int32_t before, const char* otherSystem);
 OLY_API void olyEngineSetWhilePaused(OlyEngine* engine, uint32_t systemId, int32_t whilePaused);
 
