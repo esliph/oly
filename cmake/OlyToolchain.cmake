@@ -67,8 +67,9 @@ endfunction()
 # oly_check_build_toolchain(): oly_check_toolchain on the toolchain this configure uses, against the toolchain.env of the
 # engine.
 function(oly_check_build_toolchain)
+  oly_engine_file(toolchainFile TOOLCHAIN)
   set(arguments
-    FILE ${PROJECT_SOURCE_DIR}/toolchain.env
+    FILE ${toolchainFile}
     COMPILER_ID ${CMAKE_CXX_COMPILER_ID}
     COMPILER_VERSION ${CMAKE_CXX_COMPILER_VERSION}
     CMAKE_VERSION ${CMAKE_VERSION})
@@ -91,6 +92,6 @@ function(oly_check_build_toolchain)
     list(APPEND arguments NINJA_VERSION ${ninjaVersion})
   endif()
 
-  set_property(DIRECTORY ${PROJECT_SOURCE_DIR} APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/toolchain.env)
+  set_property(DIRECTORY ${PROJECT_SOURCE_DIR} APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${toolchainFile})
   oly_check_toolchain(${arguments})
 endfunction()

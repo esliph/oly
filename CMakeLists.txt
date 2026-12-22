@@ -3,14 +3,23 @@ project(Oly VERSION 0.2.0 LANGUAGES CXX C)
 
 list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 
+include(OlyEngineFiles)
+include(OlyEnvironment)
 include(OlyOptions)
+include(OlyPackage)
+
+oly_check_distribution()
+
+oly_set_engine_file(APP_SCHEMA ${PROJECT_SOURCE_DIR}/engine/runtime/app/app.oly)
+oly_set_engine_file(LICENSE ${PROJECT_SOURCE_DIR}/LICENSE)
+oly_set_engine_file(TOOLCHAIN ${PROJECT_SOURCE_DIR}/toolchain.env)
+
 include(OlyBuildInfo)
 include(OlyWarnings)
 include(OlyWasm)
 include(Dependencies)
 include(OlyModule)
 include(OlyPlugin)
-include(OlyPackage)
 include(OlyGame)
 include(OlyToolchain)
 

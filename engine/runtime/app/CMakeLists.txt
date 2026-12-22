@@ -9,7 +9,7 @@ endif()
 
 # The header of the engine's own schema, which the generated headers of games and plugins include.
 oly_schema_tool(schemaTool schemaToolDependency)
-oly_app_schema(appSchema)
+oly_engine_file(appSchema APP_SCHEMA)
 set(generatedRoot ${CMAKE_CURRENT_BINARY_DIR}/oly_app_generated)
 set(generatedHeader ${generatedRoot}/oly/app/schema.generated.hpp)
 add_custom_command(
@@ -19,7 +19,7 @@ add_custom_command(
   COMMENT "Generating the C++ schema of the engine"
   VERBATIM)
 target_sources(oly_app PRIVATE ${generatedHeader})
-target_include_directories(oly_app PUBLIC ${generatedRoot})
+target_include_directories(oly_app PUBLIC $<BUILD_INTERFACE:${generatedRoot}>)
 
 if(OLY_BUILD_TESTS)
   add_subdirectory(tests)

@@ -1,6 +1,3 @@
-find_program(OLY_NODE node)
-set(OLY_SCHEMA_TOOL ${PROJECT_SOURCE_DIR}/build/schema-tool/bin/oly-schema CACHE FILEPATH "oly-schema executable that WASM builds of oly_add_game run")
-
 # Writes the TS schema of every game declared with TYPESCRIPT; ./spur ts builds it before tsc.
 add_custom_target(oly_typescript_schemas)
 
@@ -69,7 +66,7 @@ function(_oly_add_game_target target)
   oly_schema_tool(schemaTool schemaToolDependency)
   oly_select_plugins(plugins "${OLY_DISTRIBUTION}" PLUGINS ${GAME_PLUGINS} DEV_PLUGINS ${GAME_DEV_PLUGINS})
 
-  oly_app_schema(appSchema)
+  oly_engine_file(appSchema APP_SCHEMA)
   oly_plugin_schema_arguments(pluginArguments pluginSchemas ${plugins})
   set(typescriptModules ${GAME_TYPESCRIPT}/app.generated.ts)
   set(pluginIncludes "")

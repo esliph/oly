@@ -1,5 +1,16 @@
 # The package of a desktop game in a distribution (OLY_DISTRIBUTION): what oly_add_game installs and what oly package zips.
 
+# oly_check_distribution(): stops a configure that asks for a distribution it cannot make.
+function(oly_check_distribution)
+  if(OLY_DISTRIBUTION AND EMSCRIPTEN)
+    message(FATAL_ERROR "OLY_DISTRIBUTION is for native builds, not for Emscripten")
+  endif()
+
+  if(OLY_DISTRIBUTION AND NOT CMAKE_BUILD_TYPE STREQUAL "Release")
+    message(FATAL_ERROR "OLY_DISTRIBUTION needs CMAKE_BUILD_TYPE Release, not '${CMAKE_BUILD_TYPE}'")
+  endif()
+endfunction()
+
 # oly_game_assets(<target> DIRECTORY <folder> [DEPENDS <targets...>])
 # Call it after oly_add_game. <folder> may hold generator expressions, such as $<TARGET_FILE_DIR:game>/assets, and goes to the
 # package's assets/; the targets in DEPENDS fill it, and the package target waits for them. Without the call, the game's
@@ -33,13 +44,14 @@ endfunction()
 # The commands, as install(CODE) text, that write LICENSES.txt: the engine, SDL3, the compiler's runtime and the plugins that
 # ship, each with the license file the build recorded for it.
 function(_oly_package_license_code outputVariable target licensesFile)
-  set(engineRoot ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/..)
-  cmake_path(NORMAL_PATH engineRoot)
-  set(entries "Oly|${engineRoot}/LICENSE")
-
+  oly_engine_file(engineLicense LICENSE)
+  set(entries "Oly|${engineLicense}")
   # SDL3 is fetched only for a build with the native host, which every game that opens a window links.
-  if(OLY_SDL3_LICENSE)
-    list(APPEND entries "SDL3|${OLY_SDL3_LICENSE}")
+  oly_has_engine_file(hasSdl3 SDL3_LICENSE)
+
+  if(hasSdl3)
+    oly_engine_file(sdl3License SDL3_LICENSE)
+    list(APPEND entries "SDL3|${sdl3License}")
   endif()
 
   list(APPEND entries "GCC runtime|${CMAKE_CURRENT_FUNCTION_LIST_DIR}/licenses/gcc-runtime.txt")

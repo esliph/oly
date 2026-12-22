@@ -10,6 +10,16 @@ function(oly_schema_tool toolVariable dependencyVariable)
     return()
   endif()
 
+  oly_has_engine_file(isPrebuilt SCHEMA_COMMAND)
+
+  if(isPrebuilt)
+    oly_engine_file(command SCHEMA_COMMAND)
+    oly_engine_file(tool SCHEMA_TOOL)
+    set(${toolVariable} "${command}" PARENT_SCOPE)
+    set(${dependencyVariable} ${tool} PARENT_SCOPE)
+    return()
+  endif()
+
   if(NOT EXISTS ${OLY_SCHEMA_TOOL})
     if(OLY_ENGINE_IS_TOP_LEVEL)
       message(FATAL_ERROR "oly-schema not found at ${OLY_SCHEMA_TOOL}: run './spur schema-tool' (or './spur ts') before configuring a web build")
@@ -20,12 +30,6 @@ function(oly_schema_tool toolVariable dependencyVariable)
 
   set(${toolVariable} ${OLY_SCHEMA_TOOL} PARENT_SCOPE)
   set(${dependencyVariable} ${OLY_SCHEMA_TOOL} PARENT_SCOPE)
-endfunction()
-
-# oly_app_schema(<variable>): the engine's own .oly, which every oly-schema run for a game or a plugin takes as --app.
-function(oly_app_schema outputVariable)
-  cmake_path(SET appSchema NORMALIZE ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../engine/runtime/app/app.oly)
-  set(${outputVariable} ${appSchema} PARENT_SCOPE)
 endfunction()
 
 # oly_check_plugin_name(<name>): a plugin name is [a-z][a-z0-9_]* and is not game, app or oly, the names the generated code
@@ -134,7 +138,7 @@ function(_oly_add_plugin_target isEngine)
     add_library(oly::${name} ALIAS ${target})
   endif()
 
-  target_include_directories(${target} ${scope} ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_include_directories(${target} ${scope} $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include>)
   target_compile_features(${target} ${scope} cxx_std_23)
 
   if(pluginSources)
@@ -170,7 +174,7 @@ function(_oly_add_plugin_target isEngine)
       set(usesArguments --uses ${name}=${usedList})
     endif()
 
-    oly_app_schema(appSchema)
+    oly_engine_file(appSchema APP_SCHEMA)
     set(generatedRoot ${CMAKE_CURRENT_BINARY_DIR}/${target}_generated)
     set(generatedHeader ${generatedRoot}/${headerDirectory}/schema.generated.hpp)
     add_custom_command(
@@ -186,7 +190,7 @@ function(_oly_add_plugin_target isEngine)
       add_custom_target(${target}_schema DEPENDS ${generatedHeader})
       add_dependencies(${target} ${target}_schema)
     endif()
-    target_include_directories(${target} ${scope} ${generatedRoot})
+    target_include_directories(${target} ${scope} $<BUILD_INTERFACE:${generatedRoot}>)
   endif()
 
   set_property(GLOBAL PROPERTY OLY_PLUGIN_SCHEMA_${name} "${schemaFile}")

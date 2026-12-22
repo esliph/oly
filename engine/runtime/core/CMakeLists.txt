@@ -1,5 +1,7 @@
 oly_add_module(NAME core)
-target_compile_definitions(oly_core PUBLIC OLY_ENABLE_ASSERTS=${OLY_ASSERTS_ENABLED})
+target_compile_definitions(oly_core PUBLIC
+  $<BUILD_INTERFACE:OLY_ENABLE_ASSERTS=${OLY_ASSERTS_ENABLED}>
+  $<INSTALL_INTERFACE:OLY_ENABLE_ASSERTS=$<IF:$<CONFIG:Release,RelWithDebInfo,MinSizeRel>,0,1>>)
 
 # A web build has no pthreads (the engine runs one thread there), and -pthread would change its ABI.
 if(NOT EMSCRIPTEN)
