@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "clock_table.hpp"
 #include "machines.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/frame_service.hpp"
@@ -805,17 +806,6 @@ namespace {
     engine.declareReflection({});
   }
 
-  // The smallest table a save can be written with: the engine's own Clock.
-  constexpr oly::core::FieldDescriptor clockFields[] = {
-    {"steps", oly::core::FieldType::U64, 0, 0, oly::core::NoStableId},
-    {"accumulator", oly::core::FieldType::F64, 8, 0, oly::core::NoStableId},
-    {"paused", oly::core::FieldType::U8, 16, 0, oly::core::NoStableId},
-  };
-
-  constexpr oly::core::TypeDescriptor clockTable[] = {
-    {"app::Clock", oly::core::stableIdOf("app::Clock"), oly::core::DescriptorKind::Struct, 24, 8, true, clockFields, {}},
-  };
-
   void saveFromSystem(Res<EngineHandle> handle) {
     handle->engine->save();
   }
@@ -896,6 +886,82 @@ namespace {
     engine.restore(bytes);
 
     engine.restore(bytes);
+  }
+
+  struct Journal {
+    std::vector<uint32_t> lines;
+  };
+
+  void writeJournal(const Journal&, std::vector<std::byte>&) {}
+
+  std::expected<Journal, std::string> readJournal(std::span<const std::byte>) {
+    return Journal{};
+  }
+
+  struct Diary {};
+
+  void writeDiary(const Diary&, std::vector<std::byte>&) {}
+
+  std::expected<Diary, std::string> readDiary(std::span<const std::byte>) {
+    return Diary{};
+  }
+
+  void saveResourceAfterFirstFrame() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.frame(0.0);
+
+    engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
+  }
+
+  void saveResourceTypeTwice() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
+
+    engine.saveResource<Journal>("app_death::Other", writeJournal, readJournal);
+  }
+
+  void saveResourceNameTwice() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
+
+    engine.saveResource<Diary>("app_death::Journal", writeDiary, readDiary);
+  }
+
+  void saveResourceNamedAsSchemaType() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareReflection(clockTable);
+
+    engine.saveResource<Journal>("app::Clock", writeJournal, readJournal);
+  }
+
+  void schemaTypeNamedAsSavedResource() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.saveResource<Journal>("app::Clock", writeJournal, readJournal);
+
+    engine.declareReflection(clockTable);
+  }
+
+  void saveWithoutSavedResource() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareReflection(clockTable);
+    engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
+
+    engine.save();
+  }
+
+  void restoreWithoutSavedResource() {
+    oly::ecs::World world;
+    Engine engine(world);
+    engine.declareReflection(clockTable);
+    engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
+
+    engine.restore({});
   }
 
   void installPluginAfterFirstFrame() {
@@ -1313,6 +1379,13 @@ int main(int argumentCount, char** arguments) {
     {"restore_after_first_frame", restoreAfterFirstFrame, {"restore", "after the first frame call"}},
     {"restore_on_used_world", restoreOnUsedWorld, {"restore", "already held an entity"}},
     {"restore_twice", restoreTwice, {"restore", "already restored"}},
+    {"save_resource_after_first_frame", saveResourceAfterFirstFrame, {"saveResource: ", "app_death::Journal", "after the first frame call"}},
+    {"save_resource_type_twice", saveResourceTypeTwice, {"saveResource: ", "app_death::Other", "Journal is already saved as \"app_death::Journal\""}},
+    {"save_resource_name_twice", saveResourceNameTwice, {"saveResource: ", "app_death::Journal", "name is already registered"}},
+    {"save_resource_named_as_schema_type", saveResourceNamedAsSchemaType, {"saveResource: ", "app::Clock", "names a schema type"}},
+    {"schema_type_named_as_saved_resource", schemaTypeNamedAsSavedResource, {"saveResource: ", "app::Clock", "names a schema type"}},
+    {"save_without_saved_resource", saveWithoutSavedResource, {"save: ", "app_death::Journal", "not in the World"}},
+    {"restore_without_saved_resource", restoreWithoutSavedResource, {"restore: ", "app_death::Journal", "not in the World"}},
     {"two_providers_without_choice", twoProvidersWithoutChoice, {"service", "Greeter", "loud", "plain"}},
     {"two_frame_providers_without_choice", twoFrameProvidersWithoutChoice, {"frameService", "GpuDevice", "first", "second", "chose none"}},
     {"choose_absent_frame_provider", chooseAbsentFrameProvider, {"frameService", "GpuDevice", "ghost", "no provider"}},

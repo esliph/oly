@@ -79,7 +79,7 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 - **Handlers, state hooks, scheduled tasks and observers run in registration order.** Only systems are ordered by constraints and names; the install order of the plugins moves the others.
 - **A machine has at most 32 states.** The number of machines is not limited.
 - **Two `Engine`s on one `World` share the scope tag of each machine.** A change of state in one destroys the entities scoped to that machine in the other. `olyEngineCreate` creates one `World` per `OlyEngine` ([Scope and clean-up](contract/states.md#scope-and-clean-up)).
-- **A save holds only what the schema reflects.** What it leaves out: [Save and restore](contract/save-and-restore.md).
+- **A save holds what the schema reflects, and the C++ resources given to `saveResource`.** What it leaves out: [Save and restore](contract/save-and-restore.md).
 
 ## Plugins
 

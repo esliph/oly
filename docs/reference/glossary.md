@@ -148,7 +148,8 @@ The names of the docs and of the code. One concept has one name, the same in C++
 
 | Term: meaning | C++ | C API | TypeScript |
 |---|---|---|---|
-| save: the bytes of the state the schema reflects, between two frames | `Engine::save()` | `olyEngineSave`, `olyEngineSaveData` | `engine.save()` |
+| save: the bytes of the state the schema reflects and of the C++ resources given to `saveResource`, between two frames | `Engine::save()` | `olyEngineSave`, `olyEngineSaveData` | `engine.save()` |
+| saved C++ resource: a resource outside the schema that a save holds through its own write and read functions | `Engine::saveResource<T>(name, write, read)` | — | — |
 | true state: what a save holds, such as the `Parent` components; derived state is rebuilt from it in the rebuild phase | — | — | — |
 | restore: load a save into a fresh `World` and `Engine`, before the first frame; a refused save changes nothing | `Engine::restore(bytes)` | `olyEngineRestore` | `engine.restore(bytes)` |
 | load report: what a restore dropped, zeroed or started, or why it refused | `LoadReport` | `olyEngineLoadRefusal`, `olyEngineLoadReportCount`, `olyEngineLoadReportItem` | `LoadReport` |

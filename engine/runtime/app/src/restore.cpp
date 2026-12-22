@@ -361,6 +361,10 @@ namespace oly::app {
     OLY_ASSERT(reflectionDeclared_, "restore: no reflection table declared; setUpGame declares it, or call declareReflection");
     OLY_ASSERT(world_.slotCount() == 0, "restore: the World already held an entity");
 
+    for ([[maybe_unused]] const CppResourceEntry& entry : cppResources_) {
+      OLY_ASSERT(world_.tryResourceById(entry.resource) != nullptr, "restore: the resource \"{}\" is not in the World", entry.name);
+    }
+
     g_convertedColumns = 0;
     const detail::SaveReader reader(bytes);
 
@@ -397,11 +401,21 @@ namespace oly::app {
       return refused(std::move(refusal));
     }
 
+    std::vector<ReadCppResource> readResources;
+
+    if (std::string refusal = readCppResources(reader, readResources, plan.droppedTypes); !refusal.empty()) {
+      return refused(std::move(refusal));
+    }
+
     report.failedAssets = restoreAssets(reader, plan, *assets_);
     world_.restore(plan.image);
 
     for (const auto& [resource, resourceBytes] : plan.resources) {
       world_.restoreResource(resource, resourceBytes);
+    }
+
+    for (const ReadCppResource& resource : readResources) {
+      resource.entry->assign(world_.tryResourceById(resource.entry->resource), resource.value.get());
     }
 
     g_convertedColumns = plan.convertedColumns;
@@ -424,6 +438,27 @@ namespace oly::app {
     restored_ = true;
 
     return report;
+  }
+
+  std::string Engine::readCppResources(const detail::SaveReader& reader, std::vector<ReadCppResource>& readResources, std::vector<std::string>& droppedTypes) const {
+    for (const detail::SavedCppResource& saved : reader.cppResources()) {
+      const auto entry = std::ranges::find(cppResources_, saved.stableId, &CppResourceEntry::stableId);
+
+      if (entry == cppResources_.end()) {
+        droppedTypes.push_back(saved.qualifiedName);
+        continue;
+      }
+
+      std::expected<std::shared_ptr<void>, std::string> value = entry->read(saved.bytes);
+
+      if (!value) {
+        return "the C++ resource " + saved.qualifiedName + " of the save cannot be read: " + value.error();
+      }
+
+      readResources.push_back(ReadCppResource{&*entry, std::move(*value)});
+    }
+
+    return {};
   }
 
   std::string Engine::mapSavedMachines(const detail::SaveReader& reader, std::vector<std::pair<MachineId, uint32_t>>& machines, std::vector<std::string>& droppedMachines) const {

@@ -163,6 +163,18 @@ namespace oly::app {
     }
   }
 
+  void Engine::addCppResource(CppResourceEntry entry) {
+    OLY_ASSERT(!inFrame() && !started_, "saveResource: \"{}\" registered after the first frame call", entry.name);
+    OLY_ASSERT(core::findTypeDescriptor(reflection_, entry.stableId) == nullptr, "saveResource: \"{}\" names a schema type", entry.name);
+
+    for ([[maybe_unused]] const CppResourceEntry& other : cppResources_) {
+      OLY_ASSERT(other.resource != entry.resource, "saveResource: \"{}\": type {} is already saved as \"{}\"", entry.name, ecs::resourceName(entry.resource), other.name);
+      OLY_ASSERT(other.stableId != entry.stableId, "saveResource: \"{}\": the name is already registered", entry.name);
+    }
+
+    cppResources_.push_back(std::move(entry));
+  }
+
   std::vector<std::byte> Engine::save() const {
     waitForSimulation();
     OLY_ASSERT(!inFrame(), "save: called inside a frame");
@@ -172,6 +184,10 @@ namespace oly::app {
 
     for ([[maybe_unused]] const MachineId machine : declaredMachines_) {
       OLY_ASSERT(requestedStates_[machine] == NoStateIndex, "save: machine \"{}\" has a state request pending", machineName(Machine{machine}));
+    }
+
+    for ([[maybe_unused]] const CppResourceEntry& entry : cppResources_) {
+      OLY_ASSERT(world_.tryResourceById(entry.resource) != nullptr, "save: the resource \"{}\" is not in the World", entry.name);
     }
 
     const ecs::WorldImage image = world_.image();
@@ -262,6 +278,18 @@ namespace oly::app {
       writer.u64(info.stableId);
       writer.u32(info.size);
       writeBlock(writer, collector.descriptorOf(info.name, info.stableId), reflection_, handles, static_cast<const std::byte*>(world_.tryResourceById(resource)), 1);
+    }
+
+    writer.u32(static_cast<uint32_t>(cppResources_.size()));
+
+    for (const CppResourceEntry& entry : cppResources_) {
+      std::vector<std::byte> bytes;
+      entry.write(world_.tryResourceById(entry.resource), bytes);
+
+      writer.u64(entry.stableId);
+      writer.string(entry.name);
+      writer.u32(static_cast<uint32_t>(bytes.size()));
+      writer.raw(bytes.data(), bytes.size());
     }
 
     writer.u64(image.collections);

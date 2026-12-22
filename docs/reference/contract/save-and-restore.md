@@ -6,7 +6,7 @@ What a save holds, when `save` and `restore` may be called, and what a restore d
 
 ## What a save holds
 
-A save is bytes in a self-describing format, version 3. It holds:
+A save is bytes in a self-describing format, version 4. It holds:
 
 | Part | Content |
 |---|---|
@@ -14,6 +14,7 @@ A save is bytes in a self-describing format, version 3. It holds:
 | entities | the generation of every entity slot and the free slots in the order the next `spawn` takes them |
 | archetypes | every live archetype in ascending id, with its id, its entities in row order and one block of values per data component; the free archetype ids, listed one by one so the file size bounds them, the collection count, and for an empty archetype the collection count when it became empty |
 | resources | every resource in the `World` that the schema declares (a `resource` of a `.oly`) |
+| C++ resources | every resource registered with [`saveResource`](../cpp/engine-and-systems.md#enginesaveresource), in registration order: its name and the bytes its own `write` made |
 | clock | the steps run, the accumulator and the pause request (`app::Clock`) |
 | machines | each active machine with its state, by qualified name |
 | assets | every live asset of the asset server, in slot order: its asset type, its path and its owner lease count |
@@ -23,11 +24,13 @@ A save is bytes in a self-describing format, version 3. It holds:
 - Padding bytes are written as zero: the same `World` gives the same bytes.
 - A handle field is written as an index into the assets, not as its slot; a null handle, and a stale one, as null. The leases an asset's parents hold are not written: the parents' loads take them again.
 - A version 2 save has no assets and no handle field.
+- A version 1, 2 or 3 save has no C++ resource.
+- The bytes of a C++ resource are opaque to the engine: `write` chooses them, so equal bytes for equal `World`s are its job, and an asset handle in them is not rewritten. An `Entity` in them stays valid, since every entity comes back with its handle.
 
 ## What a save does not hold
 
 - Scheduled tasks, pending events and pending state requests: `save` refuses to run while one is pending.
-- A resource with no qualified name, such as a C++ resource a plugin inserts in `install`: it is left out with no error. An owner lease it holds is still counted in the assets, so it comes back as a count with no holder.
+- A resource with no qualified name that no one gave to `saveResource`: it is left out with no error. An owner lease it holds is still counted in the assets, so it comes back as a count with no holder.
 - The data of the assets: a restore loads their paths again.
 - Systems, handlers, state hooks, observers, plugins, implications and bindings: the game registers them again before it restores.
 - The input state, the time of the last `frame` call and the interpolation.
@@ -40,7 +43,8 @@ A save is bytes in a self-describing format, version 3. It holds:
 - a reflection table is declared (`setUpGame` declares it);
 - no event, no state request and no scheduled task is pending;
 - every component in the `World` is a schema type in the reflection table;
-- no entity is reserved by a `CommandBuffer` that was not flushed.
+- no entity is reserved by a `CommandBuffer` that was not flushed;
+- every resource registered with `saveResource` is in the `World`.
 
 An event emitted by an extraction phase or outside `frame` stays pending until the next step dispatches it ([Events](events.md#when-events-are-dispatched)).
 
@@ -50,7 +54,8 @@ An event emitted by an extraction phase or outside `frame` stays pending until t
 
 - the `Engine` has not run its first `frame` call, and has not restored before;
 - a reflection table is declared;
-- the `World` never held an entity.
+- the `World` never held an entity;
+- every resource registered with `saveResource` is in the `World`.
 
 The game configures the `Engine` first (`setUpGame`, resources, systems, bindings), then restores, then calls `frame`.
 
@@ -58,6 +63,7 @@ The game configures the `Engine` first (`setUpGame`, resources, systems, binding
 
 - Every entity comes back with its handle, its generation and its row order; the free slots come back in their order, so the next `spawn` gives the handle it would have given.
 - A `.oly` resource the save holds replaces the one the game inserted, or is inserted. A resource the save does not hold keeps its value.
+- A resource registered with `saveResource` becomes the value its `read` made from the saved bytes. Every `read` runs before the first write. One the save does not hold, as in a version 1, 2 or 3 save, keeps the value the game inserted.
 - The clock comes back: `time`, the accumulator and the pause request.
 - Each machine the save holds is set to its saved state with no hook.
 - A machine the save lacks starts in its first state: a root machine, and a machine bound under a state a root machine starts in, in the first `frame` call with its `onEnter` hooks; a machine bound under a state a restored machine is in, at once, with no hook. The report lists it in `startedMachines`.
@@ -73,6 +79,7 @@ When every type of the save is the same in this build (fields, types, offsets an
 | In the save | In this build | What restore does | In the report |
 |---|---|---|---|
 | a component, tag or resource | absent | drops it; each entity keeps its other components | `droppedTypes` |
+| a C++ resource | not registered with `saveResource` | drops it | `droppedTypes` |
 | a machine | absent | drops it | `droppedMachines` |
 | a field | absent | drops the field | `droppedFields`, `<type>.<field>` |
 | absent | a field | zero, or `NullEntity` for an `entity` field | `zeroedFields`, `<type>.<field>` |
@@ -88,12 +95,13 @@ When every type of the save is the same in this build (fields, types, offsets an
 
 A save this build cannot read is a refusal: the report holds the reason, and the `World` and the `Engine` are unchanged. `restore` refuses a save when:
 
-- it is not a save, its format version is not 1, 2 or 3, it ends early, or it contradicts itself (a handle that names no asset of the save, or an asset of another type than its field's, an asset listed twice, an asset path that is absolute or has a `..` component);
+- it is not a save, its format version is not 1 to 4, it ends early, or it contradicts itself (a handle that names no asset of the save, or an asset of another type than its field's, an asset or a C++ resource listed twice, an asset path that is absolute or has a `..` component);
 - a type is a component in one build and a resource in the other, or any other change of kind;
 - a field changed its type, its array length or the struct, enum or asset type it names;
 - a saved enum value has no name in this build;
 - a saved state no longer exists in its machine;
 - a saved machine is bound under a state that its parent machine is not in, in the save;
-- a type the save holds cannot be loaded from bytes in this build (not trivially copyable, or another size than its schema type).
+- a type the save holds cannot be loaded from bytes in this build (not trivially copyable, or another size than its schema type);
+- the `read` of a C++ resource returns an error.
 
 The reasons, as text: [Errors](../errors.md).

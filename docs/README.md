@@ -167,7 +167,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [Web boundary](explanation/web-boundary.md) | Why does work cross between C++ and TypeScript by block? |
 | [Cost model](explanation/cost-model.md) | What does a change cost, and why? |
 | [Parallel systems](explanation/parallel-systems.md) | Why do systems declare what they touch, and how does that let them run side by side? |
-| [Save and reflection](explanation/save-and-reflection.md) | Why does a save hold what the schema reflects, and nothing else? |
+| [Save and reflection](explanation/save-and-reflection.md) | Why does a save hold what the schema reflects, and which C++ resources may join it? |
 | [Assets](explanation/assets.md) | Why are asset handles plain values with explicit leases, and why does a load land at one apply point? |
 
 ## Working on the engine

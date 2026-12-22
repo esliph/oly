@@ -2,17 +2,19 @@
 
 [Docs](../README.md#explanation)
 
-`Engine::save` turns a running game into bytes, and `Engine::restore` turns them back into a game that continues exactly where the first one stopped. Both work from the **reflection table**, the description of every type that `oly-schema` generates from the schema. This page explains why a save holds what the schema reflects and nothing else, why it is an exact copy of the `World`'s storage, and how a save survives a build with other plugins.
+`Engine::save` turns a running game into bytes, and `Engine::restore` turns them back into a game that continues exactly where the first one stopped. Both work from the **reflection table**, the description of every type that `oly-schema` generates from the schema. This page explains why a save holds what the schema reflects, when a C++ resource may join it, why it is an exact copy of the `World`'s storage, and how a save survives a build with other plugins.
 
 What a save holds and when save and restore may be called are in [Save and restore](../reference/contract/save-and-restore.md).
 
-## Only what the schema declares
+## What the schema declares
 
 The engine can save a type only if it can describe it: its name, size and fields, so another build can recognise it and copy it. The reflection table is that description, and it covers exactly what a `.oly` declares. Registering plain C++ types by macro was considered and rejected: a type would have two descriptions that can drift apart, and the TypeScript client would see only the half that comes from the schema.
 
-The consequence shapes how a game keeps its state. The **true state**, what must survive a save, lives in the schema: components, tags and `.oly` resources. Behaviour lives in free functions over it. C++-only resources hold what can be rebuilt (a spatial index, a cache, a handle to the renderer). The inspector depends on the same table, which is why it can list and edit any field of any reflected type with no code per component.
+The consequence shapes how a game keeps its state. The **true state**, what must survive a save, lives in the schema: components, tags and `.oly` resources. Behaviour lives in free functions over it. C++ resources hold what can be rebuilt (a spatial index, a cache, a handle to the renderer). The inspector depends on the same table, which is why it can list and edit any field of any reflected type with no code per component.
 
-The rule has no exceptions inside the `World`. Saving an archetype that holds a component outside the reflection table stops with an assert that names the type. The engine's own tags are in the schema for that reason: the scope tag of each machine is generated with the machine, and `HasChildren` is declared in the transform plugin's `.oly`. If they were not saved, a restore would rebuild archetypes without them, the first frame would move entities between tables to add them back, and the order of rows, which the next steps depend on, would differ from the game that was saved.
+One kind of state fits neither side: a resource that cannot be rebuilt and that a `.oly` cannot describe, because its length varies. The list of pairs that touched in the last step is one. The saved poses do not give it back, since later systems moved the bodies after the detection, and a game that starts from an empty list reports every contact again. For it, a plugin registers the resource with its own write and read functions ([`Engine::saveResource`](../reference/cpp/engine-and-systems.md#enginesaveresource)). This is an exception with a price: the engine sees only bytes. It cannot convert them field by field for another build, show them in the inspector or rewrite an asset handle inside them, so the plugin that writes them also answers for reading old ones. State that a `.oly` can describe stays in the `.oly`.
+
+Components have no such exception. Saving an archetype that holds a component outside the reflection table stops with an assert that names the type. The engine's own tags are in the schema for that reason: the scope tag of each machine is generated with the machine, and `HasChildren` is declared in the transform plugin's `.oly`. If they were not saved, a restore would rebuild archetypes without them, the first frame would move entities between tables to add them back, and the order of rows, which the next steps depend on, would differ from the game that was saved.
 
 The engine's own state follows the same path. The clock and the pause are described in the engine's `app.oly`, so they are saved by the machinery that saves everything else.
 
@@ -51,7 +53,7 @@ Everything that was dropped, zeroed or started, and every asset that did not loa
 
 ## What a save does not hold
 
-Scheduled tasks are not saved, and `save` stops while one is pending; a timer that must survive a save is a component or a `.oly` resource ([Game clock](game-clock.md)). Input is not saved: a restore releases every action. Systems, handlers, observers and C++ resources are configuration, which the new `Engine` sets up again before the restore.
+Scheduled tasks are not saved, and `save` stops while one is pending; a timer that must survive a save is a component or a `.oly` resource ([Game clock](game-clock.md)). Input is not saved: a restore releases every action. Systems, handlers, observers and the C++ resources that no plugin gave to `saveResource` are configuration, which the new `Engine` sets up again before the restore.
 
 ## See also
 

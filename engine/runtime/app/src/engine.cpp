@@ -113,6 +113,10 @@ namespace oly::app {
     OLY_ASSERT(!inFrame() && !started_, "declareReflection: declared after the first frame call");
     OLY_ASSERT(!reflectionDeclared_, "declareReflection: the reflection table is already declared");
 
+    for ([[maybe_unused]] const CppResourceEntry& entry : cppResources_) {
+      OLY_ASSERT(core::findTypeDescriptor(table, entry.stableId) == nullptr, "saveResource: \"{}\" names a schema type", entry.name);
+    }
+
     reflection_ = table;
     reflectionDeclared_ = true;
   }
