@@ -42,6 +42,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [Draw free shapes](how-to/gameplay/draw-free-shapes.md) | How do I draw shadows, glows and bars with `canvas2d`? |
 | [Count entities](how-to/gameplay/count-entities.md) | How do I count the entities a query matches? |
 | [Find the nearest entity](how-to/gameplay/find-the-nearest-entity.md) | How do I find the entity nearest to a point? |
+| [Make a crowd separate, chase and flock](how-to/gameplay/crowd-that-separates.md) | How do I make many agents chase a target and keep their distance? |
 | [Pair two queries](how-to/gameplay/pair-two-queries.md) | How do I combine the entities of two queries in one system? |
 | [Draw several kinds of entity with one function](how-to/gameplay/several-shapes-with-one-function.md) | How do I reuse one function for entities picked by different filters? |
 | [Time a round](how-to/gameplay/round-timer.md) | How do I end a round after a time and show the time left? |
