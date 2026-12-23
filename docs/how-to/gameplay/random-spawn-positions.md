@@ -6,23 +6,23 @@ Spawn an enemy at a random point on the edge of the screen every two seconds, wi
 
 ## Schema
 
-Add to `<game>.oly`:
+Turn on the plugin [`math`](../../reference/plugins/math.md) with `PLUGINS math`, and add to `<game>.oly`:
 
 ```
 tag Enemy
-resource SpawnClock { remaining: f32 }
+resource Spawner { remaining: f32, random: math::Random }
 ```
 
 ## Code
 
-The generator is a World resource with a fixed seed, so a test that inserts the same seed gets the same positions. A system takes it as `Res`.
+The generator is a field of a resource with a fixed seed, so a test that inserts the same seed gets the same positions, and a save keeps the place in the sequence.
 
 ```cpp
 #include <cstdint>
-#include <random>
 
 #include "oly/app/system.hpp"
 #include "oly/app/system_descriptor.hpp"
+#include "oly/math/random.hpp"
 #include "systems.hpp"
 
 namespace {
@@ -31,9 +31,9 @@ namespace {
   constexpr float WorldHeight = 360.0f;
   constexpr float SpawnSeconds = 2.0f;
 
-  oly::essentials2d::Position edgePoint(std::minstd_rand& random) {
-    const uint32_t side = random() % 4;
-    const float along = static_cast<float>(random() % 10000) / 10000.0f;
+  oly::essentials2d::Position edgePoint(oly::math::Random& random) {
+    const uint32_t side = oly::math::below(random, 4);
+    const float along = oly::math::unit(random);
 
     switch (side) {
       case 0:
@@ -48,31 +48,26 @@ namespace {
   }
 }
 
-void spawnAtEdges(oly::app::Res<game::SpawnClock> clock, oly::app::Res<std::minstd_rand> random, oly::app::Commands commands, const oly::app::StepInfo& step) {
-  clock->remaining -= step.fixedDeltaTime;
+void spawnAtEdges(oly::app::Res<game::Spawner> spawner, oly::app::Commands commands, const oly::app::StepInfo& step) {
+  spawner->remaining -= step.fixedDeltaTime;
 
-  if (clock->remaining > 0.0f) {
+  if (spawner->remaining > 0.0f) {
     return;
   }
 
-  clock->remaining += SpawnSeconds;
-  commands.spawn(game::Enemy{}, edgePoint(*random));
+  spawner->remaining += SpawnSeconds;
+  commands.spawn(game::Enemy{}, edgePoint(spawner->random));
 }
 
 OLY_SYSTEM(spawnAtEdges);
 ```
 
-`std::minstd_rand` gives the same sequence in every standard library; the `std::*_distribution` classes do not, hence `% n`.
-
 **Where you own the `Engine`** (native):
 
 ```cpp
-engine.world().insertResource(std::minstd_rand(42));
-engine.world().insertResource(game::SpawnClock{2.0f});
+engine.world().insertResource(game::Spawner{.remaining = 2.0f, .random = {42}});
 engine.addSystem<&spawnAtEdges>(oly::app::Update{}, "spawnAtEdges");
 ```
-
-A save holds `SpawnClock`, which the schema declares, but not the generator. To restore the same sequence after a load, keep the generator's state in a `.oly` resource too.
 
 ## In TypeScript
 

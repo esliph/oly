@@ -265,6 +265,16 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 | `add e=<index>:<generation> type=<Type>: parent e=<index>:<generation> is dead`, `add e=<index>:<generation> type=<Type>: an entity cannot be its own parent`, `add e=<index>:<generation> type=<Type>: parent e=<index>:<generation> is a descendant of the entity` | `essentials2d`, `essentials3d` | the same text: the plugin runs in the WASM | a `Parent` that names a dead entity, the entity itself or one of its descendants ([Transforms](../explanation/transforms.md)) | parent to a live entity outside the entity's subtree |
 | `install type=<Type>: the World already had it installed; essentials installs once per World` | `essentials2d`, `essentials3d` | none | `essentials` installed on a `World` that already had it, by this or an earlier `Engine` | create a new `World` for each `Engine` |
 
+#### `math`
+
+| Message | Origin | In TypeScript | Cause | Fix |
+|---|---|---|---|---|
+| `smoothstep: low and high are both <value>` | `smoothstep` | none | `low == high` | pass two different edges |
+| `approach: rate=<value> is negative`, `approach: deltaTime=<value> is negative` | `approach` | none | a negative argument | pass values of 0 or more |
+| `turnTowards: maxTurn=<value> is negative` | `turnTowards` | none | a negative `maxTurn` | pass 0 or more |
+| `normalize: math::Vector2 has length 0` | `normalize` | none | the zero vector has no direction | use `normalizeOr` |
+| `below: count is 0` | `below` | none | there is no integer under 0 | pass a `count` of 1 or more |
+
 #### `render2d`
 
 The device stops with `std::runtime_error`, `<what>: <SDL error>`, where `<what>` names the SDL call that failed (`SDL GPU device`, `SDL GPU claim window`, `SDL GPU swapchain parameters`, `SDL GPU command buffer`, `SDL GPU swapchain texture`, `SDL GPU target`, `SDL GPU submit`). A machine with no Vulkan driver stops at `SDL GPU device`.

@@ -32,7 +32,7 @@ engine/
     codegen/      oly-schema: parser, validation, layout, stable ids, the C++ emitter
   testing/        @oly/testing (private): the fixture game, the WASM tests, the boundary benchmarks
     fixture/plugins/  the engine's test plugins
-plugins/          one folder per plugin: essentials2d, essentials3d, physics2d, camera2d, inspector, inspector_imgui
+plugins/          one folder per plugin: essentials2d, essentials3d, physics2d, math, camera2d, inspector, inspector_imgui
 games/            the validation game, built with oly in local mode; the engine does not depend on it
 tools/
   oly/            the launcher, the game Spurfile, docker-compose.yaml of --docker, and their shell tests

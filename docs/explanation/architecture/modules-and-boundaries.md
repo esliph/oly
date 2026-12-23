@@ -59,6 +59,7 @@ A plugin is a `STATIC` target (an `INTERFACE` target for a public plugin with no
 | `essentials2d` | `oly::essentials2d` | `ecs app core` | none |
 | `essentials3d` | `oly::essentials3d` | `ecs app core` | none |
 | `physics2d` | `oly::physics2d` | `ecs app` | `essentials2d` |
+| `math` | `oly::math` | `core ecs app` | — |
 | `camera2d` | `oly::camera2d` | `core ecs app input` | none |
 | `inspector` | `oly::inspector` | `core ecs assets app` | none; not built with Emscripten |
 | `inspector_imgui` | `oly::inspector_imgui` | `core ecs assets app input native_host` | `inspector`; built only with `OLY_BUILD_NATIVE_HOST` |

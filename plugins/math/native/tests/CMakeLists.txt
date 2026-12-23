@@ -1,5 +1,8 @@
 oly_add_test(MODULE math NAME curves SOURCES curves.cpp)
 oly_add_test(MODULE math NAME vector SOURCES vector.cpp)
+oly_add_test(MODULE math NAME random SOURCES random.cpp)
+oly_add_test(MODULE math NAME hash SOURCES hash.cpp)
+oly_add_test(MODULE math NAME restore SOURCES restore.cpp)
 
 oly_add_contract_death(MODULE math SOURCE contract_death.cpp
-  CASES smoothstep_equal_edges turn_towards_negative_max_turn approach_negative_rate approach_negative_delta_time normalize_zero)
+  CASES smoothstep_equal_edges turn_towards_negative_max_turn approach_negative_rate approach_negative_delta_time normalize_zero below_zero_count)

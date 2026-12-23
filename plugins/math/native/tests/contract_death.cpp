@@ -7,6 +7,7 @@
 
 #include "oly/core/assert.hpp"
 #include "oly/math/curves.hpp"
+#include "oly/math/random.hpp"
 #include "oly/math/vector.hpp"
 
 namespace {
@@ -50,6 +51,12 @@ namespace {
     oly::math::normalize(oly::math::Vector2{0.0f, 0.0f});
   }
 
+  void belowZeroCount() {
+    oly::math::Random random{1};
+
+    oly::math::below(random, 0);
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -65,6 +72,7 @@ int main(int argumentCount, char** arguments) {
     {"approach_negative_rate", approachNegativeRate, {"approach:", "rate"}},
     {"approach_negative_delta_time", approachNegativeDeltaTime, {"approach:", "deltaTime"}},
     {"normalize_zero", normalizeZero, {"normalize:", "length 0"}},
+    {"below_zero_count", belowZeroCount, {"below:", "count"}},
   };
 
   if (argumentCount != 2) {

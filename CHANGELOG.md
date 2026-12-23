@@ -69,6 +69,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - `profiler::Options` and `profiler::Plugin::start(const Options&)` are removed: the ring size is `profiler::Config::frames`, set before `setUpGame`, and `start()` takes no argument. A second `start` before the first frame no longer replaces the options ([profiler](docs/reference/plugins/profiler.md#config)).
 
 ### Added
+- The `math` plugin: the curves `mix`, `saturate`, `smoothstep`, `approach`, `wrapAngle` and `turnTowards`, `Vector2` with its operations, the generator `Random` (SplitMix64) and `hashUnit`, with the same bits on `native` and `web` except `approach`, `rotate`, `directionOf` and `angleOf` ([math](docs/reference/plugins/math.md)).
 - `oly build`, `oly test`, `oly run` and `oly package` of a desktop game download the engine already compiled, once per version and platform, and build only the game. `oly doctor` says whether it is there ([`oly build`](docs/reference/cli.md#oly-build-oly-test-and-oly-run)).
 - `OLY_USE_SYSTEM_SDL3` builds the engine against an SDL3 the game has or the machine has installed, instead of the fetched one. A distribution ships a shared SDL3 beside the executable, with its license ([An installed SDL3](docs/reference/cmake.md#an-installed-sdl3)).
 - `find_package(Oly CONFIG)` loads an engine already compiled, in `Debug` and `Release`, for `linux-x64`, `windows-x64-msvcrt` or `windows-x64-ucrt`: a native game compiles no engine source and calls the same functions as before. A package that does not fit the compiler or the options says why, and `FetchContent` builds the engine from source ([The prebuilt engine](docs/reference/cmake.md#the-prebuilt-engine)).
@@ -147,6 +148,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - `Engine::frameTiming().steps` of a pipelined frame counts the steps its `FrameRecord` holds: steps launched while the timing was off are no longer reported, and `stepsStartNanoseconds` and `stepsEndNanoseconds` are 0 when it is 0.
 
 ### Migration
+- `math` is new: a game keeps working without it; turn it on with `PLUGINS math`.
 
 A native game with a `desktop/` shell moves in this order:
 
