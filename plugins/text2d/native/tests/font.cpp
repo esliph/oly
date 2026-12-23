@@ -344,3 +344,24 @@ TEST_CASE("the plugin leaves .atlas loading") {
   CHECK(engine.assets().state(atlas.untyped) == LoadState::Failed);
   CHECK(engine.assets().state(font.untyped) == LoadState::Failed);
 }
+
+TEST_CASE("code points of one glyph share its rectangle") {
+  Fixture fixture;
+  fixture.source.write(std::string(FontFile), text2d_testing::fontBytesWithSharedGlyph());
+
+  const Font& font = fixture.font(fixture.load("#20,0041-0042"));
+
+  REQUIRE(font.codePoints == std::vector<char32_t>{U'A', U'B'});
+  CHECK(font.glyphOf(U'A').rectangle.width > 0);
+  CHECK(font.glyphOf(U'B').rectangle == font.glyphOf(U'A').rectangle);
+}
+
+TEST_CASE("only a font loads the atlas of its file") {
+  Fixture fixture;
+
+  const Handle<Atlas> atlas = fixture.server.load<Atlas>(std::string(FontFile) + "#20");
+  fixture.step();
+
+  CHECK(fixture.server.state(atlas.untyped) == LoadState::Failed);
+  CHECK(fixture.server.error(atlas.untyped).contains("the label \"20\" is not the atlas of a font: load the Font instead"));
+}

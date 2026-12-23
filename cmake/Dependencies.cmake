@@ -59,10 +59,11 @@ if(OLY_BUILD_NATIVE_HOST)
     set(OLY_SDL3_TARGET SDL3::SDL3-static CACHE INTERNAL "The SDL3 the native host and the plugins link")
   endif()
 
-  # stb has no CMakeLists.txt, so this only fetches it. The pinned commit has no tag, which GIT_SHALLOW would need.
+  # stb has no CMakeLists.txt, so this only fetches it. The pinned commit has no tag for a shallow clone, so its archive.
   FetchContent_Declare(stb
-    GIT_REPOSITORY https://github.com/nothings/stb.git
-    GIT_TAG 9f755b604db3492df2cbeb39bf84b81e3e3932e3
+    URL https://github.com/nothings/stb/archive/9f755b604db3492df2cbeb39bf84b81e3e3932e3.tar.gz
+    URL_HASH SHA256=b129c3649de02603aef71d01510a4aa0ae790032d27a88e78f6f4085e5d70737
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     SYSTEM)
   FetchContent_MakeAvailable(stb)
 

@@ -11,7 +11,7 @@ target_include_directories(text2d_utf8 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../sr
 oly_add_test(MODULE text2d NAME measure SOURCES measure.cpp)
 
 oly_add_contract_death(MODULE text2d SOURCE contract_death.cpp
-  CASES measure_size_zero write_size_zero)
+  CASES measure_size_zero write_size_zero measure_size_infinite write_size_infinite)
 
 oly_add_test(MODULE text2d NAME writer SOURCES writer.cpp)
 set_tests_properties(text2d.writer PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

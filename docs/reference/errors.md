@@ -297,8 +297,8 @@ A `.ttf` path that does not load fails its asset with one of the messages of [Th
 
 | Message | Origin | In TypeScript | Cause | Fix |
 |---|---|---|---|---|
-| `measure: size=<value> is not above 0` | `measure` | none | a `TextStyle::size` of 0 or less | pass a size above 0, or none |
-| `write: size=<value> is not above 0` | `Writer::write` | none | a `TextStyle::size` of 0 or less | pass a size above 0, or none |
+| `measure: size=<value> is not a finite size above 0` | `measure` | none | a `TextStyle::size` of 0 or less, infinite or `NaN` | pass a finite size above 0, or none |
+| `write: size=<value> is not a finite size above 0` | `Writer::write` | none | a `TextStyle::size` of 0 or less, infinite or `NaN` | pass a finite size above 0, or none |
 
 #### `render2d`
 

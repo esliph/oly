@@ -22,7 +22,7 @@ namespace oly::text2d {
     Writer(canvas2d::Canvas& canvas, const assets::AssetServer& server, const assets::Assets<Font>& fonts) noexcept;
 
     // position is on the baseline of the first line. Layer, blend and space are the canvas's, and its sampling is given
-    // back. A font that is not loaded, or with no atlas, draws nothing; a size that is not above 0 stops with OLY_ASSERT.
+    // back. A font that is not loaded, or with no atlas, draws nothing; a size that is not finite and above 0 stops with OLY_ASSERT.
     void write(assets::Handle<Font> font, std::string_view text, math::Vector2 position, const TextStyle& style = {});
   };
 

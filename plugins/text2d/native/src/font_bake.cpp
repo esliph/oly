@@ -4,6 +4,8 @@
 #include <bit>
 #include <cmath>
 #include <optional>
+#include <unordered_map>
+#include <utility>
 
 #include "font_label.hpp"
 
@@ -158,13 +160,21 @@ namespace oly::text2d {
       return y + rowHeight;
     }
 
-    // Places every rectangle of the font in the smallest atlas with power-of-two sides.
-    std::optional<Size> pack(Font& font) {
+    // Places every rectangle of the font in the smallest atlas with power-of-two sides. Code points of one glyph share its
+    // rectangle.
+    std::optional<Size> pack(Font& font, std::span<const int> glyphIndices) {
       std::vector<render2d::AtlasRectangle*> rectangles{&font.missing.rectangle};
+      std::unordered_map<int, size_t> firstOfGlyph;
+      // Pairs of a code point and the earlier one with its glyph.
+      std::vector<std::pair<size_t, size_t>> repeats;
 
-      for (Glyph& glyph : font.glyphs) {
-        if (glyph.rectangle.width > 0) {
-          rectangles.push_back(&glyph.rectangle);
+      for (size_t index = 0; index < font.glyphs.size(); ++index) {
+        const auto [first, isNew] = firstOfGlyph.try_emplace(glyphIndices[index], index);
+
+        if (!isNew) {
+          repeats.emplace_back(index, first->second);
+        } else if (font.glyphs[index].rectangle.width > 0) {
+          rectangles.push_back(&font.glyphs[index].rectangle);
         }
       }
 
@@ -192,6 +202,10 @@ namespace oly::text2d {
       // The positions left in the rectangles are those of the last try.
       if (smallest) {
         placeInRows(rectangles, smallest->width);
+      }
+
+      for (const auto& [repeat, first] : repeats) {
+        font.glyphs[repeat].rectangle = font.glyphs[first].rectangle;
       }
 
       return smallest;
@@ -255,7 +269,7 @@ namespace oly::text2d {
       }
     }
 
-    const std::optional<Size> size = pack(plan.font);
+    const std::optional<Size> size = pack(plan.font, plan.glyphIndices);
 
     if (!size) {
       return std::unexpected("the label \"" + std::string(label) + "\": " + std::to_string(plan.font.codePoints.size()) + " glyphs at " + std::to_string(parsed->pixels) + " pixels do not fit in an atlas of 4096 x 4096");

@@ -38,7 +38,7 @@ namespace oly::text2d {
       fonts_(fonts) {}
 
   void Writer::write(assets::Handle<Font> font, std::string_view text, math::Vector2 position, const TextStyle& style) {
-    OLY_ASSERT(!style.size || *style.size > 0.0f, "write: size={} is not above 0", *style.size);
+    OLY_ASSERT(!style.size || (std::isfinite(*style.size) && *style.size > 0.0f), "write: size={} is not a finite size above 0", *style.size);
 
     const Font* loaded = fonts_.get(font);
 

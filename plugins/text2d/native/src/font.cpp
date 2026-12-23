@@ -46,9 +46,11 @@ namespace oly::text2d {
 
       std::string_view label = context.label();
 
-      if (label.starts_with(AtlasPrefix)) {
-        label.remove_prefix(AtlasPrefix.size());
+      if (!label.starts_with(AtlasPrefix)) {
+        return std::unexpected("the label \"" + std::string(label) + "\" is not the atlas of a font: load the Font instead");
       }
+
+      label.remove_prefix(AtlasPrefix.size());
 
       const std::expected<FontPlan, std::string> plan = planFont(*bytes, label);
 

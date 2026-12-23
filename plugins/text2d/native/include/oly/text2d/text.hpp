@@ -23,7 +23,7 @@ namespace oly::text2d {
   };
 
   // The width of the widest line and the number of lines times the line height, in canvas units; an empty text is {0, 0}.
-  // A size that is not above 0 stops with OLY_ASSERT.
+  // A size that is not finite and above 0 stops with OLY_ASSERT.
   math::Vector2 measure(const Font& font, std::string_view text, const TextStyle& style);
 
 }

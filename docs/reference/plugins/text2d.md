@@ -41,9 +41,10 @@ A load fails, and the message is the load's error ([`AssetServer::error`](../cpp
 |---|---|
 | `the label "<label>" is not a font size from 1 to 512 with optional ranges, such as "20" or "20,0020-00FF"` | no label, or a malformed one |
 | `the file is not a TrueType font` | another format, an empty or a cut file |
+| `the label "<label>" is not the atlas of a font: load the Font instead` | a `render2d::Atlas` loaded from a `.ttf` path by hand |
 | `the label "<label>": <count> glyphs at <pixels> pixels do not fit in an atlas of 4096 x 4096` | too large a size or too many code points |
 
-With [hot reload](../cpp/assets.md#hot-reload), a changed file reloads the font and its atlas, which may arrive at different moments: wrong letters can show for a few frames. A reload that fails keeps the old font.
+With [hot reload](../cpp/assets.md#hot-reload), a changed file reloads the font and its atlas, which may arrive at different moments: wrong letters can show for a few frames. A reload that fails keeps the old font. A reload that reads a half-saved file may update the font and not its atlas, or the other way round: the letters stay wrong until the file changes again.
 
 ```cpp
 struct Glyph {
@@ -95,13 +96,13 @@ A `Writer` is short-lived, like a `Canvas`: it holds its arguments by reference,
 
 | `TextStyle` | |
 |---|---|
-| `size` | the em in canvas units; `Font::pixels` when empty. A size that is not above 0 stops with `OLY_ASSERT` ([Errors](../errors.md#text2d)) |
+| `size` | the em in canvas units; `Font::pixels` when empty. A size that is not finite and above 0 stops with `OLY_ASSERT` ([Errors](../errors.md#text2d)) |
 | `align` | where each line stands against the `x` of the position |
 | `tracking` | canvas units added between two letters, not after the last one |
 | `color` | the color of the text |
 | `sampling` | `Linear`; `Nearest` for a pixel font |
 
-- `position` is on the baseline of the first line. `\n` starts a line, one line height lower. Text is not wrapped.
+- `position` is on the baseline of the first line. `\n` starts a line, one line height lower. A Windows line ending, `\r\n`, draws the box before the break: remove the `\r` from text read from a file. Text is not wrapped.
 - Layer, blend and space are the canvas's. The sampling is the style's, and `write` gives the canvas back as it was.
 - In `Space::Screen` each letter starts on a whole font pixel, so text is sharp when a font pixel is a window pixel; slow text on the screen therefore moves one font pixel at a time. In `Space::World` it does not, so text that follows a moving entity does not jump.
 - A font that is null, stale or not loaded, or whose atlas could not load, draws nothing.

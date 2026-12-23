@@ -29,7 +29,7 @@ if(NOT CMAKE_CROSSCOMPILING)
   target_link_libraries(render2d_device PRIVATE oly_render2d_test_support)
   set_tests_properties(render2d.device PROPERTIES ENVIRONMENT "${oly_gpu_test_environment}")
 
-  oly_add_test(MODULE render2d NAME draw SOURCES draw.cpp support/atlas_file.cpp SUPPORT engine/runtime/ecs/tests/support)
+  oly_add_test(MODULE render2d NAME draw SOURCES draw.cpp SUPPORT engine/runtime/ecs/tests/support)
   target_link_libraries(render2d_draw PRIVATE oly_render2d_test_support)
   set_tests_properties(render2d.draw PROPERTIES ENVIRONMENT "${oly_gpu_test_environment}")
 

@@ -279,3 +279,17 @@ TEST_CASE("a font whose atlas could not load draws nothing") {
 
   CHECK(fixture.triangles.vertices.empty());
 }
+
+TEST_CASE("a control character or an invalid byte draws the box and a line break does not") {
+  Fixture fixture;
+  const Handle<Font> handle = fixture.load("#20");
+  const Font& font = fixture.font(handle);
+
+  fixture.write(handle, "A\r\n\t\x80", {0.0f, 40.0f});
+
+  REQUIRE(fixture.triangles.vertices.size() == 16);
+  CHECK(fixture.cornerOf(1).u == static_cast<float>(font.missing.rectangle.x));
+  CHECK(fixture.cornerOf(2).u == static_cast<float>(font.missing.rectangle.x));
+  CHECK(fixture.cornerOf(3).u == static_cast<float>(font.missing.rectangle.x));
+  CHECK(fixture.cornerOf(2).y - fixture.cornerOf(1).y == doctest::Approx(font.lineHeight));
+}

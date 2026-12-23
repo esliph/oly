@@ -1,6 +1,7 @@
 #include "oly/text2d/text.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 
 #include "line.hpp"
@@ -24,7 +25,7 @@ namespace oly::text2d {
   math::Vector2 measure(const Font& font, std::string_view text, const TextStyle& style) {
     const float size = style.size.value_or(font.pixels);
 
-    OLY_ASSERT(size > 0.0f, "measure: size={} is not above 0", size);
+    OLY_ASSERT(std::isfinite(size) && size > 0.0f, "measure: size={} is not a finite size above 0", size);
 
     if (text.empty()) {
       return {0.0f, 0.0f};
