@@ -20,7 +20,7 @@ if(NOT CMAKE_CROSSCOMPILING)
   set(oly_gpu_test_environment "SDL_VIDEO_DRIVER=offscreen;ASAN_OPTIONS=detect_leaks=0")
 
   # Also linked by the tests of the plugins that draw on render2d's device.
-  add_library(oly_render2d_test_support STATIC support/target_capture.cpp)
+  add_library(oly_render2d_test_support STATIC support/atlas_file.cpp support/target_capture.cpp)
   target_include_directories(oly_render2d_test_support PUBLIC support)
   target_link_libraries(oly_render2d_test_support PUBLIC oly::render2d doctest::doctest)
   oly_warnings(oly_render2d_test_support)

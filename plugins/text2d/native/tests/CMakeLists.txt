@@ -11,4 +11,15 @@ target_include_directories(text2d_utf8 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../sr
 oly_add_test(MODULE text2d NAME measure SOURCES measure.cpp)
 
 oly_add_contract_death(MODULE text2d SOURCE contract_death.cpp
-  CASES measure_size_zero)
+  CASES measure_size_zero write_size_zero)
+
+oly_add_test(MODULE text2d NAME writer SOURCES writer.cpp)
+set_tests_properties(text2d.writer PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+# Vulkan does not run under Wine: the capture test is for the native build only.
+if(NOT CMAKE_CROSSCOMPILING)
+  oly_add_test(MODULE text2d NAME draw SOURCES draw.cpp)
+  target_link_libraries(text2d_draw PRIVATE oly_render2d_test_support)
+  # Leak detection is off for the reason given in render2d's tests.
+  set_tests_properties(text2d.draw PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=offscreen;ASAN_OPTIONS=detect_leaks=0" WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+endif()

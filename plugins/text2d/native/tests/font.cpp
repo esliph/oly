@@ -6,12 +6,11 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "font_file.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/assets/memory_source.hpp"
 #include "oly/assets/server.hpp"
@@ -30,26 +29,11 @@ using oly::render2d::Atlas;
 using oly::render2d::AtlasRectangle;
 using oly::text2d::Font;
 using oly::text2d::Glyph;
+using text2d_testing::fontBytes;
 
 namespace {
 
   constexpr std::string_view FontFile = "font.ttf";
-
-  std::vector<std::byte> fontBytes() {
-    std::ifstream file("fonts/Silkscreen-Regular.ttf", std::ios::binary);
-    const std::string content{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-
-    REQUIRE_FALSE(content.empty());
-
-    std::vector<std::byte> bytes;
-    bytes.reserve(content.size());
-
-    for (const char character : content) {
-      bytes.push_back(static_cast<std::byte>(character));
-    }
-
-    return bytes;
-  }
 
   struct Fixture {
     oly::ecs::World world;

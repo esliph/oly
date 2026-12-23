@@ -5,9 +5,14 @@
 #include <cstring>
 #include <vector>
 
+#include "oly/assets/memory_source.hpp"
+#include "oly/assets/server.hpp"
+#include "oly/canvas2d/canvas.hpp"
 #include "oly/core/assert.hpp"
+#include "oly/ecs/world.hpp"
 #include "oly/text2d/font.hpp"
 #include "oly/text2d/text.hpp"
+#include "oly/text2d/writer.hpp"
 
 namespace {
 
@@ -38,6 +43,17 @@ namespace {
     measure(font, "A", {.size = 0.0f});
   }
 
+  void writeSizeZero() {
+    oly::ecs::World world;
+    oly::assets::MemorySource source;
+    oly::assets::AssetServer server(world, {.loaderThreads = 0, .deterministic = true}, [&] { return &source; });
+    oly::render2d::TriangleList triangles;
+    oly::canvas2d::Canvas canvas(triangles);
+    const oly::assets::Assets<Font> fonts;
+
+    Writer(canvas, server, fonts).write({}, "A", {0.0f, 0.0f}, {.size = 0.0f});
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -56,6 +72,7 @@ int main(int argumentCount, char** arguments) {
 
   const std::vector<Case> cases = {
     {"measure_size_zero", measureSizeZero, {"measure: size=0 is not above 0"}},
+    {"write_size_zero", writeSizeZero, {"write: size=0 is not above 0"}},
   };
 
   for (const Case& deathCase : cases) {
