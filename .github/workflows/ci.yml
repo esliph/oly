@@ -1,8 +1,9 @@
 name: ci
 
 # The checks every pull request must pass: formatting, the native tests under ASan + UBSan, under ThreadSanitizer and in
-# the release preset, and the WASM and TypeScript tests. The Windows cross-build, the subproject and the consumer tests
-# stay in the release workflow, which runs them before publishing.
+# the release preset, and the WASM and TypeScript tests. A push to develop also runs the Windows cross-build and the
+# engine packages, which are too slow for each pull request. The subproject and the consumer tests stay in the release
+# workflow, which runs them before publishing.
 on:
   pull_request:
     branches: [develop, master]
@@ -17,7 +18,7 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# The Spurfile passes these into the containers. Without the compiler cache every run compiled the whole tree again,
+# The Spurfile passes these into the containers, in place of its own cache volume, which a runner does not keep. Without the compiler cache every run compiled the whole tree again,
 # about two minutes per job (2026-11-19); it lives in build/, the folder the containers mount, so the cache steps reach it.
 env:
   CCACHE_DIR: /app/build/.ccache
@@ -115,3 +116,63 @@ jobs:
         run: ./spur games-test
       - name: Compiler cache statistics
         run: ./spur wasm ccache --show-stats
+
+  windows:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # Wine in parallel was not measured.
+      CTEST_PARALLEL_LEVEL: 1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Let the runner write what the containers create
+        run: |
+          mkdir -p build
+          sudo setfacl -R -m "u:$(id -un):rwX" -m "d:u:$(id -un):rwX" .
+      - uses: actions/cache@v6
+        with:
+          path: build/.ccache
+          key: ccache-windows-${{ hashFiles('toolchain.env', 'Dockerfile.windows') }}-${{ github.run_id }}
+          restore-keys: ccache-windows-${{ hashFiles('toolchain.env', 'Dockerfile.windows') }}-
+      - name: Build the windows image
+        run: ./spur images windows
+      - name: Windows tests, under Wine
+        run: ./spur windows-test
+      - name: Compiler cache statistics
+        run: ./spur windows ccache --show-stats
+
+  package:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            image: dev
+            dockerfile: Dockerfile
+          - platform: windows-x64-msvcrt
+            image: windows
+            dockerfile: Dockerfile.windows
+    name: package (${{ matrix.platform }})
+    env:
+      CTEST_PARALLEL_LEVEL: 1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Let the runner write what the containers create
+        run: |
+          mkdir -p build
+          sudo setfacl -R -m "u:$(id -un):rwX" -m "d:u:$(id -un):rwX" .
+      - uses: actions/cache@v6
+        with:
+          path: build/.ccache
+          key: ccache-package-${{ matrix.platform }}-${{ hashFiles('toolchain.env', matrix.dockerfile) }}-${{ github.run_id }}
+          restore-keys: ccache-package-${{ matrix.platform }}-${{ hashFiles('toolchain.env', matrix.dockerfile) }}-
+      - name: Build the ${{ matrix.image }} image
+        run: ./spur images ${{ matrix.image }}
+      - name: Engine package tests
+        run: ./spur engine-package-test ${{ matrix.platform }}
+      - name: Compiler cache statistics
+        run: ./spur ${{ matrix.image }} ccache --show-stats
