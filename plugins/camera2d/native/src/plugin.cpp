@@ -64,14 +64,19 @@ namespace oly::camera2d {
       *camera = limited;
     }
 
-    void extractCamera(Targets targets, app::Res<const Camera> camera, app::Res<const SimulationSettings> settings, app::Res<const CameraBounds> bounds, app::Res<const Viewport> viewport, app::ExtractInto<ExtractedCamera> extracted) {
+    void decayShake(app::Res<CameraShake> shake, const app::StepInfo& step) {
+      shake->trauma = std::max(std::clamp(shake->trauma, 0.0f, 1.0f) - step.fixedDeltaTime, 0.0f);
+    }
+
+    void extractCamera(Targets targets, app::Res<const Camera> camera, app::Res<const CameraShake> shake, app::Res<const SimulationSettings> settings, app::Res<const CameraBounds> bounds, app::Res<const Viewport> viewport, app::ExtractInto<ExtractedCamera> extracted) {
       extracted->camera = *camera;
+      extracted->trauma = shake->trauma;
       extracted->rules = CameraRules{*settings, *bounds, *viewport, targets.trySingle().has_value()};
     }
 
     // The steps the frame launched read the same action state (the queued input is applied before them), so repeating the step
     // launchedSteps times gives the camera the simulation will extract next frame. A pause stops the steps, and the late camera.
-    void advanceLateCamera(app::Extracted<ExtractedCamera> extracted, app::LateActions lateActions, const app::StepInfo& step, app::FrameRes<LateCamera> late) {
+    void advanceLateCamera(app::Extracted<ExtractedCamera> extracted, app::FrameRes<const FrameSettings> settings, app::LateActions lateActions, const app::StepInfo& step, app::FrameRes<LateCamera> late) {
       Camera camera = extracted->camera;
 
       if (!step.paused) {
@@ -82,7 +87,11 @@ namespace oly::camera2d {
         }
       }
 
+      // Paused, the clock stands still and the interpolation does not count, so the offset stands still too.
+      const double time = step.paused ? step.time : step.time + step.interpolation * step.fixedDeltaTime;
+
       late->camera = camera;
+      late->offset = shakeOffset(extracted->trauma, camera.zoom, time, *settings);
     }
 
   }
@@ -135,13 +144,19 @@ namespace oly::camera2d {
       engine.world().insertResource(CameraFollow{math::Vector2{0.0f, 0.0f}, 0});
     }
 
+    if (engine.world().tryResource<CameraShake>() == nullptr) {
+      engine.world().insertResource(CameraShake{0.0f});
+    }
+
     engine.addSystem<&moveCamera>(app::Update{}, "moveCamera");
 
     engine.addPhase<Framing>(app::FixedStep{}).after<app::UpdateAfter>();
     engine.addSystem<&frameCamera>(Framing{}, "frameCamera");
+    engine.addSystem<&decayShake>(Framing{}, "decayShake");
 
     engine.addSnapshot<ExtractedCamera>();
-    engine.insertFrameResource(LateCamera{*engine.world().tryResource<Camera>()});
+    engine.insertFrameResource(LateCamera{*engine.world().tryResource<Camera>(), math::Vector2{0.0f, 0.0f}});
+    engine.insertFrameResource(config_.frame);
 
     engine.addPhase<LateView>(app::Frame{}).before<app::Render>();
     engine.addSystem<&extractCamera>(app::Extract{}, "extractCamera");

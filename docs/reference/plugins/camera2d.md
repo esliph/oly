@@ -64,6 +64,22 @@ The camera follows the entity with `CameraTarget` and `WorldTransform`; two such
 - The follow reads `WorldTransform`, which does not see a `Position` changed after `Propagation`: to teleport with a cut, move the target up to `Update`, or call `essentials2d::propagateFrom`.
 - With a target, `Camera` does not have the same bits on `native` and `web`.
 
+### `CameraShake` and `FrameSettings`
+
+```
+resource CameraShake { trauma: f32 }
+```
+
+```cpp
+struct FrameSettings { float shakeDistance = 12.0f; float shakeScale = 1.0f; };
+```
+
+A system shakes the camera by adding to `trauma`. In `Framing`, `decayShake` limits it to 0..1 and removes 1 per second. `CameraShake` is inserted when the `World` has none and is part of a save.
+
+`FrameSettings` is a frame resource, from `Config::frame`: `shakeDistance` is the offset at trauma 1, in logical units, and `shakeScale` is the option of the player, 0 turning the shake off.
+
+The shake is not in `Camera` nor in `LateCamera::camera`: `advanceLateCamera` writes `LateCamera::offset`, in world units, at most `trauma² · shakeDistance · shakeScale / zoom` on each axis, and the game adds it where it draws. It is smooth noise on the simulation clock, so it stands still while the game is paused. It may show up to `shakeDistance` outside `CameraBounds`. `shakeOffset(trauma, zoom, time, settings)`, in `oly/camera2d/shake.hpp`, is the same rule as a pure function.
+
 ### `Viewport`
 
 ```cpp
@@ -123,6 +139,7 @@ engine.actions().bind(oly::camera2d::zoomOut, oly::input::Key::Q);
 |---|---|---|
 | `moveCamera` | `oly::app::Update` | moves and zooms `Camera` from the actions, every fixed step |
 | `frameCamera` | `oly::camera2d::Framing`, a fixed-step phase after `oly::app::UpdateAfter` | follows the `CameraTarget` and keeps `Camera` inside `CameraBounds` |
+| `decayShake` | `oly::camera2d::Framing` | limits `CameraShake::trauma` to 0..1 and removes 1 per second |
 
 In each step, with `dt` the length of the step:
 

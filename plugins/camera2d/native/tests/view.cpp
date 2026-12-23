@@ -53,12 +53,15 @@ namespace {
     {"cutRequested", FieldType::U32, 8, 0, oly::core::NoStableId},
   };
 
+  constexpr FieldDescriptor shakeFields[] = {{"trauma", FieldType::F32, 0, 0, oly::core::NoStableId}};
+
   constexpr TypeDescriptor table[] = {
     {"app::Clock", oly::core::stableIdOf("app::Clock"), DescriptorKind::Struct, 24, 8, true, clockFields, {}},
     {"camera2d::Camera", oly::core::stableIdOf("camera2d::Camera"), DescriptorKind::Resource, 12, 4, false, cameraFields, {}},
     {"camera2d::CameraBounds", oly::core::stableIdOf("camera2d::CameraBounds"), DescriptorKind::Resource, 16, 4, false, boundsFields, {}},
     {"math::Vector2", oly::core::stableIdOf("math::Vector2"), DescriptorKind::Struct, 8, 4, false, vectorFields, {}},
     {"camera2d::CameraFollow", oly::core::stableIdOf("camera2d::CameraFollow"), DescriptorKind::Resource, 12, 4, false, followFields, {}},
+    {"camera2d::CameraShake", oly::core::stableIdOf("camera2d::CameraShake"), DescriptorKind::Resource, 4, 4, false, shakeFields, {}},
   };
 
   struct Rig {

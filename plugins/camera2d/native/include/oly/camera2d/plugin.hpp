@@ -3,6 +3,7 @@
 #include "oly/app/plugin.hpp"
 #include "oly/camera2d/bounds.hpp"
 #include "oly/camera2d/schema.generated.hpp"
+#include "oly/camera2d/shake.hpp"
 #include "oly/camera2d/view.hpp"
 #include "oly/input/action_map.hpp"
 
@@ -27,6 +28,7 @@ namespace oly::camera2d {
 
   struct Config {
     SimulationSettings simulation = {};
+    FrameSettings frame = {};
   };
 
   // What advanceCamera obeys besides the input.
@@ -50,23 +52,26 @@ namespace oly::camera2d {
   struct ExtractedCamera {
     Camera camera{};
     CameraRules rules{};
+    float trauma = 0.0f;
   };
 
   // The Camera a game draws with: its render systems read it as FrameRes<const LateCamera>. The World's Camera stays the
-  // simulation's.
+  // simulation's, and only the offset of the shake, in world units, is added where the game draws.
   struct LateCamera {
     Camera camera{};
+    math::Vector2 offset{};
   };
 
   // The render phase of the late camera, before app::Render.
   struct LateView {};
 
   // The fixed-step phase after app::UpdateAfter that puts the camera in its place for the step: it follows the CameraTarget,
-  // and limits the result with what the game wrote until then.
+  // limits the result with what the game wrote until then and decays the
+  // trauma of the shake.
   struct Framing {};
 
-  // Inserts a Camera, a Viewport, the SimulationSettings, the CameraBounds and the CameraFollow only when the World has none,
-  // so two Engines on one World share them.
+  // Inserts a Camera, a Viewport, the SimulationSettings, the CameraBounds, the CameraFollow and the CameraShake only when the
+  // World has none, so two Engines on one World share them. The FrameSettings are a frame resource of each Engine.
   class Plugin final : public app::Plugin {
    private:
     camera2d::Config config_;

@@ -34,7 +34,7 @@ namespace enxame {
     void copyLateCamera(oly::app::FrameRes<const oly::camera2d::LateCamera> late, oly::app::FrameRes<oly::render2d::View> view) {
       const oly::camera2d::Camera& camera = late->camera;
 
-      *view = oly::render2d::View{camera.zoom, oly::render2d::ViewCenter{camera.x, camera.y}};
+      *view = oly::render2d::View{camera.zoom, oly::render2d::ViewCenter{camera.x + late->offset.x, camera.y + late->offset.y}};
     }
 
     // Playable and S7 read their chunks from the folder already; the other scenarios provide no source.
