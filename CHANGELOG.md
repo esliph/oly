@@ -71,6 +71,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - `profiler::Options` and `profiler::Plugin::start(const Options&)` are removed: the ring size is `profiler::Config::frames`, set before `setUpGame`, and `start()` takes no argument. A second `start` before the first frame no longer replaces the options ([profiler](docs/reference/plugins/profiler.md#config)).
 
 ### Added
+- `camera2d` has the resource `Viewport` and the functions `screenToWorld`, `worldToScreen` and `visibleArea`, and turns `essentials2d`, `math` and `shapes2d` on ([camera2d](docs/reference/plugins/camera2d.md#conversions)).
 - `resource<T>()` and `tryResource<T>()` in the contexts of handlers, tasks and state hooks, so they reach a resource without `userData` ([`EngineContext`](docs/reference/cpp/engine-and-systems.md#enginecontext)).
 - The `math` plugin: the curves `mix`, `saturate`, `smoothstep`, `approach`, `wrapAngle` and `turnTowards`, `Vector2` with its operations, the generator `Random` (SplitMix64) and `hashUnit`, with the same bits on `native` and `web` except `approach`, `rotate`, `directionOf` and `angleOf` ([math](docs/reference/plugins/math.md)).
 - `math` movement, ranges and chance: `moveTowards` (`float` and `Vector2`), `wrap`, `fraction`, `remap`, `distance`, `distanceSquared`, `chance` and `between` of two `Vector2` ([math](docs/reference/plugins/math.md)).

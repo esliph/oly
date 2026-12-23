@@ -301,6 +301,7 @@ namespace enxame {
     OLY_ASSERT(scenarioInfo(scenario).blockedReason.empty() && scenario != ScenarioId::S4, "configureScenario: scenario {} is blocked or is the measurement of S1 and S2", std::to_underlying(scenario));
 
     engine.actions().bind(game::place, oly::input::MouseButton::Left);
+    engine.world().resource<oly::camera2d::Viewport>() = oly::camera2d::Viewport{LogicalWidth, LogicalHeight};
 
     switch (scenario) {
       case ScenarioId::S1:

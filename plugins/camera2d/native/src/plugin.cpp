@@ -68,6 +68,10 @@ namespace oly::camera2d {
       engine.world().insertResource(Camera{0.0f, 0.0f, 1.0f});
     }
 
+    if (engine.world().tryResource<Viewport>() == nullptr) {
+      engine.world().insertResource(Viewport{});
+    }
+
     engine.addSystem<&moveCamera>(app::Update{}, "moveCamera");
 
     engine.addSnapshot<ExtractedCamera>();

@@ -265,6 +265,12 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 | `add e=<index>:<generation> type=<Type>: parent e=<index>:<generation> is dead`, `add e=<index>:<generation> type=<Type>: an entity cannot be its own parent`, `add e=<index>:<generation> type=<Type>: parent e=<index>:<generation> is a descendant of the entity` | `essentials2d`, `essentials3d` | the same text: the plugin runs in the WASM | a `Parent` that names a dead entity, the entity itself or one of its descendants ([Transforms](../explanation/transforms.md)) | parent to a live entity outside the entity's subtree |
 | `install type=<Type>: the World already had it installed; essentials installs once per World` | `essentials2d`, `essentials3d` | none | `essentials` installed on a `World` that already had it, by this or an earlier `Engine` | create a new `World` for each `Engine` |
 
+#### `camera2d`
+
+| Message | Origin | In TypeScript | Cause | Fix |
+|---|---|---|---|---|
+| `screenToWorld: Viewport <w>x<h> is not above 0`, `worldToScreen: ...`, `visibleArea: ...` | `screenToWorld`, `worldToScreen`, `visibleArea` | none | the game did not write the `Viewport` | write the logical size of the window to the resource `Viewport` |
+
 #### `math`
 
 | Message | Origin | In TypeScript | Cause | Fix |

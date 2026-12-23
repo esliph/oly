@@ -5,7 +5,7 @@
 
 namespace enxame {
 
-  void placeTurret(oly::app::Res<TileMap> map, oly::app::Res<const oly::camera2d::Camera> camera, oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Commands commands) {
+  void placeTurret(oly::app::Res<TileMap> map, oly::app::Res<const oly::camera2d::Camera> camera, oly::app::Res<const oly::camera2d::Viewport> viewport, oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Commands commands) {
     if (!actionMap->button(game::place).pressed) {
       return;
     }
@@ -16,9 +16,8 @@ namespace enxame {
       return;
     }
 
-    const float worldX = camera->x + (pointer.x - LogicalWidth / 2.0f) / camera->zoom;
-    const float worldY = camera->y + (pointer.y - LogicalHeight / 2.0f) / camera->zoom;
-    const TilePosition tile = map->tileAt(worldX, worldY);
+    const oly::math::Vector2 point = oly::camera2d::screenToWorld(*camera, *viewport, {pointer.x, pointer.y});
+    const TilePosition tile = map->tileAt(point.x, point.y);
 
     if (map->block(tile)) {
       commands.spawn(oly::essentials2d::Position{map->centerX(tile), map->centerY(tile)}, game::Turret{0.0f});

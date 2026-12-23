@@ -21,6 +21,7 @@ oly_add_game(<target>
 | | |
 |---|---|
 | CMake target | `oly::camera2d` |
+| turns on | `essentials2d`, `math`, `shapes2d` |
 | C++ namespace and headers | `oly::camera2d`, `oly/camera2d/plugin.hpp`, `oly/camera2d/schema.generated.hpp` |
 | qualified names | `camera2d::<Name>` |
 | TypeScript module | `camera2d.generated.ts` |
@@ -35,6 +36,26 @@ resource Camera { x: f32, y: f32, zoom: f32 }
 ```
 
 The centre of the view in world units and its zoom. Installing the plugin inserts `Camera{0, 0, 1}` when the `World` has no `Camera`; two engines on one `World` share one. A game reads it with `Res<const oly::camera2d::Camera>` and may write it with `Res<oly::camera2d::Camera>`. It is part of a save, as every `.oly` resource is ([Save and restore](../contract/save-and-restore.md)).
+
+### `Viewport`
+
+```cpp
+struct Viewport { float width = 0.0f; float height = 0.0f; };
+```
+
+The logical size of the window, in `oly/camera2d/view.hpp`. Installing the plugin inserts `Viewport{}` when the `World` has none; the game writes its size before it converts. It is not part of a save: a load keeps the size of the window that loads.
+
+## Conversions
+
+In `oly/camera2d/view.hpp`, pure functions of a `Camera` and a `Viewport`; a screen point has its origin in the top left corner.
+
+| Function | Returns |
+|---|---|
+| `screenToWorld(camera, viewport, point)` | the world `math::Vector2` under the screen point |
+| `worldToScreen(camera, viewport, point)` | the screen `math::Vector2` of the world point |
+| `visibleArea(camera, viewport)` | the `shapes2d::Aabb` of the world on screen, which `ColliderIndex::overlapping` takes |
+
+A `Viewport` with a side that is not above 0 stops with `OLY_ASSERT` ([Errors](../errors.md#camera2d)).
 
 ## Actions
 
