@@ -22,8 +22,8 @@ namespace oly::text2d {
     float ascent = 0.0f;
     float descent = 0.0f;
     float lineHeight = 0.0f;
-    std::vector<char32_t> codePoints; // ascending, parallel to glyphs
-    std::vector<Glyph> glyphs;
+    std::vector<char32_t> codePoints{}; // ascending, parallel to glyphs
+    std::vector<Glyph> glyphs{};
     Glyph missing{};
 
     const Glyph& glyphOf(char32_t codePoint) const noexcept; // missing when it is not in codePoints
