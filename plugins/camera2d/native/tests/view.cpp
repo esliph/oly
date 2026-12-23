@@ -37,9 +37,17 @@ namespace {
     {"zoom", FieldType::F32, 8, 0, oly::core::NoStableId},
   };
 
+  constexpr FieldDescriptor boundsFields[] = {
+    {"minX", FieldType::F32, 0, 0, oly::core::NoStableId},
+    {"minY", FieldType::F32, 4, 0, oly::core::NoStableId},
+    {"maxX", FieldType::F32, 8, 0, oly::core::NoStableId},
+    {"maxY", FieldType::F32, 12, 0, oly::core::NoStableId},
+  };
+
   constexpr TypeDescriptor table[] = {
     {"app::Clock", oly::core::stableIdOf("app::Clock"), DescriptorKind::Struct, 24, 8, true, clockFields, {}},
     {"camera2d::Camera", oly::core::stableIdOf("camera2d::Camera"), DescriptorKind::Resource, 12, 4, false, cameraFields, {}},
+    {"camera2d::CameraBounds", oly::core::stableIdOf("camera2d::CameraBounds"), DescriptorKind::Resource, 16, 4, false, boundsFields, {}},
   };
 
   struct Rig {

@@ -5,6 +5,7 @@
 #include <cstring>
 #include <vector>
 
+#include "oly/camera2d/bounds.hpp"
 #include "oly/camera2d/plugin.hpp"
 #include "oly/camera2d/view.hpp"
 #include "oly/core/assert.hpp"
@@ -46,12 +47,26 @@ namespace {
     oly::camera2d::advanceCamera(oly::camera2d::Camera{0.0f, 0.0f, 1.0f}, {}, rules, 1.0f / 60.0f);
   }
 
+  void boundsInverted() {
+    const oly::camera2d::CameraBounds bounds{10.0f, 0.0f, 0.0f, 10.0f};
+
+    oly::camera2d::insideBounds(oly::camera2d::Camera{0.0f, 0.0f, 1.0f}, bounds, oly::camera2d::Viewport{640.0f, 360.0f});
+  }
+
+  void boundsWithoutViewport() {
+    const oly::camera2d::CameraBounds bounds{0.0f, 0.0f, 10.0f, 10.0f};
+
+    oly::camera2d::insideBounds(oly::camera2d::Camera{0.0f, 0.0f, 1.0f}, bounds, oly::camera2d::Viewport{});
+  }
+
 }
 
 int main(int argumentCount, char** arguments) {
   static const std::vector<Case> cases = {
     {"viewport_not_set", viewportNotSet, {"screenToWorld", "Viewport"}},
     {"zoom_range_invalid", zoomRangeInvalid, {"SimulationSettings", "minimumZoom"}},
+    {"bounds_inverted", boundsInverted, {"CameraBounds", "minX"}},
+    {"bounds_without_viewport", boundsWithoutViewport, {"CameraBounds", "Viewport"}},
   };
 
   if (argumentCount != 2) {

@@ -37,6 +37,16 @@ resource Camera { x: f32, y: f32, zoom: f32 }
 
 The centre of the view in world units and its zoom. Installing the plugin inserts `Camera{0, 0, 1}` when the `World` has no `Camera`; two engines on one `World` share one. A game reads it with `Res<const oly::camera2d::Camera>` and may write it with `Res<oly::camera2d::Camera>`. It is part of a save, as every `.oly` resource is ([Save and restore](../contract/save-and-restore.md)).
 
+### `CameraBounds`
+
+```
+resource CameraBounds { minX: f32, minY: f32, maxX: f32, maxY: f32 }
+```
+
+The area, in world units, that the visible area stays inside. On an axis where the map is smaller than the view, the camera sits at the centre of the map. Installing the plugin inserts `oly::camera2d::Unbounded` (infinities) when the `World` has none; a side left infinite is open. It is part of a save.
+
+The limit applies in `advanceCamera` and, at the end of each step, in the phase `Framing`, so what the game writes to `Camera` until `UpdateAfter` is limited in the same step. Finite bounds need a `Viewport`; inverted bounds or a missing `Viewport` stop with `OLY_ASSERT` ([Errors](../errors.md#camera2d)). `insideBounds(camera, bounds, viewport)`, in `oly/camera2d/bounds.hpp`, is the same rule as a pure function.
+
 ### `Viewport`
 
 ```cpp
@@ -93,6 +103,7 @@ engine.actions().bind(oly::camera2d::zoomOut, oly::input::Key::Q);
 | Name | Runs in | What it does |
 |---|---|---|
 | `moveCamera` | `oly::app::Update` | moves and zooms `Camera` from the actions, every fixed step |
+| `frameCamera` | `oly::camera2d::Framing`, a fixed-step phase after `oly::app::UpdateAfter` | keeps `Camera` inside `CameraBounds` |
 
 In each step, with `dt` the length of the step:
 
@@ -101,6 +112,8 @@ In each step, with `dt` the length of the step:
 - `zoom` is then clamped to `[minimumZoom, maximumZoom]`; a range that does not start above 0, or ends under its start, stops with `OLY_ASSERT` ([Errors](../errors.md#camera2d)).
 
 The system reads the action map and writes `Camera`. A game system of `Update` that reads or writes `Camera` needs an order against `moveCamera` ([Declared access and parallel systems](../contract/parallel.md)). A game that names a system `moveCamera` collides with it.
+
+A phase of a game or a plugin that is only `.after<oly::app::UpdateAfter>()` has no order against `Framing` and stops the first frame: the game calls `engine.phase<ThatPhase>().after<oly::camera2d::Framing>()`, or `before`.
 
 ## The late camera
 

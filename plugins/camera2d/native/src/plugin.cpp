@@ -15,13 +15,17 @@ namespace oly::camera2d {
       return CameraInput{actionMap.axis2d(pan), actionMap.button(zoomIn).held, actionMap.button(zoomOut).held};
     }
 
-    void moveCamera(app::Res<Camera> camera, app::Res<const SimulationSettings> settings, app::Res<const input::ActionMap> actionMap, const app::StepInfo& step) {
-      *camera = advanceCamera(*camera, inputOf(*actionMap), CameraRules{*settings}, step.fixedDeltaTime);
+    void moveCamera(app::Res<Camera> camera, app::Res<const SimulationSettings> settings, app::Res<const CameraBounds> bounds, app::Res<const Viewport> viewport, app::Res<const input::ActionMap> actionMap, const app::StepInfo& step) {
+      *camera = advanceCamera(*camera, inputOf(*actionMap), CameraRules{*settings, *bounds, *viewport}, step.fixedDeltaTime);
     }
 
-    void extractCamera(app::Res<const Camera> camera, app::Res<const SimulationSettings> settings, app::ExtractInto<ExtractedCamera> extracted) {
+    void frameCamera(app::Res<Camera> camera, app::Res<const CameraBounds> bounds, app::Res<const Viewport> viewport) {
+      *camera = insideBounds(*camera, *bounds, *viewport);
+    }
+
+    void extractCamera(app::Res<const Camera> camera, app::Res<const SimulationSettings> settings, app::Res<const CameraBounds> bounds, app::Res<const Viewport> viewport, app::ExtractInto<ExtractedCamera> extracted) {
       extracted->camera = *camera;
-      extracted->rules = CameraRules{*settings};
+      extracted->rules = CameraRules{*settings, *bounds, *viewport};
     }
 
     // The steps the frame launched read the same action state (the queued input is applied before them), so repeating the step
@@ -60,7 +64,7 @@ namespace oly::camera2d {
 
     camera.zoom = std::clamp(camera.zoom, settings.minimumZoom, settings.maximumZoom);
 
-    return camera;
+    return insideBounds(camera, rules.bounds, rules.viewport);
   }
 
   Plugin::Plugin(Config config)
@@ -80,7 +84,14 @@ namespace oly::camera2d {
       engine.world().insertResource(config_.simulation);
     }
 
+    if (engine.world().tryResource<CameraBounds>() == nullptr) {
+      engine.world().insertResource(Unbounded);
+    }
+
     engine.addSystem<&moveCamera>(app::Update{}, "moveCamera");
+
+    engine.addPhase<Framing>(app::FixedStep{}).after<app::UpdateAfter>();
+    engine.addSystem<&frameCamera>(Framing{}, "frameCamera");
 
     engine.addSnapshot<ExtractedCamera>();
     engine.insertFrameResource(LateCamera{*engine.world().tryResource<Camera>()});

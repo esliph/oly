@@ -271,6 +271,8 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 |---|---|---|---|---|
 | `screenToWorld: Viewport <w>x<h> is not above 0`, `worldToScreen: ...`, `visibleArea: ...` | `screenToWorld`, `worldToScreen`, `visibleArea` | none | the game did not write the `Viewport` | write the logical size of the window to the resource `Viewport` |
 | `advanceCamera: SimulationSettings minimumZoom=<value> maximumZoom=<value> is not a zoom range above 0` | `advanceCamera` | none | `minimumZoom` not above 0, or `maximumZoom` under it | pass `0 < minimumZoom <= maximumZoom` |
+| `insideBounds: CameraBounds minX=<value> minY=<value> maxX=<value> maxY=<value> are inverted` | `insideBounds`, `advanceCamera`, `frameCamera` | none | a minimum above its maximum | pass minimums not above the maximums |
+| `insideBounds: CameraBounds are finite and Viewport <w>x<h> is not above 0` | `insideBounds`, `advanceCamera`, `frameCamera` | none | finite bounds and no `Viewport` | write the logical size of the window to the resource `Viewport` |
 
 #### `math`
 

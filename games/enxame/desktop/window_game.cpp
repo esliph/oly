@@ -53,7 +53,7 @@ namespace enxame {
       const oly::assets::Handle<oly::render2d::Atlas> atlas = engine.assets().load<oly::render2d::Atlas>(AtlasPath);
 
       engine.world().insertResource(WindowAtlas{atlas});
-      engine.addPhase<WindowSync>(oly::app::FixedStep{}).after<oly::app::UpdateAfter>();
+      engine.addPhase<WindowSync>(oly::app::FixedStep{}).after<oly::camera2d::Framing>();
       addWindowSprites(engine);
 
       if (engine.world().tryResource<TileMap>() != nullptr) {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "oly/app/plugin.hpp"
+#include "oly/camera2d/bounds.hpp"
 #include "oly/camera2d/schema.generated.hpp"
 #include "oly/camera2d/view.hpp"
 #include "oly/input/action_map.hpp"
@@ -28,6 +29,8 @@ namespace oly::camera2d {
   // What advanceCamera obeys besides the input.
   struct CameraRules {
     SimulationSettings settings;
+    CameraBounds bounds = Unbounded;
+    Viewport viewport{};
   };
 
   // moveCamera and the late camera both call it, so the late camera is the camera the simulation extracts next frame, bit for bit.
@@ -48,7 +51,12 @@ namespace oly::camera2d {
   // The render phase of the late camera, before app::Render.
   struct LateView {};
 
-  // Inserts a Camera, a Viewport and the SimulationSettings only when the World has none, so two Engines on one World share them.
+  // The fixed-step phase after app::UpdateAfter that puts the camera in its place for the step: what the game wrote until then
+  // is limited here.
+  struct Framing {};
+
+  // Inserts a Camera, a Viewport, the SimulationSettings and the CameraBounds only when the World has none, so two Engines on
+  // one World share them.
   class Plugin final : public app::Plugin {
    private:
     camera2d::Config config_;

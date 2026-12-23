@@ -5,6 +5,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 ## Unreleased
 
 ### Breaking
+- `camera2d` adds the fixed-step phase `Framing` after `app::UpdateAfter`: in a game with `camera2d`, a phase of a game or a plugin that is only `.after<app::UpdateAfter>()` has no order against it and stops the first frame. Call `engine.phase<ThatPhase>().after<camera2d::Framing>()` or `before`; a game also lists one more flush entry of the `Engine` ([camera2d](docs/reference/plugins/camera2d.md#systems)).
 - `camera2d::advanceCamera` takes the `CameraRules` before `deltaTime`: `advanceCamera(camera, input, {}, deltaTime)` moves as before ([camera2d](docs/reference/plugins/camera2d.md#the-late-camera)).
 - `render2d` declares the extraction phase `CollectAtlases` after `app::Extract`: in a game with `render2d`, a phase of a game or a plugin that is only `.after<app::Extract>()` has no order against it and stops the first frame. Add `.after<render2d::CollectAtlases>()` or `.before<render2d::CollectAtlases>()` ([The triangle list](docs/reference/plugins/render2d.md#the-triangle-list)).
 - There is a new built-in extraction phase, `app::ExtractBefore`, before `app::Extract`: a game lists one more flush entry of the `Engine`, and `profiler::Record` now runs before `ExtractBefore`. A plugin or a game that adds an extraction phase before `Extract` also orders it against `ExtractBefore` ([Phases and their order](docs/reference/contract/loop.md#phases-and-their-order)).
@@ -72,6 +73,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - `profiler::Options` and `profiler::Plugin::start(const Options&)` are removed: the ring size is `profiler::Config::frames`, set before `setUpGame`, and `start()` takes no argument. A second `start` before the first frame no longer replaces the options ([profiler](docs/reference/plugins/profiler.md#config)).
 
 ### Added
+- `camera2d` has the resource `CameraBounds` and `insideBounds`, which keep the visible area inside the map ([camera2d](docs/reference/plugins/camera2d.md#camerabounds)).
 - `camera2d` takes the pan speed, the zoom rate and the zoom range from the resource `SimulationSettings`, set at install by `Config` ([camera2d](docs/reference/plugins/camera2d.md#simulationsettings)).
 - `camera2d` has the resource `Viewport` and the functions `screenToWorld`, `worldToScreen` and `visibleArea`, and turns `essentials2d`, `math` and `shapes2d` on ([camera2d](docs/reference/plugins/camera2d.md#conversions)).
 - `resource<T>()` and `tryResource<T>()` in the contexts of handlers, tasks and state hooks, so they reach a resource without `userData` ([`EngineContext`](docs/reference/cpp/engine-and-systems.md#enginecontext)).

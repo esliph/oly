@@ -97,7 +97,7 @@ namespace lifetime {
 
 - Insert the plugin's resources only when the `World` has none, so a value the game inserted first stays.
 - Give the systems a phase of their own. A TypeScript system is exclusive, so a plugin system in `Update` or `UpdateAfter` conflicts with every TypeScript system there, and the game has to order them against it by name.
-- Order the phase against every phase of its schedule, those of the engine's plugins included: two phases with no order between them stop the first frame. `after<oly::app::UpdateAfter>()` is ordered against all of them.
+- Order the phase against every phase of its schedule, those of the engine's plugins included: two phases with no order between them stop the first frame. A plugin cannot order itself against a plugin it does not declare, so the game does: with `camera2d` on, whose phase `Framing` is also after `UpdateAfter`, the game calls `engine.phase<lifetime::Expiry>().after<oly::camera2d::Framing>()`.
 - Prefix the system names with the plugin's name: a name is unique in the `Engine`.
 
 `engine.plugin<Q>()` reaches, inside `install`, a plugin listed in `PLUGINS`. A plugin that registers observers keeps their ids and removes them in its destructor with `World::removeObserver`, because the `World` outlives the plugin.

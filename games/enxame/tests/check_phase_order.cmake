@@ -11,7 +11,7 @@ if(NOT exitCode EQUAL 0)
 endif()
 
 file(READ ${OUT} json)
-set(expectedPhases oly::app::RebuildDerived oly::app::UpdateBefore oly::app::Update oly::physics2d::Physics oly::essentials2d::Propagation oly::physics2d::Collision oly::app::UpdateAfter oly::app::ExtractBefore oly::app::Extract oly::camera2d::LateView oly::app::Render)
+set(expectedPhases oly::app::RebuildDerived oly::app::UpdateBefore oly::app::Update oly::physics2d::Physics oly::essentials2d::Propagation oly::physics2d::Collision oly::app::UpdateAfter oly::camera2d::Framing oly::app::ExtractBefore oly::app::Extract oly::render2d::CollectAtlases oly::camera2d::LateView oly::app::Render)
 list(LENGTH expectedPhases expectedCount)
 string(JSON flushCount LENGTH "${json}" flushes)
 
