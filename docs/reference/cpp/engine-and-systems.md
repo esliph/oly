@@ -763,9 +763,10 @@ Call `service<Role>()` only outside systems, on the thread that calls `frame`, a
 double time() const noexcept;
 double fixedDeltaTime() const noexcept;
 double interpolation() const noexcept;
+uint32_t maxStepsPerFrame() const noexcept;
 ```
 
-`time()` is the game clock and `fixedDeltaTime()` the length of a step, both in seconds; `interpolation()` is how far the accumulator is into the next step ([Time and interpolation](../contract/loop.md#time-and-interpolation)). A context has `time()` and `fixedDeltaTime()` (a `float`); a system reads `StepInfo`.
+`time()` is the game clock and `fixedDeltaTime()` the length of a step, both in seconds; `interpolation()` is how far the accumulator is into the next step ([Time and interpolation](../contract/loop.md#time-and-interpolation)). A context has `time()` and `fixedDeltaTime()` (a `float`); a system reads `StepInfo`. `maxStepsPerFrame()` is `EngineConfig::maxStepsPerFrame`, the steps a frame may run.
 
 ## Pause
 

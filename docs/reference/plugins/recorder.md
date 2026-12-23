@@ -1,0 +1,120 @@
+# recorder
+
+[Reference](../../README.md#reference) · [Plugins](README.md)
+
+A game records itself: a log of its events, on a clock of images, so a recording does not depend on the speed of the machine. It works over any renderer of the engine.
+
+## Turn it on
+
+`PLUGINS recorder` in `oly_add_game` ([CMake](../cmake.md)), with a renderer plugin ([sdl_renderer](sdl-renderer.md) or [render2d](render2d.md)) and the native host. The game sets [`Config`](#config) in `configurePlugins` and calls [`finish`](#plugin) in [`onEnd`](../native-host.md#game). With every output off, which is the default, the plugin registers no system and takes no frame from the renderer.
+
+| | |
+|---|---|
+| CMake target | `oly::recorder` |
+| C++ namespace and headers | `oly::recorder`, `oly/recorder/plugin.hpp`, `oly/recorder/event_log.hpp` |
+| environments | `native`, with the native host |
+
+The plugin has no schema and no C API.
+
+## The clock
+
+The recording counts images, and the count is its clock: image `k`, from 0, is at `k / framesPerSecond` seconds. It is not the time of the game, which stops in a pause.
+
+- Every frame that is not hidden is worth exactly one image, from the first image on, whether or not a step ran in it. A frame that the renderer skips is still worth its image. A skip before the first image does not move the clock.
+- A hidden `Engine` runs nothing, so it records nothing and its clock stops. The hidden frames still count in `RunOptions::maxFrames`: a recording minimized in the middle ends early.
+- Run the game with the [`runOptions`](#runoptions) of the recording. With another `frameSeconds`, or with the clock of the machine, the video has the wrong speed.
+- The plugin does not touch vsync. With it on, a person can play at normal speed while it records. An automatic run turns it off ([`DisplaySettings`](../cpp/engine-and-systems.md#displaysettings)), also with the `dummy` video driver, which SDL paces at 60 Hz.
+
+## Calls
+
+### `Config`
+
+```cpp
+struct Config {
+  uint32_t framesPerSecond = 60;
+  std::filesystem::path eventLog{};
+};
+```
+
+Read once, when the plugin is installed. An empty path turns its output off.
+
+| Field | Meaning |
+|---|---|
+| `framesPerSecond` | images in one second of the recording. Above 0, and one image may not need more fixed steps than [`maxStepsPerFrame`](../cpp/engine-and-systems.md#enginetime) (`OLY_ASSERT` at install): at 60 Hz and 5 steps, 12 is the lowest |
+| `eventLog` | the CSV file of the [`EventLog`](#eventlog) |
+
+### `runOptions`
+
+```cpp
+native_host::RunOptions runOptions(const Config& config, double seconds = 0.0);
+```
+
+The [`RunOptions`](../native-host.md#runoptions) of a recorded run: `frameSeconds` is `1 / framesPerSecond`, and `maxFrames` is the frames of `seconds`, at least 1, or 0 when `seconds` is 0, which runs until the window is closed. A negative or infinite `seconds` is a contract error.
+
+### `Plugin`
+
+```cpp
+class Plugin final : public app::Plugin {
+ public:
+  using Config = recorder::Config;
+
+  explicit Plugin(Config config = {});
+
+  void install(app::Engine& engine) override;
+  void finish();
+};
+```
+
+`finish` removes the plugin from the renderer and closes the files. Call it between frames. It throws `std::runtime_error` when an output is not whole, one line for each failure. A second call does nothing, and a frame after it records nothing. The destructor of the plugin does the same when `finish` was not called, for example after an exception, and prints a failure to stderr.
+
+The system `recorder.beginImage` runs in the extraction phase `ExtractBefore` and writes the `EventLog`: a system of that phase that takes `ecs::World&` has no order against it until it adds `.before("recorder.beginImage")` or `.after("recorder.beginImage")`.
+
+### `EventLog`
+
+```cpp
+class EventLog {
+ public:
+  void add(std::string_view name, float x = 0.0f, float y = 0.0f, float value = 0.0f);
+};
+```
+
+A resource of the `World` that the plugin always inserts. `add` does nothing when the log is off, so a game keeps one code path.
+
+```cpp
+void onStomp(oly::app::HandlerContext& context) {
+  oly::recorder::EventLog& log = context.resource<oly::recorder::EventLog>();
+
+  for (const game::Stomp& stomp : context.events<game::Stomp>()) {
+    log.add("stomp", stomp.x, stomp.y, stomp.force);
+  }
+}
+```
+
+Add from handlers: two parallel systems that write the resource need an order, as with any resource. A name that is empty or holds a comma, a quote or a line break is a contract error.
+
+## The event log file
+
+CSV with the header `time,name,x,y,value` and one row for each call of `add`, in the order of the calls:
+
+```
+time,name,x,y,value
+0.200000,stomp,12.5,3,0.5
+```
+
+- `time` is the time of the first image that shows the event, in seconds with 6 decimals. The precision is one image. With the pipelined mode the steps of a frame show one image later.
+- The decimal mark is `.` in every locale, and a line ends with `\n` on every platform.
+- An entry added before the first frame has time 0. Entries that no image shows, after the last one, are not written.
+
+## Errors
+
+| When | What happens |
+|---|---|
+| a game has no renderer or no window, and an output is on | the first `frame` throws `std::runtime_error` |
+| the event log cannot be created or written | `frame` or `finish` throws `std::runtime_error` with the path |
+| a contract is broken | `OLY_ASSERT` |
+
+The messages are in [Errors](../errors.md#recorder).
+
+## See also
+
+- [Frame receiver](../cpp/engine-and-systems.md#framereceiver), [`Game::onEnd`](../native-host.md#game).

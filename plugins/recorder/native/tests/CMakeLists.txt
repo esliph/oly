@@ -1,0 +1,5 @@
+oly_add_test(MODULE recorder NAME event_log SOURCES event_log.cpp)
+target_include_directories(recorder_event_log PRIVATE support)
+
+oly_add_contract_death(MODULE recorder SOURCE contract_death.cpp
+  CASES rate_zero rate_too_low run_options_negative event_name_empty event_name_comma event_name_quote event_name_line_break)

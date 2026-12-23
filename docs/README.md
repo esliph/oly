@@ -144,6 +144,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [inspector](reference/plugins/inspector.md) | Which calls list the `World` and read or write a field by path? |
 | [inspector_imgui](reference/plugins/inspector-imgui.md) | What does the inspector panel show, and how does it take input? |
 | [profiler](reference/plugins/profiler.md) | How are the timings of the last frames kept and written as a trace? |
+| [recorder](reference/plugins/recorder.md) | How does a game record itself, and what clock do the outputs share? |
 
 ### Tools, build and hosts
 

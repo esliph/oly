@@ -1,0 +1,50 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "event_log_file.hpp"
+#include "oly/app/host_devices.hpp"
+#include "oly/recorder/event_log.hpp"
+#include "oly/recorder/plugin.hpp"
+
+namespace oly::app {
+
+  class Engine;
+
+}
+
+namespace oly::recorder::detail {
+
+  // The FrameReceiver of the plugin. It counts the images, and the count is the clock of every output.
+  class Recording final : public app::FrameReceiver {
+   private:
+    app::Engine& engine_;
+    Config config_;
+    app::GpuDevice* device_ = nullptr; // set by the first beginImage
+    std::optional<EventLogFile> eventLogFile_;
+    std::string waitingRows_; // of the EventLog, until an image shows them
+    uint64_t imageCount_ = 0;
+    bool isWaiting_ = false; // beginImage ran and no image arrived since
+    bool isClosed_ = false;
+
+   public:
+    Recording(app::Engine& engine, Config config);
+
+    // Once for each frame that is not hidden, before its render phases.
+    void beginImage(EventLog& log);
+
+    void receive(const app::FrameImage& image) override;
+
+    // Tries every step and returns the message of each failure. A second call does nothing.
+    std::vector<std::string> close(bool repeatSkipped);
+
+   private:
+    void connect();
+    bool hasSkippedImage() const noexcept;
+    void repeatImage() noexcept;
+  };
+
+}

@@ -325,6 +325,19 @@ A `.ttf` path that does not load fails its asset with one of the messages of [Th
 
 `Device::present` stops with `std::runtime_error`, `SDL read pixels: <SDL error>`, when it cannot read the frame for a [frame receiver](cpp/engine-and-systems.md#framereceiver).
 
+#### `recorder`
+
+While the game records, `frame` stops with `std::runtime_error`, and `Plugin::finish` throws the same for a file it cannot complete.
+
+| Message | Origin | In TypeScript | Cause | Fix |
+|---|---|---|---|---|
+| `recorder: no GpuDevice: a recording needs a renderer plugin and a window` | `recorder.beginImage` | none | an output is on and no `GpuDevice` resolved | turn on `sdl_renderer` or `render2d`, and record with a window (the `dummy` or `offscreen` driver for a run with no display) |
+| `recorder: cannot create the event log <path>`, `recorder: cannot write the event log <path>` | `recorder.beginImage`, the frame receiver, `Plugin::finish` | none | the folder of the path does not exist, or the disk refused the write | create the folder, or free the disk |
+| `recorder: framesPerSecond must be above 0` | `Plugin::install`, `runOptions` | none | a `Config` with 0 images a second | set a rate above 0 |
+| `recorder: framesPerSecond=<rate> needs <steps> fixed steps per image, and maxStepsPerFrame is <max>` | `Plugin::install` | none | the rate is so low that a frame would discard time | raise the rate or `EngineConfig::maxStepsPerFrame` |
+| `runOptions: seconds=<value> is not finite and at least 0` | `runOptions` | none | a negative or infinite duration | pass 0 or more |
+| `EventLog::add: name "<name>" is empty or holds a comma, a quote or a line break` | `EventLog::add` | none | a name that would break the CSV | use a plain name |
+
 #### `render2d`
 
 The device stops with `std::runtime_error`, `<what>: <SDL error>`, where `<what>` names the SDL call that failed (`SDL GPU device`, `SDL GPU claim window`, `SDL GPU swapchain parameters`, `SDL GPU command buffer`, `SDL GPU swapchain texture`, `SDL GPU target`, `SDL GPU submit`, and with a [frame receiver](cpp/engine-and-systems.md#framereceiver), `SDL GPU download buffer`, `SDL GPU fence`, `SDL GPU map`). A machine with no Vulkan driver stops at `SDL GPU device`.
