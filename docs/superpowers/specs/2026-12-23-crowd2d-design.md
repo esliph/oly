@@ -24,7 +24,8 @@ Non-goals:
 - A component, a system or a phase: the game writes the short system that fills the grid.
 - A function for the chase: `math::normalizeOr` and `math::approach` already do it. The how-to shows it.
 - A "nearest" query, pathfinding, obstacles, 3D, TypeScript.
-- A grid that is updated in place, or built in parallel: building 26 000 points costs 0.15 to 0.3 ms **[fact, §3]**.
+- A grid that is updated in place, or built in parallel: building 26 000 points costs 0.14 to 0.28 ms **[fact, §3]**.
+- A limit of neighbours per search (§6).
 
 Anti-goals: a game concept in the plugin; a dependency on `physics2d`; a neighbour type that the plugin fixes.
 
@@ -54,6 +55,8 @@ written in every step, separation and alignment within a radius of 30. Median of
 - **[fact]** At 1 thread the query alone, with no read of the neighbour's data, takes most of the cost of `ColliderIndex`.
 - **[fact]** At 1 thread, reading the velocity through `Lookup` instead of from the grid made the grid's step 1.3 to 1.6 times
   slower. So the data of the neighbour goes in the grid.
+- **[fact]** Filling and building the grid with 26 000 agents, the step with it minus the step with no search, took 0.14 to
+  0.28 ms.
 
 ## 4. Approaches
 
@@ -81,7 +84,8 @@ depends on `core` and on the plugin `math`, plus `ecs` and `app` in tests if the
 struct Neighbour {
   float x;
   float y;
-  float radius;
+  float velocityX;
+  float velocityY;
   oly::ecs::Entity entity;
 };
 
@@ -95,7 +99,6 @@ world.insertResource(oly::crowd2d::PointGrid<Neighbour>{30.0f});
 | `void add(const T& point)` | `x` and `y` finite and within 2^30 cells of the origin, or a contract error |
 | `void build()` | makes the added points searchable. No allocation once warm |
 | `void forEachWithin(const math::Vector2& center, float radius, F&& visit) const` | calls `visit(const T&)` once for each point at a distance `<= radius`, the agent itself included |
-| `void forEachSampled(const math::Vector2& center, float radius, uint32_t maxPerCell, F&& visit) const` | the same, testing at most `maxPerCell` points of each cell, spread evenly over the cell. `maxPerCell` 0 is a contract error |
 | `uint32_t size() const` | the points of the last `build` |
 
 - **Order of calls.** `clear`, `add` for each agent, `build`, then searches. A search between an `add` or a `clear` and the
@@ -111,9 +114,9 @@ world.insertResource(oly::crowd2d::PointGrid<Neighbour>{30.0f});
 - **Save.** The grid is not in a save. A game builds it in each step before it reads it, so a restored game needs nothing.
 - **Dead entities.** An entity destroyed after `build` is still in the grid. The game checks before it reads its components.
 
-`forEachSampled` exists because abisso and abissal both limit the neighbours they read **[fact]**: in a dense crowd the cost
-grows with the density, and a sample moves the crowd almost the same **[hypothesis]**. Its result depends on `cellSize`, and
-the reference says so **[author decision]**.
+**No limit of neighbours [author decision].** Abisso and abissal read only part of the neighbours of a dense cell **[fact]**.
+The plugin has no such search: its gain is not measured, it changes how the crowd moves, since the separation is a sum, and
+the port that closes the stage does not need it. It is worth reopening when a port of abissal misses its frame time without it.
 
 **The table [author decision].** Counting sort into a table of cells whose sides are powers of two, with about as many cells
 as points. The column is the cell coordinate modulo the width, and the row the same with the height. Two far cells may share a
@@ -122,8 +125,10 @@ place, and the distance filter drops the extra points. A search at least as wide
 - The memory follows the number of points, not the size of the world. One agent that escapes far away costs nothing.
 - The world needs no declared limits, unlike the four grids of the experiments.
 - **[hypothesis]** It costs about the same as the grid of §3, which fits its cells to the bounds of the points. The benchmark
-  runs both. If the table is more than 1.2 times slower at 26 000 agents, the plugin uses the bounds with a limit on the number
-  of cells. The public contract is the same.
+  runs both with no engine: one `build` and one search per agent, 26 000 agents, 1 thread, median of 10 repetitions, with 8
+  and with 32 neighbours. If the table is more than 1.2 times slower in both, the plugin uses the bounds instead, with at most
+  4 cells per point (and never under 64): above that, the cells double in size until they fit. The public contract is the same.
+  This check comes before the rest of the plugin is built on the table.
 
 ## 7. Separation, alignment and cohesion
 
@@ -190,14 +195,13 @@ The copy in the grid is also what lets `steerFish` write `Body` in parallel: it 
   coordinates, a point on the border, a point very far away, zero and one point, every point at one place.
 - Each point is visited once when the search is wider than the table.
 - The same sequence of calls gives the same order; a rebuild with fewer points keeps none of the old ones.
-- `forEachSampled`: never more than `maxPerCell` in a cell, everything when the limit is high enough.
 - `separation` and `Flock`: expected bits on `native` and `web`, with zero neighbours and with two agents at one point.
 - One crowd through the engine: the world's hash is equal with 1 and 8 threads, and after a save and a restore.
 - A death case for each contract error.
 
 ## 10. Benchmark
 
-`plugins/crowd2d/native/bench/`: `build`, `forEachWithin` and `forEachSampled`, with the agents and neighbours of §3, against the
+`plugins/crowd2d/native/bench/`: `build` and `forEachWithin`, with the agents and neighbours of §3, against the
 grid by bounds. The record goes in `docs/reference/benchmarks/crowd2d/`, with the comparison of §3 copied as measured once, with
 its method. The committed benchmark does not depend on `physics2d`.
 
