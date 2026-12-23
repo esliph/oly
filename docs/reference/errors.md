@@ -333,6 +333,11 @@ While the game records, `frame` stops with `std::runtime_error`, and `Plugin::fi
 |---|---|---|---|---|
 | `recorder: no GpuDevice: a recording needs a renderer plugin and a window` | `recorder.beginImage` | none | an output is on and no `GpuDevice` resolved | turn on `sdl_renderer` or `render2d`, and record with a window (the `dummy` or `offscreen` driver for a run with no display) |
 | `recorder: cannot create the event log <path>`, `recorder: cannot write the event log <path>` | `recorder.beginImage`, the frame receiver, `Plugin::finish` | none | the folder of the path does not exist, or the disk refused the write | create the folder, or free the disk |
+| `recorder: cannot create the folder <path>: <system error>`, `recorder: cannot write the still <path>` | `recorder.beginImage`, the frame receiver, `Plugin::finish` | none | the folder is a file, or the disk refused the write | pass a folder that can be written |
+| `recorder: the still at <seconds> s was never reached` | `Plugin::finish` | none | the run ended before that time; the last image is one image before the end | record longer, or ask for an earlier time |
+| `recorder: stillSeconds holds <value>, which is not finite and at least 0` | `Plugin::install` | none | a negative or infinite time | pass 0 or more |
+| `recorder: two values of stillSeconds have the same file name <name>` | `Plugin::install` | none | two times closer than a hundredth of a second | keep one of them |
+| `recorder: stillSeconds is set and stillFolder is empty` | `Plugin::install` | none | stills with no folder | set `stillFolder` |
 | `recorder: framesPerSecond must be above 0` | `Plugin::install`, `runOptions` | none | a `Config` with 0 images a second | set a rate above 0 |
 | `recorder: framesPerSecond=<rate> needs <steps> fixed steps per image, and maxStepsPerFrame is <max>` | `Plugin::install` | none | the rate is so low that a frame would discard time | raise the rate or `EngineConfig::maxStepsPerFrame` |
 | `runOptions: seconds=<value> is not finite and at least 0` | `runOptions` | none | a negative or infinite duration | pass 0 or more |

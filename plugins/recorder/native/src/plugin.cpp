@@ -11,6 +11,7 @@
 #include "oly/core/assert.hpp"
 #include "oly/recorder/event_log.hpp"
 #include "recording.hpp"
+#include "stills.hpp"
 
 namespace oly::recorder {
 
@@ -74,13 +75,16 @@ namespace oly::recorder {
     OLY_ASSERT(stepsPerImage <= engine.maxStepsPerFrame() + StepTolerance, "recorder: framesPerSecond={} needs {} fixed steps per image, and maxStepsPerFrame is {}", config_.framesPerSecond,
                std::ceil(stepsPerImage), engine.maxStepsPerFrame());
 
+    detail::checkStills(config_);
+
     engine_ = &engine;
 
     const bool logsEvents = !config_.eventLog.empty();
+    const bool recordsAnything = logsEvents || !config_.stillSeconds.empty();
 
     eventLogOf(engine.world()).reset(logsEvents);
 
-    if (!logsEvents) {
+    if (!recordsAnything) {
       return;
     }
 

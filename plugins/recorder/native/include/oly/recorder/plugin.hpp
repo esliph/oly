@@ -21,6 +21,8 @@ namespace oly::recorder {
   // system and takes no frame from the GpuDevice.
   struct Config {
     uint32_t framesPerSecond = 60; // image k, from 0, is at k / framesPerSecond seconds, the time of every output
+    std::vector<double> stillSeconds{}; // a PNG of the image nearest to each time; empty writes none
+    std::filesystem::path stillFolder{}; // of the PNGs; created when it does not exist
     std::filesystem::path eventLog{}; // CSV "time,name,x,y,value" of the EventLog
   };
 

@@ -9,6 +9,7 @@
 #include "oly/app/host_devices.hpp"
 #include "oly/recorder/event_log.hpp"
 #include "oly/recorder/plugin.hpp"
+#include "stills.hpp"
 
 namespace oly::app {
 
@@ -25,6 +26,9 @@ namespace oly::recorder::detail {
     Config config_;
     app::GpuDevice* device_ = nullptr; // set by the first beginImage
     std::optional<EventLogFile> eventLogFile_;
+    Stills stills_;
+    std::vector<uint8_t> lastImage_; // the pixels of the last image, packed, while an output may need it again
+    app::Extent lastSize_{0, 0};
     std::string waitingRows_; // of the EventLog, until an image shows them
     uint64_t imageCount_ = 0;
     bool isWaiting_ = false; // beginImage ran and no image arrived since
@@ -44,7 +48,9 @@ namespace oly::recorder::detail {
    private:
     void connect();
     bool hasSkippedImage() const noexcept;
-    void repeatImage() noexcept;
+    void repeatImage();
+    void keep(const app::FrameImage& image);
+    void writeImage();
   };
 
 }

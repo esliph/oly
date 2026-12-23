@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <vector>
 
 #include "oly/app/engine.hpp"
@@ -46,6 +47,22 @@ namespace {
     install({.framesPerSecond = 11});
   }
 
+  void stillNegative() {
+    install({.stillSeconds = {-1.0}, .stillFolder = "stills"});
+  }
+
+  void stillNotFinite() {
+    install({.stillSeconds = {std::numeric_limits<double>::infinity()}, .stillFolder = "stills"});
+  }
+
+  void stillSameName() {
+    install({.stillSeconds = {1.001, 1.004}, .stillFolder = "stills"});
+  }
+
+  void stillNoFolder() {
+    install({.stillSeconds = {1.0}});
+  }
+
   void runOptionsNegative() {
     oly::recorder::runOptions({}, -1.0);
   }
@@ -86,6 +103,10 @@ int main(int argumentCount, char** arguments) {
   static const std::vector<Case> cases = {
     {"rate_zero", rateZero, {"recorder: framesPerSecond must be above 0"}},
     {"rate_too_low", rateTooLow, {"recorder: framesPerSecond=11 needs", "maxStepsPerFrame is 5"}},
+    {"still_negative", stillNegative, {"recorder: stillSeconds holds"}},
+    {"still_not_finite", stillNotFinite, {"recorder: stillSeconds holds"}},
+    {"still_same_name", stillSameName, {"have the same file name still_0001.00.png"}},
+    {"still_no_folder", stillNoFolder, {"recorder: stillSeconds is set and stillFolder is empty"}},
     {"run_options_negative", runOptionsNegative, {"runOptions: seconds=-1 is not finite and at least 0"}},
     {"event_name_empty", eventNameEmpty, {"EventLog::add: name", BadName}},
     {"event_name_comma", eventNameComma, {"EventLog::add: name", BadName}},

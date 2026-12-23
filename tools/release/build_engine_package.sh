@@ -87,6 +87,7 @@ append_license Oly "$prefix/share/oly/licenses/oly.txt"
 append_license SDL3 "$prefix/share/oly/licenses/sdl3.txt"
 append_license "Dear ImGui" "$prefix/share/oly/licenses/inspector_imgui.txt"
 append_license stb_truetype "$prefix/share/oly/licenses/text2d.txt"
+append_license stb_image_write "$prefix/share/oly/licenses/recorder.txt"
 append_license "GCC runtime" "$prefix/lib/cmake/Oly/licenses/gcc-runtime.txt"
 
 if [ "$platform" != linux-x64 ]; then

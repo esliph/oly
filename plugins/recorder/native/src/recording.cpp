@@ -1,5 +1,7 @@
 #include "recording.hpp"
 
+#include <cstring>
+#include <exception>
 #include <stdexcept>
 #include <utility>
 
@@ -9,7 +11,8 @@ namespace oly::recorder::detail {
 
   Recording::Recording(app::Engine& engine, Config config)
     : engine_(engine),
-      config_(std::move(config)) {}
+      config_(std::move(config)),
+      stills_(config_) {}
 
   void Recording::beginImage(EventLog& log) {
     if (isClosed_) {
@@ -28,7 +31,7 @@ namespace oly::recorder::detail {
     isWaiting_ = true;
   }
 
-  void Recording::receive(const app::FrameImage&) {
+  void Recording::receive(const app::FrameImage& image) {
     // Before the writes, so a failure of one never makes the next frame repeat this image.
     isWaiting_ = false;
 
@@ -37,7 +40,12 @@ namespace oly::recorder::detail {
     }
 
     waitingRows_.clear();
-    ++imageCount_;
+
+    if (stills_.isPending()) {
+      keep(image);
+    }
+
+    writeImage();
   }
 
   std::vector<std::string> Recording::close(bool repeatSkipped) {
@@ -54,13 +62,21 @@ namespace oly::recorder::detail {
     }
 
     if (repeatSkipped && hasSkippedImage()) {
-      repeatImage();
+      try {
+        repeatImage();
+      } catch (const std::exception& error) {
+        failures.emplace_back(error.what());
+      }
     }
 
     if (eventLogFile_) {
       if (std::optional<std::string> failure = eventLogFile_->close()) {
         failures.push_back(std::move(*failure));
       }
+    }
+
+    for (std::string& failure : stills_.missing()) {
+      failures.push_back(std::move(failure));
     }
 
     return failures;
@@ -72,6 +88,8 @@ namespace oly::recorder::detail {
     if (service == nullptr) {
       throw std::runtime_error("recorder: no GpuDevice: a recording needs a renderer plugin and a window");
     }
+
+    stills_.createFolder();
 
     if (!config_.eventLog.empty()) {
       eventLogFile_.emplace(config_.eventLog);
@@ -87,7 +105,24 @@ namespace oly::recorder::detail {
   }
 
   // The time passes, but the rows wait for an image that shows their events.
-  void Recording::repeatImage() noexcept {
+  void Recording::repeatImage() {
+    writeImage();
+  }
+
+  void Recording::keep(const app::FrameImage& image) {
+    const size_t rowBytes = static_cast<size_t>(image.size.width) * 4;
+
+    lastImage_.resize(rowBytes * image.size.height);
+    lastSize_ = image.size;
+
+    for (size_t row = 0; row < image.size.height; ++row) {
+      std::memcpy(lastImage_.data() + row * rowBytes, image.pixels.data() + row * image.rowBytes, rowBytes);
+    }
+  }
+
+  // Writes the kept image as the next one.
+  void Recording::writeImage() {
+    stills_.write(imageCount_, lastImage_, lastSize_);
     ++imageCount_;
   }
 
