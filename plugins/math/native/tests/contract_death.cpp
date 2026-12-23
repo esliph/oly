@@ -7,6 +7,7 @@
 
 #include "oly/core/assert.hpp"
 #include "oly/math/curves.hpp"
+#include "oly/math/vector.hpp"
 
 namespace {
 
@@ -45,6 +46,10 @@ namespace {
     oly::math::approach(1.0f, -1.0f);
   }
 
+  void normalizeZero() {
+    oly::math::normalize(oly::math::Vector2{0.0f, 0.0f});
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -59,6 +64,7 @@ int main(int argumentCount, char** arguments) {
     {"turn_towards_negative_max_turn", turnTowardsNegativeMaxTurn, {"turnTowards:", "maxTurn"}},
     {"approach_negative_rate", approachNegativeRate, {"approach:", "rate"}},
     {"approach_negative_delta_time", approachNegativeDeltaTime, {"approach:", "deltaTime"}},
+    {"normalize_zero", normalizeZero, {"normalize:", "length 0"}},
   };
 
   if (argumentCount != 2) {

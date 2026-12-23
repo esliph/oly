@@ -1,0 +1,94 @@
+#pragma once
+
+#include <cmath>
+#include <concepts>
+
+#include "oly/core/assert.hpp"
+#include "oly/math/schema.generated.hpp"
+
+namespace oly::math {
+
+  namespace detail {
+
+    // A type with a z is refused, so a 3D position does not lose it in silence.
+    template <class T>
+    concept PlanarPoint = std::same_as<decltype(T::x), float> && std::same_as<decltype(T::y), float> && !requires(const T& value) { value.z; };
+
+    // In float the squares of a very small or very large vector underflow or overflow.
+    inline double preciseLength(const Vector2& vector) {
+      const double x = vector.x;
+      const double y = vector.y;
+
+      return std::sqrt(x * x + y * y);
+    }
+
+    inline Vector2 divided(const Vector2& vector, double divisor) {
+      return Vector2{static_cast<float>(vector.x / divisor), static_cast<float>(vector.y / divisor)};
+    }
+
+  }
+
+  template <detail::PlanarPoint T>
+  Vector2 vectorOf(const T& value) {
+    return Vector2{value.x, value.y};
+  }
+
+  inline Vector2 operator+(const Vector2& left, const Vector2& right) {
+    return Vector2{left.x + right.x, left.y + right.y};
+  }
+
+  inline Vector2 operator-(const Vector2& left, const Vector2& right) {
+    return Vector2{left.x - right.x, left.y - right.y};
+  }
+
+  inline Vector2 operator*(const Vector2& vector, float factor) {
+    return Vector2{vector.x * factor, vector.y * factor};
+  }
+
+  inline float dot(const Vector2& left, const Vector2& right) {
+    return left.x * right.x + left.y * right.y;
+  }
+
+  inline float length(const Vector2& vector) {
+    return static_cast<float>(detail::preciseLength(vector));
+  }
+
+  inline Vector2 perpendicular(const Vector2& vector) {
+    return Vector2{-vector.y, vector.x};
+  }
+
+  inline Vector2 normalize(const Vector2& vector) {
+    const double divisor = detail::preciseLength(vector);
+
+    OLY_ASSERT(divisor != 0.0, "normalize: math::Vector2 has length 0");
+
+    return detail::divided(vector, divisor);
+  }
+
+  inline Vector2 normalizeOr(const Vector2& vector, const Vector2& fallback) {
+    const double divisor = detail::preciseLength(vector);
+
+    if (divisor == 0.0) {
+      return fallback;
+    }
+
+    return detail::divided(vector, divisor);
+  }
+
+  // rotate, directionOf and angleOf do not give the same bits on native and web: their math libraries differ.
+  inline Vector2 rotate(const Vector2& vector, float angle) {
+    const float cosine = std::cos(angle);
+    const float sine = std::sin(angle);
+
+    return Vector2{vector.x * cosine - vector.y * sine, vector.x * sine + vector.y * cosine};
+  }
+
+  inline Vector2 directionOf(float angle) {
+    return Vector2{std::cos(angle), std::sin(angle)};
+  }
+
+  inline float angleOf(const Vector2& vector) {
+    return std::atan2(vector.y, vector.x);
+  }
+
+}
