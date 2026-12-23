@@ -64,6 +64,59 @@ engine.addSystem<&followPlayer>(oly::app::UpdateAfter{}, "followPlayer");
 
 To follow inside `Update`, order the camera after each system that moves the player: `.after<&movePlayer>()`, or `.after<Movement>()` for the systems of a set `Movement`.
 
+## Follow with a spring
+
+A spring makes the camera speed up and slow down, and pass the player a little. It needs `PLUGINS math camera2d` in `cmake/game.cmake` ([math](../../reference/plugins/math.md#spring)). Add to `<game>.oly` the velocity of the camera:
+
+```
+resource CameraFollow { velocity: math::Vector2 }
+```
+
+This system replaces `followPlayer`:
+
+```cpp
+#include <tuple>
+
+#include "oly/app/system.hpp"
+#include "oly/app/system_descriptor.hpp"
+#include "oly/math/spring.hpp"
+#include "oly/math/vector.hpp"
+#include "systems.hpp"
+
+namespace {
+  // Hz and damping; initial values, not measured.
+  constexpr float FollowFrequency = 2.0f;
+  constexpr float FollowDamping = 0.8f;
+}
+
+void followWithSpring(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Res<game::CameraFollow> follow, oly::app::Res<oly::camera2d::Camera> camera, const oly::app::StepInfo& step) {
+  auto player = players.trySingle();
+
+  if (!player) {
+    return;
+  }
+
+  const oly::math::SpringStep spring = oly::math::springStep(FollowFrequency, FollowDamping, step.fixedDeltaTime);
+  oly::math::Vector2 center{camera->x, camera->y};
+
+  oly::math::advanceSpring(spring, center, follow->velocity, oly::math::vectorOf(std::get<1>(*player)));
+
+  camera->x = center.x;
+  camera->y = center.y;
+}
+
+OLY_SYSTEM(followWithSpring);
+```
+
+**Where you own the `Engine`** (native):
+
+```cpp
+engine.world().insertResource(game::CameraFollow{});
+engine.addSystem<&followWithSpring>(oly::app::UpdateAfter{}, "followWithSpring");
+```
+
+The spring gives different bits on `native` and `web`: keep it to what the hash of the world does not need.
+
 ## In TypeScript
 
 A TypeScript system runs after another one of its phase with the registration it returns: `engine.addSystem(Phase.Update, "followPlayer", follow).after(movement)`, where `movement` is what `addNativeSystem(Phase.Update, "movePlayer")` returned. `after` also takes a name: with `camera2d` on, a TypeScript system of `Phase.Update` needs an order against `"moveCamera"`.

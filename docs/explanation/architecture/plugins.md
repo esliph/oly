@@ -109,7 +109,7 @@ The measured cost of propagation is in [Transforms](../transforms.md#what-it-cos
 
 ## math
 
-`plugins/math/` is types and inline functions, with no system and no `install`, so it is an `INTERFACE` library with no `PLUGINS`: a 2D and a 3D game use it. Its `.oly` declares `Vector2` and `Random`, so a component or a resource holds them and a save covers them. The functions that must give the same bits on `native` and `web` use only integers, basic operations, `sqrt` and `remainder` ([math](../../reference/plugins/math.md)).
+`plugins/math/` is types and inline functions, with no system and no `install`, so it is an `INTERFACE` library with no `PLUGINS`: a 2D and a 3D game use it. Its `.oly` declares `Vector2` and `Random`, so a component or a resource holds them and a save covers them. The functions that must give the same bits on `native` and `web` use only integers, basic operations, `sqrt`, `fmod` and `remainder`. `approach`, `rotate`, `directionOf`, `angleOf`, `springStep` and `advanceSpring` call functions that differ between the two libraries, so they are outside that guarantee ([math](../../reference/plugins/math.md#same-bits-on-native-and-web)).
 
 ## sdl_renderer
 

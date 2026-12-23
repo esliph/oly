@@ -278,6 +278,9 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 | `fraction: low and high are both <value>` | `fraction` | none | `low == high` | pass two different edges |
 | `remap: fromLow and fromHigh are both <value>` | `remap` | none | `fromLow == fromHigh` | pass two different edges |
 | `interceptTime: projectileSpeed=<value> is not above 0` | `interceptTime` | none | a projectile that does not move | pass a speed above 0 |
+| `springStep: frequency=<value> is not above 0` | `springStep` | none | a spring that does not move | pass a frequency above 0 |
+| `springStep: damping=<value> is outside 0..1` | `springStep` | none | a `damping` under 0 or above 1 | pass 0 to 1 |
+| `springStep: deltaTime=<value> is negative` | `springStep` | none | a negative `deltaTime` | pass 0 or more |
 | `below: count is 0` | `below` | none | there is no integer under 0 | pass a `count` of 1 or more |
 
 #### `render2d`

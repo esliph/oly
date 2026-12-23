@@ -9,6 +9,7 @@
 #include "oly/math/aiming.hpp"
 #include "oly/math/curves.hpp"
 #include "oly/math/random.hpp"
+#include "oly/math/spring.hpp"
 #include "oly/math/vector.hpp"
 
 namespace {
@@ -82,6 +83,18 @@ namespace {
     oly::math::interceptTime({1.0f, 0.0f}, {0.0f, 0.0f}, 0.0f);
   }
 
+  void springStepZeroFrequency() {
+    oly::math::springStep(0.0f, 1.0f, 1.0f);
+  }
+
+  void springStepNegativeDeltaTime() {
+    oly::math::springStep(1.0f, 1.0f, -1.0f);
+  }
+
+  void springStepDampingOutOfRange() {
+    oly::math::springStep(1.0f, 2.0f, 1.0f);
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -104,6 +117,9 @@ int main(int argumentCount, char** arguments) {
     {"normalize_zero", normalizeZero, {"normalize:", "length 0"}},
     {"below_zero_count", belowZeroCount, {"below:", "count"}},
     {"intercept_time_zero_speed", interceptTimeZeroSpeed, {"interceptTime:", "projectileSpeed"}},
+    {"spring_step_zero_frequency", springStepZeroFrequency, {"springStep:", "frequency"}},
+    {"spring_step_negative_delta_time", springStepNegativeDeltaTime, {"springStep:", "deltaTime"}},
+    {"spring_step_damping_out_of_range", springStepDampingOutOfRange, {"springStep:", "damping"}},
   };
 
   if (argumentCount != 2) {

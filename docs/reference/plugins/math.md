@@ -21,7 +21,7 @@ oly_add_game(<target>
 | | |
 |---|---|
 | CMake target | `oly::math`, an `INTERFACE` library |
-| C++ namespace and headers | `oly::math`, `oly/math/curves.hpp`, `vector.hpp`, `random.hpp`, `hash.hpp`, `easing.hpp`, `aiming.hpp`, `schema.generated.hpp` |
+| C++ namespace and headers | `oly::math`, `oly/math/curves.hpp`, `vector.hpp`, `random.hpp`, `hash.hpp`, `easing.hpp`, `aiming.hpp`, `spring.hpp`, `schema.generated.hpp` |
 | install | none: the plugin has no `plugin.hpp`, so `setUpGame` installs nothing |
 | qualified names | `math::<Name>` |
 | TypeScript module | `math.generated.ts` |
@@ -89,6 +89,17 @@ With asserts off, `normalize` of a vector of length 0 gives `NaN`, which spreads
 
 The fields of `physics2d::Body` are `velocityX` and `velocityY`, so `vectorOf(body)` does not compile: write `Vector2{body.velocityX, body.velocityY}`.
 
+## Spring
+
+`oly/math/spring.hpp`. A damped spring that pulls a value to a target. The game keeps the value and its velocity in its own fields, so a save covers them.
+
+| Function | Result |
+|---|---|
+| `springStep(frequency, damping, deltaTime)` | a `SpringStep`, the coefficients of one step; compute it once, outside the loop. `frequency` is in Hz. A `damping` of 0 never stops and one of 1 never passes the target from rest. It is exact, so it is stable for any `deltaTime`. A `frequency` of 0 or less, a `damping` outside 0..1 or a negative `deltaTime` is a contract error |
+| `advanceSpring(step, value, velocity, target)` | changes `value` and `velocity` by one step, for `float` and `Vector2` |
+
+Use `approach` when arriving smoothly is enough. Use a spring when the velocity has to be continuous or the value has to pass the target.
+
 ## Aiming
 
 `oly/math/aiming.hpp`.
@@ -127,4 +138,4 @@ There is no global generator. A system that draws takes the resource that holds 
 
 ## Same bits on native and web
 
-Every function above gives the same bits on `native` and `web`, except `approach`, `rotate`, `directionOf` and `angleOf`, which call math functions that differ between the two libraries. The guarantee holds for code compiled with `-ffp-contract=off`, which the game's target receives; a library a game adds by itself does not.
+Every function above gives the same bits on `native` and `web`, except `approach`, `rotate`, `directionOf`, `angleOf`, `springStep` and `advanceSpring`, which use math functions that differ between the two libraries. When the hash of the world must be equal on `native` and `web`, use `approach` and the spring only for cameras and effects. The guarantee holds for code compiled with `-ffp-contract=off`, which the game's target receives; a library a game adds by itself does not.
