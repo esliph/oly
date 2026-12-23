@@ -277,6 +277,7 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 | `wrap: low=<value> is not under high=<value>` | `wrap` | none | an empty range | pass `low` under `high` |
 | `fraction: low and high are both <value>` | `fraction` | none | `low == high` | pass two different edges |
 | `remap: fromLow and fromHigh are both <value>` | `remap` | none | `fromLow == fromHigh` | pass two different edges |
+| `interceptTime: projectileSpeed=<value> is not above 0` | `interceptTime` | none | a projectile that does not move | pass a speed above 0 |
 | `below: count is 0` | `below` | none | there is no integer under 0 | pass a `count` of 1 or more |
 
 #### `render2d`

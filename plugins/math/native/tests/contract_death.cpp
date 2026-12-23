@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "oly/core/assert.hpp"
+#include "oly/math/aiming.hpp"
 #include "oly/math/curves.hpp"
 #include "oly/math/random.hpp"
 #include "oly/math/vector.hpp"
@@ -77,6 +78,10 @@ namespace {
     oly::math::below(random, 0);
   }
 
+  void interceptTimeZeroSpeed() {
+    oly::math::interceptTime({1.0f, 0.0f}, {0.0f, 0.0f}, 0.0f);
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -98,6 +103,7 @@ int main(int argumentCount, char** arguments) {
     {"remap_equal_edges", remapEqualEdges, {"remap:", "fromLow"}},
     {"normalize_zero", normalizeZero, {"normalize:", "length 0"}},
     {"below_zero_count", belowZeroCount, {"below:", "count"}},
+    {"intercept_time_zero_speed", interceptTimeZeroSpeed, {"interceptTime:", "projectileSpeed"}},
   };
 
   if (argumentCount != 2) {

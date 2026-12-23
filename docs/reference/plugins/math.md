@@ -21,7 +21,7 @@ oly_add_game(<target>
 | | |
 |---|---|
 | CMake target | `oly::math`, an `INTERFACE` library |
-| C++ namespace and headers | `oly::math`, `oly/math/curves.hpp`, `vector.hpp`, `random.hpp`, `hash.hpp`, `easing.hpp`, `schema.generated.hpp` |
+| C++ namespace and headers | `oly::math`, `oly/math/curves.hpp`, `vector.hpp`, `random.hpp`, `hash.hpp`, `easing.hpp`, `aiming.hpp`, `schema.generated.hpp` |
 | install | none: the plugin has no `plugin.hpp`, so `setUpGame` installs nothing |
 | qualified names | `math::<Name>` |
 | TypeScript module | `math.generated.ts` |
@@ -88,6 +88,16 @@ A call whose arguments are all `float`, or of a type from another namespace, nee
 With asserts off, `normalize` of a vector of length 0 gives `NaN`, which spreads. Use `normalizeOr` where two points may coincide.
 
 The fields of `physics2d::Body` are `velocityX` and `velocityY`, so `vectorOf(body)` does not compile: write `Vector2{body.velocityX, body.velocityY}`.
+
+## Aiming
+
+`oly/math/aiming.hpp`.
+
+| Function | Result |
+|---|---|
+| `interceptTime(offset, targetVelocity, projectileSpeed)` | the seconds until a projectile fired now meets the target, or `std::nullopt` when it never does. `offset` is the target minus the shooter. A `projectileSpeed` of 0 or less is a contract error |
+
+The point to aim at is `offset + targetVelocity * *time` from the shooter. The function takes the target's velocity as constant.
 
 ## Random
 
