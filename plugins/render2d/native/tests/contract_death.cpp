@@ -1,4 +1,4 @@
-// Each case violates a contract of the triangle list and must trigger OLY_ASSERT with the required substrings; it only
+// Each case violates a contract of the triangle list or of the device and must trigger OLY_ASSERT with the required substrings; it only
 // exists with asserts enabled. Same protocol as the ecs contract_death.
 #include <cstdio>
 #include <cstdlib>
@@ -6,10 +6,12 @@
 #include <vector>
 
 #include "oly/app/engine.hpp"
+#include "oly/app/host_devices.hpp"
 #include "oly/app/system_parameters.hpp"
 #include "oly/core/assert.hpp"
 #include "oly/ecs/world.hpp"
 #include "oly/essentials2d/plugin.hpp"
+#include "oly/native_host/window.hpp"
 #include "oly/render2d/plugin.hpp"
 #include "oly/render2d/triangles.hpp"
 
@@ -60,6 +62,24 @@ namespace {
     engine.frame(0.0);
   }
 
+  struct IgnoringReceiver final : oly::app::FrameReceiver {
+    void receive(const oly::app::FrameImage&) override {}
+  };
+
+  void setReceiverTwice() {
+    oly::ecs::World world;
+    oly::app::Engine engine(world);
+    IgnoringReceiver receiver;
+
+    oly::native_host::installWindow(engine, oly::native_host::Window({"death", 32, 32}));
+    engine.installPlugin<oly::render2d::Plugin>();
+
+    oly::app::GpuDevice& device = *engine.frameService<oly::app::GpuDevice>();
+
+    device.setFrameReceiver(&receiver);
+    device.setFrameReceiver(&receiver);
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -72,6 +92,7 @@ int main(int argumentCount, char** arguments) {
   static const std::vector<Case> cases = {
     {"triangle_batch_past_indices", runFrame<&addBatchPastIndices>, {"checkTriangles:", "firstIndex"}},
     {"triangle_index_past_vertices", runFrame<&addIndexPastVertices>, {"checkTriangles:", "vertex"}},
+    {"set_receiver_twice", setReceiverTwice, {"setFrameReceiver: a receiver is already set"}},
   };
 
   if (argumentCount != 2) {

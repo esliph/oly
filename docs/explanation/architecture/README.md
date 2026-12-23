@@ -16,7 +16,7 @@ The pieces:
   - `native`: the core compiled for the machine. Host in C++ (`oly::native_host`: window, loop, input, on SDL3). No client: the game is C++.
 - **Host**: loads the core, drives `frame`, forwards time, visibility and input. It has no engine rules.
 - **Client**: the API of one language over the C API, with that language's idioms. C++ is not a client: a game's C++ systems, handlers and hooks are compiled with the core in every environment and use `oly::app::Engine` directly.
-- **Plugin**: engine-level functionality compiled with the core, that a game turns on in its build (`oly_add_game(... PLUGINS ...)`). The `Engine` installs and owns it. Plugins depend on the core, never the reverse. The engine's are in `plugins/`: `essentials2d`, `essentials3d`, `physics2d`, `math`, `crowd2d`, `camera2d`, `canvas2d`, `text2d`, `inspector` and `inspector_imgui`.
+- **Plugin**: engine-level functionality compiled with the core, that a game turns on in its build (`oly_add_game(... PLUGINS ...)`). The `Engine` installs and owns it. Plugins depend on the core, never the reverse. The engine's are in `plugins/`: `essentials2d`, `essentials3d`, `physics2d`, `math`, `crowd2d`, `camera2d`, `canvas2d`, `text2d`, `inspector`, `inspector_imgui` and `recorder`.
 
 Three rules guide the design:
 
@@ -31,7 +31,7 @@ Three rules guide the design:
  TS client (@oly/core)                    native host (oly::native_host:
  web host (@oly/web-host: rAF,              SDL window, loop, input)
    visibility, keyboard, mouse)
- plugins (essentials2d, physics2d, math, crowd2d, camera2d; sdl_renderer, render2d, canvas2d, text2d, inspector and inspector_imgui on native)
+ plugins (essentials2d, physics2d, math, crowd2d, camera2d; sdl_renderer, render2d, canvas2d, text2d, inspector, inspector_imgui and recorder on native)
  ─────────────────────────────────────────────────────────────────────────
  core (C++): app: Engine (loop, phases, declared access, dispatch on the pool,
                   events, schedule, machines, save and restore)

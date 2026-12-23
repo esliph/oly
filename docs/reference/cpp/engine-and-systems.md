@@ -763,9 +763,10 @@ Call `service<Role>()` only outside systems, on the thread that calls `frame`, a
 double time() const noexcept;
 double fixedDeltaTime() const noexcept;
 double interpolation() const noexcept;
+uint32_t maxStepsPerFrame() const noexcept;
 ```
 
-`time()` is the game clock and `fixedDeltaTime()` the length of a step, both in seconds; `interpolation()` is how far the accumulator is into the next step ([Time and interpolation](../contract/loop.md#time-and-interpolation)). A context has `time()` and `fixedDeltaTime()` (a `float`); a system reads `StepInfo`.
+`time()` is the game clock and `fixedDeltaTime()` the length of a step, both in seconds; `interpolation()` is how far the accumulator is into the next step ([Time and interpolation](../contract/loop.md#time-and-interpolation)). A context has `time()` and `fixedDeltaTime()` (a `float`); a system reads `StepInfo`. `maxStepsPerFrame()` is `EngineConfig::maxStepsPerFrame`, the steps a frame may run.
 
 ## Pause
 
@@ -976,7 +977,32 @@ struct FlushTiming {
 
 ## Host devices
 
-A host device is a role that the host or a plugin fills. Two roles exist: `HostWindow` (the window and its logical size) and `GpuDevice` (`beginFrame`, `present`). Both are in `oly/app/host_devices.hpp`. They hold nothing from SDL, so `app` serves `web` too.
+A host device is a role that the host or a plugin fills. Two roles exist: `HostWindow` (the window and its logical size) and `GpuDevice` (`beginFrame`, `present`, `setFrameReceiver`, `setVsync`). Both are in `oly/app/host_devices.hpp`. They hold nothing from SDL, so `app` serves `web` too.
+
+### `FrameReceiver`
+
+```cpp
+struct FrameImage {
+  std::span<const uint8_t> pixels;
+  Extent size;
+  uint32_t rowBytes;
+};
+
+class FrameReceiver {
+ public:
+  virtual ~FrameReceiver() = default;
+  virtual void receive(const FrameImage& image) = 0;
+};
+```
+
+`GpuDevice::setFrameReceiver(FrameReceiver* receiver)` gives the finished frames to one receiver; `nullptr` turns it off. A class that derives from `GpuDevice` implements it.
+
+- While a receiver is set, each `present` of a begun frame calls `receive` once, before `present` returns, on the thread that called `frame`. A frame that `beginFrame` skipped calls nothing.
+- The image is the whole window in window pixels, with the letterbox bars and the `Overlay` phase. It does not depend on the viewport, clip, scale or render target that a draw system left behind.
+- Rows go from top to bottom. Each pixel is four bytes: red, green, blue and alpha. The alpha has no meaning. `rowBytes` may be larger than `size.width * 4`.
+- `pixels` is valid only inside `receive`.
+- What `receive` throws leaves `present`, then `Engine::frame`. The device stays usable: the next `beginFrame` works.
+- Setting a receiver while another is set stops with `OLY_ASSERT` ([Errors](../errors.md#plugins)). The device does not own the receiver.
 
 ### `letterbox`
 

@@ -32,6 +32,10 @@ namespace oly::native_host {
 
     // Called once, on a set-up Engine, before the first frame.
     virtual void onStart(oly::app::Engine& engine, Window& window) = 0;
+
+    // Called once when the loop returns, with the Engine and the window alive; not called when an exception escaped before. What
+    // it throws leaves runGame.
+    virtual void onEnd(oly::app::Engine& engine);
   };
 
   // Does not catch: whatever the game throws reaches the caller. Does not call SDL_Quit: the caller does, before the process ends.

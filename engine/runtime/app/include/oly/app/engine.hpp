@@ -681,6 +681,10 @@ namespace oly::app {
     double fixedDeltaTime() const noexcept {
       return fixedDeltaTime_;
     }
+    // EngineConfig::maxStepsPerFrame: a frame runs at most this many fixed steps and discards the time left.
+    uint32_t maxStepsPerFrame() const noexcept {
+      return config_.maxStepsPerFrame;
+    }
     double interpolation() const noexcept {
       return interpolation_;
     }

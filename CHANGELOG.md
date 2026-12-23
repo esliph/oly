@@ -5,6 +5,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 ## Unreleased
 
 ### Breaking
+- `app::GpuDevice` has a new pure virtual, `setFrameReceiver(FrameReceiver*)`: a class that derives from `GpuDevice` must implement it. A device with nothing to hand over gives it an empty body ([`FrameReceiver`](docs/reference/cpp/engine-and-systems.md#framereceiver)).
 - `input::Vector2`, the type `ActionMap::axis2d` returns, is `input::Axis2dState`: replace the name, the fields `x` and `y` are the same. `math::vectorOf(axis)` gives the `math::Vector2` of an axis ([`Axis2dState`](docs/reference/cpp/input.md#axis2dstate)).
 - `camera2d.moveCamera` (in `Update`) and `extractCamera` (in `Extract`) read `WorldTransform`, `SimulationSettings`, `CameraBounds` and `Viewport`: a system of those phases that writes one of them, or takes `ecs::World&`, has no order against them and stops the first frame. Add `.before("moveCamera")` or `.after("moveCamera")`, or the same with `"extractCamera"` ([camera2d](docs/reference/plugins/camera2d.md#systems)).
 - `camera2d` adds the fixed-step phase `Framing` after `app::UpdateAfter`: in a game with `camera2d`, a phase of a game or a plugin that is only `.after<app::UpdateAfter>()` has no order against it and stops the first frame. Call `engine.phase<ThatPhase>().after<camera2d::Framing>()` or `before`; a game also lists one more flush entry of the `Engine` ([camera2d](docs/reference/plugins/camera2d.md#systems)).
@@ -167,6 +168,8 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - `Engine::frameTiming().steps` of a pipelined frame counts the steps its `FrameRecord` holds: steps launched while the timing was off are no longer reported, and `stepsStartNanoseconds` and `stepsEndNanoseconds` are 0 when it is 0.
 
 ### Migration
+- The `recorder` plugin: a game turns it on to write a video through `ffmpeg` and PNG stills at chosen times, and to log its events in a CSV file, on a clock of images that does not depend on the speed of the machine, over `sdl_renderer` or `render2d`. `Engine::maxStepsPerFrame()` reads `EngineConfig::maxStepsPerFrame` ([recorder](docs/reference/plugins/recorder.md)).
+- `native_host::Game::onEnd(Engine&)`: `runGame` calls it once when the loop returns, with the `Engine` and the window alive. A game that does not override it behaves as before ([`Game`](docs/reference/native-host.md#game)).
 - The `crowd2d` plugin: `PointGrid<T>` finds the points within a radius among many agents, rebuilt each step with no allocation once warm, with the order of its visits repeatable on `native` and `web`; `separation` and `Flock` compute separation, alignment and cohesion over them, with the same bits on both ([crowd2d](docs/reference/plugins/crowd2d.md), [Make a crowd separate](docs/how-to/gameplay/crowd-that-separates.md)).
 - The `text2d` plugin: a TTF file is a `text2d::Font` asset, `fonts/name.ttf#<pixels>[,<first>-<last>...]`, with its atlas as a dependency, and `text2d::measure` gives the size of a UTF-8 text and `text2d::Writer` writes it on a `canvas2d::Canvas`, on the native host ([text2d](docs/reference/plugins/text2d.md)).
 - `render2d::nextAtlasRevision()`: a loader of another plugin builds a valid `render2d::Atlas` ([The atlas](docs/reference/plugins/render2d.md#the-atlas)).

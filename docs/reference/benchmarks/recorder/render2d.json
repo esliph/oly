@@ -1,0 +1,160 @@
+{
+  "context": {
+    "date": "2026-12-23T18:47:03+00:00",
+    "host_name": "6b7269d36f6f",
+    "executable": "./build/native-games-release/bench/render2d_bench_readback",
+    "num_cpus": 12,
+    "mhz_per_cpu": 3593,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 2
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 2
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 524288,
+        "num_sharing": 2
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 16777216,
+        "num_sharing": 12
+      }
+    ],
+    "load_avg": [0.513672,1.89893,4.07959],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_Frame/0/real_time_mean",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Frame/0/real_time",
+      "run_type": "aggregate",
+      "repetitions": 10,
+      "threads": 1,
+      "aggregate_name": "mean",
+      "aggregate_unit": "time",
+      "iterations": 10,
+      "real_time": 3.2153544200016109e+00,
+      "cpu_time": 1.1746285045454545e-01,
+      "time_unit": "ms"
+    },
+    {
+      "name": "BM_Frame/0/real_time_median",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Frame/0/real_time",
+      "run_type": "aggregate",
+      "repetitions": 10,
+      "threads": 1,
+      "aggregate_name": "median",
+      "aggregate_unit": "time",
+      "iterations": 10,
+      "real_time": 3.1703908749973797e+00,
+      "cpu_time": 1.1636059318181802e-01,
+      "time_unit": "ms"
+    },
+    {
+      "name": "BM_Frame/0/real_time_stddev",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Frame/0/real_time",
+      "run_type": "aggregate",
+      "repetitions": 10,
+      "threads": 1,
+      "aggregate_name": "stddev",
+      "aggregate_unit": "time",
+      "iterations": 10,
+      "real_time": 1.1728382862665609e-01,
+      "cpu_time": 2.5716478342904790e-03,
+      "time_unit": "ms"
+    },
+    {
+      "name": "BM_Frame/0/real_time_cv",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Frame/0/real_time",
+      "run_type": "aggregate",
+      "repetitions": 10,
+      "threads": 1,
+      "aggregate_name": "cv",
+      "aggregate_unit": "percentage",
+      "iterations": 10,
+      "real_time": 3.6476174413953823e-02,
+      "cpu_time": 2.1893286467500023e-02,
+      "time_unit": "ms"
+    },
+    {
+      "name": "BM_Frame/1/real_time_mean",
+      "family_index": 0,
+      "per_family_instance_index": 1,
+      "run_name": "BM_Frame/1/real_time",
+      "run_type": "aggregate",
+      "repetitions": 10,
+      "threads": 1,
+      "aggregate_name": "mean",
+      "aggregate_unit": "time",
+      "iterations": 10,
+      "real_time": 4.8881207516316474e+00,
+      "cpu_time": 1.2938619869281048e-01,
+      "time_unit": "ms"
+    },
+    {
+      "name": "BM_Frame/1/real_time_median",
+      "family_index": 0,
+      "per_family_instance_index": 1,
+      "run_name": "BM_Frame/1/real_time",
+      "run_type": "aggregate",
+      "repetitions": 10,
+      "threads": 1,
+      "aggregate_name": "median",
+      "aggregate_unit": "time",
+      "iterations": 10,
+      "real_time": 4.8414911666708687e+00,
+      "cpu_time": 1.2887384313725567e-01,
+      "time_unit": "ms"
+    },
+    {
+      "name": "BM_Frame/1/real_time_stddev",
+      "family_index": 0,
+      "per_family_instance_index": 1,
+      "run_name": "BM_Frame/1/real_time",
+      "run_type": "aggregate",
+      "repetitions": 10,
+      "threads": 1,
+      "aggregate_name": "stddev",
+      "aggregate_unit": "time",
+      "iterations": 10,
+      "real_time": 1.6660320296398329e-01,
+      "cpu_time": 2.6251694918484839e-03,
+      "time_unit": "ms"
+    },
+    {
+      "name": "BM_Frame/1/real_time_cv",
+      "family_index": 0,
+      "per_family_instance_index": 1,
+      "run_name": "BM_Frame/1/real_time",
+      "run_type": "aggregate",
+      "repetitions": 10,
+      "threads": 1,
+      "aggregate_name": "cv",
+      "aggregate_unit": "percentage",
+      "iterations": 10,
+      "real_time": 3.4083283009809312e-02,
+      "cpu_time": 2.0289408904277172e-02,
+      "time_unit": "ms"
+    }
+  ]
+}

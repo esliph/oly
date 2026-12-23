@@ -6,3 +6,7 @@ target_include_directories(oly_render2d PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/shad
 if(OLY_BUILD_TESTS)
   add_subdirectory(tests)
 endif()
+
+if(OLY_BUILD_BENCH)
+  add_subdirectory(bench)
+endif()

@@ -187,6 +187,7 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | inspector: lists the archetypes and resources of a `World` and reads and writes reflected fields by path | `oly::inspector::Plugin` | — | — |
 | field path: a qualified name followed by `.<field>` and `[<index>]`, which names one value of a component or resource | `inspector::Plugin::write(entity, path, text)`, `writeResource(path, text)` | — | — |
 | inspector panel: the Dear ImGui window over a desktop game that shows and edits the inspector's rows | `oly::inspector_imgui::Plugin`, the phase `oly::inspector_imgui::Overlay` | — | — |
+| event log: the events a game logs while it records, one CSV row each, on the clock of the images | `oly::recorder::EventLog` | — | — |
 
 ## Shapes
 
@@ -255,6 +256,7 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | host window: the role of the window the host opens; the native host provides it as `"sdl"` | `oly::app::HostWindow`, `oly::native_host::Window`, `installWindow` | — | — |
 | GPU device: the role that opens and presents the frame; a plugin provides it and the game chooses | `oly::app::GpuDevice`, `oly::sdl_renderer::Device`, `oly::render2d::Device` | — | — |
 | display settings: the engine's settings for the screen, the request that the `Engine` passes to the chosen GPU device before the next frame | `oly::app::DisplaySettings`, `EngineConfig::display`, `GpuDevice::setVsync`, `GpuDevice::vsync` | — | — |
+| frame receiver: who takes each finished frame from the GPU device; one at a time | `oly::app::FrameReceiver`, `oly::app::FrameImage`, `GpuDevice::setFrameReceiver` | — | — |
 | event filter: a function that sees every SDL event before the action map and may withhold a key press, a mouse motion or a mouse press | `Window::addEventFilter`, `removeEventFilter`, `EventFilter` | — | — |
 | script invoker: the function a client installs to run its script systems, handlers, tasks and hooks | — | `olyEngineSetScriptInvoker` | installed by `Runtime.createEngine` |
 | game template: the files `oly new` copies into a new game | `templates/game/` | — | — |

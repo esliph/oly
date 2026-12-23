@@ -265,6 +265,7 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 |---|---|---|---|---|
 | `add e=<index>:<generation> type=<Type>: parent e=<index>:<generation> is dead`, `add e=<index>:<generation> type=<Type>: an entity cannot be its own parent`, `add e=<index>:<generation> type=<Type>: parent e=<index>:<generation> is a descendant of the entity` | `essentials2d`, `essentials3d` | the same text: the plugin runs in the WASM | a `Parent` that names a dead entity, the entity itself or one of its descendants ([Transforms](../explanation/transforms.md)) | parent to a live entity outside the entity's subtree |
 | `install type=<Type>: the World already had it installed; essentials installs once per World` | `essentials2d`, `essentials3d` | none | `essentials` installed on a `World` that already had it, by this or an earlier `Engine` | create a new `World` for each `Engine` |
+| `setFrameReceiver: a receiver is already set` | `sdl_renderer::Device`, `render2d::Device` | none | a second [frame receiver](cpp/engine-and-systems.md#framereceiver) set while one is set | pass `nullptr` first, or set one receiver |
 
 #### `camera2d`
 
@@ -324,9 +325,36 @@ A `.ttf` path that does not load fails its asset with one of the messages of [Th
 | `measure: size=<value> is not a finite size above 0` | `measure` | none | a `TextStyle::size` of 0 or less, infinite or `NaN` | pass a finite size above 0, or none |
 | `write: size=<value> is not a finite size above 0` | `Writer::write` | none | a `TextStyle::size` of 0 or less, infinite or `NaN` | pass a finite size above 0, or none |
 
+#### `sdl_renderer`
+
+`Device::present` stops with `std::runtime_error`, `SDL read pixels: <SDL error>`, when it cannot read the frame for a [frame receiver](cpp/engine-and-systems.md#framereceiver).
+
+#### `recorder`
+
+While the game records, `frame` stops with `std::runtime_error`, and `Plugin::finish` throws the same for a file it cannot complete.
+
+| Message | Origin | In TypeScript | Cause | Fix |
+|---|---|---|---|---|
+| `recorder: no GpuDevice: a recording needs a renderer plugin and a window` | `recorder.beginImage` | none | an output is on and no `GpuDevice` resolved | turn on `sdl_renderer` or `render2d`, and record with a window (the `dummy` or `offscreen` driver for a run with no display) |
+| `recorder: cannot create the event log <path>`, `recorder: cannot write the event log <path>` | `recorder.beginImage`, the frame receiver, `Plugin::finish` | none | the folder of the path does not exist, or the disk refused the write | create the folder, or free the disk |
+| `recorder: cannot start the encoder <program>: <SDL error>` | `recorder.beginImage`, the frame receiver | none | the program is not on the `PATH`, or cannot run | install `ffmpeg`, or set `Config::encoder` |
+| `recorder: the encoder <program> stopped reading at image <number>` | the frame receiver, `Plugin::finish` | none | the encoder ended during the recording; its own message is in the error output | fix what that message says: a folder that does not exist, an argument, `-t` in `encoderArguments` |
+| `recorder: the window changed from <width>x<height> to <width>x<height> during the video` | the frame receiver, `Plugin::finish` | none | a video has one size | keep the window still, or record with the `dummy` or `offscreen` driver |
+| `recorder: the encoder <program> ended with code <code>`, `recorder: the encoder <program> ended by signal <signal>`, `recorder: cannot wait for the encoder <program>` | `Plugin::finish` | none | the encoder did not finish the file; its own message is in the error output | fix what that message says |
+| `recorder: no image for the video <path>`, `recorder: no image for the event log <path>` | `Plugin::finish` | none | no frame was drawn: the run stayed hidden or ended before the first frame | record with a window that is shown, or with the `dummy` driver |
+| `recorder: cannot create the folder <path>: <system error>`, `recorder: cannot write the still <path>` | `recorder.beginImage`, the frame receiver, `Plugin::finish` | none | the folder is a file, or the disk refused the write | pass a folder that can be written |
+| `recorder: the still at <seconds> s was never reached` | `Plugin::finish` | none | the run ended before that time; the last image is one image before the end | record longer, or ask for an earlier time |
+| `recorder: stillSeconds holds <value>, which is not finite and at least 0` | `Plugin::install` | none | a negative or infinite time | pass 0 or more |
+| `recorder: two values of stillSeconds have the same file name <name>` | `Plugin::install` | none | two times closer than a hundredth of a second | keep one of them |
+| `recorder: stillSeconds is set and stillFolder is empty` | `Plugin::install` | none | stills with no folder | set `stillFolder` |
+| `recorder: framesPerSecond must be above 0` | `Plugin::install`, `runOptions` | none | a `Config` with 0 images a second | set a rate above 0 |
+| `recorder: framesPerSecond=<rate> needs <steps> fixed steps per image, and maxStepsPerFrame is <max>` | `Plugin::install` | none | the rate is so low that a frame would discard time | raise the rate or `EngineConfig::maxStepsPerFrame` |
+| `runOptions: seconds=<value> is not finite and at least 0` | `runOptions` | none | a negative or infinite duration | pass 0 or more |
+| `EventLog::add: name "<name>" is empty or holds a comma, a quote or a line break` | `EventLog::add` | none | a name that would break the CSV | use a plain name |
+
 #### `render2d`
 
-The device stops with `std::runtime_error`, `<what>: <SDL error>`, where `<what>` names the SDL call that failed (`SDL GPU device`, `SDL GPU claim window`, `SDL GPU swapchain parameters`, `SDL GPU command buffer`, `SDL GPU swapchain texture`, `SDL GPU target`, `SDL GPU submit`). A machine with no Vulkan driver stops at `SDL GPU device`.
+The device stops with `std::runtime_error`, `<what>: <SDL error>`, where `<what>` names the SDL call that failed (`SDL GPU device`, `SDL GPU claim window`, `SDL GPU swapchain parameters`, `SDL GPU command buffer`, `SDL GPU swapchain texture`, `SDL GPU target`, `SDL GPU submit`, and with a [frame receiver](cpp/engine-and-systems.md#framereceiver), `SDL GPU download buffer`, `SDL GPU fence`, `SDL GPU map`). A machine with no Vulkan driver stops at `SDL GPU device`.
 
 An `.atlas` file that does not load fails its asset with one of the messages of [The `.atlas` file](plugins/render2d.md#the-atlas-file).
 

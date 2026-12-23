@@ -12,6 +12,7 @@ namespace oly::sdl_renderer {
    private:
     app::HostWindow& window_;
     SDL_Renderer* renderer_;
+    app::FrameReceiver* receiver_ = nullptr;
     app::Extent appliedLogicalSize_{0, 0};
     bool requestedVsync_ = true;
     bool vsync_ = false;
@@ -30,8 +31,13 @@ namespace oly::sdl_renderer {
     void setVsync(bool enabled) noexcept override;
     bool vsync() const noexcept override;
 
+    // The image is the whole window, whatever viewport, clip, scale or render target a draw system left; they are still there after
+    // the frame.
+    void setFrameReceiver(app::FrameReceiver* receiver) noexcept override;
+
     // False when the window is minimized or has no pixels. Otherwise applies the window's logical size, if it changed, and clears.
     bool beginFrame() override;
+    // Throws std::runtime_error with SDL's message when the frame cannot be read for the receiver.
     void present() override;
 
    private:

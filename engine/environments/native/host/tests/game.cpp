@@ -52,6 +52,9 @@ namespace {
     static inline std::vector<std::string> order;
     static inline uint32_t slotsAtSetUp = 0;
     static inline uint32_t slotsAtStart = 0;
+    static inline int endCalls = 0;
+    static inline int updateStepsAtEnd = 0;
+    static inline bool windowAliveAtEnd = false;
 
     static void reset() {
       constructed = 0;
@@ -71,6 +74,9 @@ namespace {
       order.clear();
       slotsAtSetUp = 0;
       slotsAtStart = 0;
+      endCalls = 0;
+      updateStepsAtEnd = 0;
+      windowAliveAtEnd = false;
     }
   };
 
@@ -193,6 +199,56 @@ namespace {
 
     void onStart(Engine&, Window&) override {
       throw std::runtime_error("start failed");
+    }
+
+    void onEnd(Engine&) override {
+      ++Probe::endCalls;
+    }
+  };
+
+  class EndingGame : public Game {
+   public:
+    EndingGame()
+      : Game({"ending", 64, 64}, {.fixedHz = 30.0}) {}
+
+    void onStart(Engine& engine, Window&) override {
+      engine.addSystem<&countStep>(Update{}, "countStep");
+    }
+
+    void onEnd(Engine& engine) override {
+      ++Probe::endCalls;
+      Probe::updateStepsAtEnd = Probe::updateSteps;
+      Probe::windowAliveAtEnd = SDL_GetWindowID(engine.frameResource<Window>().window()) != 0;
+    }
+  };
+
+  void failFrame() {
+    throw std::runtime_error("frame failed");
+  }
+
+  class ThrowingFrameGame : public Game {
+   public:
+    ThrowingFrameGame()
+      : Game({"throwing frame", 64, 64}) {}
+
+    void onStart(Engine& engine, Window&) override {
+      engine.addSystem<&failFrame>(Render{}, "failFrame");
+    }
+
+    void onEnd(Engine&) override {
+      ++Probe::endCalls;
+    }
+  };
+
+  class ThrowingEndGame : public Game {
+   public:
+    ThrowingEndGame()
+      : Game({"throwing end", 64, 64}) {}
+
+    void onStart(Engine&, Window&) override {}
+
+    void onEnd(Engine&) override {
+      throw std::runtime_error("end failed");
     }
   };
 
@@ -424,4 +480,44 @@ TEST_CASE("an exception outside a distribution shows no message") {
   CHECK(runShowing<ThrowingStartGame>({"probe"}, false) == 1);
 
   CHECK(Shown::calls == 0);
+}
+
+TEST_CASE("onEnd runs once after the last frame, with the Engine and the window alive") {
+  Probe::reset();
+
+  CHECK(runWith<EndingGame>({"probe", "--frames", "3"}) == 0);
+
+  CHECK(Probe::endCalls == 1);
+  CHECK(Probe::updateStepsAtEnd == 2);
+  CHECK(Probe::windowAliveAtEnd);
+}
+
+TEST_CASE("onEnd does not run when onStart or a frame threw") {
+  Probe::reset();
+
+  SUBCASE("onStart") {
+    CHECK(runWith<ThrowingStartGame>({"probe", "--frames", "2"}) == 1);
+  }
+
+  SUBCASE("a frame") {
+    CHECK(runWith<ThrowingFrameGame>({"probe", "--frames", "2"}) == 1);
+  }
+
+  CHECK(Probe::endCalls == 0);
+}
+
+TEST_CASE("an exception from onEnd leaves runGame(Game&, RunOptions)") {
+  {
+    ThrowingEndGame game;
+
+    CHECK_THROWS_WITH_AS(runGame(game, {.maxFrames = 1, .frameSeconds = 1.0 / 60}), "end failed", std::runtime_error);
+  }
+
+  SDL_Quit();
+}
+
+TEST_CASE("runGame<G> turns an exception from onEnd into 1") {
+  Probe::reset();
+
+  CHECK(runWith<ThrowingEndGame>({"probe", "--frames", "1"}) == 1);
 }

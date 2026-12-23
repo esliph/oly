@@ -10,8 +10,14 @@ oly_add_test(MODULE render2d NAME triangles SOURCES triangles.cpp support/atlas_
 target_include_directories(render2d_triangles PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 set_tests_properties(render2d.triangles PROPERTIES ENVIRONMENT SDL_VIDEO_DRIVER=dummy)
 
-oly_add_contract_death(MODULE render2d SOURCE contract_death.cpp
-  CASES triangle_batch_past_indices triangle_index_past_vertices)
+set(render2dDeathCases triangle_batch_past_indices triangle_index_past_vertices)
+
+# It opens a GPU device, as the GPU tests below do.
+if(NOT CMAKE_CROSSCOMPILING)
+  list(APPEND render2dDeathCases set_receiver_twice)
+endif()
+
+oly_add_contract_death(MODULE render2d SOURCE contract_death.cpp CASES ${render2dDeathCases})
 
 # Vulkan does not run under Wine: the GPU tests are for the native build only.
 if(NOT CMAKE_CROSSCOMPILING)
@@ -28,6 +34,10 @@ if(NOT CMAKE_CROSSCOMPILING)
   oly_add_test(MODULE render2d NAME device SOURCES device.cpp SUPPORT engine/runtime/ecs/tests/support)
   target_link_libraries(render2d_device PRIVATE oly_render2d_test_support)
   set_tests_properties(render2d.device PROPERTIES ENVIRONMENT "${oly_gpu_test_environment}")
+
+  if(OLY_ASSERTS_ENABLED)
+    set_tests_properties(render2d.contract_death.set_receiver_twice PROPERTIES ENVIRONMENT "${oly_gpu_test_environment}")
+  endif()
 
   oly_add_test(MODULE render2d NAME draw SOURCES draw.cpp SUPPORT engine/runtime/ecs/tests/support)
   target_link_libraries(render2d_draw PRIVATE oly_render2d_test_support)

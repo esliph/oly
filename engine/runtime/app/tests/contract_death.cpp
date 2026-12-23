@@ -1168,6 +1168,7 @@ namespace {
     void present() override {}
 
     void setVsync(bool) override {}
+    void setFrameReceiver(oly::app::FrameReceiver*) override {}
 
     bool vsync() const override {
       return true;

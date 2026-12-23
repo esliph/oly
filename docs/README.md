@@ -49,6 +49,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [Run a sequence of timed steps](how-to/gameplay/sequence-of-timed-steps.md) | How do I run steps one after another, a fixed time apart? |
 | [Rebind a key](how-to/gameplay/rebind-a-key.md) | How do I let the player choose the key of an action? |
 | [Pause the game](how-to/gameplay/pause-screen.md) | How do I pause and resume with one key? |
+| [Record a game](how-to/gameplay/record-a-game.md) | How do I write a video, pictures and a log of a run of my game? |
 | [Move between menu, playing and game over](how-to/gameplay/menu-playing-game-over.md) | How do I move a game through a menu, a round and a game-over screen? |
 | [Restart the game](how-to/gameplay/restart-the-game.md) | How do I start a fresh round without code that destroys what the last one created? |
 
@@ -145,6 +146,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [inspector](reference/plugins/inspector.md) | Which calls list the `World` and read or write a field by path? |
 | [inspector_imgui](reference/plugins/inspector-imgui.md) | What does the inspector panel show, and how does it take input? |
 | [profiler](reference/plugins/profiler.md) | How are the timings of the last frames kept and written as a trace? |
+| [recorder](reference/plugins/recorder.md) | How does a game record itself, and what clock do the outputs share? |
 
 ### Tools, build and hosts
 
@@ -162,6 +164,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [WASM and TypeScript boundary results](reference/benchmarks/bridge/README.md) | What did the boundary benchmarks measure, and how? |
 | [Phase 0 baseline](reference/benchmarks/enxame/README.md) | What did the phase 0 scenarios measure, and how noisy is each? |
 | [text2d load and write](reference/benchmarks/text2d/README.md) | What does it cost to load a font and to write text in a frame? |
+| [recorder frame cost](reference/benchmarks/recorder/README.md) | What does recording add to a frame of 1080p? |
 
 ## Explanation
 

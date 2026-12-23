@@ -16,6 +16,7 @@ The plugins in `plugins/`, one page each. A game turns a plugin on in its build;
 | [sdl_renderer](sdl-renderer.md) | the `GpuDevice` over an `SDL_Renderer` on the host window; `FrameRes<sdl_renderer::Device>` | `PLUGINS sdl_renderer` | `native`, with the native host |
 | [canvas2d](canvas2d.md) | free shapes, as triangles that `render2d` draws | `PLUGINS canvas2d` (brings `math` and `render2d`) | `native`, with the native host |
 | [text2d](text2d.md) | TTF fonts as assets and UTF-8 text on a canvas | `PLUGINS text2d` (brings `essentials2d`, `math`, `render2d` and `canvas2d`) | `native`, with the native host |
+| [recorder](recorder.md) | a video, stills and a log of the events of a game, on a clock of images | `PLUGINS recorder` | `native`, with the native host |
 | [render2d](render2d.md) | the `GpuDevice` over SDL3's GPU API on the host window; `FrameRes<render2d::Device>` | `PLUGINS render2d` (brings `essentials2d`) | `native`, with the native host |
 | [inspector](inspector.md) | calls that list a `World` and read and write its reflected fields by path | `PLUGINS inspector` | `native` |
 | [inspector_imgui](inspector-imgui.md) | the inspector panel and the profiler timeline over the game window; the phase `Overlay` | `PLUGINS inspector_imgui` (brings `inspector` and `profiler`) | `native`, with the native host |
