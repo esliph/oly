@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "oly/core/assert.hpp"
 #include "renderer.hpp"
 
 namespace oly::render2d {
@@ -18,6 +19,34 @@ namespace oly::render2d {
     [[noreturn]] void fail(const char* what) {
       throw std::runtime_error(std::string(what) + ": " + SDL_GetError());
     }
+
+    class MappedDownload {
+     private:
+      SDL_GPUDevice* gpu_;
+      SDL_GPUTransferBuffer* buffer_;
+      const uint8_t* pixels_;
+
+     public:
+      MappedDownload(SDL_GPUDevice* gpu, SDL_GPUTransferBuffer* buffer)
+        : gpu_(gpu),
+          buffer_(buffer),
+          pixels_(static_cast<const uint8_t*>(SDL_MapGPUTransferBuffer(gpu, buffer, false))) {
+        if (pixels_ == nullptr) {
+          fail("SDL GPU map");
+        }
+      }
+
+      ~MappedDownload() {
+        SDL_UnmapGPUTransferBuffer(gpu_, buffer_);
+      }
+
+      MappedDownload(const MappedDownload&) = delete;
+      MappedDownload& operator=(const MappedDownload&) = delete;
+
+      const uint8_t* pixels() const noexcept {
+        return pixels_;
+      }
+    };
 
   }
 
@@ -60,6 +89,10 @@ namespace oly::render2d {
 
     if (target_ != nullptr) {
       SDL_ReleaseGPUTexture(gpu_, target_);
+    }
+
+    if (download_ != nullptr) {
+      SDL_ReleaseGPUTransferBuffer(gpu_, download_);
     }
 
     SDL_ReleaseWindowFromGPUDevice(gpu_, sdlWindow_);
@@ -108,6 +141,12 @@ namespace oly::render2d {
 
   bool Device::vsync() const noexcept {
     return presentMode_ == SDL_GPU_PRESENTMODE_VSYNC;
+  }
+
+  void Device::setFrameReceiver(app::FrameReceiver* receiver) noexcept {
+    OLY_ASSERT(receiver == nullptr || receiver_ == nullptr, "setFrameReceiver: a receiver is already set");
+
+    receiver_ = receiver;
   }
 
   bool Device::beginFrame() {
@@ -176,12 +215,19 @@ namespace oly::render2d {
 
     SDL_BlitGPUTexture(commandBuffer_, &blit);
 
+    const bool isRecording = receiver_ != nullptr;
+
+    if (isRecording) {
+      copyTargetToDownload();
+    }
+
+    SDL_GPUFence* fence = nullptr;
     bool submitted = false;
 
-    if (measureGpu_) {
+    if (measureGpu_ || isRecording) {
       submitted_ = std::chrono::steady_clock::now();
-      fence_ = SDL_SubmitGPUCommandBufferAndAcquireFence(commandBuffer_);
-      submitted = fence_ != nullptr;
+      fence = SDL_SubmitGPUCommandBufferAndAcquireFence(commandBuffer_);
+      submitted = fence != nullptr;
     } else {
       submitted = SDL_SubmitGPUCommandBuffer(commandBuffer_);
     }
@@ -191,6 +237,12 @@ namespace oly::render2d {
 
     if (!submitted) {
       fail("SDL GPU submit");
+    }
+
+    if (isRecording) {
+      deliverDownload(fence);
+    } else {
+      fence_ = fence;
     }
   }
 
@@ -226,13 +278,79 @@ namespace oly::render2d {
     }
 
     if (SDL_WaitForGPUFences(gpu_, true, &fence_, 1)) {
-      const std::chrono::steady_clock::duration elapsed = std::chrono::steady_clock::now() - submitted_;
-
-      lastGpuNanoseconds_ = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count());
+      measureSinceSubmit();
     }
 
     SDL_ReleaseGPUFence(gpu_, fence_);
     fence_ = nullptr;
+  }
+
+  void Device::measureSinceSubmit() noexcept {
+    const std::chrono::steady_clock::duration elapsed = std::chrono::steady_clock::now() - submitted_;
+
+    lastGpuNanoseconds_ = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count());
+  }
+
+  void Device::copyTargetToDownload() {
+    const bool isDownloadStale = download_ == nullptr || downloadSize_.width != targetSize_.width || downloadSize_.height != targetSize_.height;
+
+    if (isDownloadStale) {
+      if (download_ != nullptr) {
+        SDL_ReleaseGPUTransferBuffer(gpu_, download_);
+      }
+
+      SDL_GPUTransferBufferCreateInfo info{};
+      info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+      info.size = targetSize_.width * targetSize_.height * 4;
+
+      download_ = SDL_CreateGPUTransferBuffer(gpu_, &info);
+
+      if (download_ == nullptr) {
+        // SDL forbids canceling a command buffer that has acquired a swapchain texture.
+        SDL_SubmitGPUCommandBuffer(commandBuffer_);
+        commandBuffer_ = nullptr;
+        fail("SDL GPU download buffer");
+      }
+
+      downloadSize_ = targetSize_;
+    }
+
+    SDL_GPUTextureRegion source{};
+    source.texture = target_;
+    source.w = targetSize_.width;
+    source.h = targetSize_.height;
+    source.d = 1;
+
+    SDL_GPUTextureTransferInfo destination{};
+    destination.transfer_buffer = download_;
+
+    SDL_GPUCopyPass* pass = SDL_BeginGPUCopyPass(commandBuffer_);
+
+    SDL_DownloadFromGPUTexture(pass, &source, &destination);
+    SDL_EndGPUCopyPass(pass);
+  }
+
+  void Device::deliverDownload(SDL_GPUFence* fence) {
+    const bool waited = SDL_WaitForGPUFences(gpu_, true, &fence, 1);
+
+    if (waited && measureGpu_) {
+      measureSinceSubmit();
+    }
+
+    SDL_ReleaseGPUFence(gpu_, fence);
+
+    if (!waited) {
+      fail("SDL GPU fence");
+    }
+
+    const MappedDownload mapped(gpu_, download_);
+    const uint32_t rowBytes = downloadSize_.width * 4;
+
+    receiver_->receive({
+      .pixels = {mapped.pixels(), static_cast<size_t>(rowBytes) * downloadSize_.height},
+      .size = downloadSize_,
+      .rowBytes = rowBytes,
+    });
   }
 
   void Device::recreateTarget(app::Extent pixels) {

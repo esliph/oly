@@ -264,6 +264,7 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 |---|---|---|---|---|
 | `add e=<index>:<generation> type=<Type>: parent e=<index>:<generation> is dead`, `add e=<index>:<generation> type=<Type>: an entity cannot be its own parent`, `add e=<index>:<generation> type=<Type>: parent e=<index>:<generation> is a descendant of the entity` | `essentials2d`, `essentials3d` | the same text: the plugin runs in the WASM | a `Parent` that names a dead entity, the entity itself or one of its descendants ([Transforms](../explanation/transforms.md)) | parent to a live entity outside the entity's subtree |
 | `install type=<Type>: the World already had it installed; essentials installs once per World` | `essentials2d`, `essentials3d` | none | `essentials` installed on a `World` that already had it, by this or an earlier `Engine` | create a new `World` for each `Engine` |
+| `setFrameReceiver: a receiver is already set` | `sdl_renderer::Device`, `render2d::Device` | none | a second [frame receiver](cpp/engine-and-systems.md#framereceiver) set while one is set | pass `nullptr` first, or set one receiver |
 
 #### `camera2d`
 
@@ -320,9 +321,13 @@ A `.ttf` path that does not load fails its asset with one of the messages of [Th
 | `measure: size=<value> is not a finite size above 0` | `measure` | none | a `TextStyle::size` of 0 or less, infinite or `NaN` | pass a finite size above 0, or none |
 | `write: size=<value> is not a finite size above 0` | `Writer::write` | none | a `TextStyle::size` of 0 or less, infinite or `NaN` | pass a finite size above 0, or none |
 
+#### `sdl_renderer`
+
+`Device::present` stops with `std::runtime_error`, `SDL read pixels: <SDL error>`, when it cannot read the frame for a [frame receiver](cpp/engine-and-systems.md#framereceiver).
+
 #### `render2d`
 
-The device stops with `std::runtime_error`, `<what>: <SDL error>`, where `<what>` names the SDL call that failed (`SDL GPU device`, `SDL GPU claim window`, `SDL GPU swapchain parameters`, `SDL GPU command buffer`, `SDL GPU swapchain texture`, `SDL GPU target`, `SDL GPU submit`). A machine with no Vulkan driver stops at `SDL GPU device`.
+The device stops with `std::runtime_error`, `<what>: <SDL error>`, where `<what>` names the SDL call that failed (`SDL GPU device`, `SDL GPU claim window`, `SDL GPU swapchain parameters`, `SDL GPU command buffer`, `SDL GPU swapchain texture`, `SDL GPU target`, `SDL GPU submit`, and with a [frame receiver](cpp/engine-and-systems.md#framereceiver), `SDL GPU download buffer`, `SDL GPU fence`, `SDL GPU map`). A machine with no Vulkan driver stops at `SDL GPU device`.
 
 An `.atlas` file that does not load fails its asset with one of the messages of [The `.atlas` file](plugins/render2d.md#the-atlas-file).
 

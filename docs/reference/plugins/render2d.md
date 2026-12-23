@@ -34,6 +34,7 @@ class Device final : public app::GpuDevice {
   uint64_t lastGpuNanoseconds() const noexcept;
   void setVsync(bool enabled) noexcept override;
   bool vsync() const noexcept override;
+  void setFrameReceiver(app::FrameReceiver* receiver) noexcept override;
   bool beginFrame() override;
   void present() override;
 };
@@ -47,6 +48,7 @@ A draw system takes `FrameRes<oly::render2d::Device>`. Every pass of a frame dra
 - `setVsync(false)` presents in mailbox mode, or in immediate mode, which can tear, where the window has no mailbox; both let the loop run as fast as the frames allow. A window with neither keeps vsync. `setVsync(true)` turns it back on.
 - A game does not call `setVsync`: it writes [`DisplaySettings::vsync`](../cpp/engine-and-systems.md#displaysettings), and the `Engine` passes a change to the device before the next `beginFrame`, on the thread that calls `frame`. `vsync()` is the mode in effect, not the last request. A game sets it at start the way [`sdl_renderer`](sdl-renderer.md#vsync) shows.
 - With `setMeasureGpu(true)`, `present` takes a fence and the next `beginFrame` waits on it. `lastGpuNanoseconds` is the time from the submit until that wait returned: an upper bound of the frame's GPU time, with the queue wait and the CPU time between the two calls, because SDL 3.2's GPU API has no timestamp query. `render2d.drawFrame` sets it from `Statistics::measureGpu`.
+- With a [frame receiver](../cpp/engine-and-systems.md#framereceiver), `present` copies `target()` to a download buffer, submits, waits for the GPU and calls the receiver, so each frame waits for its own GPU work. `lastGpuNanoseconds` is then the time of that wait, only while `setMeasureGpu` is on.
 - The device dies after the plugins and before the window it draws on.
 
 ## The atlas

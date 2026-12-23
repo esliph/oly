@@ -40,6 +40,8 @@ namespace {
 
     void present() override {}
 
+    void setFrameReceiver(oly::app::FrameReceiver*) override {}
+
     void setVsync(bool enabled) override {
       log.events.push_back(enabled ? "vsync on" : "vsync off");
       vsyncEnabled = enabled;

@@ -5,6 +5,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 ## Unreleased
 
 ### Breaking
+- `app::GpuDevice` has a new pure virtual, `setFrameReceiver(FrameReceiver*)`: a class that derives from `GpuDevice` must implement it. A device with nothing to hand over gives it an empty body ([`FrameReceiver`](docs/reference/cpp/engine-and-systems.md#framereceiver)).
 - `camera2d.moveCamera` (in `Update`) and `extractCamera` (in `Extract`) read `WorldTransform`, `SimulationSettings`, `CameraBounds` and `Viewport`: a system of those phases that writes one of them, or takes `ecs::World&`, has no order against them and stops the first frame. Add `.before("moveCamera")` or `.after("moveCamera")`, or the same with `"extractCamera"` ([camera2d](docs/reference/plugins/camera2d.md#systems)).
 - `camera2d` adds the fixed-step phase `Framing` after `app::UpdateAfter`: in a game with `camera2d`, a phase of a game or a plugin that is only `.after<app::UpdateAfter>()` has no order against it and stops the first frame. Call `engine.phase<ThatPhase>().after<camera2d::Framing>()` or `before`; a game also lists one more flush entry of the `Engine` ([camera2d](docs/reference/plugins/camera2d.md#systems)).
 - `camera2d::advanceCamera` takes the `CameraRules` before `deltaTime`: `advanceCamera(camera, input, {}, deltaTime)` moves as before ([camera2d](docs/reference/plugins/camera2d.md#the-late-camera)).

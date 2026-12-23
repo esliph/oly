@@ -27,6 +27,7 @@ class Device final : public app::GpuDevice {
   SDL_Renderer* renderer() const noexcept;
   void setVsync(bool enabled) noexcept override;
   bool vsync() const noexcept override;
+  void setFrameReceiver(app::FrameReceiver* receiver) noexcept override;
   bool beginFrame() override;
   void present() override;
 };
@@ -37,6 +38,7 @@ A draw system takes `FrameRes<oly::sdl_renderer::Device>` and draws on `renderer
 - `beginFrame` returns `false`, and the frame phases do not run, when the window is minimized or has no pixels. Otherwise it applies the logical size of the window if it changed (`SDL_LOGICAL_PRESENTATION_LETTERBOX`), clears to black and returns `true`.
 - The logical size comes from `HostWindow::logicalSize()`; a game changes it with `setLogicalSize` and the next frame uses it.
 - `present` calls `SDL_RenderPresent`.
+- With a [frame receiver](../cpp/engine-and-systems.md#framereceiver), `present` first reads the whole window back with `SDL_RenderReadPixels`, then presents and calls the receiver. The viewport, clip, scale, render target and logical presentation that the frame left are still there afterwards. It throws `std::runtime_error` when the read fails ([Errors](../errors.md#sdl_renderer)).
 
 ### Vsync
 

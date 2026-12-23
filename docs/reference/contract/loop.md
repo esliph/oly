@@ -16,7 +16,7 @@ A host calls `frame` once per display frame, with the time in seconds. One call 
 | 4 | the time is recorded and no step runs | the first call, and the first call after showing, after a recovery or after a restore |
 | 5 | [fixed steps](#the-fixed-step), as many as the elapsed time holds, at most `maxStepsPerFrame` | every other call |
 | 6 | the extraction phases (`ExtractBefore`, `Extract` and those a plugin adds), once, in phase order, each ending with its flush; then the snapshots swap | every call that did not stop at 3, even with no step |
-| 7 | the render phases (`Render` and the other `Frame` phases), once, in phase order. When a `GpuDevice` resolved, `beginFrame()` runs before the first of them and `present()` after the last; a `beginFrame` that returns `false` skips the phases and the `present`, not rows 5 and 6 | the same calls as 6 |
+| 7 | the render phases (`Render` and the other `Frame` phases), once, in phase order. When a `GpuDevice` resolved, `beginFrame()` runs before the first of them and `present()` after the last; `present()` also hands the image to the [frame receiver](../cpp/engine-and-systems.md#framereceiver), if one is set. A `beginFrame` that returns `false` skips the phases and the `present`, not rows 5 and 6 | the same calls as 6 |
 
 `nowSeconds` never goes backwards: a time below the previous one is a contract error.
 

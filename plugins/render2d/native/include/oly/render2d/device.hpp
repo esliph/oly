@@ -31,6 +31,9 @@ namespace oly::render2d {
     SDL_GPUTexture* target_ = nullptr;
     app::Extent targetSize_{0, 0};
     app::Extent swapchainSize_{0, 0};
+    app::FrameReceiver* receiver_ = nullptr;
+    SDL_GPUTransferBuffer* download_ = nullptr;
+    app::Extent downloadSize_{0, 0};
     std::unique_ptr<detail::Renderer> renderer_;
     SDL_GPUFence* fence_ = nullptr;
     std::chrono::steady_clock::time_point submitted_{};
@@ -65,10 +68,13 @@ namespace oly::render2d {
     void setVsync(bool enabled) noexcept override;
     bool vsync() const noexcept override;
 
+    // While a receiver is set, each present waits for the GPU to finish the frame.
+    void setFrameReceiver(app::FrameReceiver* receiver) noexcept override;
+
     // False when no swapchain texture is acquired (minimized, swapchain recreated). Otherwise target() is black and may be a
     // new texture. Throws std::runtime_error with SDL's message when an SDL call fails.
     bool beginFrame() override;
-    // Throws std::runtime_error with SDL's message when SDL fails to submit the frame.
+    // Throws std::runtime_error with SDL's message when SDL fails to submit the frame or to read it for the receiver.
     void present() override;
 
    private:
@@ -77,6 +83,9 @@ namespace oly::render2d {
     void recreateTarget(app::Extent pixels);
     void clearTarget();
     void collectFence();
+    void measureSinceSubmit() noexcept;
+    void copyTargetToDownload();
+    void deliverDownload(SDL_GPUFence* fence);
   };
 
 }
