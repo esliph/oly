@@ -164,3 +164,4 @@ The messages are in [Errors](../errors.md#recorder).
 ## See also
 
 - [Frame receiver](../cpp/engine-and-systems.md#framereceiver), [`Game::onEnd`](../native-host.md#game).
+- [What recording adds to a frame](../benchmarks/recorder/README.md).

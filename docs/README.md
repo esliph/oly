@@ -162,6 +162,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [WASM and TypeScript boundary results](reference/benchmarks/bridge/README.md) | What did the boundary benchmarks measure, and how? |
 | [Phase 0 baseline](reference/benchmarks/enxame/README.md) | What did the phase 0 scenarios measure, and how noisy is each? |
 | [text2d load and write](reference/benchmarks/text2d/README.md) | What does it cost to load a font and to write text in a frame? |
+| [recorder frame cost](reference/benchmarks/recorder/README.md) | What does recording add to a frame of 1080p? |
 
 ## Explanation
 

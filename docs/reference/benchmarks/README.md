@@ -34,6 +34,7 @@ No numeric target. Details in [`bridge/README.md`](bridge/README.md).
 | `physics2d/` | the cost of contact detection against all pairs, and of the contact response: [`physics2d/README.md`](physics2d/README.md) |
 | `canvas2d/` | the cost of a frame that rebuilds its triangles: [`canvas2d/README.md`](canvas2d/README.md) |
 | `text2d/` | the cost of loading a font and of writing text: [`text2d/README.md`](text2d/README.md) |
+| `recorder/` | what recording adds to a 1080p frame: [`recorder/README.md`](recorder/README.md) |
 | `enxame/` | the phase baselines and comparisons of the validation game: [`enxame/README.md`](enxame/README.md), and the window with `render2d`: [`enxame/render2d-window.md`](enxame/render2d-window.md) |
 
 | Benchmarks | Where |
@@ -44,6 +45,9 @@ No numeric target. Details in [`bridge/README.md`](bridge/README.md).
 | `physics2d_bench_contacts` | `plugins/physics2d/native/bench/` |
 | `physics2d_bench_response` | `plugins/physics2d/native/bench/` |
 | `text2d_bench_text` | `plugins/text2d/native/bench/` |
+| `sdl_renderer_bench_readback` | `plugins/sdl_renderer/native/bench/` |
+| `render2d_bench_readback` | `plugins/render2d/native/bench/` |
+| `recorder_bench_image` | `plugins/recorder/native/bench/` |
 | `boundary.ts`, `loop.ts`, `events.ts` | `engine/testing/bench/` |
 
 `tools/bench_ratio.py` computes the ratios. No result of `ecs_bench_snapshot` or `essentials2d_bench_propagation` is recorded here.

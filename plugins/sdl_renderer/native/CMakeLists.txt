@@ -5,3 +5,7 @@ target_link_libraries(oly_sdl_renderer PUBLIC ${OLY_SDL3_TARGET})
 if(OLY_BUILD_TESTS)
   add_subdirectory(tests)
 endif()
+
+if(OLY_BUILD_BENCH)
+  add_subdirectory(bench)
+endif()

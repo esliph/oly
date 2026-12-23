@@ -8,7 +8,7 @@
 namespace oly::recorder {
 
   void EventLog::add(std::string_view name, float x, float y, float value) {
-    const bool isName = !name.empty() && name.find_first_of(",\"\r\n") == std::string_view::npos;
+    [[maybe_unused]] const bool isName = !name.empty() && name.find_first_of(",\"\r\n") == std::string_view::npos;
 
     OLY_ASSERT(isName, "EventLog::add: name \"{}\" is empty or holds a comma, a quote or a line break", name);
 
