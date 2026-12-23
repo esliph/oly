@@ -89,4 +89,4 @@ The functions use only sums, products, divisions and square roots, so they give 
 - There is no "nearest" query.
 - A search has no limit of neighbours: in a dense cell it visits every one.
 - An entity destroyed after `build` stays in the grid until the next `build`. Check that it is alive before you read its components.
-- A long, narrow world is slower than a square one: with 26 000 agents in a strip 180 units high, a step costs 1.5 to 2.1 times a grid whose cells cover the bounds of the points ([benchmark record](../benchmarks/crowd2d/README.md)).
+- A long, narrow world is slower than a square one, and the narrower it is the slower. Against a grid whose cells cover the bounds of the points, with up to 26 000 agents a step costs up to 2 times as much in a strip 6 cells high and up to 5 times as much in a strip one cell high, such as a single lane ([benchmark record](../benchmarks/crowd2d/README.md)).

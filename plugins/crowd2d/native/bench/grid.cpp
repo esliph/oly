@@ -118,7 +118,7 @@ namespace {
   }
 
   void sceneArguments(benchmark::internal::Benchmark* registered) {
-    registered->ArgsProduct({{3000, 26000}, {8, 32}, {0, 180}})->Unit(benchmark::kMillisecond);
+    registered->ArgsProduct({{3000, 26000}, {8, 32}, {0, 180, 30}})->Unit(benchmark::kMillisecond);
   }
 
 }
