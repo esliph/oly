@@ -48,6 +48,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [Run a sequence of timed steps](how-to/gameplay/sequence-of-timed-steps.md) | How do I run steps one after another, a fixed time apart? |
 | [Rebind a key](how-to/gameplay/rebind-a-key.md) | How do I let the player choose the key of an action? |
 | [Pause the game](how-to/gameplay/pause-screen.md) | How do I pause and resume with one key? |
+| [Record a game](how-to/gameplay/record-a-game.md) | How do I write a video, pictures and a log of a run of my game? |
 | [Move between menu, playing and game over](how-to/gameplay/menu-playing-game-over.md) | How do I move a game through a menu, a round and a game-over screen? |
 | [Restart the game](how-to/gameplay/restart-the-game.md) | How do I start a fresh round without code that destroys what the last one created? |
 

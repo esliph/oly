@@ -36,7 +36,7 @@ The base class of a desktop game: it holds the window configuration, the engine 
 
 `runGame` calls `onStart` once, with the window open, on an `Engine` that `setUpGame` has set up, before the first frame.
 
-`runGame` calls `onEnd` once when the loop returns, with the `Engine` and the window alive: the place to close what can fail, such as a file the game writes. The default does nothing. It is not called when an exception escaped from `onStart` or a frame, and what it throws leaves `runGame`. A program that calls `run` itself does its own work after it.
+`runGame` calls `onEnd` once when the loop returns, with the `Engine` and the window alive: the place to close what can fail, such as a file the game writes ([Record a game](../how-to/gameplay/record-a-game.md)). The default does nothing. It is not called when an exception escaped from `onStart` or a frame, and what it throws leaves `runGame`. A program that calls `run` itself does its own work after it.
 
 ```cpp
 class MyGame : public oly::native_host::Game {

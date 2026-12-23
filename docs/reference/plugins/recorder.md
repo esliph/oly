@@ -23,7 +23,7 @@ The recording counts images, and the count is its clock: image `k`, from 0, is a
 - Every frame that is not hidden is worth exactly one image, from the first image on, whether or not a step ran in it. A frame that the renderer skips is still worth its image. A skip before the first image does not move the clock.
 - A hidden `Engine` runs nothing, so it records nothing and its clock stops. The hidden frames still count in `RunOptions::maxFrames`: a recording minimized in the middle ends early.
 - Run the game with the [`runOptions`](#runoptions) of the recording. With another `frameSeconds`, or with the clock of the machine, the video has the wrong speed.
-- The plugin does not touch vsync. With it on, a person can play at normal speed while it records. An automatic run turns it off ([`DisplaySettings`](../cpp/engine-and-systems.md#displaysettings)), also with the `dummy` video driver, which SDL paces at 60 Hz.
+- The plugin does not touch vsync. A person may play while it records, at the speed the machine records and the display shows, one image for each frame: it is real speed only when both do `framesPerSecond`. An automatic run turns vsync off ([`DisplaySettings`](../cpp/engine-and-systems.md#displaysettings)), also with the `dummy` video driver, which SDL paces at 60 Hz.
 
 ## Calls
 
@@ -163,5 +163,6 @@ The messages are in [Errors](../errors.md#recorder).
 
 ## See also
 
+- [Record a game](../../how-to/gameplay/record-a-game.md): the whole `main` of a game that records.
 - [Frame receiver](../cpp/engine-and-systems.md#framereceiver), [`Game::onEnd`](../native-host.md#game).
 - [What recording adds to a frame](../benchmarks/recorder/README.md).
