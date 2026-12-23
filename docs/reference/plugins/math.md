@@ -21,7 +21,7 @@ oly_add_game(<target>
 | | |
 |---|---|
 | CMake target | `oly::math`, an `INTERFACE` library |
-| C++ namespace and headers | `oly::math`, `oly/math/curves.hpp`, `vector.hpp`, `random.hpp`, `hash.hpp`, `schema.generated.hpp` |
+| C++ namespace and headers | `oly::math`, `oly/math/curves.hpp`, `vector.hpp`, `random.hpp`, `hash.hpp`, `easing.hpp`, `schema.generated.hpp` |
 | install | none: the plugin has no `plugin.hpp`, so `setUpGame` installs nothing |
 | qualified names | `math::<Name>` |
 | TypeScript module | `math.generated.ts` |
@@ -56,6 +56,17 @@ A call whose arguments are all `float`, or of a type from another namespace, nee
 | `turnTowards(angle, target, maxTurn)` | `angle` turned by the shortest way, by at most `maxTurn`. The result is not wrapped to −π..π, so an interpolated angle never jumps. A negative `maxTurn` is a contract error |
 
 `remap` takes five `float`, so swapped arguments compile. For a clamped result, write `mix(80.0f, 200.0f, saturate(fraction(0.0f, 10.0f, wave)))`.
+
+## Easing
+
+`oly/math/easing.hpp`. Each takes `amount`, clamped to 0..1, and gives exactly 0 at 0 and exactly 1 at 1.
+
+| Function | Curve |
+|---|---|
+| `easeInQuadratic(amount)`, `easeInCubic(amount)` | starts slow |
+| `easeOutQuadratic(amount)`, `easeOutCubic(amount)` | ends slow |
+| `easeOutBack(amount)` | passes 1 by 10% and comes back |
+| `easeOutBounce(amount)` | bounces on 1 |
 
 ## Vector2
 

@@ -32,6 +32,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [Collect pickups](how-to/gameplay/pickups.md) | How do I remove a pickup the player touches and add to the score? |
 | [Drop loot by chance](how-to/gameplay/drop-loot-by-chance.md) | How do I drop an item only some of the times an enemy dies? |
 | [Move to a point](how-to/gameplay/move-to-a-point.md) | How do I send an entity to a point and slow it down as it arrives? |
+| [Animate with easing](how-to/gameplay/animate-with-easing.md) | How do I make something grow or move with a curve instead of a constant speed? |
 | [Steer a homing projectile](how-to/gameplay/homing-projectile.md) | How do I steer an entity toward a target that may disappear? |
 | [Attach one entity to another](how-to/gameplay/attach-one-entity-to-another.md) | How do I make an entity follow its owner at an offset and go away with it? |
 | [Keep entities inside the screen](how-to/gameplay/keep-inside-the-screen.md) | How do I stop an entity at the edges, or wrap it around? |
