@@ -31,6 +31,9 @@ namespace oly::canvas2d {
     void setSampling(render2d::Sampling sampling) noexcept;
     void setSpace(render2d::Space space) noexcept;
 
+    render2d::Sampling sampling() const noexcept;
+    render2d::Space space() const noexcept;
+
     void triangle(const math::Vector2 (&points)[3], const render2d::Color (&colors)[3]);
     void triangle(const math::Vector2 (&points)[3], render2d::Color color);
     void quad(const math::Vector2 (&points)[4], const render2d::Color (&colors)[4]);
@@ -45,8 +48,12 @@ namespace oly::canvas2d {
     void ribbon(std::span<const RibbonPoint> points);
     // Takes the loaded atlas of atlasHandle: the texture coordinates are computed here.
     void sprite(assets::Handle<render2d::Atlas> atlasHandle, const render2d::Atlas& atlas, uint32_t index, math::Vector2 center, math::Vector2 size, float angle, render2d::Color tint);
+    // Takes no loaded atlas and insets no texel. A null atlasHandle draws a solid quad.
+    void image(assets::Handle<render2d::Atlas> atlasHandle, const render2d::AtlasRectangle& rectangle, math::Vector2 center, math::Vector2 size, float angle, render2d::Color tint);
 
    private:
+    // The texture coordinates stay inset texels inside the rectangle.
+    void appendImage(assets::Handle<render2d::Atlas> atlasHandle, const render2d::AtlasRectangle& rectangle, float inset, math::Vector2 center, math::Vector2 size, float angle, render2d::Color tint);
     // Appends the indices of a fan over the vertices the caller pushes next, and counts them in a batch of the atlas.
     void appendFan(uint32_t pointCount, assets::Handle<render2d::Atlas> atlas);
     void countInBatch(uint32_t indexCount, assets::Handle<render2d::Atlas> atlas);

@@ -51,6 +51,14 @@ namespace oly::canvas2d {
     space_ = space;
   }
 
+  render2d::Sampling Canvas::sampling() const noexcept {
+    return sampling_;
+  }
+
+  render2d::Space Canvas::space() const noexcept {
+    return space_;
+  }
+
   void Canvas::triangle(const math::Vector2 (&points)[3], const render2d::Color (&colors)[3]) {
     polygon(std::span<const math::Vector2>(points), std::span<const render2d::Color>(colors));
   }
@@ -163,9 +171,16 @@ namespace oly::canvas2d {
       return;
     }
 
-    const render2d::AtlasRectangle& rectangle = atlas.rectangles[index];
     const float inset = sampling_ == render2d::Sampling::Linear ? 0.5f : 0.0f;
 
+    appendImage(atlasHandle, atlas.rectangles[index], inset, center, size, angle, tint);
+  }
+
+  void Canvas::image(assets::Handle<render2d::Atlas> atlasHandle, const render2d::AtlasRectangle& rectangle, math::Vector2 center, math::Vector2 size, float angle, render2d::Color tint) {
+    appendImage(atlasHandle, rectangle, 0.0f, center, size, angle, tint);
+  }
+
+  void Canvas::appendImage(assets::Handle<render2d::Atlas> atlasHandle, const render2d::AtlasRectangle& rectangle, float inset, math::Vector2 center, math::Vector2 size, float angle, render2d::Color tint) {
     const float left = static_cast<float>(rectangle.x) + inset;
     const float top = static_cast<float>(rectangle.y) + inset;
     const float right = static_cast<float>(rectangle.x + rectangle.width) - inset;

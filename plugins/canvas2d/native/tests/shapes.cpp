@@ -261,3 +261,42 @@ TEST_CASE("a sprite after a solid shape opens a batch with its atlas") {
   CHECK(fixture.triangles.batches[0].atlas.isNull());
   CHECK(fixture.triangles.batches[1].atlas == fixture.handle);
 }
+
+TEST_CASE("an image takes its whole rectangle, also with linear") {
+  SpriteFixture fixture;
+
+  fixture.canvas.setSampling(Sampling::Linear);
+  fixture.canvas.image(fixture.handle, {8, 4, 16, 12}, {0.0f, 0.0f}, {16.0f, 12.0f}, 0.0f, Red);
+
+  REQUIRE(fixture.triangles.vertices.size() == 4);
+  CHECK(fixture.triangles.vertices[0].u == 8.0f);
+  CHECK(fixture.triangles.vertices[0].v == 4.0f);
+  CHECK(fixture.triangles.vertices[2].u == 24.0f);
+  CHECK(fixture.triangles.vertices[2].v == 16.0f);
+  CHECK(fixture.triangles.batches[0].atlas == fixture.handle);
+}
+
+TEST_CASE("an image turns as a sprite does") {
+  SpriteFixture sprite;
+  SpriteFixture image;
+  const float angle = std::numbers::pi_v<float> / 2.0f;
+
+  sprite.canvas.sprite(sprite.handle, sprite.atlas, 0, {0.0f, 0.0f}, {10.0f, 4.0f}, angle, Red);
+  image.canvas.image(image.handle, {8, 4, 16, 12}, {0.0f, 0.0f}, {10.0f, 4.0f}, angle, Red);
+
+  CHECK(positionsOf(image.triangles) == positionsOf(sprite.triangles));
+}
+
+TEST_CASE("a canvas gives back its sampling and space") {
+  TriangleList triangles;
+  Canvas canvas(triangles);
+
+  CHECK(canvas.sampling() == Sampling::Nearest);
+  CHECK(canvas.space() == oly::render2d::Space::World);
+
+  canvas.setSampling(Sampling::Linear);
+  canvas.setSpace(oly::render2d::Space::Screen);
+
+  CHECK(canvas.sampling() == Sampling::Linear);
+  CHECK(canvas.space() == oly::render2d::Space::Screen);
+}
