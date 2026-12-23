@@ -283,6 +283,14 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 | `springStep: deltaTime=<value> is negative` | `springStep` | none | a negative `deltaTime` | pass 0 or more |
 | `below: count is 0` | `below` | none | there is no integer under 0 | pass a `count` of 1 or more |
 
+#### `canvas2d`
+
+| Message | Origin | In TypeScript | Cause | Fix |
+|---|---|---|---|---|
+| `polygon: <count> points, fewer than 3` | `Canvas::polygon` | none | a shape with no area | pass 3 points or more |
+| `polygon: <count> colors for <count> points` | `Canvas::polygon` | none | one color per point is required | pass as many colors as points, or one color |
+| `ellipse: <count> segments, fewer than 3` | `Canvas::ellipse` | none | fewer than 3 segments make no area | pass 3 or more |
+
 #### `render2d`
 
 The device stops with `std::runtime_error`, `<what>: <SDL error>`, where `<what>` names the SDL call that failed (`SDL GPU device`, `SDL GPU claim window`, `SDL GPU swapchain parameters`, `SDL GPU command buffer`, `SDL GPU swapchain texture`, `SDL GPU target`, `SDL GPU submit`). A machine with no Vulkan driver stops at `SDL GPU device`.

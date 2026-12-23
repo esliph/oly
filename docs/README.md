@@ -135,6 +135,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [physics2d](reference/plugins/physics2d.md) | What does `Body` do, in which phase, and what separates solid colliders? |
 | [shapes2d](reference/plugins/shapes2d.md) | Which shapes and shape components does `shapes2d` add? |
 | [math](reference/plugins/math.md) | Which curves, vector operations, random generator and hash does `math` add? |
+| [canvas2d](reference/plugins/canvas2d.md) | Which calls draw free shapes, and how do they mix with sprites? |
 | [camera2d](reference/plugins/camera2d.md) | Which resource, actions and system make the 2D camera? |
 | [inspector](reference/plugins/inspector.md) | Which calls list the `World` and read or write a field by path? |
 | [inspector_imgui](reference/plugins/inspector-imgui.md) | What does the inspector panel show, and how does it take input? |

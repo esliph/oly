@@ -26,7 +26,6 @@
 #include "oly/core/reflection.hpp"
 #include "oly/ecs/entity.hpp"
 #include "oly/ecs/world.hpp"
-#include "oly/essentials2d/plugin.hpp"
 #include "oly/input/physical_button.hpp"
 #include "oly/inspector/plugin.hpp"
 #include "oly/inspector_imgui/plugin.hpp"
@@ -415,7 +414,6 @@ TEST_CASE("the profiler and render2d run in one engine") {
   oly::ecs::World world;
   Engine engine{world};
 
-  engine.installPlugin<oly::essentials2d::Plugin>();
   engine.installPlugin<oly::render2d::Plugin>();
   engine.installPlugin<oly::profiler::Plugin>().start();
 
