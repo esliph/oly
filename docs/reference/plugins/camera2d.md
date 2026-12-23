@@ -147,7 +147,7 @@ In each step, with `dt` the length of the step:
 - While `zoomIn` is held, `zoom` is multiplied by `1 + zoomRate · dt`; while `zoomOut` is held, divided by it.
 - `zoom` is then clamped to `[minimumZoom, maximumZoom]`; a range that does not start above 0, or ends under its start, stops with `OLY_ASSERT` ([Errors](../errors.md#camera2d)).
 
-The system reads the action map and writes `Camera`. A game system of `Update` that reads or writes `Camera` needs an order against `moveCamera` ([Declared access and parallel systems](../contract/parallel.md)). A game that names a system `moveCamera` collides with it.
+`moveCamera` reads the action map, `SimulationSettings`, `CameraBounds`, `Viewport` and the `WorldTransform` of the `CameraTarget`, and writes `Camera`. A game system of `Update` that reads or writes `Camera`, or that writes one of the others (a `ecs::World&` system included), needs an order against `moveCamera` ([Declared access and parallel systems](../contract/parallel.md)). A game that names a system `moveCamera` collides with it.
 
 A phase of a game or a plugin that is only `.after<oly::app::UpdateAfter>()` has no order against `Framing` and stops the first frame: the game calls `engine.phase<ThatPhase>().after<oly::camera2d::Framing>()`, or `before`.
 
@@ -157,14 +157,14 @@ A render system cannot read `Camera`, a `World` resource. With the pipelined mod
 
 | Name | Runs in | What it does |
 |---|---|---|
-| `extractCamera` | `oly::app::Extract` | copies `Camera` into the snapshot `ExtractedCamera` |
+| `extractCamera` | `oly::app::Extract` | copies `Camera`, the trauma and the rules of `advanceCamera` into the snapshot `ExtractedCamera` |
 | `advanceLateCamera` | `oly::camera2d::LateView`, a render phase before `oly::app::Render` | writes the frame resource `LateCamera`: the extracted camera advanced by the fixed steps the frame launched, with the action state those steps read (`LateActions`), unless the game is paused |
 
 ```cpp
 void draw(oly::app::FrameRes<const oly::camera2d::LateCamera> late, /* ... */);
 ```
 
-`moveCamera` and the late camera call one function, `advanceCamera(camera, input, rules, deltaTime)`, with the same input, so `LateCamera` equals the `Camera` that the next extraction reads, bit for bit, and the view does not jump. With the pipeline off no step is launched after the extraction: `LateCamera` equals the extracted `Camera`. `Camera` in the `World` stays the simulation's, so a replay and a hash do not change. A pause that a system requests inside the launched steps shows one frame late.
+`moveCamera` and the late camera call one function, `advanceCamera(camera, input, rules, deltaTime)`, with the same input, so, with no `CameraTarget`, `LateCamera::camera` equals the `Camera` that the next extraction reads, bit for bit, and the view does not jump. With a target it stays on the extracted position, the step the sprites are drawn at. With the pipeline off no step is launched after the extraction: `LateCamera` equals the extracted `Camera`. `Camera` in the `World` stays the simulation's, so a replay and a hash do not change. A pause that a system requests inside the launched steps shows one frame late.
 
 ## In TypeScript
 

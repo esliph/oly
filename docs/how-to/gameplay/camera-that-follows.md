@@ -2,7 +2,7 @@
 
 [Docs](../../README.md#how-to-guides)
 
-Center the view on the player every step, after everything that moves the player. It assumes a game made from the template ([The game template](../../reference/game-template.md)) with `PLUGINS camera2d` in `cmake/game.cmake`, which adds the `Camera` resource ([camera2d](../../reference/plugins/camera2d.md)): the system goes in a file of `native/`, declared in `native/systems.hpp`, and the registration and the drawing go in `desktop/main.cpp`.
+Center the view on the player every step, after everything that moves the player. It assumes a game made from the template ([The game template](../../reference/game-template.md)) with `PLUGINS camera2d` in `cmake/game.cmake`, which adds the `Camera` resource ([camera2d](../../reference/plugins/camera2d.md)): the tag goes where the game spawns the player, and the drawing goes in `desktop/main.cpp`.
 
 ## Schema
 
@@ -23,8 +23,9 @@ void draw(oly::app::Extracted<PlayerSnapshot> snapshot, oly::app::FrameRes<oly::
   SDL_Renderer* renderer = device->renderer();
   const oly::camera2d::Camera& camera = late->camera;
   const float zoom = camera.zoom;
-  const float originX = LogicalWidth / 2.0f - camera.x * zoom;
-  const float originY = LogicalHeight / 2.0f - camera.y * zoom;
+  // The offset of the shake is added only here: Camera never has it.
+  const float originX = LogicalWidth / 2.0f - (camera.x + late->offset.x) * zoom;
+  const float originY = LogicalHeight / 2.0f - (camera.y + late->offset.y) * zoom;
 
   SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
 
@@ -58,7 +59,7 @@ The spring gives different bits on `native` and `web`. When the hash of the worl
 
 ## In TypeScript
 
-A TypeScript system runs after another one of its phase with the registration it returns: `engine.addSystem(Phase.Update, "followPlayer", follow).after(movement)`, where `movement` is what `addNativeSystem(Phase.Update, "movePlayer")` returned. `after` also takes a name: with `camera2d` on, a TypeScript system of `Phase.Update` needs an order against `"moveCamera"`.
+Add the tag to the entity the camera follows; no system is needed. A TypeScript system of `Phase.Update` still needs an order against `"moveCamera"`.
 
 ## See also
 

@@ -45,7 +45,7 @@ namespace oly::camera2d {
     follow.cutRequested = 1;
   }
 
-  // moveCamera and the late camera both call it, so the late camera is the camera the simulation extracts next frame, bit for bit.
+  // moveCamera and the late camera both call it, so with no CameraTarget the late camera is the camera the simulation extracts next frame, bit for bit.
   Camera advanceCamera(Camera camera, CameraInput input, const CameraRules& rules, float deltaTime);
 
   // The render phases read it as Extracted<ExtractedCamera>.
