@@ -1,0 +1,2 @@
+struct Vector2 { x: f32, y: f32 }
+struct Random { state: u64 }

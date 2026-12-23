@@ -1,0 +1,87 @@
+// Each case breaks a contract of math and must trigger OLY_ASSERT with the required substrings; it only exists with asserts
+// enabled. Same protocol as the ecs contract_death.
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
+
+#include "oly/core/assert.hpp"
+#include "oly/math/curves.hpp"
+
+namespace {
+
+  const std::vector<const char*>* g_required = nullptr;
+
+  void handler(const char* message) noexcept {
+    std::fprintf(stderr, "%s\n", message);
+
+    if (g_required) {
+      for (const char* needle : *g_required) {
+        if (!std::strstr(message, needle)) {
+          std::fprintf(stderr, "message missing the required substring: \"%s\"\n", needle);
+          std::fflush(stderr);
+          std::_Exit(2);
+        }
+      }
+    }
+
+    std::fflush(stderr);
+    std::_Exit(0);
+  }
+
+  void smoothstepEqualEdges() {
+    oly::math::smoothstep(1.0f, 1.0f, 0.5f);
+  }
+
+  void turnTowardsNegativeMaxTurn() {
+    oly::math::turnTowards(0.0f, 1.0f, -1.0f);
+  }
+
+  void approachNegativeRate() {
+    oly::math::approach(-1.0f, 1.0f);
+  }
+
+  void approachNegativeDeltaTime() {
+    oly::math::approach(1.0f, -1.0f);
+  }
+
+  struct Case {
+    const char* name;
+    void (*run)();
+    std::vector<const char*> required;
+  };
+
+}
+
+int main(int argumentCount, char** arguments) {
+  static const std::vector<Case> cases = {
+    {"smoothstep_equal_edges", smoothstepEqualEdges, {"smoothstep:", "low"}},
+    {"turn_towards_negative_max_turn", turnTowardsNegativeMaxTurn, {"turnTowards:", "maxTurn"}},
+    {"approach_negative_rate", approachNegativeRate, {"approach:", "rate"}},
+    {"approach_negative_delta_time", approachNegativeDeltaTime, {"approach:", "deltaTime"}},
+  };
+
+  if (argumentCount != 2) {
+    std::fprintf(stderr, "usage: contract_death <case>\n");
+    return 64;
+  }
+
+  for (const Case& testCase : cases) {
+    if (std::strcmp(testCase.name, arguments[1]) != 0) {
+      continue;
+    }
+
+    g_required = &testCase.required;
+    oly::core::setAssertHandler(&handler);
+
+    testCase.run();
+
+    std::fprintf(stderr, "assert did not fire\n");
+
+    return 1;
+  }
+
+  std::fprintf(stderr, "unknown case: %s\n", arguments[1]);
+
+  return 64;
+}

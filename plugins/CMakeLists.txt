@@ -1,5 +1,6 @@
 add_subdirectory(essentials2d/native)
 add_subdirectory(shapes2d/native)
+add_subdirectory(math/native)
 add_subdirectory(essentials3d/native)
 add_subdirectory(physics2d/native)
 add_subdirectory(camera2d/native)

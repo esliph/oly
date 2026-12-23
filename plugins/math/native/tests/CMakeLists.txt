@@ -1,0 +1,4 @@
+oly_add_test(MODULE math NAME curves SOURCES curves.cpp)
+
+oly_add_contract_death(MODULE math SOURCE contract_death.cpp
+  CASES smoothstep_equal_edges turn_towards_negative_max_turn approach_negative_rate approach_negative_delta_time)
