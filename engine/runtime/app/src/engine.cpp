@@ -340,6 +340,11 @@ namespace oly::app {
       failFrame(registrationError_);
     }
 
+    // Before the schedule reads the systems: a factory may still restrict one.
+    services_.resolveAll(world_);
+    frameServices_.resolveAll();
+    gpuDevice_ = frameService<GpuDevice>();
+
     detail::ScheduleInput input;
 
     for (const PhaseEntry& phase : phases_) {
@@ -392,10 +397,6 @@ namespace oly::app {
         }
       }
     }
-
-    services_.resolveAll(world_);
-    frameServices_.resolveAll();
-    gpuDevice_ = frameService<GpuDevice>();
 
     for (SystemEntry& entry : systems_) {
       detail::ResolveContext context{world_, frameResources_, snapshots_, controls_, queues_, scheduler_, *this, entry.name, errors};

@@ -30,7 +30,7 @@ A system declares what it reads and writes through the types of its parameters. 
 - A filter (`With`, `Without`) never makes two accesses disjoint, and `whilePaused` never exempts a pair.
 - Two systems restricted to states of one machine with no state in common do not conflict: no phase runs both. One such machine is enough for systems restricted to several. States of two machines exempt nothing, even when one machine is bound under a state of the other. A constraint between the two systems still orders them ([Restrictions](states.md#systems-and-handlers-restricted-to-states)).
 - Systems of two phases never conflict: a phase ends before the next one starts.
-- Every conflict is a first-frame error, one line per pair and per type ([The loop](loop.md#the-first-frame)).
+- Every conflict is a first-frame error, one line per pair and per type ([The loop](loop.md#the-first-frame)). The one later conflict is a [restriction change](states.md#systems-and-handlers-restricted-to-states) that lets an exempt pair run in one state.
 
 ## Threads
 

@@ -12,11 +12,12 @@ A host calls `frame` once per display frame, with the time in seconds. One call 
 |---|---|---|
 | 1 | recovery from an exception ([A system that throws](#a-system-that-throws)) | the previous `frame` ended with an exception |
 | 2 | [the first frame](#the-first-frame): registration closes, the rebuild phases run, the root machines start | the first call only |
-| 3 | nothing more | while the `Engine` is hidden |
-| 4 | the time is recorded and no step runs | the first call, and the first call after showing, after a recovery or after a restore |
-| 5 | [fixed steps](#the-fixed-step), as many as the elapsed time holds, at most `maxStepsPerFrame` | every other call |
-| 6 | the extraction phases (`ExtractBefore`, `Extract` and those a plugin adds), once, in phase order, each ending with its flush; then the snapshots swap | every call that did not stop at 3, even with no step |
-| 7 | the render phases (`Render` and the other `Frame` phases), once, in phase order. When a `GpuDevice` resolved, `beginFrame()` runs before the first of them and `present()` after the last; a `beginFrame` that returns `false` skips the phases and the `present`, not rows 5 and 6 | the same calls as 6 |
+| 3 | the pairs of systems that only their states keep apart are checked again; a pair that may run in one state fails the call before any system ([Restrictions](states.md#systems-and-handlers-restricted-to-states)) | after a restriction of a system changed |
+| 4 | nothing more | while the `Engine` is hidden |
+| 5 | the time is recorded and no step runs | the first call, and the first call after showing, after a recovery or after a restore |
+| 6 | [fixed steps](#the-fixed-step), as many as the elapsed time holds, at most `maxStepsPerFrame` | every other call |
+| 7 | the extraction phases (`ExtractBefore`, `Extract` and those a plugin adds), once, in phase order, each ending with its flush; then the snapshots swap | every call that did not stop at 3 or 4, even with no step |
+| 8 | the render phases (`Render` and the other `Frame` phases), once, in phase order. When a `GpuDevice` resolved, `beginFrame()` runs before the first of them and `present()` after the last; a `beginFrame` that returns `false` skips the phases and the `present`, not rows 6 and 7 | the same calls as 7 |
 
 `nowSeconds` never goes backwards: a time below the previous one is a contract error.
 
@@ -28,7 +29,7 @@ The first `frame` call, before anything else:
 2. The phases of the `Rebuild` schedule run, in phase order, each ending with its flush.
 3. The root machines start in their first state, with their `onEnter` hooks ([States](states.md#when-a-change-applies)). A machine that a restore set keeps its state.
 
-Then the call goes on with row 3 of [the order of a frame](#the-order-of-a-frame): it records the time, so the first call runs no step, and still extracts and renders. Steps 1 to 3 run even while the `Engine` is hidden.
+Then the call goes on with row 3 of [the order of a frame](#the-order-of-a-frame) and records the time, so the first call runs no step, and still extracts and renders. Steps 1 to 3 run even while the `Engine` is hidden.
 
 A problem that the checks of step 1 find fails the first `frame` in every build, before a system, a hook or a step runs. With asserts on it stops on `OLY_ASSERT`. With asserts off, `frame` throws `std::runtime_error` with the same text, one line per problem. Registration is not tried again: every later `frame` throws the same text, also after the cause is fixed. The `Engine` can still be destroyed. A web build differs ([`olyEngineFrame`](../c-api.md#olyengineframe)).
 
@@ -102,7 +103,7 @@ A phase is a group of systems that runs together and ends with one flush of thei
 
 ## Hidden
 
-- While hidden, `frame` runs nothing, except the first-frame work of a first call.
+- While hidden, `frame` runs nothing, except the first-frame work of a first call and the check of row 3 of [the order of a frame](#the-order-of-a-frame).
 - `setHidden(true)` releases every held button ([Input](input.md#when-a-button-action-is-true)).
 - After `setHidden(false)`, the next `frame` only records the time: the time spent hidden is discarded and the game goes on from the step where it stopped.
 

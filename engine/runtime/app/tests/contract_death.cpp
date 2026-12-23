@@ -1217,6 +1217,24 @@ namespace {
     provideDeathDevice(engine, "second");
   }
 
+  void restrictionFromFactoryConflict() {
+    oly::ecs::World world;
+    Engine engine(world);
+
+    engine.declareMachine(machines::game);
+    engine.addSystem<&writeHealth>(oly::app::Update{}, "healA").inStates({machines::menu});
+
+    const auto healB = engine.addSystem<&writeHealth>(oly::app::Update{}, "healB").inStates({machines::playing}).id();
+
+    engine.provideFrameService<oly::app::GpuDevice, DeathDevice>("device", [healB](Engine& owner) {
+      owner.setSystemStates(healB, {machines::menu});
+
+      return std::make_unique<DeathDevice>();
+    });
+
+    engine.frame(0.0);
+  }
+
   void frameServiceCycle() {
     oly::ecs::World world;
     Engine engine(world);
@@ -1477,6 +1495,7 @@ int main(int argumentCount, char** arguments) {
     {"write_write_conflict", writeWriteConflict, {"frame: systems", "have no order", "component", "writes"}},
     {"while_paused_conflict", whilePausedConflict, {"frame: systems", "have no order", "component"}},
     {"restriction_change_conflict", restrictionChangeConflict, {"frame: systems", "healA", "healB", "have no order", "a state restriction changed"}},
+    {"restriction_from_factory_conflict", restrictionFromFactoryConflict, {"frame: systems", "healA", "healB", "have no order"}},
     {"every_conflict_is_listed", manyConflicts, {"frame: systems", "healSystemWithALongName6", "healSystemWithALongName7"}},
     {"read_write_conflict", readWriteConflict, {"frame: systems", "have no order", "component", "reads"}},
     {"resource_conflict", resourceConflict, {"frame: systems", "have no order", "resource"}},
