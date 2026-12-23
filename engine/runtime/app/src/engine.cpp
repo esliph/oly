@@ -64,10 +64,12 @@ namespace oly::app {
     declarePhase(scheduleKey<UpdateAfter>(), ScheduleKind::FixedStep);
     declarePhase(scheduleKey<Render>(), ScheduleKind::Frame);
     declarePhase(scheduleKey<RebuildDerived>(), ScheduleKind::Rebuild);
+    declarePhase(scheduleKey<ExtractBefore>(), ScheduleKind::Extraction);
     declarePhase(scheduleKey<Extract>(), ScheduleKind::Extraction);
 
     phaseConstraints_.emplace_back(scheduleKey<UpdateBefore>(), scheduleKey<Update>());
     phaseConstraints_.emplace_back(scheduleKey<Update>(), scheduleKey<UpdateAfter>());
+    phaseConstraints_.emplace_back(scheduleKey<ExtractBefore>(), scheduleKey<Extract>());
 
     const assets::AssetServerConfig assetConfig{config.assetLoaderThreads, config.deterministicAssets, config.assetPollMilliseconds};
 

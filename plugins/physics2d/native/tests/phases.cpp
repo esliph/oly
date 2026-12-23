@@ -24,7 +24,7 @@ namespace {
     return names;
   }
 
-  const std::vector<std::string> expectedPhases{"oly::app::RebuildDerived", "oly::app::UpdateBefore", "oly::app::Update", "oly::physics2d::Physics", "oly::essentials2d::Propagation", "oly::physics2d::Collision", "oly::app::UpdateAfter", "oly::app::Extract", "oly::app::Render"};
+  const std::vector<std::string> expectedPhases{"oly::app::RebuildDerived", "oly::app::UpdateBefore", "oly::app::Update", "oly::physics2d::Physics", "oly::essentials2d::Propagation", "oly::physics2d::Collision", "oly::app::UpdateAfter", "oly::app::ExtractBefore", "oly::app::Extract", "oly::app::Render"};
 
 }
 

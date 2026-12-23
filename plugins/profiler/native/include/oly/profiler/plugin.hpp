@@ -26,7 +26,7 @@ namespace oly::profiler::detail {
 
 namespace oly::profiler {
 
-  // The extraction phase, before app::Extract, where the profiler copies the frame that finished.
+  // The extraction phase, before app::ExtractBefore, where the profiler copies the frame that finished.
   struct Record {};
 
   // Read once, when the plugin is installed: a change applies at the next start of the game.

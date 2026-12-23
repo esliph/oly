@@ -27,6 +27,7 @@ namespace oly::app {
   struct UpdateAfter {};
   struct Render {};
   struct RebuildDerived {};
+  struct ExtractBefore {};
   struct Extract {};
 
   using ScheduleKey = uint32_t;

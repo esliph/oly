@@ -304,6 +304,7 @@ struct Update {};
 struct UpdateAfter {};
 struct Render {};
 struct RebuildDerived {};
+struct ExtractBefore {};
 struct Extract {};
 
 using PhaseId = uint32_t;

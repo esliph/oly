@@ -147,13 +147,14 @@ TEST_CASE("each gameplay phase, Extract, Render and RebuildDerived has its flush
 
   const std::span<const FlushTiming> flushes = fixture.engine.flushTimings();
 
-  REQUIRE(flushes.size() == 6);
+  REQUIRE(flushes.size() == 7);
   CHECK(flushes[0].phase == fixture.engine.phaseId<oly::app::RebuildDerived>());
   CHECK(flushes[1].phase == fixture.engine.phaseId<oly::app::UpdateBefore>());
   CHECK(flushes[2].phase == fixture.engine.phaseId<oly::app::Update>());
   CHECK(flushes[3].phase == fixture.engine.phaseId<oly::app::UpdateAfter>());
-  CHECK(flushes[4].phase == fixture.engine.phaseId<oly::app::Extract>());
-  CHECK(flushes[5].phase == fixture.engine.phaseId<oly::app::Render>());
+  CHECK(flushes[4].phase == fixture.engine.phaseId<oly::app::ExtractBefore>());
+  CHECK(flushes[5].phase == fixture.engine.phaseId<oly::app::Extract>());
+  CHECK(flushes[6].phase == fixture.engine.phaseId<oly::app::Render>());
 
   CHECK_INVARIANTS(fixture.world);
 }
@@ -172,7 +173,7 @@ TEST_CASE("a flush lies after its phase's systems and before the next phase") {
   const std::span<const FlushTiming> flushes = fixture.engine.flushTimings();
 
   REQUIRE(timings.size() == 2);
-  REQUIRE(flushes.size() == 6);
+  REQUIRE(flushes.size() == 7);
 
   for (const FlushTiming& flush : flushes.subspan(1, 3)) {
     CHECK(flush.endNanoseconds >= flush.startNanoseconds);

@@ -116,7 +116,7 @@ namespace oly::profiler {
 
     engine_->setTimingEnabled(true);
     engine_->insertFrameResource(detail::RecorderHandle{this});
-    engine_->addPhase<Record>(app::Extraction{}).before<app::Extract>();
+    engine_->addPhase<Record>(app::Extraction{}).before<app::ExtractBefore>();
     engine_->addSystem<&record>(Record{}, "profiler.record");
   }
 

@@ -15,7 +15,7 @@ A host calls `frame` once per display frame, with the time in seconds. One call 
 | 3 | nothing more | while the `Engine` is hidden |
 | 4 | the time is recorded and no step runs | the first call, and the first call after showing, after a recovery or after a restore |
 | 5 | [fixed steps](#the-fixed-step), as many as the elapsed time holds, at most `maxStepsPerFrame` | every other call |
-| 6 | the extraction phases (`Extract`), once, in phase order, each ending with its flush; then the snapshots swap | every call that did not stop at 3, even with no step |
+| 6 | the extraction phases (`ExtractBefore`, `Extract` and those a plugin adds), once, in phase order, each ending with its flush; then the snapshots swap | every call that did not stop at 3, even with no step |
 | 7 | the render phases (`Render` and the other `Frame` phases), once, in phase order. When a `GpuDevice` resolved, `beginFrame()` runs before the first of them and `present()` after the last; a `beginFrame` that returns `false` skips the phases and the `present`, not rows 5 and 6 | the same calls as 6 |
 
 `nowSeconds` never goes backwards: a time below the previous one is a contract error.
@@ -66,7 +66,8 @@ A phase is a group of systems that runs together and ends with one flush of thei
 | `UpdateBefore` | `FixedStep` | in stage 3 of each step, first |
 | `Update` | `FixedStep` | after `UpdateBefore` |
 | `UpdateAfter` | `FixedStep` | after `Update` |
-| `Extract` | `Extraction` | once per frame, after the steps and before the render phases |
+| `ExtractBefore` | `Extraction` | once per frame, after the steps |
+| `Extract` | `Extraction` | once per frame, after `ExtractBefore` and before the render phases |
 | `Render` | `Frame` | once per frame, after the extraction |
 
 - **Extraction phases** fill the snapshots, and the **render phases** (the phases of the `Frame` schedule) read them ([Snapshots](../cpp/engine-and-systems.md#snapshots)). Both run on the calling thread, once per frame, in this order: the extraction phases, the swap of the snapshots, the render phases. A constraint between an extraction phase and a render phase is an error, because the extraction always runs first.

@@ -8,6 +8,7 @@
 
 using oly::app::Engine;
 using oly::app::Extract;
+using oly::app::ExtractBefore;
 using oly::app::Extracted;
 using oly::app::ExtractInto;
 using oly::app::FrameRes;
@@ -71,6 +72,10 @@ namespace {
 
   void extractName() {
     sequence.push_back("extract");
+  }
+
+  void beforeName() {
+    sequence.push_back("before");
   }
 
   void renderName() {
@@ -239,4 +244,20 @@ TEST_CASE("an extraction with no new step still runs") {
 
   CHECK(fills.count == 4);
   CHECK(log.perFrame == std::vector<int>{1, 1, 0, 0});
+}
+
+TEST_CASE("ExtractBefore runs after the fixed steps and before Extract") {
+  oly::ecs::World world;
+
+  Engine engine(world);
+
+  engine.addSystem<&extractName>(Extract{}, "extract");
+  engine.addSystem<&beforeName>(ExtractBefore{}, "before");
+  engine.addSystem<&stepName>(Update{}, "step");
+  engine.frame(0.0);
+  sequence.clear();
+
+  engine.frame(1.0 / 60);
+
+  CHECK(sequence == std::vector<std::string>{"step", "before", "extract"});
 }

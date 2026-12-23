@@ -236,9 +236,10 @@ TEST_CASE("the frame phases are recorded once") {
 
   CHECK(namesOf(record.frameSystems()) == std::vector<std::string>{"extract", "draw"});
 
-  REQUIRE(record.frameFlushes().size() == 2);
-  CHECK(record.frameFlushes()[0].phase == fixture.engine.phaseId<Extract>());
-  CHECK(record.frameFlushes()[1].phase == fixture.engine.phaseId<Render>());
+  REQUIRE(record.frameFlushes().size() == 3);
+  CHECK(record.frameFlushes()[0].phase == fixture.engine.phaseId<oly::app::ExtractBefore>());
+  CHECK(record.frameFlushes()[1].phase == fixture.engine.phaseId<Extract>());
+  CHECK(record.frameFlushes()[2].phase == fixture.engine.phaseId<Render>());
 
   for (const SystemTiming& timing : record.frameSystems()) {
     CHECK(timing.ran);
