@@ -32,12 +32,14 @@ No numeric target. Details in [`bridge/README.md`](bridge/README.md).
 | `bridge/` | the WASM↔TS boundary, the loop and the events: [`bridge/README.md`](bridge/README.md) |
 | `wasm/` | runs (`runs/`) and generated code (`codegen/`) of the native × WASM ladder |
 | `physics2d/` | the cost of contact detection against all pairs, and of the contact response: [`physics2d/README.md`](physics2d/README.md) |
+| `canvas2d/` | the cost of a frame that rebuilds its triangles: [`canvas2d/README.md`](canvas2d/README.md) |
 | `enxame/` | the phase baselines and comparisons of the validation game: [`enxame/README.md`](enxame/README.md), and the window with `render2d`: [`enxame/render2d-window.md`](enxame/render2d-window.md) |
 
 | Benchmarks | Where |
 |---|---|
 | `ecs_bench_iterate`, `ecs_bench_transitions`, `ecs_bench_fragmented`, `ecs_bench_flush`, `ecs_bench_snapshot` | `engine/runtime/ecs/bench/` |
 | `essentials2d_bench_propagation` | `plugins/essentials2d/native/bench/` |
+| `canvas2d_bench_frame` | `plugins/canvas2d/native/bench/` |
 | `physics2d_bench_contacts` | `plugins/physics2d/native/bench/` |
 | `physics2d_bench_response` | `plugins/physics2d/native/bench/` |
 | `boundary.ts`, `loop.ts`, `events.ts` | `engine/testing/bench/` |
