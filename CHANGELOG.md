@@ -5,6 +5,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 ## Unreleased
 
 ### Breaking
+- `camera2d::advanceCamera` takes the `CameraRules` before `deltaTime`: `advanceCamera(camera, input, {}, deltaTime)` moves as before ([camera2d](docs/reference/plugins/camera2d.md#the-late-camera)).
 - `render2d` declares the extraction phase `CollectAtlases` after `app::Extract`: in a game with `render2d`, a phase of a game or a plugin that is only `.after<app::Extract>()` has no order against it and stops the first frame. Add `.after<render2d::CollectAtlases>()` or `.before<render2d::CollectAtlases>()` ([The triangle list](docs/reference/plugins/render2d.md#the-triangle-list)).
 - There is a new built-in extraction phase, `app::ExtractBefore`, before `app::Extract`: a game lists one more flush entry of the `Engine`, and `profiler::Record` now runs before `ExtractBefore`. A plugin or a game that adds an extraction phase before `Extract` also orders it against `ExtractBefore` ([Phases and their order](docs/reference/contract/loop.md#phases-and-their-order)).
 - `Service<Role>` is a class that is taken by reference and not copied: `service->implementation` becomes `service->get()`, `service->provider` becomes `service->provider()` and `Service<Role>{pointer, name}` no longer compiles; mark the reading methods of the role `const`, and take `Res<Service<Role>>`, a write that needs an order against the other users, to call the others ([Services](docs/reference/cpp/engine-and-systems.md#services)).
@@ -71,6 +72,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - `profiler::Options` and `profiler::Plugin::start(const Options&)` are removed: the ring size is `profiler::Config::frames`, set before `setUpGame`, and `start()` takes no argument. A second `start` before the first frame no longer replaces the options ([profiler](docs/reference/plugins/profiler.md#config)).
 
 ### Added
+- `camera2d` takes the pan speed, the zoom rate and the zoom range from the resource `SimulationSettings`, set at install by `Config` ([camera2d](docs/reference/plugins/camera2d.md#simulationsettings)).
 - `camera2d` has the resource `Viewport` and the functions `screenToWorld`, `worldToScreen` and `visibleArea`, and turns `essentials2d`, `math` and `shapes2d` on ([camera2d](docs/reference/plugins/camera2d.md#conversions)).
 - `resource<T>()` and `tryResource<T>()` in the contexts of handlers, tasks and state hooks, so they reach a resource without `userData` ([`EngineContext`](docs/reference/cpp/engine-and-systems.md#enginecontext)).
 - The `math` plugin: the curves `mix`, `saturate`, `smoothstep`, `approach`, `wrapAngle` and `turnTowards`, `Vector2` with its operations, the generator `Random` (SplitMix64) and `hashUnit`, with the same bits on `native` and `web` except `approach`, `rotate`, `directionOf` and `angleOf` ([math](docs/reference/plugins/math.md)).

@@ -45,6 +45,21 @@ struct Viewport { float width = 0.0f; float height = 0.0f; };
 
 The logical size of the window, in `oly/camera2d/view.hpp`. Installing the plugin inserts `Viewport{}` when the `World` has none; the game writes its size before it converts. It is not part of a save: a load keeps the size of the window that loads.
 
+### `SimulationSettings`
+
+| Field | Default | Meaning |
+|---|---|---|
+| `panSpeed` | 400 | world units per second at zoom 1 |
+| `zoomRate` | 1.5 | zoom factor per second |
+| `minimumZoom` | 0.05 | smallest zoom, above 0 |
+| `maximumZoom` | 8 | largest zoom, not under `minimumZoom` |
+
+A `World` resource, not part of a save. Installing the plugin inserts it from `Config::simulation` when the `World` has none; a change applies from the next step. The late camera reads the values of the extraction.
+
+```cpp
+engine.installPlugin<oly::camera2d::Plugin>(oly::camera2d::Config{.simulation = {.panSpeed = 100.0f}});
+```
+
 ## Conversions
 
 In `oly/camera2d/view.hpp`, pure functions of a `Camera` and a `Viewport`; a screen point has its origin in the top left corner.
@@ -81,9 +96,9 @@ engine.actions().bind(oly::camera2d::zoomOut, oly::input::Key::Q);
 
 In each step, with `dt` the length of the step:
 
-- `x` and `y` move by the `pan` axis times `400 / zoom · dt`.
-- While `zoomIn` is held, `zoom` is multiplied by `1 + 1.5 · dt`; while `zoomOut` is held, divided by it.
-- `zoom` is then clamped to `[0.05, 8]`.
+- `x` and `y` move by the `pan` axis times `panSpeed / zoom · dt`.
+- While `zoomIn` is held, `zoom` is multiplied by `1 + zoomRate · dt`; while `zoomOut` is held, divided by it.
+- `zoom` is then clamped to `[minimumZoom, maximumZoom]`; a range that does not start above 0, or ends under its start, stops with `OLY_ASSERT` ([Errors](../errors.md#camera2d)).
 
 The system reads the action map and writes `Camera`. A game system of `Update` that reads or writes `Camera` needs an order against `moveCamera` ([Declared access and parallel systems](../contract/parallel.md)). A game that names a system `moveCamera` collides with it.
 
@@ -100,7 +115,7 @@ A render system cannot read `Camera`, a `World` resource. With the pipelined mod
 void draw(oly::app::FrameRes<const oly::camera2d::LateCamera> late, /* ... */);
 ```
 
-`moveCamera` and the late camera call one function, `advanceCamera(camera, input, deltaTime)`, with the same input, so `LateCamera` equals the `Camera` that the next extraction reads, bit for bit, and the view does not jump. With the pipeline off no step is launched after the extraction: `LateCamera` equals the extracted `Camera`. `Camera` in the `World` stays the simulation's, so a replay and a hash do not change. A pause that a system requests inside the launched steps shows one frame late.
+`moveCamera` and the late camera call one function, `advanceCamera(camera, input, rules, deltaTime)`, with the same input, so `LateCamera` equals the `Camera` that the next extraction reads, bit for bit, and the view does not jump. With the pipeline off no step is launched after the extraction: `LateCamera` equals the extracted `Camera`. `Camera` in the `World` stays the simulation's, so a replay and a hash do not change. A pause that a system requests inside the launched steps shows one frame late.
 
 ## In TypeScript
 

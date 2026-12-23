@@ -11,21 +11,17 @@ namespace oly::camera2d {
 
   namespace {
 
-    constexpr float PanSpeed = 400.0f;
-    constexpr float ZoomRate = 1.5f;
-    constexpr float MinimumZoom = 0.05f;
-    constexpr float MaximumZoom = 8.0f;
-
     CameraInput inputOf(const input::ActionMap& actionMap) {
       return CameraInput{actionMap.axis2d(pan), actionMap.button(zoomIn).held, actionMap.button(zoomOut).held};
     }
 
-    void moveCamera(app::Res<Camera> camera, app::Res<const input::ActionMap> actionMap, const app::StepInfo& step) {
-      *camera = advanceCamera(*camera, inputOf(*actionMap), step.fixedDeltaTime);
+    void moveCamera(app::Res<Camera> camera, app::Res<const SimulationSettings> settings, app::Res<const input::ActionMap> actionMap, const app::StepInfo& step) {
+      *camera = advanceCamera(*camera, inputOf(*actionMap), CameraRules{*settings}, step.fixedDeltaTime);
     }
 
-    void extractCamera(app::Res<const Camera> camera, app::ExtractInto<ExtractedCamera> extracted) {
+    void extractCamera(app::Res<const Camera> camera, app::Res<const SimulationSettings> settings, app::ExtractInto<ExtractedCamera> extracted) {
       extracted->camera = *camera;
+      extracted->rules = CameraRules{*settings};
     }
 
     // The steps the frame launched read the same action state (the queued input is applied before them), so repeating the step
@@ -37,7 +33,7 @@ namespace oly::camera2d {
         const CameraInput input = inputOf(*lateActions);
 
         for (uint32_t launched = 0; launched < step.launchedSteps; ++launched) {
-          camera = advanceCamera(camera, input, step.fixedDeltaTime);
+          camera = advanceCamera(camera, input, extracted->rules, step.fixedDeltaTime);
         }
       }
 
@@ -46,21 +42,29 @@ namespace oly::camera2d {
 
   }
 
-  Camera advanceCamera(Camera camera, CameraInput input, float deltaTime) {
-    camera.x += input.pan.x * PanSpeed / camera.zoom * deltaTime;
-    camera.y += input.pan.y * PanSpeed / camera.zoom * deltaTime;
+  Camera advanceCamera(Camera camera, CameraInput input, const CameraRules& rules, float deltaTime) {
+    const SimulationSettings& settings = rules.settings;
+    OLY_ASSERT(settings.minimumZoom > 0.0f && settings.maximumZoom >= settings.minimumZoom, "advanceCamera: SimulationSettings minimumZoom={:g} maximumZoom={:g} is not a zoom range above 0",
+               static_cast<double>(settings.minimumZoom), static_cast<double>(settings.maximumZoom));
+
+    camera.x += input.pan.x * settings.panSpeed / camera.zoom * deltaTime;
+    camera.y += input.pan.y * settings.panSpeed / camera.zoom * deltaTime;
 
     if (input.zoomIn) {
-      camera.zoom *= 1.0f + ZoomRate * deltaTime;
+      camera.zoom *= 1.0f + settings.zoomRate * deltaTime;
     }
 
     if (input.zoomOut) {
-      camera.zoom /= 1.0f + ZoomRate * deltaTime;
+      camera.zoom /= 1.0f + settings.zoomRate * deltaTime;
     }
 
-    camera.zoom = std::clamp(camera.zoom, MinimumZoom, MaximumZoom);
+    camera.zoom = std::clamp(camera.zoom, settings.minimumZoom, settings.maximumZoom);
 
     return camera;
+  }
+
+  Plugin::Plugin(Config config)
+    : config_(config) {
   }
 
   void Plugin::install(app::Engine& engine) {
@@ -70,6 +74,10 @@ namespace oly::camera2d {
 
     if (engine.world().tryResource<Viewport>() == nullptr) {
       engine.world().insertResource(Viewport{});
+    }
+
+    if (engine.world().tryResource<SimulationSettings>() == nullptr) {
+      engine.world().insertResource(config_.simulation);
     }
 
     engine.addSystem<&moveCamera>(app::Update{}, "moveCamera");

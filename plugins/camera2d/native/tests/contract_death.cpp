@@ -5,6 +5,7 @@
 #include <cstring>
 #include <vector>
 
+#include "oly/camera2d/plugin.hpp"
 #include "oly/camera2d/view.hpp"
 #include "oly/core/assert.hpp"
 
@@ -39,11 +40,18 @@ namespace {
     oly::camera2d::screenToWorld(oly::camera2d::Camera{0.0f, 0.0f, 1.0f}, oly::camera2d::Viewport{}, {0.0f, 0.0f});
   }
 
+  void zoomRangeInvalid() {
+    const oly::camera2d::CameraRules rules{.settings = {.minimumZoom = 0.0f}};
+
+    oly::camera2d::advanceCamera(oly::camera2d::Camera{0.0f, 0.0f, 1.0f}, {}, rules, 1.0f / 60.0f);
+  }
+
 }
 
 int main(int argumentCount, char** arguments) {
   static const std::vector<Case> cases = {
     {"viewport_not_set", viewportNotSet, {"screenToWorld", "Viewport"}},
+    {"zoom_range_invalid", zoomRangeInvalid, {"SimulationSettings", "minimumZoom"}},
   };
 
   if (argumentCount != 2) {

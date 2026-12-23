@@ -270,6 +270,7 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 | Message | Origin | In TypeScript | Cause | Fix |
 |---|---|---|---|---|
 | `screenToWorld: Viewport <w>x<h> is not above 0`, `worldToScreen: ...`, `visibleArea: ...` | `screenToWorld`, `worldToScreen`, `visibleArea` | none | the game did not write the `Viewport` | write the logical size of the window to the resource `Viewport` |
+| `advanceCamera: SimulationSettings minimumZoom=<value> maximumZoom=<value> is not a zoom range above 0` | `advanceCamera` | none | `minimumZoom` not above 0, or `maximumZoom` under it | pass `0 < minimumZoom <= maximumZoom` |
 
 #### `math`
 
