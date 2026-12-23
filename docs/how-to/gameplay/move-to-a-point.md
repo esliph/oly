@@ -52,10 +52,12 @@ OLY_SYSTEM(moveToDestination);
 **Where you own the `Engine`** (native):
 
 ```cpp
-engine.addSystem<&moveToDestination>(oly::app::Update{}, "moveToDestination");
+engine.addSystem<&moveToDestination>(oly::app::Update{}, "moveToDestination").after<&movePlayer>();
 
 engine.world().spawn(oly::essentials2d::Position{0.0f, 0.0f}, game::Destination{{320.0f, 180.0f}});
 ```
+
+`movePlayer` of the template writes `Position` in the same phase, so `moveToDestination` needs the constraint `after`.
 
 For an entity that another system pushes or that collides, write a velocity to `Body` instead of the `Position`: [Steer a homing projectile](homing-projectile.md).
 

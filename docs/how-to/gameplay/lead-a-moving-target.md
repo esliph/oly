@@ -76,11 +76,13 @@ OLY_SYSTEM(fireAhead);
 
 ```cpp
 engine.addSystem<&expire>(oly::app::Update{}, "expire");
-engine.addSystem<&fireAhead>(oly::app::Update{}, "fireAhead");
+engine.addSystem<&fireAhead>(oly::app::Update{}, "fireAhead").after<&movePlayer>();
 
 engine.world().spawn(game::Turret{}, oly::essentials2d::Position{320.0f, 320.0f}, game::Weapon{0.5f, 0.0f});
 engine.world().spawn(game::Target{}, oly::essentials2d::Position{40.0f, 80.0f}, oly::physics2d::Body{120.0f, 0.0f});
 ```
+
+`fireAhead` reads the `Position` that `movePlayer` writes in the same phase, hence the constraint.
 
 For a bullet that follows the target while it flies, see [Steer a homing projectile](homing-projectile.md).
 

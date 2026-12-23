@@ -34,7 +34,7 @@ void followPlayer(oly::app::Query<const oly::essentials2d::Position, oly::ecs::W
 OLY_SYSTEM(followPlayer);
 ```
 
-The engine does not draw, so the camera reaches the screen through the drawing code. A render system cannot read `Camera`, a World resource; `camera2d` publishes it to the render phases as the frame resource `LateCamera` ([The late camera](../../reference/plugins/camera2d.md#the-late-camera)). In `desktop/main.cpp`, replace the template's `draw` with one that applies it:
+The engine does not draw, so the camera reaches the screen through the drawing code. A render system cannot read `Camera`, a World resource; `camera2d` publishes it to the render phases as the frame resource `LateCamera` ([The late camera](../../reference/plugins/camera2d.md#the-late-camera)). In `desktop/main.cpp`, include `"oly/camera2d/plugin.hpp"` and replace the template's `draw` with one that applies it:
 
 ```cpp
 void draw(oly::app::Extracted<PlayerSnapshot> snapshot, oly::app::FrameRes<oly::sdl_renderer::Device> device, oly::app::FrameRes<const oly::camera2d::LateCamera> late) {
