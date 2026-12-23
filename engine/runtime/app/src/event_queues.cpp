@@ -4,6 +4,7 @@
 #include <cstring>
 
 namespace oly::app::detail {
+
   void EventStaging::push(EventTypeId type, const void* event, uint32_t size) {
     if (bytes_.size() <= type) {
       bytes_.resize(type + 1);
@@ -77,6 +78,7 @@ namespace oly::app::detail {
       }
 
       std::vector<std::byte>& pending = queues_[type].pending;
+
       pending.insert(pending.end(), bytes.begin(), bytes.end());
       bytes.clear();
     }
@@ -134,4 +136,5 @@ namespace oly::app::detail {
 
     return names;
   }
+
 }

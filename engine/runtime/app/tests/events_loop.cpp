@@ -23,20 +23,25 @@ using oly::app::UpdateAfter;
 struct Health {
   float value;
 };
+
 struct Enemy {};
 struct Coin {};
+
 struct Ping {
   uint32_t value;
 };
+
 struct EnemyDied {
   oly::ecs::Entity entity;
   float x, y;
 };
+
 struct CoinDropped {
   oly::ecs::Entity coin;
 };
 
 namespace {
+
   struct Recorder {
     std::vector<std::string> trace;
     std::vector<uint32_t> batchSizes;
@@ -88,6 +93,7 @@ namespace {
 
   void dropCoin(HandlerContext& context) {
     Recorder& recorder = *static_cast<Recorder*>(context.userData());
+
     recorder.trace.push_back("dropCoin");
     recorder.batchSizes.push_back(context.eventCount());
 
@@ -99,6 +105,7 @@ namespace {
 
   void addScore(HandlerContext& context) {
     Recorder& recorder = *static_cast<Recorder*>(context.userData());
+
     recorder.trace.push_back("addScore");
 
     for (const EnemyDied& died : context.events<EnemyDied>()) {
@@ -180,12 +187,16 @@ namespace {
     fixture.engine.on<EnemyDied>("destroyDead", destroyDead, &fixture.recorder);
     fixture.engine.on<CoinDropped>("countCoin", countCoin, &fixture.recorder);
   }
+
 }
 
 TEST_CASE("reference flow: damage, coin, score and destruction at the end of dispatch") {
   Fixture fixture;
+
   registerReferenceFlow(fixture);
+
   const oly::ecs::Entity enemy = spawnEnemy(fixture.world);
+
   fixture.start();
 
   fixture.step();
@@ -196,20 +207,27 @@ TEST_CASE("reference flow: damage, coin, score and destruction at the end of dis
   CHECK(fixture.recorder.trace == std::vector<std::string>{"dropCoin", "addScore", "destroyDead", "countCoin"});
 
   uint32_t coins = 0;
+
   fixture.world.query<const Position>(oly::ecs::With<Coin>{}).each([&](const Position& position) {
     CHECK(position.x == 3);
     CHECK(position.y == 4);
     ++coins;
   });
+
   CHECK(coins == 1);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("repeated event: two deaths of the same enemy in the same batch") {
   Fixture fixture;
+
   fixture.recorder.deathsEmittedPerStep = 2;
+
   registerReferenceFlow(fixture);
+
   const oly::ecs::Entity enemy = spawnEnemy(fixture.world);
+
   fixture.start();
 
   fixture.step();
@@ -219,29 +237,39 @@ TEST_CASE("repeated event: two deaths of the same enemy in the same batch") {
   CHECK(fixture.recorder.score == 2);
 
   uint32_t coins = 0;
+
   fixture.world.query<const Position>(oly::ecs::With<Coin>{}).each([&](const Position&) { ++coins; });
+
   CHECK(coins == 2);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("entity destroyed in an earlier round arrives dead in the next round") {
   Fixture fixture;
+
   fixture.engine.on<EnemyDied>("destroy", destroyThenAnnounce, &fixture.recorder);
   fixture.engine.on<CoinDropped>("observe", observeDestroyed, &fixture.recorder);
+
   const oly::ecs::Entity entity = fixture.world.spawn(Position{0, 0});
+
   fixture.start();
+
   fixture.engine.emit(EnemyDied{entity, 0, 0});
 
   fixture.step();
 
   CHECK(!fixture.recorder.aliveInNextRound);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("handlers run in a paused step") {
   Fixture fixture;
+
   fixture.engine.addSystem<&emitPingWhilePaused>(Update{}, "emit").whilePaused();
   fixture.engine.on<Ping>("pings", recordPingValues, &fixture.recorder);
+
   fixture.start();
   fixture.engine.pause();
 
@@ -249,41 +277,55 @@ TEST_CASE("handlers run in a paused step") {
 
   CHECK(fixture.recorder.pings == std::vector<uint32_t>{1});
   CHECK(fixture.engine.time() == 0.0);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("event emitted in Extract is dispatched in the next step") {
   Fixture fixture;
+
   fixture.engine.addSystem<&renderEmitsOnce>(Extract{}, "render");
   fixture.engine.on<Ping>("ping", recordPingInLog, &fixture.log);
+
   fixture.start();
+
   CHECK(fixture.log.calls == std::vector<std::string>{"render"});
 
   fixture.step();
+
   CHECK(fixture.log.calls == std::vector<std::string>{"render", "ping", "render"});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("event emitted outside frame goes to the next step") {
   Fixture fixture;
+
   fixture.engine.on<Ping>("pings", recordPingValues, &fixture.recorder);
+
   fixture.engine.emit(Ping{7});
 
   fixture.engine.frame(0.0);
+
   CHECK(fixture.recorder.pings.empty());
 
   fixture.engine.frame(1.0 / 60);
+
   CHECK(fixture.recorder.pings == std::vector<uint32_t>{7});
 
   fixture.engine.frame(2.0 / 60);
+
   CHECK(fixture.recorder.pings == std::vector<uint32_t>{7});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("handler sees the time() of the step start, same as the systems") {
   Fixture fixture;
+
   fixture.engine.addSystem<&emitPingEveryStep>(Update{}, "emit");
   fixture.engine.on<Ping>("time", recordHandlerTime, &fixture.recorder);
+
   fixture.start();
 
   fixture.step();
@@ -291,5 +333,6 @@ TEST_CASE("handler sees the time() of the step start, same as the systems") {
 
   CHECK(fixture.recorder.systemTimes == std::vector<double>{0.0, 1.0 / 60});
   CHECK(fixture.recorder.handlerTimes == fixture.recorder.systemTimes);
+
   CHECK_INVARIANTS(fixture.world);
 }

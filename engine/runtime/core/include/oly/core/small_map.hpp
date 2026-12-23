@@ -8,6 +8,7 @@
 #include "oly/core/assert.hpp"
 
 namespace oly::core {
+
   // Map as a vector sorted by key: good for few elements and in-order traversal.
   template <class K, class V>
   class SmallMap {
@@ -19,28 +20,31 @@ namespace oly::core {
 
    public:
     auto* find(this auto& self, K key) noexcept {
-      auto it = self.lowerBound(key);
+      const auto it = self.lowerBound(key);
       return (it != self.items_.end() && it->first == key) ? &it->second : nullptr;
     }
 
     // May invalidate earlier references.
     V& insert(K key, V value) {
       auto it = lowerBound(key);
+
       OLY_ASSERT(it == items_.end() || it->first != key, "SmallMap::insert duplicate key");
 
       it = items_.insert(it, value_type(key, std::move(value)));
+
       return it->second;
     }
 
     // Returns whether the key was there. Invalidates iterators and references after the key.
     bool erase(K key) {
-      auto it = lowerBound(key);
+      const auto it = lowerBound(key);
 
       if (it == items_.end() || it->first != key) {
         return false;
       }
 
       items_.erase(it);
+
       return true;
     }
 
@@ -62,4 +66,5 @@ namespace oly::core {
       return std::lower_bound(self.items_.begin(), self.items_.end(), key, [](const value_type& item, K target) static { return item.first < target; });
     }
   };
+
 }

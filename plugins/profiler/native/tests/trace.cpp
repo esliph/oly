@@ -31,6 +31,7 @@ using oly::profiler::Plugin;
 using trace_reader::Event;
 
 namespace {
+
 #if defined(__EMSCRIPTEN__)
   constexpr uint32_t threads = 1;
 #else
@@ -85,6 +86,7 @@ namespace {
 
     std::vector<Event> trace() const {
       std::ostringstream out;
+
       profiler.writeTrace(out);
 
       return trace_reader::eventsOf(trace_reader::parse(out.str()));
@@ -108,6 +110,7 @@ namespace {
 
     return result;
   }
+
 }
 
 TEST_CASE("the events of one thread nest or lie apart, in both modes") {
@@ -119,7 +122,9 @@ TEST_CASE("the events of one thread nest or lie apart, in both modes") {
 #endif
 
     CAPTURE(pipelined);
+
     Fixture fixture(threads, pipelined);
+
     fixture.addParallelSystem();
     fixture.engine.addSystem<&sleepFiveMilliseconds>(oly::app::Render{}, "draw");
     fixture.profiler.start();
@@ -130,6 +135,7 @@ TEST_CASE("the events of one thread nest or lie apart, in both modes") {
 
     for (const Event* event : complete(events)) {
       const uint64_t start = trace_reader::nanosecondsOf(event->timestamp);
+
       byThread[event->thread].emplace_back(start, start + trace_reader::nanosecondsOf(event->duration));
     }
 
@@ -137,6 +143,7 @@ TEST_CASE("the events of one thread nest or lie apart, in both modes") {
       std::sort(spans.begin(), spans.end(), [](const auto& left, const auto& right) static {
         return left.first != right.first ? left.first < right.first : left.second > right.second;
       });
+
       std::vector<uint64_t> open;
 
       for (const auto& [start, end] : spans) {
@@ -145,7 +152,9 @@ TEST_CASE("the events of one thread nest or lie apart, in both modes") {
         }
 
         const bool nested = open.empty() || end <= open.back();
+
         CHECK_MESSAGE(nested, "thread ", thread, " has a span [", start, ", ", end, "] that starts inside another");
+
         open.push_back(end);
       }
     }
@@ -154,16 +163,19 @@ TEST_CASE("the events of one thread nest or lie apart, in both modes") {
 
 TEST_CASE("the trace holds every interval once, on its lane") {
   Fixture fixture;
+
   fixture.addParallelSystem();
   fixture.profiler.start();
   fixture.run(4);
 
   const std::vector<Event> events = fixture.trace();
   const std::vector<const Event*> spans = complete(events);
+
   size_t intervals = 0;
 
   for (uint32_t index = 0; index < fixture.profiler.frameCount(); ++index) {
     const FrameSample sample = fixture.profiler.frame(index);
+
     intervals += sample.intervals.size();
 
     for (const Interval& interval : sample.intervals) {
@@ -174,7 +186,9 @@ TEST_CASE("the trace holds every interval once, on its lane") {
       uint32_t matches = 0;
 
       for (const Event* event : spans) {
-        matches += event->category == "system" && event->name == interval.name && event->thread == interval.lane && event->timestamp == microseconds(interval.startNanoseconds) && event->duration == microseconds(interval.endNanoseconds - interval.startNanoseconds) ? 1 : 0;
+        const bool isTheRun = event->category == "system" && event->name == interval.name && event->thread == interval.lane && event->timestamp == microseconds(interval.startNanoseconds) && event->duration == microseconds(interval.endNanoseconds - interval.startNanoseconds);
+
+        matches += isTheRun ? 1 : 0;
       }
 
       CHECK(matches == 1);
@@ -187,11 +201,13 @@ TEST_CASE("the trace holds every interval once, on its lane") {
 
 TEST_CASE("each frame, step and phase mark is named in the frames lane") {
   Fixture fixture;
+
   fixture.profiler.start();
   fixture.run(3);
 
   const std::vector<Event> events = fixture.trace();
   const FrameSample sample = fixture.profiler.frame(fixture.profiler.frameCount() - 1);
+
   uint32_t frameMarks = 0;
   uint32_t stepMarks = 0;
   uint32_t extractMarks = 0;
@@ -203,6 +219,7 @@ TEST_CASE("each frame, step and phase mark is named in the frames lane") {
     }
 
     CHECK(event->thread == oly::profiler::FramesLane);
+
     frameMarks += event->name == "frame " + std::to_string(sample.number) ? 1 : 0;
     stepMarks += event->name == "step 0" ? 1 : 0;
     extractMarks += event->name == "extract" ? 1 : 0;
@@ -217,12 +234,14 @@ TEST_CASE("each frame, step and phase mark is named in the frames lane") {
 
 TEST_CASE("a block span nests inside its system on the system's thread") {
   Fixture fixture;
+
   fixture.addParallelSystem();
   fixture.profiler.start();
   fixture.run(3);
 
   const std::vector<Event> events = fixture.trace();
   const std::vector<const Event*> spans = complete(events);
+
   uint32_t nested = 0;
 
   for (const Event* block : spans) {
@@ -232,16 +251,21 @@ TEST_CASE("a block span nests inside its system on the system's thread") {
 
     const uint64_t blockStart = trace_reader::nanosecondsOf(block->timestamp);
     const uint64_t blockEnd = blockStart + trace_reader::nanosecondsOf(block->duration);
+
     bool inside = false;
     bool sameThread = false;
 
     for (const Event* system : spans) {
-      if (system->category != "system" || system->name != block->name || system->thread != block->thread) {
+      const bool isAnotherSpan = system->category != "system" || system->name != block->name || system->thread != block->thread;
+
+      if (isAnotherSpan) {
         continue;
       }
 
       sameThread = true;
+
       const uint64_t systemStart = trace_reader::nanosecondsOf(system->timestamp);
+
       inside = inside || (blockStart >= systemStart && blockEnd <= systemStart + trace_reader::nanosecondsOf(system->duration));
     }
 
@@ -256,6 +280,7 @@ TEST_CASE("a block span nests inside its system on the system's thread") {
 
 TEST_CASE("every lane is named") {
   Fixture fixture;
+
   fixture.profiler.start();
   fixture.run(3);
 
@@ -290,6 +315,7 @@ TEST_CASE("every lane is named") {
 
 TEST_CASE("a name with a quote or a backslash stays valid JSON") {
   Fixture fixture;
+
   fixture.engine.addSystem<&idle>(Update{}, "a\"b\\c");
   fixture.profiler.start();
   fixture.run(3);
@@ -305,12 +331,15 @@ TEST_CASE("a name with a quote or a backslash stays valid JSON") {
 
 TEST_CASE("a control character in a name is escaped") {
   Fixture fixture;
+
   fixture.engine.addSystem<&idle>(Update{}, "tab\there");
   fixture.profiler.start();
   fixture.run(3);
 
   std::ostringstream out;
+
   fixture.profiler.writeTrace(out);
+
   const std::string text = out.str();
 
   CHECK(text.contains("tab\\u0009here"));
@@ -322,7 +351,9 @@ TEST_CASE("times are exact microseconds, padded to three decimals") {
 
   for (const auto& [nanoseconds, text] : cases) {
     CAPTURE(nanoseconds);
+
     std::ostringstream out;
+
     oly::profiler::detail::writeMicroseconds(out, nanoseconds);
 
     CHECK(out.str() == text);
@@ -334,26 +365,34 @@ TEST_CASE("a global locale with digit grouping leaves the numbers of the trace p
     char do_thousands_sep() const override {
       return ',';
     }
+
     std::string do_grouping() const override {
       return "\1";
     }
   };
 
   Fixture fixture;
+
   fixture.addParallelSystem(64);
   fixture.profiler.start();
   fixture.run(3);
 
   const std::locale previous = std::locale::global(std::locale(std::locale::classic(), new Grouping));
+
   const std::filesystem::path path = std::filesystem::temp_directory_path() / "oly_profiler_locale_trace.json";
   std::ostringstream stream;
+
   fixture.profiler.writeTrace(stream);
+
   const bool written = fixture.profiler.writeTrace(path);
+
   std::locale::global(previous);
 
   REQUIRE(written);
+
   std::ifstream file(path, std::ios::binary);
   const std::string fileText((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+
   std::filesystem::remove(path);
 
   uint32_t blockNumbersAboveNine = 0;
@@ -371,6 +410,7 @@ TEST_CASE("a global locale with digit grouping leaves the numbers of the trace p
 
 TEST_CASE("an unwritable path returns false") {
   Fixture fixture;
+
   fixture.profiler.start();
   fixture.run(3);
 

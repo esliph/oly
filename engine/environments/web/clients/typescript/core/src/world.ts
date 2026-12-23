@@ -23,11 +23,8 @@ type SpawnValuesByName = Readonly<Record<string, Readonly<Record<string, unknown
 
 let worldInternals!: WorldInternals;
 
-/**
- * Throws ContractError for use after `dispose`, a dead entity, a missing component in `get`/`set`, an unknown
- * field and a direct structural change during eachBlock or during `Engine.frame`.
- */
 export class World {
+
   readonly handle: number;
 
   // Incremented by Query.eachBlock: a structural change with an iteration in progress is a contract error.
@@ -112,21 +109,18 @@ export class World {
 
   get<F extends Fields>(entity: Entity, type: ComponentType<string, F>): ValueOf<F> {
     const address = this.#addressOf("get", entity, type, false);
-
     return readValue<F>(this.#bridge.heap, type.layout, address);
   }
 
   set<F extends Fields>(entity: Entity, type: ComponentType<string, F>, value: ValueInput<F>): void {
     const address = this.#addressOf("set", entity, type);
+
     assertKnownFields("set", entity, type, value);
 
     writeFields(this.#bridge.heap, type.layout, address, value, { operation: "set", entity, type });
   }
 
-  /**
-   * Memoized by spec: the same combination (with the read/write order) returns the same Query. Throws
-   * ContractError for a tag in read/write or a type repeated in read/write.
-   */
+  /** Memoized by spec: the same combination (with the read/write order) returns the same Query. */
   query(spec: QuerySpec): Query {
     this.#assertUsable("query");
 
@@ -143,6 +137,7 @@ export class World {
       if (type.kind === "tag") {
         throw new ContractError(`query type=${type.name}: a tag cannot go in read or write; use with/without`);
       }
+
       if (seen.has(type)) {
         throw new ContractError(`query type=${type.name}: type repeated in read/write`);
       }
@@ -155,7 +150,8 @@ export class World {
     const withIds = filterIds(withTypes);
     const withoutIds = filterIds(withoutTypes);
 
-    const key = [read, write].map((types) => idsOf(types).join(",")).join("|") + `|${withIds}|${withoutIds}`;
+    const readWriteKey = [read, write].map((types) => idsOf(types).join(",")).join("|");
+    const key = `${readWriteKey}|${withIds}|${withoutIds}`;
     const cached = this.#queries.get(key);
 
     if (cached) {
@@ -165,6 +161,7 @@ export class World {
     const ids = [...idsOf(read), ...idsOf(write), ...withIds, ...withoutIds];
     const handle = this.#bridge.queryCreate(this.handle, ids, read.length, write.length, withIds.length, withoutIds.length);
     const query = new Query(this, this.#bridge, handle, read, write);
+
     this.#queries.set(key, query);
 
     return query;
@@ -180,9 +177,11 @@ export class World {
     if (this.#disposed) {
       return;
     }
+
     if (!this.#owned) {
       throw new ContractError("dispose: World belongs to the Engine; use engine.dispose()");
     }
+
     if (this.#iterationDepth > 0) {
       throw new ContractError("dispose: World in iteration (eachBlock); dispose after the loop");
     }
@@ -193,7 +192,8 @@ export class World {
 
   #addToEntity(entity: Entity, type: SchemaType, value: Readonly<Record<string, unknown>> | undefined): void {
     const componentId = componentIdOf(this.#runtime, type);
-    const address = writeValue(this.#bridge, type.kind === "tag" ? null : type.layout, value, { operation: "add", entity, type });
+    const layout = type.kind === "tag" ? null : type.layout;
+    const address = writeValue(this.#bridge, layout, value, { operation: "add", entity, type });
 
     this.#bridge.add(this.handle, entity, componentId, address);
   }
@@ -222,6 +222,7 @@ export class World {
     this.#assertStructuralChangeAllowed("spawn");
 
     const valuesByName = values ?? {};
+
     assertSpawnArguments(this.#runtime, types, valuesByName);
 
     const entity = create();
@@ -239,6 +240,7 @@ export class World {
     if (this.#structureLocked) {
       throw contractError(operation, entity, type, "direct structural change during frame; use context.spawn/destroy/add/remove");
     }
+
     if (this.#iterationDepth > 0) {
       throw contractError(operation, entity, type, "structural change during eachBlock");
     }

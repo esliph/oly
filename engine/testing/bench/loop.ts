@@ -56,6 +56,7 @@ function emptyTsSystem(): void {}
 
 function firstEntity(engine: Engine): Entity {
   let first = -1;
+
   engine.world.query({ read: [Position] }).eachBlock((block) => {
     if (first < 0 && block.count > 0) {
       first = block.entity(0);
@@ -74,6 +75,7 @@ function makeEngineCase(runtime: Runtime, name: string, setup: (engine: Engine) 
 
   setup(engine);
   engine.frame(0);
+
   let executed = 0;
 
   return {
@@ -199,7 +201,9 @@ function measureEmptySystems(runtime: Runtime, rounds: number): EmptySystemsRow[
       makeEngineCase(runtime, "ts", (engine) => addGrouped(engine, 0, count)),
       makeEngineCase(runtime, "zero", () => {}),
     ];
+
     const summaries = measureNanosecondsPerStep(cases, EmptySteps, rounds);
+
     cases.forEach((entry) => entry.dispose());
 
     const cpp = summaries.get("cpp")!;
@@ -223,7 +227,9 @@ function measureInterleaving(runtime: Runtime, rounds: number): InterleavingRow[
       makeEngineCase(runtime, "alternating", (engine) => addAlternating(engine, half)),
       makeEngineCase(runtime, "grouped", (engine) => addGrouped(engine, half, half)),
     ];
+
     const summaries = measureNanosecondsPerStep(cases, EmptySteps, rounds);
+
     cases.forEach((entry) => entry.dispose());
 
     const alternating = summaries.get("alternating")!;
@@ -235,14 +241,18 @@ function measureInterleaving(runtime: Runtime, rounds: number): InterleavingRow[
 
 function measureBoundaryInLoop(runtime: Runtime, sizes: number[], rounds: number): { rows: BoundaryRow[]; correct: boolean } {
   let correct = true;
+
   const rows = sizes.map((size) => {
     const cases = [
       makeEngineCase(runtime, "cpp-loop", (engine) => void engine.addNativeSystem(Phase.Update, "move"), size),
       makeEngineCase(runtime, "ts-loop", (engine) => void engine.addSystem(Phase.Update, "move", moveTsSystem), size),
       makeManualCase(size),
     ];
+
     const summaries = measureNanosecondsPerStep(cases, Math.ceil(TargetWork / size), rounds);
+
     correct = verifyPositions(cases, `N=${size}`) && correct;
+
     cases.forEach((entry) => entry.dispose());
 
     const nsPerEntity = Object.fromEntries(
@@ -305,6 +315,7 @@ async function main(): Promise<void> {
     sizes: options.sizes,
     rounds: options.rounds,
   };
+
   writeFileSync(options.outPath, JSON.stringify({ meta, emptySystems, interleaving, boundaryInLoop: boundary.rows }, null, 2));
 
   printTables(emptySystems, interleaving, boundary.rows);

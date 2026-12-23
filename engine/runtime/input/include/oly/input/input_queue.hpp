@@ -6,6 +6,7 @@
 #include "oly/input/physical_button.hpp"
 
 namespace oly::input {
+
   class ActionMap;
 
   // Host input recorded on the frame thread and replayed into an ActionMap at the synchronization point.
@@ -31,11 +32,12 @@ namespace oly::input {
     void pointerMove(float x, float y);
     void releaseAll();
 
-    // In arrival order, then empties the queue; the capacity stays.
+    // Empties the queue; the capacity stays.
     void applyTo(ActionMap& actions);
 
     bool empty() const noexcept {
       return entries_.empty();
     }
   };
+
 }

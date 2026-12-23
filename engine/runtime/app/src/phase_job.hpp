@@ -12,6 +12,7 @@
 #include "oly/core/job_pool.hpp"
 
 namespace oly::app::detail {
+
   // The constraint edges among the systems of one segment of a phase, by slot within the segment.
   struct SegmentGraph {
     uint32_t firstSlot = 0;
@@ -151,4 +152,5 @@ namespace oly::app::detail {
   struct PhaseRuns {
     std::vector<std::deque<PhaseSegment>> segments; // [PhaseId]
   };
+
 }

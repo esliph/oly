@@ -3,6 +3,7 @@
 #include <algorithm>
 
 namespace oly::render2d::detail {
+
   uint64_t ChunkVersions::versionOf(ecs::Entity entity, std::span<const uint16_t, ChunkTiles> tiles) {
     const auto [found, added] = entries_.try_emplace(entityKey(entity));
     Entry& entry = found->second;
@@ -18,4 +19,5 @@ namespace oly::render2d::detail {
   void ChunkVersions::forgetAllExcept(const DrawList& drawList) {
     std::erase_if(entries_, [&](const auto& entry) { return !drawList.chunkOfEntity.contains(entry.first); });
   }
+
 }

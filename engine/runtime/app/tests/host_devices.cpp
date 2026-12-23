@@ -19,6 +19,7 @@ using oly::app::Render;
 using oly::app::Viewport;
 
 namespace {
+
   struct DeviceLog {
     std::vector<std::string> events;
     bool acceptFrames = true;
@@ -84,7 +85,9 @@ namespace {
       return engine.frameResource<DisplaySettings>();
     }
   };
+
 }
+
 TEST_CASE("letterbox fills a window of the same aspect") {
   const Viewport viewport = letterbox({1280, 720}, {640, 360});
 
@@ -139,6 +142,7 @@ TEST_CASE("EngineConfig::display is the initial DisplaySettings") {
 
 TEST_CASE("a change of DisplaySettings::vsync reaches the device once, before the next beginFrame") {
   DeviceFixture fixture;
+
   fixture.frame();
   fixture.log.events.clear();
   fixture.display().vsync = false;
@@ -150,7 +154,9 @@ TEST_CASE("a change of DisplaySettings::vsync reaches the device once, before th
 
 TEST_CASE("vsync written twice in one frame reaches the device once with the last value") {
   DeviceFixture fixture;
+
   fixture.frame();
+
   fixture.script.writes = {false, true};
   fixture.frame();
   fixture.log.events.clear();
@@ -180,8 +186,10 @@ TEST_CASE("no change of vsync, no call") {
 
 TEST_CASE("a frame the device skips still takes the vsync request") {
   DeviceFixture fixture;
+
   fixture.frame();
   fixture.log.events.clear();
+
   fixture.display().vsync = false;
   fixture.log.acceptFrames = false;
 
@@ -213,7 +221,9 @@ TEST_CASE("a pipelined engine passes a vsync change to the device once, and noth
   DeviceLog log;
   oly::ecs::World world;
   Engine engine(world, EngineConfig{.threadCount = 2, .pipelined = true, .display = {}});
+
   engine.provideFrameService<GpuDevice, RecordingDevice>("recording", [&log](Engine&) { return std::make_unique<RecordingDevice>(log); });
+
   double now = 0.0;
 
   const auto frame = [&] {
@@ -229,6 +239,7 @@ TEST_CASE("a pipelined engine passes a vsync change to the device once, and noth
 
   log.events.clear();
   engine.frameResource<DisplaySettings>().vsync = false;
+
   frame();
   frame();
 

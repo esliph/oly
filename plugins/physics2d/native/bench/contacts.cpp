@@ -14,12 +14,12 @@
 #include "oly/shapes2d/geometry.hpp"
 
 namespace {
+
   constexpr float Radius = 2.0f;
   constexpr float Spacing = 3.0f;
 
   oly::app::EngineConfig configWithThreads(uint32_t threadCount) {
     oly::app::EngineConfig config;
-
     config.threadCount = threadCount;
 
     return config;
@@ -35,8 +35,10 @@ namespace {
       : engine(world, configWithThreads(threadCount)) {
       engine.declareEvent<oly::physics2d::ContactBegan>();
       engine.declareEvent<oly::physics2d::ContactEnded>();
+
       engine.installPlugin<oly::essentials2d::Plugin>();
       engine.installPlugin<oly::physics2d::Plugin>();
+
       engine.frame(0.0);
     }
 
@@ -61,10 +63,12 @@ namespace {
 
     return positions;
   }
+
 }
 
 static void BM_StepWithColliders(benchmark::State& state) {
   const auto colliderCount = static_cast<uint32_t>(state.range(0));
+
   Scene scene(static_cast<uint32_t>(state.range(1)));
 
   for (const oly::essentials2d::Position& position : latticePositions(colliderCount)) {
@@ -83,6 +87,7 @@ static void BM_StepWithColliders(benchmark::State& state) {
 
 static void BM_StepWithoutColliders(benchmark::State& state) {
   const auto colliderCount = static_cast<uint32_t>(state.range(0));
+
   Scene scene(static_cast<uint32_t>(state.range(1)));
 
   for (const oly::essentials2d::Position& position : latticePositions(colliderCount)) {
@@ -99,9 +104,10 @@ static void BM_StepWithoutColliders(benchmark::State& state) {
 }
 
 static void BM_AllPairs(benchmark::State& state) {
+  const auto colliderCount = static_cast<uint32_t>(state.range(0));
   std::vector<oly::shapes2d::WorldCircle> circles;
 
-  for (const oly::essentials2d::Position& position : latticePositions(static_cast<uint32_t>(state.range(0)))) {
+  for (const oly::essentials2d::Position& position : latticePositions(colliderCount)) {
     circles.push_back(oly::shapes2d::WorldCircle{position.x, position.y, Radius});
   }
 

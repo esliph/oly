@@ -3,11 +3,13 @@
 #include <algorithm>
 
 namespace oly::ecs::detail {
+
   namespace {
+
     std::vector<ComponentId> dataTypes(const Signature& signature) {
       std::vector<ComponentId> dataComponents;
 
-      for (ComponentId componentId : signature) {
+      for (const ComponentId componentId : signature) {
         if (!typeInfo(componentId).tag) {
           dataComponents.push_back(componentId);
         }
@@ -15,6 +17,7 @@ namespace oly::ecs::detail {
 
       return dataComponents;
     }
+
   }
 
   Archetype::Archetype(ArchetypeId id, Signature signature)
@@ -24,7 +27,7 @@ namespace oly::ecs::detail {
       table(columnTypes) {}
 
   uint16_t columnOf(const Archetype& archetype, ComponentId componentId) noexcept {
-    auto it = std::lower_bound(archetype.columnTypes.begin(), archetype.columnTypes.end(), componentId);
+    const auto it = std::lower_bound(archetype.columnTypes.begin(), archetype.columnTypes.end(), componentId);
 
     if (it == archetype.columnTypes.end() || *it != componentId) {
       return NoColumn;
@@ -68,4 +71,5 @@ namespace oly::ecs::detail {
 
     return edge;
   }
+
 }

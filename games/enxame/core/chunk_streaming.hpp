@@ -7,6 +7,7 @@
 #include "chunk_format.hpp"
 
 namespace enxame {
+
   // The chunks within `radius` of the one under the camera, sorted by y then x and clipped to the map.
   std::vector<ChunkCoordinate> chunksNear(float cameraX, float cameraY, float tileSize, uint32_t radius);
 
@@ -15,4 +16,5 @@ namespace enxame {
    public:
     std::pair<float, float> positionAt(uint32_t step) const;
   };
+
 }

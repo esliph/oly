@@ -26,6 +26,7 @@ using oly::app::Update;
 using oly::app::UpdateBefore;
 
 namespace {
+
   constexpr uint32_t ParallelSlot = 1;
   constexpr uint32_t Blocks = 16;
 
@@ -92,6 +93,7 @@ namespace {
 
   void readFinishedRecord(oly::app::FrameRes<Seen> seen) {
     const FrameRecord& record = seen->engine->lastFrameRecord();
+
     seen->steps = record.steps().size();
     seen->firstStepStart = record.steps().empty() ? 0 : record.steps()[0].startNanoseconds;
   }
@@ -99,11 +101,14 @@ namespace {
   size_t allocationsOfWarmFrames(bool timed) {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSystem<&idle>(Update{}, "update");
     engine.addSystem<&idle>(Extract{}, "extract");
     engine.addSystem<&idle>(Render{}, "draw");
+
     engine.setTimingEnabled(timed);
     engine.frame(0.0);
+
     int frameIndex = 1;
 
     for (; frameIndex <= 5; ++frameIndex) {
@@ -118,26 +123,31 @@ namespace {
 
     return allocationCount() - before;
   }
+
 }
 
 TEST_CASE("a frame that runs three steps records three, in order") {
   for (const uint32_t threads : ThreadCounts) {
     CAPTURE(threads);
+
     Fixture fixture(threads);
 
     fixture.threeSteps();
 
     const FrameRecord& record = fixture.engine.lastFrameRecord();
     const std::span<const StepTiming> steps = record.steps();
+
     REQUIRE(steps.size() == 3);
     CHECK(record.frame().steps == 3);
     CHECK(record.frame().stepsStartNanoseconds <= steps[0].startNanoseconds);
     CHECK(record.frame().stepsEndNanoseconds >= steps[2].endNanoseconds);
+
     CHECK(steps[0].endNanoseconds <= steps[1].startNanoseconds);
     CHECK(steps[1].endNanoseconds <= steps[2].startNanoseconds);
 
     for (uint32_t step = 0; step < 3; ++step) {
       CAPTURE(step);
+
       CHECK(namesOf(record.stepSystems(step)) == std::vector<std::string>{"before", "parallel"});
 
       for (const SystemTiming& timing : record.stepSystems(step)) {
@@ -152,21 +162,26 @@ TEST_CASE("a frame that runs three steps records three, in order") {
 TEST_CASE("each step keeps the blocks of its own run") {
   for (const uint32_t threads : ThreadCounts) {
     CAPTURE(threads);
+
     Fixture fixture(threads);
 
     fixture.threeSteps();
 
     const FrameRecord& record = fixture.engine.lastFrameRecord();
+
     REQUIRE(record.steps().size() == 3);
+
     bool workerTookBlocks = false;
 
     for (uint32_t step = 0; step < 3; ++step) {
       CAPTURE(step);
+
       uint32_t blocks = 0;
 
       for (const BlockTiming& block : record.stepBlocks(step, ParallelSlot)) {
         blocks += block.blocks;
         workerTookBlocks = workerTookBlocks || block.thread != 0;
+
         CHECK(block.startNanoseconds >= record.steps()[step].startNanoseconds);
         CHECK(block.endNanoseconds <= record.steps()[step].endNanoseconds);
       }
@@ -183,16 +198,19 @@ TEST_CASE("each step keeps the blocks of its own run") {
 TEST_CASE("each step keeps its flushes, inside the step") {
   for (const uint32_t threads : ThreadCounts) {
     CAPTURE(threads);
+
     Fixture fixture(threads);
 
     fixture.threeSteps();
 
     const FrameRecord& record = fixture.engine.lastFrameRecord();
+
     REQUIRE(record.steps().size() == 3);
     REQUIRE(record.stepFlushCount() == 3);
 
     for (uint32_t step = 0; step < 3; ++step) {
       CAPTURE(step);
+
       REQUIRE(record.stepFlushes(step).size() == 3);
 
       for (const FlushTiming& flush : record.stepFlushes(step)) {
@@ -215,7 +233,9 @@ TEST_CASE("the frame phases are recorded once") {
   fixture.threeSteps();
 
   const FrameRecord& record = fixture.engine.lastFrameRecord();
+
   CHECK(namesOf(record.frameSystems()) == std::vector<std::string>{"extract", "draw"});
+
   REQUIRE(record.frameFlushes().size() == 2);
   CHECK(record.frameFlushes()[0].phase == fixture.engine.phaseId<Extract>());
   CHECK(record.frameFlushes()[1].phase == fixture.engine.phaseId<Render>());
@@ -234,6 +254,7 @@ TEST_CASE("the frame phases are recorded once") {
 
 TEST_CASE("a frame with no step records the frame phases only") {
   Fixture fixture(1);
+
   fixture.engine.setTimingEnabled(true);
 
   fixture.engine.frame(0.0);
@@ -244,6 +265,7 @@ TEST_CASE("a frame with no step records the frame phases only") {
 
 TEST_CASE("a hitch records maxStepsPerFrame steps") {
   Fixture fixture(1);
+
   fixture.engine.setTimingEnabled(true);
   fixture.engine.frame(0.0);
 
@@ -254,14 +276,18 @@ TEST_CASE("a hitch records maxStepsPerFrame steps") {
 
 TEST_CASE("a finished frame stays readable during the next one") {
   Fixture fixture(1);
+
   oly::ecs::World world;
   Engine engine(world);
+
   engine.insertFrameResource(Seen{&engine});
   engine.addSystem<&idle>(Update{}, "update");
   engine.addSystem<&readFinishedRecord>(Extract{}, "read");
   engine.setTimingEnabled(true);
+
   engine.frame(0.0);
   engine.frame(2.0 / 60);
+
   const size_t steps = engine.lastFrameRecord().steps().size();
   const uint64_t firstStepStart = engine.lastFrameRecord().steps()[0].startNanoseconds;
 
@@ -269,11 +295,13 @@ TEST_CASE("a finished frame stays readable during the next one") {
 
   CHECK(engine.frameResource<Seen>().steps == steps);
   CHECK(engine.frameResource<Seen>().firstStepStart == firstStepStart);
+
   CHECK(engine.lastFrameRecord().steps().size() == 3);
 }
 
 TEST_CASE("timing off records nothing") {
   Fixture fixture(1);
+
   fixture.engine.frame(0.0);
   fixture.engine.frame(3.0 / 60);
 

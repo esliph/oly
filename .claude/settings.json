@@ -12,7 +12,8 @@
       "source": {
         "source": "github",
         "repo": "esliph/agent-plugins"
-      }
+      },
+      "autoUpdate": true
     }
   }
 }

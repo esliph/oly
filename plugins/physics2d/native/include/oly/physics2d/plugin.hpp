@@ -11,6 +11,7 @@
 #include "oly/shapes2d/schema.generated.hpp"
 
 namespace oly::physics2d {
+
   // The phase of the physics, in the fixed step, after app::Update and before essentials2d::Propagation.
   struct Physics {};
 
@@ -28,7 +29,9 @@ namespace oly::physics2d {
   };
 
   namespace detail {
+
     class ContactsAccess;
+
   }
 
   class Contacts {
@@ -40,6 +43,7 @@ namespace oly::physics2d {
    public:
     // Sorted by (first, second) entity key. A save holds them. Complete from app::UpdateAfter on; a system in app::Update sees the previous step's.
     std::span<const ContactPair> pairs() const noexcept;
+
     // Either order of the two entities. Binary search.
     bool touching(ecs::Entity first, ecs::Entity second) const noexcept;
   };
@@ -52,14 +56,14 @@ namespace oly::physics2d {
   };
 
   namespace detail {
+
     struct ColliderIndexState;
     class ColliderIndexAccess;
+
   }
 
-  // A collider is seen when (collider.layer & mask) != 0. overlapping and containing append to out and never clear it. The
-  // answers hold the colliders as of the last Collision, destroyed entities included; before any, those that exist when
-  // RebuildDerived runs, in the first frame before the root machines start. Raycast hits at the same distance resolve to the
-  // lower entity key.
+  // The answers hold the colliders as of the last Collision, destroyed entities included; a mask filters by collider.layer
+  // only. overlapping and containing append to out and never clear it.
   class ColliderIndex {
    private:
     friend class detail::ColliderIndexAccess;
@@ -80,10 +84,9 @@ namespace oly::physics2d {
     void containing(float x, float y, uint32_t mask, std::vector<ecs::Entity>& out) const;
   };
 
-  // Declares the Physics phase and its system: Position += Body velocity * the fixed step, for every entity with both.
-  // Also declares the Collision phase, the ColliderSettings, Contacts and ColliderIndex resources.
   class Plugin final : public app::Plugin {
    public:
     void install(app::Engine& engine) override;
   };
+
 }

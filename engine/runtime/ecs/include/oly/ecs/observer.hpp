@@ -7,6 +7,7 @@
 #include "oly/ecs/entity.hpp"
 
 namespace oly::ecs {
+
   class World;
 
   // Valid until World::removeObserver; ids are never reused.
@@ -55,4 +56,5 @@ namespace oly::ecs {
   };
 
   using ObserverFunction = void (*)(ObserverContext& context);
+
 }

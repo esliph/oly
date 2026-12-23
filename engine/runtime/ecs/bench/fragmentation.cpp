@@ -10,6 +10,7 @@
 #include "oly/ecs/world.hpp"
 
 namespace {
+
   template <int I>
   struct Fragment {};
 
@@ -39,6 +40,7 @@ namespace {
       }
 
       auto* positionPointer = positions.data();
+
       benchmark::DoNotOptimize(positionPointer);
       benchmark::ClobberMemory();
     }
@@ -56,7 +58,7 @@ namespace {
     oly::ecs::World world;
 
     for (uint32_t i = 0; i < kEntityCount; ++i) {
-      oly::ecs::Entity entity = world.spawn(Position{float3{0.f, 0.f, 0.f}}, Velocity{float3{1.f, 2.f, 3.f}});
+      const oly::ecs::Entity entity = world.spawn(Position{float3{0.f, 0.f, 0.f}}, Velocity{float3{1.f, 2.f, 3.f}});
       const uint32_t mask = i % archetypeCount;
 
       for (int j = 0; j < kFragmentTags; ++j) {
@@ -90,6 +92,7 @@ namespace {
       static_cast<double>(kEntityCount), benchmark::Counter::kIsIterationInvariantRate | benchmark::Counter::kInvert);
   }
   BENCHMARK(BM_IterateFragmented)->Arg(1)->Arg(8)->Arg(64)->Arg(512)->Arg(4096);
+
 }
 
 BENCHMARK_MAIN();

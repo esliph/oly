@@ -26,7 +26,6 @@ export interface ExpectedDescriptor {
   readonly valueNames: readonly string[] | null;
 }
 
-// The NUL-terminated string at `pointer`.
 function cString(module: OlyModule, pointer: number): string {
   let end = pointer;
 
@@ -39,7 +38,6 @@ function cString(module: OlyModule, pointer: number): string {
 
 export function findDescriptor(module: OlyModule, stableId: bigint): number | null {
   const index = module._olyReflectionFind(Number(stableId & 0xffffffffn), Number(stableId >> 32n)) >>> 0;
-
   return index === Unresolved ? null : index;
 }
 
@@ -73,20 +71,22 @@ function wasmFieldText(module: OlyModule, index: number, field: number, scratch:
   const arrayLength = words.getUint32(8, true);
   const typeIdLow = words.getUint32(12, true);
   const typeIdHigh = words.getUint32(16, true);
+
   let typeText = fieldTypeNames[type] ?? `type ${type}`;
 
   if (type === FieldStruct || type === FieldEnum) {
     const named = module._olyReflectionFind(typeIdLow, typeIdHigh) >>> 0;
+
     typeText = named === Unresolved ? `unknown type ${typeIdHigh}:${typeIdLow}` : cString(module, module._olyReflectionName(named));
   }
 
-  return `${cString(module, module._olyReflectionFieldName(index, field))} ${typeText}${arrayLength === 0 ? "" : `[${arrayLength}]`} at ${offset}`;
+  const name = cString(module, module._olyReflectionFieldName(index, field));
+  const arraySuffix = arrayLength === 0 ? "" : `[${arrayLength}]`;
+
+  return `${name} ${typeText}${arraySuffix} at ${offset}`;
 }
 
-/**
- * The first difference between the descriptor at `index` and what the client imported, or null. The order is the order of
- * the messages of the load check: kind, size and alignment, padding, the fields in order, then an enum's values.
- */
+/** Null when the descriptor at `index` matches what the client imported. */
 export function firstDifference(module: OlyModule, index: number, expected: ExpectedDescriptor, compareKinds: boolean): string | null {
   const kind = descriptorKinds[module._olyReflectionKind(index)] ?? "unknown";
 
@@ -140,5 +140,12 @@ export function firstDifference(module: OlyModule, index: number, expected: Expe
     wasmValues.push(cString(module, module._olyReflectionEnumValueName(index, position)));
   }
 
-  return wasmValues.join(", ") === expected.valueNames.join(", ") ? null : `values ${wasmValues.join(", ")} in WASM, ${expected.valueNames.join(", ")} in TS`;
+  const wasmValuesText = wasmValues.join(", ");
+  const tsValuesText = expected.valueNames.join(", ");
+
+  if (wasmValuesText === tsValuesText) {
+    return null;
+  }
+
+  return `values ${wasmValuesText} in WASM, ${tsValuesText} in TS`;
 }

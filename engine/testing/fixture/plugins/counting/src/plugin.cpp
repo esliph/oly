@@ -5,7 +5,9 @@
 #include "oly/counting/schema.generated.hpp"
 
 namespace oly::counting {
+
   namespace {
+
     void count(app::Query<Counter> counters) {
       counters.each([](Counter& counter) { ++counter.value; });
     }
@@ -14,8 +16,10 @@ namespace oly::counting {
       uint32_t sum = 0;
 
       counters.each([&sum](const Counter& counter) { sum += counter.value; });
+
       total->value = sum;
     }
+
   }
 
   void Plugin::install(app::Engine& engine) {
@@ -25,4 +29,5 @@ namespace oly::counting {
     system_ = engine.addSystem<&count>(CountingPhase{}, "count").inSet<Counting>().id();
     engine.addSystem<&extractTotal>(app::Extract{}, "counting.extractTotal");
   }
+
 }

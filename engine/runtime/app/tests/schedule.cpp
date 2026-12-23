@@ -24,6 +24,7 @@ using oly::app::Tasks;
 using oly::app::Update;
 
 namespace {
+
   struct Mark {
     Log* log;
     char label;
@@ -76,12 +77,14 @@ namespace {
 
   void markTask(TaskContext& context) {
     const Mark& mark = context.payload<Mark>();
+
     mark.log->calls.push_back(std::string(1, mark.label));
     mark.log->times.push_back(context.time());
   }
 
   void chainTask(TaskContext& context) {
     const Chain& chain = context.payload<Chain>();
+
     chain.log->times.push_back(context.time());
 
     if (chain.remaining > 0) {
@@ -108,6 +111,7 @@ namespace {
 
   void probeLastRunTask(TaskContext& context) {
     const LastRunProbe& probe = context.payload<LastRunProbe>();
+
     *probe.lastRun = context.lastRun();
     *probe.cancelled = context.schedule().cancel(context.handle());
   }
@@ -118,6 +122,7 @@ namespace {
 
   void structuralTask(TaskContext& context) {
     const Targets& targets = context.payload<Targets>();
+
     *targets.created = context.spawn(Position{1.0f, 2.0f});
     context.add(targets.existing, Velocity{3.0f, 4.0f});
     context.destroy(targets.doomed);
@@ -166,10 +171,12 @@ namespace {
       }
     }
   };
+
 }
 
 TEST_CASE("after scheduled outside frame fires in the step whose start reaches the due time") {
   Fixture fixture;
+
   fixture.engine.frame(0.0);
   fixture.engine.schedule().after(2.0 / 60, markTask, Mark{&fixture.log, 'a'});
 
@@ -177,11 +184,13 @@ TEST_CASE("after scheduled outside frame fires in the step whose start reaches t
 
   REQUIRE(fixture.log.times.size() == 1);
   CHECK(fixture.log.times[0] == Approx(2.0 / 60));
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("after(0) outside frame runs in stage 2 of the next step") {
   Fixture fixture;
+
   fixture.engine.addSystem<&recordName>(Update{}, "s");
   fixture.engine.frame(0.0);
   fixture.engine.schedule().after(0.0, markTask, Mark{&fixture.log, 't'});
@@ -189,11 +198,13 @@ TEST_CASE("after(0) outside frame runs in stage 2 of the next step") {
   fixture.step();
 
   CHECK(fixture.log.calls == std::vector<std::string>{"t", "s"});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("after(0) inside a task only runs in the next step") {
   Fixture fixture;
+
   fixture.engine.frame(0.0);
   fixture.engine.schedule().after(0.0, chainTask, Chain{&fixture.log, 1});
 
@@ -206,11 +217,13 @@ TEST_CASE("after(0) inside a task only runs in the next step") {
   REQUIRE(fixture.log.times.size() == 2);
   CHECK(fixture.log.times[0] == Approx(0.0));
   CHECK(fixture.log.times[1] == Approx(1.0 / 60));
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("after(0) scheduled by a system runs in the step after its own") {
   Fixture fixture;
+
   fixture.world.insertResource(SchedulingSystem{&fixture.log});
   fixture.engine.addSystem<&scheduleOnceFromSystem>(Update{}, "scheduler");
   fixture.engine.frame(0.0);
@@ -223,11 +236,13 @@ TEST_CASE("after(0) scheduled by a system runs in the step after its own") {
 
   REQUIRE(fixture.log.times.size() == 1);
   CHECK(fixture.log.times[0] == Approx(1.0 / 60));
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("after(0) scheduled in the extraction phase runs in the next step") {
   Fixture fixture;
+
   fixture.world.insertResource(SchedulingSystem{&fixture.log});
   fixture.engine.addSystem<&scheduleOnceFromSystem>(Extract{}, "scheduler");
 
@@ -239,13 +254,17 @@ TEST_CASE("after(0) scheduled in the extraction phase runs in the next step") {
 
   REQUIRE(fixture.log.times.size() == 1);
   CHECK(fixture.log.times[0] == Approx(0.0));
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("same step: due-time order and, on ties, creation order") {
   Fixture fixture;
+
   fixture.engine.frame(0.0);
+
   Scheduler& schedule = fixture.engine.schedule();
+
   schedule.after(1.5 / 60, markTask, Mark{&fixture.log, 'a'});
   schedule.after(1.2 / 60, markTask, Mark{&fixture.log, 'b'});
   schedule.after(1.2 / 60, markTask, Mark{&fixture.log, 'c'});
@@ -253,11 +272,13 @@ TEST_CASE("same step: due-time order and, on ties, creation order") {
   fixture.steps(3);
 
   CHECK(labels(fixture.log) == "bca");
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("every without drift") {
   Fixture fixture;
+
   fixture.engine.frame(0.0);
   fixture.engine.schedule().every(0.025, markTask, Mark{&fixture.log, 'e'});
 
@@ -274,12 +295,14 @@ TEST_CASE("every without drift") {
 
 TEST_CASE("every with an interval smaller than the step becomes once per step") {
   Fixture fixture;
+
   fixture.engine.frame(0.0);
   fixture.engine.schedule().every(0.004, markTask, Mark{&fixture.log, 'e'});
 
   fixture.steps(10);
 
   CHECK(fixture.log.times.size() == 9);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -287,6 +310,7 @@ TEST_CASE("every with the step interval does not miss a firing in a long game") 
   Fixture fixture;
   int runs = 0;
   int discards = 0;
+
   fixture.engine.frame(0.0);
   fixture.engine.schedule().every(fixture.engine.fixedDeltaTime(), countRun, Counters{&runs, &discards});
 
@@ -297,13 +321,16 @@ TEST_CASE("every with the step interval does not miss a firing in a long game") 
 
 TEST_CASE("cancel before, during and after") {
   Fixture fixture;
+
   fixture.engine.frame(0.0);
+
   Scheduler& schedule = fixture.engine.schedule();
 
   SUBCASE("before it is due") {
     const TaskHandle handle = schedule.after(1.0 / 60, markTask, Mark{&fixture.log, 'a'});
 
     CHECK(schedule.cancel(handle));
+
     fixture.steps(3);
 
     CHECK(fixture.log.times.empty());
@@ -311,6 +338,7 @@ TEST_CASE("cancel before, during and after") {
 
   SUBCASE("during the step in which the other would be due") {
     const TaskHandle second = schedule.after(1.5 / 60, markTask, Mark{&fixture.log, 'b'});
+
     schedule.after(1.2 / 60, cancelTargetTask, CancelTarget{second});
 
     fixture.steps(3);
@@ -321,6 +349,7 @@ TEST_CASE("cancel before, during and after") {
 
   SUBCASE("after firing") {
     const TaskHandle handle = schedule.after(1.0 / 60, markTask, Mark{&fixture.log, 'a'});
+
     fixture.steps(3);
 
     CHECK(fixture.log.times.size() == 1);
@@ -334,7 +363,9 @@ TEST_CASE("every cancels itself inside the callback") {
   Fixture fixture;
   int runs = 0;
   int discards = 0;
+
   fixture.engine.frame(0.0);
+
   const TaskHandle handle = fixture.engine.schedule().every(1.0 / 60, cancelSelfTask, Counters{&runs, &discards}, countDiscard);
 
   fixture.steps(4);
@@ -342,6 +373,7 @@ TEST_CASE("every cancels itself inside the callback") {
   CHECK(runs == 1);
   CHECK(discards == 1);
   CHECK(!fixture.engine.schedule().isPending(handle));
+
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -350,6 +382,7 @@ TEST_CASE("after: lastRun true, cancelling itself returns false and the discard 
   bool lastRun = false;
   bool cancelled = true;
   int discards = 0;
+
   fixture.engine.frame(0.0);
   fixture.engine.schedule().after(1.0 / 60, probeLastRunTask, LastRunProbe{&lastRun, &cancelled, &discards}, probeDiscard);
 
@@ -358,11 +391,13 @@ TEST_CASE("after: lastRun true, cancelling itself returns false and the discard 
   CHECK(lastRun);
   CHECK(!cancelled);
   CHECK(discards == 0);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("while paused nothing comes due and the clock stays still") {
   Fixture fixture;
+
   fixture.engine.frame(0.0);
   fixture.engine.schedule().after(1.0 / 60, markTask, Mark{&fixture.log, 'a'});
   fixture.engine.pause();
@@ -375,11 +410,13 @@ TEST_CASE("while paused nothing comes due and the clock stays still") {
   fixture.steps(2);
 
   CHECK(fixture.log.times.size() == 1);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("hidden tab does not fire and does not accumulate") {
   Fixture fixture;
+
   fixture.engine.frame(0.0);
   fixture.engine.schedule().after(2.0 / 60, markTask, Mark{&fixture.log, 'a'});
 
@@ -394,15 +431,19 @@ TEST_CASE("hidden tab does not fire and does not accumulate") {
   fixture.step();
 
   CHECK(fixture.log.times.size() == 1);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("discarded steps do not advance the clock") {
   oly::ecs::World world;
+
   EngineConfig config;
   config.maxStepsPerFrame = 2;
+
   Engine engine(world, config);
   Log log;
+
   engine.frame(0.0);
   engine.schedule().after(3.0 / 60, markTask, Mark{&log, 'a'});
 
@@ -410,27 +451,34 @@ TEST_CASE("discarded steps do not advance the clock") {
 
   CHECK(log.times.empty());
   CHECK(engine.time() == Approx(2.0 / 60));
+
   CHECK_INVARIANTS(world);
 }
 
 TEST_CASE("payload is copied when scheduling") {
   Fixture fixture;
+
   fixture.engine.frame(0.0);
+
   Mark mark{&fixture.log, 'a'};
+
   fixture.engine.schedule().after(1.0 / 60, markTask, mark);
   mark.label = 'z';
 
   fixture.steps(3);
 
   CHECK(labels(fixture.log) == "a");
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("task makes direct structural changes") {
   Fixture fixture;
+
   const oly::ecs::Entity existing = fixture.world.spawn(Position{});
   const oly::ecs::Entity doomed = fixture.world.spawn(Position{});
   oly::ecs::Entity created;
+
   fixture.engine.frame(0.0);
   fixture.engine.schedule().after(0.0, structuralTask, Targets{existing, doomed, &created});
 
@@ -439,12 +487,14 @@ TEST_CASE("task makes direct structural changes") {
   CHECK(fixture.world.isAlive(created));
   CHECK(fixture.world.has<Velocity>(existing));
   CHECK(!fixture.world.isAlive(doomed));
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("event emitted in a task is dispatched in the same step") {
   Fixture fixture;
   Log handlerLog;
+
   fixture.engine.declareEvent<Ping>();
   fixture.engine.on<Ping>("ping", recordHandlerTime, &handlerLog);
   fixture.engine.frame(0.0);
@@ -455,18 +505,21 @@ TEST_CASE("event emitted in a task is dispatched in the same step") {
   REQUIRE(fixture.log.times.size() == 1);
   REQUIRE(handlerLog.times.size() == 1);
   CHECK(handlerLog.times[0] == fixture.log.times[0]);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("the Scheduler resource is the same Scheduler as the Engine's") {
   Fixture fixture;
   CapturedScheduler& captured = fixture.world.insertResource(CapturedScheduler());
+
   fixture.engine.addSystem<&captureScheduler>(Update{}, "capture");
   fixture.engine.frame(0.0);
 
   fixture.step();
 
   CHECK(captured.scheduler == &fixture.engine.schedule());
+
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -477,6 +530,7 @@ TEST_CASE("destroying the Engine discards the pending tasks once") {
   {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.schedule().after(10.0, countRun, Counters{&runs, &discards}, countDiscard);
     engine.schedule().every(1.0, countRun, Counters{&runs, &discards}, countDiscard);
   }

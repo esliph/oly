@@ -12,6 +12,7 @@
 #include "oly/core/type_name.hpp"
 
 namespace oly::ecs {
+
   using ComponentId = uint32_t;
 
   struct TypeInfo {
@@ -34,6 +35,7 @@ namespace oly::ecs {
   std::optional<ComponentId> findComponentId(core::StableId stableId) noexcept;
 
   namespace detail {
+
     ComponentId registerType(const TypeInfo& info, std::string_view cppName);
 
     template <class U>
@@ -66,8 +68,10 @@ namespace oly::ecs {
       static_assert(alignof(U) <= 64, "component requires alignof <= 64 (R-TI-3)");
 
       static const ComponentId id = registerType(makeTypeInfo<U>(), core::typeName<U>());
+
       return id;
     }
+
   }
 
   // Dense ID, assigned on the first call for each type: it depends on the order of those calls,
@@ -76,4 +80,5 @@ namespace oly::ecs {
   ComponentId componentId() {
     return detail::componentIdOf<std::remove_cvref_t<T>>();
   }
+
 }

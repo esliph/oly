@@ -30,6 +30,7 @@ using oly::input::ButtonAction;
 using oly::input::Key;
 
 namespace {
+
   struct Body {
     float x;
     float velocity;
@@ -83,6 +84,7 @@ namespace {
 
     for (const oly::ecs::Entity entity : entities) {
       const Body& body = world.get<Body>(entity);
+
       uint32_t bits[2];
       std::memcpy(&bits[0], &body.x, sizeof(float));
       std::memcpy(&bits[1], &body.velocity, sizeof(float));
@@ -97,11 +99,14 @@ namespace {
 
   std::vector<uint64_t> traceOf(bool pipelined, uint32_t threads) {
     oly::ecs::World world;
+
     EngineConfig config;
     config.pipelined = pipelined;
     config.threadCount = threads;
+
     Engine engine(world, config);
     const ButtonAction fire = engine.actions().declareButton("fire");
+
     engine.actions().bind(fire, Key::Space);
     world.insertResource(Fire{fire});
     engine.addSystem<&react>(UpdateBefore{}, "react");
@@ -200,10 +205,13 @@ namespace {
 
   std::vector<float> interpolationsOf(bool pipelined) {
     oly::ecs::World world;
+
     EngineConfig config;
     config.pipelined = pipelined;
+
     Engine engine(world, config);
     Interpolations& interpolations = world.insertResource(Interpolations{});
+
     engine.addSystem<&recordInterpolation>(Update{}, "record");
 
     const double deltas[] = {1.5 / 60, 0.004, 1.0 / 30 + 0.003};
@@ -221,11 +229,14 @@ namespace {
 
   void callEngineFromHandler(HandlerContext& context) {
     Engine& engine = *static_cast<Engine*>(context.userData());
+
     ++engine.world().tryResource<Counts>()->handled;
     engine.requestState(oly::app::State{machines::game.id, 1});
+
     [[maybe_unused]] const double time = engine.time();
     [[maybe_unused]] const bool paused = engine.paused();
   }
+
 }
 
 TEST_CASE("the pipeline gives the same World as the sequential mode") {
@@ -238,10 +249,13 @@ TEST_CASE("the pipeline gives the same World as the sequential mode") {
 
 TEST_CASE("render runs while the steps run") {
   oly::ecs::World world;
+
   EngineConfig config;
   config.pipelined = true;
+
   Engine engine(world, config);
   Observed& observed = world.insertResource(Observed{});
+
   engine.addSystem<&waitForRender>(Update{}, "waitForRender");
   engine.addSystem<&signalRender>(Render{}, "signalRender");
 
@@ -263,10 +277,13 @@ TEST_CASE("render runs while the steps run") {
 
 TEST_CASE("an exception on the simulation thread reaches the next frame, and the one after recovers") {
   oly::ecs::World world;
+
   EngineConfig config;
   config.pipelined = true;
+
   Engine engine(world, config);
   Counts& counts = world.insertResource(Counts{});
+
   engine.addSystem<&throwOnThirdStep>(Update{}, "throwOnThirdStep");
 
   double now = 0.0;
@@ -294,10 +311,14 @@ TEST_CASE("an exception on the simulation thread reaches the next frame, and the
 
 TEST_CASE("the Engine destroyed while steps run joins them") {
   oly::ecs::World world;
+
   EngineConfig config;
   config.pipelined = true;
+
   g_stepFinished.store(false);
+
   auto engine = std::make_unique<Engine>(world, config);
+
   engine->addSystem<&sleepThenFinish>(Update{}, "sleep");
 
   engine->frame(0.0);
@@ -309,10 +330,13 @@ TEST_CASE("the Engine destroyed while steps run joins them") {
 
 TEST_CASE("engine calls from inside a step do not wait for themselves") {
   oly::ecs::World world;
+
   EngineConfig config;
   config.pipelined = true;
+
   Engine engine(world, config);
   Counts& counts = world.insertResource(Counts{});
+
   engine.declareMachine(machines::game);
   engine.declareEvent<Ping>();
   engine.addSystem<&emitPing>(Update{}, "emitPing");
@@ -334,24 +358,31 @@ TEST_CASE("engine calls from inside a step do not wait for themselves") {
 // the render: waking a thread takes an unbounded time, and without the wait a short render could end before the steps began.
 TEST_CASE("the render of a frame starts after the steps it launched began") {
   oly::ecs::World world;
+
   EngineConfig config;
   config.pipelined = true;
+
   Engine engine(world, config);
+
   engine.addSystem<&idleSystemA>(Update{}, "idle");
   engine.setTimingEnabled(true);
 
   double now = 0.0;
+
   engine.frame(now);
+
   uint64_t previousRenderStart = 0;
   int checked = 0;
 
   for (int frameIndex = 0; frameIndex < 300; ++frameIndex) {
     now += 1.0 / 60;
     engine.frame(now);
+
     const oly::app::FrameTiming timing = engine.frameTiming();
 
     if (timing.steps > 0 && previousRenderStart > 0) {
       CHECK(timing.stepsStartNanoseconds <= previousRenderStart);
+
       ++checked;
     }
 
@@ -366,10 +397,13 @@ TEST_CASE("the render of a frame starts after the steps it launched began") {
 // A system may run on a pool worker, which is not the simulation thread: waiting for the simulation there waits for the job it runs in.
 TEST_CASE("engine calls from a system on a pool worker do not wait for the simulation") {
   oly::ecs::World world;
+
   EngineConfig config;
   config.pipelined = true;
   config.threadCount = 4;
+
   Engine engine(world, config);
+
   engine.declareMachine(machines::game);
   engine.addSystem<&idleSystemA>(Update{}, "idleA");
   engine.addSystem<&idleSystemB>(Update{}, "idleB");
@@ -391,10 +425,13 @@ TEST_CASE("engine calls from a system on a pool worker do not wait for the simul
 
 TEST_CASE("setHidden while steps run waits, then releases the buttons") {
   oly::ecs::World world;
+
   EngineConfig config;
   config.pipelined = true;
+
   Engine engine(world, config);
   const ButtonAction fire = engine.actions().declareButton("fire");
+
   engine.actions().bind(fire, Key::Space);
   g_stepFinished.store(false);
   engine.addSystem<&sleepThenFinish>(Update{}, "sleep");
@@ -415,13 +452,18 @@ TEST_CASE("setHidden while steps run waits, then releases the buttons") {
 
 TEST_CASE("calls between frames that change the simulation wait for the launched steps") {
   oly::ecs::World world;
+
   EngineConfig config;
   config.pipelined = true;
+
   Engine engine(world, config);
+
   engine.declareMachine(machines::game);
   engine.declareEvent<Ping>();
+
   const oly::app::HandlerId handler = engine.on<Ping>("idle", idleHandler);
   const oly::app::SystemId sleeper = engine.addSystem<&sleepThenFinish>(Update{}, "sleep").id();
+
   engine.frame(0.0);
   g_stepFinished.store(false);
   engine.frame(1.0 / 60);
@@ -459,9 +501,12 @@ TEST_CASE("calls between frames that change the simulation wait for the launched
 
 TEST_CASE("a frame resource inserted while the steps run is found") {
   oly::ecs::World world;
+
   EngineConfig config;
   config.pipelined = true;
+
   Engine engine(world, config);
+
   engine.addSystem<&sleepThenFinish>(Update{}, "sleep");
   engine.frame(0.0);
   engine.frame(1.0 / 60);
@@ -481,9 +526,12 @@ TEST_CASE("a fixed step sees the same interpolation with the pipeline on and off
 
 TEST_CASE("the timings read between frames are the steps the previous frame launched") {
   oly::ecs::World world;
+
   EngineConfig config;
   config.pipelined = true;
+
   Engine engine(world, config);
+
   world.insertResource(Fire{engine.actions().declareButton("fire")});
   engine.addSystem<&integrate>(Update{}, "integrate");
   world.spawn(Body{0.0f, 1.0f});
@@ -514,11 +562,15 @@ TEST_CASE("the timings read between frames are the steps the previous frame laun
 TEST_CASE("a pipelined frame records the steps it joined") {
   for (const uint32_t threadCount : {1u, 4u}) {
     CAPTURE(threadCount);
+
     oly::ecs::World world;
+
     EngineConfig config;
     config.pipelined = true;
     config.threadCount = threadCount;
+
     Engine engine(world, config);
+
     engine.addSystem<&idleSystemA>(Update{}, "idleA");
     engine.addSystem<&idleSystemB>(Update{}, "idleB");
     engine.setTimingEnabled(true);
@@ -528,6 +580,7 @@ TEST_CASE("a pipelined frame records the steps it joined") {
     engine.frame(3.0 / 60);
 
     const oly::app::FrameRecord& record = engine.lastFrameRecord();
+
     REQUIRE(record.steps().size() == 3);
     CHECK(record.frame().steps == 3);
 
@@ -542,9 +595,12 @@ TEST_CASE("a pipelined frame records the steps it joined") {
 
 TEST_CASE("steps launched with the timing off are not counted when it turns on") {
   oly::ecs::World world;
+
   EngineConfig config;
   config.pipelined = true;
+
   Engine engine(world, config);
+
   engine.addSystem<&idleSystemA>(Update{}, "idle");
   engine.frame(0.0);
   engine.frame(3.0 / 60);
@@ -561,13 +617,18 @@ TEST_CASE("steps launched with the timing off are not counted when it turns on")
 TEST_CASE("no step is recorded twice or lost") {
   for (const uint32_t threadCount : {1u, 4u}) {
     CAPTURE(threadCount);
+
     oly::ecs::World world;
+
     EngineConfig config;
     config.pipelined = true;
     config.threadCount = threadCount;
+
     Engine engine(world, config);
+
     engine.addSystem<&idleSystemA>(Update{}, "idle");
     engine.setTimingEnabled(true);
+
     const double deltas[] = {1.5 / 60, 0.004, 1.0 / 30 + 0.003, 0.0, 0.06};
     double now = 0.0;
     size_t recorded = 0;
@@ -583,6 +644,7 @@ TEST_CASE("no step is recorded twice or lost") {
     recorded += engine.lastFrameRecord().steps().size();
 
     const auto ran = static_cast<size_t>(std::lround(engine.time() / engine.fixedDeltaTime()));
+
     CHECK(ran > 0);
     CHECK(recorded == ran);
   }
@@ -591,21 +653,27 @@ TEST_CASE("no step is recorded twice or lost") {
 TEST_CASE("the steps run beside the previous frame's render") {
   for (const uint32_t threadCount : {1u, 4u}) {
     CAPTURE(threadCount);
+
     oly::ecs::World world;
+
     EngineConfig config;
     config.pipelined = true;
     config.threadCount = threadCount;
+
     Engine engine(world, config);
+
     engine.addSystem<&sleepOneMillisecond>(Update{}, "step");
     engine.addSystem<&sleepTwentyMilliseconds>(Render{}, "draw");
     engine.setTimingEnabled(true);
     engine.frame(0.0);
     engine.frame(1.0 / 60);
+
     const uint64_t previousRenderEnd = engine.lastFrameRecord().frame().renderEndNanoseconds;
 
     engine.frame(1.0 / 60);
 
     const oly::app::FrameRecord& record = engine.lastFrameRecord();
+
     REQUIRE(record.steps().size() == 1);
     CHECK(record.steps()[0].startNanoseconds < previousRenderEnd);
   }

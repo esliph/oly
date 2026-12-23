@@ -57,6 +57,7 @@ if(OLY_BUILD_TESTS)
     string(REPLACE "|" ";" fields "${pluginOrderCase}")
     list(GET fields 0 caseName)
     list(GET fields 1 expected)
+
     add_test(NAME oly.cmake.plugin_order.${caseName}
       COMMAND ${CMAKE_COMMAND} -DCASE=${caseName} -P ${PROJECT_SOURCE_DIR}/cmake/tests/plugin_order.cmake)
     set_tests_properties(oly.cmake.plugin_order.${caseName} PROPERTIES PASS_REGULAR_EXPRESSION "${expected}")
@@ -71,6 +72,7 @@ if(OLY_BUILD_TESTS)
     string(REPLACE "|" ";" fields "${dimensionCase}")
     list(GET fields 0 caseName)
     list(GET fields 1 expected)
+
     add_test(NAME oly.cmake.dimension.${caseName}
       COMMAND ${CMAKE_COMMAND} -DCASE=${caseName} -P ${PROJECT_SOURCE_DIR}/cmake/tests/dimension.cmake)
     set_tests_properties(oly.cmake.dimension.${caseName} PROPERTIES PASS_REGULAR_EXPRESSION "${expected}")
@@ -93,6 +95,7 @@ if(OLY_BUILD_TESTS)
     string(REPLACE "|" ";" fields "${buildInfoCase}")
     list(GET fields 0 caseName)
     list(GET fields 1 expected)
+
     add_test(NAME oly.cmake.build_info.${caseName}
       COMMAND ${CMAKE_COMMAND} -DCASE=${caseName} -DSCRATCH=${CMAKE_CURRENT_BINARY_DIR}/build_info_${caseName} -P ${PROJECT_SOURCE_DIR}/cmake/tests/build_info.cmake)
     set_tests_properties(oly.cmake.build_info.${caseName} PROPERTIES PASS_REGULAR_EXPRESSION "${expected}")
@@ -116,6 +119,7 @@ if(OLY_BUILD_TESTS)
     string(REPLACE "|" ";" fields "${toolchainCase}")
     list(GET fields 0 caseName)
     list(GET fields 1 expected)
+
     add_test(NAME oly.cmake.toolchain.${caseName}
       COMMAND ${CMAKE_COMMAND} -DCASE=${caseName} -DROOT=${PROJECT_SOURCE_DIR} -DSCRATCH=${CMAKE_CURRENT_BINARY_DIR}/toolchain_${caseName} -P ${PROJECT_SOURCE_DIR}/cmake/tests/toolchain.cmake)
     set_tests_properties(oly.cmake.toolchain.${caseName} PROPERTIES PASS_REGULAR_EXPRESSION "${expected}")
@@ -145,6 +149,7 @@ if(OLY_BUILD_TESTS)
     string(REPLACE "|" ";" fields "${packageCheckCase}")
     list(GET fields 0 caseName)
     list(GET fields 1 expected)
+
     add_test(NAME oly.cmake.package_check.${caseName}
       COMMAND ${CMAKE_COMMAND} -DCASE=${caseName} -P ${PROJECT_SOURCE_DIR}/cmake/tests/package_check.cmake)
     set_tests_properties(oly.cmake.package_check.${caseName} PROPERTIES PASS_REGULAR_EXPRESSION "${expected}")
@@ -190,6 +195,7 @@ if(PROJECT_IS_TOP_LEVEL)
   oly_manifest_entries(OLY_MODULES moduleEntries)
   oly_manifest_entries(OLY_PLUGINS pluginEntries)
   oly_manifest_entries(OLY_GAMES gameEntries)
+
   file(WRITE ${CMAKE_BINARY_DIR}/oly_boundaries.json "{\"modules\": [${moduleEntries}], \"plugins\": [${pluginEntries}], \"games\": [${gameEntries}]}\n")
 
   if(NOT EMSCRIPTEN OR OLY_BUILD_GAMES)

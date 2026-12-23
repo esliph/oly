@@ -6,7 +6,9 @@
 #include "oly/core/assert.hpp"
 
 namespace oly::core {
+
   namespace {
+
     constexpr bool HasThreads = OLY_HAS_THREADS != 0;
 
     thread_local const JobPool* workerPool = nullptr;
@@ -20,7 +22,7 @@ namespace oly::core {
           return 1;
         }
 
-        uint32_t hardware = std::thread::hardware_concurrency();
+        const uint32_t hardware = std::thread::hardware_concurrency();
 
         return hardware == 0 ? 1 : hardware;
       }
@@ -30,6 +32,7 @@ namespace oly::core {
 
       return HasThreads ? requested : 1;
     }
+
   }
 
   struct JobPool::Entry {
@@ -45,6 +48,7 @@ namespace oly::core {
   JobPool::JobPool(uint32_t threadCount)
     : threadCount_(resolveThreadCount(threadCount)) {
     workers_.reserve(threadCount_ - 1);
+
     for (uint32_t index = 1; index < threadCount_; ++index) {
       workers_.emplace_back([this, index] { workerLoop(index); });
     }
@@ -53,10 +57,12 @@ namespace oly::core {
   JobPool::~JobPool() {
     {
       std::lock_guard<std::mutex> lock(mutex_);
+
       stopping_ = true;
     }
 
     wake_.notify_all();
+
     for (std::thread& worker : workers_) {
       worker.join();
     }
@@ -72,12 +78,14 @@ namespace oly::core {
 
   void JobPool::run(Job& job) {
     Entry entry(job);
-    uint32_t thread = currentThread();
-    bool shared = threadCount_ > 1;
+
+    const uint32_t thread = currentThread();
+    const bool shared = threadCount_ > 1;
 
     if (shared) {
       {
         std::lock_guard<std::mutex> lock(mutex_);
+
         active_.push_back(&entry);
       }
 
@@ -93,7 +101,9 @@ namespace oly::core {
     if (shared) {
       {
         std::lock_guard<std::mutex> lock(mutex_);
-        active_.erase(std::find(active_.begin(), active_.end(), &entry));
+        const auto position = std::find(active_.begin(), active_.end(), &entry);
+
+        active_.erase(position);
       }
 
       while (entry.inside.load(std::memory_order_acquire) != 0) {
@@ -112,6 +122,7 @@ namespace oly::core {
     } catch (...) {
       {
         std::lock_guard<std::mutex> lock(entry.errorMutex);
+
         if (!entry.error) {
           entry.error = std::current_exception();
         }
@@ -127,6 +138,7 @@ namespace oly::core {
   void JobPool::workerLoop(uint32_t index) {
     workerPool = this;
     workerIndex = index;
+
     size_t attempt = 0;
 
     while (true) {
@@ -134,7 +146,9 @@ namespace oly::core {
 
       {
         std::unique_lock<std::mutex> lock(mutex_);
+
         wake_.wait(lock, [this] { return stopping_ || !active_.empty(); });
+
         if (stopping_) {
           return;
         }
@@ -144,6 +158,7 @@ namespace oly::core {
       }
 
       bool ran = false;
+
       while (!entry->job->done() && step(*entry, index)) {
         ran = true;
       }
@@ -158,4 +173,5 @@ namespace oly::core {
       }
     }
   }
+
 }

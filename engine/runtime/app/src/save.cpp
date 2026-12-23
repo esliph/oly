@@ -13,7 +13,9 @@
 #include "oly/core/identity.hpp"
 
 namespace oly::app {
+
   namespace {
+
     // The descriptors a save writes: each type once, in the order first named, with the structs and enums it names after it.
     class TypeCollector {
      private:
@@ -30,7 +32,9 @@ namespace oly::app {
 
       const core::TypeDescriptor& descriptorOf([[maybe_unused]] std::string_view name, core::StableId stableId) const {
         OLY_ASSERT(stableId != core::NoStableId, "save: type={} has no stable id: only schema types are saved", name);
+
         const core::TypeDescriptor* descriptor = core::findTypeDescriptor(table_, stableId);
+
         OLY_ASSERT(descriptor != nullptr, "save: type={} is not in the reflection table", name);
 
         return *descriptor;
@@ -76,7 +80,6 @@ namespace oly::app {
 
       assets::UntypedHandle saved(assets::UntypedHandle handle) const noexcept {
         const bool live = !handle.isNull() && handle.slot < handleOfSlot_.size() && handleOfSlot_[handle.slot] == handle;
-
         return live ? assets::UntypedHandle{entryOfSlot_[handle.slot], 0} : assets::UntypedHandle{};
       }
     };
@@ -89,6 +92,7 @@ namespace oly::app {
 
         if (field.type == core::FieldType::Struct || field.type == core::FieldType::Enum) {
           const core::TypeDescriptor* nested = core::findTypeDescriptor(table, field.typeId);
+
           OLY_ASSERT(nested != nullptr, "save: field={} of type={} names a type that is not in the reflection table", field.name, type.qualifiedName);
 
           for (uint32_t element = 0; element < elements; ++element) {
@@ -109,7 +113,9 @@ namespace oly::app {
             const size_t offset = field.offset + static_cast<size_t>(element) * sizeof(assets::UntypedHandle);
             assets::UntypedHandle handle;
             std::memcpy(&handle, source + offset, sizeof handle);
+
             const assets::UntypedHandle saved = handles.saved(handle);
+
             std::memcpy(destination + offset, &saved, sizeof saved);
           }
 
@@ -163,6 +169,7 @@ namespace oly::app {
         writer.string(value);
       }
     }
+
   }
 
   void Engine::addCppResource(CppResourceEntry entry) {
@@ -194,13 +201,16 @@ namespace oly::app {
     }
 
     const ecs::WorldImage image = world_.image();
-    TypeCollector collector(reflection_);
     constexpr std::string_view clockName = core::Identity<Clock>::qualifiedName;
+
+    TypeCollector collector(reflection_);
+
     collector.add(clockName, core::stableIdOf(clockName));
 
     for (const ecs::ArchetypeImage& archetype : image.archetypes) {
       for (const ecs::ComponentId component : archetype.signature) {
         const ecs::TypeInfo& info = ecs::typeInfo(component);
+
         collector.add(info.name, info.stableId);
       }
     }
@@ -217,6 +227,7 @@ namespace oly::app {
     }
 
     detail::ByteWriter writer;
+
     writer.raw(detail::SaveMagic, sizeof detail::SaveMagic);
     writer.u32(detail::SaveVersion);
 
@@ -239,10 +250,12 @@ namespace oly::app {
     }
 
     const uint8_t paused = pauseRequest_.requested() ? 1 : 0;
+
     std::byte clockBytes[sizeof(Clock)] = {};
     std::memcpy(clockBytes + offsetof(Clock, steps), &steps_, sizeof steps_);
     std::memcpy(clockBytes + offsetof(Clock, accumulator), &accumulator_, sizeof accumulator_);
     std::memcpy(clockBytes + offsetof(Clock, paused), &paused, sizeof paused);
+
     writer.raw(clockBytes, sizeof clockBytes);
 
     std::vector<State> activeStates;
@@ -258,6 +271,7 @@ namespace oly::app {
     for (const State state : activeStates) {
       const std::string_view machine = machineName(Machine{state.machine});
       const std::string_view current = stateName(state);
+
       writer.u64(core::stableIdOf(machine));
       writer.u64(core::stableIdOf(current));
       writer.string(machine);
@@ -266,6 +280,7 @@ namespace oly::app {
 
     const std::vector<assets::LiveAsset> liveAssets = assets_->liveAssets();
     const HandleIndex handles(liveAssets);
+
     writer.u32(static_cast<uint32_t>(liveAssets.size()));
 
     for (const assets::LiveAsset& asset : liveAssets) {
@@ -278,9 +293,14 @@ namespace oly::app {
 
     for (const ecs::ResourceId resource : savedResources) {
       const ecs::ResourceInfo& info = ecs::resourceInfo(resource);
+
       writer.u64(info.stableId);
       writer.u32(info.size);
-      writeBlock(writer, collector.descriptorOf(info.name, info.stableId), reflection_, handles, static_cast<const std::byte*>(world_.tryResourceById(resource)), 1);
+
+      const core::TypeDescriptor& type = collector.descriptorOf(info.name, info.stableId);
+      const std::byte* value = static_cast<const std::byte*>(world_.tryResourceById(resource));
+
+      writeBlock(writer, type, reflection_, handles, value, 1);
     }
 
     writer.u32(static_cast<uint32_t>(cppResources_.size()));
@@ -288,6 +308,7 @@ namespace oly::app {
     for (const CppResourceEntry& entry : cppResources_) {
       std::vector<std::byte> bytes;
       entry.write(world_.tryResourceById(entry.resource), bytes);
+
       OLY_ASSERT(std::in_range<uint32_t>(bytes.size()), "save: the resource \"{}\" wrote {} bytes, more than the {} a save holds for one", entry.name, bytes.size(), std::numeric_limits<uint32_t>::max());
 
       writer.u64(entry.stableId);
@@ -335,10 +356,13 @@ namespace oly::app {
 
       for (const ecs::ColumnImage& column : archetype.columns) {
         const ecs::TypeInfo& info = ecs::typeInfo(column.component);
-        writeBlock(writer, collector.descriptorOf(info.name, info.stableId), reflection_, handles, column.data, archetype.entities.size());
+        const core::TypeDescriptor& type = collector.descriptorOf(info.name, info.stableId);
+
+        writeBlock(writer, type, reflection_, handles, column.data, archetype.entities.size());
       }
     }
 
     return writer.take();
   }
+
 }

@@ -7,7 +7,9 @@
 #include "oly/ecs/world.hpp"
 
 namespace oly::ecs {
+
   namespace {
+
     // Over-aligned enough for any schema resource, and the same on delete: a resource slot frees with a function that
     // takes only the pointer.
     constexpr size_t RestoredResourceAlignment = 64;
@@ -20,6 +22,7 @@ namespace oly::ecs {
     void validateImage([[maybe_unused]] const WorldImage& image) {
 #if OLY_ENABLE_ASSERTS
       const size_t slots = image.generations.size();
+
       OLY_ASSERT(!image.archetypes.empty() && image.archetypes[0].signature.empty(), "restore: the first archetype of the image is not the empty one");
       OLY_ASSERT(image.archetypes[0].id == 0, "restore: the first archetype of the image has id={}, expected id 0", image.archetypes[0].id);
 
@@ -42,7 +45,9 @@ namespace oly::ecs {
 
         for (const ComponentId component : archetype.signature) {
           OLY_ASSERT(component < registeredTypeCount(), "restore: component id={} is not registered", component);
+
           const TypeInfo& info = typeInfo(component);
+
           OLY_ASSERT(info.trivial, "restore: component={} is not trivially copyable", info.name);
 
           if (!info.tag) {
@@ -74,6 +79,7 @@ namespace oly::ecs {
       }
 #endif
     }
+
   }
 
   WorldImage World::image() const {
@@ -99,6 +105,7 @@ namespace oly::ecs {
 
     for (uint32_t slot = 0; slot < store_.slotCount(); ++slot) {
       const detail::EntityRecord& record = store_.record(slot);
+
       OLY_ASSERT(record.archetype != nullptr || isFree[slot] != 0 || record.generation == UINT32_MAX, "image: e={}:{} is reserved, flush the command buffer first", slot, record.generation);
     }
 #endif
@@ -145,10 +152,12 @@ namespace oly::ecs {
       }
 
       const auto blocks = source.columns | std::views::transform(&ColumnImage::data) | std::ranges::to<std::vector>();
+
       archetype->table.appendBlock(source.entities, blocks, changeTick_);
 
       for (uint32_t row = 0; row < source.entities.size(); ++row) {
         detail::EntityRecord& record = store_.record(source.entities[row].index);
+
         record.archetype = archetype;
         record.row = row;
       }
@@ -167,6 +176,7 @@ namespace oly::ecs {
     OLY_ASSERT(id < registeredResourceCount(), "restoreResource: resource id={} is not registered", id);
 
     const ResourceInfo& info = resourceInfo(id);
+
     OLY_ASSERT(info.stableId != core::NoStableId, "restoreResource: resource={} has no stable id", info.name);
     OLY_ASSERT(info.trivial, "restoreResource: resource={} is not trivially copyable", info.name);
     OLY_ASSERT(bytes.size() == info.size, "restoreResource: resource={} expects {} bytes, got {}", info.name, info.size, bytes.size());
@@ -178,10 +188,12 @@ namespace oly::ecs {
     }
 
     void* object = ::operator new(info.size, std::align_val_t{RestoredResourceAlignment});
+
     std::memcpy(object, bytes.data(), info.size);
 
     if (!resources_.adopt(id, object, destroyRestoredResource)) {
       destroyRestoredResource(object);
     }
   }
+
 }

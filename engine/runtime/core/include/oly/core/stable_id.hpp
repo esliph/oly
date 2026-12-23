@@ -4,6 +4,7 @@
 #include <string_view>
 
 namespace oly::core {
+
   using StableId = uint64_t;
 
   inline constexpr StableId NoStableId = 0;
@@ -15,11 +16,12 @@ namespace oly::core {
 
     StableId hash = offsetBasis;
 
-    for (char character : qualifiedName) {
+    for (const char character : qualifiedName) {
       hash ^= static_cast<unsigned char>(character);
       hash *= prime;
     }
 
     return hash;
   }
+
 }

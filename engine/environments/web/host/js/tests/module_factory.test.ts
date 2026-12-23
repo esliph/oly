@@ -7,6 +7,7 @@ const demoUrl = "https://x/games/demo.mjs";
 
 test("imports the .mjs by its absolute URL", async () => {
   const imported: string[] = [];
+
   const factory = moduleFactoryFromUrl(demoUrl, async (href) => {
     imported.push(href);
     return { default: async () => ({}) };
@@ -19,6 +20,7 @@ test("imports the .mjs by its absolute URL", async () => {
 
 test("locateFile resolves the .wasm next to the .mjs", async () => {
   let received: { locateFile(path: string): string } | undefined;
+
   const factory = moduleFactoryFromUrl(new URL(demoUrl), async () => ({
     default: async (moduleArgument: { locateFile(path: string): string }) => {
       received = moduleArgument;

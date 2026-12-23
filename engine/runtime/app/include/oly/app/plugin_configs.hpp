@@ -11,6 +11,7 @@
 #include "oly/core/type_name.hpp"
 
 namespace oly::app {
+
   // One Config per plugin type, set by the game before setUpGame installs the plugins.
   class PluginConfigs {
    private:
@@ -31,12 +32,14 @@ namespace oly::app {
     // Removes and returns the config set for P, or a default one when none was set.
     template <HasPluginConfig P>
     typename P::Config take() {
-      auto found = entries_.find(pluginKey<P>());
+      const auto found = entries_.find(pluginKey<P>());
+
       if (found == entries_.end()) {
         return typename P::Config{};
       }
 
       typename P::Config config = std::move(*static_cast<typename P::Config*>(found->second.config.get()));
+
       entries_.erase(found);
 
       return config;
@@ -57,4 +60,5 @@ namespace oly::app {
       return engine.installPlugin<P>();
     }
   }
+
 }

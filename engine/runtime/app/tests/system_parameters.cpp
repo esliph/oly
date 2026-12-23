@@ -24,6 +24,7 @@ using oly::app::SystemInfo;
 using oly::app::Tasks;
 
 namespace {
+
   struct Position {
     float x = 0, y = 0;
   };
@@ -58,6 +59,7 @@ namespace {
 
   std::vector<uint32_t> sorted(std::initializer_list<uint32_t> ids) {
     std::vector<uint32_t> result(ids);
+
     std::sort(result.begin(), result.end());
 
     return result;
@@ -79,6 +81,7 @@ namespace {
 
   void observe(Query<const Position> positions, Res<const Score> score, Res<Seen> seen, const StepInfo& step) {
     size_t count = 0;
+
     positions.each([&](const Position&) { ++count; });
 
     seen->entities = count;
@@ -114,16 +117,19 @@ namespace {
     template <auto Function>
     void resolve(std::string_view name) {
       oly::app::detail::ResolveContext context{world, frameResources, snapshots, controls, queues, engine.schedule(), engine, name, errors};
+
       oly::app::systemDescriptor<Function>().resolve(context, slots);
     }
 
     template <auto Function>
     void run() {
       oly::app::detail::RunContext context{world, commands, staging, queues, step, system, nullptr, scratch, nullptr, {}, oly::ecs::ChangeTicks{world.changeTick(), 0}};
+
       oly::app::systemDescriptor<Function>().run(slots, context);
       queues.append(staging);
     }
   };
+
 }
 
 TEST_CASE("a system declares the access of its parameters") {
@@ -161,6 +167,7 @@ TEST_CASE("a filter declares nothing") {
   oly::app::systemDescriptor<&filtered>().declare(access);
 
   const auto enemy = oly::ecs::componentId<Enemy>();
+
   CHECK(std::count(access.componentReads.begin(), access.componentReads.end(), enemy) == 0);
   CHECK(std::count(access.componentWrites.begin(), access.componentWrites.end(), enemy) == 0);
 }
@@ -183,9 +190,11 @@ TEST_CASE("two functions have two keys and one function one key") {
 
 TEST_CASE("run hands the system the entities of its query, the inserted resource and the step") {
   Harness harness;
+
   harness.world.spawn(Position{1, 1});
   harness.world.spawn(Position{2, 2});
   harness.world.insertResource(Score{42});
+
   Seen& seen = harness.world.insertResource(Seen{});
 
   harness.resolve<&observe>("observe");
@@ -195,11 +204,13 @@ TEST_CASE("run hands the system the entities of its query, the inserted resource
   CHECK(seen.entities == 2);
   CHECK(seen.score == 42);
   CHECK(seen.time == 2.5);
+
   CHECK_INVARIANTS(harness.world);
 }
 
 TEST_CASE("Commands defer until the flush") {
   Harness harness;
+
   harness.resolve<&spawning>("spawning");
 
   harness.run<&spawning>();
@@ -209,19 +220,23 @@ TEST_CASE("Commands defer until the flush") {
   harness.world.flush(harness.commands);
 
   const auto [entity, position] = harness.world.query<Position>().single();
+
   CHECK(position.y == 2);
+
   CHECK_INVARIANTS(harness.world);
 }
 
 TEST_CASE("Events push to the queue of their type") {
   Harness harness;
   const oly::app::EventTypeId type = harness.queues.declare(oly::app::eventKey<Ping>(), "Ping", sizeof(Ping));
+
   harness.resolve<&pinging>("pinging");
 
   harness.run<&pinging>();
 
   CHECK(harness.queues.beginRound());
   CHECK(harness.queues.batchCount(type) == 1);
+
   CHECK_INVARIANTS(harness.world);
 }
 
@@ -232,6 +247,8 @@ TEST_CASE("a missing resource and an undeclared event are reported with the syst
 
   const std::string resourceName(oly::ecs::resourceName(oly::ecs::resourceId<Score>()));
   const std::string eventName(oly::core::typeName<Ping>());
+
   CHECK(harness.errors == std::vector<std::string>{"system \"needy\" needs resource \"" + resourceName + "\", which is not inserted", "system \"needy\" emits event \"" + eventName + "\", which is not declared"});
+
   CHECK_INVARIANTS(harness.world);
 }

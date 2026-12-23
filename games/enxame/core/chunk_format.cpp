@@ -8,7 +8,9 @@
 #include "s7_streaming.hpp"
 
 namespace enxame {
+
   namespace {
+
     constexpr uint32_t RegionMagic = 0x52584e45; // "ENXR"
     constexpr uint32_t TilesetMagic = 0x54584e45; // "ENXT"
     constexpr uint32_t AtlasMagic = 0x41584e45; // "ENXA"
@@ -51,11 +53,11 @@ namespace enxame {
       uint16_t u16() {
         if (remaining() < 2) {
           failed_ = true;
-
           return 0;
         }
 
         const uint16_t value = static_cast<uint16_t>(static_cast<uint16_t>(bytes_[position_]) | static_cast<uint16_t>(static_cast<uint16_t>(bytes_[position_ + 1]) << 8));
+
         position_ += 2;
 
         return value;
@@ -71,11 +73,11 @@ namespace enxame {
       std::span<const std::byte> take(size_t count) {
         if (remaining() < count) {
           failed_ = true;
-
           return {};
         }
 
         const std::span<const std::byte> taken = bytes_.subspan(position_, count);
+
         position_ += count;
 
         return taken;
@@ -88,6 +90,7 @@ namespace enxame {
       const uint32_t baseX = workloads::S7MapTiles / 2;
       const uint32_t baseY = workloads::S7MapTiles / 2;
       const uint64_t index = static_cast<uint64_t>(y) * workloads::S7MapTiles + x;
+
       uint64_t skipped = 0;
 
       for (uint32_t row = baseY - 1; row <= baseY + 1; ++row) {
@@ -104,6 +107,7 @@ namespace enxame {
     std::vector<uint16_t> buildOpenness(const std::vector<uint16_t>& layers) {
       constexpr int32_t side = static_cast<int32_t>(workloads::S7ChunkTiles);
       constexpr int32_t radius = static_cast<int32_t>(workloads::S7OpennessRadius);
+
       std::vector<uint16_t> openness(static_cast<size_t>(side) * side);
 
       for (int32_t row = 0; row < side; ++row) {
@@ -125,24 +129,27 @@ namespace enxame {
 
     bool nearBase(uint32_t x, uint32_t y) {
       const uint32_t base = workloads::S7MapTiles / 2;
-
       return x + 1 >= base && x <= base + 1 && y + 1 >= base && y <= base + 1;
     }
+
   }
 
   ChunkData generateChunk(uint64_t seed, ChunkCoordinate coordinate) {
     ChunkData chunk;
     chunk.layers.reserve(static_cast<size_t>(TilesPerChunk) * LayersPerTile);
+
     uint64_t state = seed * GoldenGamma ^ (static_cast<uint64_t>(static_cast<uint32_t>(coordinate.x)) << 32 | static_cast<uint32_t>(coordinate.y));
 
     for (uint32_t row = 0; row < workloads::S7ChunkTiles; ++row) {
       for (uint32_t column = 0; column < workloads::S7ChunkTiles; ++column) {
         const uint32_t tileX = static_cast<uint32_t>(coordinate.x) * workloads::S7ChunkTiles + column;
         const uint32_t tileY = static_cast<uint32_t>(coordinate.y) * workloads::S7ChunkTiles + row;
+
         bool blocked = false;
 
         if (!nearBase(tileX, tileY)) {
           uint64_t drawState = seed + drawsBefore(tileX, tileY) * GoldenGamma;
+
           blocked = chance(drawState, workloads::S7Horde.obstacleRate);
         }
 
@@ -160,6 +167,7 @@ namespace enxame {
       const uint16_t y = static_cast<uint16_t>(nextBelow(state, workloads::S7ChunkTiles));
       const uint16_t kind = static_cast<uint16_t>(nextBelow(state, 3));
       const uint16_t amount = static_cast<uint16_t>(1 + nextBelow(state, 100));
+
       chunk.deposits.push_back({x, y, kind, amount});
     }
 
@@ -190,6 +198,7 @@ namespace enxame {
 
   std::optional<ChunkData> decodeChunk(std::span<const std::byte> bytes) {
     Reader reader(bytes);
+
     ChunkData chunk;
     chunk.layers.resize(static_cast<size_t>(TilesPerChunk) * LayersPerTile);
 
@@ -210,6 +219,7 @@ namespace enxame {
       const uint16_t y = reader.u16();
       const uint16_t kind = reader.u16();
       const uint16_t amount = reader.u16();
+
       chunk.deposits.push_back({x, y, kind, amount});
     }
 
@@ -238,6 +248,7 @@ namespace enxame {
 
   std::optional<RegionEntry> decodeRegionEntry(std::span<const std::byte> bytes) {
     Reader reader(bytes);
+
     const uint32_t offset = reader.u32();
     const uint32_t size = reader.u32();
 
@@ -355,10 +366,12 @@ namespace enxame {
       const uint16_t y = reader.u16();
       const uint16_t width = reader.u16();
       const uint16_t height = reader.u16();
+
       atlas.sprites.push_back({x, y, width, height});
     }
 
     const std::span<const std::byte> bitmap = reader.take(reader.remaining());
+
     atlas.bitmap.assign(bitmap.begin(), bitmap.end());
 
     return atlas;
@@ -367,12 +380,14 @@ namespace enxame {
   std::vector<std::byte> makeQuadrantBitmap(uint32_t side) {
     const uint32_t rowBytes = (side * 3 + 3) / 4 * 4;
     const uint32_t pixelBytes = rowBytes * side;
+
     std::vector<std::byte> bytes;
     bytes.push_back(static_cast<std::byte>('B'));
     bytes.push_back(static_cast<std::byte>('M'));
     appendU32(bytes, BitmapHeaderBytes + pixelBytes);
     appendU32(bytes, 0);
     appendU32(bytes, BitmapHeaderBytes);
+
     appendU32(bytes, 40);
     appendU32(bytes, side);
     appendU32(bytes, side);
@@ -394,7 +409,10 @@ namespace enxame {
 
     for (uint32_t row = 0; row < side; ++row) {
       for (uint32_t column = 0; column < side; ++column) {
-        const uint32_t quadrant = (row >= side / 2 ? 2 : 0) + (column >= side / 2 ? 1 : 0);
+        const uint32_t rowQuadrant = row >= side / 2 ? 2 : 0;
+        const uint32_t columnQuadrant = column >= side / 2 ? 1 : 0;
+        const uint32_t quadrant = rowQuadrant + columnQuadrant;
+
         bytes.insert(bytes.end(), std::begin(Colors[quadrant]), std::end(Colors[quadrant]));
       }
 
@@ -403,4 +421,5 @@ namespace enxame {
 
     return bytes;
   }
+
 }

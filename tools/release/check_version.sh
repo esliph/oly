@@ -12,6 +12,7 @@ if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
   printf 'version must be MAJOR.MINOR.PATCH: %s\n' "$version" >&2
   exit 64
 fi
+
 if [ ! -d "$root" ]; then
   printf 'usage: check_version.sh <version> <root>\n' >&2
   exit 64

@@ -7,8 +7,10 @@
 #include "oly/core/assert.hpp"
 
 namespace oly::app {
+
   void Engine::declareMachine(Machine machine) {
     [[maybe_unused]] const std::string_view name = machineName(machine);
+
     OLY_ASSERT(!inFrame(), "declareMachine: machine \"{}\" declared during frame", name);
     OLY_ASSERT(!registrationClosed_, "declareMachine: machine \"{}\" declared after the first frame", name);
 
@@ -22,6 +24,7 @@ namespace oly::app {
     }
 
     MachineEntry& entry = machines_[machine.id];
+
     OLY_ASSERT(!entry.declared, "declareMachine: machine \"{}\" already declared", name);
 
     entry.declared = true;
@@ -85,6 +88,7 @@ namespace oly::app {
     OLY_ASSERT(handler < handlerLocations_.size(), "setHandlerStates: handler={} out of range ({} handlers)", handler, handlerLocations_.size());
 
     const auto [type, position] = handlerLocations_[handler];
+
     handlers_[type][position].conditions = conditionsOf("setHandlerStates", states);
   }
 
@@ -95,11 +99,11 @@ namespace oly::app {
     checkStateMask("setHandlerStates", machine, mask);
 
     const auto [type, position] = handlerLocations_[handler];
+
     setCondition(handlers_[type][position].conditions, machine, mask);
   }
 
-  // Every root machine enters its first state when registration closes, with its onEnter hooks and its cascade. A root machine
-  // that restore already set stays where it is.
+  // A root machine that restore already set stays where it is.
   void Engine::startRootMachines() {
     for (const MachineId id : machineOrder_) {
       if (machines_[id].root && machineStates_.current[id] == NoStateIndex) {
@@ -134,7 +138,6 @@ namespace oly::app {
     }
   }
 
-  // Enters the machine, then the machines bound under the state it enters.
   void Engine::enterMachine(MachineId machine, uint32_t to, uint32_t from) {
     appliedRequests_[machine] = NoStateIndex;
     machineStates_.current[machine] = to;
@@ -147,7 +150,6 @@ namespace oly::app {
     }
   }
 
-  // Stops the machines bound under its state first, then runs its own exit hooks.
   void Engine::stopMachine(MachineId machine) {
     const uint32_t current = machineStates_.current[machine];
 
@@ -186,11 +188,17 @@ namespace oly::app {
 
     for (const MachineId id : declaredMachines_) {
       const std::vector<State>& bindings = machines_[id].bindings;
+
       machines_[id].root = bindings.empty();
 
       for (const State& binding : bindings) {
         if (binding.machine != bindings.front().machine) {
-          errors.push_back("machine \"" + std::string(machineName(Machine{id})) + "\" is bound under two parents, \"" + std::string(machineName(Machine{bindings.front().machine})) + "\" and \"" + std::string(machineName(Machine{binding.machine})) + "\"");
+          const std::string name(machineName(Machine{id}));
+          const std::string firstParent(machineName(Machine{bindings.front().machine}));
+          const std::string secondParent(machineName(Machine{binding.machine}));
+
+          errors.push_back("machine \"" + name + "\" is bound under two parents, \"" + firstParent + "\" and \"" + secondParent + "\"");
+
           break;
         }
       }
@@ -218,6 +226,7 @@ namespace oly::app {
           }
 
           errors.push_back("machines bound in a cycle: " + text + std::string(machineName(Machine{start})));
+
           break;
         }
 
@@ -245,8 +254,7 @@ namespace oly::app {
 
     machineOrder_.clear();
 
-    // A parent before its children: the roots in declaration order, each followed by what is bound under its states.
-    auto append = [this](auto&& self, MachineId id) -> void {
+    const auto appendWithChildren = [this](auto&& self, MachineId id) -> void {
       machineOrder_.push_back(id);
 
       for (const std::vector<MachineId>& children : machines_[id].children) {
@@ -258,7 +266,7 @@ namespace oly::app {
 
     for (const MachineId id : declaredMachines_) {
       if (machines_[id].root) {
-        append(append, id);
+        appendWithChildren(appendWithChildren, id);
       }
     }
   }
@@ -280,8 +288,10 @@ namespace oly::app {
     }
 
     scopedEntities_.clear();
+
     scopedQueries_[machine]->eachBlock([this](const ecs::BlockById& block) {
       const std::span<const ecs::Entity> entities = block.entities();
+
       scopedEntities_.insert(scopedEntities_.end(), entities.begin(), entities.end());
     });
 
@@ -309,6 +319,7 @@ namespace oly::app {
     checkMachine(operation, machine);
 
     [[maybe_unused]] const uint32_t count = machines_[machine.id].stateCount;
+
     OLY_ASSERT(count == MaxStatesPerMachine || (mask >> count) == 0, "{}: mask 0x{:x} with a state that machine \"{}\" does not declare ({} states)", operation, mask, machineName(machine), count);
   }
 
@@ -346,7 +357,9 @@ namespace oly::app {
 
     const StateHookId id = stateHookCount_++;
     MachineEntry& entry = machines_[state.machine];
-    (entering ? entry.enterHooks : entry.exitHooks)[state.index].push_back(StateHookEntry{function, userData, std::string(name), id});
+    std::vector<StateHookEntry>& hooks = (entering ? entry.enterHooks : entry.exitHooks)[state.index];
+
+    hooks.push_back(StateHookEntry{function, userData, std::string(name), id});
 
     return id;
   }
@@ -354,7 +367,9 @@ namespace oly::app {
   void Engine::runStateHooks(const std::vector<StateHookEntry>& hooks, State from, State to, bool entering) {
     for (const StateHookEntry& hook : hooks) {
       StateContext context(*this, world_, hook.id, hook.name, hook.userData, from, to, entering);
+
       hook.function(context);
     }
   }
+
 }

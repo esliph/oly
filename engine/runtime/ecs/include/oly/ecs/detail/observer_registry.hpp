@@ -10,6 +10,7 @@
 #include "oly/ecs/observer.hpp"
 
 namespace oly::ecs::detail {
+
   // Bits of Archetype::observed and of Edge::work (I-12).
   inline constexpr uint8_t ObservedOnAdd = 1;
   inline constexpr uint8_t ObservedOnRemove = 2;
@@ -34,7 +35,7 @@ namespace oly::ecs::detail {
 
    public:
     ObserverId add(ObserverKind kind, ComponentId componentId, ObserverFunction function, void* userData);
-    void remove(ObserverId observer); // OLY_ASSERT on an unknown or removed id
+    void remove(ObserverId observer);
 
     uint8_t mask(ComponentId componentId) const noexcept {
       return componentId < masks_.size() ? masks_[componentId] : 0;
@@ -52,4 +53,5 @@ namespace oly::ecs::detail {
   inline uint8_t observedBit(ObserverKind kind) noexcept {
     return kind == ObserverKind::OnAdd ? ObservedOnAdd : ObservedOnRemove;
   }
+
 }

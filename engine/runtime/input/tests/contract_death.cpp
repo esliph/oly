@@ -10,6 +10,7 @@
 #include "oly/input/action_map.hpp"
 
 namespace {
+
   using namespace oly::input;
 
   const std::vector<const char*>* g_required = nullptr;
@@ -33,12 +34,14 @@ namespace {
 
   void declareDuplicateName() {
     ActionMap map;
+
     map.declareButton("jump");
     map.declareButton("jump");
   }
 
   void declareWhileLocked() {
     ActionMap map;
+
     map.setDeclarationsLocked(true);
     map.declareButton("jump");
   }
@@ -46,18 +49,23 @@ namespace {
   void bindWrongKind() {
     ActionMap map;
     const Axis2dAction move = map.declareAxis2d("move");
+
     map.bind(ButtonAction{move.id}, Key::Space);
   }
 
   void actionUndeclared() {
     ActionMap map;
+
     map.declareButton("input_death::declared");
+
     const ButtonAction other = buttonAction("input_death::other");
+
     map.clearBindings(other.id);
   }
 
   void actionUnresolved() {
     ActionMap map;
+
     map.button(ButtonAction{0});
   }
 
@@ -68,11 +76,13 @@ namespace {
 
   void buttonUsageZero() {
     ActionMap map;
+
     map.buttonDown(PhysicalButton(0u));
   }
 
   void pointerNotFinite() {
     ActionMap map;
+
     map.pointerMove(NAN, 0.0f);
   }
 
@@ -81,6 +91,7 @@ namespace {
     void (*run)();
     std::vector<const char*> required;
   };
+
 }
 
 int main(int argumentCount, char** arguments) {
@@ -107,11 +118,14 @@ int main(int argumentCount, char** arguments) {
 
     g_required = &testCase.required;
     oly::core::setAssertHandler(&handler);
+
     testCase.run();
     std::fprintf(stderr, "assert did not fire\n");
+
     return 1;
   }
 
   std::fprintf(stderr, "unknown case: %s\n", arguments[1]);
+
   return 64;
 }

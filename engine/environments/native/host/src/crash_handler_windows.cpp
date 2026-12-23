@@ -20,7 +20,9 @@
 #include "oly/native_host/detail/distribution.hpp"
 
 namespace oly::native_host {
+
   namespace {
+
     constexpr size_t MaxModules = 128;
     constexpr size_t MaxFrames = 64;
     constexpr size_t NameCapacity = 128;
@@ -54,7 +56,7 @@ namespace oly::native_host {
     std::atomic<bool> finished{false};
 
     void collectModules() {
-      HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0);
+      const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0);
 
       if (snapshot == INVALID_HANDLE_VALUE) {
         return;
@@ -65,8 +67,10 @@ namespace oly::native_host {
 
       for (BOOL more = Module32FirstW(snapshot, &entry); more && moduleCount < MaxModules; more = Module32NextW(snapshot, &entry)) {
         Module& module = modules[moduleCount++];
+
         module.begin = reinterpret_cast<uint64_t>(entry.modBaseAddr);
         module.end = module.begin + entry.modBaseSize;
+
         WideCharToMultiByte(CP_UTF8, 0, entry.szModule, -1, module.name, static_cast<int>(NameCapacity), nullptr, nullptr);
         module.name[NameCapacity - 1] = '\0';
       }
@@ -85,6 +89,7 @@ namespace oly::native_host {
     // The GUID of the RSDS entry, with its first three fields as integers: the way objdump -p prints it.
     void readBuildId() {
       static constexpr char Hex[] = "0123456789abcdef";
+
       const auto* base = reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
       const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
       const auto* headers = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
@@ -109,6 +114,7 @@ namespace oly::native_host {
         std::memcpy(&first, data + 4, sizeof(first));
         std::memcpy(&second, data + 8, sizeof(second));
         std::memcpy(&third, data + 10, sizeof(third));
+
         size_t length = 0;
 
         for (int shift = 28; shift >= 0; shift -= 4) {
@@ -141,7 +147,6 @@ namespace oly::native_host {
       for (size_t position = 0; position < moduleCount; ++position) {
         if (lookup >= modules[position].begin && lookup < modules[position].end) {
           detail::writeCrashFrame(buffer, index, modules[position].name, address - modules[position].begin);
-
           return;
         }
       }
@@ -154,6 +159,7 @@ namespace oly::native_host {
 
       while (count < MaxFrames && context.Rip != 0) {
         frames[count++] = context.Rip;
+
         DWORD64 imageBase = 0;
         RUNTIME_FUNCTION* function = RtlLookupFunctionEntry(context.Rip, &imageBase, nullptr);
 
@@ -164,6 +170,7 @@ namespace oly::native_host {
         } else {
           void* handlerData = nullptr;
           DWORD64 establisherFrame = 0;
+
           RtlVirtualUnwind(UNW_FLAG_NHANDLER, imageBase, context.Rip, function, &context, &handlerData, &establisherFrame, nullptr);
         }
       }
@@ -191,7 +198,7 @@ namespace oly::native_host {
           path[folderLength + index] = static_cast<wchar_t>(name[index]);
         }
 
-        HANDLE file = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+        const HANDLE file = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
 
         if (file != INVALID_HANDLE_VALUE || GetLastError() != ERROR_FILE_EXISTS) {
           return file;
@@ -217,7 +224,9 @@ namespace oly::native_host {
     void writeLog(const char* error, uint64_t errorCode, bool hasCode, uint64_t address, const uint64_t* frames, size_t frameCount) {
       detail::LogBuffer buffer(body, BodyCapacity);
       const detail::CrashTime time = detail::crashClock();
+
       detail::writeCrashDate(buffer, time);
+
       buffer.text("error: ");
       buffer.text(error);
 
@@ -228,13 +237,14 @@ namespace oly::native_host {
       }
 
       buffer.endLine();
+
       detail::writeCrashThread(buffer, GetCurrentThreadId());
 
       for (size_t index = 0; index < frameCount; ++index) {
         writeFrameLine(buffer, static_cast<unsigned>(index), frames[index]);
       }
 
-      HANDLE file = createLog(time);
+      const HANDLE file = createLog(time);
 
       if (file != INVALID_HANDLE_VALUE) {
         writeAll(file, header, headerSize);
@@ -269,7 +279,9 @@ namespace oly::native_host {
         uint64_t frames[MaxFrames];
         const size_t frameCount = walk(*pointers->ContextRecord, frames);
         const EXCEPTION_RECORD& record = *pointers->ExceptionRecord;
+
         writeLog("exception ", record.ExceptionCode, true, reinterpret_cast<uint64_t>(record.ExceptionAddress), frames, frameCount);
+
         finished.store(true);
         SetUnhandledExceptionFilter(previousFilter);
       }
@@ -281,15 +293,20 @@ namespace oly::native_host {
       if (becomeWriter()) {
         CONTEXT context;
         RtlCaptureContext(&context);
+
         uint64_t frames[MaxFrames];
         const size_t frameCount = walk(context, frames);
         // The first frame is this handler.
-        writeLog("abort", 0, false, 0, frames + 1, frameCount > 0 ? frameCount - 1 : 0);
+        const size_t callerCount = frameCount > 0 ? frameCount - 1 : 0;
+
+        writeLog("abort", 0, false, 0, frames + 1, callerCount);
+
         finished.store(true);
         std::signal(SIGABRT, previousAbortHandler);
         std::raise(signalNumber);
       }
     }
+
   }
 
   void installCrashHandler() {
@@ -302,9 +319,12 @@ namespace oly::native_host {
     collectModules();
     readBuildId();
 
-    const detail::CrashLogInfo logInfo{info.game, info.gameVersion, info.engineVersion, info.engineCommit, "windows-x64", mainModuleName, buildId[0] == '\0' ? "" : buildId};
+    const detail::CrashLogInfo logInfo{info.game, info.gameVersion, info.engineVersion, info.engineCommit, "windows-x64", mainModuleName, buildId};
+
     detail::LogBuffer headerBuffer(header, HeaderCapacity);
+
     detail::writeCrashHeader(headerBuffer, logInfo);
+
     headerSize = headerBuffer.size();
 
     const std::filesystem::path chosen = detail::chooseCrashFolder(detail::executableFolder(), info.game);
@@ -320,11 +340,13 @@ namespace oly::native_host {
     }
 
     ULONG guarantee = StackGuaranteeBytes;
+
     SetThreadStackGuarantee(&guarantee);
 
     previousFilter = SetUnhandledExceptionFilter(&handleException);
     previousAbortHandler = std::signal(SIGABRT, &handleAbort);
   }
+
 }
 
 #endif

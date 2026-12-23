@@ -5,7 +5,7 @@
 #include "scenario.hpp"
 
 int main(int argumentCount, char** arguments) {
-  std::optional<enxame::LaunchOptions> options = enxame::parseCommandLine(argumentCount, arguments);
+  const std::optional<enxame::LaunchOptions> options = enxame::parseCommandLine(argumentCount, arguments);
 
   if (!options) {
     return 64;
@@ -25,7 +25,6 @@ int main(int argumentCount, char** arguments) {
 
   if (!options->headless) {
     std::fprintf(stderr, "the web build runs only --headless\n");
-
     return 64;
   }
 

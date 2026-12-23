@@ -5,6 +5,7 @@
 #include <filesystem>
 
 namespace oly::native_host::detail {
+
   struct CrashLogInfo {
     const char* game;
     const char* version;
@@ -57,7 +58,7 @@ namespace oly::native_host::detail {
 
   CrashTime crashTimeFromUnixSeconds(int64_t seconds) noexcept;
 
-  // The clock of the crash handler. A test sets it to a fixed time to make two crashes land in the same second.
+  // A test sets it to a fixed time to make two crashes land in the same second.
   extern CrashTime (*crashClock)() noexcept;
 
   // crash-YYYYMMDD-HHMMSS.log, with -<attempt> before the extension from the second attempt on. Returns the length, or 0 when
@@ -66,4 +67,5 @@ namespace oly::native_host::detail {
 
   // The executable's folder when a file can be created there, otherwise the user's data folder (SDL_GetPrefPath, which creates it).
   std::filesystem::path chooseCrashFolder(const std::filesystem::path& executableFolder, const char* game);
+
 }

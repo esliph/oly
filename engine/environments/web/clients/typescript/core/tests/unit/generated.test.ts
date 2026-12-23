@@ -22,6 +22,7 @@ test("componentType builds the layout in field order from the generator's offset
       { name: "b", spec: "f64", offset: 8 },
     ],
   });
+
   assert.ok(Object.isFrozen(P));
 });
 
@@ -45,6 +46,7 @@ test("namespaceOf groups the entries by kind, in order, and keeps the name", () 
 
 test("a machine lists its states by qualified name and a state knows its machine and its index", () => {
   assert.deepEqual(game.stateNames, ["game::menu", "game::playing"]);
+
   assert.equal(playing.machine, game);
   assert.equal(playing.index, 1);
   assert.ok(Object.isFrozen(game));
@@ -68,6 +70,7 @@ test("enumType numbers its values in order, and arrayOf keeps its element and le
   assert.equal(Mode.values.b, 1);
   assert.deepEqual(Mode.valueNames, ["a", "b"]);
   assert.equal(Mode.storage, "u8");
+
   assert.equal(four.kind, "array");
   assert.equal(four.length, 4);
   assert.equal(four.element, "u8");
@@ -84,8 +87,10 @@ test("structType and resourceType freeze their layout like componentType, and na
     { name: "small", spec: "u8", offset: 0 },
     { name: "large", spec: "u32", offset: 4 },
   ]);
+
   assert.ok(Object.isFrozen(Pair));
   assert.ok(Object.isFrozen(Pair.layout));
+
   assert.deepEqual(namespace.enums, [Mode]);
   assert.deepEqual(namespace.structs, [Pair]);
   assert.deepEqual(namespace.resources, [Bank]);

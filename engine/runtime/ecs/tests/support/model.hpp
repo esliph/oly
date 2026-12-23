@@ -19,6 +19,7 @@ struct FuzzState {
 using Model = std::unordered_map<oly::ecs::Entity, std::map<oly::ecs::ComponentId, uint64_t>, oly::ecs::EntityHash>;
 
 namespace fuzz {
+
   inline const std::string kFuzzStatePrefix = "fuzz-state-padding-0123456789abcdef-";
 
   inline FuzzState makeFuzzState(uint64_t value) {
@@ -34,14 +35,17 @@ namespace fuzz {
   inline bool isTag(oly::ecs::ComponentId componentId) {
     return componentId == oly::ecs::componentId<Tag>();
   }
+
 }
 
 // Mixes index, generation and counter (splitmix64): swapped rows show up as a wrong value.
 inline uint64_t makeValue(oly::ecs::Entity entity, uint64_t counter) {
   uint64_t hash = (uint64_t(entity.index) << 32 | entity.generation) ^ (counter * 0x9e3779b97f4a7c15ull);
+
   hash += 0x9e3779b97f4a7c15ull;
   hash = (hash ^ (hash >> 30)) * 0xbf58476d1ce4e5b9ull;
   hash = (hash ^ (hash >> 27)) * 0x94d049bb133111ebull;
+
   return hash ^ (hash >> 31);
 }
 
@@ -68,10 +72,12 @@ inline bool readFromWorld(oly::ecs::World& world, oly::ecs::Entity entity, oly::
   if (componentId == oly::ecs::componentId<A>()) {
     out = world.get<A>(entity).value;
   } else if (componentId == oly::ecs::componentId<B>()) {
-    auto& componentB = world.get<B>(entity);
+    const auto& componentB = world.get<B>(entity);
+
     out = (componentB.second == ~componentB.first) ? componentB.first : ~uint64_t(0); // a corrupted second becomes a value that cannot match
   } else if (componentId == oly::ecs::componentId<FuzzState>()) {
     const std::string& text = world.get<FuzzState>(entity).text;
+
     out = text.starts_with(fuzz::kFuzzStatePrefix) ? std::strtoull(text.c_str() + fuzz::kFuzzStatePrefix.size(), nullptr, 10) : ~uint64_t(0);
   } else if (componentId == oly::ecs::componentId<Tag>()) {
     out = 0;
@@ -90,13 +96,14 @@ inline void requireEqual(oly::ecs::World& world, const Model& model) {
 
     for (int i = 0; i < 5; ++i) {
       const oly::ecs::ComponentId componentId = fuzz::universe()[i];
-      auto it = components.find(componentId);
+      const auto it = components.find(componentId);
       uint64_t got = 0;
       const bool has = readFromWorld(world, entity, componentId, got);
 
       if (has != (it != components.end())) {
         FAIL("presence diverges: e=" << entity.index << ":" << entity.generation << " type=" << oly::ecs::typeInfo(componentId).name);
       }
+
       if (has && got != it->second) {
         FAIL("value diverges: e=" << entity.index << ":" << entity.generation << " type=" << oly::ecs::typeInfo(componentId).name
                                   << " expected=" << it->second << " got=" << got);

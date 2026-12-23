@@ -23,6 +23,7 @@ static void BM_IterateSingle_SoA(benchmark::State& state) {
     }
 
     auto* positionPointer = positions.data();
+
     benchmark::DoNotOptimize(positionPointer);
     benchmark::ClobberMemory();
   }

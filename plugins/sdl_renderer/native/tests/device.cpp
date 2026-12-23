@@ -20,6 +20,7 @@ using oly::app::HostWindow;
 using oly::app::Render;
 
 namespace {
+
   class TestWindow final : public HostWindow {
    private:
     SDL_Window* window_;
@@ -52,6 +53,7 @@ namespace {
     Extent pixelSize() const noexcept override {
       int width = 0;
       int height = 0;
+
       SDL_GetWindowSizeInPixels(window_, &width, &height);
 
       return {static_cast<uint32_t>(width), static_cast<uint32_t>(height)};
@@ -99,20 +101,25 @@ namespace {
 
     return presentation;
   }
+
 }
 
 TEST_CASE("the device presents the window's logical size, letterboxed") {
   oly::ecs::World world;
   Opened opened;
   Engine engine(world);
+
   provideWindow(engine, opened, {160, 200});
   engine.installPlugin<oly::sdl_renderer::Plugin>();
 
   engine.frame(0.0);
 
   auto* device = engine.tryFrameResource<oly::sdl_renderer::Device>();
+
   REQUIRE(device != nullptr);
+
   const Presentation presentation = presentationOf(*device);
+
   CHECK(presentation.width == 160);
   CHECK(presentation.height == 200);
   CHECK(presentation.mode == SDL_LOGICAL_PRESENTATION_LETTERBOX);
@@ -122,14 +129,17 @@ TEST_CASE("a logical size changed between frames applies at the next frame") {
   oly::ecs::World world;
   Opened opened;
   Engine engine(world);
+
   provideWindow(engine, opened, {160, 200});
   engine.installPlugin<oly::sdl_renderer::Plugin>();
+
   engine.frame(0.0);
 
   opened.window->setLogicalSize({320, 100});
   engine.frame(1.0 / 60);
 
   const Presentation presentation = presentationOf(*engine.tryFrameResource<oly::sdl_renderer::Device>());
+
   CHECK(presentation.width == 320);
   CHECK(presentation.height == 100);
 }
@@ -138,7 +148,9 @@ TEST_CASE("a draw system reaches the device under its own type") {
   oly::ecs::World world;
   Opened opened;
   Engine engine(world);
+
   Seen& seen = engine.insertFrameResource(Seen{});
+
   provideWindow(engine, opened, {160, 200});
   engine.installPlugin<oly::sdl_renderer::Plugin>();
   engine.addSystem<&drawWithDevice>(Render{}, "drawWithDevice");
@@ -152,26 +164,36 @@ TEST_CASE("vsync turned off applies at the next frame and turns back on") {
   oly::ecs::World world;
   Opened opened;
   Engine engine(world);
+
   provideWindow(engine, opened, {160, 200});
   engine.installPlugin<oly::sdl_renderer::Plugin>();
+
   engine.frame(0.0);
+
   oly::sdl_renderer::Device& device = engine.frameResource<oly::sdl_renderer::Device>();
   const GpuDevice& gpu = *engine.frameService<GpuDevice>();
   const bool vsyncAtOpen = gpu.vsync();
 
   engine.frameResource<DisplaySettings>().vsync = false;
+
   const bool vsyncBeforeFrame = gpu.vsync();
+
   engine.frame(1.0 / 60);
+
   const bool vsyncWhenOff = gpu.vsync();
+
   engine.frameResource<DisplaySettings>().vsync = true;
   engine.frame(2.0 / 60);
 
   int interval = -2;
+
   REQUIRE(SDL_GetRenderVSync(device.renderer(), &interval));
+
   CHECK(vsyncAtOpen);
   CHECK(vsyncBeforeFrame);
   CHECK_FALSE(vsyncWhenOff);
   CHECK(gpu.vsync());
+
   CHECK(interval == 1);
 }
 
@@ -179,8 +201,10 @@ TEST_CASE("vsync turned off before the first frame applies at the first frame") 
   oly::ecs::World world;
   Opened opened;
   Engine engine(world);
+
   provideWindow(engine, opened, {160, 200});
   engine.installPlugin<oly::sdl_renderer::Plugin>();
+
   const GpuDevice& gpu = *engine.frameService<GpuDevice>();
   oly::sdl_renderer::Device& device = engine.frameResource<oly::sdl_renderer::Device>();
 
@@ -188,7 +212,9 @@ TEST_CASE("vsync turned off before the first frame applies at the first frame") 
   engine.frame(0.0);
 
   int interval = -2;
+
   REQUIRE(SDL_GetRenderVSync(device.renderer(), &interval));
+
   CHECK_FALSE(gpu.vsync());
   CHECK(interval == 0);
 }
@@ -196,6 +222,7 @@ TEST_CASE("vsync turned off before the first frame applies at the first frame") 
 TEST_CASE("with no HostWindow the role resolves to no provider and frames run") {
   oly::ecs::World world;
   Engine engine(world);
+
   engine.installPlugin<oly::sdl_renderer::Plugin>();
 
   engine.frame(0.0);

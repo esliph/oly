@@ -9,6 +9,7 @@
 #include "oly/ecs/entity.hpp"
 
 namespace oly::ecs {
+
   struct ColumnImage {
     ComponentId component;
     const std::byte* data; // rowCount * typeInfo(component).size bytes, row order; may be null when there are no rows
@@ -33,4 +34,5 @@ namespace oly::ecs {
     uint64_t collections = 0; // calls to World::collectArchetypes so far
     std::vector<ArchetypeImage> archetypes; // ascending id; [0] is the empty archetype, id 0
   };
+
 }

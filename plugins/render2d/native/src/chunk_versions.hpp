@@ -8,6 +8,7 @@
 #include "draw_list.hpp"
 
 namespace oly::render2d::detail {
+
   // One ledger for both instances of the DrawList: the back one is two extractions old, so the same edit shows up as
   // Changed in both. A version per instance would differ between them and the chunk would be uploaded every frame.
   class ChunkVersions {
@@ -24,4 +25,5 @@ namespace oly::render2d::detail {
     uint64_t versionOf(ecs::Entity entity, std::span<const uint16_t, ChunkTiles> tiles);
     void forgetAllExcept(const DrawList& drawList);
   };
+
 }

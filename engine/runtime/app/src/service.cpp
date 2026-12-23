@@ -6,6 +6,7 @@
 #include "oly/core/assert.hpp"
 
 namespace oly::app::detail {
+
   ServiceKey nextServiceKey() noexcept {
     static ServiceKey next = 0;
     return next++;
@@ -30,6 +31,7 @@ namespace oly::app::detail {
     OLY_ASSERT(!role.resolved && !sealed_, "provideService: role \"{}\" provider \"{}\" provided after the role was resolved (the first service call or frame)", role.name, provider);
 
     [[maybe_unused]] const bool duplicate = std::any_of(role.providers.begin(), role.providers.end(), [&](const ServiceProvider& existing) { return existing.name == provider; });
+
     OLY_ASSERT(!duplicate, "provideService: role \"{}\" already provided by \"{}\"", role.name, provider);
 
     role.providers.push_back(ServiceProvider{std::string(provider), std::unique_ptr<void, void (*)(void*)>(implementation, destroy)});
@@ -89,4 +91,5 @@ namespace oly::app::detail {
 
     return index == NoProvider ? nullptr : &role.providers[index];
   }
+
 }

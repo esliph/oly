@@ -12,7 +12,9 @@
 #include "s7_streaming.hpp"
 
 namespace enxame {
+
   namespace {
+
     bool coordinateLess(const ChunkCoordinate& left, const ChunkCoordinate& right) {
       return left.y != right.y ? left.y < right.y : left.x < right.x;
     }
@@ -33,6 +35,7 @@ namespace enxame {
     bool readAt(std::FILE* file, uint32_t position, std::span<std::byte> destination) {
       return std::fseek(file, static_cast<long>(position), SEEK_SET) == 0 && std::fread(destination.data(), 1, destination.size(), file) == destination.size();
     }
+
   }
 
   NaiveChunkStore::NaiveChunkStore(std::string directory)
@@ -45,6 +48,7 @@ namespace enxame {
   void NaiveChunkStore::load(ChunkCoordinate coordinate) {
     const std::string path = (std::filesystem::path(directory_) / regionPath(coordinate)).string();
     const Key region{coordinate.y / static_cast<int32_t>(workloads::S7RegionChunks), coordinate.x / static_cast<int32_t>(workloads::S7RegionChunks)};
+
     std::unique_ptr<std::FILE, FileCloser>& file = regionFiles_[region];
 
     if (!file) {
@@ -55,16 +59,20 @@ namespace enxame {
 
     std::byte indexEntry[8];
     [[maybe_unused]] const bool indexRead = readAt(file.get(), regionEntryPosition(regionEntry(coordinate)), indexEntry);
+
     OLY_ASSERT(indexRead, "NaiveChunkStore::load chunk=({}, {}) type=ChunkData: cannot read the index of {}", coordinate.x, coordinate.y, path);
 
     const std::optional<RegionEntry> entry = decodeRegionEntry(indexEntry);
+
     OLY_ASSERT(entry.has_value(), "NaiveChunkStore::load chunk=({}, {}) type=ChunkData: bad index entry in {}", coordinate.x, coordinate.y, path);
 
     std::vector<std::byte> payload(entry->size);
     [[maybe_unused]] const bool payloadRead = readAt(file.get(), entry->offset, payload);
+
     OLY_ASSERT(payloadRead, "NaiveChunkStore::load chunk=({}, {}) type=ChunkData: cannot read the payload of {}", coordinate.x, coordinate.y, path);
 
     std::optional<ChunkData> chunk = decodeChunk(payload);
+
     OLY_ASSERT(chunk.has_value(), "NaiveChunkStore::load chunk=({}, {}) type=ChunkData: malformed payload in {}", coordinate.x, coordinate.y, path);
 
     chunks_.emplace(Key{coordinate.y, coordinate.x}, std::move(*chunk));
@@ -139,6 +147,7 @@ namespace enxame {
 
   void moveCameraOnPath(oly::app::Res<oly::camera2d::Camera> camera, oly::app::Res<CameraPathCursor> cursor) {
     const auto [cameraX, cameraY] = CameraPath().positionAt(cursor->step++);
+
     camera->x = cameraX;
     camera->y = cameraY;
   }
@@ -170,4 +179,5 @@ namespace enxame {
       leases->releaseOutside(wanted, commands);
     }
   }
+
 }

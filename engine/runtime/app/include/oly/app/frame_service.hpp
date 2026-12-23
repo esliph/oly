@@ -9,6 +9,7 @@
 #include "oly/app/service.hpp"
 
 namespace oly::app {
+
   class Engine;
 
   // The frame resource of a role that has a provider, inserted when the role resolves; a role with none inserts nothing.
@@ -23,6 +24,7 @@ namespace oly::app {
   using FrameServiceFactory = std::function<std::unique_ptr<Provider>(Engine& engine)>;
 
   namespace detail {
+
     struct FrameServiceRole;
 
     struct FrameServiceProvider {
@@ -63,5 +65,7 @@ namespace oly::app {
       void resolveAll();
       void own(void* object, void (*destroy)(void*));
     };
+
   }
+
 }

@@ -1,7 +1,9 @@
 #include "systems.hpp"
 
 namespace enxame {
+
   namespace {
+
     template <class Status>
     void toggle(oly::app::Lookup<const Status> statuses, oly::app::Commands& commands, oly::ecs::Entity entity) {
       if (statuses.has(entity)) {
@@ -10,6 +12,7 @@ namespace enxame {
         commands.add(entity, Status{});
       }
     }
+
   }
 
   // An entity toggles at most once per step, so the toggles of a step equal its archetype moves.
@@ -36,4 +39,5 @@ namespace enxame {
       toggles->lastStep += 1;
     });
   }
+
 }

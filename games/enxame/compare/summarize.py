@@ -45,7 +45,8 @@ def flattenScalars(prefix, value, scalars):
         scalars[prefix] = value
     elif isinstance(value, dict):
         for name, child in value.items():
-            flattenScalars(f"{prefix}.{name}" if prefix else name, child, scalars)
+            childPrefix = f"{prefix}.{name}" if prefix else name
+            flattenScalars(childPrefix, child, scalars)
 
 
 def median(values):
@@ -125,6 +126,7 @@ def summarizeKey(aRuns, bRuns, aLabel, bLabel):
     first = next(iter(aRuns.values()))
     a = sideSummary(aRuns, first["commit"], aLabel)
     b = sideSummary(bRuns, next(iter(bRuns.values()))["commit"], bLabel)
+
     result = {
         "scenario": first["scenario"],
         "size": first["size"],
@@ -133,6 +135,7 @@ def summarizeKey(aRuns, bRuns, aLabel, bLabel):
         "ratio": {field: medianRatio(a, b, field) for field in ("p50", "p99")},
         "pairs": {field: pairRatios(aRuns, bRuns, field) for field in ("p50", "p99")},
     }
+
     aHashes = worldHashes(a["runs"])
     bHashes = worldHashes(b["runs"])
 
@@ -177,9 +180,15 @@ def overrideNote(sides):
     return ["", "The runs used `--steps`: a short check of the script, not the frozen length. These numbers are not a baseline."]
 
 
+def hashComparisonText(isEqual):
+    if isEqual is None:
+        return "-"
+
+    return "equal" if isEqual else "DIFFERENT"
+
+
 def summaryRow(result):
-    hashes = result.get("worldHashEqual")
-    hashText = "-" if hashes is None else ("equal" if hashes else "DIFFERENT")
+    hashText = hashComparisonText(result.get("worldHashEqual"))
 
     return (
         f"| {result['scenario']} | {result['size']} | {formatNumber(result['a']['median']['p50'], '{:.0f}')} "
@@ -205,6 +214,7 @@ def writeSummary(results, summaries, oneSide, aLabel, bLabel):
         lines += [f"- {key}" for key in oneSide]
 
     lines += overrideNote([result[side] for result in summaries.values() for side in ("a", "b")])
+
     writeText(results, "summary.md", "\n".join(lines) + "\n")
 
 
@@ -237,6 +247,7 @@ def writeSingleSummary(results, summaries, label):
         lines += singleSection(key, summary["a"])
 
     lines += overrideNote([summary["a"] for summary in summaries.values()])
+
     writeText(results, "summary.md", "\n".join(lines) + "\n")
 
 
@@ -246,6 +257,7 @@ def summarizeSingle(results, label):
 
     for key in sorted(runs, key=keyOrder):
         first = next(iter(runs[key].values()))
+
         summaries[key] = {"scenario": first["scenario"], "size": first["size"], "a": sideSummary(runs[key], first["commit"], label)}
         writeKey(results, key, summaries[key])
 
@@ -257,10 +269,12 @@ def summarizeSingle(results, label):
 
 def main(arguments):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+
     parser.add_argument("results")
     parser.add_argument("--a-label", default="A")
     parser.add_argument("--b-label", default="B")
     parser.add_argument("--single", action="store_true")
+
     options = parser.parse_args(arguments)
 
     if options.single:
@@ -270,7 +284,6 @@ def main(arguments):
 
     if not summaries:
         print(f"summarize: no run found in {options.results}", file=sys.stderr)
-
         return 1
 
     print(f"wrote {len(summaries)} summaries and summary.md in {options.results}")

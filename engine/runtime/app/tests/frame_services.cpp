@@ -22,6 +22,7 @@ using oly::app::Plugin;
 using oly::app::Render;
 
 namespace {
+
   using Log = std::vector<std::string>;
 
   struct FakeWindow : HostWindow {
@@ -93,13 +94,16 @@ namespace {
     seen->providerName = service->provider == "fake";
     seen->concrete = true;
   }
+
 }
 
 TEST_CASE("a single provider resolves with no choice and is reachable as FrameService and under its own type") {
   oly::ecs::World world;
   Log log;
   Engine engine(world);
+
   Seen& seen = engine.insertFrameResource(Seen{});
+
   engine.provideFrameService<GpuDevice, FakeDevice>("fake", [&log](Engine&) { return std::make_unique<FakeDevice>(log); });
   engine.addSystem<&observe>(Render{}, "observe");
 
@@ -113,25 +117,31 @@ TEST_CASE("a single provider resolves with no choice and is reachable as FrameSe
 TEST_CASE("only the chosen provider's factory runs") {
   oly::ecs::World world;
   Log log;
+
   bool firstRan = false;
   bool secondRan = false;
+
   Engine engine(world);
+
   engine.provideFrameService<GpuDevice, FakeDevice>("first", [&](Engine&) {
     firstRan = true;
 
     return std::make_unique<FakeDevice>(log);
   });
+
   engine.provideFrameService<GpuDevice, FakeDevice>("second", [&](Engine&) {
     secondRan = true;
 
     return std::make_unique<FakeDevice>(log);
   });
+
   engine.chooseFrameService<GpuDevice>("second");
 
   engine.frame(0.0);
 
   CHECK_FALSE(firstRan);
   CHECK(secondRan);
+
   CHECK(engine.frameService<GpuDevice>() == engine.tryFrameResource<FrameService<GpuDevice>>()->implementation);
   CHECK(engine.tryFrameResource<FrameService<GpuDevice>>()->provider == "second");
 }
@@ -142,12 +152,15 @@ TEST_CASE("a factory may resolve another role, and teardown destroys the plugins
 
   {
     Engine engine(world);
+
     engine.provideFrameService<HostWindow, FakeWindow>("fake", [&log](Engine&) { return std::make_unique<FakeWindow>(log); });
+
     engine.provideFrameService<GpuDevice, FakeDevice>("fake", [&log](Engine& owner) {
       REQUIRE(owner.frameService<HostWindow>() != nullptr);
 
       return std::make_unique<FakeDevice>(log);
     });
+
     pluginLog = &log;
     engine.installPlugin<LoggingPlugin>();
 
@@ -160,6 +173,7 @@ TEST_CASE("a factory may resolve another role, and teardown destroys the plugins
 TEST_CASE("a factory that returns null resolves the role to no provider") {
   oly::ecs::World world;
   Engine engine(world);
+
   engine.provideFrameService<GpuDevice, FakeDevice>("fake", [](Engine&) { return std::unique_ptr<FakeDevice>(); });
 
   engine.frame(0.0);
@@ -171,10 +185,12 @@ TEST_CASE("a factory that returns null resolves the role to no provider") {
 TEST_CASE("an Engine destroyed before its first frame runs no factory") {
   oly::ecs::World world;
   Log log;
+
   bool ran = false;
 
   {
     Engine engine(world);
+
     engine.provideFrameService<GpuDevice, FakeDevice>("fake", [&](Engine&) {
       ran = true;
 
@@ -187,6 +203,7 @@ TEST_CASE("an Engine destroyed before its first frame runs no factory") {
 }
 
 namespace {
+
   struct Overlay {};
 
   struct Counts {
@@ -250,6 +267,7 @@ namespace {
 
       oly::app::EngineConfig config;
       config.pipelined = pipelined;
+
       engine = std::make_unique<Engine>(world, config);
       counts = &world.insertResource(Counts{});
 
@@ -272,11 +290,13 @@ namespace {
     return {false, true};
 #endif
   }
+
 }
 
 TEST_CASE("beginFrame runs before the first frame phase and present after the last one") {
   for (const bool pipelined : bracketModes()) {
     CAPTURE(pipelined);
+
     Bracketed bracketed(pipelined, true);
 
     bracketed.engine->frame(0.0);
@@ -290,6 +310,7 @@ TEST_CASE("a beginFrame that returns false skips the frame phases but not the st
   for (const bool pipelined : bracketModes()) {
     CAPTURE(pipelined);
     Bracketed bracketed(pipelined, true);
+
     bracketBegins = false;
 
     bracketed.engine->frame(0.0);
@@ -298,6 +319,7 @@ TEST_CASE("a beginFrame that returns false skips the frame phases but not the st
 
     CHECK(bracketed.counts->steps > 0);
     CHECK(bracketed.counts->extractions == 2);
+
     CHECK(bracketLog == std::vector<std::string>{"begin", "begin"});
   }
 }
@@ -318,6 +340,7 @@ TEST_CASE("an exception from beginFrame leaves the frame and the next frame brac
   for (const bool pipelined : bracketModes()) {
     CAPTURE(pipelined);
     Bracketed bracketed(pipelined, true);
+
     bracketThrowsOnce = true;
 
     CHECK_THROWS_AS(bracketed.engine->frame(0.0), std::runtime_error);
@@ -326,6 +349,9 @@ TEST_CASE("an exception from beginFrame leaves the frame and the next frame brac
     bracketed.engine->waitForSimulation();
 
     REQUIRE(bracketLog.size() >= 4);
-    CHECK(std::vector<std::string>(bracketLog.end() - 4, bracketLog.end()) == std::vector<std::string>{"begin", "render", "overlay", "present"});
+
+    const std::vector<std::string> lastCalls(bracketLog.end() - 4, bracketLog.end());
+
+    CHECK(lastCalls == std::vector<std::string>{"begin", "render", "overlay", "present"});
   }
 }

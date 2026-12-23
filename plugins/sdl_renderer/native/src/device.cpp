@@ -6,6 +6,7 @@
 #include <string>
 
 namespace oly::sdl_renderer {
+
   Device::Device(app::HostWindow& window)
     : window_(window),
       renderer_(SDL_CreateRenderer(static_cast<SDL_Window*>(window.nativeHandle()), nullptr)) {
@@ -38,7 +39,9 @@ namespace oly::sdl_renderer {
     const app::Extent pixels = window_.pixelSize();
     const bool minimized = (SDL_GetWindowFlags(static_cast<SDL_Window*>(window_.nativeHandle())) & SDL_WINDOW_MINIMIZED) != 0;
 
-    if (minimized || pixels.width == 0 || pixels.height == 0) {
+    const bool hasNothingToShow = minimized || pixels.width == 0 || pixels.height == 0;
+
+    if (hasNothingToShow) {
       return false;
     }
 
@@ -73,4 +76,5 @@ namespace oly::sdl_renderer {
       requestedVsync_ = vsync_;
     }
   }
+
 }

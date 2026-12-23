@@ -3,7 +3,9 @@
 #include <algorithm>
 
 namespace oly::ecs::detail {
+
   namespace {
+
     bool contains(const Signature& signature, ComponentId componentId) noexcept {
       return std::binary_search(signature.begin(), signature.end(), componentId);
     }
@@ -17,12 +19,13 @@ namespace oly::ecs::detail {
     }
 
     void insertSorted(std::vector<ComponentId>& list, ComponentId componentId) {
-      auto position = std::lower_bound(list.begin(), list.end(), componentId);
+      const auto position = std::lower_bound(list.begin(), list.end(), componentId);
 
       if (position == list.end() || *position != componentId) {
         list.insert(position, componentId);
       }
     }
+
   }
 
   void ImplicationTable::add(ComponentId implying, ComponentId implied, ValueInitializer initializer) {
@@ -74,9 +77,10 @@ namespace oly::ecs::detail {
 
     while (!pending.empty()) {
       const ComponentId implying = pending.back();
+
       pending.pop_back();
 
-      for (ComponentId implied : implicationsOf(implying)) {
+      for (const ComponentId implied : implicationsOf(implying)) {
         if (!contains(changed, implied)) {
           insertSorted(changed, implied);
           pending.push_back(implied);
@@ -90,7 +94,7 @@ namespace oly::ecs::detail {
   bool ImplicationTable::leavesWithImpliers(const Signature& source, const Signature& changed, ComponentId componentId) const noexcept {
     bool implierInSource = false;
 
-    for (ComponentId implier : impliersOf(componentId)) {
+    for (const ComponentId implier : impliersOf(componentId)) {
       if (contains(changed, implier)) {
         return false;
       }
@@ -100,4 +104,5 @@ namespace oly::ecs::detail {
 
     return implierInSource;
   }
+
 }

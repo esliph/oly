@@ -18,6 +18,7 @@
 #include "oly/shapes2d/geometry.hpp"
 
 namespace {
+
   constexpr float Radius = 2.0f;
   constexpr float Spacing = 3.0f;
   constexpr float CellSize = 4.0f;
@@ -56,7 +57,6 @@ namespace {
 
   oly::app::EngineConfig configWithThreads(uint32_t threadCount) {
     oly::app::EngineConfig config;
-
     config.threadCount = threadCount;
 
     return config;
@@ -80,6 +80,7 @@ namespace {
         index->overlapping(oly::shapes2d::WorldCircle{probe.originX, probe.originY, Radius}, UINT32_MAX, buffers->overlapping[probe.index]);
       }
     });
+
     timing->seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
   }
 
@@ -92,7 +93,6 @@ namespace {
     explicit Scene(uint32_t threadCount)
       : engine(world, configWithThreads(threadCount)) {
       ProbeBuffers buffers;
-
       buffers.overlapping.resize(ProbeCount);
       buffers.distances.resize(ProbeCount);
 
@@ -103,12 +103,16 @@ namespace {
       world.insertResource(ProbeMode{});
       world.insertResource(ProbeTiming{});
       world.insertResource(std::move(buffers));
+
       engine.declareEvent<oly::physics2d::ContactBegan>();
       engine.declareEvent<oly::physics2d::ContactEnded>();
+
       engine.installPlugin<oly::essentials2d::Plugin>();
       engine.installPlugin<oly::physics2d::Plugin>();
+
       engine.addSystem<&runProbes>(oly::app::UpdateAfter{}, "bench.runProbes");
       world.resource<oly::physics2d::ColliderSettings>().cellSize = CellSize;
+
       engine.frame(0.0);
     }
 
@@ -163,6 +167,7 @@ namespace {
     }
 
     scene.world.resource<ProbeMode>().kind = kind;
+
     scene.step();
   }
 
@@ -173,6 +178,7 @@ namespace {
 
     for (auto _ : state) {
       scene.step();
+
       benchmark::DoNotOptimize(scene.world.resource<ProbeBuffers>().distances.data());
       benchmark::ClobberMemory();
     }
@@ -191,6 +197,7 @@ namespace {
 
     for (auto _ : state) {
       scene.step();
+
       state.SetIterationTime(scene.world.resource<ProbeTiming>().seconds);
     }
 
@@ -250,6 +257,7 @@ namespace {
 
     setPerQueryCounter(state);
   }
+
 }
 
 static void BM_StepWithoutQueries(benchmark::State& state) {
@@ -299,6 +307,7 @@ static void BM_NarrowOverlaps(benchmark::State& state) {
     for (const Probe& probe : probes) {
       found.clear();
       index.overlapping(oly::shapes2d::WorldCircle{probe.originX, probe.originY, Radius}, UINT32_MAX, found);
+
       benchmark::DoNotOptimize(found.data());
     }
   }
@@ -323,6 +332,7 @@ static void BM_WideOverlaps(benchmark::State& state) {
       found.clear();
       index.overlapping(oly::shapes2d::Aabb{probe.originX, probe.originY, probe.originX + WideSide, probe.originY + WideSide}, UINT32_MAX, found);
       foundCount += found.size();
+
       benchmark::DoNotOptimize(found.data());
     }
   }

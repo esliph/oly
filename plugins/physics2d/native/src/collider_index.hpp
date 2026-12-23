@@ -5,7 +5,9 @@
 #include "oly/physics2d/plugin.hpp"
 
 namespace oly::physics2d {
+
   namespace detail {
+
     struct ColliderIndexState {
       ColliderSet colliders;
       UniformGrid grid;
@@ -21,5 +23,7 @@ namespace oly::physics2d {
         return *index.state_;
       }
     };
+
   }
+
 }

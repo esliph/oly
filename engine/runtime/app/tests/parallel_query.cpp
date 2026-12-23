@@ -31,6 +31,7 @@ using oly::app::Res;
 using oly::app::Update;
 
 namespace {
+
   struct Cell {
     float x = 0;
     float y = 0;
@@ -206,13 +207,16 @@ namespace {
     oly::ecs::World world;
     Engine engine(world, threads(threadCount));
     Draws& state = world.insertResource(Draws());
+
     spawnCells(world, ParallelBlockRows * 3 + 7);
     engine.addSystem<&moveAll>(Update{}, "move");
 
     runSteps(engine, 50);
+
     CHECK_INVARIANTS(world);
 
     std::vector<float> xs;
+
     world.query<const Cell>().each([&](const Cell& cell) { xs.push_back(cell.x); });
     draws = state.next;
 
@@ -226,7 +230,9 @@ namespace {
 
   Survivors runBlockCommands(uint32_t threadCount) {
     oly::ecs::World world;
+
     oly::ecs::componentId<Marked>();
+
     Engine engine(world, threads(threadCount));
 
     for (uint64_t index = 0; index < ParallelBlockRows * 2 + 5; ++index) {
@@ -237,9 +243,11 @@ namespace {
 
     engine.frame(0.0);
     engine.frame(1.0 / 60.0);
+
     CHECK_INVARIANTS(world);
 
     Survivors survivors;
+
     world.query<const A>().each([&](const A& a) { survivors.values.push_back(a.value); });
     world.query<const A>(oly::ecs::With<Marked>{}).each([&](const A&) { ++survivors.marked; });
 
@@ -250,6 +258,7 @@ namespace {
     oly::ecs::World world;
     Engine engine(world, threads(threadCount));
     Pings pings;
+
     engine.declareEvent<Ping>();
     engine.on<Ping>("collect", collectPings, &pings);
 
@@ -315,9 +324,12 @@ namespace {
     }
 
     engine.addSystem<System>(Update{}, "rows");
+
     runSteps(engine, 1);
+
     CHECK_INVARIANTS(world);
   }
+
 }
 
 TEST_CASE("eachParallel moves every row and orders the draws by block, on any thread count") {
@@ -353,16 +365,21 @@ TEST_CASE("every row is visited once for tables of 0, 1, ParallelBlockRows - 1 a
     }
 
     const oly::ecs::Entity gone = world.spawn(Cell{}, A{1}, B{1, 1});
+
     world.destroy(gone);
+
     engine.addSystem<&touchEachRow>(Update{}, "touch");
     engine.addSystem<&reportBlocks>(Update{}, "report").after("touch");
 
     runSteps(engine, 1);
+
     CHECK_INVARIANTS(world);
 
     size_t visited = 0;
+
     world.query<const Cell>().each([&](const Cell& cell) {
       CHECK(cell.y == 1.0f);
+
       ++visited;
     });
 
@@ -412,6 +429,7 @@ TEST_CASE("commands before, between and after a parallel loop reach the flush in
     engine.addSystem<&commandsAroundLoop>(Update{}, "around");
 
     runSteps(engine, 1);
+
     CHECK_INVARIANTS(world);
 
     CHECK(world.get<B>(entities.front()).first == 3);
@@ -438,7 +456,9 @@ TEST_CASE("two side-by-side systems with a parallel query each emit in system, t
 TEST_CASE("a block that throws reaches the frame caller and the Engine recovers") {
   oly::ecs::World world;
   Engine engine(world, threads(4));
+
   world.insertResource(Armed());
+
   Ran& ran = world.insertResource(Ran());
 
   for (uint64_t index = 0; index < ParallelBlockRows * 8; ++index) {
@@ -451,15 +471,19 @@ TEST_CASE("a block that throws reaches the frame caller and the Engine recovers"
 
   CHECK_THROWS_WITH(engine.frame(1.0 / 60.0), "block failed");
   CHECK_FALSE(world.isIterating());
+
   CHECK_INVARIANTS(world);
 
   engine.frame(2.0 / 60.0);
+
   const int before = ran.count;
+
   engine.frame(3.0 / 60.0);
   engine.frame(4.0 / 60.0);
 
   CHECK(ran.count == before + 2);
   CHECK_FALSE(world.isIterating());
+
   CHECK_INVARIANTS(world);
 }
 
@@ -487,8 +511,11 @@ TEST_CASE("a warm step allocates nothing") {
   for (const uint32_t threadCount : {1u, 8u}) {
     oly::ecs::World world;
     Engine engine(world, threads(threadCount));
+
     world.insertResource(Draws());
+
     Probe& probe = world.insertResource(Probe());
+
     spawnCells(world, ParallelBlockRows * 3 + 7);
     engine.addSystem<&moveAllCounted>(Update{}, "move");
 
@@ -499,6 +526,7 @@ TEST_CASE("a warm step allocates nothing") {
 }
 
 namespace {
+
   struct ChangedRows {
     std::vector<std::vector<oly::ecs::Entity>> perStep;
   };
@@ -545,11 +573,13 @@ namespace {
 
     return changed.perStep;
   }
+
 }
 
 TEST_CASE("eachParallel with Changed visits the rows each visits, on 1 and 4 threads") {
   std::vector<oly::ecs::Entity> everyFifth;
   const auto serial = changedPerStep(1, everyFifth);
+
   std::vector<oly::ecs::Entity> unused;
   const auto parallel = changedPerStep(4, unused);
 

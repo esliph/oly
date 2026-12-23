@@ -7,6 +7,7 @@
 #include "oly/ecs/entity.hpp"
 
 namespace oly::ecs::detail {
+
   struct Archetype;
 
   struct EntityRecord {
@@ -39,12 +40,14 @@ namespace oly::ecs::detail {
       }
 
       records_[index].archetype = nullptr;
+
       return Entity{index, records_[index].generation};
     }
 
     // Invalidates the handle (generation + 1). A slot with generation UINT32_MAX is retired (R-EN-1).
     void release(uint32_t index) noexcept {
       EntityRecord& record = records_[index];
+
       record.archetype = nullptr;
       ++record.generation;
 
@@ -82,4 +85,5 @@ namespace oly::ecs::detail {
       return freeList_;
     }
   };
+
 }

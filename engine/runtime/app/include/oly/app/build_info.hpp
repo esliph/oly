@@ -1,6 +1,7 @@
 #pragma once
 
 namespace oly::app {
+
   struct BuildInfo {
     const char* game;
     const char* gameVersion;
@@ -10,4 +11,5 @@ namespace oly::app {
   };
 
   const BuildInfo& buildInfo() noexcept;
+
 }

@@ -18,6 +18,7 @@ using oly::app::Update;
 using oly::ecs::With;
 
 namespace {
+
   struct Doomed {};
 
   struct Poke {};
@@ -64,34 +65,43 @@ namespace {
       engine.frame(0.0);
     }
 
-    // One frame of exactly one fixed step.
     void step() {
       const uint32_t before = steps.count;
+
       now += 1.0 / 60;
       engine.frame(now);
+
       REQUIRE(steps.count == before + 1);
     }
   };
+
 }
 
 TEST_CASE("the engine removes an archetype after K fixed steps") {
   Fixture fixture;
+
   fixture.engine.addSystem<&destroyDoomed>(Update{}, "destroyDoomed");
+
   fixture.start();
 
   fixture.step();
   fixture.step();
+
   CHECK(oly::ecs::archetypeRemovalCount(fixture.world) == 0);
 
   fixture.step();
+
   CHECK(oly::ecs::archetypeRemovalCount(fixture.world) == 1);
   CHECK(oly::ecs::archetypeCount(fixture.world) == 1);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("paused steps collect too") {
   Fixture fixture;
+
   fixture.engine.addSystem<&destroyDoomed>(Update{}, "destroyDoomed");
+
   fixture.start();
 
   fixture.step();
@@ -102,28 +112,36 @@ TEST_CASE("paused steps collect too") {
   fixture.engine.frame(fixture.now);
 
   CHECK(oly::ecs::archetypeRemovalCount(fixture.world) == 1);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("an event handler that empties a table counts from that step") {
   Fixture fixture;
+
   fixture.engine.declareEvent<Poke>();
   fixture.engine.addSystem<&emitPoke>(Update{}, "emitPoke");
   fixture.engine.on<Poke>("destroyDoomed", destroyDoomedEntity, &fixture.doomed);
+
   fixture.start();
 
   fixture.step();
   fixture.step();
+
   CHECK(oly::ecs::archetypeRemovalCount(fixture.world) == 0);
 
   fixture.step();
+
   CHECK(oly::ecs::archetypeRemovalCount(fixture.world) == 1);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("0 never removes") {
   Fixture fixture(0);
+
   fixture.engine.addSystem<&destroyDoomed>(Update{}, "destroyDoomed");
+
   fixture.start();
 
   for (uint32_t index = 0; index < 100; ++index) {

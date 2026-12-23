@@ -25,6 +25,7 @@ struct OlyWorld {
 };
 
 namespace oly::capi {
+
   // The World resource through which a script system reaches its OlyEngine.
   struct ScriptHost {
     OlyEngine* engine;
@@ -32,6 +33,7 @@ namespace oly::capi {
 
   // Every OlyEngine starts with it: a script call before olyEngineSetScriptInvoker is a contract violation.
   void missingScriptInvoker(void* userData, OlyEngine* engine, uint32_t kind, uint32_t id, const void* events, uint32_t eventCount);
+
 }
 
 struct OlyEngine {

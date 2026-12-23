@@ -10,6 +10,7 @@
 #include "oly/profiler/plugin.hpp"
 
 namespace {
+
   const std::vector<const char*>* g_required = nullptr;
 
   void handler(const char* message) noexcept {
@@ -32,6 +33,7 @@ namespace {
   void timingOff() {
     oly::ecs::World world;
     oly::app::Engine engine(world);
+
     engine.installPlugin<oly::profiler::Plugin>().start();
     engine.frame(0.0);
     engine.frame(1.0 / 60);
@@ -43,6 +45,7 @@ namespace {
   void timingRestarted() {
     oly::ecs::World world;
     oly::app::Engine engine(world);
+
     engine.installPlugin<oly::profiler::Plugin>().start();
     engine.frame(0.0);
     engine.frame(1.0 / 60);
@@ -56,6 +59,7 @@ namespace {
     oly::ecs::World world;
     oly::app::Engine engine(world);
     oly::profiler::Plugin& profiler = engine.installPlugin<oly::profiler::Plugin>();
+
     engine.frame(0.0);
 
     profiler.start();
@@ -66,6 +70,7 @@ namespace {
     void (*run)();
     std::vector<const char*> required;
   };
+
 }
 
 int main(int argumentCount, char** arguments) {
@@ -89,9 +94,11 @@ int main(int argumentCount, char** arguments) {
     oly::core::setAssertHandler(&handler);
     testCase.run();
     std::fprintf(stderr, "assert did not fire\n");
+
     return 1;
   }
 
   std::fprintf(stderr, "unknown case: %s\n", arguments[1]);
+
   return 64;
 }

@@ -9,7 +9,9 @@
 #include "schema.generated.hpp"
 
 namespace enxame {
+
   namespace {
+
     constexpr uint16_t PlaceholderRectangles = 4;
     constexpr int16_t EntityLayer = 1;
 
@@ -42,9 +44,11 @@ namespace enxame {
       attach(vehicleTurrets, commands, *atlas, Kind::VehicleTurret, 3.0f);
       attach(slugs, commands, *atlas, Kind::Slug, 3.0f);
     }
+
   }
 
   void addWindowSprites(oly::app::Engine& engine) {
     engine.addSystem<&attachSprites>(WindowSync{}, "attachSprites");
   }
+
 }

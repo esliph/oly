@@ -29,6 +29,7 @@ endfunction()
 function(oly_check_toolchain)
   cmake_parse_arguments(CHECK "TARGET_WINDOWS;ALLOW_UNTESTED"
     "FILE;COMPILER_ID;COMPILER_VERSION;CMAKE_VERSION;EMSCRIPTEN_VERSION;NINJA_VERSION" "" ${ARGN})
+
   oly_read_toolchain(${CHECK_FILE})
 
   if(CHECK_CMAKE_VERSION VERSION_LESS OLY_TOOLCHAIN_CMAKE_MINIMUM)
@@ -89,6 +90,7 @@ function(oly_check_build_toolchain)
   if(CMAKE_GENERATOR MATCHES "Ninja")
     execute_process(COMMAND ${CMAKE_MAKE_PROGRAM} --version OUTPUT_VARIABLE ninjaVersion OUTPUT_STRIP_TRAILING_WHITESPACE)
     string(REGEX MATCH "^[^\r\n]*" ninjaVersion "${ninjaVersion}")
+
     list(APPEND arguments NINJA_VERSION ${ninjaVersion})
   endif()
 

@@ -40,6 +40,7 @@ function withEngine(body: (engine: Engine) => void): void {
 
   try {
     body(engine);
+
     assert.equal(engine.world.checkInvariants(), null);
   } finally {
     engine.dispose();
@@ -49,6 +50,7 @@ function withEngine(body: (engine: Engine) => void): void {
 function appendDigit(entity: number, digit: number): (context: SystemContext) => void {
   return (context) => {
     const trace = context.get(entity, Trace);
+
     context.set(entity, Trace, { value: trace.value * 10 + digit });
   };
 }
@@ -56,6 +58,7 @@ function appendDigit(entity: number, digit: number): (context: SystemContext) =>
 test("script systems of a phase run in declaration order", () => {
   withEngine((engine) => {
     const entity = engine.world.spawn([Trace], { "game::Trace": { value: 0 } });
+
     engine.addSystem(Phase.Update, "z", appendDigit(entity, 1));
     engine.addSystem(Phase.Update, "a", appendDigit(entity, 2));
     engine.addSystem(Phase.UpdateBefore, "b", appendDigit(entity, 3));
@@ -69,11 +72,13 @@ test("script systems of a phase run in declaration order", () => {
 test("a RebuildDerived system runs once, on the first frame", () => {
   withEngine((engine) => {
     let rebuilds = 0;
+
     engine.addSystem(Phase.RebuildDerived, "rebuild", () => {
       ++rebuilds;
     });
 
     const step = stepper(engine);
+
     step();
     step();
     step();
@@ -86,8 +91,11 @@ test("registration.after orders a script system after a native one", () => {
   withEngine((engine) => {
     const entity = engine.world.spawn([Trace], { "game::Trace": { value: 0 } });
     const u2 = engine.addSystem(Phase.Update, "u2", appendDigit(entity, 2));
+
     engine.addSystem(Phase.UpdateBefore, "b1", appendDigit(entity, 1));
+
     const nine = engine.addNativeSystem(Phase.Update, "appendNine").after(u2);
+
     engine.addSystem(Phase.Update, "u3", appendDigit(entity, 3)).after(nine);
 
     stepper(engine)();
@@ -132,7 +140,9 @@ test("a system ordered after a plugin's extraction system by name sees what it e
 test("script systems keep their declaration order when the last one is ordered by name", () => {
   withEngine((engine) => {
     engine.world.spawn([Counter], { "counting::Counter": { value: 5 } });
+
     const calls: [string, number][] = [];
+
     const recordAs = (name: string) => (): void => {
       calls.push([name, fixture.fixtureCounterTotal(engine.world.handle)]);
     };
@@ -162,6 +172,7 @@ test("addSystem in Phase.Render is ContractError and names Phase.Extract; a nati
     });
 
     engine.addNativeSystem(Phase.Render, "noop");
+
     stepper(engine)();
   });
 });
@@ -170,6 +181,7 @@ test("registering or ordering a system after the first frame is ContractError", 
   withEngine((engine) => {
     const early = engine.addSystem(Phase.Update, "early", () => {});
     const other = engine.addSystem(Phase.Update, "other", () => {});
+
     stepper(engine)();
 
     assert.throws(() => engine.addSystem(Phase.Update, "late", () => {}), ContractError);
@@ -184,6 +196,7 @@ test("frame(k/60) for k = 0..60 runs 60 steps", () => {
 
   try {
     let steps = 0;
+
     engine.addSystem(Phase.Update, "countSteps", () => {
       ++steps;
     });
@@ -193,6 +206,7 @@ test("frame(k/60) for k = 0..60 runs 60 steps", () => {
     }
 
     assert.equal(steps, 60);
+
     assert.equal(engine.world.checkInvariants(), null);
   } finally {
     engine.dispose();
@@ -204,10 +218,12 @@ test("context.spawn is deferred and C++ sees the value", () => {
     let spawned = 0;
     let aliveInSameSystem = true;
     let xInNextPhase = -1;
+
     engine.addSystem(Phase.Update, "spawn", (context) => {
       spawned = context.spawn([Position], { "game::Position": { x: 5 } });
       aliveInSameSystem = context.isAlive(spawned);
     });
+
     engine.addSystem(Phase.UpdateAfter, "observe", (context) => {
       xInNextPhase = context.get(spawned, Position).x;
     });
@@ -225,7 +241,9 @@ test("memory grows in a C++ system before a TS system", () => {
     const module = moduleOf(runtime);
     const bufferBefore = module.HEAPU8.buffer;
     let sum = 0;
+
     engine.addNativeSystem(Phase.Update, "spawnBatch");
+
     engine.addSystem(Phase.UpdateAfter, "sum", (context) => {
       context.query({ read: [Position] }).eachBlock((block) => {
         const positions = block.read(Position);
@@ -246,11 +264,13 @@ test("memory grows in a C++ system before a TS system", () => {
 test("direct structural change on the World during frame is ContractError", () => {
   withEngine((engine) => {
     let message = "";
+
     engine.addSystem(Phase.Update, "direct", () => {
       try {
         engine.world.spawn([Position]);
       } catch (error) {
         assert.ok(error instanceof ContractError);
+
         message = error.message;
       }
     });
@@ -265,6 +285,7 @@ test("direct structural change on the World during frame is ContractError", () =
 test("context used outside the call is ContractError", () => {
   withEngine((engine) => {
     let captured: SystemContext | null = null;
+
     engine.addSystem(Phase.Update, "capture", (context) => {
       captured = context;
     });
@@ -272,7 +293,9 @@ test("context used outside the call is ContractError", () => {
     stepper(engine)();
 
     assert.ok(captured !== null);
+
     const stale: SystemContext = captured;
+
     assert.throws(() => stale.spawn([Position]), ContractError);
     assert.throws(() => stale.isAlive(0), ContractError);
   });
@@ -289,6 +312,7 @@ test("addNativeSystem with an unknown name is ContractError with the name", () =
 test("addSystem during frame is ContractError", () => {
   withEngine((engine) => {
     let thrown: unknown = null;
+
     engine.addSystem(Phase.Update, "adder", () => {
       try {
         engine.addSystem(Phase.Update, "other", () => {});
@@ -310,9 +334,11 @@ test("two engines in the same module receive only their own systems", () => {
   try {
     let firstCalls = 0;
     let secondCalls = 0;
+
     first.addSystem(Phase.Update, "first", () => {
       ++firstCalls;
     });
+
     second.addSystem(Phase.Update, "second", () => {
       ++secondCalls;
     });
@@ -339,21 +365,29 @@ test("engine.world.dispose() is ContractError; frame after engine.dispose() is C
 
 test("engine.save and engine.restore round-trip a world", () => {
   const source = runtime.createEngine({ fixedHz: 60 });
+
   const entity = source.world.spawn([Position], { "game::Position": { x: 3, y: 4 } });
+
   source.frame(0);
   source.frame(1 / 60);
+
   const bytes = source.save();
+
   const target = runtime.createEngine({ fixedHz: 60 });
 
   const report = target.restore(bytes);
 
   assert.equal(report.refusal, "");
   assert.deepEqual(report.droppedTypes, []);
+
   assert.ok(target.world.isAlive(entity));
   assert.deepEqual(target.world.get(entity, Position), { x: 3, y: 4 });
+
   assert.equal(target.time, source.time);
+
   assert.equal(target.world.checkInvariants(), null);
   assert.equal(source.world.checkInvariants(), null);
+
   source.dispose();
   target.dispose();
 });
@@ -365,13 +399,16 @@ test("restore returns the refusal of a broken save", () => {
 
   assert.match(report.refusal, /magic/);
   assert.equal(engine.world.checkInvariants(), null);
+
   engine.dispose();
 });
 
 test("restore after the first frame throws ContractError", () => {
   const engine = runtime.createEngine({ fixedHz: 60 });
+
   engine.frame(0);
 
   assert.throws(() => engine.restore(new Uint8Array()), ContractError);
+
   engine.dispose();
 });

@@ -14,12 +14,14 @@ fail() {
 }
 
 [ "$#" -eq 3 ] || fail 64 "usage: build_images.sh <version> <registry> <staged root>"
+
 release=$staged/download/v$version
 linux_package=oly-$version-linux-x64
 windows_package=oly-$version-windows-x64-msvcrt
 
 context=$(mktemp -d)
 trap 'rm -rf "$context"' EXIT
+
 mkdir "$context/oly-tools"
 
 # extract <archive> <folder>
@@ -40,6 +42,7 @@ fi
 build_image() {
   image=$1
   shift
+
   docker build -f "$root/tools/release/Dockerfile.tools" --build-arg "BASE=oly-engine-$image" -t "$registry/oly-$image:$version" "$@" "$context" \
     || fail 1 "could not build $registry/oly-$image:$version"
 }

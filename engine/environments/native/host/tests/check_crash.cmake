@@ -6,14 +6,16 @@ cmake_minimum_required(VERSION 3.25)
 # process ends before any handler runs. A real Windows does.
 if(MODE STREQUAL "overflow" AND EMULATOR)
   message("crash overflow skipped under Wine")
-
   return()
 endif()
 
 set(folder "${SCRATCH}/João jogo")
+
 file(REMOVE_RECURSE ${SCRATCH})
 file(MAKE_DIRECTORY "${folder}")
+
 get_filename_component(childName ${CHILD} NAME)
+
 file(COPY ${CHILD} DESTINATION "${folder}")
 
 if(MODE STREQUAL "same_second")

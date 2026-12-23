@@ -1,6 +1,7 @@
 #include "oly/schema/schema.hpp"
 
 namespace oly::schema {
+
   SchemaError::SchemaError(std::string_view fileName, SourceLocation location, std::string_view message)
     : std::runtime_error(std::string(fileName) + ":" + std::to_string(location.line) + ":" + std::to_string(location.column) + ": " + std::string(message)) {}
 
@@ -78,8 +79,9 @@ namespace oly::schema {
 
   std::string machineTypeName(std::string_view machineName) {
     std::string typeName(machineName);
+    const bool startsLowerCase = !typeName.empty() && typeName.front() >= 'a' && typeName.front() <= 'z';
 
-    if (!typeName.empty() && typeName.front() >= 'a' && typeName.front() <= 'z') {
+    if (startsLowerCase) {
       typeName.front() = static_cast<char>(typeName.front() - 'a' + 'A');
     }
 
@@ -98,4 +100,5 @@ namespace oly::schema {
 
     return {};
   }
+
 }

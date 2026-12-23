@@ -6,6 +6,7 @@
 #include "oly/app/engine.hpp"
 
 namespace enxame {
+
   struct Vertex {
     float x;
     float y;
@@ -20,8 +21,8 @@ namespace enxame {
     std::vector<Vertex> vertices;
   };
 
-  // The CPU half of a draw, frozen as the render workload of the benchmarks: the sprite snapshot of addDrawExtraction, then
-  // writeVertices in app::Render, which writes the four corners (centre ± half the size) of every sprite. It draws nothing and
-  // reads no World, so it costs the frame what a draw's CPU side costs. The vertex buffer reserves 4 * expectedSprites vertices.
+  // The CPU half of a draw, frozen as the render workload of the benchmarks: the sprite snapshot, then writeVertices in app::Render.
+  // It draws nothing and reads no World, so it costs the frame what a draw's CPU side costs.
   void addRenderWorkload(oly::app::Engine& engine, uint32_t expectedSprites);
+
 }

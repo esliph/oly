@@ -12,6 +12,7 @@
 #include "oly/core/stable_id.hpp"
 
 namespace oly::schema {
+
   enum class ScalarType : uint8_t { F32,
                                     F64,
                                     I8,
@@ -48,7 +49,7 @@ namespace oly::schema {
   };
 
   // `scalar` is the field's scalar, or the storage of its enum. `typeNamespace` and `typeName` name the struct, the enum or
-  // the asset of a handle when `kind` is not Scalar; `typeLocation` is where the type was written.
+  // the asset of a handle.
   struct Field {
     std::string name{};
     FieldKind kind = FieldKind::Scalar;
@@ -71,11 +72,8 @@ namespace oly::schema {
     uint32_t alignment = 1;
   };
 
-  // A component, a tag (no fields), an event, a struct, an enum (no fields: `values` and `storage` instead), a resource or
-  // an asset (no fields and no layout: the game writes its C++ type).
-  // `location` is the name's. `namespaceName` is the plugin's name, or "game" for the game's own file: the plugin's header
-  // defines the plugin's types, the game's header the game's. A type has padding when its fields do not fill its size, or a
-  // struct it holds has padding.
+  // A tag, an enum (`values` and `storage` instead) and an asset have no `fields`, and an asset has no `layout`: the game
+  // writes its C++ type. `hasPadding` also counts the padding of a struct the type holds.
   struct Type {
     TypeKind kind = TypeKind::Component;
     std::string name{};
@@ -120,9 +118,8 @@ namespace oly::schema {
     bool engine;
   };
 
-  // Each group in declaration order, which is its id order: the ComponentId order for `types`, the dispatch order for
-  // `events`, and the declaration order for `actions`, `machines` and `assets`. A merged schema lists the plugins' declarations
-  // first, in install order, and `plugins` names the plugins whose files it merged, in that order.
+  // Each group is in declaration order, which is its id order: the ComponentId order for `types`, the dispatch order for
+  // `events`. A merged schema lists the plugins' declarations first, in install order, the order of `plugins`.
   struct Schema {
     std::string fileName{};
     std::string namespaceName{}; // empty in a merged schema, which holds several namespaces
@@ -137,8 +134,7 @@ namespace oly::schema {
     std::vector<PluginInfo> plugins{};
   };
 
-  // A plugin's .oly: `fileName` prefixes its errors. `uses` names the plugins whose namespaces the file may name, already
-  // transitive and each given before this one.
+  // `uses` names the plugins whose namespaces the file may name, already transitive and each given before this one.
   struct PluginSource {
     std::string name;
     std::string fileName;
@@ -154,7 +150,6 @@ namespace oly::schema {
   };
 
   inline constexpr std::string_view GameNamespace = "game";
-
   inline constexpr std::string_view AppNamespace = "app";
 
   inline constexpr std::size_t MaxStatesPerMachine = 32;
@@ -172,34 +167,26 @@ namespace oly::schema {
   std::string_view scalarTypeName(ScalarType type);
   std::string_view actionKindName(ActionKind kind);
 
-  // "component", "tag", "event", "struct", "enum", "resource" or "asset".
   std::string_view typeKindName(TypeKind kind);
 
-  // A struct or an enum of the schema by its short name, or nullptr.
   const Type* findDataType(const Schema& schema, std::string_view name);
-
-  // An asset of the schema by its short name, or nullptr.
   const Type* findAsset(const Schema& schema, std::string_view name);
 
   // "<namespace>::<name>": the identity of a declaration, whose 64-bit FNV-1a is its stable id.
   std::string qualifiedName(std::string_view namespaceName, std::string_view name);
 
-  // The C++ namespace of a plugin's types: oly::<name> for an engine plugin, <name> for a public one.
   std::string cppNamespace(const PluginInfo& plugin);
 
-  // Parses, validates and lays out a .oly source of `namespaceName`, and gives each declaration its stable id.
-  // `fileName` prefixes the errors and is kept in the Schema. `visible` holds the schemas of the namespaces the file may
-  // name. Throws SchemaError at the first error.
+  // `fileName` prefixes the errors. `visible` holds the schemas of the namespaces the file may name. Throws SchemaError at the
+  // first error.
   Schema parseSchema(std::string_view source, std::string_view fileName, std::string_view namespaceName = GameNamespace, std::span<const Schema* const> visible = {});
 
-  // `hash` is the function that gives a qualified name its stable id (core::stableIdOf). Throws SchemaError naming both
-  // declarations when two qualified names get one stable id, and naming the declaration whose id is NoStableId.
+  // `hash` gives a qualified name its stable id (core::stableIdOf). Throws SchemaError when two qualified names get one
+  // stable id or a name gets NoStableId.
   void checkStableIds(const Schema& schema, core::StableId (*hash)(std::string_view));
 
-  // Merges `app` first, as the engine plugin of that name, then the plugins in the given order (the install order), then
-  // the game. Every file sees app; a plugin's file also sees the namespaces of its `uses`, the game's file every plugin.
-  // With no app and no plugins the result equals parseSchema. Throws SchemaError at the first error of any file, when a
-  // plugin is named game, app or oly or twice, when a plugin uses one not given before it, and when two qualified names
-  // share a stable id.
+  // The order of `plugins` is the install order. Every file sees app; a plugin's file also sees its `uses`, the game's file
+  // every plugin. Throws SchemaError at the first error of a file, of the plugin names or uses, or of checkStableIds.
   Schema mergeSchemas(std::span<const PluginSource> plugins, std::string_view gameSource, std::string_view gameFileName, const std::optional<AppSource>& app = std::nullopt);
+
 }

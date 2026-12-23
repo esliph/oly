@@ -8,6 +8,7 @@
 #include "oly/ecs/world.hpp"
 
 namespace oly::ecs::detail {
+
   // Hooks only for the module's tests and benchmarks; production code does not use them.
   struct WorldTestAccess {
     static void flushSequential(World& world, CommandBuffer& commandBuffer) {
@@ -21,11 +22,13 @@ namespace oly::ecs::detail {
     // Writes the row tick and leaves the column's largest tick alone, to build a state that breaks I-15 on purpose.
     static void setRowTick(World& world, Entity entity, ComponentId componentId, Tick tick) {
       uint32_t row = 0;
+
       world.locate(entity, componentId, row)->ticks[row] = tick;
     }
 
     static void setLargestTick(World& world, Entity entity, ComponentId componentId, Tick tick) {
       uint32_t row = 0;
+
       world.locate(entity, componentId, row)->largestTick = tick;
     }
   };
@@ -42,4 +45,5 @@ namespace oly::ecs::detail {
       store.records_[index].generation = generation;
     }
   };
+
 }

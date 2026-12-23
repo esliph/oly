@@ -3,6 +3,7 @@
 #include <cstdint>
 
 namespace oly::app {
+
   struct Extent {
     uint32_t width;
     uint32_t height;
@@ -29,9 +30,8 @@ namespace oly::app {
     virtual void setLogicalSize(Extent size) = 0;
   };
 
-  // The player's display options, a frame resource the Engine inserts from EngineConfig::display. It is the request: the
-  // Engine hands a changed vsync to the GpuDevice before the next beginFrame, so a change written by an extraction system reaches it in
-  // the same frame, and one written by a render system or between frames at the start of the next frame. The mode in effect is GpuDevice::vsync().
+  // The player's request, a frame resource; the mode in effect is GpuDevice::vsync(). A change written by an extraction system reaches the
+  // device in the same frame, and one written by a render system or between frames at the start of the next frame.
   struct DisplaySettings {
     bool vsync = true;
   };
@@ -48,4 +48,5 @@ namespace oly::app {
     // The mode in effect, which may differ from the last request.
     virtual bool vsync() const = 0;
   };
+
 }

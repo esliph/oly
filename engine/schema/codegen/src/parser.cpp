@@ -8,7 +8,9 @@
 #include "validation.hpp"
 
 namespace oly::schema {
+
   namespace {
+
     enum class TokenKind { Word,
                            LeftBrace,
                            RightBrace,
@@ -38,6 +40,10 @@ namespace oly::schema {
       return (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') || character == '_';
     }
 
+    bool isWhitespace(char character) {
+      return character == ' ' || character == '\t' || character == '\r' || character == '\n';
+    }
+
     class Lexer {
      private:
       std::string_view source_;
@@ -52,6 +58,7 @@ namespace oly::schema {
 
       Token next() {
         skipTrivia();
+
         const SourceLocation start = location_;
 
         if (position_ >= source_.size()) {
@@ -79,7 +86,9 @@ namespace oly::schema {
 
         advance();
 
-        if (*punctuation == TokenKind::Colon && position_ < source_.size() && source_[position_] == ':') {
+        const bool isDoubleColon = *punctuation == TokenKind::Colon && position_ < source_.size() && source_[position_] == ':';
+
+        if (isDoubleColon) {
           advance();
           return {TokenKind::DoubleColon, "::", start};
         }
@@ -132,7 +141,7 @@ namespace oly::schema {
             while (position_ < source_.size() && source_[position_] != '\n') {
               advance();
             }
-          } else if (character == ' ' || character == '\t' || character == '\r' || character == '\n') {
+          } else if (isWhitespace(character)) {
             advance();
           } else {
             return;
@@ -179,6 +188,7 @@ namespace oly::schema {
         }
 
         Token taken = std::move(current_);
+
         advance();
 
         return taken;
@@ -225,13 +235,16 @@ namespace oly::schema {
 
       void parseMachine() {
         const Token name = take(TokenKind::Word, "expected a machine name after machine");
+
         take(TokenKind::LeftBrace, "expected \"{\" after machine " + name.text);
+
         Machine machine;
         machine.name = name.text;
         machine.location = name.location;
 
         while (current_.kind != TokenKind::RightBrace) {
           const Token state = take(TokenKind::Word, "expected a state name in machine " + name.text);
+
           machine.states.push_back({state.text, state.location, core::NoStableId});
 
           if (current_.kind == TokenKind::Comma) {
@@ -247,11 +260,14 @@ namespace oly::schema {
 
       void parseEnum() {
         const Token name = take(TokenKind::Word, "expected an enum name after enum");
+
         take(TokenKind::LeftBrace, "expected \"{\" after enum " + name.text);
+
         Type type{TypeKind::Enum, name.text, {}, {}, name.location};
 
         while (current_.kind != TokenKind::RightBrace) {
           const Token value = take(TokenKind::Word, "expected a value name in enum " + name.text);
+
           type.values.push_back({value.text, value.location});
 
           if (current_.kind == TokenKind::Comma) {
@@ -267,18 +283,23 @@ namespace oly::schema {
 
       void parseTag() {
         const Token name = take(TokenKind::Word, "expected a type name after tag");
+
         schema_.types.push_back({TypeKind::Tag, name.text, {}, {}, name.location});
       }
 
       void parseAsset() {
         const Token name = take(TokenKind::Word, "expected an asset name after asset");
+
         schema_.assets.push_back({TypeKind::Asset, name.text, {}, {}, name.location});
       }
 
       void parseTypeWithFields(TypeKind kind, const std::string& keyword) {
         const Token name = take(TokenKind::Word, "expected a type name after " + keyword);
+
         take(TokenKind::LeftBrace, "expected \"{\" after " + keyword + " " + name.text);
+
         Type type{kind, name.text, {}, {}, name.location};
+
         parseFields(type);
         groupOf(kind).push_back(std::move(type));
       }
@@ -299,10 +320,13 @@ namespace oly::schema {
       void parseFields(Type& type) {
         while (current_.kind != TokenKind::RightBrace) {
           const Token name = take(TokenKind::Word, "expected a field name in " + type.name);
+
           take(TokenKind::Colon, "expected \":\" after field " + name.text);
+
           Field field;
           field.name = name.text;
           field.location = name.location;
+
           parseFieldType(field, type.name);
           type.fields.push_back(std::move(field));
 
@@ -330,15 +354,19 @@ namespace oly::schema {
 
         parseElement(field);
         take(TokenKind::Semicolon, "expected \";\" after the element of field " + field.name);
+
         const Token length = take(TokenKind::Word, "expected an array length for field " + field.name);
+
         field.arrayLength = arrayLengthOf(length, field.name, typeName);
         take(TokenKind::RightBracket, "expected \"]\" after the array length of field " + field.name);
       }
 
       void parseElement(Field& field) {
         const Token first = take(TokenKind::Word, "expected a type for field " + field.name);
+
         field.typeLocation = first.location;
 
+        // `handle` is a keyword only before `<`, so a field may still be named handle.
         if (first.text == "handle" && current_.kind == TokenKind::Less) {
           parseHandle(field);
           return;
@@ -355,10 +383,11 @@ namespace oly::schema {
         }
       }
 
-      // `handle` is a keyword only before `<`, so a field may still be named handle.
       void parseHandle(Field& field) {
         advance();
+
         const Token first = take(TokenKind::Word, "expected an asset name in the handle of field " + field.name);
+
         field.kind = FieldKind::Handle;
         field.typeLocation = first.location;
         field.typeName = first.text;
@@ -395,8 +424,11 @@ namespace oly::schema {
 
       void parseAction() {
         const Token name = take(TokenKind::Word, "expected an action name after action");
+
         take(TokenKind::Colon, "expected \":\" after action " + name.text);
+
         const Token kindToken = take(TokenKind::Word, "expected an action kind for " + name.text);
+
         schema_.actions.push_back({name.text, actionKindOf(kindToken, name.text), name.location});
       }
 
@@ -410,11 +442,13 @@ namespace oly::schema {
         fail(token.location, "action " + actionName + ": unknown kind \"" + token.text + "\"; use button, axis2d or pointer");
       }
     };
+
   }
 
   Schema parseSchema(std::string_view source, std::string_view fileName, std::string_view namespaceName, std::span<const Schema* const> visible) {
     Schema schema = Parser(source, fileName).parse();
     schema.namespaceName = std::string(namespaceName);
+
     validateSchema(schema);
     resolveSchema(schema, namespaceName, visible);
 
@@ -434,4 +468,5 @@ namespace oly::schema {
 
     return schema;
   }
+
 }

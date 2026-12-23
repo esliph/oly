@@ -12,10 +12,13 @@
 #include "draw_order.hpp"
 
 namespace oly::render2d {
+
   class Device;
+
 }
 
 namespace oly::render2d::detail {
+
   class Renderer {
    private:
     struct AtlasTexture {
@@ -74,4 +77,5 @@ namespace oly::render2d::detail {
     void drawChunk(Device& device, SDL_GPURenderPass* pass, const ExtractedChunk& chunk, const View& view);
     void drawSpriteRun(Device& device, SDL_GPURenderPass* pass, assets::UntypedHandle atlas, const View& view, uint32_t first, uint32_t count);
   };
+
 }

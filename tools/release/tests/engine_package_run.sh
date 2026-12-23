@@ -53,6 +53,7 @@ esac
 version=$(sed -n 's/^project(Oly VERSION \([0-9.]*\).*/\1/p' "$repository/CMakeLists.txt")
 name=oly-$version-$platform
 archive=$archives/$name.tar.gz
+
 [ -f "$archive" ] || { echo "no archive at $archive" >&2; exit 1; }
 
 builds=$repository/build/engine-package/$platform
@@ -63,6 +64,7 @@ jobs=${OLY_BUILD_JOBS:-3}
 
 rm -rf "$work"
 mkdir -p "$work"
+
 # From the standard input: tar takes D:/... for a remote host.
 tar -xzf - -C "$work" < "$archive" || exit 1
 
@@ -112,6 +114,7 @@ start_both() {
   project=$2
   configuration=$3
   shift 3
+
   start_build "$prefix-source" "$project" "$configuration" source "$@"
   start_build "$prefix-package" "$project" "$configuration" package "$@"
 }
@@ -122,6 +125,7 @@ wait_builds() {
 
   for started_build in $started; do
     check "$started_build builds" test -f "$work/$started_build.built"
+
     [ -f "$work/$started_build.built" ] || tail -n 40 "$work/$started_build.log"
   done
 
@@ -132,8 +136,10 @@ wait_builds() {
 run_game() {
   program=$work/$1/games/$2$executable_suffix
   shift 2
+
   $runner "$program" "$@" > "$work/run.raw" 2>&1
   code=$?
+
   tr -d '\r' < "$work/run.raw" > "$work/run.out"
 
   return "$code"
@@ -142,6 +148,7 @@ run_game() {
 consumer_prints() {
   expected=$1
   shift
+
   run_game "$@" && [ "$(cat "$work/run.out")" = "$expected" ]
 }
 
@@ -171,8 +178,11 @@ for configuration in Debug Release; do
   done
 
   check "consumer $configuration package: no engine source" no_engine_source "consumer-$configuration-package"
+
   run_game "consumer-$configuration-source" consumer --info
+
   information=$(cat "$work/run.out")
+
   check "consumer $configuration: the build information names $version and the commit" sh -c "case '$information' in '$version $commit'*) ;; *) exit 1 ;; esac"
   check "consumer $configuration: both modes have the same build information" consumer_prints "$information" "consumer-$configuration-package" consumer --info
 done
@@ -183,12 +193,15 @@ for mode in source package; do
 done
 
 check "Debug links liboly_appd.a" links consumer-Debug-package liboly_appd.a
+
 configure consumer-RelWithDebInfo-package "$consumer" RelWithDebInfo package
+
 check "RelWithDebInfo links liboly_app.a" links consumer-RelWithDebInfo-package liboly_app.a
 check "RelWithDebInfo does not link liboly_appd.a" sh -c "! grep -rqF liboly_appd.a --include=link.txt --include='*.rsp' --include=build.ninja '$work/consumer-RelWithDebInfo-package'"
 
 (cd "$work" && OLY_ENGINE_DIR=$repository sh "$repository/tools/oly/oly" new template-game --environment native --version "$version") > "$work/new.log" 2>&1
 check "oly new makes the template game" test $? -eq 0
+
 start_both template "$work/template-game" Debug -DOLY_BUILD_NATIVE_HOST=ON
 start_build distribution "$repository/cmake/tests/package" Release package -DOLY_DISTRIBUTION=ON
 start_build asserts "$consumer" Release package -DOLY_ENABLE_ASSERTS=1 "-DOLY_TEST_REPOSITORY=$repository_url" "-DOLY_TEST_TAG=$commit"
@@ -219,6 +232,7 @@ check "a game with its own SDL3 target reads the way out" sh -c "tr '\n' ' ' < '
 if [ "$platform" = linux-x64 ]; then
   glibc_minimum=$(sed -n 's/^GLIBC_PACKAGE_MINIMUM=//p' "$repository/toolchain.env")
   glibc_needed=$(objdump -T "$work/template-package/games/template_game" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -V | tail -n 1)
+
   check "the template game needs glibc $glibc_needed, not above $glibc_minimum" test "$(printf '%s\n%s\n' "$glibc_needed" "$glibc_minimum" | sort -V | tail -n 1)" = "$glibc_minimum"
 fi
 
@@ -235,22 +249,26 @@ if [ "$platform" = linux-x64 ]; then
   wait "$system_sdl3_run"
   system_sdl3_status=$?
   cat "$work/system-sdl3.log"
+
   check "a game builds against an installed SDL3" test "$system_sdl3_status" -eq 0
 
   wait "$oly_modes_run"
   oly_modes_status=$?
   cat "$work/oly-modes.log"
+
   check "a game changes the mode of its engine" test "$oly_modes_status" -eq 0
 fi
 
 release_game=$work/consumer-Release-package/games/consumer$executable_suffix
 address=$("${binutils}nm" -C "$release_game" | sed -n 's/^\([0-9a-f]*\) T oly::app::Engine::frame(.*/\1/p' | head -n 1)
+
 check "addr2line names engine.cpp for Engine::frame in Release" sh -c "'${binutils}addr2line' -e '$release_game' 0x$address | grep -Eq 'engine\.cpp:[0-9]+'"
 
 # names_folder <folder>: some file of the package holds an absolute path under <folder>. The character before it tells /app/
 # from the oly/app/ of an include.
 names_folder() {
   folder_pattern=$(printf '%s/' "$1" | sed 's|/|[/\\\\]|g')
+
   LC_ALL=C grep -rlaE "(^|[^A-Za-z0-9_.-])$folder_pattern" "$package" > "$work/paths.txt"
 }
 
@@ -259,7 +277,9 @@ names_no_build_folder() {
 }
 
 printf 'a\0%s/engine/x.cpp\0' "$repository" > "$package/planted"
+
 check "the search for paths finds a planted one" names_folder "$repository"
+
 rm "$package/planted"
 
 for folder in "$repository" "$builds/Debug" "$builds/Release"; do
@@ -280,6 +300,7 @@ find_component() {
 }
 
 check "find_package(Oly COMPONENTS render2d), and a second find_package, configure" find_component render2d
+
 find_component nope
 check "find_package(Oly COMPONENTS nope) fails" test $? -ne 0
 check "find_package(Oly COMPONENTS nope) says why" grep -qF "Oly has no plugin nope" "$work/components-nope.log"
@@ -288,6 +309,7 @@ other_name=oly-$version-$other_platform
 
 if [ -f "$archives/$other_name.tar.gz" ]; then
   tar -xzf - -C "$work" "$other_name/lib/cmake" < "$archives/$other_name.tar.gz"
+
   find_component essentials2d "$work/$other_name"
   check "the $other_platform package is refused" test $? -ne 0
   check "the $other_platform package says why" grep -qF "the prebuilt package is not used: it is built for $other_platform" "$work/components-essentials2d.log"

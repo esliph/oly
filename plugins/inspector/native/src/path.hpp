@@ -8,6 +8,7 @@
 #include "oly/core/reflection.hpp"
 
 namespace oly::inspector {
+
   struct ResolvedField {
     uint32_t offset;
     core::FieldType type;
@@ -17,4 +18,5 @@ namespace oly::inspector {
   // `fieldPath` is what follows the qualified name: any sequence of `.<field>` and `[<index>]`. It must end on a value,
   // never on a struct or an array.
   std::optional<ResolvedField> resolve(std::span<const core::TypeDescriptor> table, const core::TypeDescriptor& type, std::string_view fieldPath);
+
 }

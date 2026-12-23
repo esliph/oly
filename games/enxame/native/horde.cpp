@@ -3,7 +3,9 @@
 #include "systems.hpp"
 
 namespace enxame {
+
   namespace {
+
     // An enemy that reached the base; the draws for its new tile happen after the loop, in block order, so they are the
     // draws a serial loop makes on any thread count.
     struct Respawn {
@@ -35,6 +37,7 @@ namespace enxame {
 
       return tile;
     }
+
   }
 
   void updateFlowField(oly::app::Res<const TileMap> map, oly::app::Res<FlowField> flowField) {
@@ -69,7 +72,6 @@ namespace enxame {
 
       if (toBaseX * toBaseX + toBaseY * toBaseY < horde->tileSize * horde->tileSize) {
         block.output(Respawn{&position});
-
         return;
       }
 
@@ -97,6 +99,7 @@ namespace enxame {
 
         const float distance = std::sqrt(distanceSquared);
         const float push = (1.0f - distance / horde->separationRadius) * horde->separationStrength / distance;
+
         velocityX += deltaX * push;
         velocityY += deltaY * push;
       });
@@ -108,8 +111,10 @@ namespace enxame {
     // Nothing in the loop reads a respawned position: the spatial hash was built before it.
     respawns.each([&](const Respawn& respawn) {
       const TilePosition tile = randomBorderTile(*map, random->state);
+
       respawn.position->x = map->centerX(tile);
       respawn.position->y = map->centerY(tile);
     });
   }
+
 }

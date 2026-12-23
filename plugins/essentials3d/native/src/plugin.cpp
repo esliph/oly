@@ -8,7 +8,9 @@
 #include "oly/essentials3d/schema.generated.hpp"
 
 namespace oly::essentials3d {
+
   namespace {
+
     ecs::Entity entityOfKey(uint64_t key) {
       return ecs::Entity{static_cast<uint32_t>(key >> 32), static_cast<uint32_t>(key)};
     }
@@ -16,6 +18,7 @@ namespace oly::essentials3d {
     std::unexpected<std::string> fail(const char* reason, ecs::Entity entity) {
       return std::unexpected(std::format("{} e={}:{}", reason, entity.index, entity.generation));
     }
+
   }
 
   Plugin::~Plugin() {
@@ -35,12 +38,16 @@ namespace oly::essentials3d {
                core::typeName<Plugin>());
 
     world_ = &engine.world();
+
     detail::Hierarchy& hierarchy = world_->insertResource(detail::Hierarchy{});
+
     world_->imply<Position, WorldTransform>();
+
     observers_[0] = world_->onAdd<Parent>(onParentAdded, &hierarchy);
     observers_[1] = world_->onRemove<Parent>(onParentRemoved, &hierarchy);
     observers_[2] = world_->onAdd<WorldTransform>(onWorldTransformAdded, &hierarchy);
     observers_[3] = world_->onRemove<HasChildren>(onHasChildrenRemoved, &hierarchy);
+
     engine.addPhase<Propagation>(app::FixedStep{}).after<app::Update>().before<app::UpdateAfter>();
     detail::addPropagation(engine);
     detail::addRebuild(engine);
@@ -56,9 +63,11 @@ namespace oly::essentials3d {
       if (!world.isAlive(parent)) {
         return fail("dead parent in the index", parent);
       }
+
       if (!world.has<HasChildren>(parent)) {
         return fail("parent without HasChildren", parent);
       }
+
       if (children.empty()) {
         return fail("empty child list", parent);
       }
@@ -71,6 +80,7 @@ namespace oly::essentials3d {
         if (link == nullptr || link->entity != parent) {
           return fail("indexed child with another Parent", child);
         }
+
         if (recorded == hierarchy.slots.end() || recorded->second != slot) {
           return fail("child with a wrong slot", child);
         }
@@ -82,7 +92,9 @@ namespace oly::essentials3d {
     size_t linked = 0;
     bool markedWithoutChildren = false;
     ecs::Entity markedEntity = ecs::NullEntity;
+
     world.query<const Parent>().each([&](const Parent&) { ++linked; });
+
     world.query<>(ecs::With<HasChildren>{}).each([&](ecs::Entity entity) {
       if (hierarchy.children.find(detail::Hierarchy::keyOf(entity)) == hierarchy.children.end()) {
         markedWithoutChildren = true;
@@ -93,10 +105,12 @@ namespace oly::essentials3d {
     if (linked != indexed || hierarchy.slots.size() != indexed) {
       return fail("Parent components and the index differ in size", ecs::NullEntity);
     }
+
     if (markedWithoutChildren) {
       return fail("HasChildren without children", markedEntity);
     }
 
     return {};
   }
+
 }

@@ -3,8 +3,9 @@
 #include "oly/core/assert.hpp"
 
 namespace oly::core {
+
   uint32_t IdRegistry::resolve(StableId stableId, std::string_view qualifiedName) {
-    auto found = idByStableId_.find(stableId);
+    const auto found = idByStableId_.find(stableId);
 
     if (found != idByStableId_.end()) {
       OLY_ASSERT(entries_[found->second - 1].second == qualifiedName, "resolve: stable id 0x{:x} is shared by \"{}\" and \"{}\"",
@@ -14,13 +15,16 @@ namespace oly::core {
     }
 
     entries_.emplace_back(stableId, std::string(qualifiedName));
-    auto id = static_cast<uint32_t>(entries_.size());
+
+    const auto id = static_cast<uint32_t>(entries_.size());
+
     idByStableId_.emplace(stableId, id);
+
     return id;
   }
 
   uint32_t IdRegistry::find(StableId stableId) const noexcept {
-    auto found = idByStableId_.find(stableId);
+    const auto found = idByStableId_.find(stableId);
     return found == idByStableId_.end() ? UnresolvedId : found->second;
   }
 
@@ -37,4 +41,5 @@ namespace oly::core {
   uint32_t IdRegistry::count() const noexcept {
     return static_cast<uint32_t>(entries_.size());
   }
+
 }

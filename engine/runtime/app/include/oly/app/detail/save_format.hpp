@@ -46,6 +46,7 @@
 #include "oly/core/stable_id.hpp"
 
 namespace oly::app::detail {
+
   static_assert(std::endian::native == std::endian::little, "the save format is little-endian: a big-endian host needs byte swaps");
 
   inline constexpr char SaveMagic[4] = {'O', 'L', 'Y', 'S'};
@@ -59,6 +60,7 @@ namespace oly::app::detail {
    public:
     void raw(const void* data, size_t size) {
       const std::byte* first = static_cast<const std::byte*>(data);
+
       bytes_.insert(bytes_.end(), first, first + size);
     }
 
@@ -120,6 +122,7 @@ namespace oly::app::detail {
       }
 
       const std::span<const std::byte> taken = bytes_.subspan(position_, static_cast<size_t>(size));
+
       position_ += static_cast<size_t>(size);
 
       return taken;
@@ -215,9 +218,8 @@ namespace oly::app::detail {
     std::vector<std::span<const std::byte>> columns; // one per data component of the signature, in the signature's order
   };
 
-  // Reads a whole save and checks it against itself: format, bounds, and the consistency of the allocator and the archetypes. A
-  // save that fails any of it has a refusal and nothing else is read; the build that loads it is not consulted here. The
-  // spans point into the bytes given to the constructor, which must outlive the reader.
+  // Checks a save against itself only: the build that loads it is not consulted here. After a refusal nothing else is read. The spans
+  // point into the bytes given to the constructor, which must outlive the reader.
   class SaveReader {
    private:
     std::string refusal_;
@@ -312,4 +314,5 @@ namespace oly::app::detail {
   // For tests: how many columns the last Engine::restore converted field by field. A save from the same build converts none but
   // the columns that hold a handle, whose slots are rewritten.
   uint32_t lastConvertedColumnCount() noexcept;
+
 }

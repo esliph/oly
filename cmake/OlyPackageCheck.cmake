@@ -5,7 +5,9 @@
 # standard library and C library; empty when the compiler does not take GCC's flags.
 function(oly_probe_compiler prefix)
   set(source ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/oly_probe_compiler.cpp)
+
   file(WRITE ${source} "#include <cstdlib>\n")
+
   separate_arguments(flags NATIVE_COMMAND "${CMAKE_CXX_FLAGS}")
   execute_process(
     COMMAND ${CMAKE_CXX_COMPILER} ${flags} -dM -E ${source}

@@ -9,10 +9,10 @@ import type { World } from "./world.js";
 let setLastRunInternal!: (context: TaskContext, lastRun: boolean) => void;
 
 /**
- * Valid only during the call of its task; outside it, any use throws ContractError. Runs in step 2, outside
- * any iteration, with direct structural changes.
+ * Valid only during the call of its task. Runs in step 2, outside any iteration, with direct structural changes.
  */
 export class TaskContext extends DirectContext {
+
   readonly #handle: TaskHandle;
   #lastRun = false;
 

@@ -11,6 +11,7 @@
 #include "oly/input/physical_button.hpp"
 
 namespace oly::input {
+
   using ActionId = uint32_t;
 
   enum class ActionKind : uint8_t { Button,
@@ -74,13 +75,13 @@ namespace oly::input {
   static_assert(offsetof(ActionState, y) == 4);
   static_assert(offsetof(ActionState, flags) == 8);
 
-  // Per process, from 1. The same qualified name with another kind is a contract error (OLY_ASSERT).
+  // Action ids are per process and start at 1.
   ActionId resolveAction(core::StableId stableId, std::string_view qualifiedName, ActionKind kind);
   ButtonAction buttonAction(std::string_view qualifiedName);
   Axis2dAction axis2dAction(std::string_view qualifiedName);
   PointerAction pointerAction(std::string_view qualifiedName);
-  ActionKind actionKind(ActionId action); // of a resolved action
-  std::string_view actionName(ActionId action); // its qualified name
+  ActionKind actionKind(ActionId action);
+  std::string_view actionName(ActionId action);
 
   class ActionMap {
    private:
@@ -96,7 +97,7 @@ namespace oly::input {
       bool down;
     };
 
-    // Indexed by ActionId, up to the highest declared: an undeclared slot is empty and all zero in the snapshot.
+    // declarations_ and snapshot_ are indexed by ActionId, up to the highest declared.
     std::vector<Declaration> declarations_;
     std::vector<ActionState> snapshot_;
     std::vector<Edge> edges_;
@@ -111,9 +112,7 @@ namespace oly::input {
     uint32_t declaredCount_ = 0;
 
    public:
-    // A resolved action; declaring it twice is an OLY_ASSERT.
     void declare(ActionId action);
-    // Resolve, then declare.
     ButtonAction declareButton(std::string_view qualifiedName);
     Axis2dAction declareAxis2d(std::string_view qualifiedName);
     PointerAction declarePointer(std::string_view qualifiedName);
@@ -137,7 +136,6 @@ namespace oly::input {
     // One entry per ActionId from 0 to the highest declared, an undeclared slot all zero.
     std::span<const ActionState> snapshot() const noexcept;
 
-    // Declared actions.
     uint32_t actionCount() const noexcept;
     void setDeclarationsLocked(bool locked) noexcept;
 
@@ -146,4 +144,5 @@ namespace oly::input {
     void checkKind(const char* operation, ActionId action, ActionKind expected) const;
     bool anyPressed(const std::vector<PhysicalButton>& buttons) const;
   };
+
 }

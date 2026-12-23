@@ -7,6 +7,7 @@
 #include <vector>
 
 namespace enxame {
+
   // The most recent `capacity` values, in memory allocated once.
   class SampleWindow {
    private:
@@ -19,7 +20,6 @@ namespace enxame {
 
     void add(uint64_t value);
     size_t size() const noexcept;
-    // 0 when no value was added.
     uint64_t percentileOrZero(double percent) const;
   };
 
@@ -50,4 +50,5 @@ namespace enxame {
     bool measured(uint64_t frame) const noexcept;
     bool periodPerturbed(uint64_t frame) const noexcept;
   };
+
 }

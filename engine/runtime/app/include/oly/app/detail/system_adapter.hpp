@@ -7,6 +7,7 @@
 #include "oly/app/system_parameters.hpp"
 
 namespace oly::app::detail {
+
   template <class Function>
   struct SystemSignature;
   template <class... Parameters>
@@ -33,6 +34,7 @@ namespace oly::app::detail {
     // The fold evaluates left to right, so the errors come in the order of the parameters.
     static void resolve(ResolveContext& context, SystemSlots& slots) {
       size_t slot = 0;
+
       ((slots[slot++] = SystemParameter<Parameters>::resolve(context)), ...);
     }
 
@@ -45,4 +47,5 @@ namespace oly::app::detail {
       Function(SystemParameter<Parameters>::fetch(slots[Slots], context)...);
     }
   };
+
 }

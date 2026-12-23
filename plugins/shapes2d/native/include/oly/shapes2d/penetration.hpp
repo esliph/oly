@@ -9,7 +9,9 @@
 #include "oly/shapes2d/schema.generated.hpp"
 
 namespace oly::shapes2d {
+
   namespace detail {
+
     // A point, a segment or a box, as a box with a possibly zero half extent. The axes are the ones that can limit a
     // translation: a segment has only its perpendicular, a point none.
     struct Core {
@@ -97,7 +99,6 @@ namespace oly::shapes2d {
 
     inline Offset pointToObb(float x, float y, const Obb& box) {
       const LocalPoint local = toObbLocal(box, x, y);
-
       return rotateToWorld(box, pointToLocalBox(local.x, local.y, box));
     }
 
@@ -111,15 +112,19 @@ namespace oly::shapes2d {
       const Offset secondStartToFirst = pointToSegment(second.startX, second.startY, first.startX, first.startY, first.endX, first.endY);
       const Offset secondEndToFirst = pointToSegment(second.endX, second.endY, first.startX, first.startY, first.endX, first.endY);
 
-      return nearest(nearest(startToSecond, endToSecond), nearest(Offset{-secondStartToFirst.x, -secondStartToFirst.y}, Offset{-secondEndToFirst.x, -secondEndToFirst.y}));
+      const Offset fromFirstEnds = nearest(startToSecond, endToSecond);
+      const Offset fromSecondEnds = nearest(Offset{-secondStartToFirst.x, -secondStartToFirst.y}, Offset{-secondEndToFirst.x, -secondEndToFirst.y});
+
+      return nearest(fromFirstEnds, fromSecondEnds);
     }
 
-    // From the segment to the box, both in the local frame of the box, then rotated back to the world.
+    // From the segment to the box, in world axes.
     inline Offset segmentToObb(const WorldCapsule& capsule, const Obb& box) {
       const LocalPoint start = toObbLocal(box, capsule.startX, capsule.startY);
       const LocalPoint end = toObbLocal(box, capsule.endX, capsule.endY);
       const float width = box.halfWidth;
       const float height = box.halfHeight;
+
       const bool startInside = std::abs(start.x) <= width && std::abs(start.y) <= height;
       const bool endInside = std::abs(end.x) <= width && std::abs(end.y) <= height;
       const bool crossesEdge = segmentsCross(start.x, start.y, end.x, end.y, -width, -height, width, -height)
@@ -144,7 +149,6 @@ namespace oly::shapes2d {
 
     inline Penetration separatedCores(const Offset& offset, float radiusSum) {
       const float distance = std::sqrt(lengthSquared(offset));
-
       return Penetration{radiusSum - distance, offset.x / distance, offset.y / distance};
     }
 
@@ -191,6 +195,7 @@ namespace oly::shapes2d {
 
       return result;
     }
+
   }
 
   inline std::optional<Penetration> penetration(const WorldCircle& first, const WorldCircle& second) {
@@ -220,7 +225,6 @@ namespace oly::shapes2d {
 
   inline std::optional<Penetration> penetration(const Obb& box, const WorldCapsule& capsule) {
     const detail::Offset toBox = detail::segmentToObb(capsule, box);
-
     return detail::penetrationOfCores(detail::coreOf(box), detail::coreOf(capsule), capsule.radius, detail::Offset{-toBox.x, -toBox.y});
   }
 
@@ -228,4 +232,5 @@ namespace oly::shapes2d {
     return detail::penetrationOfCores(detail::coreOf(first), detail::coreOf(second), first.radius + second.radius,
                                       detail::segmentToSegment(first, second));
   }
+
 }

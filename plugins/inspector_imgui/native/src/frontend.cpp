@@ -13,7 +13,9 @@
 #include <utility>
 
 namespace oly::inspector_imgui::detail {
+
   namespace {
+
     constexpr double RebuildSeconds = 0.5;
     constexpr uint32_t PageSize = 50;
     constexpr float PanelWidth = 420.0f;
@@ -23,7 +25,6 @@ namespace oly::inspector_imgui::detail {
 
     std::optional<std::string> readHint(const char* name) {
       const char* value = SDL_GetHint(name);
-
       return value == nullptr ? std::nullopt : std::optional<std::string>(value);
     }
 
@@ -65,8 +66,9 @@ namespace oly::inspector_imgui::detail {
     bool parseEntity(const char* text, ecs::Entity& entity) {
       const char* end = text + std::char_traits<char>::length(text);
       const std::from_chars_result first = std::from_chars(text, end, entity.index);
+      const bool lacksTheSeparator = first.ec != std::errc{} || first.ptr == end || *first.ptr != ':';
 
-      if (first.ec != std::errc{} || first.ptr == end || *first.ptr != ':') {
+      if (lacksTheSeparator) {
         return false;
       }
 
@@ -98,6 +100,7 @@ namespace oly::inspector_imgui::detail {
 
       return row.path.substr(row.path.rfind('.') + 1);
     }
+
   }
 
   Frontend::Frontend(app::Engine& engine, native_host::Window& window, render2d::Device& device, inspector::Plugin& inspector, profiler::Plugin& profiler)
@@ -109,7 +112,9 @@ namespace oly::inspector_imgui::detail {
       context_(ImGui::CreateContext()) {
     IMGUI_CHECKVERSION();
     ImGui::SetCurrentContext(context_);
+
     ImGuiIO& io = ImGui::GetIO();
+
     io.IniFilename = nullptr;
     io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
 
@@ -117,6 +122,7 @@ namespace oly::inspector_imgui::detail {
     // drag that leaves the window.
     const std::optional<std::string> clickthrough = readHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH);
     const std::optional<std::string> autoCapture = readHint(SDL_HINT_MOUSE_AUTO_CAPTURE);
+
     ImGui_ImplSDL3_InitForSDLGPU(window_.window());
     restoreHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, clickthrough);
     restoreHint(SDL_HINT_MOUSE_AUTO_CAPTURE, autoCapture);
@@ -125,7 +131,9 @@ namespace oly::inspector_imgui::detail {
     backend.Device = device_.gpu();
     backend.ColorTargetFormat = device_.targetFormat();
     backend.MSAASamples = SDL_GPU_SAMPLECOUNT_1;
+
     ImGui_ImplSDLGPU3_Init(&backend);
+
     filter_ = window_.addEventFilter(&filterEvent, this);
   }
 
@@ -152,6 +160,7 @@ namespace oly::inspector_imgui::detail {
     switch (event.type) {
       case SDL_EVENT_MOUSE_BUTTON_DOWN: {
         const bool taken = insidePanel(event.button.x, event.button.y) || profilerPanel_.contains(event.button.x, event.button.y) || popupOpen_;
+
         dragging_ = dragging_ || taken;
 
         return taken;
@@ -162,12 +171,10 @@ namespace oly::inspector_imgui::detail {
         return profilerPanel_.contains(event.wheel.mouse_x, event.wheel.mouse_y);
       case SDL_EVENT_MOUSE_BUTTON_UP:
         dragging_ = false;
-
         return false;
       // The release of a press that leaves the window with the focus never comes back here.
       case SDL_EVENT_WINDOW_FOCUS_LOST:
         dragging_ = false;
-
         return false;
       case SDL_EVENT_KEY_DOWN:
         return ImGui::GetIO().WantCaptureKeyboard;
@@ -181,8 +188,10 @@ namespace oly::inspector_imgui::detail {
     ImGui_ImplSDLGPU3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
+
     drawPanel(step);
     profilerPanel_.draw();
+
     ImGui::Render();
   }
 
@@ -191,6 +200,7 @@ namespace oly::inspector_imgui::detail {
 
     ImDrawData* drawData = ImGui::GetDrawData();
     SDL_GPUCommandBuffer* commands = device_.commandBuffer();
+
     Imgui_ImplSDLGPU3_PrepareDrawData(drawData, commands);
 
     SDL_GPUColorTargetInfo color{};
@@ -199,12 +209,14 @@ namespace oly::inspector_imgui::detail {
     color.store_op = SDL_GPU_STOREOP_STORE;
 
     SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commands, &color, 1, nullptr);
+
     ImGui_ImplSDLGPU3_RenderDrawData(drawData, commands, pass);
     SDL_EndGPURenderPass(pass);
   }
 
   void Frontend::rebuild() {
     const std::optional<uint32_t> selectedId = archetypeSelected() ? std::optional<uint32_t>(listing_.archetypes[static_cast<size_t>(selectedArchetype_)].id) : std::nullopt;
+
     listing_ = inspector_.list();
     selectedArchetype_ = -1;
 
@@ -219,11 +231,16 @@ namespace oly::inspector_imgui::detail {
     resourceRows_ = inspector_.resourceRows();
 
     page_.clear();
+
     bool pageStale = false;
+
     if (archetypeSelected()) {
       const inspector::ArchetypeSummary& archetype = listing_.archetypes[static_cast<size_t>(selectedArchetype_)];
+
       pageFirst_ = std::min(pageFirst_, lastPageFirst(archetype.rowCount));
+
       inspector::Page page = inspector_.page(archetype, pageFirst_, PageSize);
+
       page_ = std::move(page.entities);
       pageStale = page.stale;
     }
@@ -234,7 +251,9 @@ namespace oly::inspector_imgui::detail {
 
   void Frontend::select(ecs::Entity entity) {
     selected_ = entity;
+
     const std::string text = entityText(entity);
+
     std::snprintf(entityField_, sizeof(entityField_), "%s", text.c_str());
     stale_ = true;
   }
@@ -244,11 +263,14 @@ namespace oly::inspector_imgui::detail {
     ImGui::SetNextWindowSize(ImVec2(PanelWidth, PanelHeight), ImGuiCond_Once);
 
     collapsed_ = !ImGui::Begin("Inspector");
+
     const ImVec2 position = ImGui::GetWindowPos();
     const ImVec2 size = ImGui::GetWindowSize();
+
     // ImGui takes a press this far outside the window as a grab of its resize border.
     const ImGuiStyle& style = ImGui::GetStyle();
     const float border = std::max({style.TouchExtraPadding.x, style.TouchExtraPadding.y, style.WindowBorderHoverPadding});
+
     panel_ = {position.x - border, position.y - border, position.x + size.x + border, position.y + size.y + border};
 
     if (!collapsed_) {
@@ -294,6 +316,7 @@ namespace oly::inspector_imgui::detail {
     for (size_t index = 0; index < listing_.archetypes.size(); ++index) {
       const inspector::ArchetypeSummary& archetype = listing_.archetypes[index];
       const std::string label = joinNames(archetype.components) + "  (" + std::to_string(archetype.rowCount) + ")";
+
       ImGui::PushID(static_cast<int>(index));
 
       if (ImGui::Selectable(label.c_str(), selectedArchetype_ == static_cast<int>(index))) {
@@ -371,6 +394,7 @@ namespace oly::inspector_imgui::detail {
       }
 
       skipBelow = UINT32_MAX;
+
       const std::string label = labelOf(row);
 
       if (row.kind != inspector::RowKind::Value) {
@@ -383,11 +407,14 @@ namespace oly::inspector_imgui::detail {
         }
       } else {
         ImGui::PushID(row.path.c_str());
+
         const std::optional<std::string> text = valueWidget(row, label.c_str(), edit_);
+
         ImGui::PopID();
 
         if (text.has_value()) {
           const inspector::WriteError error = resource ? inspector_.writeResource(row.path, *text) : inspector_.write(selected_, row.path, *text);
+
           failure_ = {row.path, error};
           stale_ = true;
         }
@@ -407,4 +434,5 @@ namespace oly::inspector_imgui::detail {
       ImGui::TreePop();
     }
   }
+
 }

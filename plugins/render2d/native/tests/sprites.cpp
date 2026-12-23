@@ -41,9 +41,9 @@ using oly::render2d::detail::DrawList;
 using oly::render2d::detail::DrawOrder;
 
 namespace {
+
   std::vector<std::byte> twoRectangles() {
     const std::array<AtlasRectangle, 2> rectangles{{{0, 0, 2, 2}, {2, 0, 2, 2}}};
-
     return render2d_testing::makeAtlasFile(rectangles, 4, 2, {255, 0, 0, 255});
   }
 
@@ -145,6 +145,7 @@ namespace {
 
     void destroy(Entity entity) {
       world.destroy(entity);
+
       CHECK_INVARIANTS(world);
     }
 
@@ -154,12 +155,15 @@ namespace {
       return sprites;
     }
   };
+
 }
 
 TEST_CASE("a sprite is counted from the frame its atlas is loaded") {
   Session session(twoRectangles());
+
   session.world.spawn(Position{1.0f, 2.0f}, session.sprite(0));
   session.frames(1);
+
   const uint32_t before = session.drawn();
 
   session.frames(4);
@@ -170,6 +174,7 @@ TEST_CASE("a sprite is counted from the frame its atlas is loaded") {
 
 TEST_CASE("a sprite whose atlas failed to load is not drawn") {
   Session session({std::byte{0x45}, std::byte{0x4E}});
+
   session.world.spawn(Position{1.0f, 2.0f}, session.sprite(0));
 
   session.frames(5);
@@ -180,6 +185,7 @@ TEST_CASE("a sprite whose atlas failed to load is not drawn") {
 
 TEST_CASE("a sprite whose index is past its atlas's rectangles is not drawn") {
   Session session(twoRectangles());
+
   session.world.spawn(Position{1.0f, 2.0f}, session.sprite(1));
   session.world.spawn(Position{3.0f, 4.0f}, session.sprite(2));
 
@@ -190,6 +196,7 @@ TEST_CASE("a sprite whose index is past its atlas's rectangles is not drawn") {
 
 TEST_CASE("a sprite with no WorldTransform is not drawn") {
   Session session(twoRectangles());
+
   session.world.spawn(session.sprite(0));
 
   session.frames(5);
@@ -200,10 +207,15 @@ TEST_CASE("a sprite with no WorldTransform is not drawn") {
 
 TEST_CASE("an atlas stays extracted while no sprite names it, so naming it again copies nothing") {
   Session session(twoRectangles());
+
   ExtractedAtlases& extracted = session.engine.insertFrameResource(ExtractedAtlases{});
+
   session.engine.addSystem<&countExtractedAtlases>(oly::app::Render{}, "countExtractedAtlases");
+
   const oly::ecs::Entity sprite = session.world.spawn(Position{1.0f, 2.0f}, session.sprite(0));
+
   session.frames(5);
+
   REQUIRE(extracted.count == 1);
 
   session.world.destroy(sprite);
@@ -215,6 +227,7 @@ TEST_CASE("an atlas stays extracted while no sprite names it, so naming it again
 
 TEST_CASE("within a layer a lower depth is drawn first, across two atlases") {
   OrderSession session;
+
   const Entity top = session.spawnSprite(session.atlas, 2.5f);
   const Entity bottom = session.spawnSprite(session.atlas, -1.0f);
   const Entity middle = session.spawnSprite(session.otherAtlas, 1.0f);
@@ -227,12 +240,15 @@ TEST_CASE("within a layer a lower depth is drawn first, across two atlases") {
 
 TEST_CASE("sprites of one depth are ordered by atlas, then by entity") {
   OrderSession session;
+
   REQUIRE(session.atlas.untyped.slot < session.otherAtlas.untyped.slot);
+
   const Entity unrelated = session.spawnSprite(session.atlas, 0.0f, 1);
   const Entity otherFirst = session.spawnSprite(session.otherAtlas, 0.0f);
   const Entity first = session.spawnSprite(session.atlas, 0.0f);
   const Entity otherSecond = session.spawnSprite(session.otherAtlas, 0.0f);
   const Entity second = session.spawnSprite(session.atlas, 0.0f);
+
   session.destroy(unrelated);
 
   session.frames(5);
@@ -242,11 +258,14 @@ TEST_CASE("sprites of one depth are ordered by atlas, then by entity") {
 
 TEST_CASE("destroying an unrelated entity of the same table keeps the draw order") {
   OrderSession session;
+
   const Entity unrelated = session.world.spawn(Position{0.0f, 0.0f}, session.sprite(9));
   const Entity first = session.spawnSprite(session.atlas, 0.0f);
   const Entity second = session.spawnSprite(session.atlas, 0.0f);
   const Entity third = session.spawnSprite(session.atlas, 0.0f);
+
   session.frames(5);
+
   const std::vector<Entity> before = session.recorded.sprites;
 
   session.destroy(unrelated);
@@ -258,22 +277,28 @@ TEST_CASE("destroying an unrelated entity of the same table keeps the draw order
 
 TEST_CASE("the draw order follows depths that change and sprites that come and go") {
   OrderSession session;
+
   const Entity first = session.spawnSprite(session.atlas, 1.0f);
   const Entity second = session.spawnSprite(session.atlas, 2.0f);
   const Entity third = session.spawnSprite(session.atlas, 3.0f);
+
   session.frames(5);
+
   REQUIRE(session.recorded.sprites == std::vector{first, second, third});
 
   session.world.get<Sprite>(first).depth = 4.0f;
   session.frames(1);
+
   const std::vector<Entity> moved = session.recorded.sprites;
 
   session.destroy(second);
   session.frames(1);
+
   const std::vector<Entity> removed = session.recorded.sprites;
 
   const Entity fourth = session.spawnSprite(session.atlas, 0.0f);
   const Entity fifth = session.spawnSprite(session.atlas, 3.5f);
+
   session.frames(1);
 
   CHECK(moved == std::vector{second, third, first});
@@ -283,12 +308,17 @@ TEST_CASE("the draw order follows depths that change and sprites that come and g
 
 TEST_CASE("a system that writes y as the depth after the propagation sorts the sprites top-down") {
   OrderSession session;
+
   session.engine.addSystem<&sortByY>(oly::app::UpdateAfter{}, "sortByY");
+
   const Entity front = session.spawnSprite(session.atlas, 0.0f);
   const Entity back = session.spawnSprite(session.atlas, 0.0f);
+
   session.world.get<Position>(front).y = 20.0f;
   session.world.get<Position>(back).y = 10.0f;
+
   session.frames(5);
+
   const std::vector<Entity> before = session.recorded.sprites;
 
   session.world.get<Position>(front).y = 5.0f;
@@ -316,9 +346,11 @@ TEST_CASE("the draw order is the sorted one on every frame while many sprites mo
 
     for (uint32_t change = 0; change < ChangesPerFrame; ++change) {
       const size_t moved = (frame * 211 + change * 17) % sprites.size();
+
       session.world.get<Sprite>(sprites[moved]).depth = static_cast<float>((frame * 53 + change * 29) % 101);
 
       const size_t destroyed = (frame * 97 + change * 13) % sprites.size();
+
       session.destroy(sprites[destroyed]);
       sprites.erase(sprites.begin() + static_cast<std::ptrdiff_t>(destroyed));
     }
@@ -339,6 +371,7 @@ TEST_CASE("a NaN depth is drawn last in its layer and -0.0 is the depth 0.0") {
   constexpr float Infinity = std::numeric_limits<float>::infinity();
 
   OrderSession session;
+
   const Entity notANumber = session.spawnSprite(session.atlas, NotANumber);
   const Entity negativeNotANumber = session.spawnSprite(session.atlas, -NotANumber);
   const Entity infinite = session.spawnSprite(session.atlas, Infinity);
@@ -359,6 +392,7 @@ TEST_CASE("depthOrder ascends with the depth over the whole range of a float") {
 
   for (size_t index = 1; index < ascending.size(); ++index) {
     CAPTURE(ascending[index]);
+
     CHECK(depthOrder(ascending[index - 1]) < depthOrder(ascending[index]));
   }
 
@@ -368,12 +402,15 @@ TEST_CASE("depthOrder ascends with the depth over the whole range of a float") {
 
 TEST_CASE("destroying a tile chunk keeps the draw order of the others") {
   OrderSession session;
+
   const Entity unrelated = session.spawnChunk(0);
   const Entity first = session.spawnChunk(0);
   const Entity lowerLayer = session.spawnChunk(-1);
   const Entity second = session.spawnChunk(0);
   const Entity third = session.spawnChunk(0);
+
   session.frames(5);
+
   const std::vector<Entity> before = session.recorded.chunks;
 
   session.destroy(unrelated);

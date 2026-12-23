@@ -9,6 +9,7 @@
 #include "oly/core/type_name.hpp"
 
 namespace oly::app {
+
   class TaskContext;
 
   using TaskFunction = void (*)(TaskContext& context);
@@ -29,7 +30,9 @@ namespace oly::app {
   };
 
   namespace detail {
+
     PayloadKey nextPayloadKey() noexcept;
+
   }
 
   // Dense per process, like eventKey.
@@ -58,4 +61,5 @@ namespace oly::app {
       return payload;
     }
   };
+
 }

@@ -9,6 +9,7 @@ const Width = 640;
 const Height = 360;
 
 export class MyGame extends Game {
+
   constructor() {
     super({ canvas: "game", module: "./@GAME_TARGET@.mjs", namespaces: [essentials2d, game], width: Width, height: Height });
   }

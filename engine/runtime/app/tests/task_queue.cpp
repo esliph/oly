@@ -14,6 +14,7 @@ using oly::app::TaskPayload;
 using oly::app::detail::TaskQueue;
 
 namespace {
+
   constexpr oly::app::MachineId ScopeMachine = 1;
   constexpr oly::app::MachineId OtherMachine = 2;
 
@@ -49,7 +50,10 @@ namespace {
 
   void discardAndScheduleScoped(void*) {
     ++discardCount;
-    queueToReenter->scopeTo(queueToReenter->push(1.0, 0.0, taskC, countDiscard, {}), ScopeMachine);
+
+    const TaskHandle task = queueToReenter->push(1.0, 0.0, taskC, countDiscard, {});
+
+    queueToReenter->scopeTo(task, ScopeMachine);
   }
 
   struct Fixture {
@@ -67,15 +71,18 @@ namespace {
 
     TaskHandle pushScoped(double due, TaskFunction function, oly::app::MachineId machine = ScopeMachine) {
       const TaskHandle handle = queue.push(due, 0.0, function, countDiscard, {});
+
       queue.scopeTo(handle, machine);
 
       return handle;
     }
   };
+
 }
 
 TEST_CASE("popDue returns in due-time order and, on ties, in creation order") {
   Fixture fixture;
+
   fixture.push(2.0, taskA);
   fixture.push(1.0, taskB);
   fixture.push(1.0, taskC);
@@ -91,6 +98,7 @@ TEST_CASE("popDue returns in due-time order and, on ties, in creation order") {
 
 TEST_CASE("popDue respects the limit") {
   Fixture fixture;
+
   fixture.push(1.0, taskA);
 
   CHECK(!fixture.queue.popDue(0.5));
@@ -99,9 +107,10 @@ TEST_CASE("popDue respects the limit") {
 
 TEST_CASE("after leaves the queue before being returned") {
   Fixture fixture;
+
   fixture.push(1.0, taskA);
 
-  auto task = fixture.queue.popDue(1.0);
+  const auto task = fixture.queue.popDue(1.0);
 
   REQUIRE(task);
   CHECK(task->lastRun);
@@ -112,15 +121,18 @@ TEST_CASE("after leaves the queue before being returned") {
 
 TEST_CASE("every goes back to the heap without drift") {
   Fixture fixture;
+
   fixture.push(0.1, taskA, 0.1);
 
-  auto first = fixture.queue.popDue(0.1);
+  const auto first = fixture.queue.popDue(0.1);
+
   REQUIRE(first);
   CHECK(!first->lastRun);
   CHECK(fixture.queue.isPending(first->handle));
   CHECK(!fixture.queue.popDue(0.15));
 
-  auto second = fixture.queue.popDue(0.25);
+  const auto second = fixture.queue.popDue(0.25);
+
   REQUIRE(second);
   CHECK(!second->lastRun);
   CHECK(!fixture.queue.popDue(0.25));
@@ -129,6 +141,7 @@ TEST_CASE("every goes back to the heap without drift") {
 
 TEST_CASE("late every jumps to the first multiple after the limit") {
   Fixture fixture;
+
   fixture.push(0.1, taskA, 0.1);
 
   CHECK(fixture.queue.popDue(0.55));
@@ -139,6 +152,7 @@ TEST_CASE("late every jumps to the first multiple after the limit") {
 TEST_CASE("every with a tiny interval fires once per popDue call") {
   Fixture fixture;
   const double limit = 1.0 / 60.0;
+
   fixture.push(1e-9, taskA, 1e-9);
 
   CHECK(fixture.queue.popDue(limit).has_value());
@@ -149,6 +163,7 @@ TEST_CASE("every with a tiny interval fires once per popDue call") {
 TEST_CASE("every with an interval below one ulp of the limit does not repeat in the same round") {
   Fixture fixture;
   const double limit = 3000.0;
+
   fixture.push(limit, taskA, 1e-13);
 
   CHECK(fixture.queue.popDue(limit).has_value());
@@ -158,6 +173,7 @@ TEST_CASE("every with an interval below one ulp of the limit does not repeat in 
 
 TEST_CASE("every with a denormal interval does not get the task stuck") {
   Fixture fixture;
+
   fixture.push(1.0, taskA, 5e-324);
 
   CHECK(fixture.queue.popDue(1.0).has_value());
@@ -178,7 +194,9 @@ TEST_CASE("cancelled task does not come out of popDue and cancelling again retur
 TEST_CASE("stale handle does not cancel the task that reused the slot") {
   Fixture fixture;
   const TaskHandle first = fixture.push(1.0, taskA);
+
   fixture.queue.cancel(first);
+
   const TaskHandle second = fixture.push(1.0, taskB);
 
   CHECK(second.slot == first.slot);
@@ -198,6 +216,7 @@ TEST_CASE("push during the run only enters the heap at endRun") {
   Fixture fixture;
 
   fixture.queue.beginRun();
+
   const TaskHandle created = fixture.push(0.0, taskA);
 
   CHECK(fixture.queue.isPending(created));
@@ -230,6 +249,7 @@ TEST_CASE("discard receives the copy of the payload and runs once") {
 
 TEST_CASE("discardAll discards each pending task once, including the one scheduled by a discard") {
   Fixture fixture;
+
   queueToReenter = &fixture.queue;
   fixture.queue.push(1.0, 0.0, taskA, discardAndSchedule, {});
   fixture.queue.push(2.0, 0.0, taskB, countDiscard, {});
@@ -246,6 +266,7 @@ TEST_CASE("destructor discards whatever is pending") {
 
   {
     TaskQueue scoped;
+
     scoped.push(1.0, 0.0, taskA, countDiscard, {});
     scoped.push(2.0, 1.0, taskB, countDiscard, {});
   }
@@ -273,8 +294,10 @@ TEST_CASE("push is unscoped by default: cancelScoped does not touch it") {
 
 TEST_CASE("cancelScoped cancels only the scoped ones, with discard once") {
   Fixture fixture;
+
   fixture.pushScoped(1.0, taskA);
   fixture.pushScoped(2.0, taskB);
+
   const TaskHandle unscoped = fixture.push(3.0, taskC);
 
   fixture.queue.cancelScoped(ScopeMachine);
@@ -286,8 +309,12 @@ TEST_CASE("cancelScoped cancels only the scoped ones, with discard once") {
 
 TEST_CASE("cancelScoped repeats for scoped tasks scheduled by discards") {
   Fixture fixture;
+
   queueToReenter = &fixture.queue;
-  fixture.queue.scopeTo(fixture.queue.push(1.0, 0.0, taskA, discardAndScheduleScoped, {}), ScopeMachine);
+
+  const TaskHandle task = fixture.queue.push(1.0, 0.0, taskA, discardAndScheduleScoped, {});
+
+  fixture.queue.scopeTo(task, ScopeMachine);
 
   fixture.queue.cancelScoped(ScopeMachine);
 
@@ -300,6 +327,7 @@ TEST_CASE("scopeTo moves a task between machines: cancelScoped of the old one le
   const TaskHandle handle = fixture.pushScoped(1.0, taskA);
 
   const bool moved = fixture.queue.scopeTo(handle, OtherMachine);
+
   fixture.queue.cancelScoped(ScopeMachine);
 
   CHECK(moved);
@@ -315,6 +343,7 @@ TEST_CASE("scopeTo moves a task between machines: cancelScoped of the old one le
 TEST_CASE("scopeTo of a non-pending task or of TaskHandle{} returns false") {
   Fixture fixture;
   const TaskHandle canceled = fixture.pushScoped(1.0, taskA);
+
   fixture.queue.cancel(canceled);
 
   CHECK(!fixture.queue.scopeTo(canceled, ScopeMachine));
@@ -324,7 +353,9 @@ TEST_CASE("scopeTo of a non-pending task or of TaskHandle{} returns false") {
 TEST_CASE("cancelScoped does not catch stale entries of a slot reused without scope") {
   Fixture fixture;
   const TaskHandle scoped = fixture.pushScoped(1.0, taskA);
+
   fixture.queue.cancel(scoped);
+
   const TaskHandle unscoped = fixture.push(1.0, taskB);
 
   fixture.queue.cancelScoped(ScopeMachine);

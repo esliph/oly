@@ -48,6 +48,7 @@ int main(int argumentCount, char** arguments) {
   }
 
   const uint32_t size = options->size.value_or(enxame::scenarioInfo(scenario).sizes.front());
+
   enxame::setWindowScenario(scenario, size, enxame::assetDirectoryOf(*options), options->frameReport);
 
   return oly::native_host::runGame<enxame::EnxameGame>(static_cast<int>(options->passThrough.size()), options->passThrough.data());

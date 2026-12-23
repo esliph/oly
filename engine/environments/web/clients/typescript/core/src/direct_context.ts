@@ -14,6 +14,7 @@ import { spawnWith, type SpawnValues, type World } from "./world.js";
  * entity named in an event or a task may already be dead (check with isAlive).
  */
 export class DirectContext extends EngineContext {
+
   readonly #runtime: Runtime;
   readonly #world: World;
   readonly #bridge: Bridge;
@@ -31,13 +32,12 @@ export class DirectContext extends EngineContext {
   spawn<const Ts extends readonly SchemaType[]>(types: Ts, values?: SpawnValues<Ts>): Entity {
     assertContextActive(this, "spawn");
 
-    return spawnWith(this.#world, types, values as Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined, () => this.#bridge.directSpawn(this.#engineHandle));
+    const valuesByName = values as Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
+
+    return spawnWith(this.#world, types, valuesByName, () => this.#bridge.directSpawn(this.#engineHandle));
   }
 
-  /**
-   * The entity is destroyed when the machine changes state or stops. Throws ContractError for a dead entity, a machine that
-   * is not declared or one that is not active.
-   */
+  /** The entity is destroyed when the machine changes state or stops. */
   scopeTo(entity: Entity, machine: Machine): void {
     assertContextActive(this, "scopeTo");
 
@@ -45,7 +45,9 @@ export class DirectContext extends EngineContext {
       throw new ContractError(`scopeTo entity=${formatEntity(entity)}: dead entity`);
     }
 
-    this.#bridge.contextScopeTo(this.#engineHandle, entity, activeMachineIdOf(this.#runtime, this.#bridge, this.#engineHandle, machine, "scopeTo"));
+    const machineId = activeMachineIdOf(this.#runtime, this.#bridge, this.#engineHandle, machine, "scopeTo");
+
+    this.#bridge.contextScopeTo(this.#engineHandle, entity, machineId);
   }
 
   destroy(entity: Entity): void {

@@ -7,6 +7,7 @@
 #include "oly/app/timing.hpp"
 
 namespace oly::app {
+
   class Engine;
 
   // The names in it stay valid until the next Engine::setTimingEnabled.
@@ -50,4 +51,5 @@ namespace oly::app {
       return stepFlushCount_;
     }
   };
+
 }

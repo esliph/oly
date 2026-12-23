@@ -11,6 +11,7 @@
 #include "oly/ecs/world.hpp"
 
 namespace oly::app {
+
   using ServiceKey = uint32_t;
 
   // The World resource of a role that has a provider, inserted when the role resolves; a role with none inserts nothing.
@@ -46,7 +47,9 @@ namespace oly::app {
   };
 
   namespace detail {
+
     ServiceKey nextServiceKey() noexcept;
+
   }
 
   // Dense per process, like pluginKey.
@@ -57,6 +60,7 @@ namespace oly::app {
   }
 
   namespace detail {
+
     struct ServiceProvider {
       std::string name;
       std::unique_ptr<void, void (*)(void*)> implementation;
@@ -91,16 +95,17 @@ namespace oly::app {
 
     constexpr size_t NoProvider = static_cast<size_t>(-1);
 
-    // The index in `names` of the provider a role resolves to: the chosen one, or the only one when none was chosen; NoProvider when
-    // the role has none. Asserts when the choice is missing or absent. `operation` prefixes the message, so both registries share the rule.
+    // An index in `names`: the chosen one, or the only one when none was chosen; NoProvider when the role has none. `operation` prefixes the
+    // assert message, so both registries share the rule.
     size_t pickProviderIndex(std::string_view operation, const std::string& roleName, const std::string& chosen, const std::vector<std::string_view>& names);
 
-    // The provider the role resolves to; null when it has none. Asserts when the choice is missing or absent.
+    // Null when the role has no provider.
     ServiceProvider* pickProvider(ServiceRole& role);
 
     template <class Role>
     void resolveRole(ServiceRole& role, ecs::World& world) {
       ServiceProvider* picked = pickProvider(role);
+
       role.resolved = true;
 
       if (picked == nullptr) {
@@ -108,10 +113,13 @@ namespace oly::app {
       }
 
       role.implementation = picked->implementation.get();
+
       // A second Engine over the same World (each native Engine provides the "file" asset source) keeps the first one's resource.
       if (world.tryResource<Service<Role>>() == nullptr) {
         world.insertResource(Service<Role>(*static_cast<Role*>(role.implementation), picked->name));
       }
     }
+
   }
+
 }

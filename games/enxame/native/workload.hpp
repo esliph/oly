@@ -3,6 +3,7 @@
 #include <cstdint>
 
 namespace enxame {
+
   struct RunLength {
     uint32_t warmup;
     uint32_t steps;
@@ -49,4 +50,5 @@ namespace enxame {
     float projectileLife; // seconds
     float hitRadius;
   };
+
 }

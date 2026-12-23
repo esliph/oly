@@ -29,20 +29,27 @@ differs_alone() {
   fresh_root
   sed -i "$3" "$root/$2"
   check_in "$root" 0.1.0
+
   check "$1" exit_is 1
   check "$1: message" stderr_has "$4"
+
   rm -rf "$root"
 }
 
 fresh_root
 check_in "$root" 0.1.0
+
 check "a tree on 0.1.0 passes" exit_is 0
+
 check_in "$root" 1.0
+
 check "a version without a patch is refused" exit_is 64
 check "a version without a patch: message" stderr_has "version must be MAJOR.MINOR.PATCH: 1.0"
+
 rm -rf "$root"
 
 check_in "$repository" "$current"
+
 check "the real tree is on its own version" exit_is 0
 
 differs_alone "CMakeLists.txt" CMakeLists.txt 's/^project(Oly VERSION [0-9.]*/project(Oly VERSION 0.0.9/' "project(Oly VERSION) is 0.0.9, expected 0.1.0"
@@ -59,15 +66,21 @@ differs_alone "lock dependency of @oly/web-host" package-lock.json '/web\/host\/
 fresh_root
 status=0
 sh "$set_script" 0.2.0 "$root" > "$logs/out" 2> "$logs/err" || status=$?
+
 check "set_version exits 0" exit_is 0
 check "set_version keeps the rest of the CMake line" grep -q '^project(Oly VERSION 0.2.0 LANGUAGES CXX C)' "$root/CMakeLists.txt"
+
 check_in "$root" 0.2.0
+
 check "after set_version only the lock is behind" exit_is 1
 check "after set_version only the lock is behind: message" stderr_has "package-lock.json oly version is 0.1.0, expected 0.2.0"
 check "set_version writes the root package.json" grep -q '^  "version": "0.2.0"' "$root/package.json"
+
 sh "$set_script" 1.0 "$root" > "$logs/out" 2> "$logs/err" || status=$?
+
 check "set_version refuses a bad version" exit_is 64
 check "set_version leaves the CMake line alone on a bad version" grep -q '^project(Oly VERSION 0.2.0 ' "$root/CMakeLists.txt"
+
 rm -rf "$root"
 
 finish

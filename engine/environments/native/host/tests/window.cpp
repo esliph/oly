@@ -25,6 +25,7 @@ using oly::native_host::RunOptions;
 using oly::native_host::Window;
 
 namespace {
+
   struct Draws {
     uint32_t count = 0;
   };
@@ -41,6 +42,7 @@ namespace {
   void recordJump(oly::app::Res<JumpProbe> probe, oly::app::Res<const oly::input::ActionMap> actions) {
     probe->sawPressed = probe->sawPressed || actions->button(probe->jump).pressed;
   }
+
 }
 
 TEST_CASE("a window starts with the configured logical size and no renderer") {
@@ -59,6 +61,7 @@ TEST_CASE("a moved Window keeps the SDL window and the moved-from one closes not
 
   {
     Window source({"test", 320, 200});
+
     original = source.window();
 
     Window& installed = installWindow(engine, std::move(source));
@@ -76,7 +79,7 @@ TEST_CASE("the video drivers of a playable build are compiled in") {
     drivers.push_back(SDL_GetVideoDriver(index));
   }
 
-  auto has = [&](const char* name) { return std::find(drivers.begin(), drivers.end(), name) != drivers.end(); };
+  const auto has = [&](const char* name) { return std::find(drivers.begin(), drivers.end(), name) != drivers.end(); };
 
   CHECK(has("dummy"));
 #if defined(__linux__)
@@ -100,10 +103,11 @@ TEST_CASE("run drives frames and draws after each one") {
   oly::ecs::World world;
   Engine engine(world);
   Window window({"test", 320, 200});
-  Draws& draws = engine.world().insertResource(Draws{});
+  const Draws& draws = engine.world().insertResource(Draws{});
+
   engine.addSystem<&countCall>(Extract{}, "draw");
 
-  int exitCode = run(engine, window, {.maxFrames = 11, .frameSeconds = 1.0 / 60});
+  const int exitCode = run(engine, window, {.maxFrames = 11, .frameSeconds = 1.0 / 60});
 
   CHECK(exitCode == 0);
   CHECK(engine.time() == doctest::Approx(10.0 / 60));
@@ -114,13 +118,16 @@ TEST_CASE("a quit event ends run before the next frame") {
   oly::ecs::World world;
   Engine engine(world);
   Window window({"test", 320, 200});
-  Draws& draws = engine.world().insertResource(Draws{});
+  const Draws& draws = engine.world().insertResource(Draws{});
+
   engine.addSystem<&countCall>(Extract{}, "draw");
+
   SDL_Event quit{};
   quit.type = SDL_EVENT_QUIT;
+
   SDL_PushEvent(&quit);
 
-  int exitCode = run(engine, window, {.maxFrames = 5, .frameSeconds = 1.0 / 60});
+  const int exitCode = run(engine, window, {.maxFrames = 5, .frameSeconds = 1.0 / 60});
 
   CHECK(exitCode == 0);
   CHECK(draws.count == 0);
@@ -130,14 +137,17 @@ TEST_CASE("run forwards pending input before the frame") {
   oly::ecs::World world;
   Engine engine(world);
   Window window({"test", 320, 200});
-  JumpProbe& probe = engine.world().insertResource(JumpProbe{engine.actions().declareButton("jump")});
+  const JumpProbe& probe = engine.world().insertResource(JumpProbe{engine.actions().declareButton("jump")});
+
   engine.actions().bind(probe.jump, oly::input::Key::W);
   engine.addSystem<&recordJump>(Update{}, "record");
+
   SDL_Event press{};
   press.type = SDL_EVENT_KEY_DOWN;
   press.key.windowID = SDL_GetWindowID(window.window());
   press.key.scancode = SDL_SCANCODE_W;
   press.key.down = true;
+
   SDL_PushEvent(&press);
 
   run(engine, window, {.maxFrames = 2, .frameSeconds = 1.0 / 60});

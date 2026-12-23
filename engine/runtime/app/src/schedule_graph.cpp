@@ -7,7 +7,9 @@
 #include <unordered_map>
 
 namespace oly::app::detail {
+
   namespace {
+
     // Function with a local static: avoids initialization order problems. std::deque keeps the names in place.
     std::deque<std::string_view>& scheduleNames() {
       static std::deque<std::string_view> names;
@@ -22,9 +24,8 @@ namespace oly::app::detail {
       std::vector<uint32_t> cyclic;
     };
 
-    // Kahn's algorithm: each time, the ready node that `before` ranks first goes next, so the order depends on the ranking and
-    // the edges only. Nodes that never become ready are on, or behind, a cycle. Two nodes ready together have no path between
-    // them; `ambiguous`, when given, collects those pairs, which costs a pass over the ready set at every step (cubic overall).
+    // Kahn's algorithm, taking the ready node that `before` ranks first: the order depends on the ranking and the edges only. Two nodes
+    // ready together have no path between them; collecting those pairs in `ambiguous` costs a pass over the ready set per step (cubic overall).
     template <class Before>
     Sorted sortGraph(const Successors& successors, Before before, NodePairs* ambiguous) {
       std::vector<uint32_t> indegree(successors.size(), 0);
@@ -55,6 +56,7 @@ namespace oly::app::detail {
         }
 
         const uint32_t node = *ready.begin();
+
         ready.erase(ready.begin());
         sorted.order.push_back(node);
 
@@ -82,9 +84,8 @@ namespace oly::app::detail {
       return sorted;
     }
 
-    // `cyclic` also holds the nodes behind a cycle, and such a node may have no successor left. Every node that was never placed has a
-    // predecessor that was never placed either (its indegree did not reach zero), so the walk goes backwards from the first node that
-    // `before` ranks, following the first such predecessor until a node repeats; the repeat closes the loop, which is then reversed.
+    // Walks backwards: `cyclic` also holds the nodes behind a cycle, which may have no successor left, while every node never placed has
+    // a predecessor never placed either (its indegree did not reach zero).
     template <class Before>
     std::vector<uint32_t> findCycle(const Successors& successors, const std::vector<uint32_t>& cyclic, Before before) {
       const std::set<uint32_t> remaining(cyclic.begin(), cyclic.end());
@@ -200,8 +201,7 @@ namespace oly::app::detail {
       return target.kind == TargetKind::Name || target.kind == TargetKind::System;
     }
 
-    // What a constraint that names no system says about its target.
-    std::string describe(const OrderTarget& target) {
+    std::string describeUnmatchedTarget(const OrderTarget& target) {
       switch (target.kind) {
         case TargetKind::Set:
           return "set \"" + target.name + "\", which has no member";
@@ -263,7 +263,9 @@ namespace oly::app::detail {
 
       if (!sorted.cyclic.empty()) {
         const std::vector<uint32_t> cycle = findCycle(successors, sorted.cyclic, byDeclaration);
-        errors.add("cycle of phase constraints: " + joinCycle(cycle, [&](uint32_t node) { return input.phases[nodes[node]].name; }));
+        const std::string path = joinCycle(cycle, [&](uint32_t node) { return input.phases[nodes[node]].name; });
+
+        errors.add("cycle of phase constraints: " + path);
         sorted.order.insert(sorted.order.end(), sorted.cyclic.begin(), sorted.cyclic.end());
       }
 
@@ -274,17 +276,19 @@ namespace oly::app::detail {
       const std::string pair = "systems \"" + first.name + "\" and \"" + second.name + "\" of phase \"" + phase.name + "\" have no order and ";
 
       if (conflict.kind == ConflictKind::Exclusive) {
-        return pair + "\"" + (conflict.firstWrites ? first.name : second.name) + "\" is exclusive";
+        const std::string& exclusiveName = conflict.firstWrites ? first.name : second.name;
+        return pair + "\"" + exclusiveName + "\" is exclusive";
       }
 
       const std::string name = conflict.kind == ConflictKind::Component ? std::string(ecs::typeInfo(conflict.id).name) : std::string(ecs::resourceName(conflict.id));
       const char* kind = conflict.kind == ConflictKind::Component ? "component" : "resource";
+      const char* firstAccess = conflict.firstWrites ? " writes, " : " reads, ";
+      const char* secondAccess = conflict.secondWrites ? " writes)" : " reads)";
 
-      return pair + "both access " + kind + " \"" + name + "\" (" + first.name + (conflict.firstWrites ? " writes, " : " reads, ") + second.name + (conflict.secondWrites ? " writes)" : " reads)");
+      return pair + "both access " + kind + " \"" + name + "\" (" + first.name + firstAccess + second.name + secondAccess;
     }
 
-    // Two systems of a phase that no path of constraints orders, and whose access conflicts, are refused. The pairs are
-    // visited in dispatch order of the first system, then of the second.
+    // Two systems of a phase that no path of constraints orders, and whose access conflicts, are refused.
     void reportConflicts(const ScheduleInput& input, const GraphPhase& phase, const std::vector<SystemId>& dispatch, const Successors& graph, const std::unordered_map<SystemId, uint32_t>& localOf, Errors& errors) {
       std::vector<std::vector<bool>> reaches(graph.size(), std::vector<bool>(graph.size(), false));
 
@@ -293,6 +297,7 @@ namespace oly::app::detail {
 
         while (!pending.empty()) {
           const uint32_t node = pending.back();
+
           pending.pop_back();
 
           if (!reaches[start][node]) {
@@ -320,6 +325,7 @@ namespace oly::app::detail {
         }
       }
     }
+
   }
 
   ScheduleKey registerSchedule(std::string_view name) {
@@ -335,8 +341,9 @@ namespace oly::app::detail {
     SchedulePlan plan;
     plan.systemsByPhase.resize(input.phases.size());
     plan.predecessorSlots.resize(input.phases.size());
-    Errors errors(plan.errors);
+
     const Index index = indexOf(input);
+    Errors errors(plan.errors);
 
     std::set<ScheduleKey> setKeys;
 
@@ -368,6 +375,7 @@ namespace oly::app::detail {
       for (const auto& [key, found] : {std::pair{firstKey, first}, std::pair{secondKey, second}}) {
         if (found == index.phaseByKey.end() || !input.phases[found->second].declared) {
           const std::string name = found == index.phaseByKey.end() ? std::string(scheduleName(key)) : input.phases[found->second].name;
+
           errors.add("phase constraint names \"" + name + "\", which is not declared");
           valid = false;
         }
@@ -407,7 +415,9 @@ namespace oly::app::detail {
 
       if (found == index.phaseByKey.end() || !input.phases[found->second].declared) {
         const std::string name = found == index.phaseByKey.end() ? std::string(scheduleName(input.systems[system].phase)) : input.phases[found->second].name;
+
         errors.add("system \"" + input.systems[system].name + "\" is in phase \"" + name + "\", which is not declared");
+
         continue;
       }
 
@@ -432,7 +442,7 @@ namespace oly::app::detail {
 
       for (const auto& [target, expanded] : {std::pair{&constraint.first, &firsts}, std::pair{&constraint.second, &seconds}}) {
         if (expanded->empty()) {
-          errors.add("constraint names " + describe(*target));
+          errors.add("constraint names " + describeUnmatchedTarget(*target));
         }
       }
 
@@ -446,6 +456,7 @@ namespace oly::app::detail {
           if (firstPhase == Missing || secondPhase == Missing) {
             continue;
           }
+
           if (first == second && !betweenSingleSystems) {
             continue;
           }
@@ -461,17 +472,21 @@ namespace oly::app::detail {
 
     for (uint32_t phase = 0; phase < input.phases.size(); ++phase) {
       const std::vector<SystemId>& phaseMembers = members[phase];
+
       const auto byName = [&](uint32_t left, uint32_t right) {
         const std::string& leftName = input.systems[phaseMembers[left]].name;
         const std::string& rightName = input.systems[phaseMembers[right]].name;
 
         return leftName != rightName ? leftName < rightName : left < right;
       };
+
       Sorted sorted = sortGraph(graphs[phase], byName, nullptr);
 
       if (!sorted.cyclic.empty()) {
         const std::vector<uint32_t> cycle = findCycle(graphs[phase], sorted.cyclic, byName);
-        errors.add("cycle of system constraints in phase \"" + input.phases[phase].name + "\": " + joinCycle(cycle, [&](uint32_t node) { return input.systems[phaseMembers[node]].name; }));
+        const std::string path = joinCycle(cycle, [&](uint32_t node) { return input.systems[phaseMembers[node]].name; });
+
+        errors.add("cycle of system constraints in phase \"" + input.phases[phase].name + "\": " + path);
         sorted.order.insert(sorted.order.end(), sorted.cyclic.begin(), sorted.cyclic.end());
       }
 
@@ -501,4 +516,5 @@ namespace oly::app::detail {
 
     return plan;
   }
+
 }

@@ -12,6 +12,7 @@
 #include "oly/ecs/tick.hpp"
 
 namespace oly::ecs::detail {
+
   class QueryCacheBase {
    protected:
     std::atomic<uint32_t>* iterating_;
@@ -38,7 +39,7 @@ namespace oly::ecs::detail {
       return false;
     }
 
-    for (ComponentId componentId : without) {
+    for (const ComponentId componentId : without) {
       if (std::binary_search(signature.begin(), signature.end(), componentId)) {
         return false;
       }
@@ -72,4 +73,5 @@ namespace oly::ecs::detail {
     Archetype* archetype;
     std::vector<uint16_t> columns; // columns[i] is the column of components()[i]
   };
+
 }

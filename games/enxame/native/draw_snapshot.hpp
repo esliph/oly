@@ -7,6 +7,7 @@
 #include "tile_map.hpp"
 
 namespace enxame {
+
   struct Color {
     uint8_t red;
     uint8_t green;
@@ -33,4 +34,5 @@ namespace enxame {
 
   // Adds the DrawSnapshot and the systems extractSprites and, when the World holds a TileMap, extractMap, in app::Extract.
   void addDrawExtraction(oly::app::Engine& engine);
+
 }

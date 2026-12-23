@@ -28,6 +28,7 @@ function(oly_find_system_sdl3)
   endif()
 
   set(OLY_SDL3_TARGET ${sdl3Target} CACHE INTERNAL "The SDL3 the native host and the plugins link")
+
   _oly_system_sdl3_license(license)
 
   if(license)

@@ -14,6 +14,7 @@ export type HandlerFunction<F extends Fields = Fields> = (context: HandlerContex
  * happens outside any iteration, so the entity named in an event may already be dead (check with isAlive).
  */
 export class HandlerContext extends DirectContext {
+
   readonly eventType: EventType;
   readonly name: string;
 

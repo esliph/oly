@@ -9,20 +9,23 @@
 #include "oly/native_host/detail/crash_log.hpp"
 
 namespace oly::app {
+
   const BuildInfo& buildInfo() noexcept {
     static constexpr BuildInfo info{"crash_child", "1.2.3", "0.2.0", "0123456789abcdef0123456789abcdef01234567", true};
-
     return info;
   }
+
 }
 
 namespace {
+
   oly::native_host::detail::CrashTime fixedTime() noexcept {
     return {2026, 12, 17, 14, 5, 34};
   }
 
   [[gnu::noinline]] void writeThroughNull() {
     volatile int* pointer = nullptr;
+
     *pointer = 1;
   }
 
@@ -46,6 +49,7 @@ namespace {
 
   void crashTogether() {
     static std::atomic<int> arrived{0};
+
     ++arrived;
 
     while (arrived.load() < 2) {
@@ -53,6 +57,7 @@ namespace {
 
     crashOnPurpose();
   }
+
 }
 
 int main(int argumentCount, char** arguments) {
@@ -67,6 +72,7 @@ int main(int argumentCount, char** arguments) {
 
   if (std::strcmp(mode, "pool") == 0) {
     std::thread thread(crashOnPurpose);
+
     thread.join();
   } else if (std::strcmp(mode, "abort") == 0) {
     std::abort();
@@ -77,6 +83,7 @@ int main(int argumentCount, char** arguments) {
   } else if (std::strcmp(mode, "two_threads") == 0) {
     std::thread first(crashTogether);
     std::thread second(crashTogether);
+
     first.join();
     second.join();
   } else {

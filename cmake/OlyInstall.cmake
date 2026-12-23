@@ -12,6 +12,7 @@ endfunction()
 # oly_install_library(<target> <include folder>): exports oly_<name> as oly::<name>, its name in a source build.
 function(oly_install_library target includeFolder)
   string(REGEX REPLACE "^oly_" "" exportName ${target})
+
   set_target_properties(${target} PROPERTIES EXPORT_NAME ${exportName})
   install(TARGETS ${target} EXPORT OlyTargets ARCHIVE DESTINATION lib OBJECTS DESTINATION lib)
   oly_install_headers(${includeFolder})
@@ -106,16 +107,21 @@ function(oly_install_package platform)
   set(packageFolder lib/cmake/Oly)
   set(generated ${CMAKE_CURRENT_BINARY_DIR}/oly_package)
   set(OLY_PACKAGE_PLATFORM ${platform})
+
   oly_probe_compiler(builder)
   oly_macro(OLY_PACKAGE_GLIBCXX_RELEASE "${builder_MACROS}" _GLIBCXX_RELEASE)
+
   oly_engine_file(toolchainFile TOOLCHAIN)
   oly_read_toolchain(${toolchainFile})
+
   set(OLY_PACKAGE_FUNCTIONS EngineFiles Environment BuildInfo Warnings Module Plugin Package Game Toolchain)
   set(OLY_PACKAGE_TARGETS ${modules} ${OLY_PACKAGE_PLUGINS} imgui_backend)
   list(TRANSFORM OLY_PACKAGE_TARGETS PREPEND oly::)
   list(JOIN OLY_PACKAGE_TARGETS " " OLY_PACKAGE_TARGETS)
+
   _oly_plugin_registry(registry ${OLY_PACKAGE_PLUGINS})
   file(WRITE ${generated}/OlyPlugins.cmake "${registry}")
+
   configure_package_config_file(${OLY_INSTALL_SOURCE_DIR}/OlyConfig.cmake.in ${generated}/OlyConfig.cmake
     INSTALL_DESTINATION ${packageFolder} NO_CHECK_REQUIRED_COMPONENTS_MACRO)
   write_basic_package_version_file(${generated}/OlyConfigVersion.cmake VERSION ${PROJECT_VERSION} COMPATIBILITY SameMinorVersion)

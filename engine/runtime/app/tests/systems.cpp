@@ -24,6 +24,7 @@ void appTestNamed() {}
 OLY_SYSTEM(appTestNamed);
 
 namespace {
+
   struct Shared {
     oly::ecs::Entity entity;
     bool aliveInSameSystem = true;
@@ -79,12 +80,14 @@ namespace {
       engine.frame(now);
     }
   };
+
 }
 
 TEST_CASE("phases in order and, within a phase, constraint order") {
   oly::ecs::World world;
   Engine engine(world);
   Log& log = world.insertResource(Log());
+
   engine.addSystem<&recordName>(Extract{}, "r");
   engine.addSystem<&recordName>(Update{}, "u1");
   engine.addSystem<&recordName>(UpdateBefore{}, "b");
@@ -95,6 +98,7 @@ TEST_CASE("phases in order and, within a phase, constraint order") {
   engine.frame(1.0 / 60);
 
   CHECK(log.calls == std::vector<std::string>{"r", "b", "u1", "u2", "a", "r"});
+
   CHECK_INVARIANTS(world);
 }
 
@@ -107,6 +111,7 @@ TEST_CASE("deferred spawn: alive only in the next phase") {
   oly::ecs::World world;
   Engine engine(world);
   Shared& shared = world.insertResource(Shared());
+
   engine.addSystem<&spawnInUpdate>(Update{}, "spawn");
   engine.addSystem<&observeInUpdateAfter>(UpdateAfter{}, "observe");
   engine.frame(0.0);
@@ -116,6 +121,7 @@ TEST_CASE("deferred spawn: alive only in the next phase") {
   CHECK(!shared.aliveInSameSystem);
   CHECK(shared.aliveInNextPhase);
   CHECK(shared.x == 1);
+
   CHECK_INVARIANTS(world);
 }
 
@@ -123,12 +129,14 @@ TEST_CASE("extraction commands applied at the end of the frame") {
   oly::ecs::World world;
   Engine engine(world);
   Shared& shared = world.insertResource(Shared());
+
   engine.addSystem<&spawnInExtract>(Extract{}, "spawn");
   engine.frame(0.0);
 
   engine.frame(1.0 / 60);
 
   CHECK(world.isAlive(shared.entity));
+
   CHECK_INVARIANTS(world);
 }
 
@@ -136,6 +144,7 @@ TEST_CASE("destroy and add deferred in the same phase resolve like the CommandBu
   oly::ecs::World world;
   Engine engine(world);
   Shared& shared = world.insertResource(Shared());
+
   shared.entity = world.spawn(Position{});
   engine.addSystem<&addAndDestroy>(Update{}, "addAndDestroy");
   engine.frame(0.0);
@@ -143,6 +152,7 @@ TEST_CASE("destroy and add deferred in the same phase resolve like the CommandBu
   engine.frame(1.0 / 60);
 
   CHECK(!world.isAlive(shared.entity));
+
   CHECK_INVARIANTS(world);
 }
 
@@ -150,6 +160,7 @@ TEST_CASE("a constrained system runs after the systems it names, whatever the re
   oly::ecs::World world;
   Engine engine(world);
   Log& log = world.insertResource(Log());
+
   engine.addSystem<&recordName>(Update{}, "last").after("a").after("b");
   engine.addSystem<&recordName>(Update{}, "a");
   engine.addSystem<&recordName>(Update{}, "b").after("a");
@@ -158,6 +169,7 @@ TEST_CASE("a constrained system runs after the systems it names, whatever the re
   engine.frame(1.0 / 60);
 
   CHECK(log.calls == std::vector<std::string>{"a", "b", "last"});
+
   CHECK_INVARIANTS(world);
 }
 
@@ -165,6 +177,7 @@ TEST_CASE("a constraint overrides the name order of its phase") {
   oly::ecs::World world;
   Engine engine(world);
   Log& log = world.insertResource(Log());
+
   engine.addSystem<&recordName>(Update{}, "a").after("c");
   engine.addSystem<&recordName>(Update{}, "b").after("a");
   engine.addSystem<&recordName>(Update{}, "c");
@@ -174,6 +187,7 @@ TEST_CASE("a constraint overrides the name order of its phase") {
   engine.frame(1.0 / 60);
 
   CHECK(log.calls == std::vector<std::string>{"c", "a", "b", "after"});
+
   CHECK_INVARIANTS(world);
 }
 
@@ -181,6 +195,7 @@ TEST_CASE("a phase flushes once, after every system of the phase") {
   oly::ecs::World world;
   Engine engine(world);
   FlushProbe& probe = world.insertResource(FlushProbe());
+
   engine.addSystem<&spawnInPhase>(Update{}, "spawn");
   engine.addSystem<&observeInSamePhase>(Update{}, "observeSame").after("spawn");
   engine.addSystem<&observeInNextPhase>(UpdateAfter{}, "observeNext");
@@ -190,13 +205,17 @@ TEST_CASE("a phase flushes once, after every system of the phase") {
 
   CHECK(!probe.aliveInSamePhase);
   CHECK(probe.aliveInNextPhase);
+
   CHECK_INVARIANTS(world);
 }
 
 TEST_CASE("whilePaused and inStates apply to systems ordered by constraints") {
   Clock clock;
+
   clock.engine.declareMachine(machines::game);
+
   const auto menu = machines::menu;
+
   clock.engine.addSystem<&recordName>(Update{}, "plain");
   clock.engine.addSystem<&recordName>(Update{}, "whilePaused").after("plain").whilePaused();
   clock.engine.addSystem<&recordName>(Update{}, "inMenu").after("whilePaused").inStates({menu});
@@ -209,5 +228,6 @@ TEST_CASE("whilePaused and inStates apply to systems ordered by constraints") {
   clock.step();
 
   CHECK(clock.log.calls == std::vector<std::string>{"plain", "inMenu", "whilePaused", "plain", "inMenu"});
+
   CHECK_INVARIANTS(clock.world);
 }

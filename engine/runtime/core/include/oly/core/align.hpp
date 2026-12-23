@@ -4,6 +4,7 @@
 #include <new>
 
 namespace oly::core {
+
   // `alignment` must be a power of 2: rounding uses a bit mask.
   constexpr size_t alignUp(size_t value, size_t alignment) noexcept {
     return (value + alignment - 1) & ~(alignment - 1);
@@ -12,7 +13,9 @@ namespace oly::core {
   inline std::byte* alignedAllocate(size_t bytes, size_t alignment) {
     return static_cast<std::byte*>(::operator new(bytes, std::align_val_t(alignment)));
   }
+
   inline void alignedFree(std::byte* pointer, size_t alignment) noexcept {
     ::operator delete(pointer, std::align_val_t(alignment));
   }
+
 }

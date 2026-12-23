@@ -9,13 +9,16 @@
 #include "oly/ecs/world.hpp"
 
 namespace {
+
   std::string longString(uint64_t i) {
     return std::string(48, 'z') + std::to_string(i);
   }
+
 }
 
 TEST_CASE("string, unique_ptr, vector and LifeCounter survive reallocation and transitions") {
   LifeCounter::alive = 0;
+
   {
     oly::ecs::World world;
     std::vector<oly::ecs::Entity> entities;
@@ -61,24 +64,30 @@ TEST_CASE("string, unique_ptr, vector and LifeCounter survive reallocation and t
 
     CHECK_INVARIANTS(world);
   }
+
   CHECK(LifeCounter::alive == 0);
 }
 
 TEST_CASE("removing a non-trivial component destroys the value") {
   LifeCounter::alive = 0;
+
   {
     oly::ecs::World world;
-    auto entity = world.spawn(LifeCounter{1}, A{2});
+    const auto entity = world.spawn(LifeCounter{1}, A{2});
+
     CHECK(LifeCounter::alive == 1);
 
     world.remove<LifeCounter>(entity);
+
     CHECK(LifeCounter::alive == 0);
     CHECK(world.get<A>(entity).value == 2);
 
     world.add(entity, LifeCounter{3});
     world.add(entity, LifeCounter{4}); // assigns over the existing one
+
     CHECK(LifeCounter::alive == 1);
     CHECK(world.get<LifeCounter>(entity).value == 4);
   }
+
   CHECK(LifeCounter::alive == 0);
 }

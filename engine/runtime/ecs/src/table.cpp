@@ -6,7 +6,9 @@
 #include "oly/core/assert.hpp"
 
 namespace oly::ecs::detail {
+
   namespace {
+
     constexpr size_t kCacheLineBytes = 64;
     constexpr uint32_t kInitialRowCapacity = 64;
 
@@ -19,14 +21,16 @@ namespace oly::ecs::detail {
     void freeTicks(Tick* ticks) noexcept {
       core::alignedFree(reinterpret_cast<std::byte*>(ticks), kCacheLineBytes);
     }
+
   }
 
   Table::Table(std::span<const ComponentId> columnTypes)
     : columnTypes_(columnTypes.begin(), columnTypes.end()) {
     columns_.reserve(columnTypes.size());
 
-    for (ComponentId id : columnTypes) {
+    for (const ComponentId id : columnTypes) {
       const TypeInfo& info = typeInfo(id);
+
       OLY_ASSERT(!info.tag, "Table::Table type={} is a tag", info.name);
       columns_.push_back(Column{&info, nullptr});
     }
@@ -125,6 +129,7 @@ namespace oly::ecs::detail {
         } else {
           for (uint32_t row = 0; row < count_; ++row) {
             std::byte* destination = fresh[i] + size_t(row) * column.info->size;
+
             column.info->moveConstruct(destination, column.at(row));
             column.info->destroy(column.at(row));
           }
@@ -156,6 +161,7 @@ namespace oly::ecs::detail {
     }
 
     entities_.push_back(entity);
+
     return count_++;
   }
 
@@ -191,6 +197,7 @@ namespace oly::ecs::detail {
 
   std::optional<Entity> Table::fillHole(uint32_t row) noexcept {
     const uint32_t last = count_ - 1;
+
     --count_;
 
     if (row == last) {
@@ -205,6 +212,8 @@ namespace oly::ecs::detail {
 
     entities_[row] = entities_.back();
     entities_.pop_back();
+
     return entities_[row];
   }
+
 }

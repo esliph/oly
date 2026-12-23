@@ -24,7 +24,9 @@
 #include "oly/native_host/detail/distribution.hpp"
 
 namespace oly::native_host {
+
   namespace {
+
     constexpr size_t MaxModules = 64;
     constexpr size_t MaxFrames = 64;
     constexpr size_t NameCapacity = 128;
@@ -72,8 +74,10 @@ namespace oly::native_host {
         }
       }
 
-      std::strncpy(destination, base, NameCapacity - 1);
-      destination[NameCapacity - 1] = '\0';
+      const size_t length = strnlen(base, NameCapacity - 1);
+
+      std::memcpy(destination, base, length);
+      destination[length] = '\0';
     }
 
     void readBuildId(const dl_phdr_info& info) {
@@ -94,7 +98,9 @@ namespace oly::native_host {
           const unsigned char* name = cursor + sizeof(ElfW(Nhdr));
           const unsigned char* descriptor = name + ((note->n_namesz + 3) & ~3u);
 
-          if (note->n_type == NT_GNU_BUILD_ID && note->n_namesz == 4 && std::memcmp(name, "GNU", 4) == 0 && note->n_descsz * 2 + 1 <= BuildIdCapacity) {
+          const bool isUsableBuildId = note->n_type == NT_GNU_BUILD_ID && note->n_namesz == 4 && std::memcmp(name, "GNU", 4) == 0 && note->n_descsz * 2 + 1 <= BuildIdCapacity;
+
+          if (isUsableBuildId) {
             for (size_t byte = 0; byte < note->n_descsz; ++byte) {
               buildId[byte * 2] = Hex[descriptor[byte] >> 4];
               buildId[byte * 2 + 1] = Hex[descriptor[byte] & 0xf];
@@ -115,7 +121,6 @@ namespace oly::native_host {
         return 1;
       }
 
-      Module& module = modules[moduleCount];
       uintptr_t begin = UINTPTR_MAX;
       uintptr_t end = 0;
 
@@ -127,6 +132,8 @@ namespace oly::native_host {
           end = segment.p_vaddr + segment.p_memsz > end ? segment.p_vaddr + segment.p_memsz : end;
         }
       }
+
+      Module& module = modules[moduleCount];
 
       module.bias = info->dlpi_addr;
       module.begin = begin + info->dlpi_addr;
@@ -172,6 +179,7 @@ namespace oly::native_host {
       }
 
       int beforeInstruction = 0;
+
       trace.frames[trace.count++] = _Unwind_GetIPInfo(context, &beforeInstruction);
 
       return _URC_NO_REASON;
@@ -234,6 +242,22 @@ namespace oly::native_host {
       }
     }
 
+    // The walk starts inside the signal handler and crosses the signal frame: the crash site is the frame at the interrupted
+    // instruction.
+    size_t findCrashFrame(const Trace& trace, uintptr_t crashAddress) {
+      size_t crashFrame = 0;
+
+      while (crashFrame < trace.count && trace.frames[crashFrame] != crashAddress) {
+        ++crashFrame;
+      }
+
+      if (crashFrame == trace.count) {
+        return trace.count < 2 ? trace.count : 1;
+      }
+
+      return crashFrame;
+    }
+
     void writeLog(int signalNumber, siginfo_t* information, void* contextPointer) {
       uintptr_t crashAddress = 0;
 
@@ -245,28 +269,22 @@ namespace oly::native_host {
 
       Trace trace;
       trace.count = 0;
+
       _Unwind_Backtrace(&collectFrame, &trace);
 
-      // The walk starts inside this handler and crosses the signal frame: the crash site is the frame at the interrupted
-      // instruction.
-      size_t crashFrame = 0;
-
-      while (crashFrame < trace.count && trace.frames[crashFrame] != crashAddress) {
-        ++crashFrame;
-      }
-
-      if (crashFrame == trace.count) {
-        crashFrame = trace.count < 2 ? trace.count : 1;
-      }
+      const size_t crashFrame = findCrashFrame(trace, crashAddress);
 
       detail::LogBuffer buffer(body, BodyCapacity);
       const detail::CrashTime time = detail::crashClock();
+
       detail::writeCrashDate(buffer, time);
+
       buffer.text("error: signal ");
       buffer.decimal(static_cast<uint64_t>(signalNumber));
       buffer.text(" at ");
       buffer.hex(reinterpret_cast<uintptr_t>(information->si_addr));
       buffer.endLine();
+
       detail::writeCrashThread(buffer, static_cast<uint64_t>(syscall(SYS_gettid)));
       writeFrameLine(buffer, 0, crashAddress);
 
@@ -291,13 +309,13 @@ namespace oly::native_host {
       if (!writingThread.compare_exchange_strong(expected, thread)) {
         if (expected == thread) {
           restorePreviousHandlers();
-
           return;
         }
 
         // Another thread writes the log and then ends the process.
         for (;;) {
           const timespec pause{1, 0};
+
           nanosleep(&pause, nullptr);
         }
       }
@@ -306,6 +324,7 @@ namespace oly::native_host {
       restorePreviousHandlers();
       raise(signalNumber);
     }
+
   }
 
   void installCrashHandler() {
@@ -319,8 +338,11 @@ namespace oly::native_host {
     dl_iterate_phdr(&collectModule, nullptr);
 
     const detail::CrashLogInfo logInfo{info.game, info.gameVersion, info.engineVersion, info.engineCommit, "linux-x64", mainModuleName, buildId};
+
     detail::LogBuffer headerBuffer(header, HeaderCapacity);
+
     detail::writeCrashHeader(headerBuffer, logInfo);
+
     headerSize = headerBuffer.size();
 
     const std::filesystem::path chosen = detail::chooseCrashFolder(detail::executableFolder(), info.game);
@@ -338,11 +360,13 @@ namespace oly::native_host {
     // The first walk loads what the unwinder needs, which the handler could not safely do.
     Trace warmUp;
     warmUp.count = 0;
+
     _Unwind_Backtrace(&collectFrame, &warmUp);
 
     stack_t stack{};
     stack.ss_sp = alternateStack;
     stack.ss_size = AlternateStackSize;
+
     sigaltstack(&stack, nullptr);
 
     struct sigaction action{};
@@ -354,6 +378,7 @@ namespace oly::native_host {
       sigaction(HandledSignals[index], &action, &previousActions[index]);
     }
   }
+
 }
 
 #endif

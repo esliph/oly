@@ -81,9 +81,11 @@ namespace fixture {
       engine.addSystem<&crashInSystem>(oly::app::Update{}, "crashInSystem");
 
       const oly::assets::Handle<game::Greeting> handle = engine.assets().load<game::Greeting>("greeting.txt");
+
       engine.assets().waitForLoads();
 
       const game::Greeting* greeting = engine.world().resource<oly::assets::Assets<game::Greeting>>().get(handle);
+
       writeOutput(greeting != nullptr ? greeting->text : "greeting.txt did not load");
 
       if (crashIs("main") || crashIs("abort")) {

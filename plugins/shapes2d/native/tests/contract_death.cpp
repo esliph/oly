@@ -11,6 +11,7 @@
 #include "oly/shapes2d/geometry.hpp"
 
 namespace {
+
   using oly::essentials2d::WorldTransform;
 
   constexpr WorldTransform Identity{0.0f, 0.0f, 0.0f, 1.0f, 1.0f};
@@ -67,6 +68,7 @@ namespace {
     void (*run)();
     std::vector<const char*> required;
   };
+
 }
 
 int main(int argumentCount, char** arguments) {
@@ -92,11 +94,15 @@ int main(int argumentCount, char** arguments) {
 
     g_required = &testCase.required;
     oly::core::setAssertHandler(&handler);
+
     testCase.run();
+
     std::fprintf(stderr, "assert did not fire\n");
+
     return 1;
   }
 
   std::fprintf(stderr, "unknown case: %s\n", arguments[1]);
+
   return 64;
 }

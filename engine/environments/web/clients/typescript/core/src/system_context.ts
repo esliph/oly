@@ -12,10 +12,10 @@ import type { SpawnValues, World } from "./world.js";
 export type SystemFunction = (context: SystemContext) => void;
 
 /**
- * Valid only during the call of its system; outside it, any use throws ContractError. Structural changes
- * (spawn/destroy/add/remove) are deferred until the end of the phase.
+ * Valid only during the call of its system. Structural changes (spawn/destroy/add/remove) are deferred until the end of the phase.
  */
 export class SystemContext extends EngineContext {
+
   readonly phase: Phase;
   readonly name: string;
 
@@ -43,6 +43,7 @@ export class SystemContext extends EngineContext {
     assertContextActive(this, "spawn");
 
     const valuesByName = (values ?? {}) as Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+
     assertSpawnArguments(this.#runtime, types, valuesByName);
 
     const entity = this.#bridge.systemSpawn(this.#engineHandle);
@@ -54,14 +55,13 @@ export class SystemContext extends EngineContext {
     return entity;
   }
 
-  /**
-   * Deferred until the end of the phase, like add: the entity is destroyed when the machine changes state or stops. Throws
-   * ContractError for a machine that is not declared or one that is not active.
-   */
+  /** Deferred until the end of the phase, like add: the entity is destroyed when the machine changes state or stops. */
   scopeTo(entity: Entity, machine: Machine): void {
     assertContextActive(this, "scopeTo");
 
-    this.#bridge.contextScopeTo(this.#engineHandle, entity, activeMachineIdOf(this.#runtime, this.#bridge, this.#engineHandle, machine, "scopeTo"));
+    const machineId = activeMachineIdOf(this.#runtime, this.#bridge, this.#engineHandle, machine, "scopeTo");
+
+    this.#bridge.contextScopeTo(this.#engineHandle, entity, machineId);
   }
 
   destroy(entity: Entity): void {
@@ -90,7 +90,8 @@ export class SystemContext extends EngineContext {
 
   #queueAdd(entity: Entity, type: SchemaType, value: Readonly<Record<string, unknown>> | undefined): void {
     const componentId = componentIdOf(this.#runtime, type);
-    const address = writeValue(this.#bridge, type.kind === "tag" ? null : type.layout, value, { operation: "add", entity, type });
+    const layout = type.kind === "tag" ? null : type.layout;
+    const address = writeValue(this.#bridge, layout, value, { operation: "add", entity, type });
 
     this.#bridge.systemAdd(this.#engineHandle, entity, componentId, address);
   }

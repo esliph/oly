@@ -8,6 +8,7 @@
 #include "oly/ecs/world.hpp"
 
 namespace {
+
   template <class W>
   concept HasMemberStats = requires(W& world) { world.stats(); };
   template <class W>
@@ -22,19 +23,23 @@ namespace {
   concept HasStore = requires(C& commands) { commands.store(); };
   template <class Q>
   concept HasOnArchetypeCreated = requires(Q& query, oly::ecs::detail::Archetype& archetype) { query.onArchetypeCreated(archetype); };
+
 }
 
 TEST_CASE("World and CommandBuffer expose neither diagnostics nor test hooks") {
   static_assert(!HasMemberStats<oly::ecs::World>);
   static_assert(!HasMemberCheckInvariants<oly::ecs::World>);
   static_assert(!HasFlushSequential<oly::ecs::World, oly::ecs::CommandBuffer>);
-  static_assert(!HasPlan<oly::ecs::CommandBuffer> && !HasForEach<oly::ecs::CommandBuffer> && !HasStore<oly::ecs::CommandBuffer>);
+  static_assert(!HasPlan<oly::ecs::CommandBuffer>);
+  static_assert(!HasForEach<oly::ecs::CommandBuffer>);
+  static_assert(!HasStore<oly::ecs::CommandBuffer>);
   static_assert(!HasOnArchetypeCreated<oly::ecs::Query<A>>);
   static_assert(!std::is_constructible_v<oly::ecs::CommandBuffer, oly::ecs::detail::EntityStore&>);
 }
 
 TEST_CASE("diagnostics through free functions") {
   oly::ecs::World world;
+
   world.spawn(A{1});
 
   CHECK(oly::ecs::checkInvariants(world).has_value());

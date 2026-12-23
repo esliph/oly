@@ -3,6 +3,7 @@ include(FetchContent)
 if(OLY_BUILD_TESTS)
   set(DOCTEST_WITH_TESTS OFF CACHE BOOL "" FORCE)
   set(DOCTEST_WITH_MAIN_IN_STATIC_LIB OFF CACHE BOOL "" FORCE)
+
   FetchContent_Declare(doctest
     GIT_REPOSITORY https://github.com/doctest/doctest.git
     GIT_TAG v2.5.3
@@ -20,6 +21,7 @@ if(OLY_BUILD_BENCH)
   set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
   set(BENCHMARK_ENABLE_GTEST_TESTS OFF CACHE BOOL "" FORCE)
   set(BENCHMARK_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+
   FetchContent_Declare(benchmark
     GIT_REPOSITORY https://github.com/google/benchmark.git
     GIT_TAG v1.8.3
@@ -52,6 +54,7 @@ if(OLY_BUILD_NATIVE_HOST)
       GIT_SHALLOW TRUE
       SYSTEM)
     FetchContent_MakeAvailable(SDL3)
+
     oly_set_engine_file(SDL3_LICENSE ${sdl3_SOURCE_DIR}/LICENSE.txt)
     set(OLY_SDL3_TARGET SDL3::SDL3-static CACHE INTERNAL "The SDL3 the native host and the plugins link")
   endif()
@@ -63,6 +66,7 @@ if(OLY_BUILD_NATIVE_HOST)
     GIT_SHALLOW TRUE
     SYSTEM)
   FetchContent_MakeAvailable(imgui)
+
   set(OLY_IMGUI_LICENSE ${imgui_SOURCE_DIR}/LICENSE.txt)
 
   add_library(oly_imgui STATIC

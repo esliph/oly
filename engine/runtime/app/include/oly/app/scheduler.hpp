@@ -6,12 +6,11 @@
 #include "oly/app/task.hpp"
 
 namespace oly::app {
+
   class Engine;
 
-  // Tasks on the game clock (Engine::time()). Due time = time() + delay: inside a step, time() is the start
-  // of the step; outside frame (and in the render phase), the start of the next one. Due tasks run in stage 2 of the fixed step,
-  // only in unpaused steps, in due-time order and, on ties, in creation order. A task created during stage 2
-  // only runs from the next step on. A task is born unscoped; scopeTo makes a change of state of a machine cancel it (with discard).
+  // Due time = Engine::time() + delay: inside a step, time() is the start of the step; outside frame (and in the render phase), the start
+  // of the next one. Due tasks run in stage 2 of unpaused steps, by due time and then creation; one created during stage 2 waits for the next step.
   class Scheduler {
    private:
     friend class Engine;
@@ -25,10 +24,8 @@ namespace oly::app {
     Scheduler(const Scheduler&) = delete;
     Scheduler& operator=(const Scheduler&) = delete;
 
-    // Base of the templates and of the C API. intervalSeconds 0 schedules an after; greater than 0, an every with the first firing
-    // at time() + delaySeconds. Delay and interval must be finite and non-negative, and the function cannot be
-    // null (OLY_ASSERT). The discard, if any, runs once with the payload when the task leaves the queue without its last
-    // run (cancel, Engine destruction); never after the last firing of an after.
+    // intervalSeconds 0 schedules an after; greater than 0, an every with the first firing at time() + delaySeconds. The discard, if any, runs once
+    // with the payload when the task leaves the queue without its last run (cancel, Engine destruction); never after the last firing of an after.
     TaskHandle schedule(double delaySeconds, double intervalSeconds, TaskFunction function, const TaskPayload& payload = {}, TaskDiscardFunction discard = nullptr);
 
     TaskHandle after(double delaySeconds, TaskFunction function) {
@@ -39,30 +36,26 @@ namespace oly::app {
       return schedule(delaySeconds, 0.0, function, TaskPayload::of(payload), discard);
     }
 
-    // The interval must be positive and finite (OLY_ASSERT). The next due time does not drift and each task fires
-    // at most once per step.
+    // The next due time does not drift and each task fires at most once per step.
     TaskHandle every(double intervalSeconds, TaskFunction function) {
       requirePositiveInterval(intervalSeconds);
-
       return schedule(intervalSeconds, intervalSeconds, function);
     }
     template <class P>
     TaskHandle every(double intervalSeconds, TaskFunction function, const P& payload, TaskDiscardFunction discard = nullptr) {
       requirePositiveInterval(intervalSeconds);
-
       return schedule(intervalSeconds, intervalSeconds, function, TaskPayload::of(payload), discard);
     }
 
     // false for a task already finished or cancelled and for TaskHandle{} (no task); an after that cancels itself
-    // has already left the queue. A slot out of range is a contract violation.
+    // has already left the queue.
     bool cancel(TaskHandle task) {
       return queue_.cancel(task);
     }
     bool isPending(TaskHandle task) const {
       return queue_.isPending(task);
     }
-    // Scopes a pending task to the machine, which must be declared and active (OLY_ASSERT): when the machine changes state or stops,
-    // the task is cancelled with discard. False if the task is not pending.
+    // When the machine changes state or stops, the task is cancelled with discard. False if the task is not pending.
     bool scopeTo(TaskHandle task, Machine machine);
     uint32_t pendingCount() const noexcept {
       return queue_.pendingCount();
@@ -71,4 +64,5 @@ namespace oly::app {
    private:
     static void requirePositiveInterval(double intervalSeconds);
   };
+
 }

@@ -6,7 +6,9 @@
 #include "oly/ecs/entity.hpp"
 
 namespace oly::app::detail {
+
   namespace {
+
     const SavedField* findSavedField(const SavedType& type, std::string_view name) {
       for (const SavedField& field : type.fields) {
         if (field.name == name) {
@@ -23,6 +25,7 @@ namespace oly::app::detail {
 
       return value;
     }
+
   }
 
   size_t scalarSize(core::FieldType type) noexcept {
@@ -70,7 +73,9 @@ namespace oly::app::detail {
   }
 
   bool typesMatch(const SavedType& saved, const core::TypeDescriptor& local, const SaveReader& reader, std::span<const core::TypeDescriptor> table) {
-    if (saved.kind != local.kind || saved.size != local.size || saved.alignment != local.alignment || saved.fields.size() != local.fields.size() || saved.enumValues.size() != local.enumValues.size()) {
+    const bool sameShape = saved.kind == local.kind && saved.size == local.size && saved.alignment == local.alignment && saved.fields.size() == local.fields.size() && saved.enumValues.size() == local.enumValues.size();
+
+    if (!sameShape) {
       return false;
     }
 
@@ -84,7 +89,9 @@ namespace oly::app::detail {
       const SavedField& savedField = saved.fields[index];
       const core::FieldDescriptor& localField = local.fields[index];
 
-      if (savedField.name != localField.name || savedField.type != localField.type || savedField.offset != localField.offset || savedField.arrayLength != localField.arrayLength || savedField.typeId != localField.typeId) {
+      const bool sameField = savedField.name == localField.name && savedField.type == localField.type && savedField.offset == localField.offset && savedField.arrayLength == localField.arrayLength && savedField.typeId == localField.typeId;
+
+      if (!sameField) {
         return false;
       }
 
@@ -95,7 +102,9 @@ namespace oly::app::detail {
       const SavedType* savedNested = reader.findType(savedField.typeId);
       const core::TypeDescriptor* localNested = core::findTypeDescriptor(table, savedField.typeId);
 
-      if (savedNested == nullptr || localNested == nullptr || !typesMatch(*savedNested, *localNested, reader, table)) {
+      const bool nestedTypesMatch = savedNested != nullptr && localNested != nullptr && typesMatch(*savedNested, *localNested, reader, table);
+
+      if (!nestedTypesMatch) {
         return false;
       }
     }
@@ -105,6 +114,7 @@ namespace oly::app::detail {
 
   std::expected<std::unique_ptr<TypeConversion>, std::string> TypeConversion::plan(const SaveReader& reader, const SavedType& saved, const core::TypeDescriptor& local, std::span<const core::TypeDescriptor> table, const std::string& path, ConversionNotes& notes) {
     std::unique_ptr<TypeConversion> conversion(new TypeConversion());
+
     conversion->sourceSize_ = saved.size;
     conversion->destinationSize_ = local.size;
     conversion->savedAssets_ = reader.assets();
@@ -135,6 +145,7 @@ namespace oly::app::detail {
           field.destinationOffset = localField.offset;
           field.elements = elements;
           field.elementSize = sizeof(ecs::Entity);
+
           conversion->fields_.push_back(std::move(field));
         }
 
@@ -149,7 +160,9 @@ namespace oly::app::detail {
         continue;
       }
 
-      if (savedField->type != localField.type || savedField->arrayLength != localField.arrayLength || savedField->typeId != localField.typeId) {
+      const bool typeChanged = savedField->type != localField.type || savedField->arrayLength != localField.arrayLength || savedField->typeId != localField.typeId;
+
+      if (typeChanged) {
         return std::unexpected("the field " + fieldPath + " changed its type, which a load does not convert");
       }
 
@@ -186,6 +199,7 @@ namespace oly::app::detail {
           }
         } else {
           field.action = Field::Action::Struct;
+
           std::expected<std::unique_ptr<TypeConversion>, std::string> nested = plan(reader, *savedNested, *localNested, table, fieldPath, notes);
 
           if (!nested) {
@@ -222,6 +236,7 @@ namespace oly::app::detail {
         nullEntity.destinationOffset = baseOffset + field.offset;
         nullEntity.elements = elements;
         nullEntity.elementSize = sizeof(ecs::Entity);
+
         fields_.push_back(std::move(nullEntity));
       } else if (field.type == core::FieldType::Struct) {
         const core::TypeDescriptor* nested = core::findTypeDescriptor(table, field.typeId);
@@ -293,6 +308,7 @@ namespace oly::app::detail {
             }
 
             const uint64_t mapped = field.enumMap[saved];
+
             std::memcpy(destination + field.destinationOffset + static_cast<size_t>(element) * field.destinationElementSize, &mapped, field.destinationElementSize);
           }
 
@@ -332,4 +348,5 @@ namespace oly::app::detail {
       }
     }
   }
+
 }

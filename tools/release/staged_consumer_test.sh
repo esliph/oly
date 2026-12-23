@@ -26,10 +26,12 @@ host_path() {
 }
 
 [ "$#" -eq 3 ] || fail 64 "usage: staged_consumer_test.sh <version> <web|native> <work dir>"
+
 case $environment in
   web | native) ;;
   *) fail 64 "environment is web or native: $environment" ;;
 esac
+
 [ -z "${OLY_ENGINE_DIR:-}" ] || fail 64 "OLY_ENGINE_DIR is set: this run proves the downloaded tools, not the checkout's"
 [ -n "${OLY_RELEASE_URL:-}" ] || fail 64 "OLY_RELEASE_URL is not set"
 
@@ -41,10 +43,12 @@ fi
 
 mkdir -p "$work" || fail 1 "could not create $work"
 [ -z "$(ls -A "$work")" ] || fail 64 "$work is not empty: a stale launcher or game would be tested instead"
+
 work=$(cd "$work" && pwd)
 
 # Every @oly package of the game comes from the staged tarballs: a lookup in the registry fails on a port nothing uses.
 printf '@oly:registry=http://127.0.0.1:9\n' > "$work/npmrc"
+
 NPM_CONFIG_USERCONFIG=$(host_path "$work/npmrc")
 export NPM_CONFIG_USERCONFIG
 
@@ -56,6 +60,7 @@ latest=$OLY_RELEASE_URL/latest/download/oly
 
 mkdir "$work/bin" || fail 1 "could not create $work/bin"
 curl -fsSL "$latest" -o "$work/bin/oly" && chmod +x "$work/bin/oly" || fail 1 "could not install $latest"
+
 PATH=$work/bin:$PATH
 export PATH
 
@@ -63,7 +68,9 @@ export PATH
 
 # A stub for one run: without the hand-over, the installed oly runs the task itself and also succeeds.
 mv "$game/oly" "$work/game-oly" && printf 'echo stub "$@"\n' > "$game/oly" || fail 1 "could not stub $game/oly"
+
 [ "$(cd "$game" && oly platform)" = "stub platform" ] || fail 1 "the installed oly did not run the game's ./oly"
+
 mv "$work/game-oly" "$game/oly" || fail 1 "could not restore $game/oly"
 
 [ "$(cd "$work" && oly self-update)" = "already on $version" ] || fail 1 "oly self-update did not report the latest release $version"
@@ -85,8 +92,10 @@ else
 fi
 
 vendored=$work/vendored-$environment
+
 mkdir "$vendored" || fail 1 "could not create $vendored"
 (cd "$vendored" && curl -fsSLO "$latest" && sh oly new . --environment "$environment") || fail 1 "creating a game with a downloaded oly failed"
+
 [ -f "$vendored/oly.env" ] || fail 1 "the downloaded oly created no game at $vendored"
 cmp -s "$vendored/oly" "$OLY_HOME/versions/$version/oly" || fail 1 "the ./oly of $vendored is not the launcher of oly-tools $version"
 
@@ -94,10 +103,12 @@ cmp -s "$vendored/oly" "$OLY_HOME/versions/$version/oly" || fail 1 "the ./oly of
 # script, which exits 0 and creates nothing: the comparison below is what proves the run.
 (cd "$work" && curl -fsSL "$OLY_RELEASE_URL/download/v$version/oly" | sh -s -- new "pinned-$environment" --environment "$environment" --version "$version") || fail 1 "creating the game from download/v$version/oly failed"
 curl -fsSL "$OLY_RELEASE_URL/download/v$version/oly" -o "$work/pinned-oly" || fail 1 "could not download download/v$version/oly"
+
 cmp -s "$work/pinned-oly" "$work/pinned-$environment/oly" || fail 1 "the game made from download/v$version/oly does not hold that asset"
 cmp -s "$work/pinned-oly" "$game/oly" || fail 1 "the launcher of download/v$version/ is not the latest's"
 
 # The file sh is reading is the one upgrade replaces.
 printf '# edited\n' >> "$game/oly"
 (cd "$game" && sh ./oly upgrade "$version") || fail 1 "oly upgrade $version failed to repair ./oly"
+
 cmp -s "$game/oly" "$OLY_HOME/versions/$version/oly" || fail 1 "oly upgrade $version did not restore ./oly"

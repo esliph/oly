@@ -64,8 +64,10 @@ test("holding KeyD for one second moves the player right by the player speed and
 
     const player = engine.world.query({ with: [Player] }).single().entity;
     const position = engine.world.get(player, Position);
+
     assert.ok(Math.abs(position.x - (320 + PlayerSpeed)) <= Tolerance, `x is ${position.x}`);
     assert.ok(Math.abs(position.y - 180) <= Tolerance, `y is ${position.y}`);
+
     assert.equal(drawer.squares.length, 1);
   } finally {
     engine.dispose();

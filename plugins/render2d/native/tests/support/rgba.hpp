@@ -3,6 +3,7 @@
 #include <cstdint>
 
 namespace render2d_testing {
+
   struct Rgba {
     uint8_t red;
     uint8_t green;
@@ -11,4 +12,5 @@ namespace render2d_testing {
 
     friend bool operator==(Rgba, Rgba) = default;
   };
+
 }

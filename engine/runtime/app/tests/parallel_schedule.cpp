@@ -27,6 +27,7 @@ using oly::app::Res;
 using oly::app::Update;
 
 namespace {
+
   // The only shared write of these tests: a system that touches one does it through the atomic.
   struct Counter {
     mutable std::atomic<int> value{0};
@@ -57,6 +58,7 @@ namespace {
   template <int Index>
   void meetOther(Res<const Gate> gate, Res<Met<Index>> met) {
     gate->value.fetch_add(1);
+
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
 
     while (gate->value.load() < 2 && std::chrono::steady_clock::now() < deadline) {
@@ -129,6 +131,7 @@ namespace {
 
   void spinWhileRunning(Res<const Running> running) {
     running->value.fetch_add(1);
+
     const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(3);
 
     while (std::chrono::steady_clock::now() < end) {
@@ -140,6 +143,7 @@ namespace {
 
   void aloneSystem(Res<const Running> running, Res<AloneMax> maximum, Commands commands) {
     running->value.fetch_add(1);
+
     const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(3);
 
     while (std::chrono::steady_clock::now() < end) {
@@ -232,12 +236,14 @@ namespace {
   SpawnOrderResult runSpawnOrder(uint32_t threadCount) {
     oly::ecs::World world;
     Engine engine(world, threads(threadCount));
+
     Ids<0>& first = world.insertResource(Ids<0>());
     Ids<1>& second = world.insertResource(Ids<1>());
     Sum<0>& sum0 = world.insertResource(Sum<0>());
     Sum<1>& sum1 = world.insertResource(Sum<1>());
     Sum<2>& sum2 = world.insertResource(Sum<2>());
     Sum<3>& sum3 = world.insertResource(Sum<3>());
+
     engine.addSystem<&sumA<0>>(Update{}, "m0");
     engine.addSystem<&sumA<1>>(Update{}, "m1");
     engine.addSystem<&spawnThree<0>>(Update{}, "spawnA");
@@ -246,6 +252,7 @@ namespace {
     engine.addSystem<&sumA<3>>(Update{}, "t1");
 
     runSteps(engine, 20);
+
     CHECK_INVARIANTS(world);
 
     return SpawnOrderResult{first.entities, second.entities, worldHash(world), sum0.value + sum1.value + sum2.value + sum3.value};
@@ -260,6 +267,7 @@ namespace {
     oly::ecs::World world;
     Engine engine(world, threads(threadCount));
     Pings pings;
+
     engine.declareEvent<Ping>();
     engine.on<Ping>("collect", collectPings, &pings);
     engine.addSystem<&emitTwo<1>>(Update{}, "e1");
@@ -269,10 +277,12 @@ namespace {
     engine.addSystem<&emitTwo<7>>(Update{}, "g2");
 
     runSteps(engine, 3);
+
     CHECK_INVARIANTS(world);
 
     return OrderResult{pings.values, worldHash(world)};
   }
+
 }
 
 TEST_CASE("the Engine owns a pool of the configured size") {
@@ -287,9 +297,12 @@ TEST_CASE("the Engine owns a pool of the configured size") {
 TEST_CASE("systems with no conflict and no constraint run side by side") {
   oly::ecs::World world;
   Engine engine(world, threads(4));
+
   world.insertResource(Gate());
+
   Met<0>& first = world.insertResource(Met<0>());
   Met<1>& second = world.insertResource(Met<1>());
+
   engine.addSystem<&meetOther<0>>(Update{}, "a");
   engine.addSystem<&meetOther<1>>(Update{}, "b");
 
@@ -303,9 +316,12 @@ TEST_CASE("systems with no conflict and no constraint run side by side") {
 TEST_CASE("on one thread, systems run in dispatch order") {
   oly::ecs::World world;
   Engine engine(world, threads(1));
+
   world.insertResource(Tickets());
+
   StampOf<0>& first = world.insertResource(StampOf<0>());
   StampOf<1>& second = world.insertResource(StampOf<1>());
+
   engine.addSystem<&takeTickets<0>>(Update{}, "a");
   engine.addSystem<&takeTickets<1>>(Update{}, "b");
 
@@ -317,8 +333,10 @@ TEST_CASE("on one thread, systems run in dispatch order") {
 TEST_CASE("constraints hold on 8 threads") {
   oly::ecs::World world;
   Engine engine(world, threads(8));
+
   world.insertResource(Tickets());
   insertStamps(world, std::make_integer_sequence<int, 10>());
+
   engine.addSystem<&takeTickets<0>>(Update{}, "s0");
   engine.addSystem<&takeTickets<1>>(Update{}, "s1");
   engine.addSystem<&takeTickets<2>>(Update{}, "s2").after("s1");
@@ -372,8 +390,11 @@ TEST_CASE("commands and events reach the flush in dispatch order") {
 TEST_CASE("a system with Commands runs alone") {
   oly::ecs::World world;
   Engine engine(world, threads(8));
+
   world.insertResource(Running());
+
   AloneMax& maximum = world.insertResource(AloneMax());
+
   engine.addSystem<&spinWhileRunning>(Update{}, "o1");
   engine.addSystem<&spinWhileRunning>(Update{}, "o2");
   engine.addSystem<&aloneSystem>(Update{}, "p");
@@ -383,14 +404,17 @@ TEST_CASE("a system with Commands runs alone") {
   runSteps(engine, 30);
 
   CHECK(maximum.value == 1);
+
   CHECK_INVARIANTS(world);
 }
 
 TEST_CASE("an exception on a worker reaches the frame caller and the Engine recovers") {
   oly::ecs::World world;
   Engine engine(world, threads(4));
+
   Calls<0>& thrower = world.insertResource(Calls<0>());
   Calls<1>& bystander = world.insertResource(Calls<1>());
+
   engine.addSystem<&failOnFourthCall<0>>(Update{}, "x1");
   engine.addSystem<&countCalls<1>>(Update{}, "x2");
 
@@ -403,26 +427,34 @@ TEST_CASE("an exception on a worker reaches the frame caller and the Engine reco
 
   // The frame after an interrupted one only records the time.
   engine.frame(5.0 / 60.0);
+
   const int bystanderBefore = bystander.count;
+
   engine.frame(6.0 / 60.0);
   engine.frame(7.0 / 60.0);
 
   CHECK(thrower.count == 6);
   CHECK(bystander.count == bystanderBefore + 2);
+
   CHECK_INVARIANTS(world);
 }
 
 TEST_CASE("two Engines at 4 threads, destroyed right after their frames") {
   oly::ecs::World firstWorld;
   oly::ecs::World secondWorld;
+
   Engine first(firstWorld, threads(4));
   Engine second(secondWorld, threads(4));
+
   firstWorld.insertResource(Gate());
   secondWorld.insertResource(Gate());
+
   Met<0>& firstMet = firstWorld.insertResource(Met<0>());
   Met<1>& firstOtherMet = firstWorld.insertResource(Met<1>());
+
   secondWorld.insertResource(Met<0>());
   secondWorld.insertResource(Met<1>());
+
   first.addSystem<&meetOther<0>>(Update{}, "a");
   first.addSystem<&meetOther<1>>(Update{}, "b");
   second.addSystem<&meetOther<0>>(Update{}, "a");
@@ -444,6 +476,7 @@ TEST_CASE("the extraction schedule stays on the calling thread") {
   oly::ecs::World world;
   Engine engine(world, threads(8));
   Where& where = world.insertResource(Where());
+
   engine.addSystem<&recordThread>(Extract{}, "where");
 
   runSteps(engine, 3);

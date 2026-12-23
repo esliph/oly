@@ -11,6 +11,7 @@
 #include "workload.hpp"
 
 namespace enxame {
+
   enum class ScenarioId : uint8_t { Playable,
                                     S1,
                                     S2,
@@ -42,12 +43,11 @@ namespace enxame {
   // sizes (checked in that order). A missing size is valid: the caller picks the first one.
   bool checkScenario(ScenarioId scenario, std::optional<uint32_t> size);
 
-  // Binds game::place to the left mouse button, inserts the scenario's resources from its configuration and registers its systems, with the
-  // rebuild systems of what it derives. The Engine already ran setUpGame. A restored game calls it, then Engine::restore.
-  // Only S7 and the playable game read assetDirectory, the folder of the region files, and chunkSource; they alone register
-  // asset loaders. A web build has no asset loaders, so its S7 always takes the naive store.
+  // The Engine already ran setUpGame; a restored game calls this, then Engine::restore. Only S7 and the playable game read assetDirectory, the
+  // folder of the region files, and only S7 reads chunkSource. A web build has no asset loaders, so its S7 always takes the naive store.
   void configureScenario(ScenarioId scenario, uint32_t size, oly::app::Engine& engine, const std::string& assetDirectory = {}, ChunkSource chunkSource = ChunkSource::AssetServer);
 
   // Draws the true state of a new game: the seeds, the camera and the entities. Call it after configureScenario.
   void createWorld(ScenarioId scenario, uint32_t size, oly::app::Engine& engine);
+
 }

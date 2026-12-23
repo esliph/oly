@@ -13,6 +13,7 @@ fail() {
 }
 
 [ "$#" -eq 2 ] || fail 64 "usage: stage.sh <version> <out root>"
+
 release=$out/download/v$version
 latest=$out/latest/download
 
@@ -30,6 +31,7 @@ sh "$root/tools/release/package_tools.sh" "$version" windows-x64 "$windows_tool"
 # The launcher in the repository is version dev; a release carries its own.
 sed "s/^OLY_LAUNCHER_VERSION=.*/OLY_LAUNCHER_VERSION=$version/" "$root/tools/oly/oly" > "$latest/oly" || fail 1 "could not write $latest/oly"
 printf '%s\n' "$version" > "$latest/VERSION"
+
 # GitHub serves latest/download/X from the assets of the latest release: the release folder holds them too, and
 # download/v<version>/oly is what a game created with --version <version> reads.
 cp "$latest/oly" "$latest/VERSION" "$release/"

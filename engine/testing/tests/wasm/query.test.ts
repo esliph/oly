@@ -14,6 +14,7 @@ function withWorld(body: (world: World) => void): void {
 
   try {
     body(world);
+
     assert.equal(world.checkInvariants(), null);
   } finally {
     world.dispose();
@@ -25,6 +26,7 @@ function spawnMovers(world: World, count: number): number[] {
 
   for (let index = 0; index < count; ++index) {
     const types = index % 2 === 0 ? ([Position, Velocity] as const) : ([Position, Velocity, Enemy] as const);
+
     entities.push(world.spawn(types, { "game::Position": { x: index, y: 0 }, "game::Velocity": { x: 1, y: 2 } }));
   }
 
@@ -47,6 +49,7 @@ test("movement in TS and in C++ gives the same result", () => {
           position.y.set(row, position.y.get(row) + velocity.y.get(row) * 0.5);
         }
       });
+
       fixture.fixtureMove(cppWorld.handle, 0.5);
 
       let expectedSum = 0;
@@ -54,6 +57,7 @@ test("movement in TS and in C++ gives the same result", () => {
       for (let index = 0; index < count; ++index) {
         assert.deepEqual(tsWorld.get(tsEntities[index]!, Position), { x: index + 0.5, y: 1 });
         assert.deepEqual(cppWorld.get(cppEntities[index]!, Position), tsWorld.get(tsEntities[index]!, Position));
+
         expectedSum += index + 0.5;
       }
 
@@ -70,6 +74,7 @@ test("blocks, counts and filters", () => {
     const count = (spec: Parameters<World["query"]>[0]): { blocks: number; rows: number } => {
       let blocks = 0;
       let rows = 0;
+
       world.query(spec).eachBlock((block) => {
         ++blocks;
         rows += block.count;
@@ -106,9 +111,11 @@ test("query created before the archetypes sees them", () => {
     world.spawn([Position, Enemy]);
 
     let rows = 0;
+
     query.eachBlock((block) => {
       rows += block.count;
     });
+
     assert.equal(rows, 2);
   });
 });
@@ -121,9 +128,11 @@ test("emptied table yields no block", () => {
     world.destroy(entity);
 
     let blocks = 0;
+
     query.eachBlock(() => {
       ++blocks;
     });
+
     assert.equal(blocks, 0);
   });
 });
@@ -144,6 +153,7 @@ test("f64, u8, i16 and entity fields through the view", () => {
 
     world.query({ read: [Mixed] }).eachBlock((block) => {
       const mixed = block.read(Mixed);
+
       assert.deepEqual(
         { a: mixed.a.get(0), b: mixed.b.get(0), c: mixed.c.get(0), owner: mixed.owner.get(0) },
         world.get(entity, Mixed),
@@ -173,6 +183,7 @@ test("spec and access errors", () => {
     assert.throws(() => world.query({ read: [Position], write: [Position] }), ContractError);
 
     world.spawn([Position, Velocity]);
+
     world.query({ read: [Velocity], write: [Position] }).eachBlock((block) => {
       assert.throws(() => block.write(Velocity), ContractError);
       assert.throws(() => block.read(Mixed), ContractError);
@@ -198,6 +209,7 @@ test("structural change inside eachBlock is an error and the World stays usable"
 test("exception in the callback ends the iteration", () => {
   withWorld((world) => {
     world.spawn([Position]);
+
     const query = world.query({ read: [Position] });
 
     assert.throws(
@@ -215,6 +227,7 @@ test("exception in the callback ends the iteration", () => {
 test("block used outside the callback", () => {
   withWorld((world) => {
     world.spawn([Position]);
+
     let saved: Block | undefined;
 
     world.query({ read: [Position] }).eachBlock((block) => {
@@ -235,6 +248,7 @@ test("eachBlock nested in the same query", () => {
     const query = world.query({ read: [Position] });
 
     const pairs = new Set<string>();
+
     query.eachBlock((outer) => {
       const outerPosition = outer.read(Position);
 
@@ -266,6 +280,7 @@ test("memory growth during eachBlock", () => {
       const position = block.write(Position);
       const before = moduleOf(runtime).HEAPU8.buffer;
       const pointer = bridgeOf(runtime).allocate(64 * 1024 * 1024);
+
       assert.notEqual(moduleOf(runtime).HEAPU8.buffer, before);
 
       for (let row = 0; row < block.count; ++row) {
@@ -306,6 +321,7 @@ test("checkInvariants syncs the Bridge heap after calling C++", () => {
     assert.equal(world.checkInvariants(), null);
 
     assert.equal(bridge.heap.buffer, moduleOf(runtime).HEAPU8.buffer);
+
     pointers.forEach((pointer) => moduleOf(runtime)._free(pointer));
   });
 });
@@ -313,10 +329,12 @@ test("checkInvariants syncs the Bridge heap after calling C++", () => {
 test("single returns the entity and copies of the components of the only row", () => {
   withWorld((world) => {
     const player = world.spawn([Position, Velocity, Player], { "game::Position": { x: 1, y: 2 }, "game::Velocity": { x: 3, y: 4 } });
+
     world.spawn([Position, Enemy]);
 
     const row = world.query({ read: [Velocity], write: [Position], with: [Player] }).single();
     const copy = row.get(Position);
+
     (copy as { x: number }).x = 99;
 
     assert.equal(row.entity, player);
@@ -330,7 +348,9 @@ test("single picks by spec among several entities", () => {
   withWorld((world) => {
     world.spawn([Position, Enemy]);
     world.spawn([Position, Enemy]);
+
     const player = world.spawn([Position, Player]);
+
     world.spawn([Position, Velocity]);
     world.spawn([Position, Velocity]);
 
@@ -342,6 +362,7 @@ test("single picks by spec among several entities", () => {
 test("trySingle returns null with no rows and the row with one", () => {
   withWorld((world) => {
     const query = world.query({ read: [Position], with: [Player] });
+
     assert.equal(query.trySingle(), null);
 
     const player = world.spawn([Position, Player], { "game::Position": { x: 5, y: 6 } });
@@ -355,7 +376,9 @@ test("trySingle returns null with no rows and the row with one", () => {
 test("single inside the eachBlock of another query", () => {
   withWorld((world) => {
     const player = world.spawn([Position, Player], { "game::Position": { x: 7, y: 8 } });
+
     world.spawn([Velocity]);
+
     const seen: number[] = [];
 
     world.query({ read: [Velocity] }).eachBlock(() => {
@@ -371,16 +394,21 @@ test("single inside the eachBlock of another query", () => {
 test("single, trySingle and SingleRow.get errors", () => {
   withWorld((world) => {
     const query = world.query({ read: [Position] });
+
     assert.throws(() => query.single(), new ContractError("single: query with 0 rows; expected 1"));
 
     world.spawn([Position]);
     world.spawn([Position]);
+
     assert.throws(() => query.single(), /single: query with 2 rows/);
     assert.throws(() => query.trySingle(), /trySingle: query with 2 rows; expected 0 or 1/);
+
     assert.equal(world.checkInvariants(), null);
 
     const only = world.query({ read: [Position], with: [Enemy] });
+
     world.spawn([Position, Enemy]);
+
     assert.throws(() => only.single().get(Velocity), /get type=game::Velocity: type is not in the query/);
   });
 });
@@ -397,6 +425,7 @@ test("writing the last element of an array through a view changes nothing else",
     assert.equal(world.get(rows[0]!, Inventory).slots[15]!.count, 0);
     assert.equal(world.get(rows[2]!, Inventory).slots[15]!.count, 0);
     assert.equal(world.get(rows[1]!, Inventory).after, 101);
+
     assert.throws(
       () => world.query({ write: [Inventory] }).eachBlock((block) => block.write(Inventory).slots.at(16)),
       (error: unknown) => error instanceof ContractError && /slots/.test(error.message) && /16/.test(error.message),
@@ -411,6 +440,7 @@ test("a u64 view reads and writes a bigint", () => {
 
     world.query({ write: [Wallet] }).eachBlock((block) => {
       const wallet = block.write(Wallet);
+
       read = wallet.coins.get(0);
       wallet.coins.set(0, 2n ** 64n - 1n);
     });
@@ -446,6 +476,7 @@ test("a view set of an enum field refuses an index outside the enum and stores a
 test("a TS world.get is not a change to C++", () => {
   withWorld((world) => {
     const entities = spawnMovers(world, 6);
+
     fixture.fixtureMarkChanges(world.handle);
 
     for (const entity of entities) {
@@ -464,6 +495,7 @@ test("a write through a TS column view is a change to C++", () => {
   withWorld((world) => {
     spawnMovers(world, 6);
     fixture.fixtureMarkChanges(world.handle);
+
     assert.equal(fixture.fixtureCountChangedPositions(world.handle), 0);
 
     world.query({ write: [Position], with: [Enemy] }).eachBlock((block) => {

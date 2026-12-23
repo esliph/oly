@@ -8,8 +8,11 @@
 #include "detection.hpp"
 
 namespace oly::physics2d {
+
   namespace {
+
     constexpr uint32_t ContactLayoutVersion = 1;
+
   }
 
   std::span<const ContactPair> Contacts::pairs() const noexcept {
@@ -64,8 +67,9 @@ namespace oly::physics2d {
 
     for (size_t index = 0; index < pairs.size(); ++index) {
       const bool sidesOrdered = entityKey(pairs[index].first) < entityKey(pairs[index].second);
+      const bool followsPrevious = index == 0 || pairKeyLess(pairs[index - 1], pairs[index]);
 
-      if (!sidesOrdered || (index > 0 && !pairKeyLess(pairs[index - 1], pairs[index]))) {
+      if (!sidesOrdered || !followsPrevious) {
         return std::unexpected(std::format("pair {} is out of order", index));
       }
     }
@@ -78,7 +82,9 @@ namespace oly::physics2d {
     size_t currentIndex = 0;
 
     while (previousIndex < previous.size() || currentIndex < current.size()) {
-      if (currentIndex == current.size() || (previousIndex < previous.size() && pairKeyLess(previous[previousIndex], current[currentIndex]))) {
+      const bool onlyInPrevious = currentIndex == current.size() || (previousIndex < previous.size() && pairKeyLess(previous[previousIndex], current[currentIndex]));
+
+      if (onlyInPrevious) {
         ended.emit(ContactEnded{previous[previousIndex].first, previous[previousIndex].second});
         ++previousIndex;
       } else if (previousIndex == previous.size() || pairKeyLess(current[currentIndex], previous[previousIndex])) {
@@ -90,4 +96,5 @@ namespace oly::physics2d {
       }
     }
   }
+
 }

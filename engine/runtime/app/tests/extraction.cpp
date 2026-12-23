@@ -18,6 +18,7 @@ using oly::app::Res;
 using oly::app::Update;
 
 namespace {
+
   struct Health {
     int value;
   };
@@ -118,12 +119,15 @@ namespace {
   void countFill(FrameRes<Fills> fills) {
     ++fills->count;
   }
+
 }
 
 TEST_CASE("Extract runs after the fixed steps and before Render, every frame") {
   sequence.clear();
+
   oly::ecs::World world;
   Engine engine(world);
+
   engine.addSystem<&stepName>(Update{}, "step");
   engine.addSystem<&extractName>(Extract{}, "extract");
   engine.addSystem<&renderName>(Render{}, "render");
@@ -138,11 +142,15 @@ TEST_CASE("Render reads what Extract wrote in the same frame") {
   oly::ecs::World world;
   Steps& steps = world.insertResource(Steps{});
   Engine engine(world);
+
   engine.addSnapshot<Total>();
+
   Copied& copied = engine.insertFrameResource(Copied{});
+
   engine.addSystem<&countStep>(Update{}, "countStep");
   engine.addSystem<&extractTotal>(Extract{}, "extractTotal");
   engine.addSystem<&copyTotal>(Render{}, "copyTotal");
+
   engine.frame(0.0);
 
   for (int frameIndex = 1; frameIndex <= 4; ++frameIndex) {
@@ -155,10 +163,15 @@ TEST_CASE("Render reads what Extract wrote in the same frame") {
 
 TEST_CASE("the back instance is two extractions old") {
   oly::ecs::World world;
+
   world.insertResource(Extractions{});
+
   Engine engine(world);
+
   engine.addSnapshot<History>();
+
   HistoryLog& log = engine.insertFrameResource(HistoryLog{});
+
   engine.addSystem<&extractHistory>(Extract{}, "extractHistory");
   engine.addSystem<&copyHistory>(Render{}, "copyHistory");
 
@@ -173,22 +186,31 @@ TEST_CASE("the back instance is two extractions old") {
 
 TEST_CASE("Changed sees the changes since the last fill of the same buffer") {
   oly::ecs::World world;
+
   const oly::ecs::Entity first = world.spawn(Health{1});
   const oly::ecs::Entity second = world.spawn(Health{1});
+
   world.spawn(Health{1});
+
   Pending& pending = world.insertResource(Pending{});
   Engine engine(world);
+
   engine.addSnapshot<Seen>();
+
   SeenLog& log = engine.insertFrameResource(SeenLog{});
+
   engine.addSystem<&raisePending>(Update{}, "raisePending");
   engine.addSystem<&extractChanged>(Extract{}, "extractChanged");
   engine.addSystem<&copySeen>(Render{}, "copySeen");
 
   engine.frame(0.0);
+
   pending.entities.push_back(first);
   engine.frame(1.0 / 60);
+
   pending.entities.push_back(second);
   engine.frame(2.0 / 60);
+
   engine.frame(3.0 / 60);
   engine.frame(4.0 / 60);
 
@@ -197,11 +219,16 @@ TEST_CASE("Changed sees the changes since the last fill of the same buffer") {
 
 TEST_CASE("an extraction with no new step still runs") {
   oly::ecs::World world;
+
   world.spawn(Health{1});
+
   Engine engine(world);
+
   engine.addSnapshot<Seen>();
+
   SeenLog& log = engine.insertFrameResource(SeenLog{});
   Fills& fills = engine.insertFrameResource(Fills{});
+
   engine.addSystem<&extractChanged>(Extract{}, "extractChanged");
   engine.addSystem<&copySeen>(Render{}, "copySeen");
   engine.addSystem<&countFill>(Render{}, "countFill");

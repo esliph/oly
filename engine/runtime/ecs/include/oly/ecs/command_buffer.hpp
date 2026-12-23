@@ -14,15 +14,17 @@
 #include "oly/ecs/entity.hpp"
 
 namespace oly::ecs {
+
   class World;
 
   namespace detail {
+
     struct CommandBufferTestAccess;
+
   }
 
   // Record (8-aligned): [operation:u8][payloadAlignment:u8][pad:6][entity:u64][componentId:u32][size:u32][aligned payload].
-  // The block is 64-aligned. On growth, each payload is relocated through its TypeInfo
-  // (memcpy if trivial, moveConstruct + destroy otherwise): a blind memmove would break
+  // The block is 64-aligned. Growth relocates each payload through its TypeInfo: a blind memmove would break
   // self-referencing types (e.g. std::string with SSO).
   class CommandBuffer {
    private:
@@ -68,7 +70,7 @@ namespace oly::ecs {
     void removeById(Entity entity, ComponentId componentId);
 
     // Moves every command of `source` after this buffer's, in recording order, and its reserved spawns with them;
-    // `source` is left empty. Both buffers must belong to the same World.
+    // `source` is left empty.
     void append(CommandBuffer& source);
 
     size_t commandCount() const noexcept {
@@ -92,6 +94,7 @@ namespace oly::ecs {
       for (size_t offset = 0; offset < size_;) {
         detail::CommandView command;
         offset = readAt(offset, command);
+
         callback(static_cast<const detail::CommandView&>(command));
       }
     }
@@ -120,7 +123,9 @@ namespace oly::ecs {
     } else {
       void* payload = pushRecord(detail::CommandOperation::Add, entity, componentId, static_cast<uint32_t>(sizeof(U)), static_cast<uint32_t>(alignof(U)),
                                  std::is_trivially_copyable_v<U> && std::is_trivially_destructible_v<U>);
+
       ::new (payload) U(std::forward<T>(value));
     }
   }
+
 }

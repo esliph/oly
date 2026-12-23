@@ -26,10 +26,12 @@ let invalidateBlock!: (block: Block) => void;
  * Outside it, the block methods throw ContractError; the views are not checked.
  */
 export class Block {
+
   readonly count: number;
 
   #valid = true;
   readonly #bridge: Bridge;
+  // In the order of the descriptor columns: read followed by write.
   readonly #components: readonly ComponentType[];
   readonly #writeTypes: readonly ComponentType[];
   readonly #entitiesAddress: number;
@@ -89,7 +91,6 @@ export class Block {
       return cached;
     }
 
-    // Position of the type among the descriptor columns (read followed by write).
     const position = this.#components.indexOf(type);
 
     if (position < 0) {
@@ -97,6 +98,7 @@ export class Block {
     }
 
     const view = makeView(this.#bridge.heap, type.layout, this.#columnAddresses[position]!);
+
     this.#views.set(type, view);
 
     return view;
@@ -109,7 +111,6 @@ export class Block {
   }
 }
 
-
 let makeSingleRow!: (entity: Entity, values: ReadonlyMap<ComponentType, unknown>) => SingleRow;
 
 /**
@@ -117,6 +118,7 @@ let makeSingleRow!: (entity: Entity, values: ReadonlyMap<ComponentType, unknown>
  * of the query. Changing the copy does not change the World (use `world.set`).
  */
 export class SingleRow {
+
   readonly entity: Entity;
 
   readonly #values: ReadonlyMap<ComponentType, unknown>;
@@ -142,6 +144,7 @@ export class SingleRow {
 }
 
 export class Query {
+
   readonly #world: World;
   readonly #bridge: Bridge;
   readonly #handle: number;
@@ -167,18 +170,23 @@ export class Query {
     assertWorldUsable(this.#world, "eachBlock");
 
     const { iteration, blockCount, descriptors } = this.#bridge.queryBegin(this.#world.handle, this.#handle);
+
     const stride = DescriptorHeaderLength + this.#components.length;
     const start = descriptors >> 2;
     // Copy: the WASM memory may grow during the callback and invalidate the view over the heap.
     const copy = this.#bridge.heap.u32.slice(start, start + blockCount * stride);
 
     enterIteration(this.#world);
+
     let current: Block | null = null;
 
     try {
       for (let index = 0; index < blockCount; ++index) {
         const offset = index * stride;
-        current = new Block(this.#bridge, this.#components, this.#writeTypes, copy[offset + 1]!, copy.subarray(offset + DescriptorHeaderLength, offset + stride), copy[offset]!);
+        const columnAddresses = copy.subarray(offset + DescriptorHeaderLength, offset + stride);
+
+        current = new Block(this.#bridge, this.#components, this.#writeTypes, copy[offset + 1]!, columnAddresses, copy[offset]!);
+
         callback(current);
         invalidateBlock(current);
       }
@@ -206,8 +214,10 @@ export class Query {
     assertWorldUsable(this.#world, operation);
 
     const { iteration, blockCount, descriptors } = this.#bridge.queryBegin(this.#world.handle, this.#handle);
+
     const stride = DescriptorHeaderLength + this.#components.length;
     const start = descriptors >> 2;
+
     let rowCount = 0;
     let row: SingleRow | null = null;
 
@@ -232,7 +242,9 @@ export class Query {
       this.#bridge.queryEnd(this.#world.handle, iteration);
     }
 
-    if (rowCount > 1 || (rowCount === 0 && required)) {
+    const hasWrongRowCount = rowCount > 1 || (rowCount === 0 && required);
+
+    if (hasWrongRowCount) {
       const expected = required ? "1" : "0 or 1";
       throw new ContractError(`${operation}: query with ${rowCount} rows; expected ${expected}`);
     }
@@ -244,11 +256,15 @@ export class Query {
     const heap = this.#bridge.heap;
     const entityPosition = heap.u32[blockOffset + 1]! >> 2;
     const values = new Map<ComponentType, unknown>();
+
     this.#components.forEach((type, position) => {
       const columnAddress = heap.u32[blockOffset + DescriptorHeaderLength + position]!;
+
       values.set(type, readValue(heap, type.layout, columnAddress));
     });
 
-    return makeSingleRow(packEntity(heap.u32[entityPosition]!, heap.u32[entityPosition + 1]!), values);
+    const entity = packEntity(heap.u32[entityPosition]!, heap.u32[entityPosition + 1]!);
+
+    return makeSingleRow(entity, values);
   }
 }

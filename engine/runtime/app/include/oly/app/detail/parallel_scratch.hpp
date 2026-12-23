@@ -11,6 +11,7 @@
 #include "oly/ecs/query.hpp"
 
 namespace oly::app::detail {
+
   // What one system keeps between its parallel queries so a warm step allocates nothing. The Engine owns one per SystemId.
   // Each block records into its own commands, events and outputs, which the driver appends in block order after the join.
   struct ParallelScratch {
@@ -26,4 +27,5 @@ namespace oly::app::detail {
       return running && std::find(written.begin(), written.end(), componentId) != written.end();
     }
   };
+
 }

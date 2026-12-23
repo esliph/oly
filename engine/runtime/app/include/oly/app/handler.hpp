@@ -11,6 +11,7 @@
 #include "oly/ecs/world.hpp"
 
 namespace oly::app {
+
   class Engine;
 
   // Valid only during the handler call. Structural changes are direct: dispatch happens outside
@@ -53,6 +54,7 @@ namespace oly::app {
     template <class T>
     std::span<const T> events() const {
       [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<T>();
+
       OLY_ASSERT(eventTypeOf(eventKey<T>()) == eventType_, "events: type \"{}\" is not the event type of handler \"{}\"", typeName, name_);
 
       return std::span<const T>(static_cast<const T*>(eventData_), eventCount_);
@@ -78,6 +80,7 @@ namespace oly::app {
   struct NamedHandlerRegistration {
     NamedHandlerRegistration(std::string_view name, HandlerFunction function, EventKey eventKey);
   };
+
 }
 
 // Defines `void name(HandlerContext& context, std::span<const EventType> events)` and registers it by name.

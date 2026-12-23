@@ -11,6 +11,7 @@
 #include "oly/app/system_descriptor.hpp"
 
 namespace oly::app::detail {
+
   enum class TargetKind : uint8_t { Set,
                                     Function,
                                     Name,
@@ -66,4 +67,5 @@ namespace oly::app::detail {
   // Pure: no Engine, no World. The order depends on the constraints and the names only, never on the order of registration.
   // With errors, the plan still holds a complete order (the systems of a cycle go last, by name), so a build without asserts runs.
   SchedulePlan buildSchedule(const ScheduleInput& input);
+
 }

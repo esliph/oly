@@ -8,7 +8,9 @@
 #include "oly/assets/source.hpp"
 
 namespace oly::app::detail {
+
   namespace {
+
     constexpr uint64_t MinimumTypeBytes = 30;
     constexpr uint64_t MinimumFieldBytes = 21;
     constexpr uint64_t EntityBytes = 8;
@@ -17,6 +19,23 @@ namespace oly::app::detail {
     std::string hex(core::StableId stableId) {
       return std::format("{:016x}", stableId);
     }
+
+    struct NamedType {
+      core::DescriptorKind kind;
+      const char* word;
+    };
+
+    NamedType typeNamedBy(core::FieldType type) {
+      switch (type) {
+        case core::FieldType::Struct:
+          return {core::DescriptorKind::Struct, "struct"};
+        case core::FieldType::Enum:
+          return {core::DescriptorKind::Enum, "enum"};
+        default:
+          return {core::DescriptorKind::Asset, "asset"};
+      }
+    }
+
   }
 
   SaveReader::SaveReader(std::span<const std::byte> bytes) {
@@ -86,7 +105,6 @@ namespace oly::app::detail {
 
   const SavedType* SaveReader::findType(core::StableId stableId) const noexcept {
     const auto found = typeIndex_.find(stableId);
-
     return found == typeIndex_.end() ? nullptr : &types_[found->second];
   }
 
@@ -99,6 +117,7 @@ namespace oly::app::detail {
   void SaveReader::readTypeTable(ByteReader& reader, uint32_t version) {
     const core::DescriptorKind lastKind = version >= 3 ? core::DescriptorKind::Asset : core::DescriptorKind::Resource;
     const core::FieldType lastFieldType = version >= 3 ? core::FieldType::Handle : core::FieldType::Enum;
+
     const uint32_t count = reader.u32();
 
     if (reader.failed() || !reader.fits(count, MinimumTypeBytes)) {
@@ -112,11 +131,14 @@ namespace oly::app::detail {
       SavedType type{};
       type.stableId = reader.u64();
       type.qualifiedName = reader.string();
+
       const uint8_t kind = reader.u8();
+
       type.sizeOffset = reader.position();
       type.size = reader.u32();
       type.alignment = reader.u32();
       type.hasPadding = reader.u8() != 0;
+
       const uint32_t fieldCount = reader.u32();
 
       if (reader.failed() || !reader.fits(fieldCount, MinimumFieldBytes)) {
@@ -136,7 +158,9 @@ namespace oly::app::detail {
         SavedField saved{};
         saved.name = reader.string();
         saved.typeOffset = reader.position();
+
         const uint8_t fieldType = reader.u8();
+
         saved.offset = reader.u32();
         saved.arrayLength = reader.u32();
         saved.typeId = reader.u64();
@@ -203,14 +227,14 @@ namespace oly::app::detail {
       for (const SavedField& field : type.fields) {
         uint64_t elementSize = scalarSize(field.type);
 
-        if (field.type == core::FieldType::Struct || field.type == core::FieldType::Enum || field.type == core::FieldType::Handle) {
-          const SavedType* nested = findType(field.typeId);
-          const core::DescriptorKind expected = field.type == core::FieldType::Struct ? core::DescriptorKind::Struct : field.type == core::FieldType::Enum ? core::DescriptorKind::Enum :
-                                                                                                                                                             core::DescriptorKind::Asset;
+        const bool namesType = field.type == core::FieldType::Struct || field.type == core::FieldType::Enum || field.type == core::FieldType::Handle;
 
-          if (nested == nullptr || nested->kind != expected) {
-            refuse("the field " + type.qualifiedName + "." + field.name + " names a type that the save does not describe as a " + (field.type == core::FieldType::Struct ? "struct" : field.type == core::FieldType::Enum ? "enum" :
-                                                                                                                                                                                                                            "asset"));
+        if (namesType) {
+          const SavedType* nested = findType(field.typeId);
+          const NamedType expected = typeNamedBy(field.type);
+
+          if (nested == nullptr || nested->kind != expected.kind) {
+            refuse("the field " + type.qualifiedName + "." + field.name + " names a type that the save does not describe as a " + expected.word);
             return;
           }
 
@@ -298,7 +322,6 @@ namespace oly::app::detail {
       return;
     }
 
-    std::set<std::string_view> paths;
     assets_.reserve(count);
 
     for (uint32_t index = 0; index < count; ++index) {
@@ -321,6 +344,8 @@ namespace oly::app::detail {
       assets_.push_back(std::move(asset));
     }
 
+    std::set<std::string_view> paths;
+
     for (const SavedAsset& asset : assets_) {
       if (!paths.insert(asset.path).second) {
         refuse("the save names the asset " + asset.path + " twice");
@@ -340,7 +365,9 @@ namespace oly::app::detail {
     for (uint32_t index = 0; index < count; ++index) {
       SavedResource resource{};
       resource.stableId = reader.u64();
+
       const uint32_t size = reader.u32();
+
       resource.bytes = reader.take(size);
 
       if (reader.failed()) {
@@ -383,7 +410,9 @@ namespace oly::app::detail {
       SavedCppResource resource{};
       resource.stableId = reader.u64();
       resource.qualifiedName = reader.string();
+
       const uint32_t size = reader.u32();
+
       resource.bytes = reader.take(size);
 
       if (reader.failed()) {
@@ -403,6 +432,7 @@ namespace oly::app::detail {
   void SaveReader::readArchetypes(ByteReader& reader, uint32_t version) {
     if (version >= 2) {
       collections_ = reader.u64();
+
       const uint32_t freeCount = reader.u32();
 
       if (reader.failed() || !reader.fits(freeCount, sizeof(uint32_t))) {
@@ -418,6 +448,7 @@ namespace oly::app::detail {
     }
 
     const uint32_t count = reader.u32();
+
     archetypeSlots_ = count + static_cast<uint32_t>(freeArchetypeIds_.size());
 
     if (reader.failed() || !reader.fits(count, 2 * sizeof(uint32_t))) {
@@ -457,7 +488,9 @@ namespace oly::app::detail {
           break;
         }
 
-        if (type == nullptr || (type->kind != core::DescriptorKind::Component && type->kind != core::DescriptorKind::Tag)) {
+        const bool isComponent = type != nullptr && (type->kind == core::DescriptorKind::Component || type->kind == core::DescriptorKind::Tag);
+
+        if (!isComponent) {
           refuse("an archetype of the save holds the component " + hex(stableId) + " without a type");
           return;
         }
@@ -484,7 +517,9 @@ namespace oly::app::detail {
         std::memcpy(&index, archetype.entities.data() + row * EntityBytes, sizeof index);
         std::memcpy(&generation, archetype.entities.data() + row * EntityBytes + sizeof index, sizeof generation);
 
-        if (index >= generations_.size() || generations_[index] != generation || generation == RetiredGeneration) {
+        const bool isAlive = index < generations_.size() && generations_[index] == generation && generation != RetiredGeneration;
+
+        if (!isAlive) {
           refuse("the save places the entity " + std::to_string(index) + ":" + std::to_string(generation) + " that its allocator does not hold alive");
           return false;
         }
@@ -494,7 +529,6 @@ namespace oly::app::detail {
     return true;
   }
 
-  // The first archetype is the empty one, no signature repeats, and every slot is alive in one row, free once, or retired.
   void SaveReader::checkArchetypes() {
     if (archetypes_.empty() || !archetypes_.front().signature.empty()) {
       refuse("the first archetype of the save is not the empty one");
@@ -511,7 +545,9 @@ namespace oly::app::detail {
       const bool ascending = index == 0 || freeId > freeArchetypeIds_[index - 1];
       const bool held = std::any_of(archetypes_.begin(), archetypes_.end(), [freeId](const SavedArchetype& archetype) { return archetype.id == freeId; });
 
-      if (!ascending || freeId >= archetypeSlots_ || held) {
+      const bool isValid = ascending && freeId < archetypeSlots_ && !held;
+
+      if (!isValid) {
         refuse("the free archetype ids of the save are not ascending, below its slot count and apart from the archetype ids");
         return;
       }
@@ -523,7 +559,9 @@ namespace oly::app::detail {
     for (size_t index = 0; index < archetypes_.size(); ++index) {
       const SavedArchetype& archetype = archetypes_[index];
 
-      if ((index > 0 && archetype.id <= archetypes_[index - 1].id) || archetype.id >= archetypeSlots_) {
+      const bool ascending = index == 0 || archetype.id > archetypes_[index - 1].id;
+
+      if (!ascending || archetype.id >= archetypeSlots_) {
         refuse("the archetype ids of the save are not ascending and below its slot count");
         return;
       }
@@ -555,7 +593,9 @@ namespace oly::app::detail {
     }
 
     for (const uint32_t slot : freeList_) {
-      if (slot >= placed.size() || placed[slot] != 0 || generations_[slot] == RetiredGeneration) {
+      const bool isFree = slot < placed.size() && placed[slot] == 0 && generations_[slot] != RetiredGeneration;
+
+      if (!isFree) {
         refuse("the free slot " + std::to_string(slot) + " of the save is not free");
         return;
       }
@@ -570,4 +610,5 @@ namespace oly::app::detail {
       }
     }
   }
+
 }

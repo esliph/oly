@@ -5,13 +5,16 @@
 #include <utility>
 
 namespace oly::app {
+
   namespace {
+
     // Local static, not global (same reason as namedSystems); deque because findNamedHandler returns pointers
     // that must survive new registrations.
     std::deque<std::pair<std::string, NamedHandler>>& namedHandlers() {
       static std::deque<std::pair<std::string, NamedHandler>> handlers;
       return handlers;
     }
+
   }
 
   const NamedHandler* findNamedHandler(std::string_view name) noexcept {
@@ -27,4 +30,5 @@ namespace oly::app {
   NamedHandlerRegistration::NamedHandlerRegistration(std::string_view name, HandlerFunction function, EventKey eventKey) {
     namedHandlers().emplace_back(std::string(name), NamedHandler{function, eventKey});
   }
+
 }

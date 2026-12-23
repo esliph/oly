@@ -15,6 +15,7 @@ using oly::app::Res;
 using oly::app::Update;
 
 namespace {
+
   std::vector<std::string> g_events;
 
   struct InstallCounter : Plugin {
@@ -111,10 +112,12 @@ namespace {
 
     static void onDiscard(void* payload) {
       SchedulingPlugin* plugin = *static_cast<SchedulingPlugin**>(payload);
+
       --plugin->pendingTasks;
       g_events.push_back("discarded");
     }
   };
+
 }
 
 TEST_CASE("installPlugin runs install once and plugin<P> returns the same instance") {
@@ -147,6 +150,7 @@ TEST_CASE("installPlugin with no config gives the plugin its defaults") {
 
 TEST_CASE("PluginConfigs take returns the config set, then the default") {
   oly::app::PluginConfigs configs;
+
   configs.set<ConfiguredPlugin>({.slots = 2});
 
   CHECK(configs.take<ConfiguredPlugin>().slots == 2);
@@ -155,10 +159,12 @@ TEST_CASE("PluginConfigs take returns the config set, then the default") {
 
 TEST_CASE("PluginConfigs set replaces an earlier config for the same plugin") {
   oly::app::PluginConfigs configs;
+
   configs.set<ConfiguredPlugin>({.slots = 2});
   configs.set<ConfiguredPlugin>({.slots = 3});
 
   CHECK(configs.take<ConfiguredPlugin>().slots == 3);
+
   configs.checkAllTaken();
 }
 
@@ -177,11 +183,13 @@ TEST_CASE("installPluginFrom gives a plugin with a Config the config set for it"
   oly::ecs::World world;
   Engine engine(world);
   oly::app::PluginConfigs configs;
+
   configs.set<ConfiguredPlugin>({.slots = 6});
 
   ConfiguredPlugin& installed = oly::app::installPluginFrom<ConfiguredPlugin>(engine, configs);
 
   CHECK(installed.received.slots == 6);
+
   configs.checkAllTaken();
 }
 
@@ -203,10 +211,12 @@ TEST_CASE("HasPluginConfig needs a plugin constructible from its Config") {
 
 TEST_CASE("plugins are destroyed in reverse install order") {
   g_events.clear();
+
   oly::ecs::World world;
 
   {
     Engine engine(world);
+
     engine.installPlugin<FirstPlugin>();
     engine.installPlugin<SecondPlugin>();
   }
@@ -217,20 +227,25 @@ TEST_CASE("plugins are destroyed in reverse install order") {
 TEST_CASE("a plugin keeps state reachable from its systems through a resource") {
   oly::ecs::World world;
   Engine engine(world);
+
   engine.installPlugin<TickingPlugin>();
   engine.frame(0.0);
 
   engine.frame(1.0 / 60);
 
   CHECK(world.resource<Ticks>().count == 1);
+
   CHECK_INVARIANTS(world);
 }
 
 TEST_CASE("after the Engine is destroyed, the World runs no observer of its plugins") {
   g_events.clear();
+
   oly::ecs::World world;
+
   {
     Engine engine(world);
+
     engine.installPlugin<ObservingPlugin>();
     world.spawn(Position{1, 2});
   }
@@ -238,14 +253,18 @@ TEST_CASE("after the Engine is destroyed, the World runs no observer of its plug
   world.spawn(Position{3, 4});
 
   CHECK(g_events == std::vector<std::string>{"added"});
+
   CHECK_INVARIANTS(world);
 }
 
 TEST_CASE("a pending task of a plugin is discarded before the plugin is destroyed") {
   g_events.clear();
+
   oly::ecs::World world;
+
   {
     Engine engine(world);
+
     engine.installPlugin<SchedulingPlugin>();
   }
 

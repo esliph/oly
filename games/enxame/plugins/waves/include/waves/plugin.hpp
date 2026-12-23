@@ -6,6 +6,7 @@
 #include "waves/schema.generated.hpp"
 
 namespace waves {
+
   // The set of the systems that advance WaveClock, so a system that reads it orders itself against them.
   struct Clock {};
 
@@ -14,4 +15,5 @@ namespace waves {
    public:
     void install(oly::app::Engine& engine) override;
   };
+
 }

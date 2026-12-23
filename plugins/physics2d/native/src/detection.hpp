@@ -13,13 +13,16 @@
 #include "oly/physics2d/schema.generated.hpp"
 
 namespace oly::physics2d {
+
   namespace detail {
+
     class ContactsAccess {
      public:
       static std::vector<ContactPair>& pairs(Contacts& contacts) noexcept {
         return contacts.pairs_;
       }
     };
+
   }
 
   struct TouchingPair {
@@ -48,4 +51,5 @@ namespace oly::physics2d {
 
   // Both sorted by (first, second) key. Linear merge: a pair only in current emits ContactBegan, only in previous ContactEnded.
   void emitChanges(std::span<const ContactPair> previous, std::span<const ContactPair> current, app::Events<ContactBegan>& began, app::Events<ContactEnded>& ended);
+
 }

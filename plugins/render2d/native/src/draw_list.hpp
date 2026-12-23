@@ -12,6 +12,7 @@
 #include "oly/render2d/plugin.hpp"
 
 namespace oly::render2d::detail {
+
   // The layout of the std430 struct the sprite shader reads.
   struct SpriteInstance {
     float x;
@@ -68,4 +69,5 @@ namespace oly::render2d::detail {
   inline uint64_t entityKey(ecs::Entity entity) noexcept {
     return (static_cast<uint64_t>(entity.index) << 32) | entity.generation;
   }
+
 }

@@ -23,6 +23,7 @@ static_assert(oly::core::stableIdOf("capitest::CapiPair") == CAPI_TEST_STRUCT_PA
 static_assert(oly::core::stableIdOf("capitest::CapiMode") == CAPI_TEST_ENUM_MODE);
 
 namespace {
+
   // What a save of these tests needs: the engine's own Clock, then the one component with a stable id.
   constexpr oly::core::FieldDescriptor clockFields[] = {
     {"steps", oly::core::FieldType::U64, 0, 0, oly::core::NoStableId},
@@ -34,9 +35,11 @@ namespace {
     {"app::Clock", oly::core::stableIdOf("app::Clock"), oly::core::DescriptorKind::Struct, 24, 8, true, clockFields, {}},
     {"capitest::CapiIdentified", CAPI_TEST_COMPONENT_IDENTIFIED, oly::core::DescriptorKind::Component, sizeof(CapiIdentified), alignof(CapiIdentified), false, {}, {}},
   };
+
 }
 
 namespace oly::app {
+
   void setUpGame(Engine& engine, PluginConfigs) {
     engine.declareEvent<CapiTestEvent>("CapiTestEvent");
     engine.declareAction(capiJump().id);
@@ -45,9 +48,26 @@ namespace oly::app {
     engine.declareMachine(capiGame());
     engine.declareReflection(saveTable);
   }
+
+  std::span<const core::TypeDescriptor> reflectionTable() {
+    static constexpr core::FieldDescriptor pairFields[] = {
+      {"small", core::FieldType::U8, 0, 0, core::NoStableId},
+      {"large", core::FieldType::U32, 4, 0, core::NoStableId},
+    };
+    static constexpr std::string_view modeValues[] = {"calm", "angry"};
+    static constexpr core::TypeDescriptor table[] = {
+      {"capitest::CapiIdentified", CAPI_TEST_COMPONENT_IDENTIFIED, core::DescriptorKind::Component, sizeof(CapiIdentified), alignof(CapiIdentified), false, {}, {}},
+      {"capitest::CapiPair", CAPI_TEST_STRUCT_PAIR, core::DescriptorKind::Struct, 8, 4, true, pairFields, {}},
+      {"capitest::CapiMode", CAPI_TEST_ENUM_MODE, core::DescriptorKind::Enum, 1, 1, false, {}, modeValues},
+    };
+
+    return table;
+  }
+
 }
 
 namespace oly::capi {
+
   std::span<const oly::ecs::ComponentId> schemaComponentIds() {
     static const oly::ecs::ComponentId ids[] = {oly::ecs::componentId<A>(), oly::ecs::componentId<B>(), oly::ecs::componentId<Tag>(), oly::ecs::componentId<CapiIdentified>()};
     return ids;
@@ -73,21 +93,5 @@ namespace oly::capi {
     static const oly::app::Machine machines[] = {capiGame()};
     return machines;
   }
-}
 
-namespace oly::app {
-  std::span<const core::TypeDescriptor> reflectionTable() {
-    static constexpr core::FieldDescriptor pairFields[] = {
-      {"small", core::FieldType::U8, 0, 0, core::NoStableId},
-      {"large", core::FieldType::U32, 4, 0, core::NoStableId},
-    };
-    static constexpr std::string_view modeValues[] = {"calm", "angry"};
-    static constexpr core::TypeDescriptor table[] = {
-      {"capitest::CapiIdentified", CAPI_TEST_COMPONENT_IDENTIFIED, core::DescriptorKind::Component, sizeof(CapiIdentified), alignof(CapiIdentified), false, {}, {}},
-      {"capitest::CapiPair", CAPI_TEST_STRUCT_PAIR, core::DescriptorKind::Struct, 8, 4, true, pairFields, {}},
-      {"capitest::CapiMode", CAPI_TEST_ENUM_MODE, core::DescriptorKind::Enum, 1, 1, false, {}, modeValues},
-    };
-
-    return table;
-  }
 }

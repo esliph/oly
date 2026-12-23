@@ -4,6 +4,7 @@
 #include <string_view>
 
 namespace oly::app {
+
   class StateContext;
 
   // Per process, from 1. 0 is an unresolved handle.
@@ -36,6 +37,7 @@ namespace oly::app {
   struct NamedStateHookRegistration {
     NamedStateHookRegistration(std::string_view name, StateHookFunction function);
   };
+
 }
 
 #define OLY_STATE_HOOK(name)                                                          \

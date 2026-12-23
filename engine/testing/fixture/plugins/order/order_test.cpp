@@ -17,8 +17,10 @@ using oly::app::State;
 using oly::input::Key;
 
 namespace {
+
   void expectValidWorld(const oly::ecs::World& world) {
     const auto invariants = oly::ecs::checkInvariants(world);
+
     CHECK_MESSAGE(invariants.has_value(), invariants.error_or(""));
   }
 
@@ -50,44 +52,58 @@ namespace {
       step();
     }
   };
+
 }
 
 TEST_CASE("each plugin's action and machine work") {
   Fixture fixture;
+
   fixture.start();
 
   fixture.engine.actions().buttonDown(Key::Space);
   fixture.engine.actions().buttonDown(Key::Q);
+
   fixture.step();
   fixture.step();
 
   CHECK(fixture.engine.state(oly::lights::light) == oly::lights::on);
   CHECK(fixture.engine.state(oly::bells::bell) == oly::bells::ringing);
+
   CHECK(fixture.world.tryResource<oly::lights::PressCount>()->value == 1);
   CHECK(fixture.world.tryResource<oly::bells::PressCount>()->value == 1);
+
   expectValidWorld(fixture.world);
 }
 
 TEST_CASE("a plugin's machine binds under another plugin's state") {
   Fixture fixture;
+
   fixture.engine.bindSubMachine(oly::bells::bell, oly::lights::on);
+
   fixture.start();
+
   const State bellInactive{oly::bells::bell.id, NoStateIndex};
 
   const State beforeLightOn = fixture.engine.state(oly::bells::bell);
+
   fixture.press(Key::Space);
+
   const State whileLightOn = fixture.engine.state(oly::bells::bell);
+
   fixture.press(Key::Space);
+
   const State afterLightOff = fixture.engine.state(oly::bells::bell);
 
   CHECK(beforeLightOn == bellInactive);
   CHECK(whileLightOn == oly::bells::silent);
   CHECK(afterLightOff == bellInactive);
+
   expectValidWorld(fixture.world);
 }
 
 TEST_CASE("the install order is the list's") {
   Fixture fixture;
+
   fixture.start();
 
   const auto lightsSystem = fixture.engine.plugin<oly::lights::Plugin>().system();

@@ -27,7 +27,9 @@
 #include "workloads/s8w_waves.hpp"
 
 namespace enxame {
+
   namespace {
+
     // Playable has no name, so no command line reaches it, and it shares S5's world.
     constexpr std::array<ScenarioInfo, 10> Table{{
       {"", workloads::S5Sizes, workloads::S5Seed, workloads::S5Run, ""},
@@ -67,6 +69,7 @@ namespace enxame {
 
         const float jitterX = (nextFloat(randomState) - 0.5f) * map.tileSize();
         const float jitterY = (nextFloat(randomState) - 0.5f) * map.tileSize();
+
         world.spawn(game::Enemy{}, oly::essentials2d::Position{map.centerX(tile) + jitterX, map.centerY(tile) + jitterY});
       }
     }
@@ -81,6 +84,7 @@ namespace enxame {
       world.insertResource(SpatialHash(0.0f, 0.0f, static_cast<float>(horde.mapWidth) * horde.tileSize, static_cast<float>(horde.mapHeight) * horde.tileSize, horde.tileSize));
       world.insertResource(HordeParameters(horde));
       world.insertResource(GatheredEnemies());
+
       engine.addSystem<&rebuildMap>(oly::app::RebuildDerived{}, "rebuildMap");
       engine.addSystem<&rebuildFlowField>(oly::app::RebuildDerived{}, "rebuildFlowField").after<&rebuildMap>();
     }
@@ -95,6 +99,7 @@ namespace enxame {
     void createHorde(const ScenarioInfo& info, uint32_t size, oly::app::Engine& engine) {
       oly::ecs::World& world = engine.world();
       const HordeParameters& horde = world.resource<HordeParameters>();
+
       uint64_t randomState = info.seed;
       const TileMap map = TileMap::generate(horde.mapWidth, horde.mapHeight, horde.tileSize, horde.obstacleRate, randomState);
 
@@ -160,6 +165,7 @@ namespace enxame {
       for (uint32_t index = 0; index < size; ++index) {
         const float centerX = static_cast<float>(index % vehicles.columns) * vehicles.spacing;
         const float centerY = static_cast<float>(index / vehicles.columns) * vehicles.spacing;
+
         const oly::ecs::Entity vehicle = world.spawn(game::Vehicle{}, oly::essentials2d::Position{centerX + vehicles.radius, centerY}, oly::essentials2d::Rotation{0.0f}, game::VehicleMotion{centerX, centerY, vehicles.radius, 0.0f, vehicles.angularSpeed});
 
         for (const float signX : {-1.0f, 1.0f}) {
@@ -170,6 +176,7 @@ namespace enxame {
       }
 
       const uint32_t rows = (size + vehicles.columns - 1) / vehicles.columns;
+
       world.resource<oly::camera2d::Camera>() = oly::camera2d::Camera{static_cast<float>(vehicles.columns - 1) * vehicles.spacing / 2.0f, static_cast<float>(rows - 1) * vehicles.spacing / 2.0f, 0.2f};
     }
 
@@ -193,6 +200,7 @@ namespace enxame {
     void configureFactory(oly::app::Engine& engine) {
       engine.world().insertResource(Belts());
       engine.world().insertResource(FactoryParameters(workloads::S2Factory));
+
       engine.addSystem<&rebuildBelts>(oly::app::RebuildDerived{}, "rebuildBelts");
       engine.addSystem<&moveBeltItems>(oly::app::Update{}, "moveBeltItems");
       engine.addSystem<&runAssemblers>(oly::app::Update{}, "runAssemblers").after<&moveBeltItems>();
@@ -202,15 +210,18 @@ namespace enxame {
     void createFactory(uint32_t size, oly::app::Engine& engine) {
       oly::ecs::World& world = engine.world();
       const FactoryParameters& factory = workloads::S2Factory;
+
       const float beltLength = static_cast<float>(factory.beltTiles) * factory.tileSize;
       const uint32_t itemsPerBelt = size / factory.assemblers;
 
       for (uint32_t belt = 0; belt < factory.assemblers; ++belt) {
         const float y = static_cast<float>(belt) * factory.beltSpacing;
+
         world.spawn(game::Assembler{belt, 0, 0.0f}, oly::essentials2d::Position{beltLength + factory.tileSize, y});
 
         for (uint32_t item = 0; item < itemsPerBelt; ++item) {
           const float offset = beltLength / static_cast<float>(itemsPerBelt) * static_cast<float>(item);
+
           world.spawn(game::BeltItem{belt, offset}, oly::essentials2d::Position{offset, y});
         }
       }
@@ -241,6 +252,7 @@ namespace enxame {
       static_cast<void>(assetDirectory);
 #endif
     }
+
   }
 
   std::optional<ScenarioId> parseScenario(std::string_view name) {
@@ -266,7 +278,6 @@ namespace enxame {
 
     if (!info.blockedReason.empty()) {
       std::fprintf(stderr, "enxame: %.*s is blocked: %.*s\n", static_cast<int>(info.name.size()), info.name.data(), static_cast<int>(info.blockedReason.size()), info.blockedReason.data());
-
       return false;
     }
 
@@ -279,7 +290,6 @@ namespace enxame {
 
       if (!frozen) {
         std::fprintf(stderr, "enxame: size %u is not one of %.*s's: %s\n", *size, static_cast<int>(info.name.size()), info.name.data(), sizesText(info.sizes).c_str());
-
         return false;
       }
     }
@@ -347,4 +357,5 @@ namespace enxame {
         break;
     }
   }
+
 }

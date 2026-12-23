@@ -14,7 +14,9 @@
 #include "oly/ecs/world.hpp"
 
 namespace {
+
   struct Wallet;
+
 }
 
 template <>
@@ -23,6 +25,7 @@ struct oly::core::Identity<Wallet> {
 };
 
 namespace {
+
   struct Score {
     int value;
   };
@@ -76,13 +79,14 @@ namespace {
   void countDestruction(void* counter) noexcept {
     ++*static_cast<int*>(counter);
   }
+
 }
 
 TEST_CASE("an inserted resource is reachable by type and by id") {
   oly::ecs::World world;
-  Score& inserted = world.insertResource(Score{7});
+  const Score& inserted = world.insertResource(Score{7});
 
-  Score& reached = world.resource<Score>();
+  const Score& reached = world.resource<Score>();
 
   CHECK(&reached == &inserted);
   CHECK(reached.value == 7);
@@ -93,7 +97,7 @@ TEST_CASE("an inserted resource is reachable by type and by id") {
 
 TEST_CASE("a resource keeps its address when other resources are inserted") {
   oly::ecs::World world;
-  Score& inserted = world.insertResource(Score{7});
+  const Score& inserted = world.insertResource(Score{7});
 
   insertFillers(world, std::make_integer_sequence<int, 20>{});
 
@@ -104,6 +108,7 @@ TEST_CASE("a resource keeps its address when other resources are inserted") {
 
 TEST_CASE("a missing resource is nullptr") {
   oly::ecs::World world;
+
   world.insertResource(Score{7});
 
   CHECK(world.tryResource<Missing>() == nullptr);
@@ -117,6 +122,7 @@ TEST_CASE("resources are destroyed in reverse insertion order") {
 
   {
     oly::ecs::World world;
+
     world.insertResource(First{&order, "first"});
     world.insertResource(Second{&order, "second"});
   }
@@ -131,6 +137,7 @@ TEST_CASE("the store refuses a second object for an id, keeps the first and dest
 
   {
     oly::ecs::detail::ResourceStore store;
+
     CHECK(store.adopt(id, &firstDestroyed, countDestruction));
 
     CHECK_FALSE(store.adopt(id, &secondDestroyed, countDestruction));
@@ -149,9 +156,9 @@ TEST_CASE("without asserts, a second insertResource keeps the first resource and
 
   {
     oly::ecs::World world;
-    First& kept = world.insertResource(First{&order, "kept"});
+    const First& kept = world.insertResource(First{&order, "kept"});
 
-    First& again = world.insertResource(First{&order, "discarded"});
+    const First& again = world.insertResource(First{&order, "discarded"});
 
     CHECK(&again == &kept);
     CHECK(std::string(world.resource<First>().name) == "kept");
@@ -197,6 +204,7 @@ TEST_CASE("a resource without an identity has no stable id") {
 
 TEST_CASE("insertedResources lists the insertion order") {
   oly::ecs::World world;
+
   world.insertResource(Score{1});
   world.insertResource(Wallet{2, 3});
 

@@ -13,18 +13,23 @@
 #include "oly/ecs/detail/table.hpp"
 
 namespace {
+
   uint16_t columnIndexOf(const oly::ecs::detail::Table& table, oly::ecs::ComponentId componentId) {
-    auto columnTypes = table.columnTypes();
+    const auto columnTypes = table.columnTypes();
     return static_cast<uint16_t>(std::lower_bound(columnTypes.begin(), columnTypes.end(), componentId) - columnTypes.begin());
   }
 
   void construct(oly::ecs::detail::Table& table, uint32_t row, uint64_t value) {
-    new (table.column(columnIndexOf(table, oly::ecs::componentId<A>())).at(row)) A{value};
-    new (table.column(columnIndexOf(table, oly::ecs::componentId<LifeCounter>())).at(row)) LifeCounter{value};
+    const uint16_t columnA = columnIndexOf(table, oly::ecs::componentId<A>());
+    const uint16_t columnLifeCounter = columnIndexOf(table, oly::ecs::componentId<LifeCounter>());
+
+    new (table.column(columnA).at(row)) A{value};
+    new (table.column(columnLifeCounter).at(row)) LifeCounter{value};
   }
 
   uint64_t valueA(oly::ecs::detail::Table& table, uint32_t row) {
-    return static_cast<A*>(table.column(columnIndexOf(table, oly::ecs::componentId<A>())).at(row))->value;
+    const uint16_t columnA = columnIndexOf(table, oly::ecs::componentId<A>());
+    return static_cast<A*>(table.column(columnA).at(row))->value;
   }
 
   void checkI1I2(const oly::ecs::detail::Table& table) {
@@ -32,6 +37,7 @@ namespace {
     CHECK(table.capacity() >= table.count());
     CHECK(LifeCounter::alive == table.count());
   }
+
 }
 
 TEST_CASE("smoke: asserts enabled in debug") {
@@ -45,21 +51,28 @@ TEST_CASE("smoke: asserts enabled in debug") {
 
 TEST_CASE("push, destroyRow, fillHole with swap and reallocation") {
   LifeCounter::alive = 0;
+
   {
     oly::ecs::ComponentId componentIds[] = {oly::ecs::componentId<A>(), oly::ecs::componentId<LifeCounter>()};
+
     std::sort(std::begin(componentIds), std::end(componentIds));
+
     oly::ecs::detail::Table table(componentIds);
 
     for (uint32_t i = 0; i < 200; ++i) {
-      auto row = table.pushUninitialized({i, 0}, 1);
+      const auto row = table.pushUninitialized({i, 0}, 1);
+
       construct(table, row, i);
+
       checkI1I2(table);
     }
 
     CHECK(table.capacity() == 256); // 64 → 128 → 256
 
     table.destroyRow(10);
-    auto moved = table.fillHole(10);
+
+    const auto moved = table.fillHole(10);
+
     REQUIRE(moved);
     CHECK(moved->index == 199);
     CHECK(table.entities()[10].index == 199);
@@ -67,15 +80,19 @@ TEST_CASE("push, destroyRow, fillHole with swap and reallocation") {
     checkI1I2(table);
 
     table.destroyRow(table.count() - 1);
+
     CHECK_FALSE(table.fillHole(table.count() - 1)); // last row: nothing displaced
     checkI1I2(table);
   }
+
   CHECK(LifeCounter::alive == 0); // the destructor destroys live rows
 }
 
 TEST_CASE("columns aligned to 64, alignas(64) included") {
   oly::ecs::ComponentId componentIds[] = {oly::ecs::componentId<A>(), oly::ecs::componentId<Wide>()};
+
   std::sort(std::begin(componentIds), std::end(componentIds));
+
   oly::ecs::detail::Table table(componentIds);
 
   table.pushUninitialized({0, 0}, 1);
@@ -86,12 +103,13 @@ TEST_CASE("columns aligned to 64, alignas(64) included") {
 }
 
 TEST_CASE("std::string survives reallocation") {
-  oly::ecs::ComponentId componentIds[] = {oly::ecs::componentId<std::string>()};
+  const oly::ecs::ComponentId componentIds[] = {oly::ecs::componentId<std::string>()};
   oly::ecs::detail::Table table(componentIds);
-  auto textFor = [](uint32_t i) { return std::string(40, 'a') + std::to_string(i); };
+  const auto textFor = [](uint32_t i) { return std::string(40, 'a') + std::to_string(i); };
 
   for (uint32_t i = 0; i < 100; ++i) {
-    auto row = table.pushUninitialized({i, 0}, 1);
+    const auto row = table.pushUninitialized({i, 0}, 1);
+
     new (table.column(0).at(row)) std::string(textFor(i));
   }
 

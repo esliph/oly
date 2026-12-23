@@ -18,7 +18,9 @@
 #include "oly/ecs/world.hpp"
 
 namespace {
+
   struct Wallet;
+
 }
 
 template <>
@@ -27,6 +29,7 @@ struct oly::core::Identity<Wallet> {
 };
 
 namespace {
+
   struct Wallet {
     uint64_t coins;
   };
@@ -35,8 +38,13 @@ namespace {
     int value = 0;
   };
 
+  struct Late {
+    uint32_t value;
+  };
+
   std::vector<oly::ecs::Entity> visitOrder(oly::ecs::World& world) {
     std::vector<oly::ecs::Entity> order;
+
     world.query<const A>().each([&](oly::ecs::Entity entity, const A&) { order.push_back(entity); });
 
     return order;
@@ -45,6 +53,7 @@ namespace {
   void countAdd(oly::ecs::ObserverContext& context) {
     ++static_cast<Count*>(context.userData())->value;
   }
+
 }
 
 TEST_CASE("restore keeps the entity ids, generations and free list") {
@@ -57,9 +66,11 @@ TEST_CASE("restore keeps the entity ids, generations and free list") {
 
   source.destroy(entities[1]);
   source.destroy(entities[3]);
+
   CHECK_INVARIANTS(source);
 
   oly::ecs::World target;
+
   target.restore(source.image());
 
   for (const size_t index : {0, 2, 4}) {
@@ -81,16 +92,20 @@ TEST_CASE("restore keeps the entity ids, generations and free list") {
 TEST_CASE("restore keeps the archetypes in creation order, empty ones included") {
   oly::ecs::World source;
   const oly::ecs::Entity onlyB = source.spawn(B{1, 2});
+
   source.spawn(A{1}, B{3, 4}, Tag{});
   source.spawn(A{2});
   source.destroy(onlyB);
+
   CHECK_INVARIANTS(source);
 
   oly::ecs::World target;
+
   target.restore(source.image());
 
   const oly::ecs::WorldStats sourceStats = oly::ecs::stats(source);
   const oly::ecs::WorldStats targetStats = oly::ecs::stats(target);
+
   REQUIRE(targetStats.archetypeCount == sourceStats.archetypeCount);
 
   for (size_t index = 0; index < sourceStats.archetypes.size(); ++index) {
@@ -113,6 +128,7 @@ TEST_CASE("restore keeps the row order of each archetype") {
   source.destroy(entities[11]);
 
   oly::ecs::World target;
+
   target.restore(source.image());
 
   CHECK(visitOrder(target) == visitOrder(source));
@@ -130,13 +146,17 @@ TEST_CASE("a query created before restore sees the restored rows") {
   oly::ecs::World target;
   auto& query = target.query<const A>();
   uint64_t sum = 0;
+
   query.each([&](const A& component) { sum += component.value; });
+
   REQUIRE(sum == 0);
 
   target.restore(source.image());
 
   std::vector<oly::ecs::Entity> seen;
+
   query.each([&](oly::ecs::Entity entity, const A&) { seen.push_back(entity); });
+
   CHECK(seen == visitOrder(source));
   CHECK(seen.size() == 12);
   CHECK_INVARIANTS(target);
@@ -144,10 +164,12 @@ TEST_CASE("a query created before restore sees the restored rows") {
 
 TEST_CASE("restore runs no observer") {
   oly::ecs::World source;
+
   source.spawn(A{1}, B{1, 1});
 
   oly::ecs::World target;
   Count count;
+
   target.onAdd<A>(countAdd, &count);
 
   target.restore(source.image());
@@ -156,6 +178,7 @@ TEST_CASE("restore runs no observer") {
   CHECK_INVARIANTS(target);
 
   target.spawn(A{2});
+
   CHECK(count.value == 1);
 }
 
@@ -163,11 +186,14 @@ TEST_CASE("a retired slot stays retired") {
   oly::ecs::World source;
   const oly::ecs::Entity first = source.spawn(A{1});
   const oly::ecs::Entity second = source.spawn(A{2});
+
   oly::ecs::detail::EntityStoreTestAccess::setGeneration(oly::ecs::detail::WorldTestAccess::store(source), first.index, UINT32_MAX - 1);
   source.destroy(oly::ecs::Entity{first.index, UINT32_MAX - 1});
+
   CHECK_INVARIANTS(source);
 
   oly::ecs::World target;
+
   target.restore(source.image());
 
   CHECK_FALSE(target.isAlive(oly::ecs::Entity{first.index, UINT32_MAX}));
@@ -182,11 +208,13 @@ TEST_CASE("restoreResource inserts a missing resource and overwrites an inserted
   const uint64_t second = 99;
 
   world.restoreResource(oly::ecs::resourceId<Wallet>(), std::as_bytes(std::span(&first, 1)));
+
   REQUIRE(world.tryResource<Wallet>() != nullptr);
   CHECK(world.resource<Wallet>().coins == 41);
   CHECK(world.insertedResources().size() == 1);
 
-  Wallet& address = world.resource<Wallet>();
+  const Wallet& address = world.resource<Wallet>();
+
   world.restoreResource(oly::ecs::resourceId<Wallet>(), std::as_bytes(std::span(&second, 1)));
 
   CHECK(&world.resource<Wallet>() == &address);
@@ -194,15 +222,10 @@ TEST_CASE("restoreResource inserts a missing resource and overwrites an inserted
   CHECK_INVARIANTS(world);
 }
 
-namespace {
-  struct Late {
-    uint32_t value;
-  };
-}
-
 TEST_CASE("restore keeps the values of every column, with a tag between the data components") {
   const oly::ecs::ComponentId tagId = oly::ecs::componentId<Tag>();
   const oly::ecs::ComponentId lateId = oly::ecs::componentId<Late>();
+
   REQUIRE(tagId < lateId);
 
   oly::ecs::World source;
@@ -214,6 +237,7 @@ TEST_CASE("restore keeps the values of every column, with a tag between the data
   }
 
   oly::ecs::World target;
+
   target.restore(source.image());
 
   for (uint64_t index = 0; index < 10; ++index) {
@@ -225,7 +249,9 @@ TEST_CASE("restore keeps the values of every column, with a tag between the data
   }
 
   uint64_t sum = 0;
+
   target.query<const B>().each([&](const B& component) { sum += component.first; });
+
   CHECK(sum == 10 * 100 + 45 + 45);
   CHECK_INVARIANTS(target);
 }
@@ -243,17 +269,27 @@ TEST_CASE("a restored World keeps working: destroy, add, remove and spawn") {
   }
 
   oly::ecs::World target;
+
   target.restore(source.image());
 
   target.destroy(entities[0]);
+
   CHECK_INVARIANTS(target);
+
   target.destroy(entities[35]);
+
   CHECK_INVARIANTS(target);
+
   target.destroy(entities[69]);
+
   CHECK_INVARIANTS(target);
+
   target.add(entities[1], B{7, 8});
+
   CHECK_INVARIANTS(target);
+
   target.remove<A>(entities[2]);
+
   CHECK_INVARIANTS(target);
 
   for (uint64_t index = 0; index < 80; ++index) {
@@ -278,6 +314,7 @@ TEST_CASE("the free list of a restored World hands out the same slots in the sam
   }
 
   oly::ecs::World target;
+
   target.restore(source.image());
 
   for (int spawned = 0; spawned < 8; ++spawned) {
@@ -291,12 +328,14 @@ TEST_CASE("an image lists live archetypes in ascending id with their marks") {
   oly::ecs::World world;
   const oly::ecs::Entity first = world.spawn(A{1});
   const oly::ecs::Entity second = world.spawn(B{1, 2});
+
   world.spawn(A{2}, Tag{});
 
   world.destroy(first);
   world.collectArchetypes(1);
   world.destroy(second);
   world.collectArchetypes(5);
+
   CHECK_INVARIANTS(world);
 
   const oly::ecs::WorldImage image = world.image();
@@ -314,16 +353,21 @@ TEST_CASE("a restored World removes and reuses like the original") {
   const auto operate = [](oly::ecs::World& world) {
     world.collectArchetypes(3);
     world.collectArchetypes(3);
+
     const oly::ecs::Entity reusing = world.spawn(A{5}, B{5, 6}, Tag{});
+
     world.spawn(B{7, 8}, Tag{});
+
     return reusing;
   };
 
   oly::ecs::World source;
   const oly::ecs::Entity onlyA = source.spawn(A{1});
   const oly::ecs::Entity onlyB = source.spawn(B{1, 2});
+
   source.spawn(A{3}, Tag{});
   source.spawn(A{4}, B{4, 5});
+
   source.destroy(onlyA);
 
   for (int call = 0; call < 3; ++call) {
@@ -332,21 +376,27 @@ TEST_CASE("a restored World removes and reuses like the original") {
 
   source.destroy(onlyB);
   source.collectArchetypes(3);
+
   CHECK_INVARIANTS(source);
 
   oly::ecs::World target;
   auto& targetQuery = target.query<const A>();
+
   target.restore(source.image());
+
   CHECK_INVARIANTS(target);
 
   const oly::ecs::Entity sourceReusing = operate(source);
   const oly::ecs::Entity targetReusing = operate(target);
+
   CHECK_INVARIANTS(source);
   CHECK_INVARIANTS(target);
+
   CHECK(sourceReusing == targetReusing);
 
   const oly::ecs::WorldStats sourceStats = oly::ecs::stats(source);
   const oly::ecs::WorldStats targetStats = oly::ecs::stats(target);
+
   REQUIRE(sourceStats.archetypes.size() == targetStats.archetypes.size());
 
   for (size_t index = 0; index < sourceStats.archetypes.size(); ++index) {
@@ -355,8 +405,10 @@ TEST_CASE("a restored World removes and reuses like the original") {
   }
 
   std::vector<oly::ecs::Entity> sourceOrder, targetOrder;
+
   source.query<const A>().each([&](oly::ecs::Entity entity, const A&) { sourceOrder.push_back(entity); });
   targetQuery.each([&](oly::ecs::Entity entity, const A&) { targetOrder.push_back(entity); });
+
   CHECK(sourceOrder.size() == 3);
   CHECK(sourceOrder == targetOrder);
 }
@@ -365,28 +417,36 @@ TEST_CASE("a restored World reuses several free ids lowest first, one of them pa
   oly::ecs::World source;
   const oly::ecs::Entity onlyA = source.spawn(A{1});
   const oly::ecs::Entity onlyB = source.spawn(B{1, 2});
+
   source.spawn(Tag{});
   source.spawn(A{2}, B{3, 4});
+
   const oly::ecs::Entity onlyWide = source.spawn(Wide{});
+
   source.destroy(onlyA);
   source.destroy(onlyB);
   source.destroy(onlyWide);
   source.collectArchetypes(1);
+
   CHECK(oly::ecs::stats(source).archetypes.size() == 3);
 
   oly::ecs::World target;
+
   target.restore(source.image());
+
   CHECK_INVARIANTS(target);
 
   for (oly::ecs::World* world : {&source, &target}) {
     world->spawn(A{5}, Tag{});
     world->spawn(B{5, 6}, Tag{});
     world->spawn(A{7}, Wide{});
+
     CHECK_INVARIANTS(*world);
   }
 
   const oly::ecs::WorldStats sourceStats = oly::ecs::stats(source);
   const oly::ecs::WorldStats targetStats = oly::ecs::stats(target);
+
   REQUIRE(sourceStats.archetypes.size() == targetStats.archetypes.size());
   CHECK(sourceStats.archetypes.size() == 6);
 

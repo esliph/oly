@@ -19,6 +19,7 @@ using oly::app::Update;
 struct Ping {
   uint32_t value;
 };
+
 struct Echo {
   uint32_t depth;
 };
@@ -29,6 +30,7 @@ OLY_HANDLER(appTestPingHandler, Ping) {
 }
 
 namespace {
+
   struct Recorder {
     std::vector<uint32_t> values;
     std::vector<uint32_t> depths;
@@ -47,7 +49,6 @@ namespace {
     Recorder recorder;
     Log log;
     double now = 0.0;
-
     bool started = false;
 
     explicit Fixture(EngineConfig config = {})
@@ -88,6 +89,7 @@ namespace {
 
   void recordPingValues(HandlerContext& context) {
     Recorder& recorder = *static_cast<Recorder*>(context.userData());
+
     ++recorder.handlerCalls;
 
     for (const Ping& ping : context.events<Ping>()) {
@@ -102,6 +104,7 @@ namespace {
   void traceRoundsAndCascade(HandlerContext& context) {
     Recorder& recorder = *static_cast<Recorder*>(context.userData());
     const auto pings = context.events<Ping>();
+
     recorder.trace.push_back("Ping:" + std::to_string(pings.size()) + ":" + std::to_string(pings[0].value));
 
     if (pings[0].value == 0) {
@@ -113,6 +116,7 @@ namespace {
   void traceEcho(HandlerContext& context) {
     Recorder& recorder = *static_cast<Recorder*>(context.userData());
     const auto echoes = context.events<Echo>();
+
     recorder.trace.push_back("Echo:" + std::to_string(echoes.size()) + ":" + std::to_string(echoes[0].depth));
   }
 
@@ -132,6 +136,7 @@ namespace {
 
   void cascadeEcho(HandlerContext& context) {
     Recorder& recorder = *static_cast<Recorder*>(context.userData());
+
     ++recorder.handlerCalls;
 
     for (const Echo& echo : context.events<Echo>()) {
@@ -157,13 +162,16 @@ namespace {
 
   void spawnFromHandler(HandlerContext& context) {
     Recorder& recorder = *static_cast<Recorder*>(context.userData());
+
     recorder.spawned = context.spawn(Position{1, 2});
     recorder.aliveInHandler = context.isAlive(recorder.spawned);
   }
+
 }
 
 TEST_CASE("handler receives the whole batch, in emission order") {
   Fixture fixture;
+
   fixture.engine.addSystem<&emitOneTwoThree>(Update{}, "emit");
   fixture.engine.on<Ping>("pings", recordPingValues, &fixture.recorder);
 
@@ -171,11 +179,13 @@ TEST_CASE("handler receives the whole batch, in emission order") {
 
   CHECK(fixture.recorder.values == std::vector<uint32_t>{1, 2, 3});
   CHECK(fixture.recorder.handlerCalls == 1);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("handlers of the same type in registration order") {
   Fixture fixture;
+
   fixture.engine.addSystem<&emitOneTwoThree>(Update{}, "emit");
   fixture.engine.on<Ping>("h1", recordHandlerName, &fixture.log);
   fixture.engine.on<Ping>("h2", recordHandlerName, &fixture.log);
@@ -184,11 +194,13 @@ TEST_CASE("handlers of the same type in registration order") {
   fixture.step();
 
   CHECK(fixture.log.calls == std::vector<std::string>{"h1", "h2", "h3"});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("types dispatched in declaration order, not in emission order") {
   Fixture fixture;
+
   fixture.engine.addSystem<&emitEchoThenPing>(Update{}, "emit");
   fixture.engine.on<Echo>("echo", recordHandlerName, &fixture.log);
   fixture.engine.on<Ping>("ping", recordHandlerName, &fixture.log);
@@ -196,11 +208,13 @@ TEST_CASE("types dispatched in declaration order, not in emission order") {
   fixture.step();
 
   CHECK(fixture.log.calls == std::vector<std::string>{"ping", "echo"});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("event emitted during the round goes to the next round") {
   Fixture fixture;
+
   fixture.engine.addSystem<&emitPingZero>(Update{}, "emit");
   fixture.engine.on<Ping>("ping", traceRoundsAndCascade, &fixture.recorder);
   fixture.engine.on<Echo>("echo", traceEcho, &fixture.recorder);
@@ -208,11 +222,13 @@ TEST_CASE("event emitted during the round goes to the next round") {
   fixture.step();
 
   CHECK(fixture.recorder.trace == std::vector<std::string>{"Ping:1:0", "Ping:1:99", "Echo:1:1"});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("batch does not change when the handler emits many of its own type") {
   Fixture fixture;
+
   fixture.engine.addSystem<&emitPingZero>(Update{}, "emit");
   fixture.engine.on<Ping>("flood", flood, &fixture.recorder);
 
@@ -220,22 +236,26 @@ TEST_CASE("batch does not change when the handler emits many of its own type") {
 
   CHECK(fixture.recorder.spanSizeAfterEmit == 1);
   CHECK(fixture.recorder.firstValueAfterEmit == 0);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("cascade ends in the same step when the queues empty") {
   Fixture fixture;
+
   fixture.engine.addSystem<&emitEchoZero>(Update{}, "emit");
   fixture.engine.on<Echo>("cascade", cascadeEcho, &fixture.recorder);
 
   fixture.step();
 
   CHECK(fixture.recorder.depths == std::vector<uint32_t>{0, 1, 2, 3, 4, 5});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("handler makes a direct structural change") {
   Fixture fixture;
+
   fixture.engine.addSystem<&emitPingZero>(Update{}, "emit");
   fixture.engine.on<Ping>("spawn", spawnFromHandler, &fixture.recorder);
 
@@ -244,36 +264,45 @@ TEST_CASE("handler makes a direct structural change") {
   CHECK(fixture.recorder.aliveInHandler);
   CHECK(fixture.world.isAlive(fixture.recorder.spawned));
   CHECK(fixture.world.get<Position>(fixture.recorder.spawned).x == 1);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("event without a handler is discarded at the end of the step") {
   Fixture fixture;
+
   fixture.engine.emit(Ping{1});
+
   fixture.step();
 
   fixture.engine.on<Ping>("pings", recordPingValues, &fixture.recorder);
+
   fixture.step();
 
   CHECK(fixture.recorder.handlerCalls == 0);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("OLY_HANDLER registers by name with the type") {
   CHECK(oly::app::findNamedHandler("appTestPingHandler") != nullptr);
   CHECK(oly::app::findNamedHandler("appTestPingHandler")->eventKey == oly::app::eventKey<Ping>());
+
   CHECK(oly::app::findNamedHandler("doesNotExist") == nullptr);
 }
 
 TEST_CASE("configurable round limit: exactly maxEventRounds rounds is allowed") {
   EngineConfig config;
   config.maxEventRounds = 3;
+
   Fixture fixture(config);
+
   fixture.engine.addSystem<&emitEchoZero>(Update{}, "emit");
   fixture.engine.on<Echo>("cascade", cascadeEchoUntilTwo, &fixture.recorder);
 
   fixture.step();
 
   CHECK(fixture.recorder.depths == std::vector<uint32_t>{0, 1, 2});
+
   CHECK_INVARIANTS(fixture.world);
 }

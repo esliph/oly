@@ -7,6 +7,7 @@
 #include "oly/core/stable_id.hpp"
 
 namespace oly::core {
+
   enum class DescriptorKind : uint8_t { Component,
                                         Tag,
                                         Event,
@@ -53,4 +54,5 @@ namespace oly::core {
 
   // A linear search: the table holds tens of types and is read at load and by tools.
   const TypeDescriptor* findTypeDescriptor(std::span<const TypeDescriptor> table, StableId stableId) noexcept;
+
 }

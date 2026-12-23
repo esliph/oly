@@ -6,7 +6,9 @@
 #include <string_view>
 
 namespace enxame {
+
   namespace {
+
     constexpr const char* Usage =
       "usage: enxame [--scenario <name>] [--size <n>] [--frames <n>] [--frame-report <file.json>]\n"
       "       enxame --headless --scenario <name> --size <n> --commit <sha> --out <file.json> [--timing on|off] [--steps <n>] [--threads <n>] [--archetype-idle <n>] [--hash-trace <file>] [--trace <file>]\n"
@@ -16,7 +18,6 @@ namespace enxame {
 
     std::nullopt_t refuse(const char* message, std::string_view detail = {}) {
       std::fprintf(stderr, "enxame: %s%.*s\n%s", message, static_cast<int>(detail.size()), detail.data(), Usage);
-
       return std::nullopt;
     }
 
@@ -53,6 +54,7 @@ namespace enxame {
 
       return true;
     }
+
   }
 
   std::optional<LaunchOptions> parseCommandLine(int argumentCount, char** arguments) {
@@ -69,6 +71,7 @@ namespace enxame {
         options.list = true;
       } else if (argument == "--scenario" && hasValue) {
         const std::string_view name = arguments[++index];
+
         options.scenario = parseScenario(name);
 
         if (!options.scenario) {
@@ -227,4 +230,5 @@ namespace enxame {
 
     return (std::filesystem::path(options.passThrough[0]).parent_path() / "assets").string();
   }
+
 }

@@ -14,7 +14,9 @@
 #include "oly/core/assert.hpp"
 
 namespace oly::app {
+
   namespace {
+
     uint32_t g_convertedColumns = 0;
 
     // What a saved type becomes here: known with a local id, converted when its layout differs, and absent when this build does
@@ -95,7 +97,9 @@ namespace oly::app {
     // Each step returns the refusal, or an empty string when it went through.
     std::string planTypes(const detail::SaveReader& reader, std::span<const core::TypeDescriptor> reflection, RestorePlan& plan) {
       for (const detail::SavedType& type : reader.types()) {
-        if (type.kind != core::DescriptorKind::Component && type.kind != core::DescriptorKind::Tag && type.kind != core::DescriptorKind::Resource) {
+        const bool isRestored = type.kind == core::DescriptorKind::Component || type.kind == core::DescriptorKind::Tag || type.kind == core::DescriptorKind::Resource;
+
+        if (!isRestored) {
           continue;
         }
 
@@ -115,7 +119,9 @@ namespace oly::app {
         if (type.kind == core::DescriptorKind::Resource) {
           status.resource = ecs::findResourceId(type.stableId);
 
-          if (status.resource && (!ecs::resourceInfo(*status.resource).trivial || ecs::resourceInfo(*status.resource).size != local->size)) {
+          const bool loadsFromBytes = !status.resource || (ecs::resourceInfo(*status.resource).trivial && ecs::resourceInfo(*status.resource).size == local->size);
+
+          if (!loadsFromBytes) {
             return "the resource " + type.qualifiedName + " cannot be loaded from bytes in this build";
           }
         } else {
@@ -125,7 +131,9 @@ namespace oly::app {
             return "the component " + type.qualifiedName + " is not trivially copyable in this build";
           }
 
-          if (status.component && type.kind == core::DescriptorKind::Component && ecs::typeInfo(*status.component).size != local->size) {
+          const bool hasSchemaSize = !status.component || type.kind != core::DescriptorKind::Component || ecs::typeInfo(*status.component).size == local->size;
+
+          if (!hasSchemaSize) {
             return "the component " + type.qualifiedName + " does not have the size of its schema type in this build";
           }
         }
@@ -201,6 +209,7 @@ namespace oly::app {
         }
 
         std::sort(signature.begin(), signature.end());
+
         const auto [slot, isNew] = mergedBySignature.try_emplace(signature, merged.size());
 
         if (isNew) {
@@ -208,6 +217,7 @@ namespace oly::app {
         }
 
         MergedArchetype& target = merged[slot->second];
+
         target.sources.push_back(index);
         target.rowCount += reader.archetypes()[index].rowCount;
       }
@@ -238,16 +248,20 @@ namespace oly::app {
 
       plan.image.generations = reader.generations();
       plan.image.freeList = reader.freeList();
+
       const bool keepsIds = merged.size() == reader.archetypes().size();
 
       plan.image.archetypeSlots = keepsIds ? reader.archetypeSlots() : static_cast<uint32_t>(merged.size());
       plan.image.collections = keepsIds ? reader.collections() : 0;
       plan.entities.resize(merged.size());
+
       const std::vector<std::unordered_map<core::StableId, const std::byte*>> blocks = columnBlocks(reader);
 
       for (size_t index = 0; index < merged.size(); ++index) {
         const MergedArchetype& archetype = merged[index];
+
         plan.entities[index].resize(archetype.rowCount);
+
         size_t rowOffset = 0;
 
         for (const size_t source : archetype.sources) {
@@ -260,9 +274,11 @@ namespace oly::app {
           rowOffset += saved.rowCount;
         }
 
+        const detail::SavedArchetype& firstSource = reader.archetypes()[archetype.sources.front()];
+
         ecs::ArchetypeImage output;
-        output.id = keepsIds ? reader.archetypes()[archetype.sources.front()].id : static_cast<uint32_t>(index);
-        output.emptySince = keepsIds ? reader.archetypes()[archetype.sources.front()].emptySince : 0;
+        output.id = keepsIds ? firstSource.id : static_cast<uint32_t>(index);
+        output.emptySince = keepsIds ? firstSource.emptySince : 0;
         output.signature = archetype.signature;
         output.entities = plan.entities[index];
 
@@ -349,6 +365,7 @@ namespace oly::app {
 
       return failedAssets;
     }
+
   }
 
   uint32_t detail::lastConvertedColumnCount() noexcept {
@@ -366,6 +383,7 @@ namespace oly::app {
     }
 
     g_convertedColumns = 0;
+
     const detail::SaveReader reader(bytes);
 
     if (!reader.ok()) {
@@ -373,8 +391,9 @@ namespace oly::app {
     }
 
     const Clock clock = reader.clock();
+    const bool isClockValid = std::isfinite(clock.accumulator) && clock.accumulator >= 0.0 && clock.paused <= 1;
 
-    if (!std::isfinite(clock.accumulator) || clock.accumulator < 0.0 || clock.paused > 1) {
+    if (!isClockValid) {
       return refused("the clock of the save is not valid");
     }
 
@@ -434,6 +453,7 @@ namespace oly::app {
     report.droppedTypes = std::move(plan.droppedTypes);
     report.droppedFields = std::move(plan.notes.droppedFields);
     report.zeroedFields = std::move(plan.notes.zeroedFields);
+
     actions_.releaseAll();
     restored_ = true;
 
@@ -465,7 +485,9 @@ namespace oly::app {
     for (const detail::SavedMachine& saved : reader.machines()) {
       const std::optional<Machine> machine = findMachine(saved.machine);
 
-      if (!machine || machine->id >= machines_.size() || !machines_[machine->id].declared) {
+      const bool isDeclared = machine && machine->id < machines_.size() && machines_[machine->id].declared;
+
+      if (!isDeclared) {
         droppedMachines.push_back(saved.machineName);
         continue;
       }
@@ -498,9 +520,8 @@ namespace oly::app {
   }
 
   void Engine::applySavedMachines(const std::vector<std::pair<MachineId, uint32_t>>& machines, std::vector<std::string>& startedMachines) {
-    // What each machine will be once the first frame has started the roots: the saved ones as saved, the root machines the save
-    // lacks in their first state, and the machines bound under a state that is reached, in their first state. Those under a machine
-    // restore set are set here, with no hook; those under a root that starts later are entered by that start.
+    // What each machine will be once the first frame has started the roots. The machines bound under one that restore set are set here,
+    // with no hook; those under a root that starts later are entered by that start.
     std::vector<uint32_t> target(machines_.size(), NoStateIndex);
 
     for (const auto& [machine, state] : machines) {
@@ -524,6 +545,7 @@ namespace oly::app {
           if (target[binding.machine] == binding.index) {
             starts = true;
             startsNow = machineStates_.current[binding.machine] == binding.index;
+
             break;
           }
         }
@@ -542,4 +564,5 @@ namespace oly::app {
       }
     }
   }
+
 }

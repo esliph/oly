@@ -9,6 +9,7 @@
 #include "oly/app/event.hpp"
 
 namespace oly::app::detail {
+
   class EventQueues;
 
   // What one system emits in a phase, as raw bytes per type, so systems side by side never share a queue. The Engine
@@ -62,4 +63,5 @@ namespace oly::app::detail {
 
     std::string pendingNames() const;
   };
+
 }

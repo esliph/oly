@@ -9,7 +9,9 @@
 #include <functional>
 
 namespace oly::inspector_imgui::detail {
+
   namespace {
+
     constexpr float PanelLeft = 430.0f;
     constexpr float PanelWidth = 360.0f;
     constexpr float PanelHeight = 260.0f;
@@ -27,7 +29,6 @@ namespace oly::inspector_imgui::detail {
 
     uint64_t frameNanoseconds(const profiler::FrameSample& sample) {
       const profiler::Interval& frame = sample.intervals[0];
-
       return frame.endNanoseconds - frame.startNanoseconds;
     }
 
@@ -48,10 +49,12 @@ namespace oly::inspector_imgui::detail {
       }
 
       const float hue = static_cast<float>(std::hash<std::string_view>{}(interval.name) % 360) / 360.0f;
+      const float brightness = interval.kind == profiler::IntervalKind::Blocks ? 0.75f : 0.95f;
       float red;
       float green;
       float blue;
-      ImGui::ColorConvertHSVtoRGB(hue, 0.55f, interval.kind == profiler::IntervalKind::Blocks ? 0.75f : 0.95f, red, green, blue);
+
+      ImGui::ColorConvertHSVtoRGB(hue, 0.55f, brightness, red, green, blue);
 
       return ImGui::ColorConvertFloat4ToU32(ImVec4(red, green, blue, 1.0f));
     }
@@ -103,6 +106,7 @@ namespace oly::inspector_imgui::detail {
 
       return "";
     }
+
   }
 
   ProfilerPanel::ProfilerPanel(profiler::Plugin& profiler)
@@ -131,11 +135,14 @@ namespace oly::inspector_imgui::detail {
     ImGui::SetNextWindowSize(ImVec2(PanelWidth, PanelHeight), ImGuiCond_Once);
 
     const bool collapsed = !ImGui::Begin("Profiler");
+
     const ImVec2 position = ImGui::GetWindowPos();
     const ImVec2 size = ImGui::GetWindowSize();
+
     // ImGui takes a press this far outside the window as a grab of its resize border.
     const ImGuiStyle& style = ImGui::GetStyle();
     const float border = std::max({style.TouchExtraPadding.x, style.TouchExtraPadding.y, style.WindowBorderHoverPadding});
+
     rectangle_ = {position.x - border, position.y - border, position.x + size.x + border, position.y + size.y + border};
 
     if (!collapsed) {
@@ -170,12 +177,14 @@ namespace oly::inspector_imgui::detail {
   void ProfilerPanel::writeTrace() {
     if (profiler_.frameCount() == 0) {
       traceMessage_ = "no frame to write yet";
-
       return;
     }
 
     const char* base = SDL_GetBasePath();
-    const std::filesystem::path path = std::filesystem::path(base == nullptr ? "" : base) / ("trace-" + std::to_string(profiler_.frame(profiler_.frameCount() - 1).number) + ".json");
+    const std::filesystem::path directory = base == nullptr ? "" : base;
+    const uint64_t newestFrame = profiler_.frame(profiler_.frameCount() - 1).number;
+    const std::filesystem::path path = directory / ("trace-" + std::to_string(newestFrame) + ".json");
+
     traceMessage_ = profiler_.writeTrace(path) ? path.string() : "cannot write " + path.string();
   }
 
@@ -184,6 +193,7 @@ namespace oly::inspector_imgui::detail {
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     const float width = std::max(ImGui::GetContentRegionAvail().x, 1.0f);
     const float barWidth = width / static_cast<float>(count);
+
     uint64_t longest = 0;
 
     for (uint32_t index = 0; index < count; ++index) {
@@ -191,10 +201,13 @@ namespace oly::inspector_imgui::detail {
     }
 
     const float scale = StripHeight / std::max(static_cast<float>(longest) / static_cast<float>(NanosecondsPerMillisecond), BudgetMilliseconds * 1.2f);
+
     ImGui::InvisibleButton("strip", ImVec2(width, StripHeight));
 
     if (ImGui::IsItemClicked()) {
-      const uint32_t index = std::min(count - 1, static_cast<uint32_t>(std::max(0.0f, (ImGui::GetIO().MousePos.x - origin.x) / barWidth)));
+      const float clickedBar = std::max(0.0f, (ImGui::GetIO().MousePos.x - origin.x) / barWidth);
+      const uint32_t index = std::min(count - 1, static_cast<uint32_t>(clickedBar));
+
       selectedNumber_ = profiler_.frame(index).number;
       following_ = false;
     }
@@ -205,10 +218,14 @@ namespace oly::inspector_imgui::detail {
     for (uint32_t index = 0; index < count; ++index) {
       const float height = static_cast<float>(frameNanoseconds(profiler_.frame(index))) / static_cast<float>(NanosecondsPerMillisecond) * scale;
       const float left = origin.x + barWidth * static_cast<float>(index);
-      drawList->AddRectFilled(ImVec2(left, origin.y + StripHeight - height), ImVec2(left + std::max(barWidth - 1.0f, 1.0f), origin.y + StripHeight), index == selected ? SelectedColor : StripColor);
+      const float right = left + std::max(barWidth - 1.0f, 1.0f);
+      const ImU32 color = index == selected ? SelectedColor : StripColor;
+
+      drawList->AddRectFilled(ImVec2(left, origin.y + StripHeight - height), ImVec2(right, origin.y + StripHeight), color);
     }
 
     const float budget = origin.y + StripHeight - BudgetMilliseconds * scale;
+
     drawList->AddLine(ImVec2(origin.x, budget), ImVec2(origin.x + width, budget), BudgetColor);
   }
 
@@ -234,18 +251,24 @@ namespace oly::inspector_imgui::detail {
     }
 
     const uint32_t laneCount = profiler_.laneCount();
+
     const auto rowOf = [&](uint32_t lane) {
       return lane > profiler::SimulationLane && !simulationRow ? lane - 1 : lane;
     };
-    const float height = RowHeight * static_cast<float>(simulationRow ? laneCount : laneCount - 1);
+
+    const uint32_t rowCount = simulationRow ? laneCount : laneCount - 1;
+    const float height = RowHeight * static_cast<float>(rowCount);
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     const float width = std::max(ImGui::GetContentRegionAvail().x, 1.0f);
+
     ImGui::InvisibleButton("timeline", ImVec2(width, height), ImGuiButtonFlags_MouseButtonLeft);
-    ImGuiIO& io = ImGui::GetIO();
+
+    const ImGuiIO& io = ImGui::GetIO();
 
     if (ImGui::IsItemHovered() && io.MouseWheel != 0.0f) {
       const double cursor = (io.MousePos.x - origin.x) / width;
       const double anchor = viewStart_ + cursor * viewSpan_;
+
       viewSpan_ = std::max(viewSpan_ * std::pow(1.0 - ZoomStep, io.MouseWheel), MinimumSpan);
       viewStart_ = anchor - cursor * viewSpan_;
     }
@@ -257,6 +280,7 @@ namespace oly::inspector_imgui::detail {
     const double viewEnd = viewStart_ + viewSpan_;
     const double nanosecondsPerPixel = viewSpan_ / width;
     ImDrawList* drawList = ImGui::GetWindowDrawList();
+
     drawList->PushClipRect(origin, ImVec2(origin.x + width, origin.y + height), true);
 
     for (uint32_t lane = 0; lane < laneCount; ++lane) {
@@ -265,6 +289,7 @@ namespace oly::inspector_imgui::detail {
       }
 
       const float top = origin.y + RowHeight * static_cast<float>(rowOf(lane));
+
       drawList->AddText(ImVec2(origin.x + 2.0f, top + 2.0f), IM_COL32(255, 255, 255, 90), profiler_.laneName(lane).c_str());
       drawList->AddLine(ImVec2(origin.x, top + RowHeight), ImVec2(origin.x + width, top + RowHeight), IM_COL32(255, 255, 255, 30));
     }
@@ -277,14 +302,20 @@ namespace oly::inspector_imgui::detail {
           continue;
         }
 
+        const float rowTop = origin.y + RowHeight * static_cast<float>(rowOf(interval.lane));
         float top;
         float bottom;
-        rowBounds(interval, origin.y + RowHeight * static_cast<float>(rowOf(interval.lane)), top, bottom);
+
+        rowBounds(interval, rowTop, top, bottom);
+
         const float left = origin.x + static_cast<float>((static_cast<double>(interval.startNanoseconds) - viewStart_) / nanosecondsPerPixel);
         const float right = std::max(origin.x + static_cast<float>((static_cast<double>(interval.endNanoseconds) - viewStart_) / nanosecondsPerPixel), left + 1.0f);
+
         drawList->AddRectFilled(ImVec2(left, top), ImVec2(right, bottom), colorOf(interval));
 
-        if (ImGui::IsItemHovered() && io.MousePos.x >= left && io.MousePos.x <= right && io.MousePos.y >= top && io.MousePos.y <= bottom) {
+        const bool isUnderCursor = ImGui::IsItemHovered() && io.MousePos.x >= left && io.MousePos.x <= right && io.MousePos.y >= top && io.MousePos.y <= bottom;
+
+        if (isUnderCursor) {
           hovered = &interval;
         }
       }
@@ -294,6 +325,7 @@ namespace oly::inspector_imgui::detail {
 
     if (hovered != nullptr && ImGui::BeginTooltip()) {
       const double milliseconds = static_cast<double>(hovered->endNanoseconds - hovered->startNanoseconds) / NanosecondsPerMillisecond;
+
       ImGui::Text("%.*s (%s)", static_cast<int>(hovered->name.size()), hovered->name.data(), kindName(hovered->kind));
 
       if (!hovered->phaseName.empty()) {
@@ -309,4 +341,5 @@ namespace oly::inspector_imgui::detail {
       ImGui::EndTooltip();
     }
   }
+
 }

@@ -41,6 +41,7 @@ else
 fi
 
 export OLY_ENGINE_DIR=$repository
+
 rm -rf "$directory" "$extracted" "$outputs"
 mkdir -p "$directory" "$outputs"
 
@@ -52,6 +53,7 @@ oly() {
 run_package() {
   folder=$1
   shift
+
   (cd / && env SDL_VIDEO_DRIVER=dummy "OLY_TEST_OUTPUT=$outputPrefix$outputs/greeting.txt" "$@" $runner "$folder/$executable" --frames 30 > "$outputs/run.log" 2>&1)
 }
 
@@ -79,6 +81,7 @@ check "oly test passes with a development plugin" test $? -eq 0
 
 oly package $package_arguments > "$outputs/package.log" 2>&1
 check "oly package passes with a development plugin left out" test $? -eq 0
+
 [ -f "$game/dist/$name.zip" ] || { cat "$outputs/package.log"; finish; exit 1; }
 
 check "the package has the executable" test -f "$game/dist/$name/$executable"
@@ -92,6 +95,7 @@ firstId=$(ls "$game/dist/$name-symbols" | head -n 1)
 
 mkdir -p "$extracted"
 (cd "$extracted" && cmake -E tar xf "$game/dist/$name.zip")
+
 package=$extracted/$name
 
 if [ "$platform" = windows ]; then
@@ -108,11 +112,14 @@ check "the asset loads from another working folder" grep -qx "hello from the ass
 for mode in main pool abort; do
   rm -f "$package"/crash-*.log
   run_package "$package" "OLY_TEST_CRASH=$mode"
+
   log=$(latest_log "$package")
+
   check "crash $mode: leaves a log" test -n "$log"
 
   if [ -n "$log" ]; then
     check "crash $mode: oly symbolize names the function and the file" symbolize_names_the_crash "$log"
+
     cp "$log" "$outputs/first-$mode.log"
   fi
 done
@@ -123,6 +130,7 @@ if [ "$platform" = linux ]; then
     mkdir "$outputs/data" "$outputs/home"
     chmod 777 "$outputs" "$outputs/data" "$outputs/home"
     (cd / && setpriv --reuid=65534 --regid=65534 --clear-groups env SDL_VIDEO_DRIVER=dummy HOME="$outputs/home" XDG_DATA_HOME="$outputs/data" OLY_TEST_CRASH=main OLY_TEST_OUTPUT="$outputs/other.txt" "$package/$executable" --frames 30 > "$outputs/readonly.log" 2>&1)
+
     check "a read-only folder: the log is in the data folder" test -n "$(latest_log "$outputs/data/oly/packaged_game")"
     check "a read-only folder: no log beside the executable" test -z "$(latest_log "$package")"
   else
@@ -143,6 +151,7 @@ check "the refusal names the build id" grep -q "$firstId" "$outputs/missing.err"
 
 # The configure rules, on a copy of the game that never builds.
 bad=$directory/bad-game
+
 cp -R "$game" "$bad"
 rm -rf "$bad/build" "$bad/dist"
 

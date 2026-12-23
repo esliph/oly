@@ -3,13 +3,13 @@
 #include "oly/core/assert.hpp"
 
 namespace oly::app {
+
   std::span<const StepTiming> FrameRecord::steps() const noexcept {
     return std::span<const StepTiming>(steps_).first(stepCount_);
   }
 
   std::span<const SystemTiming> FrameRecord::stepSystems(uint32_t step) const {
     OLY_ASSERT(step < stepCount_, "stepSystems: step {} of {}", step, stepCount_);
-
     return std::span<const SystemTiming>(stepSystems_).subspan(static_cast<size_t>(step) * stepSystemCount_, stepSystemCount_);
   }
 
@@ -24,7 +24,6 @@ namespace oly::app {
 
   std::span<const FlushTiming> FrameRecord::stepFlushes(uint32_t step) const {
     OLY_ASSERT(step < stepCount_, "stepFlushes: step {} of {}", step, stepCount_);
-
     return std::span<const FlushTiming>(stepFlushes_).subspan(static_cast<size_t>(step) * stepFlushCount_, stepFlushCount_);
   }
 
@@ -35,4 +34,5 @@ namespace oly::app {
   std::span<const FlushTiming> FrameRecord::frameFlushes() const noexcept {
     return frameFlushes_;
   }
+
 }

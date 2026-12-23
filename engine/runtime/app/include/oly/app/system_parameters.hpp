@@ -30,11 +30,14 @@
 #include "oly/ecs/world.hpp"
 
 namespace oly::app {
+
   namespace detail {
+
     // The current state index of every machine, by MachineId, which the Engine updates in stage 5.
     struct MachineStates {
       std::vector<uint32_t> current;
     };
+
   }
 
   // Constant for a whole phase run: `paused` is the pause request read when the phase starts.
@@ -50,7 +53,6 @@ namespace oly::app {
     // index is NoStateIndex when the machine is not active.
     State state(Machine machine) const noexcept {
       const bool known = machines != nullptr && machine.id < machines->current.size();
-
       return State{machine.id, known ? machines->current[machine.id] : NoStateIndex};
     }
   };
@@ -63,6 +65,7 @@ namespace oly::app {
   };
 
   namespace detail {
+
     template <class...>
     struct TypeList {};
 
@@ -117,6 +120,7 @@ namespace oly::app {
 
     template <class T>
     inline constexpr bool IsTag = std::is_empty_v<std::remove_cv_t<T>>;
+
   }
 
   // Ts: T or const T, plus ecs::With<...> and ecs::Without<...> in any position.
@@ -220,23 +224,19 @@ namespace oly::app {
       requires(!detail::IsTag<T>)
     {
       assertNotWritten("get", entity);
-
       return world_->template get<T>(entity, ticks_.current);
     }
     T* tryGet(ecs::Entity entity) const noexcept
       requires(!detail::IsTag<T>)
     {
       assertNotWritten("tryGet", entity);
-
       return world_->template tryGet<T>(entity, ticks_.current);
     }
-    // Whether the component changed since the last run of the system that holds this Lookup. A dead entity or one without
-    // T is a contract error, like get.
+    // Since the last run of the system that holds this Lookup.
     bool changed(ecs::Entity entity) const
       requires(!detail::IsTag<T>)
     {
       assertNotWritten("changed", entity);
-
       return world_->template changeTickOf<T>(entity) > ticks_.lastRun;
     }
     bool has(ecs::Entity entity) const noexcept {
@@ -372,14 +372,15 @@ namespace oly::app {
     template <class... Ts>
     ecs::Entity spawn(Ts&&... components) {
       const ecs::Entity entity = spawn();
+
       (commands_->add(entity, std::forward<Ts>(components)), ...);
 
       return entity;
     }
     // Deferred like add: the machine's scope tag lands at the flush, and the entity is destroyed when the machine changes state or stops.
-    // The machine must be active when the system runs (OLY_ASSERT).
     void scopeTo(ecs::Entity entity, Machine machine) {
       OLY_ASSERT(step_->state(machine).index != NoStateIndex, "scopeTo e={}:{} machine=\"{}\": the machine is not active", entity.index, entity.generation, machineName(machine));
+
       commands_->addById(entity, machineScopeTag(machine), nullptr);
     }
     void destroy(ecs::Entity entity) {
@@ -400,13 +401,15 @@ namespace oly::app {
       commands_->removeById(entity, componentId);
     }
     // One owner lease more or less, applied at the flush after the structural changes; a count that reaches 0 frees the asset at
-    // the next apply point. A stale handle stops the flush (OLY_ASSERT).
+    // the next apply point.
     void acquire(assets::UntypedHandle handle) {
       OLY_ASSERT(leases_ != nullptr, "acquire handle={}:{}: Commands outside an Engine's system run", handle.slot, handle.generation);
+
       leases_->push_back(assets::LeaseChange{handle, +1});
     }
     void release(assets::UntypedHandle handle) {
       OLY_ASSERT(leases_ != nullptr, "release handle={}:{}: Commands outside an Engine's system run", handle.slot, handle.generation);
+
       leases_->push_back(assets::LeaseChange{handle, -1});
     }
     template <class T>
@@ -467,6 +470,7 @@ namespace oly::app {
   };
 
   namespace detail {
+
     inline constexpr uint32_t MaxSystemParameters = 16;
     using SystemSlots = std::array<void*, MaxSystemParameters>;
 
@@ -498,9 +502,8 @@ namespace oly::app {
       std::vector<std::string>& errors;
     };
 
-    // What a system run sees. commands, events and leases are the system's own, which the Engine appends to the phase's in
-    // dispatch order; pool is null in the frame schedule, which stays on the calling thread; blockTimings is null while timing is off.
-    // timingOrigin is where the nanoseconds of a BlockTiming start.
+    // commands, events and leases are the system's own, which the Engine appends to the phase's in dispatch order; pool is null in the
+    // frame schedule, which stays on the calling thread; blockTimings is null while timing is off.
     struct RunContext {
       ecs::World& world;
       ecs::CommandBuffer& commands;
@@ -511,7 +514,7 @@ namespace oly::app {
       core::JobPool* pool;
       ParallelScratch& scratch;
       std::vector<BlockTiming>* blockTimings;
-      std::chrono::steady_clock::time_point timingOrigin;
+      std::chrono::steady_clock::time_point timingOrigin; // where the nanoseconds of a BlockTiming start
       ecs::ChangeTicks ticks; // the system's own tick, and the tick of its last run (0 before the first)
       std::vector<assets::LeaseChange>* leases = nullptr; // null outside an Engine's run: Commands then takes no lease
       uint32_t frontBuffer = 0; // which instance of every snapshot is the front; the other one is the back
@@ -533,13 +536,13 @@ namespace oly::app {
         query.eachBlockIn(context.ticks, rows, [&](auto... spans) { callback(block, spans...); });
       });
     }
+
   }
 
   template <class... Ts>
   template <class Output, class F>
   BlockOutputs<Output> Query<Ts...>::eachParallel(F&& callback) {
     OLY_ASSERT(context_ != nullptr, "eachParallel: the Query does not come from a system parameter");
-
     return detail::eachParallelOf<Output, std::remove_reference_t<F>>(*query_, *context_, callback, typename Split::ComponentList{});
   }
 
@@ -567,11 +570,11 @@ namespace oly::app {
     requires(!HasChanged)
   {
     OLY_ASSERT(context_ != nullptr, "eachBlockParallel: the Query does not come from a system parameter");
-
     return detail::eachBlockParallelOf<Output, std::remove_reference_t<F>>(*query_, *context_, callback);
   }
 
   namespace detail {
+
     template <class>
     inline constexpr bool AlwaysFalse = false;
 
@@ -651,6 +654,7 @@ namespace oly::app {
     struct SystemParameter<Lookup<T>> {
       static void declare(Access& access) {
         access.noteWorldParameter(core::typeName<Lookup<T>>());
+
         if constexpr (std::is_const_v<T>) {
           access.readComponent(ecs::componentId<T>());
         } else {
@@ -669,6 +673,7 @@ namespace oly::app {
     struct SystemParameter<Res<T>> {
       static void declare(Access& access) {
         access.noteWorldParameter(core::typeName<Res<T>>());
+
         if constexpr (std::is_const_v<T>) {
           access.readResource(ecs::resourceId<T>());
         } else {
@@ -858,5 +863,7 @@ namespace oly::app {
         return *static_cast<ecs::World*>(slot);
       }
     };
+
   }
+
 }

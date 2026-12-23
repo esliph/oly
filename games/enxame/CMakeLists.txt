@@ -3,7 +3,9 @@ project(enxame LANGUAGES CXX C)
 
 # oly.env is the one place the version is written, so a bare cmake run and an IDE see what oly sees.
 set(olyEnvironmentFile ${CMAKE_CURRENT_SOURCE_DIR}/oly.env)
+
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${olyEnvironmentFile})
+
 file(STRINGS ${olyEnvironmentFile} olyVersionLines REGEX "^OLY_VERSION=")
 
 if(NOT olyVersionLines)

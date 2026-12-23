@@ -34,6 +34,7 @@ function withEngine(body: (engine: Engine) => void): void {
 
   try {
     body(engine);
+
     assert.equal(engine.world.checkInvariants(), null);
   } finally {
     engine.dispose();
@@ -51,10 +52,13 @@ test("before the first capture everything is false and the pointer is invalid", 
 test("TS system reads pressed, held and released", () => {
   withEngine((engine) => {
     const seen: ButtonState[] = [];
+
     engine.addSystem(Phase.Update, "reader", (context) => {
       seen.push(context.actions.button(fire));
     });
+
     engine.actions.bind(fire, "Space");
+
     const step = stepper(engine);
 
     engine.actions.buttonDown("Space");
@@ -74,14 +78,18 @@ test("TS system reads pressed, held and released", () => {
 test("a tap shorter than a step shows up in a single step", () => {
   withEngine((engine) => {
     const seen: ButtonState[] = [];
+
     engine.addSystem(Phase.Update, "reader", (context) => {
       seen.push(context.actions.button(fire));
     });
+
     engine.actions.bind(fire, "Space");
+
     const step = stepper(engine);
 
     engine.actions.buttonDown("Space");
     engine.actions.buttonUp("Space");
+
     step();
     step();
 
@@ -93,14 +101,17 @@ test("C++ and TS systems see the same snapshot in the same step", () => {
   withEngine((engine) => {
     let tsSawPressed = false;
     const countFirePresses = engine.addNativeSystem(Phase.Update, "countFirePresses");
+
     engine.addSystem(Phase.Update, "reader", (context) => {
       tsSawPressed = context.actions.button(fire).pressed;
     }).after(countFirePresses);
+
     engine.actions.bind(fire, "Space");
     fixture.fixtureTakeFirePressCount();
 
     engine.actions.buttonDown("Space");
     engine.actions.buttonUp("Space");
+
     stepper(engine)();
 
     assert.equal(fixture.fixtureTakeFirePressCount(), 1);
@@ -111,16 +122,20 @@ test("C++ and TS systems see the same snapshot in the same step", () => {
 test("WASD axis with normalized diagonal and pointer", () => {
   withEngine((engine) => {
     engine.actions.bind(move, { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" });
+
     const step = stepper(engine);
 
     engine.actions.buttonDown("KeyW");
     engine.actions.buttonDown("KeyD");
     engine.actions.pointerMove(10, 20);
+
     step();
 
     const axis = engine.actions.axis2d(move);
+
     assert.ok(Math.abs(axis.x - Math.fround(0.70710678)) < 1e-6);
     assert.ok(Math.abs(axis.y + Math.fround(0.70710678)) < 1e-6);
+
     assert.deepEqual(engine.actions.pointer(aim), { x: 10, y: 20, valid: true });
   });
 });
@@ -134,11 +149,14 @@ test("leaving pause via togglePause in a whilePaused system", () => {
         }
       })
       .whilePaused();
+
     engine.actions.bind(togglePause, "Escape");
+
     const step = stepper(engine);
 
     engine.pause();
     engine.actions.buttonDown("Escape");
+
     step();
 
     assert.equal(engine.paused, false);
@@ -149,6 +167,7 @@ test("rebinding from inside a system takes effect on the next capture, without g
   withEngine((engine) => {
     const seen: ButtonState[] = [];
     let rebound = false;
+
     engine.addSystem(Phase.Update, "rebind", (context) => {
       seen.push(context.actions.button(fire));
 
@@ -157,6 +176,7 @@ test("rebinding from inside a system takes effect on the next capture, without g
         context.actions.bind(fire, "KeyQ");
       }
     });
+
     const step = stepper(engine);
 
     engine.actions.buttonDown("KeyQ");
@@ -171,13 +191,17 @@ test("memory grows before the TS system and the read stays correct", () => {
   withEngine((engine) => {
     const bufferBefore = moduleOf(runtime).HEAPU8.buffer;
     let pressed = false;
+
     engine.addNativeSystem(Phase.Update, "spawnBatch");
+
     engine.addSystem(Phase.UpdateAfter, "reader", (context) => {
       pressed = context.actions.button(fire).pressed;
     });
+
     engine.actions.bind(fire, "Space");
 
     engine.actions.buttonDown("Space");
+
     stepper(engine)();
 
     assert.notEqual(moduleOf(runtime).HEAPU8.buffer, bufferBefore);
@@ -195,6 +219,7 @@ test("isBound and clearBindings", () => {
     assert.equal(engine.actions.isBound("KeyQ"), false);
 
     engine.actions.clearBindings(fire);
+
     assert.equal(engine.actions.isBound("Space"), false);
   });
 });
@@ -214,6 +239,7 @@ test("errors: button outside the table, action from another schema, wrong kind, 
 
   const engine = runtime.createEngine();
   const actions = engine.actions;
+
   engine.dispose();
 
   assert.throws(() => engine.actions, ContractError);
@@ -224,9 +250,11 @@ test("errors: button outside the table, action from another schema, wrong kind, 
 test("context.actions outside the system call is ContractError", () => {
   withEngine((engine) => {
     let captured: { readonly actions: unknown } | undefined;
+
     engine.addSystem(Phase.Update, "capture", (context) => {
       captured = context;
     });
+
     stepper(engine)();
 
     assert.ok(captured);
@@ -238,9 +266,11 @@ test("setHidden that grows memory does not leave the action read on the old heap
   withEngine((engine) => {
     const module = moduleOf(runtime);
     const original = module._olyEngineSetHidden;
+
     engine.actions.bind(move, { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" });
     engine.actions.buttonDown("KeyW");
     stepper(engine)();
+
     const bufferBefore = module.HEAPU8.buffer;
 
     module._olyEngineSetHidden = (handle, hidden) => {
@@ -262,10 +292,13 @@ test("setHidden that grows memory does not leave the action read on the old heap
 test("a plugin action binds and reads through TS", () => {
   withEngine((engine) => {
     const seen: ButtonState[] = [];
+
     engine.addSystem(Phase.Update, "plugin-reader", (context) => {
       seen.push(context.actions.button(poke));
     });
+
     engine.actions.bind(poke, "Space");
+
     const step = stepper(engine);
 
     engine.actions.buttonDown("Space");

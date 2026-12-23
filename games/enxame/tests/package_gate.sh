@@ -60,15 +60,18 @@ oly build --release $options || exit 1
 oly package $options || exit 1
 
 name=enxame-$(sed -n 's/^OLY_GAME_VERSION=//p' "$game/oly.env")-$platform-x64
+
 [ -f "$game/dist/$name.zip" ] || { echo "FAIL no dist/$name.zip" >&2; exit 1; }
 
 (cd "$extracted" && cmake -E tar xf "$game/dist/$name.zip")
+
 release=$game/$releaseDirectory/games/$executable
 package=$extracted/$name/$executable
 
 # measure <executable> <scenario> <size> <steps> <threads>: prints the worldHash of the run, or nothing when it fails.
 measure() {
   output=$work/$2-$5-$$.json
+
   rm -f "$output"
   (cd / && $runner "$1" --headless --scenario "$2" --size "$3" --steps "$4" --threads "$5" --commit gate --out "$outputPrefix$output" > /dev/null 2>&1) || return 1
   sed -n 's/.*"worldHash": *"\([^"]*\)".*/\1/p' "$output" | head -n 1
@@ -105,6 +108,7 @@ s4_restores() {
 check "S4: both worlds restore like the saved ones" s4_restores
 
 symbols=$(ls "$game/dist/$name-symbols"/*/*.debug | head -n 1)
+
 check "the symbols file exists" test -n "$symbols"
 check "the symbols name the game's own code" sh -c "$nm -C '$symbols' | grep -q 'enxame::'"
 check "no development plugin is in the symbols" sh -c "! $nm -C '$symbols' | grep -Eq 'oly::inspector|oly::profiler|ImGui'"

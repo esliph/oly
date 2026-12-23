@@ -22,6 +22,7 @@ using oly::camera2d::LateCamera;
 using oly::input::Key;
 
 namespace {
+
   constexpr double FixedStep = 1.0 / 60;
   constexpr uint32_t StepsPerSecond = 60;
 
@@ -32,6 +33,7 @@ namespace {
 
     Fixture() {
       engine.installPlugin<oly::camera2d::Plugin>();
+
       engine.declareAction(oly::camera2d::pan.id);
       engine.declareAction(oly::camera2d::zoomIn.id);
       engine.declareAction(oly::camera2d::zoomOut.id);
@@ -39,6 +41,7 @@ namespace {
       engine.actions().bind(oly::camera2d::pan, {Key::W, Key::S, Key::A, Key::D});
       engine.actions().bind(oly::camera2d::zoomIn, Key::E);
       engine.actions().bind(oly::camera2d::zoomOut, Key::Q);
+
       engine.frame(0.0);
     }
 
@@ -52,59 +55,7 @@ namespace {
       }
     }
   };
-}
 
-TEST_CASE("pan moves the camera by PanSpeed / zoom per second") {
-  Fixture fixture;
-  fixture.camera().zoom = 2.0f;
-  fixture.engine.actions().buttonDown(Key::D);
-
-  fixture.step(StepsPerSecond);
-
-  CHECK(fixture.camera().x == doctest::Approx(200.0f).epsilon(0.001));
-  CHECK(fixture.camera().y == doctest::Approx(0.0f));
-  CHECK_INVARIANTS(fixture.world);
-}
-
-TEST_CASE("zoomIn and zoomOut stay within the clamp") {
-  Fixture fixture;
-  fixture.engine.actions().buttonDown(Key::E);
-
-  fixture.step(StepsPerSecond * 10);
-  const float zoomedIn = fixture.camera().zoom;
-  fixture.engine.actions().buttonUp(Key::E);
-  fixture.engine.actions().buttonDown(Key::Q);
-  fixture.step(StepsPerSecond * 10);
-
-  CHECK(zoomedIn == doctest::Approx(8.0f));
-  CHECK(fixture.camera().zoom == doctest::Approx(0.05f));
-  CHECK_INVARIANTS(fixture.world);
-}
-
-TEST_CASE("two Engines on one World share one Camera") {
-  oly::ecs::World world;
-  oly::app::Engine first(world);
-  first.installPlugin<oly::camera2d::Plugin>();
-  world.resource<oly::camera2d::Camera>().x = 5.0f;
-  oly::app::Engine second(world);
-
-  second.installPlugin<oly::camera2d::Plugin>();
-
-  CHECK(world.resource<oly::camera2d::Camera>().x == 5.0f);
-  CHECK_INVARIANTS(world);
-}
-
-TEST_CASE("the camera is a schema resource with a stable id, inserted at zoom 1") {
-  static_assert(oly::core::HasIdentity<oly::camera2d::Camera>);
-
-  Fixture fixture;
-
-  CHECK(oly::core::Identity<oly::camera2d::Camera>::qualifiedName == "camera2d::Camera");
-  CHECK(fixture.camera().zoom == 1.0f);
-  CHECK_INVARIANTS(fixture.world);
-}
-
-namespace {
   struct Recorded {
     std::vector<Camera> late;
     std::vector<Camera> extracted;
@@ -122,15 +73,21 @@ namespace {
     oly::ecs::World world;
     oly::app::EngineConfig config;
     config.pipelined = pipelined;
+
     oly::app::Engine engine(world, config);
+
     engine.installPlugin<oly::camera2d::Plugin>();
+
     engine.declareAction(oly::camera2d::pan.id);
     engine.declareAction(oly::camera2d::zoomIn.id);
     engine.declareAction(oly::camera2d::zoomOut.id);
+
     engine.actions().bind(oly::camera2d::pan, {Key::W, Key::S, Key::A, Key::D});
     engine.actions().bind(oly::camera2d::zoomIn, Key::E);
     engine.actions().bind(oly::camera2d::zoomOut, Key::Q);
+
     Recorded& recorded = engine.insertFrameResource(Recorded{});
+
     engine.addSystem<&recordExtracted>(Extract{}, "recordExtracted");
     engine.addSystem<&recordLate>(Render{}, "recordLate");
 
@@ -149,6 +106,70 @@ namespace {
 
     return recorded;
   }
+
+}
+
+TEST_CASE("pan moves the camera by PanSpeed / zoom per second") {
+  Fixture fixture;
+
+  fixture.camera().zoom = 2.0f;
+  fixture.engine.actions().buttonDown(Key::D);
+
+  fixture.step(StepsPerSecond);
+
+  CHECK(fixture.camera().x == doctest::Approx(200.0f).epsilon(0.001));
+  CHECK(fixture.camera().y == doctest::Approx(0.0f));
+
+  CHECK_INVARIANTS(fixture.world);
+}
+
+TEST_CASE("zoomIn and zoomOut stay within the clamp") {
+  Fixture fixture;
+
+  fixture.engine.actions().buttonDown(Key::E);
+
+  fixture.step(StepsPerSecond * 10);
+
+  const float zoomedIn = fixture.camera().zoom;
+
+  fixture.engine.actions().buttonUp(Key::E);
+  fixture.engine.actions().buttonDown(Key::Q);
+
+  fixture.step(StepsPerSecond * 10);
+
+  CHECK(zoomedIn == doctest::Approx(8.0f));
+  CHECK(fixture.camera().zoom == doctest::Approx(0.05f));
+
+  CHECK_INVARIANTS(fixture.world);
+}
+
+TEST_CASE("two Engines on one World share one Camera") {
+  oly::ecs::World world;
+  oly::app::Engine first(world);
+
+  first.installPlugin<oly::camera2d::Plugin>();
+
+  world.resource<oly::camera2d::Camera>().x = 5.0f;
+
+  oly::app::Engine second(world);
+
+  second.installPlugin<oly::camera2d::Plugin>();
+
+  CHECK(world.resource<oly::camera2d::Camera>().x == 5.0f);
+
+  CHECK_INVARIANTS(world);
+}
+
+TEST_CASE("the camera is a schema resource with a stable id, inserted at zoom 1") {
+  static_assert(oly::core::HasIdentity<oly::camera2d::Camera>);
+
+  Fixture fixture;
+
+  CHECK(oly::core::Identity<oly::camera2d::Camera>::qualifiedName == "camera2d::Camera");
+
+  CHECK(fixture.camera().zoom == 1.0f);
+
+  CHECK_INVARIANTS(fixture.world);
 }
 
 // A web build has no threads, so it cannot run the pipelined mode.

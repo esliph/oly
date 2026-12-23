@@ -4,6 +4,7 @@
 #include "oly/essentials3d/schema.generated.hpp"
 
 namespace oly::essentials3d {
+
   inline constexpr WorldTransform IdentityWorld{0, 0, 0, 0, 0, 0, 1, 1, 1, 1};
   inline constexpr Rotation IdentityRotation{0, 0, 0, 1};
   inline constexpr Scale UnitScale{1, 1, 1};
@@ -27,4 +28,5 @@ namespace oly::essentials3d {
       parent.scaleZ * scale.z,
     };
   }
+
 }

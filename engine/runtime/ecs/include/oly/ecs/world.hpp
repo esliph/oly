@@ -35,7 +35,9 @@
 #include "oly/ecs/tick.hpp"
 
 namespace oly::ecs {
+
   namespace detail {
+
     template <class...>
     inline constexpr bool distinctTypes = true;
     template <class T, class... Rest>
@@ -45,10 +47,12 @@ namespace oly::ecs {
     void addFilter(std::vector<ComponentId>& with, std::vector<ComponentId>&, With<Us...>) {
       (with.push_back(componentId<Us>()), ...);
     }
+
     template <class... Us>
     void addFilter(std::vector<ComponentId>&, std::vector<ComponentId>& without, Without<Us...>) {
       (without.push_back(componentId<Us>()), ...);
     }
+
     template <class T>
     void addFilter(std::vector<ComponentId>& with, std::vector<ComponentId>&, Changed<T>) {
       static_assert(!std::is_empty_v<T>, "Changed<T> needs a data component, not a tag");
@@ -66,12 +70,14 @@ namespace oly::ecs {
     void noteChanged(ComponentId& changed, Changed<T>) {
       changed = componentId<T>();
     }
+
     inline void sortUnique(std::vector<ComponentId>& ids) {
       std::sort(ids.begin(), ids.end());
       ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
     }
 
     struct WorldTestAccess;
+
   }
 
   class World {
@@ -124,9 +130,8 @@ namespace oly::ecs {
     World(const World&) = delete;
     World& operator=(const World&) = delete;
 
-    // Structural changes (spawn, destroy, add, remove, the ById variants and flush) are a contract error
-    // during an iteration and, except for spawn and flush, on a dead entity (OLY_ASSERT). Each one invalidates
-    // pointers and spans of any entity (R-API-1); only Entity is a stable handle.
+    // Each structural change (spawn, destroy, add, remove, the ById variants and flush) invalidates the pointers and
+    // spans of any entity (R-API-1); only Entity is a stable handle.
     Entity spawn();
     // Born directly in the final archetype. Lvalues are copied.
     template <class... Ts>
@@ -144,16 +149,14 @@ namespace oly::ecs {
     }
 
     // The tables, the allocator and the archetypes in ascending id, pointing into this World until its next structural
-    // change. A reserved entity (a CommandBuffer holds it) is a contract error (OLY_ASSERT): flush first.
+    // change.
     WorldImage image() const;
     // Removes every archetype, except the empty one, whose table has stayed empty for at least `idleCollections` calls; 0 never
-    // removes. Invalidates every pointer, span and RowBlock into the World. A contract error during an iteration or a flush.
-    // Engine::runFixedStep calls it once per step.
+    // removes. Invalidates every pointer, span and RowBlock into the World.
     void collectArchetypes(uint32_t idleCollections);
-    // Rebuilds the World from an image. The World must never have held an entity and have only the empty archetype. Every
-    // component the image names must be trivially copyable (OLY_ASSERT). Runs no observer; a query taken before sees the rows.
+    // Rebuilds the World from an image. Runs no observer; a query taken before sees the rows.
     void restore(const WorldImage& image);
-    // Overwrites an inserted resource or inserts one: only a resource with a stable id, with the bytes of its size.
+    // Overwrites an inserted resource or inserts one.
     void restoreResource(ResourceId id, std::span<const std::byte> bytes);
 
     template <class T>
@@ -163,11 +166,11 @@ namespace oly::ecs {
     template <class T>
     bool has(Entity entity) const noexcept;
     template <class T>
-    T& get(Entity entity); // OLY_ASSERT if the entity is dead or does not have T
+    T& get(Entity entity);
     template <class T>
     T* tryGet(Entity entity) noexcept; // nullptr if the entity is dead or does not have T
-    // The mutable forms mark the component as changed at the change tick (the `tick` overloads at the given one, which must
-    // not be above changeTick()); the const ones (`get<const T>`) never mark.
+    // The mutable forms mark the component as changed at the change tick (the `tick` overloads at the given one); the
+    // const ones (`get<const T>`) never mark.
     template <class T>
     T& get(Entity entity, Tick tick);
     template <class T>
@@ -177,16 +180,15 @@ namespace oly::ecs {
     Tick changeTick() const noexcept {
       return changeTick_;
     }
-    // Reserves `count` new ticks (count > 0): returns the first and leaves changeTick() at the last.
+    // Reserves `count` new ticks: returns the first and leaves changeTick() at the last.
     Tick advanceChangeTick(uint32_t count);
-    // The tick of the entity's component, OLY_ASSERT if the entity is dead or does not have T.
     template <class T>
     Tick changeTickOf(Entity entity) const;
 
     void addById(Entity entity, ComponentId componentId, void* value); // moves from `value` (the caller still owns the moved-from object); ignored for tags
     void removeById(Entity entity, ComponentId componentId);
 
-    // The buffer can only be applied to this World (OLY_ASSERT on flush) and must not outlive it.
+    // The buffer must not outlive this World.
     CommandBuffer commands() {
       return CommandBuffer(store_);
     }
@@ -197,8 +199,7 @@ namespace oly::ecs {
     // Lifecycle observers (R-OB-1..8). On add runs after the component is in place; on remove runs before it
     // leaves, and destroy runs it for every observed component. Assigning an existing data component through add
     // runs on remove (old value) then on add (new value); direct writes through get or a query are not observed.
-    // Observers of one component and kind run in registration order. Registering or removing an observer during
-    // an iteration or inside an observer is a contract error (OLY_ASSERT), and so is removing an unknown id.
+    // Observers of one component and kind run in registration order.
     template <class T>
     ObserverId onAdd(ObserverFunction function, void* userData = nullptr);
     template <class T>
@@ -207,18 +208,17 @@ namespace oly::ecs {
     void removeObserver(ObserverId observer);
 
     // Adding T also adds Implied, value-initialized, in the same transition (R-IM-2); removing T removes it again
-    // once no component left implies it (R-IM-3). Transitive; a cycle closes to one set. Registered before any
-    // archetype contains T (R-IM-1). Removing Implied while T stays is a contract error (R-IM-4).
+    // once no component left implies it (R-IM-3). Transitive; a cycle closes to one set.
     template <class T, class Implied>
     void imply();
 
     // One object per type, owned by the World, with an address that never changes until ~World, which destroys the
-    // resources in reverse insertion order. Inserting a type twice is a contract error (OLY_ASSERT). A resource is not
-    // a component: it has no archetype and no observer, and it is never in a query.
+    // resources in reverse insertion order. A resource is not a component: it has
+    // no archetype and no observer, and it is never in a query.
     template <class T>
     std::remove_cvref_t<T>& insertResource(T&& value);
     template <class T>
-    T& resource(); // OLY_ASSERT when not inserted
+    T& resource();
     template <class T>
     T* tryResource() noexcept;
     void* tryResourceById(ResourceId id) noexcept {
@@ -236,7 +236,6 @@ namespace oly::ecs {
     // Query by ComponentId, cached by spec (read/write keep the given order), valid while the World exists.
     QueryById& queryById(const QueryByIdSpec& spec);
 
-    // Asserts if the entity is dead or the component is absent (a tag is also an error).
     void* getById(Entity entity, ComponentId componentId);
 
     // Marks the component as changed at the change tick.
@@ -252,6 +251,7 @@ namespace oly::ecs {
       }
 
       column->markRow(row, tick);
+
       return column->at(row);
     }
     const void* tryGetById(Entity entity, ComponentId componentId) const noexcept {
@@ -275,6 +275,7 @@ namespace oly::ecs {
       if (!store_.isAlive(entity)) {
         return nullptr;
       }
+
       if (componentId >= componentIndex_.size()) {
         return nullptr;
       }
@@ -287,6 +288,7 @@ namespace oly::ecs {
       }
 
       row = record.row;
+
       return &record.archetype->table.column(*column);
     }
 
@@ -376,18 +378,23 @@ namespace oly::ecs {
     OLY_ASSERT(iterationDepth() == 0, "spawn during iteration={}", iterationDepth());
 
     detail::Signature signature{componentId<Ts>()...};
+
     std::sort(signature.begin(), signature.end());
+
     const bool hasImplications = !implications_.empty();
     detail::Archetype* archetype = hasImplications ? findOrCreateClosure(signature) : findOrCreate(std::move(signature));
-    Entity entity = place(*archetype);
+
+    const Entity entity = place(*archetype);
 
     const uint32_t row = store_.record(entity.index).row;
+
     (
       [&] {
         using U = std::remove_cvref_t<Ts>;
 
         if constexpr (!std::is_empty_v<U>) {
           void* slot = archetype->table.column(detail::columnOf(*archetype, componentId<U>())).at(row);
+
           ::new (slot) U(std::forward<Ts>(components));
         }
       }(),
@@ -409,6 +416,7 @@ namespace oly::ecs {
   void World::add(Entity entity, T&& value) {
     using U = std::remove_cvref_t<T>;
     const ComponentId componentId = oly::ecs::componentId<U>();
+
     OLY_ASSERT(isAlive(entity) && iterationDepth() == 0, "add e={}:{} type={}", entity.index, entity.generation,
                typeInfo(componentId).name);
 
@@ -418,6 +426,7 @@ namespace oly::ecs {
       // Temporary built BEFORE any structural change: `value` may point
       // into the World itself (e.g. get<B>(another)).
       U temporary(std::forward<T>(value));
+
       addById(entity, componentId, &temporary);
     }
   }
@@ -425,6 +434,7 @@ namespace oly::ecs {
   template <class T>
   void World::remove(Entity entity) {
     const ComponentId componentId = oly::ecs::componentId<T>();
+
     OLY_ASSERT(isAlive(entity), "remove e={}:{} type={}", entity.index, entity.generation, typeInfo(componentId).name);
 
     removeById(entity, componentId);
@@ -433,6 +443,7 @@ namespace oly::ecs {
   template <class T>
   ObserverId World::onAdd(ObserverFunction function, void* userData) {
     const ComponentId componentId = oly::ecs::componentId<T>();
+
     OLY_ASSERT(iterationDepth() == 0, "onAdd type={} during iteration={}", typeInfo(componentId).name,
                iterationDepth());
 
@@ -442,6 +453,7 @@ namespace oly::ecs {
   template <class T>
   ObserverId World::onRemove(ObserverFunction function, void* userData) {
     const ComponentId componentId = oly::ecs::componentId<T>();
+
     OLY_ASSERT(iterationDepth() == 0, "onRemove type={} during iteration={}", typeInfo(componentId).name,
                iterationDepth());
 
@@ -454,6 +466,7 @@ namespace oly::ecs {
     static_assert(std::is_nothrow_default_constructible_v<std::remove_cvref_t<Implied>>, "imply<T, Implied>: Implied must be nothrow default constructible");
     using U = std::remove_cvref_t<Implied>;
     const ComponentId implying = componentId<T>(), implied = componentId<U>();
+
     OLY_ASSERT(iterationDepth() == 0, "imply type={} during iteration={}", typeInfo(implying).name, iterationDepth());
     OLY_ASSERT(implying >= componentIndex_.size() || componentIndex_[implying].size() == 0, "imply type={} after an archetype contains it",
                typeInfo(implying).name);
@@ -471,6 +484,7 @@ namespace oly::ecs {
     using U = std::remove_cvref_t<T>;
     static_assert(!std::is_empty_v<U>, "get<Tag> is not allowed");
     const ComponentId componentId = oly::ecs::componentId<U>();
+
     OLY_ASSERT(isAlive(entity) && hasById(entity, componentId), "get e={}:{} type={}", entity.index, entity.generation,
                typeInfo(componentId).name);
 
@@ -486,6 +500,7 @@ namespace oly::ecs {
     using U = std::remove_cvref_t<T>;
     static_assert(!std::is_empty_v<U>, "get<Tag> is not allowed");
     const ComponentId componentId = oly::ecs::componentId<U>();
+
     OLY_ASSERT(isAlive(entity) && hasById(entity, componentId), "get e={}:{} type={}", entity.index, entity.generation,
                typeInfo(componentId).name);
     OLY_ASSERT(tick <= changeTick_, "get e={}:{} type={} tick={} above the change tick={}", entity.index, entity.generation,
@@ -533,6 +548,7 @@ namespace oly::ecs {
     const ComponentId componentId = oly::ecs::componentId<U>();
     uint32_t row = 0;
     const detail::Column* column = locate(entity, componentId, row);
+
     OLY_ASSERT(column != nullptr, "changeTickOf e={}:{} type={}", entity.index, entity.generation, typeInfo(componentId).name);
 
     return column->ticks[row];
@@ -542,6 +558,7 @@ namespace oly::ecs {
   std::remove_cvref_t<T>& World::insertResource(T&& value) {
     using U = std::remove_cvref_t<T>;
     const ResourceId id = resourceId<U>();
+
     OLY_ASSERT(resources_.find(id) == nullptr, "insertResource type={} already inserted", resourceName(id));
 
     std::unique_ptr<U> owned(new U(std::forward<T>(value)));
@@ -558,6 +575,7 @@ namespace oly::ecs {
   T& World::resource() {
     const ResourceId id = resourceId<T>();
     void* object = resources_.find(id);
+
     OLY_ASSERT(object != nullptr, "resource type={} not inserted", resourceName(id));
 
     return *static_cast<T*>(object);
@@ -575,6 +593,7 @@ namespace oly::ecs {
 
     detail::Signature with{componentId<std::remove_const_t<Ts>>()...}, without;
     ComponentId changed = detail::NoComponent;
+
     (detail::addFilter(with, without, filters), ...);
     (detail::noteChanged(changed, filters), ...);
     detail::sortUnique(with);
@@ -588,9 +607,12 @@ namespace oly::ecs {
     }
 
     auto created = std::make_unique<Q>(&iterating_, &changeTick_, with, without, changed);
-    created->initialize(archetypes_, smallestIndex(with));
     Q& reference = *created;
+
+    created->initialize(archetypes_, smallestIndex(with));
     registerQuery(std::move(key), std::move(created));
+
     return reference;
   }
+
 }

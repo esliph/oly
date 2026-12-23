@@ -26,6 +26,7 @@ using oly::render2d::Statistics;
 using oly::render2d::TileChunk;
 
 namespace {
+
   constexpr uint32_t ChunkCount = 3;
 
   using Step = std::function<void(Commands&, Lookup<TileChunk>&)>;
@@ -132,13 +133,16 @@ namespace {
   EngineConfig pipelined() {
     return EngineConfig{.threadCount = 2, .pipelined = true};
   }
+
 }
 
 TEST_CASE("N chunks upload once, then nothing while they do not change") {
   EngineConfig config;
+
   SUBCASE("sequential") {
     config = sequential();
   }
+
   SUBCASE("pipelined") {
     config = pipelined();
   }
@@ -154,14 +158,17 @@ TEST_CASE("N chunks upload once, then nothing while they do not change") {
 
 TEST_CASE("changing one tile of one chunk uploads that chunk exactly once") {
   EngineConfig config;
+
   SUBCASE("sequential") {
     config = sequential();
   }
+
   SUBCASE("pipelined") {
     config = pipelined();
   }
 
   Session session(config);
+
   session.settle();
   session.script().update = [entity = session.chunks[1]](Commands&, Lookup<TileChunk>& chunks) { chunks.get(entity).tiles[5] = 99; };
 
@@ -173,14 +180,17 @@ TEST_CASE("changing one tile of one chunk uploads that chunk exactly once") {
 
 TEST_CASE("a write that leaves the tiles as they were uploads nothing") {
   EngineConfig config;
+
   SUBCASE("sequential") {
     config = sequential();
   }
+
   SUBCASE("pipelined") {
     config = pipelined();
   }
 
   Session session(config);
+
   session.settle();
   session.script().update = [entity = session.chunks[1]](Commands&, Lookup<TileChunk>& chunks) { chunks.get(entity).tiles[5] = 1; };
 
@@ -191,14 +201,17 @@ TEST_CASE("a write that leaves the tiles as they were uploads nothing") {
 
 TEST_CASE("a destroyed chunk entity is freed") {
   EngineConfig config;
+
   SUBCASE("sequential") {
     config = sequential();
   }
+
   SUBCASE("pipelined") {
     config = pipelined();
   }
 
   Session session(config);
+
   session.settle();
   session.script().update = [entity = session.chunks[1]](Commands& commands, Lookup<TileChunk>&) { commands.destroy(entity); };
 
@@ -210,14 +223,17 @@ TEST_CASE("a destroyed chunk entity is freed") {
 
 TEST_CASE("a chunk entity that loses its TileChunk is freed") {
   EngineConfig config;
+
   SUBCASE("sequential") {
     config = sequential();
   }
+
   SUBCASE("pipelined") {
     config = pipelined();
   }
 
   Session session(config);
+
   session.settle();
   session.script().update = [entity = session.chunks[1]](Commands& commands, Lookup<TileChunk>&) { commands.remove<TileChunk>(entity); };
 
@@ -229,27 +245,35 @@ TEST_CASE("a chunk entity that loses its TileChunk is freed") {
 
 TEST_CASE("a chunk destroyed and another spawned in the same step free one and upload one") {
   EngineConfig config;
+
   SUBCASE("sequential") {
     config = sequential();
   }
+
   SUBCASE("pipelined") {
     config = pipelined();
   }
 
   Session session(config);
+
   session.settle();
+
   const Entity old = session.chunks[1];
   Entity fresh{};
+
   session.script().before = [old](Commands& commands, Lookup<TileChunk>&) { commands.destroy(old); };
+
   session.script().update = [&fresh](Commands& commands, Lookup<TileChunk>&) {
     TileChunk chunk{};
     chunk.tiles.fill(1);
+
     fresh = commands.spawn(Position{1.0f, 0.0f}, chunk);
   };
 
   session.frames(10);
 
   REQUIRE(fresh.index == old.index);
+
   CHECK(session.totals().freed == 1);
   CHECK(session.totals().uploaded == 1);
   CHECK(session.statistics().residentChunks == 3);

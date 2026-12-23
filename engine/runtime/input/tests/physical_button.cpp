@@ -5,6 +5,7 @@
 #include <utility>
 
 namespace {
+
   using oly::input::Key;
   using oly::input::MouseButton;
   using oly::input::PhysicalButton;
@@ -13,6 +14,7 @@ namespace {
     Key key;
     uint32_t usage;
   };
+
 }
 
 TEST_CASE("HID table samples") {

@@ -9,7 +9,9 @@
 #include "railgun/schema.generated.hpp"
 
 namespace railgun {
+
   namespace {
+
     void fireRailgun(oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Res<const oly::camera2d::Camera> camera, oly::app::Commands commands) {
       if (!actionMap->button(fire).pressed) {
         return;
@@ -27,10 +29,12 @@ namespace railgun {
         }
       });
     }
+
   }
 
   void Plugin::install(oly::app::Engine& engine) {
     engine.addSystem<&fireRailgun>(oly::app::UpdateAfter{}, "fireRailgun").inSet<Railgun>();
     engine.addSystem<&expireSlugs>(oly::app::UpdateAfter{}, "expireSlugs").inSet<Railgun>();
   }
+
 }

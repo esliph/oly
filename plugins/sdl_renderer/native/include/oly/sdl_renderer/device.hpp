@@ -5,6 +5,7 @@
 struct SDL_Renderer;
 
 namespace oly::sdl_renderer {
+
   // The GpuDevice over an SDL_Renderer on the window of the HostWindow. A draw system takes FrameRes<sdl_renderer::Device> and
   // draws on renderer(); it is mutable, so two draw systems of one phase need an order.
   class Device final : public app::GpuDevice {
@@ -36,4 +37,5 @@ namespace oly::sdl_renderer {
    private:
     void applyVsync();
   };
+
 }

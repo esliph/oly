@@ -53,7 +53,6 @@ const mouseButtonBits: readonly (readonly [number, ButtonName])[] = [
 // The browser methods require `this` = window; hence the wrapped functions.
 function globalEnvironment(): InputEnvironment {
   const target = globalThis as unknown as InputWindow;
-
   return {
     window: {
       addEventListener: (type: string, listener: unknown) => {
@@ -67,9 +66,8 @@ function globalEnvironment(): InputEnvironment {
 }
 
 /**
- * Delivers keyboard and mouse to the target: keys by W3C `code`, mouse buttons by the `buttons` mask (pressing counts only
- * on the canvas, releasing anywhere in the window) and `releaseAll` on `blur`. The pointer position comes out in canvas pixels, not screen pixels. Pointer
- * events while the canvas has no size are ignored. `detach` removes the listeners; calling it again does nothing.
+ * A mouse press counts only on the canvas, a release anywhere in the window. The pointer position comes out in canvas
+ * pixels, not screen pixels, and pointer events while the canvas has no size are ignored. `detach` may be called again.
  */
 export function attachBrowserInput(
   target: InputTarget,
@@ -92,17 +90,19 @@ export function attachBrowserInput(
 
     const x = ((event.clientX - rect.left) * canvas.width) / rect.width;
     const y = ((event.clientY - rect.top) * canvas.height) / rect.height;
+    const inside = x >= 0 && x < canvas.width && y >= 0 && y < canvas.height;
+
     actions.pointerMove(x, y);
 
-    return { inside: x >= 0 && x < canvas.width && y >= 0 && y < canvas.height };
+    return { inside };
   };
 
-  // A press counts only inside the canvas; a release counts anywhere in the window.
   const syncMouseButtons = (buttons: number, allowPress: boolean): void => {
     for (const [bit, button] of mouseButtonBits) {
       const down = (buttons & bit) !== 0;
+      const isNewPress = down && allowPress && !heldMouseButtons.has(button);
 
-      if (down && allowPress && !heldMouseButtons.has(button)) {
+      if (isNewPress) {
         heldMouseButtons.add(button);
         actions.buttonDown(button);
       } else if (!down && heldMouseButtons.delete(button)) {
@@ -145,6 +145,7 @@ export function attachBrowserInput(
 
   const onPointerMove = (event: PointerInput): void => {
     const position = moveToCanvasPosition(event);
+
     syncMouseButtons(event.buttons, position?.inside === true);
   };
 
@@ -175,6 +176,7 @@ export function attachBrowserInput(
       }
 
       attached = false;
+
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);

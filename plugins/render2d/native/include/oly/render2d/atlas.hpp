@@ -7,6 +7,7 @@
 #include "oly/render2d/schema.generated.hpp"
 
 namespace oly::render2d {
+
   struct AtlasRectangle {
     uint16_t x;
     uint16_t y;
@@ -28,4 +29,5 @@ namespace oly::render2d {
 
   // ".atlas". The Plugin calls it; a tool or a test with its own AssetServer calls it too.
   void registerAtlasLoader(assets::AssetServer& server);
+
 }

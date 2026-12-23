@@ -95,4 +95,5 @@ fi
 # for a remote host.
 (cd "$builds" && tar --owner=0 --group=0 --numeric-owner -czf "$name.tar.gz.part" "$name") || fail 1 "could not write the archive"
 mv "$builds/$name.tar.gz.part" "$out/$name.tar.gz" || fail 1 "could not move the archive to $out"
+
 printf 'package: %s\n' "$out/$name.tar.gz"

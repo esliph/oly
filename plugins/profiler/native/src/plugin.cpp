@@ -6,7 +6,9 @@
 #include "oly/core/assert.hpp"
 
 namespace oly::profiler {
+
   namespace detail {
+
     struct RecorderHandle {
       Plugin* plugin;
 
@@ -14,9 +16,11 @@ namespace oly::profiler {
         plugin->recordFinishedFrame();
       }
     };
+
   }
 
   namespace {
+
     void record(app::FrameRes<const detail::RecorderHandle> handle) {
       handle->record();
     }
@@ -51,6 +55,7 @@ namespace oly::profiler {
 
     Interval* writeStep(Interval* out, const app::FrameRecord& record, uint32_t step, uint32_t callingLane, uint32_t markLane) {
       const app::StepTiming& bounds = record.steps()[step];
+
       *out++ = Interval{bounds.startNanoseconds, bounds.endNanoseconds, "step", {}, markLane, 0, IntervalKind::Step};
 
       const std::span<const app::SystemTiming> systems = record.stepSystems(step);
@@ -89,6 +94,7 @@ namespace oly::profiler {
 
       return count;
     }
+
   }
 
   Plugin::Plugin(Config config)
@@ -215,13 +221,17 @@ namespace oly::profiler {
 
     const size_t count = intervalCount(record);
     const size_t first = reserveIntervals(count);
+
     const app::FrameTiming& timing = record.frame();
     const app::FrameTiming bounds = boundsOf(timing);
+
     const bool pipelined = engine_->pipelined();
+
     // The steps a pipelined frame joined ran beside the frame before: its bar is the frame thread's span, or every bar of a steady
     // frame rate would include the previous render.
     const uint64_t start = pipelined ? timing.extractStartNanoseconds : std::min(bounds.stepsStartNanoseconds, timing.extractStartNanoseconds);
     const uint64_t end = pipelined ? std::max(timing.extractEndNanoseconds, timing.renderEndNanoseconds) : std::max({bounds.stepsEndNanoseconds, timing.extractEndNanoseconds, timing.renderEndNanoseconds});
+
     const uint32_t stepLane = pipelined ? SimulationLane : FrameThreadLane;
     const uint32_t stepMarkLane = pipelined ? SimulationLane : FramesLane;
 
@@ -245,4 +255,5 @@ namespace oly::profiler {
     slots_[(oldest_ + kept_) % slots_.size()] = Slot{seen_, timing, first, count};
     ++kept_;
   }
+
 }

@@ -37,10 +37,10 @@ const ActionValid = 8;
 
 /**
  * Bindings and host input go to the C++ core, which keeps the state; reads come from the snapshot in the WASM heap,
- * without crossing the boundary. The same object serves the `Engine` and the contexts. Throws ContractError for a button outside the
- * W3C table, an action from another schema or of another kind, a non-finite pointer and a disposed `Engine`.
+ * without crossing the boundary. The same object serves the `Engine` and the contexts.
  */
 export class ActionMap {
+
   readonly #runtime: Runtime;
   readonly #bridge: Bridge;
   readonly #engineHandle: number;
@@ -90,12 +90,14 @@ export class ActionMap {
   bind(action: ActionType, target: ButtonName | Axis2dBinding): void {
     if (typeof target === "string") {
       const index = this.#indexOf("bind", action, "button");
+
       this.#bridge.engineBindButton(this.#engineHandle, index, usageOf("bind", target));
 
       return;
     }
 
     const index = this.#indexOf("bind", action, "axis2d");
+
     this.#bridge.engineBindAxis2d(
       this.#engineHandle,
       index,
@@ -108,6 +110,7 @@ export class ActionMap {
 
   clearBindings(action: ActionType): void {
     this.#assertUsable("clearBindings");
+
     const index = actionIndexOf(this.#runtime, action);
 
     this.#bridge.engineClearBindings(this.#engineHandle, index);
@@ -149,6 +152,7 @@ export class ActionMap {
 
   #indexOf(operation: string, action: ActionType, expected: ActionKind): number {
     this.#assertUsable(operation);
+
     const index = actionIndexOf(this.#runtime, action);
 
     if (action.actionKind !== expected) {

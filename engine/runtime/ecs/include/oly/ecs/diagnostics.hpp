@@ -10,6 +10,7 @@
 #include "oly/ecs/component.hpp"
 
 namespace oly::ecs {
+
   class World;
 
   struct ArchetypeStats {
@@ -39,4 +40,5 @@ namespace oly::ecs {
   uint64_t signatureLookupCount(const World& world);
   uint32_t archetypeCount(const World& world); // live archetypes
   uint64_t archetypeRemovalCount(const World& world); // removed by collectArchetypes since the World was created
+
 }

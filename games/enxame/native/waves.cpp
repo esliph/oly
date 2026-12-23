@@ -3,13 +3,16 @@
 #include "workloads/s8w_waves.hpp"
 
 namespace enxame {
+
   namespace {
+
     template <class Modifier>
     void addModifierByChance(oly::app::Commands& commands, uint64_t& randomState, float probability, oly::ecs::Entity entity) {
       if (chance(randomState, probability)) {
         commands.add(entity, Modifier{});
       }
     }
+
   }
 
   // The modifier tags have no behaviour: S8 only counts the archetypes they make.
@@ -69,4 +72,5 @@ namespace enxame {
       commands.destroy(entity);
     });
   }
+
 }

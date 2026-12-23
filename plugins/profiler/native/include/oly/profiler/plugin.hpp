@@ -12,15 +12,20 @@
 #include "oly/app/timing.hpp"
 
 namespace oly::app {
+
   class Engine;
   class FrameRecord;
+
 }
 
 namespace oly::profiler::detail {
+
   struct RecorderHandle;
+
 }
 
 namespace oly::profiler {
+
   // The extraction phase, before app::Extract, where the profiler copies the frame that finished.
   struct Record {};
 
@@ -91,12 +96,15 @@ namespace oly::profiler {
     // Turns timing on and registers the copy system; the ring holds Config::frames frames. Nothing else may turn timing off or on
     // again while it records.
     void start();
+
     bool started() const noexcept {
       return started_;
     }
+
     void setFrozen(bool frozen) noexcept {
       frozen_ = frozen;
     }
+
     bool frozen() const noexcept {
       return frozen_;
     }
@@ -104,8 +112,10 @@ namespace oly::profiler {
     uint32_t frameCount() const noexcept {
       return kept_;
     }
+
     // Index 0 is the oldest kept frame. The intervals are overwritten by a later frame.
     FrameSample frame(uint32_t index) const;
+
     uint32_t laneCount() const noexcept;
     std::string laneName(uint32_t lane) const;
 
@@ -120,4 +130,5 @@ namespace oly::profiler {
     size_t reserveIntervals(size_t count);
     void evictOldest();
   };
+
 }

@@ -6,7 +6,9 @@
 #include <tuple>
 
 namespace oly::render2d::detail {
+
   namespace {
+
     constexpr uint32_t SignBit = 0x80000000u;
 
     void fitIndices(uint32_t count, std::vector<uint32_t>& indices) {
@@ -77,6 +79,7 @@ namespace oly::render2d::detail {
       std::sort(order.displaced.begin(), order.displaced.end(), before);
       mergeDisplaced(order.indices, kept, order.displaced, before);
     }
+
   }
 
   uint32_t depthOrder(float depth) noexcept {
@@ -110,4 +113,5 @@ namespace oly::render2d::detail {
       return std::tuple(first.layer, entityKey(first.entity)) < std::tuple(second.layer, entityKey(second.entity));
     });
   }
+
 }

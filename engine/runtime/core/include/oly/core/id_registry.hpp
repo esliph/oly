@@ -10,6 +10,7 @@
 #include "oly/core/stable_id.hpp"
 
 namespace oly::core {
+
   inline constexpr uint32_t UnresolvedId = 0;
 
   // Maps a stable id to a dense id, assigned from 1 in resolution order. Not for persisting.
@@ -19,12 +20,12 @@ namespace oly::core {
     std::unordered_map<StableId, uint32_t> idByStableId_;
 
    public:
-    // The id of `stableId`, assigning the next one on the first call. The same stable id with another name is a
-    // collision (OLY_ASSERT naming both names and the id).
+    // Assigns the next id on the first call with `stableId`.
     uint32_t resolve(StableId stableId, std::string_view qualifiedName);
     uint32_t find(StableId stableId) const noexcept; // UnresolvedId when absent
-    std::string_view name(uint32_t id) const; // id in [1, count()]
+    std::string_view name(uint32_t id) const;
     StableId stableId(uint32_t id) const;
     uint32_t count() const noexcept;
   };
+
 }

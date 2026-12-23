@@ -5,14 +5,17 @@
 #include "oly/core/assert.hpp"
 
 namespace oly::app::detail {
+
   SimulationThread::~SimulationThread() {
     wait();
 
     if (thread_.joinable()) {
       {
         std::lock_guard<std::mutex> lock(mutex_);
+
         stopping_ = true;
       }
+
       changed_.notify_all();
       thread_.join();
     }
@@ -21,7 +24,9 @@ namespace oly::app::detail {
   void SimulationThread::launch(void (*work)(void* context), void* context) {
     {
       std::lock_guard<std::mutex> lock(mutex_);
+
       OLY_ASSERT(!busy_, "SimulationThread::launch: the previous work is still running");
+
       work_ = work;
       context_ = context;
       pending_ = true;
@@ -42,6 +47,7 @@ namespace oly::app::detail {
     }
 
     std::unique_lock<std::mutex> lock(mutex_);
+
     changed_.wait(lock, [this] { return !busy_; });
 
     return std::exchange(error_, nullptr);
@@ -50,6 +56,7 @@ namespace oly::app::detail {
   void SimulationThread::signalStarted() noexcept {
     {
       std::lock_guard<std::mutex> lock(mutex_);
+
       started_ = true;
     }
 
@@ -58,12 +65,12 @@ namespace oly::app::detail {
 
   void SimulationThread::waitUntilStarted() noexcept {
     std::unique_lock<std::mutex> lock(mutex_);
+
     changed_.wait(lock, [this] { return started_ || !busy_; });
   }
 
   bool SimulationThread::running() const noexcept {
     std::lock_guard<std::mutex> lock(mutex_);
-
     return busy_;
   }
 
@@ -73,6 +80,7 @@ namespace oly::app::detail {
 
   void SimulationThread::loop() {
     workerId_.store(std::this_thread::get_id());
+
     std::unique_lock<std::mutex> lock(mutex_);
 
     while (true) {
@@ -83,11 +91,14 @@ namespace oly::app::detail {
       }
 
       pending_ = false;
+
       void (*work)(void*) = work_;
       void* context = context_;
+
       lock.unlock();
 
       std::exception_ptr error;
+
       try {
         work(context);
       } catch (...) {
@@ -100,4 +111,5 @@ namespace oly::app::detail {
       changed_.notify_all();
     }
   }
+
 }

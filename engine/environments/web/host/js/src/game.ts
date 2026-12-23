@@ -20,8 +20,8 @@ export interface GameOptions {
   readonly engine?: EngineConfig;
 }
 
-/** The game itself: its options and its own state. */
 export abstract class Game {
+
   readonly options: GameOptions;
 
   protected constructor(options: GameOptions) {
@@ -53,7 +53,6 @@ function globalGameEnvironment(): GameEnvironment {
   return {
     canvasById: (id) => {
       const element = globalThis.document.getElementById(id);
-
       return element instanceof HTMLCanvasElement ? element : null;
     },
     showError: (message) => {
@@ -80,9 +79,8 @@ function findCanvas(canvas: string | HTMLCanvasElement, environment: GameEnviron
 }
 
 /**
- * Finds the canvas, loads the runtime, creates the engine, calls `game.onStart`, attaches the input and starts the
- * loop, in this order. When a step throws or rejects, it undoes what already happened, writes
- * `Error starting the game: <message>` into the page and rejects with the same value.
+ * When a step throws or rejects, it undoes what already happened, writes `Error starting the game: <message>` into the page
+ * and rejects with the same value.
  */
 export async function runGame(game: Game, environment: GameEnvironment = globalGameEnvironment()): Promise<BrowserGame> {
   let engine: Engine | undefined;
@@ -103,16 +101,19 @@ export async function runGame(game: Game, environment: GameEnvironment = globalG
 
     const runtime = await environment.loadRuntime(options.module, options.namespaces);
     const startedEngine = runtime.createEngine(options.engine);
+
     engine = startedEngine;
 
     game.onStart(startedEngine, canvas);
 
     const attachedInput = environment.attachBrowserInput(startedEngine, canvas);
+
     input = attachedInput;
 
     // The host loop calls this wrapper, not the engine: the flag is how `stop` knows it runs inside a frame (a system,
     // a handler, a hook or a task), without any change to Engine.
     let inFrame = false;
+
     const startedLoop = environment.runInBrowser({
       frame(nowSeconds) {
         inFrame = true;
@@ -125,6 +126,7 @@ export async function runGame(game: Game, environment: GameEnvironment = globalG
       },
       setHidden: (hidden) => startedEngine.setHidden(hidden),
     });
+
     loop = startedLoop;
 
     let stopped = false;
@@ -135,11 +137,13 @@ export async function runGame(game: Game, environment: GameEnvironment = globalG
         if (inFrame) {
           throw new ContractError("stop: game in frame; stop after the frame");
         }
+
         if (stopped) {
           return;
         }
 
         stopped = true;
+
         startedLoop.stop();
         attachedInput.detach();
         startedEngine.dispose();
@@ -149,7 +153,10 @@ export async function runGame(game: Game, environment: GameEnvironment = globalG
     loop?.stop();
     input?.detach();
     engine?.dispose();
-    environment.showError(`Error starting the game: ${error instanceof Error ? error.message : String(error)}`);
+
+    const message = error instanceof Error ? error.message : String(error);
+
+    environment.showError(`Error starting the game: ${message}`);
 
     throw error;
   }

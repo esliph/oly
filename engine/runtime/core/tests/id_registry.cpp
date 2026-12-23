@@ -13,7 +13,9 @@ TEST_CASE("ids start at 1 in resolution order") {
 
 TEST_CASE("resolving again returns the same id") {
   oly::core::IdRegistry registry;
-  uint32_t first = registry.resolve(0x10, "a::A");
+
+  const uint32_t first = registry.resolve(0x10, "a::A");
+
   registry.resolve(0x20, "b::B");
 
   CHECK(registry.resolve(0x10, "a::A") == first);
@@ -22,6 +24,7 @@ TEST_CASE("resolving again returns the same id") {
 
 TEST_CASE("find returns UnresolvedId for an unknown id") {
   oly::core::IdRegistry registry;
+
   registry.resolve(0x10, "a::A");
 
   CHECK(registry.find(0x99) == oly::core::UnresolvedId);
@@ -30,8 +33,10 @@ TEST_CASE("find returns UnresolvedId for an unknown id") {
 
 TEST_CASE("name and stableId return what was resolved") {
   oly::core::IdRegistry registry;
+
   registry.resolve(0x10, "a::A");
-  uint32_t second = registry.resolve(0x20, "b::B");
+
+  const uint32_t second = registry.resolve(0x20, "b::B");
 
   CHECK(registry.name(second) == "b::B");
   CHECK(registry.stableId(second) == 0x20);

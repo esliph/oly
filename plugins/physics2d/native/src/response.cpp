@@ -6,10 +6,11 @@
 #include "oly/shapes2d/penetration.hpp"
 
 namespace oly::physics2d {
+
   namespace {
-    // 16 = response_steps "a crowd does not push a body into a wall it touches" (8 bodies driven into one pinned to a wall):
-    // 4 and 8 passes let a follower cross the centre of the pinned body and push it off the wall, 10 failed once, 12 passed
-    // (measured 2026-12-15). Each pass halves a pair's overlap, and a pass that corrects nothing ends the loop.
+
+    // Measured 2026-12-15 with response_steps "a crowd does not push a body into a wall it touches": 4 and 8 passes let a follower
+    // cross the centre of the pinned body and push it off the wall, 10 failed once, 12 passed. Each pass halves a pair's overlap.
     constexpr uint32_t PassCount = 16;
 
     shapes2d::WorldCircle translated(const shapes2d::WorldCircle& shape, float x, float y) {
@@ -46,8 +47,10 @@ namespace oly::physics2d {
 
       shapeOf(colliders, first, [&](const auto& firstShape) {
         shapeOf(colliders, second, [&](const auto& secondShape) {
-          result = penetrationOrdered(translated(firstShape, scratch.displacementX[first], scratch.displacementY[first]),
-                                      translated(secondShape, scratch.displacementX[second], scratch.displacementY[second]));
+          const auto movedFirst = translated(firstShape, scratch.displacementX[first], scratch.displacementY[first]);
+          const auto movedSecond = translated(secondShape, scratch.displacementX[second], scratch.displacementY[second]);
+
+          result = penetrationOrdered(movedFirst, movedSecond);
         });
       });
 
@@ -126,6 +129,7 @@ namespace oly::physics2d {
         return pair.depth != other.depth ? pair.depth > other.depth : pair.pair < other.pair;
       });
     }
+
   }
 
   void resolvePairs(const ColliderSet& colliders, float slop, ResponseScratch& scratch) {
@@ -147,4 +151,5 @@ namespace oly::physics2d {
       }
     }
   }
+
 }

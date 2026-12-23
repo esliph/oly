@@ -18,6 +18,7 @@
 struct ImGuiContext;
 
 namespace oly::inspector_imgui::detail {
+
   // The ImGui context, its two backends and the state of the panel. Its destructor shuts the backends down, so the
   // device must still exist when it runs.
   class Frontend {
@@ -92,4 +93,5 @@ namespace oly::inspector_imgui::detail {
     inspector::Plugin* inspector;
     profiler::Plugin* profiler;
   };
+
 }

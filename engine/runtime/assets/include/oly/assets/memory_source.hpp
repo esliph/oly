@@ -13,6 +13,7 @@
 #include "oly/assets/source.hpp"
 
 namespace oly::assets {
+
   class MemorySource final : public AssetSource {
    private:
     struct File {
@@ -34,4 +35,5 @@ namespace oly::assets {
 
     std::optional<uint64_t> modificationStamp(std::string_view path) override;
   };
+
 }

@@ -8,7 +8,9 @@
 #include "oly/core/id_registry.hpp"
 
 namespace oly::input {
+
   namespace {
+
     constexpr float diagonalScale = 0.70710678f;
 
     bool contains(const std::vector<PhysicalButton>& buttons, PhysicalButton button) {
@@ -24,11 +26,12 @@ namespace oly::input {
     }
 
     float axisValue(bool positive, bool negative) {
-      return (positive ? 1.0f : 0.0f) - (negative ? 1.0f : 0.0f);
-    }
-  }
+      const float positivePart = positive ? 1.0f : 0.0f;
+      const float negativePart = negative ? 1.0f : 0.0f;
 
-  namespace {
+      return positivePart - negativePart;
+    }
+
     struct ActionRegistry {
       core::IdRegistry ids;
       std::vector<ActionKind> kinds;
@@ -38,6 +41,7 @@ namespace oly::input {
       static ActionRegistry instance;
       return instance;
     }
+
   }
 
   ActionId resolveAction(core::StableId stableId, std::string_view qualifiedName, ActionKind kind) {
@@ -70,6 +74,7 @@ namespace oly::input {
 
   ActionKind actionKind(ActionId action) {
     const ActionRegistry& actions = registry();
+
     OLY_ASSERT(action >= 1 && action <= actions.kinds.size(), "actionKind: action id {} is not resolved ({} resolved)", action,
                actions.kinds.size());
 
@@ -97,6 +102,7 @@ namespace oly::input {
 
   ButtonAction ActionMap::declareButton(std::string_view qualifiedName) {
     const ButtonAction action = buttonAction(qualifiedName);
+
     declare(action.id);
 
     return action;
@@ -104,6 +110,7 @@ namespace oly::input {
 
   Axis2dAction ActionMap::declareAxis2d(std::string_view qualifiedName) {
     const Axis2dAction action = axis2dAction(qualifiedName);
+
     declare(action.id);
 
     return action;
@@ -111,6 +118,7 @@ namespace oly::input {
 
   PointerAction ActionMap::declarePointer(std::string_view qualifiedName) {
     const PointerAction action = pointerAction(qualifiedName);
+
     declare(action.id);
 
     return action;
@@ -282,6 +290,7 @@ namespace oly::input {
     checkKind("button", action.id, ActionKind::Button);
 
     const uint32_t flags = snapshot_[action.id].flags;
+
     return ButtonState{(flags & ActionPressed) != 0, (flags & ActionHeld) != 0, (flags & ActionReleased) != 0};
   }
 
@@ -295,6 +304,7 @@ namespace oly::input {
     checkKind("pointer", action.id, ActionKind::Pointer);
 
     const ActionState& state = snapshot_[action.id];
+
     return PointerState{state.x, state.y, (state.flags & ActionValid) != 0};
   }
 
@@ -332,4 +342,5 @@ namespace oly::input {
 
     return false;
   }
+
 }

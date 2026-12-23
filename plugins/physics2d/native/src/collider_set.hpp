@@ -8,6 +8,7 @@
 #include "oly/shapes2d/schema.generated.hpp"
 
 namespace oly::physics2d {
+
   constexpr uint64_t entityKey(ecs::Entity entity) noexcept {
     return (uint64_t(entity.index) << 32) | entity.generation;
   }
@@ -92,4 +93,5 @@ namespace oly::physics2d {
         break;
     }
   }
+
 }

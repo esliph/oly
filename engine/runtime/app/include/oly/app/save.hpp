@@ -4,6 +4,7 @@
 #include <vector>
 
 namespace oly::app {
+
   // What Engine::restore did with a save. A refused save leaves the World and the Engine unchanged.
   struct LoadReport {
     std::string refusal; // empty when the save was loaded; otherwise why
@@ -18,4 +19,5 @@ namespace oly::app {
       return refusal.empty();
     }
   };
+
 }

@@ -3,10 +3,13 @@
 #include "statistics.hpp"
 
 namespace enxame {
+
   namespace {
+
     // After a measured frame: the period with the fence wait, the refill of the drained GPU queue, and the join of the
     // fixed steps the pipelined Engine launches to catch up on the wait.
     constexpr uint64_t PerturbedPeriods = 3;
+
   }
 
   SampleWindow::SampleWindow(size_t capacity)
@@ -34,6 +37,7 @@ namespace enxame {
     }
 
     std::vector<uint64_t> sorted = values_;
+
     return percentile(sorted, percent);
   }
 
@@ -51,7 +55,9 @@ namespace enxame {
     renders_.add(renderNanoseconds);
 
     // render2d publishes a measurement on the frame after the measured one, and repeats it until the next.
-    if (frames_ > 0 && measured(frames_ - 1) && gpuNanoseconds != 0) {
+    const bool isNewGpuMeasurement = frames_ > 0 && measured(frames_ - 1) && gpuNanoseconds != 0;
+
+    if (isNewGpuMeasurement) {
       gpus_.add(gpuNanoseconds);
     }
 
@@ -86,4 +92,5 @@ namespace enxame {
   bool FrameSamples::periodPerturbed(uint64_t frame) const noexcept {
     return frame >= measureEvery_ && frame % measureEvery_ < PerturbedPeriods;
   }
+
 }

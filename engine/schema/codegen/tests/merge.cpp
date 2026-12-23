@@ -12,6 +12,7 @@
 #include "oly/schema/schema.hpp"
 
 namespace {
+
   const std::filesystem::path corpus = OLY_SCHEMA_CORPUS;
 
   const oly::schema::PluginSource counting{"counting", "counting.oly", "component Counter { value: u32 }\nevent Counted { value: u32 }\n"};
@@ -21,6 +22,7 @@ namespace {
   std::string readText(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
     std::ostringstream text;
+
     text << file.rdbuf();
 
     return text.str();
@@ -34,6 +36,7 @@ namespace {
     }
 
     std::sort(entries.begin(), entries.end());
+
     return entries;
   }
 
@@ -56,7 +59,6 @@ namespace {
   // A corpus plugin file is "<order>-<plugin>.oly"; the order only sorts the files. Its first line may be "# uses: <plugin>[, <plugin>...]".
   oly::schema::PluginSource pluginSourceOf(const std::filesystem::path& file) {
     const std::string stem = file.stem().string();
-
     return {stem.substr(stem.find('-') + 1), file.filename().string(), readText(file), false, usesOf(readText(file))};
   }
 
@@ -67,6 +69,7 @@ namespace {
   oly::core::StableId everyNameHashesToZero(std::string_view) {
     return 0;
   }
+
 }
 
 TEST_CASE("plugin declarations come first: ComponentId order, event order") {
@@ -77,13 +80,16 @@ TEST_CASE("plugin declarations come first: ComponentId order, event order") {
   CHECK(schema.types[0].namespaceName == "counting");
   CHECK(schema.types[1].name == "Position");
   CHECK(schema.types[1].namespaceName == "game");
+
   REQUIRE(schema.events.size() == 2);
   CHECK(schema.events[0].name == "Counted");
   CHECK(schema.events[0].namespaceName == "counting");
   CHECK(schema.events[1].name == "Hit");
+
   REQUIRE(schema.plugins.size() == 1);
   CHECK(schema.plugins[0].name == "counting");
   CHECK_FALSE(schema.plugins[0].engine);
+
   CHECK(schema.fileName == "game.oly");
 }
 
@@ -106,6 +112,7 @@ TEST_CASE("a game type's qualified name is game::<Name>, a plugin type's <plugin
 
   CHECK(oly::schema::qualifiedName(schema.types[0].namespaceName, schema.types[0].name) == "counting::Counter");
   CHECK(oly::schema::qualifiedName(schema.types[1].namespaceName, schema.types[1].name) == "game::Position");
+
   REQUIRE(schema.plugins.size() == 1);
   CHECK(schema.plugins[0].engine);
 }
@@ -210,6 +217,7 @@ TEST_CASE("a plugin declares an action; its handle is in the plugin's namespace"
   CHECK(schema.actions[0].namespaceName == "input");
   CHECK(schema.actions[0].stableId == oly::core::stableIdOf("input::jump"));
   CHECK(schema.actions[1].namespaceName == "game");
+
   CHECK(oly::schema::emitCppPluginHeader(schema).contains("namespace input {\n  inline const oly::input::ButtonAction jump = oly::input::buttonAction(\"input::jump\");"));
 }
 
@@ -221,11 +229,13 @@ TEST_CASE("a plugin declares a machine; its handles are in the plugin's namespac
   REQUIRE(schema.machines.size() == 2);
   CHECK(schema.machines[0].namespaceName == "modes");
   CHECK(schema.machines[1].namespaceName == "game");
+
   CHECK(oly::schema::emitCppPluginHeader(schema).contains("inline const oly::app::Machine waves = oly::app::machineOf<Waves>();"));
 }
 
 TEST_CASE("every merge corpus case matches the expectation of its game.oly") {
   const std::vector<std::filesystem::path> cases = entriesIn(corpus / "merge");
+
   REQUIRE(!cases.empty());
 
   for (const std::filesystem::path& folder : cases) {
@@ -239,7 +249,9 @@ TEST_CASE("every merge corpus case matches the expectation of its game.oly") {
 
     const std::string game = readText(folder / "game.oly");
     const std::string expectPrefix = "# expect: ";
+
     REQUIRE(game.starts_with(expectPrefix));
+
     const std::string expected = game.substr(expectPrefix.size(), game.find('\n') - expectPrefix.size());
 
     INFO(folder.filename().string());
@@ -258,24 +270,34 @@ TEST_CASE("--app merges the engine's file first: app::Clock leads the table, lai
   const oly::schema::Schema schema = oly::schema::mergeSchemas({&counting, 1}, gameSource, "game.oly", app);
 
   REQUIRE(schema.structs.size() == 1);
+
   const oly::schema::Type& clock = schema.structs.front();
+
   CHECK(oly::schema::qualifiedName(clock.namespaceName, clock.name) == "app::Clock");
   CHECK(clock.layout.size == 24);
   CHECK(clock.layout.alignment == 8);
   CHECK(clock.hasPadding);
+
   REQUIRE(clock.fields.size() == 3);
+
   CHECK(clock.fields[0].name == "steps");
   CHECK(clock.fields[0].scalar == oly::schema::ScalarType::U64);
   CHECK(clock.fields[0].offset == 0);
+
   CHECK(clock.fields[1].name == "accumulator");
   CHECK(clock.fields[1].scalar == oly::schema::ScalarType::F64);
   CHECK(clock.fields[1].offset == 8);
+
   CHECK(clock.fields[2].name == "paused");
   CHECK(clock.fields[2].scalar == oly::schema::ScalarType::U8);
   CHECK(clock.fields[2].offset == 16);
+
   const std::string reflection = oly::schema::emitCppReflection(schema);
+
   CHECK(reflection.find("{\"app::Clock\"") < reflection.find("{\"counting::Counter\""));
+
   const std::string header = oly::schema::emitCppHeader(schema);
+
   CHECK(header.contains("#include \"oly/app/schema.generated.hpp\"\n"));
   CHECK_FALSE(header.contains("struct Clock"));
 }
@@ -290,7 +312,9 @@ TEST_CASE("with --app every file may name app's types, and a plugin named app is
   REQUIRE(schema.types.size() == 2);
   CHECK(schema.types[0].fields[0].typeNamespace == "app");
   CHECK(schema.types[1].fields[0].typeNamespace == "app");
+
   CHECK(oly::schema::emitCppPluginHeader(schema).contains("#include \"oly/app/schema.generated.hpp\"\n"));
+
   CHECK_THROWS_WITH_AS(oly::schema::mergeSchemas({&impostor, 1}, "", "game.oly", app), "impostor.oly:1:1: plugin name \"app\" is reserved: game, app and oly belong to the engine and the game", oly::schema::SchemaError);
 }
 
@@ -302,10 +326,13 @@ TEST_CASE("the game names a plugin's asset in a handle by its namespace") {
   REQUIRE(schema.assets.size() == 1);
   CHECK(schema.assets[0].namespaceName == "railgun");
   CHECK(schema.assets[0].stableId == oly::core::stableIdOf("railgun::Ammo"));
+
   const oly::schema::Field& ammo = schema.types.at(1).fields.at(0);
+
   CHECK(ammo.kind == oly::schema::FieldKind::Handle);
   CHECK(ammo.typeNamespace == "railgun");
   CHECK(ammo.typeName == "Ammo");
+
   CHECK(schema.types[1].layout.size == 16);
 }
 

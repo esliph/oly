@@ -6,6 +6,7 @@
 #include "oly/app/system.hpp"
 
 namespace oly::counting {
+
   // The set of the systems that change Counter, so a system of another plugin orders itself against all of them.
   struct Counting {};
 
@@ -18,8 +19,7 @@ namespace oly::counting {
     uint32_t value = 0;
   };
 
-  // Test plugin: a CountingPhase system in the Counting set adds 1 to every Counter, and "counting.extractTotal" fills CounterTotal
-  // in app::Extract, where a client's system needs an order against it.
+  // "counting.extractTotal" fills CounterTotal in app::Extract: a client's system there needs an order against it.
   class Plugin : public app::Plugin {
    private:
     app::SystemId system_ = 0;
@@ -32,4 +32,5 @@ namespace oly::counting {
       return system_;
     }
   };
+
 }

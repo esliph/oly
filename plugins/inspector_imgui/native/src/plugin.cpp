@@ -8,7 +8,9 @@
 #include "oly/render2d/device.hpp"
 
 namespace oly::inspector_imgui {
+
   namespace {
+
     // Reads and edits the World, so it runs alone in its phase: the panel is built where no simulation step runs.
     void buildPanel(app::FrameRes<const detail::FrontendHandle> handle, app::FrameRes<native_host::Window> window, app::FrameRes<render2d::Device> device, const app::StepInfo& step, ecs::World&) {
       std::unique_ptr<detail::Frontend>& frontend = *handle->slot;
@@ -26,6 +28,7 @@ namespace oly::inspector_imgui {
         (*handle->slot)->submit();
       }
     }
+
   }
 
   Plugin::Plugin() = default;
@@ -50,4 +53,5 @@ namespace oly::inspector_imgui {
     engine.addSystem<&buildPanel>(Panel{}, "inspector_imgui.buildPanel");
     engine.addSystem<&drawOverlay>(Overlay{}, "inspector_imgui.drawOverlay");
   }
+
 }

@@ -9,6 +9,7 @@
 #include "tile_map.hpp"
 
 namespace enxame {
+
   // A World resource of the window build only: the TileMap version the chunk entities show.
   struct TerrainVersion {
     uint32_t synced = 0;
@@ -19,4 +20,5 @@ namespace enxame {
   uint16_t terrainTile(const TileMap& map, TilePosition tile);
 
   void syncTerrainChunks(oly::app::Res<const TileMap> map, oly::app::Res<TerrainVersion> version, oly::app::Query<const oly::essentials2d::Position, const oly::render2d::TileChunk> chunks, oly::app::Lookup<oly::render2d::TileChunk> writable);
+
 }

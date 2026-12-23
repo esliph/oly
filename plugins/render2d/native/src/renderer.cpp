@@ -14,7 +14,9 @@
 #include "tile.vert.spv.h"
 
 namespace oly::render2d::detail {
+
   namespace {
+
     constexpr uint32_t VerticesPerQuad = 6;
     constexpr uint32_t ChunkBytes = ChunkTiles * sizeof(uint16_t);
     // SDL's GPU API has no query for the device's limit, and a driver may accept a larger image and misbehave.
@@ -84,6 +86,7 @@ namespace oly::render2d::detail {
         info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
         info.target_info.color_target_descriptions = &color;
         info.target_info.num_color_targets = 1;
+
         pipeline = SDL_CreateGPUGraphicsPipeline(gpu, &info);
       }
 
@@ -168,6 +171,7 @@ namespace oly::render2d::detail {
       SDL_SetGPUViewport(pass, &viewport);
       SDL_SetGPUScissor(pass, &scissor);
     }
+
   }
 
   Renderer::Renderer(SDL_GPUDevice* gpu, SDL_GPUTextureFormat targetFormat)
@@ -181,9 +185,12 @@ namespace oly::render2d::detail {
     info.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     info.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     info.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+
     sampler_ = SDL_CreateGPUSampler(gpu, &info);
 
-    if (spritePipeline_ == nullptr || tilePipeline_ == nullptr || sampler_ == nullptr) {
+    const bool isIncomplete = spritePipeline_ == nullptr || tilePipeline_ == nullptr || sampler_ == nullptr;
+
+    if (isIncomplete) {
       release();
       fail("SDL GPU render2d pipelines");
     }
@@ -235,12 +242,14 @@ namespace oly::render2d::detail {
     }
 
     StagedChunk& staged = stagedChunks_.emplace_back();
+
     staged.buffer = found->second;
     std::copy(tiles.begin(), tiles.end(), staged.tiles.begin());
   }
 
   void Renderer::free(ecs::Entity entity) {
     const auto found = chunks_.find(entityKey(entity));
+
     if (found == chunks_.end()) {
       return;
     }
@@ -254,6 +263,7 @@ namespace oly::render2d::detail {
     orderChunks(drawList, chunkOrder_);
 
     SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(device.commandBuffer());
+
     syncAtlases(copy, drawList);
     flushChunks(copy);
     uploadSprites(copy, drawList);
@@ -265,6 +275,7 @@ namespace oly::render2d::detail {
     color.store_op = SDL_GPU_STOREOP_STORE;
 
     SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(device.commandBuffer(), &color, 1, nullptr);
+
     setLetterbox(pass, device);
     drawLayers(device, pass, drawList, view);
     SDL_EndGPURenderPass(pass);
@@ -344,6 +355,7 @@ namespace oly::render2d::detail {
     }
 
     SDL_GPUBuffer* rectangles = createStorageBuffer(gpu_, rectangleBytes);
+
     atlases_.emplace(handleKey(extracted.handle), AtlasTexture{texture, rectangles, extracted.revision, extracted.width, extracted.height, rectangleCount});
 
     SDL_GPUTransferBuffer* transfer = createUploadBuffer(gpu_, rectangleBytes + pixelBytes);
@@ -415,6 +427,7 @@ namespace oly::render2d::detail {
 
   void Renderer::uploadSprites(SDL_GPUCopyPass* pass, const DrawList& drawList) {
     const uint32_t count = static_cast<uint32_t>(drawList.sprites.size());
+
     if (count == 0) {
       return;
     }
@@ -471,6 +484,7 @@ namespace oly::render2d::detail {
   void Renderer::drawChunk(Device& device, SDL_GPURenderPass* pass, const ExtractedChunk& chunk, const View& view) {
     const auto atlas = atlases_.find(handleKey(chunk.atlas));
     const auto tiles = chunks_.find(entityKey(chunk.entity));
+
     if (atlas == atlases_.end() || tiles == chunks_.end()) {
       return;
     }
@@ -495,6 +509,7 @@ namespace oly::render2d::detail {
 
   void Renderer::drawSpriteRun(Device& device, SDL_GPURenderPass* pass, assets::UntypedHandle handle, const View& view, uint32_t first, uint32_t count) {
     const auto atlas = atlases_.find(handleKey(handle));
+
     if (atlas == atlases_.end()) {
       return;
     }
@@ -513,4 +528,5 @@ namespace oly::render2d::detail {
     SDL_PushGPUVertexUniformData(device.commandBuffer(), 0, &uniform, sizeof(uniform));
     SDL_DrawGPUPrimitives(pass, VerticesPerQuad, count, 0, first);
   }
+
 }

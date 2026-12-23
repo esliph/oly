@@ -21,13 +21,16 @@
 #include "reflection_table.hpp"
 
 namespace {
+
   using oly::physics2d::Body;
 
   constexpr uint32_t ColliderCount = 5000;
   constexpr uint32_t StepCount = 30;
+
   // The scene spans 400 units from its offset, so its centre is (-5000, 3000).
   constexpr float FarOffsetX = -5200.0f;
   constexpr float FarOffsetY = 2800.0f;
+
   constexpr uint64_t FnvOffset = 14695981039346656037ull;
   constexpr uint64_t FnvPrime = 1099511628211ull;
 
@@ -67,7 +70,6 @@ namespace {
 
     for (uint32_t index = 0; index < ColliderCount; ++index) {
       Spec spec;
-
       spec.kind = index % 3;
       spec.x = offsetX + static_cast<float>(generator() % 40001) / 100.0f;
       spec.y = offsetY + static_cast<float>(generator() % 40001) / 100.0f;
@@ -134,6 +136,7 @@ namespace {
   RunResult runScene(uint32_t threadCount) {
     CollisionFixture fixture(threadCount);
     const std::vector<Spec> scene = makeScene(true);
+
     RunResult result{FnvOffset, 0, 0};
     size_t seenBegan = 0;
     size_t seenEnded = 0;
@@ -212,6 +215,7 @@ namespace {
     }
 
     std::sort(pairs.begin(), pairs.end());
+
     CHECK_INVARIANTS(fixture.world);
 
     return pairs;
@@ -230,9 +234,11 @@ namespace {
     world.query<const oly::essentials2d::WorldTransform, const oly::shapes2d::CircleShape, const oly::physics2d::Collider>().each([&](oly::ecs::Entity entity, const oly::essentials2d::WorldTransform& transform, const oly::shapes2d::CircleShape& shape, const oly::physics2d::Collider&) {
       posed.push_back({entity, oly::shapes2d::pose(shape.circle, transform)});
     });
+
     world.query<const oly::essentials2d::WorldTransform, const oly::shapes2d::BoxShape, const oly::physics2d::Collider>().each([&](oly::ecs::Entity entity, const oly::essentials2d::WorldTransform& transform, const oly::shapes2d::BoxShape& shape, const oly::physics2d::Collider&) {
       posed.push_back({entity, oly::shapes2d::pose(shape.box, transform)});
     });
+
     world.query<const oly::essentials2d::WorldTransform, const oly::shapes2d::CapsuleShape, const oly::physics2d::Collider>().each([&](oly::ecs::Entity entity, const oly::essentials2d::WorldTransform& transform, const oly::shapes2d::CapsuleShape& shape, const oly::physics2d::Collider&) {
       posed.push_back({entity, oly::shapes2d::pose(shape.capsule, transform)});
     });
@@ -293,20 +299,24 @@ namespace {
 
   std::vector<size_t> restingAllocations(uint32_t threadCount) {
     oly::ecs::World world;
-    oly::app::EngineConfig config;
 
+    oly::app::EngineConfig config;
     config.threadCount = threadCount;
 
     oly::app::Engine engine(world, config);
     AllocationProbe& probe = world.insertResource(AllocationProbe{});
 
     probe.differences.reserve(64);
+
     engine.declareEvent<oly::physics2d::ContactBegan>();
     engine.declareEvent<oly::physics2d::ContactEnded>();
+
     engine.installPlugin<oly::essentials2d::Plugin>();
     engine.installPlugin<oly::physics2d::Plugin>();
+
     engine.addSystem<&beginProbe>(oly::app::Update{}, "test.beginProbe");
     engine.addSystem<&endProbe>(oly::app::UpdateAfter{}, "test.endProbe");
+
     engine.frame(0.0);
 
     const std::vector<Spec> scene = asSensors(makeScene(false));
@@ -331,21 +341,25 @@ namespace {
 
   CorrectionRun correctingRun(uint32_t threadCount) {
     oly::ecs::World world;
-    oly::app::EngineConfig config;
 
+    oly::app::EngineConfig config;
     config.threadCount = threadCount;
 
     oly::app::Engine engine(world, config);
     AllocationProbe& probe = world.insertResource(AllocationProbe{});
 
     probe.differences.reserve(64);
+
     engine.declareEvent<oly::physics2d::ContactBegan>();
     engine.declareEvent<oly::physics2d::ContactEnded>();
+
     engine.installPlugin<oly::essentials2d::Plugin>();
     engine.installPlugin<oly::physics2d::Plugin>();
+
     engine.addSystem<&applyDrive>(oly::app::Update{}, "test.applyDrive");
     engine.addSystem<&beginProbe>(oly::app::Update{}, "test.beginProbe").after("test.applyDrive");
     engine.addSystem<&endProbe>(oly::app::UpdateAfter{}, "test.endProbe");
+
     engine.frame(0.0);
 
     std::vector<oly::ecs::Entity> wallBodies;
@@ -358,6 +372,7 @@ namespace {
       const float x = static_cast<float>(index) * 40.0f;
 
       world.spawn(oly::essentials2d::Position{x, 0.0f}, oly::essentials2d::Rotation{0.0f}, oly::shapes2d::BoxShape{oly::shapes2d::Box{1.0f, 10.0f}}, AcceptAll);
+
       wallBodies.push_back(spawnCircle(x + 2.5f, 0.0f, -60.0f));
     }
 
@@ -373,7 +388,6 @@ namespace {
     }
 
     CorrectionRun run;
-
     run.differences.assign(probe.differences.end() - 10, probe.differences.end());
 
     for (const oly::ecs::Entity body : wallBodies) {
@@ -441,15 +455,19 @@ namespace {
       const float originY = offsetY + static_cast<float>(generator() % 40001) / 100.0f;
       const float angle = static_cast<float>(generator() % 62832) / 10000.0f;
       const float maxDistance = static_cast<float>(generator() % 20001) / 100.0f;
+
       const float centerX = offsetX + static_cast<float>(generator() % 40001) / 100.0f;
       const float centerY = offsetY + static_cast<float>(generator() % 40001) / 100.0f;
       const float sizeA = 1.0f + static_cast<float>(generator() % 901) / 100.0f;
       const float sizeB = 1.0f + static_cast<float>(generator() % 901) / 100.0f;
       const float shapeAngle = static_cast<float>(generator() % 62832) / 10000.0f;
+
       const float pointX = offsetX + static_cast<float>(generator() % 40001) / 100.0f;
       const float pointY = offsetY + static_cast<float>(generator() % 40001) / 100.0f;
+
       const float cosine = std::cos(shapeAngle);
       const float sine = std::sin(shapeAngle);
+
       OverlapShape shape;
 
       if (index % 4 == 0) {
@@ -477,8 +495,9 @@ namespace {
 
     for (const PosedCollider& collider : posed) {
       const std::optional<oly::shapes2d::RayHit> hit = std::visit([&](const auto& shape) { return oly::shapes2d::raycast(probe.ray, probe.maxDistance, shape); }, collider.shape);
+      const bool replacesNearest = hit && (!nearest || hit->distance < nearest->distance || (hit->distance == nearest->distance && entityKey(collider.entity) < entityKey(nearest->entity)));
 
-      if (hit && (!nearest || hit->distance < nearest->distance || (hit->distance == nearest->distance && entityKey(collider.entity) < entityKey(nearest->entity)))) {
+      if (replacesNearest) {
         nearest = oly::physics2d::RaycastHit{collider.entity, hit->distance, hit->normalX, hit->normalY};
       }
     }
@@ -504,7 +523,9 @@ namespace {
     std::vector<oly::ecs::Entity> found;
 
     for (const PosedCollider& collider : posed) {
-      if (std::visit([&](const auto& shape) { return oly::shapes2d::contains(shape, x, y); }, collider.shape)) {
+      const bool containsPoint = std::visit([&](const auto& shape) { return oly::shapes2d::contains(shape, x, y); }, collider.shape);
+
+      if (containsPoint) {
         found.push_back(collider.entity);
       }
     }
@@ -536,6 +557,7 @@ namespace {
     }
 
     fixture.step();
+
     CHECK_INVARIANTS(fixture.world);
   }
 
@@ -555,6 +577,7 @@ namespace {
 
     for (uint32_t probeIndex = 0; probeIndex < probes.size(); ++probeIndex) {
       CAPTURE(probeIndex);
+
       const ProbeSpec& probe = probes[probeIndex];
       const ExpectedAnswer& answer = expected[probeIndex];
       const std::optional<oly::physics2d::RaycastHit> hit = index.raycast(probe.ray, probe.maxDistance, UINT32_MAX);
@@ -566,6 +589,7 @@ namespace {
         CHECK(hit->distance == answer.hit->distance);
         CHECK(hit->normalX == answer.hit->normalX);
         CHECK(hit->normalY == answer.hit->normalY);
+
         ++hitCount;
       }
 
@@ -574,8 +598,10 @@ namespace {
 
       overlappingShape(index, probe.shape, overlapping);
       index.containing(probe.pointX, probe.pointY, UINT32_MAX, containing);
+
       CHECK(sortedByKey(overlapping) == answer.overlapping);
       CHECK(sortedByKey(containing) == answer.containing);
+
       overlappingCount += overlapping.empty() ? 0 : 1;
       containingCount += containing.empty() ? 0 : 1;
     }
@@ -604,7 +630,12 @@ namespace {
 
       overlappingShape(*index, spec.shape, overlapping);
       index->containing(spec.pointX, spec.pointY, UINT32_MAX, containing);
-      block.output(ProbeResult{hit ? entityKey(hit->entity) : 0, hit ? std::bit_cast<uint32_t>(hit->distance) : 0, hit ? 1u : 0u, foldEntities(overlapping), foldEntities(containing)});
+
+      const uint64_t hitKey = hit ? entityKey(hit->entity) : 0;
+      const uint32_t distanceBits = hit ? std::bit_cast<uint32_t>(hit->distance) : 0;
+      const uint32_t hitFlag = hit ? 1u : 0u;
+
+      block.output(ProbeResult{hitKey, distanceBits, hitFlag, foldEntities(overlapping), foldEntities(containing)});
     });
 
     results.each([&](const ProbeResult& result) {
@@ -623,8 +654,10 @@ namespace {
 
       buffers->overlapping[probe.index].clear();
       buffers->containing[probe.index].clear();
+
       overlappingShape(*index, spec.shape, buffers->overlapping[probe.index]);
       index->containing(spec.pointX, spec.pointY, UINT32_MAX, buffers->containing[probe.index]);
+
       buffers->distances[probe.index] = hit ? hit->distance : -1.0f;
     });
   }
@@ -651,6 +684,7 @@ namespace {
       engine.world().insertResource(ProbeHash{});
       engine.addSystem<&runProbes>(oly::app::UpdateAfter{}, "test.runProbes");
     });
+
     const std::vector<Spec> scene = makeScene(true);
 
     for (uint32_t index = 0; index < scene.size(); ++index) {
@@ -659,6 +693,7 @@ namespace {
 
     spawnProbes(fixture.world);
     fixture.step(10);
+
     CHECK_INVARIANTS(fixture.world);
 
     return fixture.world.resource<ProbeHash>().value;
@@ -677,7 +712,6 @@ namespace {
   std::vector<size_t> warmQueryAllocations(uint32_t threadCount) {
     CollisionFixture fixture(threadCount, [](oly::app::Engine& engine) {
       ProbeBuffers buffers;
-
       buffers.overlapping.resize(ProbeCount);
       buffers.containing.resize(ProbeCount);
       buffers.distances.resize(ProbeCount);
@@ -688,15 +722,17 @@ namespace {
       }
 
       AllocationDifferences differences;
-
       differences.values.reserve(64);
+
       engine.world().insertResource(ProbeTable{makeProbes()});
       engine.world().insertResource(std::move(buffers));
       engine.world().insertResource(std::move(differences));
+
       engine.addSystem<&beginQueryProbe>(oly::app::UpdateAfter{}, "test.beginQueryProbe").before<&runBufferedProbes>();
       engine.addSystem<&runBufferedProbes>(oly::app::UpdateAfter{}, "test.runBufferedProbes");
       engine.addSystem<&endQueryProbe>(oly::app::UpdateAfter{}, "test.endQueryProbe").after<&runBufferedProbes>();
     });
+
     const std::vector<Spec> scene = makeScene(false);
 
     for (uint32_t index = 0; index < scene.size(); ++index) {
@@ -705,6 +741,7 @@ namespace {
 
     spawnProbes(fixture.world);
     fixture.step(20);
+
     CHECK_INVARIANTS(fixture.world);
     checkBuffersFilled(fixture.world.resource<ProbeBuffers>());
 
@@ -712,6 +749,7 @@ namespace {
 
     return std::vector<size_t>(values.end() - 10, values.end());
   }
+
 }
 
 TEST_CASE("contacts and events do not depend on the thread count" * doctest::skip(!HasThreads)) {
@@ -737,6 +775,7 @@ TEST_CASE("the contacts equal the pairs of an all-pairs test at every cell size"
 
   for (const float cellSize : {0.5f, 32.0f, 1000.0f}) {
     CAPTURE(cellSize);
+
     CollisionFixture fixture;
 
     fixture.world.resource<oly::physics2d::ColliderSettings>().cellSize = cellSize;
@@ -753,6 +792,7 @@ TEST_CASE("the contacts equal the pairs of an all-pairs test at every cell size"
 
     CHECK_FALSE(expected.empty());
     CHECK(keysOf(fixture.contacts()) == expected);
+
     CHECK_INVARIANTS(fixture.world);
   }
 }
@@ -770,6 +810,7 @@ TEST_CASE("a warm step allocates nothing") {
 TEST_CASE("a warm step with corrections allocates nothing") {
   for (const uint32_t threadCount : ThreadCounts) {
     CAPTURE(threadCount);
+
     const CorrectionRun run = correctingRun(threadCount);
 
     for (const size_t difference : run.differences) {
@@ -788,6 +829,7 @@ TEST_CASE("queries equal a brute-force scan at every cell size") {
 
   for (const float cellSize : {0.5f, 4.0f, 32.0f, 1000.0f}) {
     CAPTURE(cellSize);
+
     CollisionFixture fixture;
 
     stepScene(fixture, scene, cellSize);
@@ -821,7 +863,9 @@ TEST_CASE("the saved contacts do not depend on the thread count" * doctest::skip
     }
 
     fixture.step(2);
+
     REQUIRE(fixture.contacts().pairs().size() == 63);
+
     saves.push_back(fixture.engine.save());
   }
 

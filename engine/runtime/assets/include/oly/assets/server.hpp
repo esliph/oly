@@ -24,6 +24,7 @@
 #include "oly/ecs/world.hpp"
 
 namespace oly::assets {
+
   struct AssetServerConfig {
     uint32_t loaderThreads = 1;
     bool deterministic = false;
@@ -51,6 +52,7 @@ namespace oly::assets {
   };
 
   namespace detail {
+
     class LoaderThreads;
     struct FileStamp;
 
@@ -61,6 +63,7 @@ namespace oly::assets {
       void* (*create)() = nullptr;
       void (*destroy)(void* asset) noexcept = nullptr;
     };
+
   }
 
   class AssetServer {
@@ -135,7 +138,7 @@ namespace oly::assets {
     AssetServer& operator=(const AssetServer&) = delete;
     ~AssetServer();
 
-    // Inserts Assets<T> into the World. `extension` includes its dot (".png").
+    // Inserts Assets<T> into the World.
     template <class T>
     void registerLoader(std::string_view extension, Loader<T> loader);
 
@@ -160,7 +163,6 @@ namespace oly::assets {
     // Applies the staged leases, then `changes`: every +1 before every -1.
     void applyLeases(std::span<const LeaseChange> changes);
 
-    // The apply point.
     void update();
 
     // Blocks until no load is in flight, the dependencies those loads name included, taking each result at an apply point.
@@ -169,10 +171,8 @@ namespace oly::assets {
     // In slot order. The owner leases count the staged changes too; an asset that no lease holds any more is left out.
     std::vector<LiveAsset> liveAssets() const;
 
-    // A save's asset: loads `path` as the asset type `type` (a known path keeps its handle) and gives it `ownerLeases` at
-    // once, so an asset only a parent holds waits, unfreed, for that parent's load to name it. An error, with nothing
-    // changed, when this build has no loader for the type or for the path's extension, the path is loaded as another type,
-    // or the owner leases would pass UINT32_MAX.
+    // Gives the asset its `ownerLeases` at once (0 for one only a parent holds), so it waits, unfreed, for that parent's load.
+    // An error (no loader, a path loaded as another type, too many leases) changes nothing.
     std::expected<UntypedHandle, std::string> restoreAsset(core::StableId type, std::string_view path, uint32_t ownerLeases);
 
     // One poll pass now, on the calling thread, instead of waiting for the interval (tests and tools). A changed file
@@ -184,6 +184,7 @@ namespace oly::assets {
     std::string_view path(UntypedHandle handle) const;
     std::string_view error(UntypedHandle handle) const;
     uint32_t leaseCount(UntypedHandle handle) const;
+
     uint32_t liveAssetCount() const noexcept {
       return liveCount_;
     }
@@ -256,6 +257,7 @@ namespace oly::assets {
     static_assert(std::is_default_constructible_v<T>, "registerLoader: an asset type is default constructible");
 
     Assets<T>* store = world_.tryResource<Assets<T>>();
+
     if (store == nullptr) {
       store = &world_.insertResource(Assets<T>{});
     }
@@ -263,6 +265,8 @@ namespace oly::assets {
     const std::string_view name = core::Identity<T>::qualifiedName;
     const AssetType type{name, core::stableIdOf(name), store, &placeAsset<T>, &eraseAsset<T>};
     const detail::LoadJob job{&runLoader<T>, reinterpret_cast<void (*)()>(loader), &createAsset<T>, &destroyAsset<T>};
+
     addLoader(extension, type, job);
   }
+
 }

@@ -6,7 +6,9 @@
 #include "waves/schema.generated.hpp"
 
 namespace waves {
+
   namespace {
+
     void advanceWaves(oly::app::Res<WaveClock> clock, oly::app::StateRequest<Waves> request) {
       if (clock->stepInWave == 0) {
         request.request(assault);
@@ -17,6 +19,7 @@ namespace waves {
 
       clock->stepInWave = (clock->stepInWave + 1) % clock->stepsPerWave;
     }
+
   }
 
   void Plugin::install(oly::app::Engine& engine) {
@@ -26,4 +29,5 @@ namespace waves {
 
     engine.addSystem<&advanceWaves>(oly::app::UpdateBefore{}, "advanceWaves").inSet<Clock>();
   }
+
 }

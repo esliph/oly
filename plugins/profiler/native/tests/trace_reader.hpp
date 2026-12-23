@@ -8,6 +8,7 @@
 
 // Reads the subset of JSON that profiler::Plugin::writeTrace emits, and throws on anything else, so a malformed trace fails the test.
 namespace trace_reader {
+
   struct Json {
     enum class Kind { Null,
                       Bool,
@@ -54,6 +55,7 @@ namespace trace_reader {
 
     Json parseDocument() {
       Json value = parseValue();
+
       skipSpace();
 
       if (position_ != text_.size()) {
@@ -68,8 +70,28 @@ namespace trace_reader {
       throw std::runtime_error(std::string("trace_reader: ") + reason + " at " + std::to_string(position_));
     }
 
+    bool atSpace() const {
+      if (position_ >= text_.size()) {
+        return false;
+      }
+
+      const char character = text_[position_];
+
+      return character == ' ' || character == '\n' || character == '\r' || character == '\t';
+    }
+
+    bool atNumberCharacter() const {
+      if (position_ >= text_.size()) {
+        return false;
+      }
+
+      const char character = text_[position_];
+
+      return character == '-' || character == '.' || (character >= '0' && character <= '9');
+    }
+
     void skipSpace() {
-      while (position_ < text_.size() && (text_[position_] == ' ' || text_[position_] == '\n' || text_[position_] == '\r' || text_[position_] == '\t')) {
+      while (atSpace()) {
         ++position_;
       }
     }
@@ -133,11 +155,11 @@ namespace trace_reader {
     Json parseObject() {
       Json value;
       value.kind = Json::Kind::Object;
+
       expect('{');
 
       if (peek() == '}') {
         ++position_;
-
         return value;
       }
 
@@ -161,11 +183,11 @@ namespace trace_reader {
     Json parseArray() {
       Json value;
       value.kind = Json::Kind::Array;
+
       expect('[');
 
       if (peek() == ']') {
         ++position_;
-
         return value;
       }
 
@@ -186,7 +208,7 @@ namespace trace_reader {
     std::string parseNumber() {
       const size_t start = position_;
 
-      while (position_ < text_.size() && (text_[position_] == '-' || text_[position_] == '.' || (text_[position_] >= '0' && text_[position_] <= '9'))) {
+      while (atNumberCharacter()) {
         ++position_;
       }
 
@@ -199,6 +221,7 @@ namespace trace_reader {
 
     std::string parseString() {
       expect('"');
+
       std::string result;
 
       while (position_ < text_.size() && text_[position_] != '"') {
@@ -257,6 +280,18 @@ namespace trace_reader {
       return result;
     }
 
+    static int hexDigitOf(char character) {
+      if (character >= 'a') {
+        return character - 'a' + 10;
+      }
+
+      if (character >= 'A') {
+        return character - 'A' + 10;
+      }
+
+      return character - '0';
+    }
+
     char parseUnicodeEscape() {
       if (position_ + 4 > text_.size()) {
         fail("short unicode escape");
@@ -266,8 +301,8 @@ namespace trace_reader {
 
       for (int digit = 0; digit < 4; ++digit) {
         const char character = text_[position_++];
-        code = code * 16 + static_cast<unsigned>(character >= 'a' ? character - 'a' + 10 : character >= 'A' ? character - 'A' + 10 :
-                                                                                                              character - '0');
+
+        code = code * 16 + static_cast<unsigned>(hexDigitOf(character));
       }
 
       if (code > 0x7f) {
@@ -324,4 +359,5 @@ namespace trace_reader {
 
     return events;
   }
+
 }

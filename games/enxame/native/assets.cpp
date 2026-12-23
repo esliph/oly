@@ -11,7 +11,9 @@
 #include "s7_streaming.hpp"
 
 namespace enxame {
+
   namespace {
+
     std::expected<void, std::string> loadTileset(oly::assets::LoadContext& context, game::Tileset& tileset) {
       const auto bytes = context.readAll();
 
@@ -34,8 +36,9 @@ namespace enxame {
     std::optional<uint32_t> entryOfLabel(std::string_view label) {
       uint32_t entry = 0;
       const auto [end, error] = std::from_chars(label.data(), label.data() + label.size(), entry);
+      const bool isInvalid = label.empty() || error != std::errc() || end != label.data() + label.size() || entry >= workloads::S7RegionChunks * workloads::S7RegionChunks;
 
-      if (label.empty() || error != std::errc() || end != label.data() + label.size() || entry >= workloads::S7RegionChunks * workloads::S7RegionChunks) {
+      if (isInvalid) {
         return std::nullopt;
       }
 
@@ -80,10 +83,12 @@ namespace enxame {
 
       return {};
     }
+
   }
 
   void registerAssetLoaders(oly::assets::AssetServer& server) {
     server.registerLoader<game::Tileset>(".tileset", &loadTileset);
     server.registerLoader<game::Chunk>(".region", &loadChunk);
   }
+
 }

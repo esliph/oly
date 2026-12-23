@@ -8,6 +8,7 @@
 #include "oly/ecs/world.hpp"
 
 namespace oly::app {
+
   class Engine;
 
   using SystemId = uint32_t;
@@ -19,6 +20,7 @@ namespace oly::app {
   struct NamedSystemRegistration {
     NamedSystemRegistration(std::string_view name, const SystemDescriptor& descriptor);
   };
+
 }
 
 #define OLY_SYSTEM(name) static const oly::app::NamedSystemRegistration name##Registration(#name, oly::app::systemDescriptor<&name>())

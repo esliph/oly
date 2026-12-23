@@ -6,6 +6,7 @@
 #include "random.hpp"
 
 namespace enxame {
+
   // y grows downwards, index = y * width + x; tile (x, y) covers [x, x + 1) * tileSize.
   struct TilePosition {
     int32_t x;
@@ -54,8 +55,9 @@ namespace enxame {
     // false, and no change, when the tile is outside, already blocked or the base. Otherwise blocks it and bumps version().
     bool block(TilePosition tile);
 
-    TilePosition tileAt(float x, float y) const noexcept; // floor of x / tileSize, y / tileSize; may be outside
+    TilePosition tileAt(float x, float y) const noexcept; // may be outside the map
     float centerX(TilePosition tile) const noexcept;
     float centerY(TilePosition tile) const noexcept;
   };
+
 }

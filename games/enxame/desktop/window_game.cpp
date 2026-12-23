@@ -18,7 +18,9 @@
 #include "window_sprites.hpp"
 
 namespace enxame {
+
   namespace {
+
     constexpr int WindowWidth = 1280;
     constexpr int WindowHeight = 720;
 
@@ -49,6 +51,7 @@ namespace enxame {
       provideAssetFolder(engine);
 
       const oly::assets::Handle<oly::render2d::Atlas> atlas = engine.assets().load<oly::render2d::Atlas>(AtlasPath);
+
       engine.world().insertResource(WindowAtlas{atlas});
       engine.addPhase<WindowSync>(oly::app::FixedStep{}).after<oly::app::UpdateAfter>();
       addWindowSprites(engine);
@@ -65,6 +68,7 @@ namespace enxame {
         addFrameReport(engine, windowFrameReportPath);
       }
     }
+
   }
 
   void setWindowScenario(ScenarioId scenario, uint32_t size, std::string assetDirectory, std::string frameReportPath) {
@@ -81,6 +85,7 @@ namespace enxame {
     using oly::input::Key;
 
     oly::input::ActionMap& actionMap = engine.actions();
+
     actionMap.bind(oly::camera2d::pan, {Key::W, Key::S, Key::A, Key::D});
     actionMap.bind(oly::camera2d::zoomIn, Key::E);
     actionMap.bind(oly::camera2d::zoomOut, Key::Q);
@@ -91,4 +96,5 @@ namespace enxame {
     createWorld(windowScenario, windowSize, engine);
     addWindowDraw(engine);
   }
+
 }

@@ -13,6 +13,7 @@ function withWorld(body: (world: World) => void): void {
 
   try {
     body(world);
+
     assert.equal(world.checkInvariants(), null);
   } finally {
     world.dispose();
@@ -45,14 +46,17 @@ test("add of a tag, add that assigns, remove", () => {
     const entity = world.spawn([Position]);
 
     world.add(entity, Enemy);
+
     assert.ok(world.has(entity, Enemy));
 
     world.add(entity, Velocity, { x: 3, y: 4 });
     world.add(entity, Velocity, { x: 5, y: 6 });
+
     assert.deepEqual(world.get(entity, Velocity), { x: 5, y: 6 });
 
     world.remove(entity, Enemy);
     world.remove(entity, Velocity);
+
     assert.equal(world.has(entity, Enemy), false);
     assert.equal(world.has(entity, Velocity), false);
     assert.deepEqual(world.get(entity, Position), { x: 0, y: 0 });
@@ -64,9 +68,11 @@ test("destroy and slot reuse", () => {
     const entity = world.spawn([Position]);
 
     world.destroy(entity);
+
     assert.equal(world.isAlive(entity), false);
 
     const reused = world.spawn([Position]);
+
     assert.equal(entityIndex(reused), entityIndex(entity));
     assert.equal(entityGeneration(reused), entityGeneration(entity) + 1);
   });
@@ -98,6 +104,7 @@ test("value written by TS is seen by C++", () => {
 test("contract errors", () => {
   withWorld((world) => {
     const dead = world.spawn([Position]);
+
     world.destroy(dead);
 
     for (const [operation, action] of [
@@ -115,10 +122,12 @@ test("contract errors", () => {
     }
 
     const alive = world.spawn([Position]);
+
     assert.throws(
       () => world.get(alive, Velocity),
       (error: unknown) => error instanceof ContractError && error.message.includes("type=game::Velocity"),
     );
+
     assert.throws(() => world.set(alive, Velocity, { x: 1 }), ContractError);
     assert.throws(() => world.spawn([Position], { "game::Velocity": { x: 1 } } as never), ContractError);
     assert.throws(() => world.spawn([Position], { "game::Position": { z: 1 } } as never), ContractError);
@@ -157,6 +166,7 @@ test("an array value shorter than its field writes zero for the rest, and a long
     assert.deepEqual(inventory.slots[0], { item: 1, count: 2 });
     assert.deepEqual(inventory.slots[15], { item: 0, count: 0 });
     assert.equal(inventory.recipe, 2);
+
     assert.throws(
       () => world.set(entity, Inventory, { slots: Array.from({ length: 17 }, () => ({ item: 0, count: 0 })) }),
       (error: unknown) => error instanceof ContractError && /type=game::Inventory/.test(error.message) && /slots/.test(error.message),
@@ -171,6 +181,7 @@ test("a write leaves the padding of a struct zero", () => {
     const bytes = bytesOfComponent(runtime, world, entity, Wallet);
 
     const pair = Wallet.layout.fields[2]!;
+
     assert.deepEqual([...bytes.subarray(pair.offset + 1, pair.offset + 4)], [0, 0, 0]);
   });
 });

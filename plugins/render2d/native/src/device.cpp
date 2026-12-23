@@ -10,12 +10,15 @@
 #include "renderer.hpp"
 
 namespace oly::render2d {
+
   namespace {
+
     constexpr SDL_GPUTextureFormat TargetFormat = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
 
     [[noreturn]] void fail(const char* what) {
       throw std::runtime_error(std::string(what) + ": " + SDL_GetError());
     }
+
   }
 
   Device::Device(app::HostWindow& window)
@@ -113,7 +116,9 @@ namespace oly::render2d {
     const app::Extent pixels = window_.pixelSize();
     const bool minimized = (SDL_GetWindowFlags(sdlWindow_) & SDL_WINDOW_MINIMIZED) != 0;
 
-    if (minimized || pixels.width == 0 || pixels.height == 0) {
+    const bool hasNothingToShow = minimized || pixels.width == 0 || pixels.height == 0;
+
+    if (hasNothingToShow) {
       return false;
     }
 
@@ -143,7 +148,9 @@ namespace oly::render2d {
       return false;
     }
 
-    if (target_ == nullptr || targetSize_.width != pixels.width || targetSize_.height != pixels.height) {
+    const bool isTargetStale = target_ == nullptr || targetSize_.width != pixels.width || targetSize_.height != pixels.height;
+
+    if (isTargetStale) {
       recreateTarget(pixels);
     }
 
@@ -166,6 +173,7 @@ namespace oly::render2d {
     blit.destination.h = swapchainSize_.height;
     blit.load_op = SDL_GPU_LOADOP_DONT_CARE;
     blit.filter = SDL_GPU_FILTER_NEAREST;
+
     SDL_BlitGPUTexture(commandBuffer_, &blit);
 
     bool submitted = false;
@@ -219,6 +227,7 @@ namespace oly::render2d {
 
     if (SDL_WaitForGPUFences(gpu_, true, &fence_, 1)) {
       const std::chrono::steady_clock::duration elapsed = std::chrono::steady_clock::now() - submitted_;
+
       lastGpuNanoseconds_ = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count());
     }
 
@@ -243,6 +252,7 @@ namespace oly::render2d {
     info.layer_count_or_depth = 1;
     info.num_levels = 1;
     info.sample_count = SDL_GPU_SAMPLECOUNT_1;
+
     target_ = SDL_CreateGPUTexture(gpu_, &info);
 
     if (target_ == nullptr) {
@@ -265,4 +275,5 @@ namespace oly::render2d {
     SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commandBuffer_, &color, 1, nullptr);
     SDL_EndGPURenderPass(pass);
   }
+
 }

@@ -17,7 +17,9 @@ class SummarizeTest(unittest.TestCase):
 
     def writeRun(self, side, scenario, size, repetition, p50, worldHash=None, stepsOverridden=False, measures=None):
         directory = os.path.join(self.results, side)
+
         os.makedirs(directory, exist_ok=True)
+
         measures = dict(measures or {})
 
         if worldHash is not None:
@@ -92,11 +94,13 @@ class SummarizeTest(unittest.TestCase):
     def testSingleReportsTheMedianOfEachMeasure(self):
         for repetition, (size, nanoseconds) in enumerate(zip([10, 30, 20], [5, 1, 3]), start=1):
             measures = {"horde": {"bytes": size, "saveNanoseconds": nanoseconds}}
+
             self.writeRun("a", "S4", 1000, repetition, 100, measures=measures)
 
         summarize.main([self.results, "--single"])
 
         summary = self.readSummary()
+
         self.assertIn("horde.bytes | 20", summary)
         self.assertIn("horde.saveNanoseconds | 3", summary)
         self.assertNotIn("ratio", summary)
@@ -122,7 +126,6 @@ class SummarizeTest(unittest.TestCase):
 
         self.assertIn("## Listed by one commit only\n\n- S4-1000\n", self.readSummary())
 
-
     def testCompareOrdersAScenarioWithASuffixAfterItsBase(self):
         self.writeRun("a", "S8", 2000, 1, 100)
         self.writeRun("b", "S8w", 2000, 1, 100)
@@ -131,6 +134,7 @@ class SummarizeTest(unittest.TestCase):
         summarize.summarize(self.results, "A", "B")
 
         self.assertIn("## Listed by one commit only\n\n- S8-2000\n- S8w-2000\n- S10-2000\n", self.readSummary())
+
 
 if __name__ == "__main__":
     unittest.main()

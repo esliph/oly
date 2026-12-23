@@ -14,6 +14,7 @@
 #include "oly/app/engine.hpp"
 
 namespace {
+
   using oly::app::Engine;
   using oly::app::LoadReport;
   using oly::app::detail::ByteWriter;
@@ -97,6 +98,7 @@ namespace {
 
   std::vector<std::byte> saveOf(std::vector<uint32_t> lines) {
     JournalRig rig(std::move(lines));
+
     rig.world.spawn();
 
     return rig.engine.save();
@@ -105,12 +107,15 @@ namespace {
   // A save with no type, no entity and nothing in its other sections, in the layout of an older version.
   std::vector<std::byte> emptySaveOfVersion(uint32_t version) {
     ByteWriter writer;
+
     writer.raw(oly::app::detail::SaveMagic, sizeof oly::app::detail::SaveMagic);
     writer.u32(version);
     writer.u32(0); // types
     writer.u32(0); // entity slots
     writer.u32(0); // free slots
+
     const std::vector<std::byte> clock(sizeof(oly::app::Clock), std::byte{0});
+
     writer.raw(clock.data(), clock.size());
     writer.u32(0); // machines
 
@@ -148,6 +153,7 @@ namespace {
 
   EntryOffsets offsetsOfFirstEntry(const std::vector<std::byte>& save) {
     const SaveReader reader(save);
+
     REQUIRE_MESSAGE(reader.ok(), reader.refusal());
     REQUIRE_FALSE(reader.cppResources().empty());
 
@@ -173,8 +179,10 @@ namespace {
     CHECK_MESSAGE(report.refusal.contains(cause), report.refusal);
     CHECK(rig.world.slotCount() == 0);
     CHECK(rig.lines() == std::vector<uint32_t>{42});
+
     CHECK_INVARIANTS(rig.world);
   }
+
 }
 
 TEST_CASE("a C++ resource of variable length comes back through its own bytes") {
@@ -189,17 +197,20 @@ TEST_CASE("a C++ resource of variable length comes back through its own bytes") 
     CHECK(restored.lines() == lines);
     CHECK(restored.world.slotCount() == 1);
     CHECK(restored.engine.save() == save);
+
     CHECK_INVARIANTS(restored.world);
   }
 }
 
 TEST_CASE("the C++ resources of a save are listed in registration order") {
   JournalRig rig({1});
+
   addInventory(rig, "rope");
 
   const std::vector<std::byte> save = rig.engine.save();
 
   const SaveReader reader(save);
+
   REQUIRE_MESSAGE(reader.ok(), reader.refusal());
   REQUIRE(reader.cppResources().size() == 2);
   CHECK(reader.cppResources()[0].qualifiedName == JournalName);
@@ -209,6 +220,7 @@ TEST_CASE("the C++ resources of a save are listed in registration order") {
 TEST_CASE("a save of an older version leaves a C++ resource as the game inserted it") {
   for (const uint32_t version : {1u, 2u, 3u}) {
     CAPTURE(version);
+
     JournalRig rig({42});
 
     const LoadReport report = rig.engine.restore(emptySaveOfVersion(version));
@@ -216,6 +228,7 @@ TEST_CASE("a save of an older version leaves a C++ resource as the game inserted
     REQUIRE_MESSAGE(report.loaded(), report.refusal);
     CHECK(report.droppedTypes.empty());
     CHECK(rig.lines() == std::vector<uint32_t>{42});
+
     CHECK_INVARIANTS(rig.world);
   }
 }
@@ -232,9 +245,12 @@ TEST_CASE("a C++ resource the save lacks keeps the value the game inserted") {
 
 TEST_CASE("a C++ resource this build does not register is dropped and reported") {
   JournalRig source({1, 2});
+
   addInventory(source, "rope");
   source.world.spawn();
+
   Rig restored;
+
   addInventory(restored, "");
 
   const LoadReport report = restored.engine.restore(source.engine.save());
@@ -243,15 +259,19 @@ TEST_CASE("a C++ resource this build does not register is dropped and reported")
   CHECK(report.droppedTypes == std::vector<std::string>{std::string(JournalName)});
   CHECK(restored.world.resource<Inventory>().items == "rope");
   CHECK(restored.world.slotCount() == 1);
+
   CHECK_INVARIANTS(restored.world);
 }
 
 TEST_CASE("a C++ resource that cannot be read refuses the save and changes nothing") {
   JournalRig source({1, 2});
+
   addInventory(source, "rope");
   source.world.spawn();
   source.engine.pause();
+
   JournalRig rig({42});
+
   addInventory(rig, "lamp", refuseInventory);
 
   const LoadReport report = rig.engine.restore(source.engine.save());
@@ -263,6 +283,7 @@ TEST_CASE("a C++ resource that cannot be read refuses the save and changes nothi
   CHECK(rig.world.resource<Inventory>().items == "lamp");
   CHECK(rig.world.slotCount() == 0);
   CHECK_FALSE(rig.engine.paused());
+
   CHECK_INVARIANTS(rig.world);
 }
 
@@ -272,6 +293,7 @@ TEST_CASE("a save cut at any byte is refused and changes nothing") {
 
   for (size_t size = 0; size < save.size(); ++size) {
     CAPTURE(size);
+
     const bool insideCppResources = size >= offsets.entryCount && size < offsets.end;
 
     checkRefused(std::span(save).first(size), insideCppResources ? "ends inside the C++ resources" : "truncated");

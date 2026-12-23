@@ -17,14 +17,21 @@
 #include "test_machines.hpp"
 
 namespace oly::app {
+
   void setUpGame(Engine& engine, PluginConfigs) {
     engine.declareAction(oly::input::buttonAction("jump").id);
     engine.declareAction(oly::input::axis2dAction("move").id);
     engine.declareMachine(capiGame());
   }
+
+  std::span<const core::TypeDescriptor> reflectionTable() {
+    return {};
+  }
+
 }
 
 namespace oly::capi {
+
   std::span<const oly::ecs::ComponentId> schemaComponentIds() {
     return {};
   }
@@ -45,9 +52,11 @@ namespace oly::capi {
     static const oly::app::Machine machines[] = {capiGame()};
     return machines;
   }
+
 }
 
 namespace {
+
   struct Counter {
     uint64_t value;
   };
@@ -79,6 +88,7 @@ namespace {
     uint32_t blockCount = 0;
     const uintptr_t* descriptors = nullptr;
     OlyIteration* outer = olyQueryBegin(world, query, &blockCount, &descriptors);
+
     olyQueryBegin(world, query, &blockCount, &descriptors);
     olyQueryEnd(world, outer);
   }
@@ -100,6 +110,7 @@ namespace {
     OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
 
     olyEngineAddScriptSystem(engine, 3, "draw");
+
     olyEngineFrame(engine, 0.0);
   }
 
@@ -111,7 +122,7 @@ namespace {
 
   void engineEmitOutOfRange() {
     OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
-    uint32_t value = 0;
+    const uint32_t value = 0;
 
     olyEngineEmit(engine, 5, &value);
   }
@@ -125,11 +136,13 @@ namespace {
 
   void bindButtonWrongKind() {
     OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
+
     olyEngineBindButton(engine, oly::input::axis2dAction("move").id, 0x0007002Cu);
   }
 
   void actionUndeclared() {
     OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
+
     olyEngineClearBindings(engine, 9);
   }
 
@@ -166,6 +179,7 @@ namespace {
 
   void scriptWithoutInvoker() {
     OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
+
     olyEngineAddScriptSystem(engine, 1, "x");
 
     olyEngineFrame(engine, 0.0);
@@ -179,11 +193,13 @@ namespace {
 
     olyEngineOrderSystems(engine, first, second);
     olyEngineOrderSystems(engine, second, first);
+
     olyEngineFrame(engine, 0.0);
   }
 
   void orderSystemByNameOutOfRange() {
     OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
+
     olyEngineAddScriptSystem(engine, 1, "only");
 
     olyEngineOrderSystemByName(engine, 7, 1, "only");
@@ -194,6 +210,7 @@ namespace {
     const uint32_t script = olyEngineAddScriptSystem(engine, 1, "script");
 
     olyEngineOrderSystemByName(engine, script, 0, "typo");
+
     olyEngineFrame(engine, 0.0);
   }
 
@@ -209,6 +226,7 @@ namespace {
     void (*run)();
     std::vector<const char*> required;
   };
+
 }
 
 int main(int argumentCount, char** arguments) {
@@ -246,17 +264,15 @@ int main(int argumentCount, char** arguments) {
 
     g_required = &testCase.required;
     oly::core::setAssertHandler(&handler);
+
     testCase.run();
+
     std::fprintf(stderr, "assert did not fire\n");
+
     return 1;
   }
 
   std::fprintf(stderr, "unknown case: %s\n", arguments[1]);
-  return 64;
-}
 
-namespace oly::app {
-  std::span<const core::TypeDescriptor> reflectionTable() {
-    return {};
-  }
+  return 64;
 }

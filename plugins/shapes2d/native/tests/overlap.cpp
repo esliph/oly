@@ -7,6 +7,7 @@
 static_assert(oly::shapes2d::overlaps(oly::shapes2d::WorldCircle{0.0f, 0.0f, 1.0f}, oly::shapes2d::WorldCircle{2.0f, 0.0f, 1.0f}));
 
 namespace {
+
   using oly::shapes2d::Aabb;
   using oly::shapes2d::Obb;
   using oly::shapes2d::WorldCapsule;
@@ -18,6 +19,7 @@ namespace {
     CHECK(oly::shapes2d::overlaps(first, second) == expected);
     CHECK(oly::shapes2d::overlaps(second, first) == expected);
   }
+
 }
 
 TEST_CASE("overlaps circle and circle") {

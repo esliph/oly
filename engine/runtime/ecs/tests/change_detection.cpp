@@ -12,6 +12,7 @@
 
 TEST_CASE("a spawned row carries the World's change tick in every column") {
   oly::ecs::World world;
+
   world.advanceChangeTick(4);
 
   const oly::ecs::Entity entity = world.spawn(A{1}, B{2, 3});
@@ -24,6 +25,7 @@ TEST_CASE("a spawned row carries the World's change tick in every column") {
 TEST_CASE("get<const T> and a const query do not mark") {
   oly::ecs::World world;
   const oly::ecs::Entity entity = world.spawn(A{1});
+
   world.advanceChangeTick(1);
 
   static_cast<void>(world.get<const A>(entity));
@@ -36,6 +38,7 @@ TEST_CASE("get<const T> and a const query do not mark") {
 TEST_CASE("get<T> and tryGet<T> mark the row with the change tick") {
   oly::ecs::World world;
   const oly::ecs::Entity entity = world.spawn(A{1});
+
   world.advanceChangeTick(1);
 
   world.get<A>(entity).value = 2;
@@ -51,6 +54,7 @@ TEST_CASE("get<T> and tryGet<T> mark the row with the change tick") {
 TEST_CASE("get<T>(entity, tick) marks with the given tick") {
   oly::ecs::World world;
   const oly::ecs::Entity entity = world.spawn(A{1});
+
   world.advanceChangeTick(5);
 
   world.get<A>(entity, 4).value = 2;
@@ -61,6 +65,7 @@ TEST_CASE("get<T>(entity, tick) marks with the given tick") {
 TEST_CASE("adding a tag marks every column the row keeps") {
   oly::ecs::World world;
   const oly::ecs::Entity entity = world.spawn(A{1}, B{2, 3});
+
   world.advanceChangeTick(1);
 
   world.add(entity, Tag{});
@@ -73,6 +78,7 @@ TEST_CASE("adding a tag marks every column the row keeps") {
 TEST_CASE("adding a component the entity has marks only that column") {
   oly::ecs::World world;
   const oly::ecs::Entity entity = world.spawn(A{1}, B{2, 3});
+
   world.advanceChangeTick(1);
 
   world.add(entity, A{5});
@@ -85,8 +91,11 @@ TEST_CASE("adding a component the entity has marks only that column") {
 TEST_CASE("a flush that assigns a component the entity has marks only that column") {
   oly::ecs::World world;
   const oly::ecs::Entity entity = world.spawn(A{1}, B{2, 3});
+
   world.advanceChangeTick(1);
+
   oly::ecs::CommandBuffer commandBuffer = world.commands();
+
   commandBuffer.add(entity, A{5});
 
   world.flush(commandBuffer);
@@ -99,7 +108,9 @@ TEST_CASE("a flush that assigns a component the entity has marks only that colum
 TEST_CASE("the row that fills a hole keeps its ticks") {
   oly::ecs::World world;
   const oly::ecs::Entity first = world.spawn(A{1});
+
   world.advanceChangeTick(1);
+
   const oly::ecs::Entity second = world.spawn(A{2});
 
   world.destroy(first);
@@ -117,6 +128,7 @@ TEST_CASE("ticks survive a table growing past its capacity") {
   }
 
   world.advanceChangeTick(1);
+
   const oly::ecs::Entity last = world.spawn(A{64});
 
   CHECK(world.changeTickOf<A>(first) == 1);
@@ -133,6 +145,7 @@ TEST_CASE("restore marks every restored row with the World's change tick") {
   }
 
   oly::ecs::World restored;
+
   restored.advanceChangeTick(2);
 
   restored.restore(source.image());
@@ -146,8 +159,11 @@ TEST_CASE("restore marks every restored row with the World's change tick") {
 
 TEST_CASE("an add in place with an observer marks the component") {
   oly::ecs::World world;
+
   world.onAdd<A>([](oly::ecs::ObserverContext&) {});
+
   const oly::ecs::Entity entity = world.spawn(A{1}, B{2, 3});
+
   world.advanceChangeTick(1);
 
   world.add(entity, A{5});
@@ -162,7 +178,9 @@ TEST_CASE("an entity spawned through a flush carries the change tick of the flus
   oly::ecs::CommandBuffer commandBuffer = world.commands();
   const oly::ecs::Entity empty = commandBuffer.spawn();
   const oly::ecs::Entity full = commandBuffer.spawn();
+
   commandBuffer.add(full, A{1});
+
   world.advanceChangeTick(3);
 
   world.flush(commandBuffer);
@@ -177,10 +195,13 @@ TEST_CASE("a Changed query skips a table whose largest tick is not newer than la
   const oly::ecs::Entity quiet = world.spawn(A{1});
   const oly::ecs::Entity moved = world.spawn(A{2}, B{0, 0});
   const oly::ecs::Tick lastRun = world.changeTick();
+
   world.advanceChangeTick(1);
   world.get<A>(moved).value = 3;
+
   // A row tick above its column's largest tick breaks I-15 on purpose: the query would visit the row if it read the table's rows.
   oly::ecs::detail::WorldTestAccess::setRowTick(world, quiet, oly::ecs::componentId<A>(), world.changeTick());
+
   std::vector<oly::ecs::Entity> visited;
 
   world.query<const A>(oly::ecs::Changed<A>{}).each(oly::ecs::ChangeTicks{world.changeTick(), lastRun}, [&](oly::ecs::Entity entity, const A&) { visited.push_back(entity); });
@@ -203,6 +224,7 @@ TEST_CASE("a Changed query visits only the rows changed since lastRun, across ta
   world.advanceChangeTick(1);
   world.get<A>(plain[1]).value = 10;
   world.get<A>(paired[1]).value = 11;
+
   std::vector<oly::ecs::Entity> visited;
 
   world.query<const A>(oly::ecs::Changed<A>{}).each(oly::ecs::ChangeTicks{world.changeTick(), 1}, [&](oly::ecs::Entity entity, const A&) { visited.push_back(entity); });
@@ -214,6 +236,7 @@ TEST_CASE("a Changed query marks only the rows it visits") {
   oly::ecs::World world;
   const oly::ecs::Entity quiet = world.spawn(A{1}, B{0, 0});
   const oly::ecs::Entity moved = world.spawn(A{2}, B{0, 0});
+
   world.advanceChangeTick(1);
   world.get<B>(moved).first = 1;
   world.advanceChangeTick(1);
@@ -229,6 +252,7 @@ TEST_CASE("a mutable each marks every row it visits and its table's largest tick
   oly::ecs::World world;
   const oly::ecs::Entity first = world.spawn(A{1}, B{0, 0});
   const oly::ecs::Entity second = world.spawn(A{2}, B{0, 0});
+
   world.advanceChangeTick(1);
 
   world.query<A, const B>().each([](A&, const B&) {});
@@ -236,8 +260,11 @@ TEST_CASE("a mutable each marks every row it visits and its table's largest tick
   CHECK(world.changeTickOf<A>(first) == 2);
   CHECK(world.changeTickOf<A>(second) == 2);
   CHECK(world.changeTickOf<B>(first) == 1);
+
   std::vector<oly::ecs::Entity> visited;
+
   world.query<const A>(oly::ecs::Changed<A>{}).each(oly::ecs::ChangeTicks{world.changeTick(), 1}, [&](oly::ecs::Entity entity, const A&) { visited.push_back(entity); });
+
   CHECK(visited == std::vector<oly::ecs::Entity>{first, second});
   CHECK_INVARIANTS(world);
 }
@@ -247,6 +274,7 @@ TEST_CASE("eachBlock and single mark like each") {
   const oly::ecs::Entity first = world.spawn(A{1});
   const oly::ecs::Entity second = world.spawn(A{2});
   const oly::ecs::Entity alone = world.spawn(B{1, 2});
+
   world.advanceChangeTick(1);
 
   world.query<A>().eachBlock([](std::span<A>) {});
@@ -261,9 +289,11 @@ TEST_CASE("eachBlock and single mark like each") {
 TEST_CASE("trySingle marks its row, and marks nothing when there is none") {
   oly::ecs::World world;
   const oly::ecs::Entity alone = world.spawn(B{1, 2});
+
   world.advanceChangeTick(1);
 
   CHECK_FALSE(world.query<A>().trySingle().has_value());
+
   std::get<1>(*world.query<B>().trySingle()).first = 5;
 
   CHECK(world.changeTickOf<B>(alone) == 2);
@@ -272,7 +302,9 @@ TEST_CASE("trySingle marks its row, and marks nothing when there is none") {
 
 TEST_CASE("Changed is part of the key, and Changed<T> matches like With<T>") {
   oly::ecs::World world;
+
   world.spawn(A{1});
+
   const oly::ecs::Entity both = world.spawn(A{2}, B{0, 0});
   oly::ecs::Query<const A>& changed = world.query<const A>(oly::ecs::Changed<B>{});
   oly::ecs::Query<const A>& with = world.query<const A>(oly::ecs::With<B>{});
@@ -288,7 +320,9 @@ TEST_CASE("the no-ticks each uses lastRun 0") {
   oly::ecs::World world;
   const oly::ecs::Entity first = world.spawn(A{1});
   const oly::ecs::Entity second = world.spawn(A{2});
+
   world.advanceChangeTick(3);
+
   std::vector<oly::ecs::Entity> visited;
 
   world.query<const A>(oly::ecs::Changed<A>{}).each([&](oly::ecs::Entity entity, const A&) { visited.push_back(entity); });
@@ -312,15 +346,19 @@ TEST_CASE("eachIn with Changed visits the rows each visits") {
   world.get<A>(rows[1]).value = 10;
   world.get<A>(rows[4]).value = 10;
   world.get<A>(rows[6]).value = 10;
+
   const oly::ecs::ChangeTicks ticks{world.changeTick(), 1};
   oly::ecs::Query<const A>& query = world.query<const A>(oly::ecs::Changed<A>{});
+
   std::vector<oly::ecs::Entity> sequential, byBlock;
   std::vector<oly::ecs::RowBlock> blocks;
 
   query.each(ticks, [&](oly::ecs::Entity entity, const A&) { sequential.push_back(entity); });
+
   query.collectBlocks(2, ticks, blocks);
+
   {
-    auto guard = query.iterationGuard();
+    const auto guard = query.iterationGuard();
 
     for (const oly::ecs::RowBlock& block : blocks) {
       query.eachIn(ticks, block, [&](oly::ecs::Entity entity, const A&) { byBlock.push_back(entity); });
@@ -337,18 +375,23 @@ TEST_CASE("collectBlocks raises the largest tick of the tables it keeps, and eac
   const oly::ecs::Entity quiet = world.spawn(A{1});
   const oly::ecs::Entity first = world.spawn(A{2}, B{0, 0});
   const oly::ecs::Entity second = world.spawn(A{3}, B{0, 0});
+
   world.advanceChangeTick(1);
   world.get<B>(first).first = 1;
   world.get<B>(second).first = 1;
   world.advanceChangeTick(1);
+
   const oly::ecs::ChangeTicks ticks{world.changeTick(), 1};
   oly::ecs::Query<A>& filtered = world.query<A>(oly::ecs::Changed<B>{});
   oly::ecs::Query<A>& plain = world.query<A>();
+
   std::vector<oly::ecs::RowBlock> blocks;
 
   filtered.collectBlocks(1, ticks, blocks);
+
   {
-    auto guard = filtered.iterationGuard();
+    const auto guard = filtered.iterationGuard();
+
     filtered.eachIn(ticks, blocks[0], [](A&) {});
   }
 
@@ -359,8 +402,10 @@ TEST_CASE("collectBlocks raises the largest tick of the tables it keeps, and eac
   CHECK_INVARIANTS(world);
 
   plain.collectBlocks(1, ticks, blocks);
+
   {
-    auto guard = plain.iterationGuard();
+    const auto guard = plain.iterationGuard();
+
     plain.eachBlockIn(ticks, blocks[2], [](std::span<A>) {});
   }
 
@@ -374,10 +419,13 @@ TEST_CASE("Changed finds its column when a tag comes before it in the signature"
   };
 
   static_cast<void>(oly::ecs::componentId<Tag>());
+
   oly::ecs::World world;
   const oly::ecs::Entity entity = world.spawn(Tag{}, Late{1});
+
   world.advanceChangeTick(1);
   world.get<Late>(entity).value = 2;
+
   std::vector<oly::ecs::Entity> visited;
 
   world.query<const Late>(oly::ecs::Changed<Late>{}).each(oly::ecs::ChangeTicks{world.changeTick(), 1}, [&](oly::ecs::Entity visitedEntity, const Late&) { visited.push_back(visitedEntity); });

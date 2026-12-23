@@ -8,6 +8,7 @@ using oly::app::FrameRes;
 using oly::app::Render;
 
 namespace {
+
   struct Counter {
     int value = 0;
   };
@@ -15,6 +16,7 @@ namespace {
   void countRender(FrameRes<Counter> counter) {
     ++counter->value;
   }
+
 }
 
 TEST_CASE("a frame resource is found by type and is not a World resource") {
@@ -38,7 +40,9 @@ TEST_CASE("an absent frame resource is not found") {
 TEST_CASE("a Render system reads and writes a frame resource") {
   oly::ecs::World world;
   Engine engine(world);
+
   Counter& counter = engine.insertFrameResource(Counter{});
+
   engine.addSystem<&countRender>(Render{}, "countRender");
 
   engine.frame(0.0);

@@ -21,7 +21,9 @@ if [ "${#variants[@]}" -eq 0 ]; then
 fi
 
 cd "$(dirname "$0")/.."
+
 output_directory="docs/reference/benchmarks/wasm/runs/$bench"
+
 mkdir -p "$output_directory"
 
 command_for() {
@@ -48,6 +50,7 @@ for round in $(seq 1 "$rounds"); do
   for variant in "${variants[@]}"; do
     read -r service command <<< "$(command_for "$variant")"
     target="$output_directory/${variant}_r${round}.json"
+
     echo "round $round/$rounds: $variant ($bench)" >&2
 
     if ! docker compose --env-file toolchain.env run --rm -T "$service" sh -c "$command $protocol" > "$target.tmp"; then

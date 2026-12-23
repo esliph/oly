@@ -6,6 +6,7 @@
 #include "oly/app/plugin.hpp"
 
 namespace oly::render2d {
+
   inline constexpr uint32_t ChunkSide = 32;
   inline constexpr uint32_t ChunkTiles = ChunkSide * ChunkSide;
   inline constexpr uint16_t EmptyTile = 0xFFFF;
@@ -34,9 +35,8 @@ namespace oly::render2d {
     uint64_t gpuNanoseconds = 0;
   };
 
-  // The snapshot, its Extract system and the chunk plan in app::Render, with no device: nothing reaches a GPU and
-  // Statistics still counts what would be uploaded. For tests and tools. Call it after the atlas loader is registered
-  // (the Plugin or registerAtlasLoader), which is what inserts Assets<Atlas>.
+  // For tests and tools: nothing reaches a GPU and Statistics still counts what would be uploaded. Call it after the atlas
+  // loader is registered (the Plugin or registerAtlasLoader), which is what inserts Assets<Atlas>.
   void installWithoutDevice(app::Engine& engine);
 
   // Provides the GpuDevice role as "render2d". The device opens on the HostWindow when the role resolves; with no HostWindow
@@ -45,4 +45,5 @@ namespace oly::render2d {
    public:
     void install(app::Engine& engine) override;
   };
+
 }

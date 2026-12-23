@@ -9,15 +9,16 @@
 #include "oly/shapes2d/geometry.hpp"
 
 namespace oly::physics2d {
+
   namespace {
+
     struct NearestHit {
       uint32_t collider;
       shapes2d::RayHit hit;
     };
 
-    // Float hits and slabs lose precision at the scale of the coordinates, so the walk and the box tests widen by this slack
-    // along the ray; what it adds cannot change the answer, because the shape test stays exact. It does not widen across the
-    // ray: on an axis with a shallow or zero direction, a graze of less than one ulp may still be dropped.
+    // Float hits and slabs lose precision at the scale of the coordinates, so the walk and the box tests widen by this slack; the
+    // shape test stays exact. It widens only along the ray: on an axis with a shallow or zero direction, a graze under one ulp may still be dropped.
     double roundingSlack(const shapes2d::Ray& ray, double distance) {
       return 8.0 * FLT_EPSILON * (std::abs(static_cast<double>(ray.originX)) + std::abs(static_cast<double>(ray.originY)) + distance);
     }
@@ -62,27 +63,29 @@ namespace oly::physics2d {
 
     int32_t clampedCell(double coordinate, double cellSize, int32_t minimum, int32_t maximum) {
       OLY_ASSERT(std::isfinite(coordinate), "ColliderIndex::raycast: the walk starts at a coordinate that is not finite");
-
       return static_cast<int32_t>(std::clamp(std::floor(coordinate / cellSize), static_cast<double>(minimum), static_cast<double>(maximum)));
     }
 
-    // Amanatides-Woo walk over the cells of the binned bounds the ray crosses from entry, in order, plus the cells around a
-    // corner the ray passes within the slack. visitCell(cellX, cellY) visits a cell; the walk stops once nearestDistance()
-    // lies before the exit of the current cell, or the exit lies past maxDistance and the bounds. Returns false when it gave
-    // up: past one cell per binned entry a scan of every collider is cheaper, and one stray collider can stretch the bounds
-    // over millions of empty cells.
+    // Amanatides-Woo walk over the cells the ray crosses from entry. Returns false when it gave up: past one cell per binned
+    // entry a scan of every collider is cheaper, and one stray collider can stretch the bounds over millions of empty cells.
     template <class VisitCell, class NearestDistance>
     bool walkCells(const UniformGrid& grid, const shapes2d::Aabb& bounds, const shapes2d::Ray& ray, float entry, float maxDistance, VisitCell&& visitCell, NearestDistance&& nearestDistance) {
       const CellRange range = *grid.cellsCovering(bounds);
       const double cellSize = grid.cellSize();
+
       const double originX = ray.originX;
       const double originY = ray.originY;
       const double directionX = ray.directionX;
       const double directionY = ray.directionY;
-      const double end = std::min({static_cast<double>(maxDistance), distanceToExitEdge(bounds.minX, bounds.maxX, originX, directionX), distanceToExitEdge(bounds.minY, bounds.maxY, originY, directionY)});
+
+      const double exitDistanceX = distanceToExitEdge(bounds.minX, bounds.maxX, originX, directionX);
+      const double exitDistanceY = distanceToExitEdge(bounds.minY, bounds.maxY, originY, directionY);
+      const double end = std::min({static_cast<double>(maxDistance), exitDistanceX, exitDistanceY});
       const double start = std::max(entry - roundingSlack(ray, entry), 0.0);
+
       const int32_t stepX = directionX > 0.0 ? 1 : -1;
       const int32_t stepY = directionY > 0.0 ? 1 : -1;
+
       int32_t cellX = clampedCell(originX + directionX * start, cellSize, range.minX, range.maxX);
       int32_t cellY = clampedCell(originY + directionY * start, cellSize, range.minY, range.maxY);
       uint32_t visitedCellCount = 0;
@@ -109,7 +112,10 @@ namespace oly::physics2d {
 
         // Near a corner the ray may cross either neighbour first, so the one the step skips is visited too.
         if (std::abs(tMaxX - tMaxY) <= slack) {
-          visitCell(stepsX ? cellX : cellX + stepX, stepsX ? cellY + stepY : cellY);
+          const int32_t skippedCellX = stepsX ? cellX : cellX + stepX;
+          const int32_t skippedCellY = stepsX ? cellY + stepY : cellY;
+
+          visitCell(skippedCellX, skippedCellY);
         }
 
         if (stepsX) {
@@ -179,6 +185,7 @@ namespace oly::physics2d {
         }
       }
     }
+
   }
 
   ColliderIndex::ColliderIndex()
@@ -192,6 +199,7 @@ namespace oly::physics2d {
 
   std::optional<RaycastHit> ColliderIndex::raycast(const shapes2d::Ray& ray, float maxDistance, uint32_t mask) const {
     [[maybe_unused]] const float lengthSquared = ray.directionX * ray.directionX + ray.directionY * ray.directionY;
+
     OLY_ASSERT(std::abs(lengthSquared - 1.0f) <= 1.0e-4f, "ColliderIndex::raycast: shapes2d::Ray direction length={:g} is not 1", static_cast<double>(std::sqrt(lengthSquared)));
     OLY_ASSERT(std::isfinite(maxDistance) && maxDistance >= 0.0f, "ColliderIndex::raycast: maxDistance={:g} must be finite and >= 0", static_cast<double>(maxDistance));
     OLY_ASSERT(std::isfinite(ray.originX) && std::isfinite(ray.originY), "ColliderIndex::raycast: shapes2d::Ray origin x={:g} y={:g} is not finite", static_cast<double>(ray.originX), static_cast<double>(ray.originY));
@@ -205,8 +213,10 @@ namespace oly::physics2d {
         return;
       }
 
+      const shapes2d::Aabb box{colliders.minX[collider], colliders.minY[collider], colliders.maxX[collider], colliders.maxY[collider]};
+
       // Against maxDistance, not the nearest hit: the box entry rounds differently from the shape's, and could reject an exact tie.
-      if (!rayEntryIntoBox(ray, maxDistance, shapes2d::Aabb{colliders.minX[collider], colliders.minY[collider], colliders.maxX[collider], colliders.maxY[collider]})) {
+      if (!rayEntryIntoBox(ray, maxDistance, box)) {
         return;
       }
 
@@ -220,7 +230,9 @@ namespace oly::physics2d {
           return;
         }
 
-        if (!nearest || hit->distance < nearest->hit.distance || entityKey(colliders.entities[collider]) < entityKey(colliders.entities[nearest->collider])) {
+        const bool replacesNearest = !nearest || hit->distance < nearest->hit.distance || entityKey(colliders.entities[collider]) < entityKey(colliders.entities[nearest->collider]);
+
+        if (replacesNearest) {
           nearest = NearestHit{collider, *hit};
         }
       });
@@ -304,4 +316,5 @@ namespace oly::physics2d {
       collect(collider);
     }
   }
+
 }

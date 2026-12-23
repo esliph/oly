@@ -5,8 +5,10 @@
 #include "oly/core/assert.hpp"
 
 namespace oly::ecs::detail {
+
   ObserverId ObserverRegistry::add(ObserverKind kind, ComponentId componentId, ObserverFunction function, void* userData) {
     const auto observer = static_cast<ObserverId>(registrations_.size());
+
     registrations_.push_back({kind, componentId, false});
 
     std::vector<std::vector<ObserverEntry>>& lists = entries_[size_t(kind)];
@@ -18,6 +20,7 @@ namespace oly::ecs::detail {
     lists[componentId].push_back({function, userData, observer});
 
     refreshMask(componentId);
+
     return observer;
   }
 
@@ -25,9 +28,11 @@ namespace oly::ecs::detail {
     OLY_ASSERT(observer < registrations_.size() && !registrations_[observer].removed, "removeObserver id={}: unknown or already removed", observer);
 
     Registration& registration = registrations_[observer];
+
     registration.removed = true;
 
     std::vector<ObserverEntry>& list = entries_[size_t(registration.kind)][registration.componentId];
+
     list.erase(std::find_if(list.begin(), list.end(), [&](const ObserverEntry& entry) { return entry.id == observer; }));
 
     refreshMask(registration.componentId);
@@ -46,7 +51,7 @@ namespace oly::ecs::detail {
   uint8_t ObserverRegistry::signatureMask(const Signature& signature) const noexcept {
     uint8_t observed = 0;
 
-    for (ComponentId componentId : signature) {
+    for (const ComponentId componentId : signature) {
       observed |= mask(componentId);
     }
 
@@ -56,13 +61,13 @@ namespace oly::ecs::detail {
   uint8_t ObserverRegistry::transitionMask(const Signature& source, const Signature& destination) const noexcept {
     uint8_t observed = 0;
 
-    for (ComponentId componentId : destination) {
+    for (const ComponentId componentId : destination) {
       if (!std::binary_search(source.begin(), source.end(), componentId)) {
         observed |= mask(componentId) & ObservedOnAdd;
       }
     }
 
-    for (ComponentId componentId : source) {
+    for (const ComponentId componentId : source) {
       if (!std::binary_search(destination.begin(), destination.end(), componentId)) {
         observed |= mask(componentId) & ObservedOnRemove;
       }
@@ -78,7 +83,7 @@ namespace oly::ecs::detail {
 
     uint8_t observed = 0;
 
-    for (ObserverKind kind : {ObserverKind::OnAdd, ObserverKind::OnRemove}) {
+    for (const ObserverKind kind : {ObserverKind::OnAdd, ObserverKind::OnRemove}) {
       if (!observers(kind, componentId).empty()) {
         observed |= observedBit(kind);
       }
@@ -86,4 +91,5 @@ namespace oly::ecs::detail {
 
     masks_[componentId] = observed;
   }
+
 }

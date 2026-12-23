@@ -4,6 +4,7 @@
 #include "systems.hpp"
 
 namespace enxame {
+
   void placeTurret(oly::app::Res<TileMap> map, oly::app::Res<const oly::camera2d::Camera> camera, oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Commands commands) {
     if (!actionMap->button(game::place).pressed) {
       return;
@@ -52,7 +53,6 @@ namespace enxame {
 
       if (!found) {
         turret.reload = 0.0f;
-
         return;
       }
 
@@ -67,11 +67,13 @@ namespace enxame {
 
   void moveProjectiles(oly::app::Query<oly::essentials2d::Position, game::Projectile> projectiles, oly::app::Res<const SpatialHash> hash, oly::app::Res<const CombatParameters> combat, oly::app::Res<HitEnemies> hitEnemies, oly::app::Commands commands, const oly::app::StepInfo& step) {
     const float deltaTime = step.fixedDeltaTime;
+
     hitEnemies->entities.clear();
 
     projectiles.each([&](oly::ecs::Entity projectileEntity, oly::essentials2d::Position& position, game::Projectile& projectile) {
       position.x += projectile.velocityX * deltaTime;
       position.y += projectile.velocityY * deltaTime;
+
       oly::ecs::Entity victim = oly::ecs::NullEntity;
 
       hash->forEachWithin(position.x, position.y, combat->hitRadius, [&](oly::ecs::Entity enemy, float, float) {
@@ -97,4 +99,5 @@ namespace enxame {
       }
     });
   }
+
 }

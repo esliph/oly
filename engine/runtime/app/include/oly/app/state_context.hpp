@@ -6,6 +6,7 @@
 #include "oly/app/state.hpp"
 
 namespace oly::app {
+
   class Engine;
 
   // Valid only during the hook call. Runs in stage 5, outside any iteration, with direct structural changes
@@ -52,4 +53,5 @@ namespace oly::app {
       return entering_;
     }
   };
+
 }

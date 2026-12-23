@@ -19,7 +19,9 @@
 #include "oly/native_host/window.hpp"
 
 namespace oly::native_host {
+
   namespace {
+
     constexpr int UsageExitCode = 64;
     constexpr int ExceptionExitCode = 1;
     constexpr std::string_view FramesOption = "--frames";
@@ -34,11 +36,13 @@ namespace oly::native_host {
           return std::nullopt;
         }
 
-        std::string_view text(arguments[index + 1]);
+        const std::string_view text(arguments[index + 1]);
         uint64_t value = 0;
-        auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
 
-        if (error != std::errc{} || end != text.data() + text.size() || value == 0) {
+        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+        const bool isNotFrameCount = error != std::errc{} || end != text.data() + text.size() || value == 0;
+
+        if (isNotFrameCount) {
           return std::nullopt;
         }
 
@@ -53,6 +57,7 @@ namespace oly::native_host {
         SDL_Quit();
       }
     };
+
   }
 
   Game::Game(WindowConfig window, oly::app::EngineConfig engine)
@@ -80,7 +85,9 @@ namespace oly::native_host {
 
     oly::app::Engine engine(world, config);
     Window& window = installWindow(engine, Window(game.windowConfig()));
+
     oly::app::PluginConfigs configs;
+
     game.configurePlugins(configs);
     oly::app::setUpGame(engine, std::move(configs));
     game.onStart(engine, window);
@@ -89,10 +96,11 @@ namespace oly::native_host {
   }
 
   namespace detail {
+
     int runGameFromCommandLine(int argumentCount, char** arguments, std::unique_ptr<Game> (*construct)(), ShowMessage show) {
       std::string name = argumentCount > 0 && arguments[0] != nullptr ? arguments[0] : FallbackProgramName;
 
-      std::optional<uint64_t> frames = parseFrames(argumentCount, arguments);
+      const std::optional<uint64_t> frames = parseFrames(argumentCount, arguments);
 
       if (!frames) {
         std::fprintf(stderr, "usage: %s [--frames <n>]\n", name.c_str());
@@ -107,7 +115,8 @@ namespace oly::native_host {
       const SdlQuitter quitter;
 
       try {
-        std::unique_ptr<Game> game = construct();
+        const std::unique_ptr<Game> game = construct();
+
         name = game->windowConfig().title;
 
         RunOptions options;
@@ -128,5 +137,7 @@ namespace oly::native_host {
         return ExceptionExitCode;
       }
     }
+
   }
+
 }

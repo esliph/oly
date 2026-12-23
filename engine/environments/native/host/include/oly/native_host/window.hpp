@@ -10,10 +10,13 @@ struct SDL_Window;
 union SDL_Event;
 
 namespace oly::app {
+
   class Engine;
+
 }
 
 namespace oly::native_host {
+
   struct WindowConfig {
     std::string title;
     int width;
@@ -55,18 +58,17 @@ namespace oly::native_host {
     app::Extent logicalSize() const noexcept override;
     void setLogicalSize(app::Extent size) override;
 
-    // Filters run in registration order. OLY_ASSERT when called from inside a filter.
+    // Filters run in registration order.
     EventFilterId addEventFilter(EventFilter filter, void* userData);
-    // OLY_ASSERT when called from inside a filter or with an id that is not registered.
     void removeEventFilter(EventFilterId filter);
 
-    // True when a filter consumed the event and the event may be withheld from the action map. Only a key press, a mouse
-    // motion and a mouse press may be: a release, a quit, a close, a focus change and a visibility change always pass, so
-    // an action cannot stay held because its release was consumed.
+    // True when a filter consumed an event that may be withheld from the action map: a key press, a mouse motion or a mouse
+    // press. Every other event always passes, so an action cannot stay held because its release was consumed.
     bool offer(const SDL_Event& event);
   };
 
-  // Moves the window into the Engine as a frame resource and provides it as the HostWindow "sdl". runGame calls it before
-  // setUpGame; a test that drives its own Engine calls it the same way.
+  // Provides the window as the HostWindow "sdl". runGame calls it before setUpGame; a test that drives its own Engine calls it
+  // the same way.
   Window& installWindow(app::Engine& engine, Window window);
+
 }

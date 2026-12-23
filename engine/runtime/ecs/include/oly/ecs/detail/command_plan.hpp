@@ -8,6 +8,7 @@
 #include "oly/ecs/entity.hpp"
 
 namespace oly::ecs::detail {
+
   enum class CommandOperation : uint8_t { Spawn,
                                           Destroy,
                                           Add,
@@ -44,9 +45,8 @@ namespace oly::ecs::detail {
     // In order of first appearance. Points to `owned` or to the runs stored in the CommandBuffer,
     // so the plan is only valid while the buffer does not change.
     std::span<const EntityPlan> entities;
-    // Empty when each entity's commands are already consecutive in the buffer (the common batch case):
-    // then `EntityPlan::begin` is the offset/8 of the first record and walking `count` records is enough.
-    // Otherwise, the offset/8 of each record, grouped by entity and in recording order.
+    // Empty when each entity's commands are consecutive in the buffer (the common batch case); otherwise the
+    // offset/8 of each record, grouped by entity and in recording order.
     std::vector<uint32_t> order;
     bool contiguous = true;
 
@@ -54,4 +54,5 @@ namespace oly::ecs::detail {
     CommandPlan(CommandPlan&&) = default;
     CommandPlan(const CommandPlan&) = delete; // the copy's `entities` span would point to the original's `owned`
   };
+
 }

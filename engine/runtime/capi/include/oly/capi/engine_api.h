@@ -42,6 +42,7 @@ typedef struct OlyActionState {
 #ifdef __cplusplus
 extern "C" {
 #endif
+
 // Runs the script code of one engine. `kind` is OLY_SCRIPT_SYSTEM (`id` is the system; `events` null and `eventCount`
 // 0), OLY_SCRIPT_HANDLER (`id` is the handler; `events` is the batch, with the event struct's layout), OLY_SCRIPT_TASK
 // (`id` is the task's scriptId; `events` null and `eventCount` 1 on the last run, 0 on the others),

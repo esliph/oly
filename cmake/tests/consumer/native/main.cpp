@@ -15,7 +15,9 @@ int main(int argumentCount, char** arguments) {
 
   const oly::app::BuildInfo& info = oly::app::buildInfo();
 
-  if (std::string_view(info.game) != "consumer" || std::string_view(info.gameVersion) != "" || info.distribution) {
+  const bool describesThisBuild = std::string_view(info.game) == "consumer" && std::string_view(info.gameVersion) == "" && !info.distribution;
+
+  if (!describesThisBuild) {
     return 1;
   }
 
@@ -28,6 +30,7 @@ int main(int argumentCount, char** arguments) {
 
   oly::ecs::World world;
   oly::app::Engine engine(world);
+
   oly::app::setUpGame(engine);
   world.spawn(game::Player{}, game::Badge{{1}}, oly::essentials2d::Position{1.0f, 2.0f});
 
@@ -41,5 +44,6 @@ int main(int argumentCount, char** arguments) {
   }
 
   std::puts("consumer ok");
+
   return 0;
 }

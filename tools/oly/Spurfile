@@ -44,8 +44,11 @@ _asset() {
 # _env_value <key>: reads oly.env of the current directory.
 _env_value() {
   [ -f oly.env ] || _fail 64 "oly.env not found: run inside a game"
+
   _line=$(sed -n "s/^$1=//p" oly.env | tr -d '\r' | tail -n 1)
+
   [ -n "$_line" ] || _fail 64 "oly.env has no $1"
+
   printf '%s\n' "$_line"
 }
 
@@ -240,7 +243,9 @@ _build_type() {
 
 _build_native() {
   _select_engine
+
   _directory=$(_cmake_directory)
+
   cmake -S . -B "$_directory" $(_generator_arguments) $(_toolchain_arguments) -DCMAKE_BUILD_TYPE=$(_build_type) -DOLY_BUILD_NATIVE_HOST=ON \
     "-DFETCHCONTENT_SOURCE_DIR_OLY=$_source" "-Doly_DIR=$_package_config"
   cmake --build "$_directory" -j "$_build_jobs"
@@ -268,12 +273,15 @@ _package() {
   _name=$_game-$_version-$(_package_platform)
   _staging=dist/.staging-$$
   _stage=$_staging/stage
+
   _select_engine
+
   _directory=$(_cmake_directory)
   _flags="-O3 -DNDEBUG -g"
 
   # -g goes in CMAKE_*_FLAGS_RELEASE, not CMAKE_*_FLAGS, which would erase the -D__USE_MINGW_ANSI_STDIO=1 of the MinGW toolchain file.
   mkdir -p "$_stage" || _fail 1 "could not create $_staging"
+
   cmake -S . -B "$_directory" $(_generator_arguments) $(_toolchain_arguments) -DCMAKE_BUILD_TYPE=Release -DOLY_DISTRIBUTION=ON -DOLY_BUILD_NATIVE_HOST=ON \
     "-DCMAKE_C_FLAGS_RELEASE=$_flags" "-DCMAKE_CXX_FLAGS_RELEASE=$_flags" "-DFETCHCONTENT_SOURCE_DIR_OLY=$_source" "-Doly_DIR=$_package_config" \
     && cmake --build "$_directory" --target "${_game}_package" -j "$_build_jobs" \
@@ -281,6 +289,7 @@ _package() {
     || _package_fail "building the package failed (see above)"
 
   _buildId=$(ls "$_stage/symbols" 2> /dev/null | head -n 1)
+
   [ -n "$_buildId" ] || _package_fail "the install wrote no symbols: $_stage/symbols is empty"
 
   mv "$_stage/package" "$_staging/$_name" || _package_fail "the install wrote no package folder"
@@ -293,11 +302,14 @@ _package() {
   fi
 
   mv "$_staging/$_name" "dist/$_name" || _package_fail "could not move the package to dist/$_name"
+
   rm -f "dist/$_name.zip"
   mv "$_staging/$_name.zip" "dist/$_name.zip" || _package_fail "could not move the zip to dist/$_name.zip"
+
   mkdir -p "dist/$_name-symbols"
   rm -rf "dist/$_name-symbols/$_buildId"
   mv "$_staging/$_name-symbols/$_buildId" "dist/$_name-symbols/$_buildId" || _package_fail "could not move the symbols to dist/$_name-symbols"
+
   rm -rf "$_staging"
 
   printf 'package: dist/%s/\n' "$_name"
@@ -373,6 +385,7 @@ _symbolize() {
   [ -f "$_symbols" ] || _fail 1 "no symbols of build id $_id: looked for $_folder/$_name-symbols/$_id/$_log_module.debug. The folder is made by oly package"
 
   _symbolize_find_tool addr2line
+
   _addr2line=$_tool
   _imageBase=0
 
@@ -384,6 +397,7 @@ _symbolize() {
     esac
 
     _imageBase=0x$("$_objdump" -p "$_symbols" | sed -n 's/^ImageBase[[:space:]]*//p' | head -n 1 | tr -d '\r')
+
     [ "$_imageBase" != 0x ] || _fail 1 "could not read the ImageBase of $_symbols"
   fi
 
@@ -400,6 +414,7 @@ _symbolize() {
 
         _address=$(printf '0x%x' "$_offset")
         _answer=$("$_addr2line" -f -C -i -e "$_symbols" "$_address") || exit 1
+
         printf '%s' "$_line"
         printf '%s\n' "$_answer" | sed 'N;s/\n/ /' | sed -e '1s/^/ /' -e '2,$s/^/    /'
         ;;
@@ -464,6 +479,7 @@ JSON
   rm -rf "$_installed"
   mkdir -p "$_installed"
   cp "$OLY_ENGINE_DIR/$2/package.json" "$_installed/package.json"
+
   node_modules/.bin/tsc -p "$(_host_path "$_config")"
 }
 
@@ -524,13 +540,16 @@ _build_web() {
   fi
 
   _build_schema_tool
+
   _source=$(_engine_source)
   _tool=$(_schema_tool_path)
   _game_target=$(_env_value OLY_GAME)
   _directory=$(_cmake_directory)
+
   cmake -S . -B "$_directory" $(_generator_arguments) \
     "-DCMAKE_TOOLCHAIN_FILE=$(_host_path "$EMSDK")/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake" \
     -DCMAKE_BUILD_TYPE=Debug "-DOLY_SCHEMA_TOOL=$_tool" "-DFETCHCONTENT_SOURCE_DIR_OLY=$_source" -Doly_DIR=
+
   # The TS code imports the generated schema, so it exists before tsc.
   cmake --build "$_directory" --target oly_typescript_schemas
   cmake --build "$_directory" -j "$_build_jobs"
@@ -694,7 +713,9 @@ _runner_of_game() {
 _dispatch_docker() {
   _service=$1
   shift
+
   _compose=$(_asset docker-compose.yaml tools/oly/docker-compose.yaml)
+
   OLY_GAME_DIR=$(_host_path "$PWD")
   OLY_VERSION=$(_env_value OLY_VERSION)
   export OLY_GAME_DIR OLY_VERSION MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
@@ -803,8 +824,10 @@ _build() {
   # Cross-compiling for Windows needs MinGW, not the host g++.
   if [ "$_target" = windows ] && [ "$(_platform)" != windows-x64 ]; then
     _doctor_failed=0
+
     _doctor_cmake
     _doctor_present x86_64-w64-mingw32-g++-posix "install mingw-w64"
+
     [ "$_doctor_failed" -eq 0 ] || _fail 1 "the host tools do not match toolchain.env (see above)"
   else
     _doctor "$_environment" host || _fail 1 "the host tools do not match toolchain.env (see above)"
@@ -844,6 +867,7 @@ _is_launcher() {
 # _prepare_game <staging> <name> <environment>: writes the whole new game into the staging folder.
 _prepare_game() {
   _template=$(_asset template templates/game)
+
   [ -d "$_template/$3" ] || _fail 64 "the template has no $3 overlay: $_template"
 
   _target_name=$(printf '%s' "$2" | tr - _)
@@ -865,7 +889,8 @@ _prepare_game() {
     mv "$_file.oly-new" "$_file"
   done
 
-  # After the loop, which rewrites each file through a temporary one and drops its mode; upgrade compares ./oly byte for byte with the version's launcher.
+  # After the loop, which rewrites each file through a temporary one and drops its mode; upgrade compares ./oly byte for byte
+  # with the version's launcher.
   cp "$(_asset oly tools/oly/oly)" "$1/oly" && chmod 755 "$1/oly" || _fail 1 "could not copy the launcher of $OLY_VERSION"
 }
 
@@ -956,6 +981,7 @@ new: ## create a game: new <directory> --environment web|native [--name <name>]
   done
 
   [ -n "$directory" ] || _fail 64 "$usage"
+
   directory=$(_absolute_path "$directory")
   advice="pick another game name"
 
@@ -965,16 +991,19 @@ new: ## create a game: new <directory> --environment web|native [--name <name>]
   fi
 
   printf '%s' "$name" | LC_ALL=C grep -Eq '^[a-z][a-z0-9-]*$' || _fail 64 "game name must match [a-z][a-z0-9-]*: $name ($advice)"
+
   # CMake reserves these as target names, and oly and oly_<module> are the engine's own targets.
   case $name in
     test | all | clean | help | install | package | oly | oly-*)
       _fail 64 "$name is a CMake or engine target name: $advice"
       ;;
   esac
+
   case $environment in
     web | native) ;;
     *) _fail 64 "--environment is web or native" ;;
   esac
+
   [ -n "${OLY_VERSION:-}" ] || _fail 64 "OLY_VERSION is not set"
 
   if { [ -e "$directory" ] || [ -L "$directory" ]; } && [ ! -d "$directory" ]; then
@@ -987,6 +1016,7 @@ new: ## create a game: new <directory> --environment web|native [--name <name>]
   trap 'exit 1' INT TERM HUP
 
   _prepare_game "$staging" "$name" "$environment"
+
   conflicts=$(_new_conflicts "$staging" "$directory" "$environment")
 
   if [ -n "$conflicts" ]; then
@@ -1042,8 +1072,10 @@ package: ## package a desktop game: a folder, a .zip and the symbols, in dist/
   done
 
   [ "$(_env_value OLY_ENVIRONMENT)" = native ] || _fail 64 "oly package is for native games"
+
   _game=$(_env_value OLY_GAME)
   _version=$(_env_value OLY_GAME_VERSION)
+
   printf '%s' "$_version" | LC_ALL=C grep -Eq '^[0-9A-Za-z][0-9A-Za-z.+-]*$' || _fail 64 "OLY_GAME_VERSION must match [0-9A-Za-z][0-9A-Za-z.+-]*: $_version"
 
   _distribution=1
@@ -1082,7 +1114,9 @@ symbolize: ## print a crash log with functions and lines: symbolize <crash.log> 
   done
 
   [ -n "$_log" ] || _fail 64 "usage: oly symbolize <crash.log> [--symbols <folder>] [--docker|--host]"
+
   _symbolize_read "$_log"
+
   _runner=${_runner:-$(_runner_of_game)}
 
   if [ "$_runner" = docker ]; then

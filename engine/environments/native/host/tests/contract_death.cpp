@@ -11,6 +11,7 @@
 #include "oly/native_host/window.hpp"
 
 namespace {
+
   using oly::native_host::EventFilterId;
   using oly::native_host::Window;
 
@@ -39,7 +40,6 @@ namespace {
 
   bool addFilter(void* userData, const SDL_Event&) {
     static_cast<Window*>(userData)->addEventFilter(&consumeNothing, nullptr);
-
     return false;
   }
 
@@ -50,6 +50,7 @@ namespace {
 
   bool removeFilter(void* userData, const SDL_Event&) {
     const Removal& removal = *static_cast<Removal*>(userData);
+
     removal.window->removeEventFilter(removal.filter);
 
     return false;
@@ -64,6 +65,7 @@ namespace {
 
   void addFilterInsideFilter() {
     Window window({"death", 64, 64});
+
     window.addEventFilter(&addFilter, &window);
 
     window.offer(keyPress());
@@ -71,7 +73,9 @@ namespace {
 
   void removeFilterInsideFilter() {
     Window window({"death", 64, 64});
+
     Removal removal{&window, window.addEventFilter(&consumeNothing, nullptr)};
+
     window.addEventFilter(&removeFilter, &removal);
 
     window.offer(keyPress());
@@ -79,6 +83,7 @@ namespace {
 
   void removeUnknownFilter() {
     Window window({"death", 64, 64});
+
     window.addEventFilter(&consumeNothing, nullptr);
 
     window.removeEventFilter(42);
@@ -89,6 +94,7 @@ namespace {
     void (*run)();
     std::vector<const char*> required;
   };
+
 }
 
 int main(int argumentCount, char** arguments) {
@@ -111,11 +117,15 @@ int main(int argumentCount, char** arguments) {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
     g_required = &testCase.required;
     oly::core::setAssertHandler(&handler);
+
     testCase.run();
+
     std::fprintf(stderr, "assert did not fire\n");
+
     return 1;
   }
 
   std::fprintf(stderr, "unknown case: %s\n", arguments[1]);
+
   return 64;
 }

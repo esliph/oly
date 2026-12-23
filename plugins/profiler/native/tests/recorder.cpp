@@ -27,6 +27,7 @@ using oly::profiler::IntervalKind;
 using oly::profiler::Plugin;
 
 namespace {
+
   void idle() {}
 
   int extractCalls = 0;
@@ -84,12 +85,14 @@ namespace {
     }
 
     fixture.run(10);
+
     const size_t before = allocationCount();
 
     fixture.run(20);
 
     return allocationCount() - before;
   }
+
 }
 
 TEST_CASE("installed and not started, the profiler changes nothing") {
@@ -108,8 +111,10 @@ TEST_CASE("installed and not started, the profiler changes nothing") {
 
 TEST_CASE("started, it keeps one sample per finished frame") {
   Fixture fixture({}, {.frames = 4});
+
   fixture.profiler.start();
   fixture.run(2);
+
   const FrameTiming second = fixture.engine.lastFrameRecord().frame();
 
   fixture.run(1);
@@ -119,6 +124,7 @@ TEST_CASE("started, it keeps one sample per finished frame") {
   CHECK(fixture.profiler.frame(1).number == fixture.profiler.frame(0).number + 1);
 
   const FrameTiming copied = fixture.profiler.frame(1).timing;
+
   CHECK(copied.steps == second.steps);
   CHECK(copied.stepsStartNanoseconds == second.stepsStartNanoseconds);
   CHECK(copied.stepsEndNanoseconds == second.stepsEndNanoseconds);
@@ -136,6 +142,7 @@ TEST_CASE("each system run, block span and flush is one interval, on its lane") 
 #endif
   EngineConfig config;
   config.threadCount = threads;
+
   Fixture fixture(config);
 
   for (uint64_t index = 0; index < oly::app::ParallelBlockRows * 16; ++index) {
@@ -145,14 +152,17 @@ TEST_CASE("each system run, block span and flush is one interval, on its lane") 
   fixture.engine.addSystem<&sumBlocks>(Update{}, "parallel").after("update");
   fixture.profiler.start();
   fixture.run(2);
+
   const FrameRecord record = fixture.engine.lastFrameRecord();
 
   fixture.run(1);
 
   REQUIRE(record.steps().size() == 1);
   REQUIRE(fixture.profiler.frameCount() == 2);
+
   const FrameSample sample = fixture.profiler.frame(1);
   const auto laneOf = [](uint32_t thread) { return thread == 0 ? oly::profiler::FrameThreadLane : oly::profiler::FirstWorkerLane + thread - 1; };
+
   uint32_t systems = 0;
   uint32_t blockSpans = 0;
 
@@ -165,7 +175,9 @@ TEST_CASE("each system run, block span and flush is one interval, on its lane") 
       uint32_t matches = 0;
 
       for (const Interval& interval : sample.intervals) {
-        matches += interval.kind == IntervalKind::System && interval.name == timing.name && interval.phaseName == timing.phaseName && interval.startNanoseconds == timing.startNanoseconds && interval.endNanoseconds == timing.endNanoseconds && interval.lane == laneOf(timing.thread) && interval.blocks == timing.blocks ? 1 : 0;
+        const bool isTheRun = interval.kind == IntervalKind::System && interval.name == timing.name && interval.phaseName == timing.phaseName && interval.startNanoseconds == timing.startNanoseconds && interval.endNanoseconds == timing.endNanoseconds && interval.lane == laneOf(timing.thread) && interval.blocks == timing.blocks;
+
+        matches += isTheRun ? 1 : 0;
       }
 
       CHECK(matches == 1);
@@ -182,7 +194,9 @@ TEST_CASE("each system run, block span and flush is one interval, on its lane") 
       uint32_t matches = 0;
 
       for (const Interval& interval : sample.intervals) {
-        matches += interval.kind == IntervalKind::Blocks && interval.name == "parallel" && interval.startNanoseconds == block.startNanoseconds && interval.endNanoseconds == block.endNanoseconds && interval.lane == laneOf(block.thread) && interval.blocks == block.blocks ? 1 : 0;
+        const bool isTheBlock = interval.kind == IntervalKind::Blocks && interval.name == "parallel" && interval.startNanoseconds == block.startNanoseconds && interval.endNanoseconds == block.endNanoseconds && interval.lane == laneOf(block.thread) && interval.blocks == block.blocks;
+
+        matches += isTheBlock ? 1 : 0;
       }
 
       CHECK(matches == 1);
@@ -192,11 +206,14 @@ TEST_CASE("each system run, block span and flush is one interval, on its lane") 
 
   CHECK(blockSpans > 0);
   CHECK(countOf(sample, IntervalKind::Blocks) == blockSpans);
+
   CHECK(countOf(sample, IntervalKind::Flush) == record.stepFlushes(0).size() + record.frameFlushes().size());
+
   CHECK(countOf(sample, IntervalKind::Frame) == 1);
   CHECK(countOf(sample, IntervalKind::Step) == 1);
   CHECK(countOf(sample, IntervalKind::Extract) == 1);
   CHECK(countOf(sample, IntervalKind::Render) == 1);
+
   CHECK(fixture.profiler.laneCount() == oly::profiler::FirstWorkerLane + threads - 1);
   CHECK(fixture.profiler.laneName(oly::profiler::FramesLane) == "frames");
   CHECK(fixture.profiler.laneName(oly::profiler::FrameThreadLane) == "frame");
@@ -206,6 +223,7 @@ TEST_CASE("each system run, block span and flush is one interval, on its lane") 
 // The web build has no threads, and the pipeline needs one.
 #if !defined(__EMSCRIPTEN__)
 namespace {
+
   void sleepTwentyMilliseconds() {
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
   }
@@ -216,15 +234,18 @@ namespace {
 
     return config;
   }
+
 }
 
 TEST_CASE("a pipelined step runs on the simulation lane") {
   Fixture fixture(pipelinedConfig());
+
   fixture.profiler.start();
 
   fixture.run(4);
 
   REQUIRE(fixture.profiler.frameCount() == 3);
+
   const FrameSample sample = fixture.profiler.frame(2);
   uint32_t checked = 0;
 
@@ -233,7 +254,9 @@ TEST_CASE("a pipelined step runs on the simulation lane") {
       continue;
     }
 
-    CHECK(interval.lane == (interval.name == "update" ? oly::profiler::SimulationLane : oly::profiler::FrameThreadLane));
+    const uint32_t expectedLane = interval.name == "update" ? oly::profiler::SimulationLane : oly::profiler::FrameThreadLane;
+
+    CHECK(interval.lane == expectedLane);
     ++checked;
   }
 
@@ -242,6 +265,7 @@ TEST_CASE("a pipelined step runs on the simulation lane") {
 
 TEST_CASE("the steps beside frame k's render are in frame k + 1 and fall inside frame k's window") {
   Fixture fixture(pipelinedConfig());
+
   fixture.engine.addSystem<&sleepTwentyMilliseconds>(Render{}, "draw");
   fixture.profiler.start();
   fixture.engine.frame(0.0);
@@ -251,8 +275,10 @@ TEST_CASE("the steps beside frame k's render are in frame k + 1 and fall inside 
   fixture.engine.frame(1.0 / 60);
 
   REQUIRE(fixture.profiler.frameCount() == 3);
+
   const FrameSample launching = fixture.profiler.frame(1);
   const FrameSample joining = fixture.profiler.frame(2);
+
   CHECK(countOf(launching, IntervalKind::Step) == 0);
   REQUIRE(countOf(joining, IntervalKind::Step) == 1);
 
@@ -265,6 +291,7 @@ TEST_CASE("the steps beside frame k's render are in frame k + 1 and fall inside 
 
 TEST_CASE("a pipelined frame's bar starts at its extraction, and the steps it joined start before") {
   Fixture fixture(pipelinedConfig());
+
   fixture.engine.addSystem<&sleepTwentyMilliseconds>(Render{}, "draw");
   fixture.profiler.start();
   fixture.engine.frame(0.0);
@@ -274,8 +301,10 @@ TEST_CASE("a pipelined frame's bar starts at its extraction, and the steps it jo
   fixture.engine.frame(1.0 / 60);
 
   REQUIRE(fixture.profiler.frameCount() == 3);
+
   const FrameSample joining = fixture.profiler.frame(2);
   const Interval& bar = joining.intervals[0];
+
   REQUIRE(bar.kind == IntervalKind::Frame);
   CHECK(bar.startNanoseconds == joining.timing.extractStartNanoseconds);
 
@@ -289,12 +318,14 @@ TEST_CASE("a pipelined frame's bar starts at its extraction, and the steps it jo
 
 TEST_CASE("a frame that throws before its first record does not stop the profiler") {
   Fixture fixture;
+
   extractCalls = 0;
   throwOnCall = 0;
   fixture.engine.addSystem<&throwOnTheChosenCall>(Extract{}, "boom");
   fixture.profiler.start();
 
   CHECK_THROWS_AS(fixture.engine.frame(0.0), std::runtime_error);
+
   fixture.frames = 1;
   fixture.run(3);
 
@@ -303,6 +334,7 @@ TEST_CASE("a frame that throws before its first record does not stop the profile
 
 TEST_CASE("a frame that throws is not copied twice") {
   Fixture fixture;
+
   extractCalls = 0;
   throwOnCall = 2;
   fixture.engine.addSystem<&throwOnTheChosenCall>(Extract{}, "boom");
@@ -310,6 +342,7 @@ TEST_CASE("a frame that throws is not copied twice") {
   fixture.run(2);
 
   CHECK_THROWS_AS(fixture.run(1), std::runtime_error);
+
   fixture.run(2);
 
   REQUIRE(fixture.profiler.frameCount() == 3);
@@ -321,6 +354,7 @@ TEST_CASE("a frame that throws is not copied twice") {
 
 TEST_CASE("the ring keeps the last N frames") {
   Fixture fixture({}, {.frames = 3});
+
   fixture.profiler.start();
 
   fixture.run(10);
@@ -333,6 +367,7 @@ TEST_CASE("the ring keeps the last N frames") {
 
 TEST_CASE("a hitch evicts the oldest frames instead of overflowing") {
   Fixture fixture({}, {.frames = 4});
+
   fixture.profiler.start();
   fixture.run(8);
 
@@ -346,9 +381,13 @@ TEST_CASE("a hitch evicts the oldest frames instead of overflowing") {
 
   for (uint32_t index = 0; index < fixture.profiler.frameCount(); ++index) {
     CAPTURE(index);
+
     const FrameSample sample = fixture.profiler.frame(index);
+
     REQUIRE_FALSE(sample.intervals.empty());
+
     const Interval bounds = sample.intervals.front();
+
     CHECK(bounds.kind == IntervalKind::Frame);
     CHECK(countOf(sample, IntervalKind::Frame) == 1);
 
@@ -361,13 +400,17 @@ TEST_CASE("a hitch evicts the oldest frames instead of overflowing") {
 
 TEST_CASE("frozen, it keeps its frames") {
   Fixture fixture({}, {.frames = 3});
+
   fixture.profiler.start();
   fixture.run(5);
+
   const uint64_t newest = fixture.profiler.frame(2).number;
 
   fixture.profiler.setFrozen(true);
   fixture.run(5);
+
   const uint64_t whileFrozen = fixture.profiler.frame(2).number;
+
   fixture.profiler.setFrozen(false);
   fixture.run(1);
 
@@ -385,6 +428,7 @@ TEST_CASE("a warm copy allocates nothing") {
 
 TEST_CASE("Config::frames sizes the ring") {
   Fixture fixture({}, {.frames = 3});
+
   fixture.profiler.start();
 
   fixture.run(5);

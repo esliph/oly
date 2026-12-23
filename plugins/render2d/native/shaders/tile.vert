@@ -27,11 +27,13 @@ void main() {
   int instance = gl_InstanceIndex;
   uint word = tiles[instance / 2];
   uint index = (instance % 2 == 0) ? (word & 0xFFFFu) : (word >> 16);
+
   tint = vec4(1.0);
 
   if (index >= view.rectangleCount) {
     gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
     uv = vec2(0.0);
+
     return;
   }
 
