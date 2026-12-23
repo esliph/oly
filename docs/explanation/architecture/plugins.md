@@ -103,7 +103,9 @@ The measured cost of propagation is in [Transforms](../transforms.md#what-it-cos
 
 ## camera2d
 
-`plugins/camera2d/` declares the actions `pan` (2D axis), `zoomIn` and `zoomOut` (buttons) and the resource `Camera { x, y, zoom }`. `install` inserts `Camera` at zoom 1 only when the `World` has none, so two `Engine`s on one `World` share one. Its system `moveCamera` runs in `app::Update`: `pan` moves the camera by 400 / `zoom` units per second, and `zoomIn` and `zoomOut` change `zoom` by a factor of 1.5 per second, clamped to [0.05, 8]. A game binds the three actions and may set `Camera` directly.
+`plugins/camera2d/` declares the actions `pan` (2D axis), `zoomIn` and `zoomOut` (buttons), the tag `CameraTarget` and the resources `Camera`, `CameraBounds`, `CameraFollow` and `CameraShake`; it declares `essentials2d`, `math` and `shapes2d`. A game binds the actions, writes its logical size to the `Viewport` and may set `Camera` directly.
+
+The rules are split by the side that applies them. `moveCamera` (`app::Update`) moves and zooms; `Framing`, a fixed-step phase after `UpdateAfter`, follows the `CameraTarget`, limits and decays the trauma of the shake. The late camera repeats `advanceCamera`, the same function `moveCamera` calls, with the rules copied at the extraction, so a pipelined game stays inside the limits with no jump. The shake is an offset of the late camera only, so `Camera`, the hash and a replay do not see it. The settings are split the same way: `SimulationSettings` in the `World`, `FrameSettings` in the frame resources ([camera2d](../../reference/plugins/camera2d.md)).
 
 ## inspector
 
