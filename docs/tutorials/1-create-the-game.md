@@ -10,7 +10,7 @@ A game in its own folder, made from the engine's template: a window with a white
 
 We need these tools. Step 1 checks the compiler and CMake for us.
 
-- On Linux: `curl`, `tar`, `git`, `make`, CMake, GCC, and the X11 and Wayland development headers that SDL3 needs to open a window.
+- On Linux: `curl`, `tar`, `git`, `make`, CMake and GCC.
 - On Windows: Git Bash, and MSYS2 UCRT64 with `gcc`, `cmake` and `ninja`, its `bin` folder on the `PATH` of Git Bash. We run every command of the series from Git Bash.
 
 The versions are in [The `oly` command](../reference/cli.md).

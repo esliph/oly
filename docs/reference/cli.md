@@ -12,7 +12,7 @@ The versions are in [`toolchain.env`](../../toolchain.env).
 |---|---|---|
 | Shell | a POSIX shell | Git Bash. `oly` is a POSIX shell script; PowerShell and `cmd` do not run it |
 | `oly` itself | `curl`, `tar` | `curl`, `tar` (Git Bash has both) |
-| Desktop game | `cmake`, `git`, `make`, GCC `GCC_MINIMUM` or newer, the X11 and Wayland development headers that SDL3 needs (listed in the engine's `Dockerfile`); Wine for the tests of a `--platform windows` build | MSYS2 UCRT64 with `mingw-w64-ucrt-x86_64-gcc`, `mingw-w64-ucrt-x86_64-cmake` and `mingw-w64-ucrt-x86_64-ninja`, its `bin` folder on the `PATH` of Git Bash |
+| Desktop game | `cmake`, `git`, `make`, GCC `GCC_MINIMUM` or newer; to compile the engine from source, the X11 and Wayland development headers that SDL3 needs (listed in the engine's `Dockerfile`); Wine for the tests of a `--platform windows` build | MSYS2 UCRT64 with `mingw-w64-ucrt-x86_64-gcc`, `mingw-w64-ucrt-x86_64-cmake` and `mingw-w64-ucrt-x86_64-ninja`, its `bin` folder on the `PATH` of Git Bash |
 | Web game | `cmake`, `git`, `make`, GCC, Node.js with npm, emsdk `EMSDK_VERSION` with `emsdk_env.sh` sourced | the three MSYS2 packages above, Node.js with npm, emsdk `EMSDK_VERSION` with `emsdk_env.sh` sourced |
 | `--docker` | Docker with the compose plugin; a web game also needs Node.js with npm on the host | the same |
 

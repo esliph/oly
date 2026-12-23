@@ -300,6 +300,7 @@ find_component() {
 }
 
 check "find_package(Oly COMPONENTS render2d), and a second find_package, configure" find_component render2d
+check "a bare find_package warns about nothing" sh -c "! grep -A 8 'CMake Warning' '$work/components-render2d.log'"
 
 find_component nope
 check "find_package(Oly COMPONENTS nope) fails" test $? -ne 0

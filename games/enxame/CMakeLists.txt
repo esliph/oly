@@ -22,7 +22,8 @@ include(FetchContent)
 FetchContent_Declare(oly
   GIT_REPOSITORY https://github.com/esliph/oly.git
   GIT_TAG v${OLY_VERSION}
-  GIT_SHALLOW TRUE)
+  GIT_SHALLOW TRUE
+  FIND_PACKAGE_ARGS ${OLY_VERSION} EXACT CONFIG NAMES Oly)
 FetchContent_MakeAvailable(oly)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/game.cmake)

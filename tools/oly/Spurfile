@@ -179,6 +179,9 @@ _select_engine() {
 # An unbounded -j is unbounded with Makefiles: a native game built with --docker peaked
 # at 151 runnable processes, the 12 cores and 4.1 GiB of Docker Desktop (measured 2026-11-25).
 _build_jobs=6
+# The options below are oly's, not the user's: a game that has no use for one (a package needs no OLY_BUILD_NATIVE_HOST) gets no
+# warning about it.
+_quiet_configure=--no-warn-unused-cli
 
 # CMake's default generator on Windows is Visual Studio, which drives neither MinGW nor Emscripten.
 _generator_arguments() {
@@ -246,7 +249,7 @@ _build_native() {
 
   _directory=$(_cmake_directory)
 
-  cmake -S . -B "$_directory" $(_generator_arguments) $(_toolchain_arguments) -DCMAKE_BUILD_TYPE=$(_build_type) -DOLY_BUILD_NATIVE_HOST=ON \
+  cmake -S . -B "$_directory" $_quiet_configure $(_generator_arguments) $(_toolchain_arguments) -DCMAKE_BUILD_TYPE=$(_build_type) -DOLY_BUILD_NATIVE_HOST=ON \
     "-DFETCHCONTENT_SOURCE_DIR_OLY=$_source" "-Doly_DIR=$_package_config"
   cmake --build "$_directory" -j "$_build_jobs"
 }
@@ -282,7 +285,7 @@ _package() {
   # -g goes in CMAKE_*_FLAGS_RELEASE, not CMAKE_*_FLAGS, which would erase the -D__USE_MINGW_ANSI_STDIO=1 of the MinGW toolchain file.
   mkdir -p "$_stage" || _fail 1 "could not create $_staging"
 
-  cmake -S . -B "$_directory" $(_generator_arguments) $(_toolchain_arguments) -DCMAKE_BUILD_TYPE=Release -DOLY_DISTRIBUTION=ON -DOLY_BUILD_NATIVE_HOST=ON \
+  cmake -S . -B "$_directory" $_quiet_configure $(_generator_arguments) $(_toolchain_arguments) -DCMAKE_BUILD_TYPE=Release -DOLY_DISTRIBUTION=ON -DOLY_BUILD_NATIVE_HOST=ON \
     "-DCMAKE_C_FLAGS_RELEASE=$_flags" "-DCMAKE_CXX_FLAGS_RELEASE=$_flags" "-DFETCHCONTENT_SOURCE_DIR_OLY=$_source" "-Doly_DIR=$_package_config" \
     && cmake --build "$_directory" --target "${_game}_package" -j "$_build_jobs" \
     && cmake --install "$_directory" --component "${_game}_package" --prefix "$_stage" \
@@ -546,7 +549,7 @@ _build_web() {
   _game_target=$(_env_value OLY_GAME)
   _directory=$(_cmake_directory)
 
-  cmake -S . -B "$_directory" $(_generator_arguments) \
+  cmake -S . -B "$_directory" $_quiet_configure $(_generator_arguments) \
     "-DCMAKE_TOOLCHAIN_FILE=$(_host_path "$EMSDK")/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake" \
     -DCMAKE_BUILD_TYPE=Debug "-DOLY_SCHEMA_TOOL=$_tool" "-DFETCHCONTENT_SOURCE_DIR_OLY=$_source" -Doly_DIR=
 

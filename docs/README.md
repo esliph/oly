@@ -72,6 +72,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [Package a game](how-to/package-a-game.md) | How do I turn a desktop game into a folder and a zip for players, and read the crash log they send back? |
 | [Upgrade the engine](how-to/upgrade-the-engine.md) | How do I move a game to another engine release? |
 | [Set up the CI of a game](how-to/set-up-game-ci.md) | How do I run the tests of a game on every push? |
+| [Use the engine without `oly`](how-to/use-the-engine-without-oly.md) | How do I build a desktop game with CMake alone, against the prebuilt engine? |
 | [Build with an engine checkout](how-to/build-with-an-engine-checkout.md) | How do I change the engine and a game together? |
 
 ## Reference
