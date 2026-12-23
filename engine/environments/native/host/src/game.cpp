@@ -74,6 +74,8 @@ namespace oly::native_host {
 
   void Game::configurePlugins(oly::app::PluginConfigs&) {}
 
+  void Game::onEnd(oly::app::Engine&) {}
+
   int runGame(Game& game, RunOptions options) {
     oly::ecs::World world;
     oly::app::EngineConfig config = game.engineConfig();
@@ -92,7 +94,11 @@ namespace oly::native_host {
     oly::app::setUpGame(engine, std::move(configs));
     game.onStart(engine, window);
 
-    return run(engine, window, options);
+    const int exitCode = run(engine, window, options);
+
+    game.onEnd(engine);
+
+    return exitCode;
   }
 
   namespace detail {
