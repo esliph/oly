@@ -51,7 +51,7 @@ A draw system takes `FrameRes<oly::render2d::Device>`. Every pass of a frame dra
 
 ## The atlas
 
-`oly::render2d::Atlas` is the asset of one image and its rectangles. The plugin registers its loader for `.atlas` whenever it is installed, with or without a window, so a headless run loads atlases too. A tool or a test with its own `AssetServer` calls `registerAtlasLoader(server)`.
+`oly::render2d::Atlas` is the asset of one image and its rectangles. The plugin registers its loader for `.atlas` when it is installed, unless one is already registered, with or without a window, so a headless run loads atlases too. A tool or a test with its own `AssetServer` calls `registerAtlasLoader(server)`.
 
 ```cpp
 struct Atlas {
@@ -114,6 +114,8 @@ struct TriangleList { std::vector<Vertex> vertices; std::vector<uint32_t> indice
 - A batch whose atlas is not loaded is not drawn. A batch that goes past `indices`, or an index that goes past `vertices`, stops with `OLY_ASSERT` ([Errors](../errors.md#render2d)).
 - `Additive` adds the source color times its alpha to the target.
 - The order is by `layer`; inside one layer the chunks, then the sprites, then the batches in the order of the list.
+
+An extraction phase of your own that runs after `app::Extract` needs an order against `render2d::CollectAtlases`, or the first frame stops.
 
 The plugin empties the list before `app::Extract`, so a game never clears it, and the vectors keep their capacity. Two systems that write it need an order between them, which is also the drawing order inside a layer.
 

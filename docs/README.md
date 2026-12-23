@@ -39,6 +39,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [Attach one entity to another](how-to/gameplay/attach-one-entity-to-another.md) | How do I make an entity follow its owner at an offset and go away with it? |
 | [Keep entities inside the screen](how-to/gameplay/keep-inside-the-screen.md) | How do I stop an entity at the edges, or wrap it around? |
 | [Make the camera follow the player](how-to/gameplay/camera-that-follows.md) | How do I center the view on the player after everything that moves it? |
+| [Draw free shapes](how-to/gameplay/draw-free-shapes.md) | How do I draw shadows, glows and bars with `canvas2d`? |
 | [Count entities](how-to/gameplay/count-entities.md) | How do I count the entities a query matches? |
 | [Find the nearest entity](how-to/gameplay/find-the-nearest-entity.md) | How do I find the entity nearest to a point? |
 | [Pair two queries](how-to/gameplay/pair-two-queries.md) | How do I combine the entities of two queries in one system? |
