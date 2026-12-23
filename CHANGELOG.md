@@ -149,7 +149,6 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - `Engine::frameTiming().steps` of a pipelined frame counts the steps its `FrameRecord` holds: steps launched while the timing was off are no longer reported, and `stepsStartNanoseconds` and `stepsEndNanoseconds` are 0 when it is 0.
 
 ### Migration
-- `math` is new: a game keeps working without it; turn it on with `PLUGINS math`.
 
 A native game with a `desktop/` shell moves in this order:
 
@@ -167,6 +166,8 @@ A game from phase 0 moves in this order:
 5. Point `TYPESCRIPT` at a directory and load the namespaces the game uses ([Schema in TypeScript](docs/reference/typescript/schema.md)).
 6. Make a game's own plugin with `oly_add_plugin`, and keep `oly_add_engine_plugin` for the engine's ([CMake](docs/reference/cmake.md#oly_add_plugin-and-oly_add_engine_plugin)).
 
+- `math` is new: a game keeps working without it; turn it on with `PLUGINS math`.
+- `resource<T>()` and `tryResource<T>()` in the contexts are new: a game keeps working without them.
 - The schema declares `struct`, `enum` and `resource`, the scalars `u64` and `i64`, fixed arrays `[T; N]`, and fields of another namespace's struct or enum (`counting::Tally`); in C++ they are `enum class`, plain structs, `std::array<T, N>`, `uint64_t` and `int64_t` ([Schema in C++](docs/reference/cpp/schema.md), [The `.oly` schema language](engine/schema/format/README.md)). A game keeps working without them.
 - The engine has its own schema, namespace `app` (`app::Clock`, `oly::app::Clock` from `oly/app/schema.generated.hpp`): every `.oly` file may name it, `oly-schema` takes it as `--app`, and a TypeScript game gets an `app.generated.ts` ([The `.oly` schema language](engine/schema/format/README.md)). `declareSchema` registers every component, tag and resource of the schema and hands the reflection table to the `Engine` (`Engine::declareReflection`, `Engine::reflection`) ([Schema in C++](docs/reference/cpp/schema.md#olyappdeclareschema)). A game keeps working without it.
 - A `.oly` file may qualify a reference with its own namespace (`game::ItemStack` in the game's file, `counting::Tally` in the `counting` plugin's file): it means the unqualified name, with the same declared-before rule, instead of failing with "which this file cannot see" ([The `.oly` schema language](engine/schema/format/README.md)). A game keeps working without it.
