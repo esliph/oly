@@ -59,6 +59,14 @@ namespace oly::app {
     bool isAlive(ecs::Entity entity) const noexcept {
       return world_->isAlive(entity);
     }
+    template <class T>
+    T& resource() {
+      return world_->template resource<T>();
+    }
+    template <class T>
+    T* tryResource() noexcept {
+      return world_->template tryResource<T>();
+    }
 
     // The event is dispatched in the next round of the current step.
     template <class T>

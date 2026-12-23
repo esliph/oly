@@ -341,6 +341,26 @@ namespace {
     uint32_t value;
   };
 
+  struct Absent {
+    uint32_t value;
+  };
+
+  void readAbsentResource(oly::app::HandlerContext& context) {
+    context.resource<Absent>();
+  }
+
+  void contextMissingResource() {
+    oly::ecs::World world;
+    Engine engine(world);
+
+    engine.declareEvent<Ping>("Ping");
+    engine.on<Ping>("reader", readAbsentResource);
+    engine.emit(Ping{1});
+
+    engine.frame(0.0);
+    engine.frame(1.0 / 60);
+  }
+
   struct Echo {
     uint32_t depth;
   };
@@ -1436,6 +1456,7 @@ int main(int argumentCount, char** arguments) {
     {"resource_conflict", resourceConflict, {"frame: systems", "have no order", "resource"}},
     {"missing_constraint_target", missingConstraintTarget, {"which is not registered"}},
     {"contradicting_cross_phase_constraint", contradictingCrossPhaseConstraint, {"runs before"}},
+    {"context_missing_resource", contextMissingResource, {"resource type=", "not inserted"}},
     {"missing_resource", missingResource, {"frame: system \"needy\" needs resource"}},
     {"undeclared_event", undeclaredEvent, {"frame: system \"announcer\" emits event"}},
     {"frame_time_backwards", frameTimeBackwards, {"frame", "time"}},

@@ -671,11 +671,15 @@ template <class T>
 bool has(ecs::Entity entity) const noexcept;
 bool isAlive(ecs::Entity entity) const noexcept;
 template <class T>
+T& resource();
+template <class T>
+T* tryResource() noexcept;
+template <class T>
 void emit(const T& event);
 Scheduler& schedule() const noexcept;
 ```
 
-The calls every context has. They forward to the `Engine` and the `World`: `query`, `get`, `tryGet`, `has` and `isAlive` as on [the `World`](world-and-entities.md), `requestState` and `state` as on [the `Engine`](states.md#enginerequeststate), and `emit` as [`Engine::emit`](#engineemit), dispatched as [When events are dispatched](../contract/events.md#when-events-are-dispatched) says.
+The calls every context has. They forward to the `Engine` and the `World`: `query`, `get`, `tryGet`, `has`, `isAlive`, `resource` and `tryResource` as on [the `World`](world-and-entities.md) (`resource` with nothing inserted is a contract error; no context inserts a resource), `requestState` and `state` as on [the `Engine`](states.md#enginerequeststate), and `emit` as [`Engine::emit`](#engineemit), dispatched as [When events are dispatched](../contract/events.md#when-events-are-dispatched) says.
 
 ### `DirectContext`
 
