@@ -44,6 +44,8 @@ Plugins install before the game registers its systems, so the engine never order
 | `essentials2d`, `essentials3d` | `Propagation` | fixed step | after `Update`, before `UpdateAfter` |
 | `physics2d` | `Physics` | fixed step | after `Update`, before `essentials2d::Propagation` |
 | `physics2d` | `Collision` | fixed step | after `essentials2d::Propagation`, before `UpdateAfter` |
+| `render2d` | `CollectAtlases` | extraction | after `Extract` |
+| `inspector_imgui` | `Panel` | extraction | after `render2d::CollectAtlases`; only with a `native_host::Window` frame resource |
 | `inspector_imgui` | `Overlay` | frame | after `Render`; only with a `native_host::Window` frame resource |
 
 - The C API and the TS client order script systems with `olyEngineOrderSystems`, and against the system of a plugin, by its name, with `olyEngineOrderSystemByName`; a script system is exclusive ([capi.md](capi.md)).

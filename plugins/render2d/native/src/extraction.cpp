@@ -11,6 +11,8 @@
 #include "oly/assets/store.hpp"
 #include "oly/essentials2d/schema.generated.hpp"
 #include "oly/render2d/atlas.hpp"
+#include "oly/render2d/plugin.hpp"
+#include "oly/render2d/triangles.hpp"
 
 namespace oly::render2d::detail {
 
@@ -141,7 +143,7 @@ namespace oly::render2d::detail {
       }
     }
 
-    void extractAtlases(const assets::Assets<Atlas>& atlases, ExtractionScratch& scratch, DrawList& drawList) {
+    void copyKnownAtlases(const assets::Assets<Atlas>& atlases, ExtractionScratch& scratch, DrawList& drawList) {
       std::vector<ExtractedAtlas>& known = scratch.knownAtlases;
 
       std::erase_if(known, [&](const ExtractedAtlas& extracted) { return atlases.get(assets::typed<Atlas>(extracted.handle)) == nullptr; });
@@ -169,7 +171,16 @@ namespace oly::render2d::detail {
       extractSprites(sprites, *atlases, *scratch, *drawList);
       extractChangedChunks(changedChunks, *versions, *drawList);
       extractMembership(chunks, *versions, *scratch, *drawList);
-      extractAtlases(*atlases, *scratch, *drawList);
+    }
+
+    void extractAtlases(app::Res<const assets::Assets<Atlas>> atlases, app::ExtractInto<TriangleList> triangles, app::FrameRes<ExtractionScratch> scratch, app::ExtractInto<DrawList> drawList) {
+      for (const TriangleBatch& batch : triangles->batches) {
+        if (!batch.atlas.isNull()) {
+          noteAtlas(scratch->atlases, batch.atlas.untyped);
+        }
+      }
+
+      copyKnownAtlases(*atlases, *scratch, *drawList);
     }
 
   }
@@ -179,6 +190,7 @@ namespace oly::render2d::detail {
     engine.insertFrameResource(ChunkVersions{});
     engine.insertFrameResource(ExtractionScratch{});
     engine.addSystem<&extractDrawList>(app::Extract{}, "render2d.extractDrawList");
+    engine.addSystem<&extractAtlases>(CollectAtlases{}, "render2d.extractAtlases").after("render2d.checkTriangles");
   }
 
 }

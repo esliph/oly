@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "draw_list.hpp"
+#include "oly/render2d/triangles.hpp"
 
 namespace oly::render2d::detail {
 
@@ -18,5 +19,6 @@ namespace oly::render2d::detail {
 
   void orderSprites(const DrawList& drawList, DrawOrder& order);
   void orderChunks(const DrawList& drawList, DrawOrder& order);
+  void orderBatches(const TriangleList& triangles, DrawOrder& order);
 
 }

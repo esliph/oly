@@ -154,6 +154,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - `Engine::frameTiming().steps` of a pipelined frame counts the steps its `FrameRecord` holds: steps launched while the timing was off are no longer reported, and `stepsStartNanoseconds` and `stepsEndNanoseconds` are 0 when it is 0.
 
 ### Migration
+- `render2d` draws a public triangle list: the snapshot `TriangleList` of `oly/render2d/triangles.hpp`, filled by a game's `Extract` system, with the phase `CollectAtlases` and the counters `Statistics::triangleVertices` and `triangleBatches`, also in a headless run. `inspector_imgui` builds its panel after `CollectAtlases` ([The triangle list](docs/reference/plugins/render2d.md#the-triangle-list)).
 
 A native game with a `desktop/` shell moves in this order:
 

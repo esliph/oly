@@ -11,6 +11,9 @@ namespace oly::render2d {
   inline constexpr uint32_t ChunkTiles = ChunkSide * ChunkSide;
   inline constexpr uint16_t EmptyTile = 0xFFFF;
 
+  // The extraction phase after app::Extract: the plugin checks the TriangleList there and copies the atlases it names.
+  struct CollectAtlases {};
+
   struct ViewCenter {
     float x;
     float y;
@@ -33,6 +36,8 @@ namespace oly::render2d {
     uint64_t renderNanoseconds = 0;
     bool measureGpu = false;
     uint64_t gpuNanoseconds = 0;
+    uint32_t triangleVertices = 0;
+    uint32_t triangleBatches = 0;
   };
 
   // For tests and tools: nothing reaches a GPU and Statistics still counts what would be uploaded. Call it after the atlas

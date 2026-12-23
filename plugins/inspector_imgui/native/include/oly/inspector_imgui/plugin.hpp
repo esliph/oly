@@ -12,7 +12,7 @@ namespace oly::inspector_imgui {
 
   }
 
-  // The extraction phase that builds the panel, after app::Extract: buildPanel reads and edits the World, so it takes the whole
+  // The extraction phase that builds the panel, after render2d::CollectAtlases: buildPanel reads and edits the World, so it takes the whole
   // World and no other extraction system may run beside it.
   struct Panel {};
 

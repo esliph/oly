@@ -11,12 +11,12 @@ The 2D renderer of the native host: a `GpuDevice` over SDL3's GPU API (Vulkan, S
 | | |
 |---|---|
 | CMake target | `oly::render2d` |
-| C++ namespace and headers | `oly::render2d`, `oly/render2d/plugin.hpp`, `oly/render2d/device.hpp` |
+| C++ namespace and headers | `oly::render2d`, `oly/render2d/plugin.hpp`, `oly/render2d/device.hpp`, `oly/render2d/triangles.hpp` |
 | environments | `native`, with the native host; not on `web` |
 
 ## What it provides
 
-Installing the plugin provides the `GpuDevice` role as `"render2d"` ([Frame services](../cpp/engine-and-systems.md#frame-services)). With no `HostWindow` (a headless run) the factory returns null, the role has no provider and the frames run with no bracket.
+Installing the plugin provides the `GpuDevice` role as `"render2d"` ([Frame services](../cpp/engine-and-systems.md#frame-services)). With no `HostWindow` (a headless run) the factory returns null, the role has no provider and the frames run with no bracket. A headless run also gets the [triangle list](#the-triangle-list) and its two phases' systems, so a game that fills the list runs with no window.
 
 ### `Device`
 
@@ -95,6 +95,35 @@ An entity with no `WorldTransform` is not drawn. A sprite whose atlas is not loa
 
 The `Extract` system `render2d.extractDrawList` copies both components into a snapshot, and `render2d.planChunks` in `app::Render` decides the uploads: a chunk is uploaded when its entity is new or its tiles differ from the uploaded ones, and freed when the entity is destroyed or loses its `TileChunk`.
 
+## The triangle list
+
+`oly/render2d/triangles.hpp` declares what a game or a plugin fills to draw free triangles. `TriangleList` is a [snapshot](../cpp/engine-and-systems.md#snapshots) the plugin adds: an `Extract` system takes `app::ExtractInto<render2d::TriangleList>` and appends to it.
+
+```cpp
+struct Color { uint8_t red; uint8_t green; uint8_t blue; uint8_t alpha; };
+enum class Blend : uint8_t { Alpha, Additive };
+enum class Sampling : uint8_t { Nearest, Linear };
+enum class Space : uint8_t { World, Screen };
+struct Vertex { float x; float y; float u; float v; Color color; };
+struct TriangleBatch { assets::Handle<Atlas> atlas; uint32_t firstIndex; uint32_t indexCount; int16_t layer; Blend blend; Sampling sampling; Space space; };
+struct TriangleList { std::vector<Vertex> vertices; std::vector<uint32_t> indices; std::vector<TriangleBatch> batches; };
+```
+
+- `u` and `v` are pixels of the atlas. A batch with a null `atlas` is solid: its color is the vertex color.
+- `World` goes through [`View`](#view), as sprites do. `Screen` is logical units from the top left. Both are clipped by the letterbox.
+- A batch whose atlas is not loaded is not drawn. A batch that goes past `indices`, or an index that goes past `vertices`, stops with `OLY_ASSERT` ([Errors](../errors.md#render2d)).
+- `Additive` adds the source color times its alpha to the target.
+- The order is by `layer`; inside one layer the chunks, then the sprites, then the batches in the order of the list.
+
+The plugin empties the list before `app::Extract`, so a game never clears it, and the vectors keep their capacity. Two systems that write it need an order between them, which is also the drawing order inside a layer.
+
+| Phase or system | What it does |
+|---|---|
+| `render2d.clearTriangles` in `app::ExtractBefore` | empties the list |
+| `render2d::CollectAtlases` | the extraction phase after `app::Extract`, declared in `plugin.hpp` |
+| `render2d.checkTriangles` in `CollectAtlases` | the asserts above; with asserts off it does not walk the indices |
+| `render2d.extractAtlases` in `CollectAtlases` | copies the atlases that sprites, chunks and batches name; only after `installWithoutDevice` or with a window |
+
 ### `View`
 
 A frame resource the game writes to move the picture.
@@ -118,6 +147,7 @@ A frame resource each frame's render rewrites.
 | `chunksUploaded`, `bytesUploaded` | chunks sent to the GPU in the frame, and their tile bytes |
 | `chunksFreed` | chunks whose entity left in the frame |
 | `residentChunks` | chunks held after the frame |
+| `triangleVertices`, `triangleBatches` | the sizes of the [triangle list](#the-triangle-list), counted also with no device |
 | `renderNanoseconds` | CPU time of the frame's draw system |
 | `measureGpu` | the game sets it to measure the GPU time, off by default |
 | `gpuNanoseconds` | `Device::lastGpuNanoseconds()` of an earlier frame; 0 before the first measurement |
@@ -128,7 +158,7 @@ A frame resource each frame's render rewrites.
 void installWithoutDevice(app::Engine& engine);
 ```
 
-Adds the extraction, the chunk plan, `View` and `Statistics` with no device: nothing reaches a GPU and `Statistics` counts what would be uploaded. For tests and tools. Call it before the first frame and after the atlas loader is registered (`Plugin` or `registerAtlasLoader`).
+Adds the extraction, the triangle list, the chunk plan, `View` and `Statistics` with no device: nothing reaches a GPU and `Statistics` counts what would be uploaded. For tests and tools. Call it before the first frame and after the atlas loader is registered (`Plugin` or `registerAtlasLoader`).
 
 ## The draw
 

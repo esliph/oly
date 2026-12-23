@@ -6,6 +6,7 @@
 #include "oly/native_host/window.hpp"
 #include "oly/profiler/plugin.hpp"
 #include "oly/render2d/device.hpp"
+#include "oly/render2d/plugin.hpp"
 
 namespace oly::inspector_imgui {
 
@@ -48,7 +49,7 @@ namespace oly::inspector_imgui {
 
     engine.insertFrameResource(detail::FrontendHandle{&frontend_, &engine, &engine.plugin<inspector::Plugin>(), &profiler});
 
-    engine.addPhase<Panel>(app::Extraction{}).after<app::Extract>();
+    engine.addPhase<Panel>(app::Extraction{}).after<render2d::CollectAtlases>();
     engine.addPhase<Overlay>(app::Frame{}).after<app::Render>();
     engine.addSystem<&buildPanel>(Panel{}, "inspector_imgui.buildPanel");
     engine.addSystem<&drawOverlay>(Overlay{}, "inspector_imgui.drawOverlay");

@@ -114,4 +114,12 @@ namespace oly::render2d::detail {
     });
   }
 
+  void orderBatches(const TriangleList& triangles, DrawOrder& order) {
+    fitIndices(static_cast<uint32_t>(triangles.batches.size()), order.indices);
+
+    sortNearlySorted(order, [&](uint32_t left, uint32_t right) {
+      return std::tuple(triangles.batches[left].layer, left) < std::tuple(triangles.batches[right].layer, right);
+    });
+  }
+
 }

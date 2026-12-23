@@ -32,7 +32,7 @@ The device exists only when registration closes, so the plugin builds its panel 
 
 ### `oly::inspector_imgui::Panel`
 
-An extraction phase, after `oly::app::Extract`. It holds the system that builds the panel: that system takes the whole `World`, so it runs alone, after every system of `Extract`, and a game needs no order against it.
+An extraction phase, after `render2d::CollectAtlases`. It holds the system that builds the panel: that system takes the whole `World`, so it runs alone, after every system of `Extract`, and a game needs no order against it.
 
 ### `oly::inspector_imgui::Overlay`
 
@@ -42,7 +42,7 @@ A render phase, after `oly::app::Render`. It holds the system that draws what th
 
 | Name | Runs in | What it does |
 |---|---|---|
-| `inspector_imgui.buildPanel` | `Panel` | runs the frame of ImGui, reads the `World` and applies the edits; exclusive, so `Panel` runs after `Extract` |
+| `inspector_imgui.buildPanel` | `Panel` | runs the frame of ImGui, reads the `World` and applies the edits; exclusive, so `Panel` runs after `render2d::CollectAtlases` |
 | `inspector_imgui.drawOverlay` | `Overlay` | draws the panel in a render pass of its own on the target of `render2d::Device`, between `beginFrame` and `present` |
 
 The plugin also registers an event filter on the `Window` ([Native host](../native-host.md#event-filters)).

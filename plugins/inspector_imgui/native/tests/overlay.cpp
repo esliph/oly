@@ -26,6 +26,7 @@
 #include "oly/core/reflection.hpp"
 #include "oly/ecs/entity.hpp"
 #include "oly/ecs/world.hpp"
+#include "oly/essentials2d/plugin.hpp"
 #include "oly/input/physical_button.hpp"
 #include "oly/inspector/plugin.hpp"
 #include "oly/inspector_imgui/plugin.hpp"
@@ -408,6 +409,20 @@ TEST_CASE("without a Window the plugin registers nothing") {
   CHECK_FALSE(drawn);
   CHECK(engine.tryFrameResource<oly::inspector_imgui::detail::FrontendHandle>() == nullptr);
   CHECK_FALSE(engine.plugin<oly::profiler::Plugin>().started());
+}
+
+TEST_CASE("the profiler and render2d run in one engine") {
+  oly::ecs::World world;
+  Engine engine{world};
+
+  engine.installPlugin<oly::essentials2d::Plugin>();
+  engine.installPlugin<oly::render2d::Plugin>();
+  engine.installPlugin<oly::profiler::Plugin>().start();
+
+  engine.frame(0.0);
+  engine.frame(0.1);
+
+  CHECK(engine.plugin<oly::profiler::Plugin>().frameCount() == 1);
 }
 
 TEST_CASE("destroying the Engine takes the filter down with its Window") {

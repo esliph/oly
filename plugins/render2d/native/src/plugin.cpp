@@ -10,7 +10,9 @@
 #include "oly/native_host/window.hpp"
 #include "oly/render2d/atlas.hpp"
 #include "oly/render2d/device.hpp"
+#include "oly/render2d/triangles.hpp"
 #include "renderer.hpp"
+#include "triangles.hpp"
 
 namespace oly::render2d {
 
@@ -18,8 +20,10 @@ namespace oly::render2d {
 
     static_assert(std::tuple_size_v<decltype(TileChunk::tiles)> == ChunkTiles);
 
-    void planChunks(app::Extracted<detail::DrawList> drawList, app::FrameRes<detail::ChunkResidency> residency, app::FrameRes<Statistics> statistics) {
+    void planChunks(app::Extracted<detail::DrawList> drawList, app::Extracted<TriangleList> triangles, app::FrameRes<detail::ChunkResidency> residency, app::FrameRes<Statistics> statistics) {
       residency->plan(*drawList, *statistics);
+      statistics->triangleVertices = static_cast<uint32_t>(triangles->vertices.size());
+      statistics->triangleBatches = static_cast<uint32_t>(triangles->batches.size());
     }
 
     void drawFrame(app::FrameRes<Device> device, app::Extracted<detail::DrawList> drawList, app::FrameRes<detail::ChunkResidency> residency, app::FrameRes<const View> view, app::FrameRes<Statistics> statistics) {
@@ -49,6 +53,7 @@ namespace oly::render2d {
   }
 
   void installWithoutDevice(app::Engine& engine) {
+    detail::addTriangles(engine);
     detail::addExtraction(engine);
 
     engine.insertFrameResource(View{});
@@ -58,7 +63,9 @@ namespace oly::render2d {
   }
 
   void Plugin::install(app::Engine& engine) {
-    registerAtlasLoader(engine.assets());
+    if (engine.world().tryResource<assets::Assets<Atlas>>() == nullptr) {
+      registerAtlasLoader(engine.assets());
+    }
 
     engine.provideFrameService<app::GpuDevice, Device>("render2d", [](app::Engine& owner) -> std::unique_ptr<Device> {
       app::HostWindow* window = owner.frameService<app::HostWindow>();
@@ -71,6 +78,7 @@ namespace oly::render2d {
     });
 
     if (engine.tryFrameResource<native_host::Window>() == nullptr) {
+      detail::addTriangles(engine);
       return;
     }
 

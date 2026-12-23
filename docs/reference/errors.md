@@ -289,6 +289,11 @@ The device stops with `std::runtime_error`, `<what>: <SDL error>`, where `<what>
 
 An `.atlas` file that does not load fails its asset with one of the messages of [The `.atlas` file](plugins/render2d.md#the-atlas-file).
 
+| Message | Origin | In TypeScript | Cause | Fix |
+|---|---|---|---|---|
+| `checkTriangles: a batch with firstIndex=<first> and indexCount=<count> goes past the <size> indices` | `render2d.checkTriangles` | none | a `TriangleBatch` names indices the list does not have | set the range to indices the same system appended |
+| `checkTriangles: index <position> names vertex <vertex> of <size>` | `render2d.checkTriangles` | none | an index names a vertex the list does not have | add the list's vertex count to each index before appending it |
+
 #### Native host
 
 | Message | Origin | In TypeScript | Cause | Fix |

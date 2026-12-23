@@ -6,6 +6,13 @@ oly_add_test(MODULE render2d NAME sprites SOURCES sprites.cpp support/atlas_file
 target_include_directories(render2d_sprites PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 set_tests_properties(render2d.chunks render2d.sprites PROPERTIES ENVIRONMENT SDL_VIDEO_DRIVER=dummy)
 
+oly_add_test(MODULE render2d NAME triangles SOURCES triangles.cpp support/atlas_file.cpp SUPPORT engine/runtime/app/tests/support)
+target_include_directories(render2d_triangles PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+set_tests_properties(render2d.triangles PROPERTIES ENVIRONMENT SDL_VIDEO_DRIVER=dummy)
+
+oly_add_contract_death(MODULE render2d SOURCE contract_death.cpp
+  CASES triangle_batch_past_indices triangle_index_past_vertices)
+
 # Vulkan does not run under Wine: the GPU tests are for the native build only.
 if(NOT CMAKE_CROSSCOMPILING)
   # Leak detection is off for the GPU tests: lavapipe leaks from JIT-compiled code, which sits in no module a LeakSanitizer
