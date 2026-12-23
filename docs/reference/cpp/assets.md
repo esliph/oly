@@ -111,7 +111,7 @@ template <class T>
 void registerLoader(std::string_view extension, Loader<T> loader);
 ```
 
-Makes `loader` the loader of the paths whose file part ends with `extension`, dot included (`".png"`), for the asset type `T`. `T` has a `core::Identity` (the asset type of the schema) and is default constructible. The first registration of `T` inserts `Assets<T>` into the `World`. An extension registered twice, an extension without its leading dot and a registration after the first `load` stop with `OLY_ASSERT`.
+Makes `loader` the loader of the paths whose file part ends with `extension`, dot included (`".png"`), for the asset type `T`. `T` has a `core::Identity` (the asset type of the schema) and is default constructible. The first registration of `T` inserts `Assets<T>` into the `World`. Two asset types may share an extension: the type of the `load` picks the loader. A path still has one type. The same extension registered twice for one type, an extension without its leading dot and a registration after the first `load` stop with `OLY_ASSERT`.
 
 ### `AssetServer::load`
 

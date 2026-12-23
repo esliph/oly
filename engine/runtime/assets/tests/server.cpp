@@ -40,11 +40,20 @@ namespace {
     }
   };
 
+  struct Length {
+    size_t value = 0;
+  };
+
 }
 
 template <>
 struct oly::core::Identity<Text> {
   static constexpr std::string_view qualifiedName = "assets_test::Text";
+};
+
+template <>
+struct oly::core::Identity<Length> {
+  static constexpr std::string_view qualifiedName = "assets_test::Length";
 };
 
 namespace {
@@ -75,6 +84,18 @@ namespace {
 
   std::expected<void, std::string> rejectText(oly::assets::LoadContext& context, Text&) {
     return std::unexpected("rejected " + std::string(context.path()));
+  }
+
+  std::expected<void, std::string> loadLength(oly::assets::LoadContext& context, Length& asset) {
+    const auto bytes = context.readAll();
+
+    if (!bytes) {
+      return std::unexpected(bytes.error());
+    }
+
+    asset.value = bytes->size();
+
+    return {};
   }
 
   struct ServerFixture {
@@ -523,3 +544,18 @@ TEST_CASE("a load of a path with no loader returns the null handle") {
   CHECK(fixture.server.liveAssetCount() == 0);
 }
 #endif
+
+TEST_CASE("two asset types share one extension") {
+  ServerFixture fixture;
+  fixture.server.registerLoader<Length>(".txt", loadLength);
+  fixture.source.write("a.txt", bytesOf("alpha"));
+
+  const oly::assets::Handle<Text> text = fixture.server.load<Text>("a.txt#one");
+  const oly::assets::Handle<Length> length = fixture.server.load<Length>("a.txt#two");
+  fixture.stepUntilIdle();
+
+  CHECK(fixture.server.state(text.untyped) == oly::assets::LoadState::Loaded);
+  CHECK(fixture.server.state(length.untyped) == oly::assets::LoadState::Loaded);
+  CHECK(fixture.get(text)->value == "alpha");
+  CHECK(fixture.world.resource<oly::assets::Assets<Length>>().get(length)->value == 5);
+}

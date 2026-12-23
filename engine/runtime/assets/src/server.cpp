@@ -51,8 +51,8 @@ namespace oly::assets {
     OLY_ASSERT(!extension.empty() && extension.front() == '.', "registerLoader extension={} type={}: an extension starts with a dot", extension, type.name);
 
     for (const LoaderEntry& entry : loaders_) {
-      if (entry.extension == extension) {
-        OLY_ASSERT(false, "registerLoader extension={} type={}: the extension is already registered for type {}", extension, type.name, types_[entry.typeIndex].name);
+      if (entry.extension == extension && types_[entry.typeIndex].stableId == type.stableId) {
+        OLY_ASSERT(false, "registerLoader extension={} type={}: the extension is already registered for this type", extension, type.name);
       }
     }
 
