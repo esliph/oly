@@ -44,10 +44,21 @@ namespace {
     {"maxY", FieldType::F32, 12, 0, oly::core::NoStableId},
   };
 
+  constexpr FieldDescriptor vectorFields[] = {
+    {"x", FieldType::F32, 0, 0, oly::core::NoStableId},
+    {"y", FieldType::F32, 4, 0, oly::core::NoStableId},
+  };
+  constexpr FieldDescriptor followFields[] = {
+    {"velocity", FieldType::Struct, 0, 0, oly::core::stableIdOf("math::Vector2")},
+    {"cutRequested", FieldType::U32, 8, 0, oly::core::NoStableId},
+  };
+
   constexpr TypeDescriptor table[] = {
     {"app::Clock", oly::core::stableIdOf("app::Clock"), DescriptorKind::Struct, 24, 8, true, clockFields, {}},
     {"camera2d::Camera", oly::core::stableIdOf("camera2d::Camera"), DescriptorKind::Resource, 12, 4, false, cameraFields, {}},
     {"camera2d::CameraBounds", oly::core::stableIdOf("camera2d::CameraBounds"), DescriptorKind::Resource, 16, 4, false, boundsFields, {}},
+    {"math::Vector2", oly::core::stableIdOf("math::Vector2"), DescriptorKind::Struct, 8, 4, false, vectorFields, {}},
+    {"camera2d::CameraFollow", oly::core::stableIdOf("camera2d::CameraFollow"), DescriptorKind::Resource, 12, 4, false, followFields, {}},
   };
 
   struct Rig {

@@ -47,6 +47,23 @@ The area, in world units, that the visible area stays inside. On an axis where t
 
 The limit applies in `advanceCamera` and, at the end of each step, in the phase `Framing`, so what the game writes to `Camera` until `UpdateAfter` is limited in the same step. Finite bounds need a `Viewport`; inverted bounds or a missing `Viewport` stop with `OLY_ASSERT` ([Errors](../errors.md#camera2d)). `insideBounds(camera, bounds, viewport)`, in `oly/camera2d/bounds.hpp`, is the same rule as a pure function.
 
+### `CameraTarget` and `CameraFollow`
+
+```
+tag CameraTarget
+resource CameraFollow { velocity: math::Vector2, cutRequested: u32 }
+```
+
+The camera follows the entity with `CameraTarget` and `WorldTransform`; two such entities stop with `OLY_ASSERT` ([Errors](../errors.md#camera2d)). `frameCamera` moves `Camera` to the target with a damped spring, `followFrequency` and `followDamping` of `SimulationSettings`; a frequency of 0 holds the camera on the target. `CameraFollow` is inserted when the `World` has none and holds the velocity of the spring. It is part of a save.
+
+- `requestCut(follow)` makes the next `frameCamera` with a target place the camera on it, with velocity 0. With no target the request waits for one.
+- With a target, `pan` does nothing and zoom still works; the late camera stays on the extracted position.
+- With no target the camera stops.
+- An axis that `CameraBounds` stops loses its velocity.
+- A system that reads `Camera` before `Framing` sees the camera of the step before.
+- The follow reads `WorldTransform`, which does not see a `Position` changed after `Propagation`: to teleport with a cut, move the target up to `Update`, or call `essentials2d::propagateFrom`.
+- With a target, `Camera` does not have the same bits on `native` and `web`.
+
 ### `Viewport`
 
 ```cpp
@@ -63,6 +80,8 @@ The logical size of the window, in `oly/camera2d/view.hpp`. Installing the plugi
 | `zoomRate` | 1.5 | zoom factor per second |
 | `minimumZoom` | 0.05 | smallest zoom, above 0 |
 | `maximumZoom` | 8 | largest zoom, not under `minimumZoom` |
+| `followFrequency` | 2 | Hz of the spring that follows the target; 0 holds the camera on it |
+| `followDamping` | 0.8 | damping of that spring, 0 to 1 |
 
 A `World` resource, not part of a save. Installing the plugin inserts it from `Config::simulation` when the `World` has none; a change applies from the next step. The late camera reads the values of the extraction.
 
@@ -103,7 +122,7 @@ engine.actions().bind(oly::camera2d::zoomOut, oly::input::Key::Q);
 | Name | Runs in | What it does |
 |---|---|---|
 | `moveCamera` | `oly::app::Update` | moves and zooms `Camera` from the actions, every fixed step |
-| `frameCamera` | `oly::camera2d::Framing`, a fixed-step phase after `oly::app::UpdateAfter` | keeps `Camera` inside `CameraBounds` |
+| `frameCamera` | `oly::camera2d::Framing`, a fixed-step phase after `oly::app::UpdateAfter` | follows the `CameraTarget` and keeps `Camera` inside `CameraBounds` |
 
 In each step, with `dt` the length of the step:
 

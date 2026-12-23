@@ -5,10 +5,12 @@
 #include <cstring>
 #include <vector>
 
+#include "oly/app/engine.hpp"
 #include "oly/camera2d/bounds.hpp"
 #include "oly/camera2d/plugin.hpp"
 #include "oly/camera2d/view.hpp"
 #include "oly/core/assert.hpp"
+#include "oly/essentials2d/schema.generated.hpp"
 
 namespace {
 
@@ -59,6 +61,22 @@ namespace {
     oly::camera2d::insideBounds(oly::camera2d::Camera{0.0f, 0.0f, 1.0f}, bounds, oly::camera2d::Viewport{});
   }
 
+  void twoTargets() {
+    oly::ecs::World world;
+    oly::app::Engine engine(world);
+
+    engine.installPlugin<oly::camera2d::Plugin>();
+    engine.declareAction(oly::camera2d::pan.id);
+    engine.declareAction(oly::camera2d::zoomIn.id);
+    engine.declareAction(oly::camera2d::zoomOut.id);
+
+    world.spawn(oly::essentials2d::WorldTransform{}, oly::camera2d::CameraTarget{});
+    world.spawn(oly::essentials2d::WorldTransform{}, oly::camera2d::CameraTarget{});
+
+    engine.frame(0.0);
+    engine.frame(1.0 / 60);
+  }
+
 }
 
 int main(int argumentCount, char** arguments) {
@@ -67,6 +85,7 @@ int main(int argumentCount, char** arguments) {
     {"zoom_range_invalid", zoomRangeInvalid, {"SimulationSettings", "minimumZoom"}},
     {"bounds_inverted", boundsInverted, {"CameraBounds", "minX"}},
     {"bounds_without_viewport", boundsWithoutViewport, {"CameraBounds", "Viewport"}},
+    {"two_targets", twoTargets, {"trySingle", "WorldTransform"}},
   };
 
   if (argumentCount != 2) {
