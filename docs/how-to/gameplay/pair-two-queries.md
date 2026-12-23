@@ -2,7 +2,7 @@
 
 [Docs](../../README.md#how-to-guides)
 
-Combine the entities of two queries in one system: every enemy against the one player, or every bullet against every enemy. It assumes a game made from the template ([The game template](../../reference/game-template.md)): the functions go in a file of `native/`, declared in `native/systems.hpp`, and the registration goes in `onStart` of `desktop/main.cpp`. It also assumes `PLUGINS physics2d` in `cmake/game.cmake`, which moves `Position` by `Body` ([physics2d](../../reference/plugins/physics2d.md)).
+Combine the entities of two queries in one system: every enemy against the one player, or every bullet against every enemy. It assumes a game made from the template ([The game template](../../reference/game-template.md)): the functions go in a file of `native/`, declared in `native/systems.hpp`, and the registration goes in `onStart` of `desktop/main.cpp`. It also assumes `PLUGINS math physics2d` in `cmake/game.cmake`: [math](../../reference/plugins/math.md) gives the vector operations, and [physics2d](../../reference/plugins/physics2d.md) moves `Position` by `Body`.
 
 ## Schema
 
@@ -20,12 +20,11 @@ component Collider { radius: f32 }
 Read the small side into a local value first, then iterate the large side. Here the enemies chase the player:
 
 ```cpp
-#include <algorithm>
-#include <cmath>
 #include <tuple>
 
 #include "oly/app/system.hpp"
 #include "oly/app/system_descriptor.hpp"
+#include "oly/math/vector.hpp"
 #include "systems.hpp"
 
 void chasePlayer(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Player>> players, oly::app::Query<const oly::essentials2d::Position, const game::Chaser, oly::physics2d::Body, oly::ecs::With<game::Enemy>> enemies) {
@@ -38,11 +37,10 @@ void chasePlayer(oly::app::Query<const oly::essentials2d::Position, oly::ecs::Wi
   const oly::essentials2d::Position target = std::get<1>(*player);
 
   enemies.each([target](const oly::essentials2d::Position& position, const game::Chaser& chaser, oly::physics2d::Body& body) {
-    const float deltaX = target.x - position.x;
-    const float deltaY = target.y - position.y;
-    const float length = std::max(std::sqrt(deltaX * deltaX + deltaY * deltaY), 1e-6f);
+    const oly::math::Vector2 toTarget = oly::math::vectorOf(target) - oly::math::vectorOf(position);
+    const oly::math::Vector2 velocity = oly::math::normalizeOr(toTarget, {0.0f, 0.0f}) * chaser.speed;
 
-    body = oly::physics2d::Body{deltaX / length * chaser.speed, deltaY / length * chaser.speed};
+    body = oly::physics2d::Body{velocity.x, velocity.y};
   });
 }
 
@@ -56,11 +54,9 @@ Nest the loops. Changes go through `Commands`, so they are safe inside both.
 ```cpp
 namespace {
   bool touches(const oly::essentials2d::Position& first, float firstRadius, const oly::essentials2d::Position& second, float secondRadius) {
-    const float deltaX = first.x - second.x;
-    const float deltaY = first.y - second.y;
     const float radii = firstRadius + secondRadius;
 
-    return deltaX * deltaX + deltaY * deltaY <= radii * radii;
+    return oly::math::distanceSquared(oly::math::vectorOf(first), oly::math::vectorOf(second)) <= radii * radii;
   }
 }
 

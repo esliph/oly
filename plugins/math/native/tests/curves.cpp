@@ -64,3 +64,23 @@ TEST_CASE("approach is the fraction covered in one step") {
   CHECK(oly::math::approach(0.0f, 1.0f) == 0.0f);
   CHECK(oly::math::approach(2.0f, 0.5f) == doctest::Approx(0.632121f));
 }
+
+TEST_CASE("moveTowards stops exactly at the target") {
+  CHECK(bitsOf(oly::math::moveTowards(0.1f, 0.7f, 0.2f)) == 0x3e99999au);
+  CHECK(oly::math::moveTowards(0.7f, 0.1f, 0.2f) == 0.5f);
+  CHECK(oly::math::moveTowards(0.1f, 0.7f, 1.0f) == 0.7f);
+  CHECK(oly::math::moveTowards(0.1f, 0.7f, 0.0f) == 0.1f);
+}
+
+TEST_CASE("wrap keeps low and leaves out high") {
+  CHECK(bitsOf(oly::math::wrap(-10.3f, 0.0f, 640.0f)) == 0x441d6ccdu);
+  CHECK(bitsOf(oly::math::wrap(7.9f, -1.5f, 2.5f)) == 0xbdcccd00u);
+  CHECK(oly::math::wrap(640.0f, 0.0f, 640.0f) == 0.0f);
+  CHECK(oly::math::wrap(-1e-6f, 0.0f, 640.0f) == 0.0f);
+}
+
+TEST_CASE("fraction and remap do not clamp") {
+  CHECK(bitsOf(oly::math::fraction(0.2f, 0.9f, 0.45f)) == 0x3eb6db6du);
+  CHECK(oly::math::fraction(0.0f, 10.0f, 15.0f) == 1.5f);
+  CHECK(bitsOf(oly::math::remap(0.45f, 0.2f, 0.9f, 80.0f, 200.0f)) == 0x42f5b6dbu);
+}

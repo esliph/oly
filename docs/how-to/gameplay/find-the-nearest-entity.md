@@ -2,7 +2,7 @@
 
 [Docs](../../README.md#how-to-guides)
 
-Find the enemy nearest to a point, for example to give a missile its target when it is fired. It assumes a game made from the template ([The game template](../../reference/game-template.md)): the functions go in a file of `native/`, declared in `native/systems.hpp`, and the registration goes in `onStart` of `desktop/main.cpp`. It also assumes `PLUGINS physics2d` in `cmake/game.cmake` ([physics2d](../../reference/plugins/physics2d.md)), and the steering of [Steer a homing projectile](homing-projectile.md).
+Find the enemy nearest to a point, for example to give a missile its target when it is fired. It assumes a game made from the template ([The game template](../../reference/game-template.md)): the functions go in a file of `native/`, declared in `native/systems.hpp`, and the registration goes in `onStart` of `desktop/main.cpp`. It also assumes `PLUGINS math physics2d` in `cmake/game.cmake` ([math](../../reference/plugins/math.md), [physics2d](../../reference/plugins/physics2d.md)), and the steering of [Steer a homing projectile](homing-projectile.md).
 
 ## Schema
 
@@ -24,23 +24,22 @@ Compare squared distances: the order is the same as with distances, without a sq
 
 #include "oly/app/system.hpp"
 #include "oly/app/system_descriptor.hpp"
+#include "oly/math/vector.hpp"
 #include "systems.hpp"
 
 namespace {
   // Pixels per second; an initial value, not measured.
   constexpr float MissileSpeed = 300.0f;
 
-  oly::ecs::Entity nearestEnemy(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>>& enemies, float x, float y) {
+  oly::ecs::Entity nearestEnemy(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>>& enemies, const oly::math::Vector2& point) {
     oly::ecs::Entity nearest = oly::ecs::NullEntity;
-    float nearestDistance = std::numeric_limits<float>::infinity();
+    float nearestSquared = std::numeric_limits<float>::infinity();
 
     enemies.each([&](oly::ecs::Entity entity, const oly::essentials2d::Position& position) {
-      const float deltaX = position.x - x;
-      const float deltaY = position.y - y;
-      const float distance = deltaX * deltaX + deltaY * deltaY;
+      const float squared = oly::math::distanceSquared(oly::math::vectorOf(position), point);
 
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
+      if (squared < nearestSquared) {
+        nearestSquared = squared;
         nearest = entity;
       }
     });
@@ -57,7 +56,7 @@ void fireMissile(oly::app::Query<const oly::essentials2d::Position, oly::ecs::Wi
   }
 
   const oly::essentials2d::Position origin = std::get<1>(*player);
-  const oly::ecs::Entity target = nearestEnemy(enemies, origin.x, origin.y);
+  const oly::ecs::Entity target = nearestEnemy(enemies, oly::math::vectorOf(origin));
 
   if (target == oly::ecs::NullEntity) {
     return;

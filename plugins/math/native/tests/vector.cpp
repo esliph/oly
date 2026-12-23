@@ -13,6 +13,7 @@ namespace {
   using oly::math::Vector2;
 
   constexpr Vector2 Sample{0.3f, -0.7f};
+  constexpr Vector2 Far{4.1f, -2.3f};
 
   struct Planar {
     float x;
@@ -102,4 +103,29 @@ TEST_CASE("rotate, directionOf and angleOf use radians") {
   CHECK(turned.y == doctest::Approx(1.0f));
 
   CHECK(oly::math::angleOf(oly::math::directionOf(0.7f)) == doctest::Approx(0.7f));
+}
+
+TEST_CASE("distance and distanceSquared give fixed bits") {
+  CHECK(bitsOf(oly::math::distanceSquared(Sample, Far)) == 0x41880000u);
+  CHECK(bitsOf(oly::math::distance(Sample, Far)) == 0x4083f07bu);
+}
+
+TEST_CASE("moveTowards goes in a straight line and stops exactly at the target") {
+  const Vector2 moved = oly::math::moveTowards(Sample, Far, 1.5f);
+  const Vector2 arrived = oly::math::moveTowards(Sample, Far, 100.0f);
+  const Vector2 still = oly::math::moveTowards(Sample, Sample, 0.0f);
+
+  CHECK(bitsOf(moved.x) == 0x3fd75aa0u);
+  CHECK(bitsOf(moved.y) == 0xbfa41b60u);
+  CHECK(arrived.x == Far.x);
+  CHECK(arrived.y == Far.y);
+  CHECK(still.x == Sample.x);
+  CHECK(still.y == Sample.y);
+}
+
+TEST_CASE("moveTowards survives a distance squared out of the range of a float") {
+  const Vector2 moved = oly::math::moveTowards(Vector2{0.0f, 0.0f}, Vector2{3e30f, 4e30f}, 5.0f);
+
+  CHECK(moved.x == 3.0f);
+  CHECK(moved.y == 4.0f);
 }

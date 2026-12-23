@@ -47,9 +47,15 @@ A call whose arguments are all `float`, or of a type from another namespace, nee
 | `mix(from, to, amount)` | linear, for `float` and `Vector2`; `amount` is not clamped. With `amount` 1 the result may differ from `to` in the last bit |
 | `saturate(value)` | `value` clamped to 0..1 |
 | `smoothstep(low, high, value)` | the cubic from 0 to 1; `low` greater than `high` gives the descending curve. `low == high` is a contract error |
+| `moveTowards(from, target, maxDistance)` | `from` moved toward `target` by at most `maxDistance`; on arrival it returns `target` itself. A negative `maxDistance` is a contract error |
+| `wrap(value, low, high)` | `value` brought into `low` inclusive to `high` exclusive. `low >= high` is a contract error |
+| `fraction(low, high, value)` | the inverse of `mix`, not clamped. `low == high` is a contract error |
+| `remap(value, fromLow, fromHigh, toLow, toHigh)` | `mix(toLow, toHigh, fraction(fromLow, fromHigh, value))`, not clamped. `fromLow == fromHigh` is a contract error |
 | `approach(rate, deltaTime)` | `1 - exp(-rate * deltaTime)`, the fraction to pass to `mix`; compute it once, outside the loop. A negative argument is a contract error |
 | `wrapAngle(angle)` | the same angle in −π..π |
 | `turnTowards(angle, target, maxTurn)` | `angle` turned by the shortest way, by at most `maxTurn`. The result is not wrapped to −π..π, so an interpolated angle never jumps. A negative `maxTurn` is a contract error |
+
+`remap` takes five `float`, so swapped arguments compile. For a clamped result, write `mix(80.0f, 200.0f, saturate(fraction(0.0f, 10.0f, wave)))`.
 
 ## Vector2
 
@@ -60,10 +66,17 @@ A call whose arguments are all `float`, or of a type from another namespace, nee
 | `vectorOf(value)` | a `Vector2` from any type with `float` members `x` and `y`, such as `essentials2d::Position` or `input::Vector2`; a type that also has a `z` does not compile |
 | `+`, `-`, `vector * float` | field by field |
 | `dot(left, right)`, `length(vector)` | |
+| `distanceSquared(from, to)` | the square of the distance, with no square root; for comparisons |
+| `distance(from, to)` | |
+| `moveTowards(from, target, maxDistance)` | as the `float` form, in a straight line |
 | `perpendicular(vector)` | `{-y, x}` |
 | `normalize(vector)` | length 1; a vector of length 0 is a contract error |
 | `normalizeOr(vector, fallback)` | `fallback` when the length is 0 |
 | `rotate(vector, angle)`, `directionOf(angle)`, `angleOf(vector)` | radians, with the sense of `Rotation` |
+
+With asserts off, `normalize` of a vector of length 0 gives `NaN`, which spreads. Use `normalizeOr` where two points may coincide.
+
+The fields of `physics2d::Body` are `velocityX` and `velocityY`, so `vectorOf(body)` does not compile: write `Vector2{body.velocityX, body.velocityY}`.
 
 ## Random
 
@@ -74,7 +87,11 @@ A call whose arguments are all `float`, or of a type from another namespace, nee
 | `nextBits(random)` | the next 64 bits |
 | `unit(random)` | 0 inclusive to 1 exclusive |
 | `between(random, low, high)` | `low + (high - low) * unit(random)`; rounding may give `high` |
+| `between(random, low, high)` of two `Vector2` | draws `x`, then `y` |
+| `chance(random, probability)` | `true` with that probability: 0 never happens, 1 always does. It draws once |
 | `below(random, count)` | an integer from 0 to `count - 1`, with a bias of at most `count / 2^32`; `count` 0 is a contract error |
+
+Draw once per statement, or inside braces. C++ does not fix the order in which the arguments of a call are evaluated, so `f(between(random, 0, 640), between(random, 0, 360))` gives different values on `native` and `web`.
 
 There is no global generator. A system that draws takes the resource that holds its `Random` as a write, so it conflicts only with the other users of that resource.
 

@@ -60,3 +60,31 @@ TEST_CASE("unit and below stay in their ranges") {
     REQUIRE(oly::math::below(random, UINT32_MAX) < UINT32_MAX);
   }
 }
+
+TEST_CASE("between of a Vector2 draws x and then y") {
+  Random random{42};
+
+  const oly::math::Vector2 point = oly::math::between(random, {0.0f, 0.0f}, {640.0f, 360.0f});
+
+  CHECK(bitsOf(point.x) == 0x43ed4cfeu);
+  CHECK(bitsOf(point.y) == 0x4266455du);
+}
+
+TEST_CASE("chance 0 never happens and chance 1 always does") {
+  Random random{42};
+
+  for (int draw = 0; draw < Draws; ++draw) {
+    REQUIRE_FALSE(oly::math::chance(random, 0.0f));
+    REQUIRE(oly::math::chance(random, 1.0f));
+  }
+}
+
+TEST_CASE("chance draws once, like unit") {
+  Random forChance{42};
+  Random forUnit{42};
+
+  oly::math::chance(forChance, 0.5f);
+  oly::math::unit(forUnit);
+
+  CHECK(forChance.state == forUnit.state);
+}

@@ -2,7 +2,7 @@
 
 [Docs](../../README.md#how-to-guides)
 
-Steer a missile toward its target every step, and destroy it when the target is gone. It assumes a game made from the template ([The game template](../../reference/game-template.md)): the functions go in a file of `native/`, declared in `native/systems.hpp`, and the registration goes in `onStart` of `desktop/main.cpp`. It also assumes `PLUGINS physics2d` in `cmake/game.cmake`, which moves `Position` by `Body` ([physics2d](../../reference/plugins/physics2d.md)).
+Steer a missile toward its target every step, and destroy it when the target is gone. It assumes a game made from the template ([The game template](../../reference/game-template.md)): the functions go in a file of `native/`, declared in `native/systems.hpp`, and the registration goes in `onStart` of `desktop/main.cpp`. It also assumes `PLUGINS math physics2d` in `cmake/game.cmake`: [math](../../reference/plugins/math.md) gives the vector operations, and [physics2d](../../reference/plugins/physics2d.md) moves `Position` by `Body`.
 
 ## Schema
 
@@ -17,11 +17,9 @@ component Homing { target: entity, speed: f32 }
 The target is an `entity` field. `Lookup` reads the target's `Position`, and declares that read for the schedule.
 
 ```cpp
-#include <algorithm>
-#include <cmath>
-
 #include "oly/app/system.hpp"
 #include "oly/app/system_descriptor.hpp"
+#include "oly/math/vector.hpp"
 #include "systems.hpp"
 
 void steerHoming(oly::app::Query<const oly::essentials2d::Position, const game::Homing, oly::physics2d::Body> missiles, oly::app::Lookup<const oly::essentials2d::Position> positions, oly::app::Commands commands) {
@@ -33,11 +31,10 @@ void steerHoming(oly::app::Query<const oly::essentials2d::Position, const game::
       return;
     }
 
-    const float deltaX = goal->x - position.x;
-    const float deltaY = goal->y - position.y;
-    const float length = std::max(std::sqrt(deltaX * deltaX + deltaY * deltaY), 1e-6f);
+    const oly::math::Vector2 toGoal = oly::math::vectorOf(*goal) - oly::math::vectorOf(position);
+    const oly::math::Vector2 velocity = oly::math::normalizeOr(toGoal, {0.0f, 0.0f}) * homing.speed;
 
-    body = oly::physics2d::Body{deltaX / length * homing.speed, deltaY / length * homing.speed};
+    body = oly::physics2d::Body{velocity.x, velocity.y};
   });
 }
 

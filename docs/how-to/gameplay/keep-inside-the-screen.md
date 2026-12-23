@@ -2,7 +2,7 @@
 
 [Docs](../../README.md#how-to-guides)
 
-Stop the player at the edges of the screen, or make other entities wrap around to the opposite edge. It assumes a game made from the template ([The game template](../../reference/game-template.md)): the functions go in a file of `native/`, declared in `native/systems.hpp`, and the registration goes in `onStart` of `desktop/main.cpp`.
+Stop the player at the edges of the screen, or make other entities wrap around to the opposite edge. It assumes a game made from the template ([The game template](../../reference/game-template.md)): the functions go in a file of `native/`, declared in `native/systems.hpp`, and the registration goes in `onStart` of `desktop/main.cpp`. It also assumes `PLUGINS math` in `cmake/game.cmake` ([math](../../reference/plugins/math.md)).
 
 ## Schema
 
@@ -19,10 +19,10 @@ Both systems run in `UpdateAfter`, after everything that moves entities in the s
 
 ```cpp
 #include <algorithm>
-#include <cmath>
 
 #include "oly/app/system.hpp"
 #include "oly/app/system_descriptor.hpp"
+#include "oly/math/curves.hpp"
 #include "systems.hpp"
 
 namespace {
@@ -42,15 +42,13 @@ OLY_SYSTEM(confinePlayer);
 
 void wrapAsteroids(oly::app::Query<oly::essentials2d::Position, oly::ecs::With<game::Asteroid>> asteroids) {
   asteroids.each([](oly::essentials2d::Position& position) {
-    position.x = std::fmod(std::fmod(position.x, WorldWidth) + WorldWidth, WorldWidth);
-    position.y = std::fmod(std::fmod(position.y, WorldHeight) + WorldHeight, WorldHeight);
+    position.x = oly::math::wrap(position.x, 0.0f, WorldWidth);
+    position.y = oly::math::wrap(position.y, 0.0f, WorldHeight);
   });
 }
 
 OLY_SYSTEM(wrapAsteroids);
 ```
-
-`std::fmod` keeps the sign of its first argument, hence the second `fmod` for positions left of or above zero.
 
 **Where you own the `Engine`** (native):
 
@@ -63,7 +61,7 @@ The two systems both write `Position`, so they need a constraint between them ev
 
 ## In TypeScript
 
-The same loops, by block; `%` keeps the sign like `fmod`:
+The same loops, by block. `%` keeps the sign of its first argument, hence the second `%` for positions left of or above zero:
 
 ```ts
 engine.addSystem(Phase.UpdateAfter, "wrapAsteroids", (context) => {

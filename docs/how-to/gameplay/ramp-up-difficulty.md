@@ -2,7 +2,7 @@
 
 [Docs](../../README.md#how-to-guides)
 
-Spawn a wave every five seconds, each with more and faster enemies than the last, and start again from the first wave when a new round starts. It assumes a game made from the template ([The game template](../../reference/game-template.md)): the functions go in a file of `native/`, declared in `native/systems.hpp`, and the registration goes in `onStart` of `desktop/main.cpp`.
+Spawn a wave every five seconds, each with more and faster enemies than the last, and start again from the first wave when a new round starts. It assumes a game made from the template ([The game template](../../reference/game-template.md)): the functions go in a file of `native/`, declared in `native/systems.hpp`, and the registration goes in `onStart` of `desktop/main.cpp`. It also assumes `PLUGINS math` in `cmake/game.cmake` ([math](../../reference/plugins/math.md)).
 
 ## Schema
 
@@ -26,6 +26,7 @@ The counter lives in a component on an entity scoped to `flow`. Leaving `playing
 #include "oly/app/state.hpp"
 #include "oly/app/state_context.hpp"
 #include "oly/app/task_context.hpp"
+#include "oly/math/curves.hpp"
 #include "systems.hpp"
 
 namespace {
@@ -33,7 +34,8 @@ namespace {
   constexpr double WaveSeconds = 5.0;
   constexpr uint32_t FirstWaveEnemies = 2;
   constexpr float BaseSpeed = 80.0f;
-  constexpr float SpeedPerWave = 10.0f;
+  constexpr float TopSpeed = 200.0f;
+  constexpr float RampWaves = 10.0f;
   constexpr float EnemySpacing = 40.0f;
 }
 
@@ -42,7 +44,8 @@ void spawnWave(oly::app::TaskContext& context) {
   const uint32_t wave = ++difficulty.wave;
 
   const uint32_t enemyCount = FirstWaveEnemies + wave;
-  const float speed = BaseSpeed + static_cast<float>(wave) * SpeedPerWave;
+  const float ramp = oly::math::saturate(oly::math::fraction(0.0f, RampWaves, static_cast<float>(wave)));
+  const float speed = oly::math::mix(BaseSpeed, TopSpeed, ramp);
 
   for (uint32_t index = 0; index < enemyCount; ++index) {
     context.scopeTo(context.spawn(game::Enemy{}, oly::essentials2d::Position{static_cast<float>(index) * EnemySpacing, 0.0f}, game::Chaser{speed}), game::flow);

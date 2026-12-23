@@ -22,6 +22,49 @@ namespace oly::math {
     return std::clamp(value, 0.0f, 1.0f);
   }
 
+  // Never passes the target, and arrives with its exact bits.
+  inline float moveTowards(float from, float target, float maxDistance) {
+    OLY_ASSERT(maxDistance >= 0.0f, "moveTowards: maxDistance={:g} is negative", static_cast<double>(maxDistance));
+
+    const float remaining = target - from;
+
+    if (std::fabs(remaining) <= maxDistance) {
+      return target;
+    }
+
+    return from + std::copysign(maxDistance, remaining);
+  }
+
+  // From `low` inclusive to `high` exclusive.
+  inline float wrap(float value, float low, float high) {
+    OLY_ASSERT(low < high, "wrap: low={:g} is not under high={:g}", static_cast<double>(low), static_cast<double>(high));
+
+    const float span = high - low;
+    float offset = std::fmod(value - low, span);
+
+    if (offset < 0.0f) {
+      offset += span;
+    }
+
+    const float wrapped = low + offset;
+
+    // The sums above may round up to high, which is outside the range.
+    return wrapped < high ? wrapped : low;
+  }
+
+  // The inverse of mix, not clamped.
+  inline float fraction(float low, float high, float value) {
+    OLY_ASSERT(low != high, "fraction: low and high are both {:g}", static_cast<double>(low));
+
+    return (value - low) / (high - low);
+  }
+
+  inline float remap(float value, float fromLow, float fromHigh, float toLow, float toHigh) {
+    OLY_ASSERT(fromLow != fromHigh, "remap: fromLow and fromHigh are both {:g}", static_cast<double>(fromLow));
+
+    return mix(toLow, toHigh, fraction(fromLow, fromHigh, value));
+  }
+
   inline float smoothstep(float low, float high, float value) {
     OLY_ASSERT(low != high, "smoothstep: low and high are both {:g}", static_cast<double>(low));
 

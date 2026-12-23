@@ -53,6 +53,29 @@ namespace oly::math {
     return static_cast<float>(detail::preciseLength(vector));
   }
 
+  inline float distanceSquared(const Vector2& from, const Vector2& to) {
+    const Vector2 offset = to - from;
+
+    return dot(offset, offset);
+  }
+
+  inline float distance(const Vector2& from, const Vector2& to) {
+    return length(to - from);
+  }
+
+  inline Vector2 moveTowards(const Vector2& from, const Vector2& target, float maxDistance) {
+    OLY_ASSERT(maxDistance >= 0.0f, "moveTowards: maxDistance={:g} is negative", static_cast<double>(maxDistance));
+
+    const Vector2 offset = target - from;
+    const double remaining = detail::preciseLength(offset);
+
+    if (remaining <= maxDistance) {
+      return target;
+    }
+
+    return from + offset * static_cast<float>(maxDistance / remaining);
+  }
+
   inline Vector2 perpendicular(const Vector2& vector) {
     return Vector2{-vector.y, vector.x};
   }

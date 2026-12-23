@@ -2,7 +2,7 @@
 
 [Docs](../../README.md#how-to-guides)
 
-Stun an enemy for a few seconds: while stunned it stops and no system moves it, and the effect ends by itself. It assumes a game made from the template ([The game template](../../reference/game-template.md)): the functions go in a file of `native/`, declared in `native/systems.hpp`, and the registration goes in `onStart` of `desktop/main.cpp`. It also assumes `PLUGINS physics2d` in `cmake/game.cmake`, which moves `Position` by `Body` ([physics2d](../../reference/plugins/physics2d.md)).
+Stun an enemy for a few seconds: while stunned it stops and no system moves it, and the effect ends by itself. It assumes a game made from the template ([The game template](../../reference/game-template.md)): the functions go in a file of `native/`, declared in `native/systems.hpp`, and the registration goes in `onStart` of `desktop/main.cpp`. It also assumes `PLUGINS math physics2d` in `cmake/game.cmake`: [math](../../reference/plugins/math.md) gives the vector operations, and [physics2d](../../reference/plugins/physics2d.md) moves `Position` by `Body`.
 
 ## Schema
 
@@ -20,14 +20,13 @@ event Shocked { target: entity }
 A tag marks the effect, and a task with the enemy in its payload removes it. The chase system leaves out stunned enemies with `Without`, so it pays nothing for them.
 
 ```cpp
-#include <algorithm>
-#include <cmath>
 #include <tuple>
 
 #include "oly/app/handler.hpp"
 #include "oly/app/system.hpp"
 #include "oly/app/system_descriptor.hpp"
 #include "oly/app/task_context.hpp"
+#include "oly/math/vector.hpp"
 #include "systems.hpp"
 
 namespace {
@@ -78,11 +77,10 @@ void chasePlayer(oly::app::Query<const oly::essentials2d::Position, oly::ecs::Wi
   const oly::essentials2d::Position target = std::get<1>(*player);
 
   enemies.each([target](const oly::essentials2d::Position& position, const game::Chaser& chaser, oly::physics2d::Body& body) {
-    const float deltaX = target.x - position.x;
-    const float deltaY = target.y - position.y;
-    const float length = std::max(std::sqrt(deltaX * deltaX + deltaY * deltaY), 1e-6f);
+    const oly::math::Vector2 toTarget = oly::math::vectorOf(target) - oly::math::vectorOf(position);
+    const oly::math::Vector2 velocity = oly::math::normalizeOr(toTarget, {0.0f, 0.0f}) * chaser.speed;
 
-    body = oly::physics2d::Body{deltaX / length * chaser.speed, deltaY / length * chaser.speed};
+    body = oly::physics2d::Body{velocity.x, velocity.y};
   });
 }
 

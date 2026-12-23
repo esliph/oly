@@ -5,4 +5,5 @@ oly_add_test(MODULE math NAME hash SOURCES hash.cpp)
 oly_add_test(MODULE math NAME restore SOURCES restore.cpp)
 
 oly_add_contract_death(MODULE math SOURCE contract_death.cpp
-  CASES smoothstep_equal_edges turn_towards_negative_max_turn approach_negative_rate approach_negative_delta_time normalize_zero below_zero_count)
+  CASES smoothstep_equal_edges turn_towards_negative_max_turn approach_negative_rate approach_negative_delta_time normalize_zero below_zero_count
+    move_towards_negative_max_distance move_towards_vector_negative_max_distance wrap_empty_range fraction_equal_edges remap_equal_edges)

@@ -30,6 +30,8 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [Apply damage and handle death](how-to/gameplay/health-damage-and-death.md) | How do I take health where a hit lands and react to a death in several places? |
 | [Apply a temporary status effect](how-to/gameplay/temporary-status-effect.md) | How do I give an entity an effect that ends by itself? |
 | [Collect pickups](how-to/gameplay/pickups.md) | How do I remove a pickup the player touches and add to the score? |
+| [Drop loot by chance](how-to/gameplay/drop-loot-by-chance.md) | How do I drop an item only some of the times an enemy dies? |
+| [Move to a point](how-to/gameplay/move-to-a-point.md) | How do I send an entity to a point and slow it down as it arrives? |
 | [Steer a homing projectile](how-to/gameplay/homing-projectile.md) | How do I steer an entity toward a target that may disappear? |
 | [Attach one entity to another](how-to/gameplay/attach-one-entity-to-another.md) | How do I make an entity follow its owner at an offset and go away with it? |
 | [Keep entities inside the screen](how-to/gameplay/keep-inside-the-screen.md) | How do I stop an entity at the edges, or wrap it around? |

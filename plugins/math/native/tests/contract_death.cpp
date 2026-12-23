@@ -47,6 +47,26 @@ namespace {
     oly::math::approach(1.0f, -1.0f);
   }
 
+  void moveTowardsNegativeMaxDistance() {
+    oly::math::moveTowards(0.0f, 1.0f, -1.0f);
+  }
+
+  void moveTowardsVectorNegativeMaxDistance() {
+    oly::math::moveTowards(oly::math::Vector2{0.0f, 0.0f}, oly::math::Vector2{1.0f, 0.0f}, -1.0f);
+  }
+
+  void wrapEmptyRange() {
+    oly::math::wrap(0.0f, 1.0f, 1.0f);
+  }
+
+  void fractionEqualEdges() {
+    oly::math::fraction(1.0f, 1.0f, 0.5f);
+  }
+
+  void remapEqualEdges() {
+    oly::math::remap(0.5f, 1.0f, 1.0f, 0.0f, 1.0f);
+  }
+
   void normalizeZero() {
     oly::math::normalize(oly::math::Vector2{0.0f, 0.0f});
   }
@@ -71,6 +91,11 @@ int main(int argumentCount, char** arguments) {
     {"turn_towards_negative_max_turn", turnTowardsNegativeMaxTurn, {"turnTowards:", "maxTurn"}},
     {"approach_negative_rate", approachNegativeRate, {"approach:", "rate"}},
     {"approach_negative_delta_time", approachNegativeDeltaTime, {"approach:", "deltaTime"}},
+    {"move_towards_negative_max_distance", moveTowardsNegativeMaxDistance, {"moveTowards:", "maxDistance"}},
+    {"move_towards_vector_negative_max_distance", moveTowardsVectorNegativeMaxDistance, {"moveTowards:", "maxDistance"}},
+    {"wrap_empty_range", wrapEmptyRange, {"wrap:", "low"}},
+    {"fraction_equal_edges", fractionEqualEdges, {"fraction:", "low"}},
+    {"remap_equal_edges", remapEqualEdges, {"remap:", "fromLow"}},
     {"normalize_zero", normalizeZero, {"normalize:", "length 0"}},
     {"below_zero_count", belowZeroCount, {"below:", "count"}},
   };

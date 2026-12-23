@@ -45,6 +45,19 @@ namespace oly::math {
     return low + (high - low) * unit(random);
   }
 
+  inline Vector2 between(Random& random, const Vector2& low, const Vector2& high) {
+    // Two statements: the order of the draws inside one call is up to the compiler.
+    const float x = between(random, low.x, high.x);
+    const float y = between(random, low.y, high.y);
+
+    return Vector2{x, y};
+  }
+
+  // A probability of 0 never happens and one of 1 always does.
+  inline bool chance(Random& random, float probability) {
+    return unit(random) < probability;
+  }
+
   // The bias is at most count / 2^32.
   inline uint32_t below(Random& random, uint32_t count) {
     OLY_ASSERT(count > 0, "below: count is 0");
