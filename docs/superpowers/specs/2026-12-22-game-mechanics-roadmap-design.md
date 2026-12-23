@@ -6,6 +6,12 @@ order, their gates and the rules every stage keeps. Each stage gets its own brai
 Updated: 2026-12-23, on `feat/canvas2d` at `1763d40`, with a thirteenth experiment, metamorphosis: §2 gains its findings,
 §5 gains stages 8 and 9 and the requirements of stage 7, and §8 gains their risks.
 
+Updated: 2026-12-23, on `develop` at `713c7b3`: `particles2d` leaves stage 4 and is postponed with no date
+**[user decision]**. Stage 4 is the camera alone: delivered, with its port still to do.
+
+Updated: 2026-12-23, on `develop` at `03d0a0f`: stage 6, chains and limbs, is dropped and stays in the games
+**[user decision]**.
+
 Marking: **[user decision]** was decided in the conversation; **[author decision]** was my choice while writing, which
 the user may review; **[fact]** was read in the code; **[inference]** is deduced from it; **[hypothesis]** needs a
 measurement.
@@ -88,6 +94,7 @@ Goals:
 Non-goals:
 
 - Audio, UI and gamepad input: `limits.md` lists them as not planned, and this roadmap does not change that.
+- Procedural chains, limbs and gaits: each game writes its own (§5, stage 6).
 - Projected views (2.5D, isometric, perspective), film scripts and timelines: each belongs to its game.
 - Keeping the look of an experiment identical after it is ported.
 
@@ -126,15 +133,14 @@ the mechanics and before recording **[author decision]**.
 | 2 — free drawing | the plugin `canvas2d` over `render2d` | 1 |
 | 3 — text | the plugin `text2d` over `canvas2d` | 2 |
 | 8 — exclusive states and `Vector3` | no order between systems whose states never coincide; `Vector3` in `math` | 1 |
-| 4 — particles and camera | the plugin `particles2d`; `camera2d` extended | 1, 2 |
+| 4 — camera | `camera2d` extended | 1 |
 | 5 — neighbour search | many agents that separate, group or chase | 1 |
-| 6 — chains and limbs | tentacles, snakes and legs | 1 |
 | 9 — light | a `float` target, bloom and tone mapping in `render2d` | 2 |
 | 7 — recording | the plugin `recorder` | 2 |
 
 The rows are in the default order. A number only names its stage: 8 and 9 came later, and the specs already written cite
-the others by number. A stage whose dependencies are met may move earlier, decided when the previous stage
-closes.
+the others by number. Stage 6 was dropped, and its number is not reused. A stage whose dependencies are met may move
+earlier, decided when the previous stage closes.
 
 ### Stage 1 — foundation
 
@@ -171,21 +177,27 @@ canvas in `Extract` under the pipelined mode.
 A TTF font as an asset, UTF-8, alignment, letter spacing and text measurement. Its font library is a declared dependency
 of the plugin, not a file of Dear ImGui.
 
-### Stage 4 — particles and camera
-
-`particles2d`:
-
-- Position, velocity, drag, gravity, age and duration; size and color over life; emission in bursts; destruction at the
-  end of life.
-- It starts with a benchmark of the two layouts: `Position`, which brings `WorldTransform`, against an own `x` and `y`.
-  See §7 for why the answer may change later.
-- Height, for 2.5D particles, stays out until a second kind of game needs it.
+### Stage 4 — camera
 
 `camera2d`:
 
 - Shake from a trauma value, smooth follow of a target, limits of the map, world-to-screen and its inverse, and the
   visible rectangle.
 - The pan and zoom of today keep working. A game that writes `Camera` itself orders against `moveCamera`, as today.
+
+Delivered in `develop` (`2026-12-23-camera2d-gameplay-design.md`). The port of rule 2 (§6) is still to do, so the stage is
+not closed.
+
+### Postponed — `particles2d`
+
+Out of stage 4, with no date **[user decision]**. No other stage depends on it. What was planned, for when it returns:
+
+- Position, velocity, drag, gravity, age and duration; size and color over life; emission in bursts; destruction at the
+  end of life.
+- It starts with a benchmark of the two layouts: `Position`, which brings `WorldTransform`, against an own `x` and `y`.
+  See §7 for why the answer may change later.
+- Height, for 2.5D particles, stays out until a second kind of game needs it.
+- It needs stages 1 and 2.
 
 ### Stage 5 — neighbour search
 
@@ -197,11 +209,17 @@ that separates. The experiments wrote four grids, but none states that `Collider
 
 Separation, grouping and chasing are functions over the result, in the same stage.
 
-### Stage 6 — chains and limbs
+Delivered in `develop` as the plugin `crowd2d` (`2026-12-23-crowd2d-design.md`), with `pulsar` ported (§6, rule 2).
 
-The experiments share the idea, not the code, so the stage starts by looking for the common part. Candidates: a chain of
-points that follows its head, a two-bone leg that reaches a point, and a foot that steps when it falls behind. What has
-no common part stays in the games.
+### Dropped — stage 6, chains and limbs
+
+It stays in the games **[user decision]**. No other stage depends on it. What the reading of the experiments found:
+
+- **[fact]** Three small calculations repeat: a chain whose points keep a distance from the one before (abisso, errata,
+  whalefall), a two-bone limb that reaches a point (errata, colosso), and a foot that moves from one place to another and
+  reports its landing (errata, mare-negra, colosso).
+- **[fact]** What starts a step differs: the distance to the foot in errata, a clock in mare-negra and colosso.
+- **[fact]** Neither `pulsar` nor `abissal` uses any of the three.
 
 ### Stage 7 — `recorder`
 
@@ -276,7 +294,7 @@ of this roadmap.
   hierarchy.
 
 Until then, a plugin of this roadmap that keeps its own position says so in its reference page, with the reason. The
-benchmark of stage 4 gives this review its first numbers.
+layout benchmark is postponed with `particles2d` (§5), so this review has no numbers of its own yet.
 
 ## 8. Risks
 
@@ -285,7 +303,7 @@ benchmark of stage 4 gives this review its first numbers.
 | The sample is mostly films | a plugin serves a film and not a game | every stage: rule 2, with `pulsar` first where it applies |
 | `render2d` needs Vulkan | a machine that ran an experiment with OpenGL or software cannot run the port | 2 |
 | `canvas2d` needs changes inside `render2d` | the stage grows | 2: its spec settles the interleaving before the plan |
-| The review of §7 changes `Position` after stage 4 | `particles2d` changes its public components | 4: the spec says what would change |
+| The review of §7 changes `Position` after `particles2d` is delivered | `particles2d` changes its public components | `particles2d`, if it returns: its spec says what would change |
 | `sinf` and `expf` differ between `native` and `web` | a function of `math` breaks an equal hash across environments | 1: its spec says which functions give that guarantee |
 | A state restriction changes after the first frame | two systems that the check exempted run side by side and race | 8: its spec refuses or checks the change |
 | The light passes are measured only on a CPU Vulkan driver | their cost on a real GPU is unknown | 9: a measurement on real hardware before it closes |
