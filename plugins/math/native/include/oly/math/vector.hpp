@@ -22,6 +22,14 @@ namespace oly::math {
       return std::sqrt(x * x + y * y);
     }
 
+    inline double preciseLength(const Vector3& vector) {
+      const double x = vector.x;
+      const double y = vector.y;
+      const double z = vector.z;
+
+      return std::sqrt(x * x + y * y + z * z);
+    }
+
     inline Vector2 divided(const Vector2& vector, double divisor) {
       return Vector2{static_cast<float>(vector.x / divisor), static_cast<float>(vector.y / divisor)};
     }
@@ -96,6 +104,39 @@ namespace oly::math {
     }
 
     return detail::divided(vector, divisor);
+  }
+
+  inline Vector3 operator+(const Vector3& left, const Vector3& right) {
+    return Vector3{left.x + right.x, left.y + right.y, left.z + right.z};
+  }
+
+  inline Vector3 operator-(const Vector3& left, const Vector3& right) {
+    return Vector3{left.x - right.x, left.y - right.y, left.z - right.z};
+  }
+
+  inline Vector3 operator*(const Vector3& vector, float factor) {
+    return Vector3{vector.x * factor, vector.y * factor, vector.z * factor};
+  }
+
+  inline float dot(const Vector3& left, const Vector3& right) {
+    return left.x * right.x + left.y * right.y + left.z * right.z;
+  }
+
+  // Right-handed: the cross of the x and y axes is the z axis.
+  inline Vector3 cross(const Vector3& left, const Vector3& right) {
+    return Vector3{left.y * right.z - left.z * right.y, left.z * right.x - left.x * right.z, left.x * right.y - left.y * right.x};
+  }
+
+  inline float length(const Vector3& vector) {
+    return static_cast<float>(detail::preciseLength(vector));
+  }
+
+  inline Vector3 normalize(const Vector3& vector) {
+    const double divisor = detail::preciseLength(vector);
+
+    OLY_ASSERT(divisor != 0.0, "normalize: math::Vector3 has length 0");
+
+    return Vector3{static_cast<float>(vector.x / divisor), static_cast<float>(vector.y / divisor), static_cast<float>(vector.z / divisor)};
   }
 
   // rotate, directionOf and angleOf do not give the same bits on native and web: their math libraries differ.

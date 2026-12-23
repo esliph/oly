@@ -71,6 +71,7 @@ namespace oly::app {
     OLY_ASSERT(system < systems_.size(), "setSystemStates: system={} out of range ({} systems)", system, systems_.size());
 
     systemEntry(system).conditions = conditionsOf("setSystemStates", states);
+    restrictionsChanged_ = true;
   }
 
   void Engine::setSystemStateMask(SystemId system, Machine machine, StateMask mask) {
@@ -80,6 +81,7 @@ namespace oly::app {
     checkStateMask("setSystemStates", machine, mask);
 
     setCondition(systemEntry(system).conditions, machine, mask);
+    restrictionsChanged_ = true;
   }
 
   void Engine::setHandlerStates(HandlerId handler, std::initializer_list<State> states) {
@@ -323,16 +325,16 @@ namespace oly::app {
     OLY_ASSERT(count == MaxStatesPerMachine || (mask >> count) == 0, "{}: mask 0x{:x} with a state that machine \"{}\" does not declare ({} states)", operation, mask, machineName(machine), count);
   }
 
-  std::vector<Engine::StateCondition> Engine::conditionsOf(const char* operation, std::initializer_list<State> states) const {
-    std::vector<StateCondition> conditions;
+  std::vector<detail::StateCondition> Engine::conditionsOf(const char* operation, std::initializer_list<State> states) const {
+    std::vector<detail::StateCondition> conditions;
 
     for (const State state : states) {
       checkState(operation, state);
 
-      auto found = std::find_if(conditions.begin(), conditions.end(), [&state](const StateCondition& condition) { return condition.machine == state.machine; });
+      auto found = std::find_if(conditions.begin(), conditions.end(), [&state](const detail::StateCondition& condition) { return condition.machine == state.machine; });
 
       if (found == conditions.end()) {
-        conditions.push_back(StateCondition{state.machine, 0});
+        conditions.push_back(detail::StateCondition{state.machine, 0});
         found = conditions.end() - 1;
       }
 
@@ -342,11 +344,11 @@ namespace oly::app {
     return conditions;
   }
 
-  void Engine::setCondition(std::vector<StateCondition>& conditions, Machine machine, StateMask mask) {
-    conditions.erase(std::remove_if(conditions.begin(), conditions.end(), [machine](const StateCondition& condition) { return condition.machine == machine.id; }), conditions.end());
+  void Engine::setCondition(std::vector<detail::StateCondition>& conditions, Machine machine, StateMask mask) {
+    conditions.erase(std::remove_if(conditions.begin(), conditions.end(), [machine](const detail::StateCondition& condition) { return condition.machine == machine.id; }), conditions.end());
 
     if (mask != 0) {
-      conditions.push_back(StateCondition{machine.id, mask});
+      conditions.push_back(detail::StateCondition{machine.id, mask});
     }
   }
 

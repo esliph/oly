@@ -4,7 +4,7 @@
 
 The C API `oly*` is what a client in another language calls to reach the core. Include `oly/capi/c_api.h` for the world, the schema and reflection, and `oly/capi/engine_api.h` for the engine; both are valid C11 and C++20. This page lists every function, type and macro of the two headers.
 
-A **contract violation** stops on `OLY_ASSERT` in a build with asserts on. In a build with asserts off the contract is not checked and a violation is undefined behaviour ([Errors](errors.md#c)), except the problems found when registration closes, which leave [`olyEngineFrame`](#olyengineframe) as an exception. A call that says "unchecked" does not check its argument even with asserts on.
+A **contract violation** stops on `OLY_ASSERT` in a build with asserts on. In a build with asserts off the contract is not checked and a violation is undefined behaviour ([Errors](errors.md#c)), except the problems found when registration closes and a [restriction change](#olyenginesetsystemstates) that lets two unordered systems conflict, which leave [`olyEngineFrame`](#olyengineframe) as an exception. A call that says "unchecked" does not check its argument even with asserts on.
 
 Every function carries the export mark `OLY_API`, left out of the signatures below. It is `EMSCRIPTEN_KEEPALIVE` on `web`, `__declspec(dllexport)` on Windows and `__attribute__((visibility("default")))` elsewhere. A game's own exported functions use it too ([Export your own C functions](../how-to/web/export-your-own-c-functions.md)).
 
@@ -322,9 +322,9 @@ void olyEngineFrame(OlyEngine* engine, double nowSeconds);
 
 Runs one frame at the real time `nowSeconds`: the fixed steps that are due, then the `Extract` and `Render` phases ([Loop](contract/loop.md)). The first call closes registration, runs the `RebuildDerived` phase and starts the root machines; it runs no fixed step, and still runs `Extract` and `Render`. A `nowSeconds` lower than the previous one is a contract violation.
 
-In a build with asserts off, a problem that [the first frame](contract/loop.md#the-first-frame) finds when it closes registration leaves this call as a C++ exception.
+In a build with asserts off, a problem that [the first frame](contract/loop.md#the-first-frame) finds when it closes registration leaves this call as a C++ exception. So does a later [restriction change](#olyenginesetsystemstates) that lets two unordered systems conflict.
 
-- On `native` it is a `std::runtime_error`, whose text has one line per problem. Every later call throws it again, and `olyEngineDestroy` stays valid. A C++ caller catches it; with no C++ caller the process ends.
+- On `native` it is a `std::runtime_error`, whose text has one line per problem. Every later call throws it again, until the restriction is corrected when a restriction change caused it, and `olyEngineDestroy` stays valid. A C++ caller catches it; with no C++ caller the process ends.
 - On `web` the module is compiled without exception catching, so JavaScript catches a number, the address of the C++ exception, and the text is lost. A build with asserts on shows the text. The exception does not restore the WASM stack pointer, so each failed call loses stack, and after enough of them a later call, `olyEngineDestroy` included, fails with `memory access out of bounds`: after the first failure, stop calling `olyEngineFrame` and destroy the engine.
 
 ### `olyEngineSetHidden`
@@ -639,7 +639,7 @@ Makes the machine `child` exist only while `parentMachine` is in `parentState`. 
 void olyEngineSetSystemStates(OlyEngine* engine, uint32_t systemId, uint32_t machine, uint32_t stateMask);
 ```
 
-Restricts the system to the states of `machine` whose bit is set in `stateMask`, one bit per state of that machine, in every phase. A `stateMask` of 0 removes the restriction on that machine. The restrictions on several machines are ANDed, and a restricted system does not run while its machine has no active state. A call during `olyEngineFrame`, a system id out of range, or a bit of a state that the machine does not declare is a contract violation.
+Restricts the system to the states of `machine` whose bit is set in `stateMask`, one bit per state of that machine, in every phase. A `stateMask` of 0 removes the restriction on that machine. The restrictions on several machines are ANDed, and a restricted system does not run while its machine has no active state. A call during `olyEngineFrame`, a system id out of range, or a bit of a state that the machine does not declare is a contract violation. A change after the first `olyEngineFrame` that lets two unordered systems [kept apart by their states](contract/parallel.md#conflicts) run in one state stops the next `olyEngineFrame`, until the restriction is corrected. On `web` it is terminal: do not call [`olyEngineFrame`](#olyengineframe) again.
 
 ### `olyEngineSetHandlerStates`
 

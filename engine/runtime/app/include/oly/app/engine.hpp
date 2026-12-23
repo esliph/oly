@@ -103,12 +103,6 @@ namespace oly::app {
       bool declared; // false while the phase is only named by a constraint or a system
     };
 
-    // The machine must be active in one of the states of the mask.
-    struct StateCondition {
-      MachineId machine;
-      StateMask mask;
-    };
-
     struct SystemEntry {
       std::string name;
       SystemId id;
@@ -118,7 +112,7 @@ namespace oly::app {
       SystemInfo info; // filled when registration closes, once the names stop moving
       std::vector<ScheduleKey> sets;
       bool whilePaused;
-      std::vector<StateCondition> conditions;
+      std::vector<detail::StateCondition> conditions;
       bool runsAlone = false; // filled when registration closes: the system declares `allocates` or `exclusive`
       ecs::Tick lastRunTick = 0; // the tick of the system's last run, 0 until it runs; a system that did not run keeps it
       std::array<ecs::Tick, 2> lastRunTickByBuffer{0, 0}; // an extraction system's last run into each instance of the snapshots
@@ -131,7 +125,7 @@ namespace oly::app {
       void* userData;
       std::string name;
       HandlerId id;
-      std::vector<StateCondition> conditions;
+      std::vector<detail::StateCondition> conditions;
     };
 
     ecs::World& world_;
@@ -151,6 +145,8 @@ namespace oly::app {
     std::vector<uint32_t> rebuildPhases_;
     std::vector<uint32_t> extractionPhases_;
     std::vector<std::vector<SystemId>> dispatch_; // [PhaseId], dispatch order
+    std::vector<std::pair<SystemId, SystemId>> exemptPairs_; // the pairs only their states keep apart, set when registration closes
+    bool restrictionsChanged_ = false;
     ecs::CommandBuffer commands_;
     // Each system records into its own buffer and staging; the phase appends them to commands_ and queues_ in dispatch order.
     std::vector<ecs::CommandBuffer> systemCommands_; // [SystemId], built when registration closes
@@ -606,7 +602,8 @@ namespace oly::app {
     // exception interrupted, which also discards the pending commands, events and state requests, even those made after the exception;
     // scheduled tasks stay.
     // With asserts off, a registration with a problem makes this call and every later one throw std::runtime_error with the
-    // text of the OLY_ASSERT, before anything runs: destroy the Engine.
+    // text of the OLY_ASSERT, before anything runs: destroy the Engine. A restriction change that lets two unordered systems
+    // conflict throws the same way, before any system, but only until the restriction is corrected.
     void frame(double nowSeconds);
     // While hidden, frame does nothing; on showing, the next frame only records the time. Does not touch the game pause.
     // Hiding releases all buttons (the player may release them while the tab is out of focus).
@@ -649,7 +646,8 @@ namespace oly::app {
     StateHookId onEnter(State state, std::string_view name, StateHookFunction function, void* userData = nullptr);
     StateHookId onExit(State state, std::string_view name, StateHookFunction function, void* userData = nullptr);
     // Restricts the system or handler to the given states, in all phases, including render; an empty list or mask
-    // removes the restriction. With no active state, restricted ones do not run.
+    // removes the restriction. With no active state, restricted ones do not run. Two systems with no order that only their
+    // states kept apart are checked again by the next frame, which fails while they may run in one state.
     void setSystemStates(SystemId system, std::initializer_list<State> states);
     void setSystemStateMask(SystemId system, Machine machine, StateMask mask);
     void setHandlerStates(HandlerId handler, std::initializer_list<State> states);
@@ -782,15 +780,17 @@ namespace oly::app {
     PhaseId declaredPhaseId(ScheduleKey key) const;
     SystemId addSystemEntry(ScheduleKey phaseKey, std::string_view name, SystemEntry entry);
     void closeRegistration();
-    [[noreturn]] void failRegistration() const;
+    detail::GraphSystem graphSystemOf(const SystemEntry& entry) const;
+    void checkExemptPairs();
+    [[noreturn]] static void failFrame(const std::string& error);
     void dispatchEvents();
     void runDueSchedule();
 
     void checkMachine(const char* operation, Machine machine) const;
     void checkState(const char* operation, State state) const;
     void checkStateMask(const char* operation, Machine machine, StateMask mask) const;
-    std::vector<StateCondition> conditionsOf(const char* operation, std::initializer_list<State> states) const;
-    void setCondition(std::vector<StateCondition>& conditions, Machine machine, StateMask mask);
+    std::vector<detail::StateCondition> conditionsOf(const char* operation, std::initializer_list<State> states) const;
+    void setCondition(std::vector<detail::StateCondition>& conditions, Machine machine, StateMask mask);
     StateHookId addStateHook(const char* operation, bool entering, State state, std::string_view name, StateHookFunction function, void* userData);
     void runStateHooks(const std::vector<StateHookEntry>& hooks, State from, State to, bool entering);
     void clearMachineScope(MachineId machine);
@@ -805,8 +805,8 @@ namespace oly::app {
     void stopMachine(MachineId machine);
     void transitionMachine(MachineId machine, uint32_t to);
 
-    static bool runsIn(const std::vector<StateCondition>& conditions, const detail::MachineStates& states) noexcept {
-      for (const StateCondition& condition : conditions) {
+    static bool runsIn(const std::vector<detail::StateCondition>& conditions, const detail::MachineStates& states) noexcept {
+      for (const detail::StateCondition& condition : conditions) {
         const uint32_t current = states.current[condition.machine];
 
         if (current == NoStateIndex || ((condition.mask >> current) & 1u) == 0) {

@@ -11,6 +11,7 @@
 namespace {
 
   using oly::math::Vector2;
+  using oly::math::Vector3;
 
   constexpr float Pi = std::numbers::pi_v<float>;
 
@@ -33,6 +34,14 @@ TEST_CASE("mix of a Vector2 is the mix of each field") {
 
   CHECK(bitsOf(mixed.x) == bitsOf(oly::math::mix(from.x, to.x, 0.3f)));
   CHECK(bitsOf(mixed.y) == bitsOf(oly::math::mix(from.y, to.y, 0.3f)));
+}
+
+TEST_CASE("mix of a Vector3 gives fixed bits") {
+  const Vector3 mixed = oly::math::mix(Vector3{0.3f, -0.7f, 1.9f}, Vector3{1.1f, 0.9f, -0.4f}, 0.3f);
+
+  CHECK(bitsOf(mixed.x) == 0x3f0a3d71u);
+  CHECK(bitsOf(mixed.y) == 0xbe6147aeu);
+  CHECK(bitsOf(mixed.z) == 0x3f9ae148u);
 }
 
 TEST_CASE("smoothstep rises or falls with the order of its edges") {

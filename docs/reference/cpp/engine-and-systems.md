@@ -131,7 +131,7 @@ What the game's build knows about itself. `oly_add_game` defines `buildInfo()` i
 void frame(double nowSeconds);
 ```
 
-Runs one frame: the steps the elapsed time holds, then the extraction phases and the render phases ([The order of a frame](../contract/loop.md#the-order-of-a-frame)). The first call closes registration and reports every problem at once, as one `OLY_ASSERT` with one line per problem, each starting with `frame: ` ([Errors](../errors.md)); with asserts off, it throws `std::runtime_error` with that text, and so does every later call ([The first frame](../contract/loop.md#the-first-frame)). A time below the previous one stops with `OLY_ASSERT` (`frame: time <now> less than the previous <previous>`). A host calls it; to call it yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md).
+Runs one frame: the steps the elapsed time holds, then the extraction phases and the render phases ([The order of a frame](../contract/loop.md#the-order-of-a-frame)). The first call closes registration and reports every problem at once, as one `OLY_ASSERT` with one line per problem, each starting with `frame: ` ([Errors](../errors.md)); with asserts off, it throws `std::runtime_error` with that text, and so does every later call ([The first frame](../contract/loop.md#the-first-frame)). A later call fails the same way after a restriction change that lets two unordered systems conflict, until it is corrected ([Restrictions](../contract/states.md#systems-and-handlers-restricted-to-states)). A time below the previous one stops with `OLY_ASSERT` (`frame: time <now> less than the previous <previous>`). A host calls it; to call it yourself: [Drive the loop yourself](../../how-to/drive-the-loop-yourself.md).
 
 ### `Engine::registrationClosed`
 
@@ -243,7 +243,7 @@ A `whilePaused` system of a fixed-step phase runs only in paused steps, and ever
 void setSystemStates(SystemId system, std::initializer_list<State> states);
 ```
 
-Restricts the system to the given states, in every phase ([Systems and handlers restricted to states](../contract/states.md#systems-and-handlers-restricted-to-states)). An empty list removes every restriction. Stops with `OLY_ASSERT` inside `frame` (`setSystemStates: state restriction during frame`), for a `SystemId` that `addSystem` did not return (`setSystemStates: system=<id> out of range (<n> systems)`), for a machine the `Engine` did not declare (`setSystemStates: machine "<name>" is not declared in this Engine`) and for a state its machine does not declare (`setSystemStates: state=<index> out of range for machine "<name>" (<n> states)`).
+Restricts the system to the given states, in every phase ([Systems and handlers restricted to states](../contract/states.md#systems-and-handlers-restricted-to-states)). An empty list removes every restriction. Stops with `OLY_ASSERT` inside `frame` (`setSystemStates: state restriction during frame`), for a `SystemId` that `addSystem` did not return (`setSystemStates: system=<id> out of range (<n> systems)`), for a machine the `Engine` did not declare (`setSystemStates: machine "<name>" is not declared in this Engine`) and for a state its machine does not declare (`setSystemStates: state=<index> out of range for machine "<name>" (<n> states)`). After the first `frame`, a change that lets two unordered systems [kept apart by their states](../contract/parallel.md#conflicts) run in one state does not stop this call: the next `frame` [fails](../errors.md) until the restriction is corrected.
 
 ### `Engine::setSystemStateMask`
 
@@ -251,7 +251,7 @@ Restricts the system to the given states, in every phase ([Systems and handlers 
 void setSystemStateMask(SystemId system, Machine machine, StateMask mask);
 ```
 
-Sets the restriction for one machine as a mask: bit `n` is the state with index `n`. It replaces the restriction for that machine and keeps the others; a mask of 0 removes it. A bit of a state the machine does not declare stops with `OLY_ASSERT` (`setSystemStates: mask 0x<mask> with a state that machine "<name>" does not declare (<n> states)`), with the other messages of `setSystemStates`.
+Sets the restriction for one machine as a mask: bit `n` is the state with index `n`. It replaces the restriction for that machine and keeps the others; a mask of 0 removes it. A bit of a state the machine does not declare stops with `OLY_ASSERT` (`setSystemStates: mask 0x<mask> with a state that machine "<name>" does not declare (<n> states)`), with the other messages of `setSystemStates`. It is checked by the next `frame` as `setSystemStates` is.
 
 ```cpp
 const oly::app::StateMask menuOrGameOver = (oly::app::StateMask{1} << game::menu.index) | (oly::app::StateMask{1} << game::gameOver.index);

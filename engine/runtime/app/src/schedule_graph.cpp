@@ -272,8 +272,8 @@ namespace oly::app::detail {
       return sorted.order | std::views::transform([&nodes](uint32_t node) { return nodes[node]; }) | std::ranges::to<std::vector>();
     }
 
-    std::string conflictMessage(const GraphPhase& phase, const GraphSystem& first, const GraphSystem& second, const Conflict& conflict) {
-      const std::string pair = "systems \"" + first.name + "\" and \"" + second.name + "\" of phase \"" + phase.name + "\" have no order and ";
+    std::string conflictMessage(const std::string& phase, const GraphSystem& first, const GraphSystem& second, const Conflict& conflict) {
+      const std::string pair = "systems \"" + first.name + "\" and \"" + second.name + "\" of phase \"" + phase + "\" have no order and ";
 
       if (conflict.kind == ConflictKind::Exclusive) {
         const std::string& exclusiveName = conflict.firstWrites ? first.name : second.name;
@@ -288,8 +288,9 @@ namespace oly::app::detail {
       return pair + "both access " + kind + " \"" + name + "\" (" + first.name + firstAccess + second.name + secondAccess;
     }
 
-    // Two systems of a phase that no path of constraints orders, and whose access conflicts, are refused.
-    void reportConflicts(const ScheduleInput& input, const GraphPhase& phase, const std::vector<SystemId>& dispatch, const Successors& graph, const std::unordered_map<SystemId, uint32_t>& localOf, Errors& errors) {
+    // Two systems of a phase that no path of constraints orders, and whose access conflicts, are refused unless their states
+    // never coincide.
+    void reportConflicts(const ScheduleInput& input, const GraphPhase& phase, const std::vector<SystemId>& dispatch, const Successors& graph, const std::unordered_map<SystemId, uint32_t>& localOf, std::vector<std::pair<SystemId, SystemId>>& exemptPairs, Errors& errors) {
       std::vector<std::vector<bool>> reaches(graph.size(), std::vector<bool>(graph.size(), false));
 
       for (uint32_t start = 0; start < graph.size(); ++start) {
@@ -319,8 +320,16 @@ namespace oly::app::detail {
           const GraphSystem& first = input.systems[dispatch[firstSlot]];
           const GraphSystem& second = input.systems[dispatch[secondSlot]];
 
-          for (const Conflict& conflict : conflictsBetween(first.access, second.access)) {
-            errors.add(conflictMessage(phase, first, second, conflict));
+          const std::vector<std::string> messages = conflictMessages(phase.name, first, second);
+          const bool isExempt = !messages.empty() && neverCoincide(first.states, second.states);
+
+          if (isExempt) {
+            exemptPairs.emplace_back(dispatch[firstSlot], dispatch[secondSlot]);
+            continue;
+          }
+
+          for (const std::string& message : messages) {
+            errors.add(message);
           }
         }
       }
@@ -335,6 +344,16 @@ namespace oly::app::detail {
 
   std::string_view scheduleName(ScheduleKey key) {
     return scheduleNames()[key];
+  }
+
+  std::vector<std::string> conflictMessages(const std::string& phase, const GraphSystem& first, const GraphSystem& second) {
+    std::vector<std::string> messages;
+
+    for (const Conflict& conflict : conflictsBetween(first.access, second.access)) {
+      messages.push_back(conflictMessage(phase, first, second, conflict));
+    }
+
+    return messages;
   }
 
   SchedulePlan buildSchedule(const ScheduleInput& input) {
@@ -511,7 +530,7 @@ namespace oly::app::detail {
         std::sort(predecessors.begin(), predecessors.end());
       }
 
-      reportConflicts(input, input.phases[phase], plan.systemsByPhase[phase], graphs[phase], localOf[phase], errors);
+      reportConflicts(input, input.phases[phase], plan.systemsByPhase[phase], graphs[phase], localOf[phase], plan.exemptPairs, errors);
     }
 
     return plan;

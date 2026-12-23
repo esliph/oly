@@ -10,7 +10,7 @@ The plugins in `plugins/`, one page each. A game turns a plugin on in its build;
 | [essentials3d](essentials3d.md) | the same components in 3D; the phase `Propagation` | `DIMENSION 3d` | `native`, `web` |
 | [physics2d](physics2d.md) | `Body`, a velocity that moves `Position` every fixed step; `Collider` and `Sensor`, the contacts, the separation of solid colliders and the events `ContactBegan` and `ContactEnded`; `ColliderIndex`, which answers raycast, overlap and point questions; the phases `Physics` and `Collision` | `PLUGINS physics2d` (brings `essentials2d` and `shapes2d`) | `native`, `web` |
 | [shapes2d](shapes2d.md) | the shapes circle, box and capsule, the components `CircleShape`, `BoxShape` and `CapsuleShape`, and the geometry functions | `PLUGINS shapes2d` (brings `essentials2d`) | `native`, `web` |
-| [math](math.md) | curves, easing, `Vector2`, a spring, aiming, the random generator `Random` and a hash | `PLUGINS math` | `native`, `web` |
+| [math](math.md) | curves, easing, `Vector2`, `Vector3`, a spring, aiming, the random generator `Random` and a hash | `PLUGINS math` | `native`, `web` |
 | [camera2d](camera2d.md) | the resource `Camera`, the actions that move it, limits, follow, shake and screen-to-world conversions | `PLUGINS camera2d` | `native`, `web` |
 | [sdl_renderer](sdl-renderer.md) | the `GpuDevice` over an `SDL_Renderer` on the host window; `FrameRes<sdl_renderer::Device>` | `PLUGINS sdl_renderer` | `native`, with the native host |
 | [canvas2d](canvas2d.md) | free shapes, as triangles that `render2d` draws | `PLUGINS canvas2d` (brings `math` and `render2d`) | `native`, with the native host |

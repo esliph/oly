@@ -56,7 +56,7 @@ Advances the fixed-step clock to `nowSeconds` and runs the phases ([The loop](..
 | `frame: time=<value> is not a finite number` | `nowSeconds` is `NaN` or infinite |
 | `frame: time=<value> less than the previous frame's (<previous>)` | the time goes back |
 
-The first `frame` builds the schedule. A cycle of constraints or two conflicting systems with no order stop the WASM module, with one line per problem: `frame: systems "<first>" and "<second>" of phase "<phase>" have no order and "<system>" is exclusive`; in a module built with asserts off, `frame` throws a number instead ([`olyEngineFrame`](../c-api.md#olyengineframe), on `web`).
+The first `frame` builds the schedule. A cycle of constraints, or two conflicting systems with no order and no [states that keep them apart](../contract/parallel.md#conflicts), stop the WASM module, with one line per problem: `frame: systems "<first>" and "<second>" of phase "<phase>" have no order and "<system>" is exclusive`; in a module built with asserts off, `frame` throws a number instead ([`olyEngineFrame`](../c-api.md#olyengineframe), on `web`).
 
 ### `Engine.setHidden`
 
@@ -137,7 +137,7 @@ Makes the system run only while the game is paused ([The loop](../contract/loop.
 inState(...states: State[]): SystemRegistration;
 ```
 
-Makes the system run only in the given states, in every phase ([States](../contract/states.md)). A call replaces the restriction of the previous one; an empty list removes it. It throws `ContractError` during a frame (`inState system=<name>: state restriction during frame`), after an interrupted frame, and for a state of another runtime.
+Makes the system run only in the given states, in every phase ([States](../contract/states.md)). A call replaces the restriction of the previous one; an empty list removes it. It throws `ContractError` during a frame (`inState system=<name>: state restriction during frame`), after an interrupted frame, and for a state of another runtime. After the first `frame`, a change that lets two unordered systems [kept apart by their states](../contract/parallel.md#conflicts) run in one state stops the next `frame` for good: destroy the `Engine`.
 
 ## Phases and constraints
 
@@ -168,7 +168,7 @@ Makes this system run before, or after, `other`: in the same phase, or in phases
 
 A name that no system has, and a system ordered against its own name, stop the first `frame` ([`Engine.frame`](#engineframe)): `frame: constraint names system "<name>", which is not registered`, `frame: cycle of system constraints in phase "<phase>": <name> -> <name>`.
 
-A TypeScript system is exclusive: it conflicts with every other system of its phase. A C++ system in the same phase as a TypeScript system needs `before` or `after` against it, or the first `frame` stops ([Declared access and parallel systems](../contract/parallel.md)). The TypeScript systems of a phase keep the order of their registration, so one constraint covers several of them: `after` on the first one puts all of them after the C++ system, and `before` on the last one puts all of them before it. Register script systems in the order they run: a constraint that contradicts the order of registration stops the first `frame` with a cycle, which may include that implicit order, an edge the game never wrote.
+A TypeScript system is exclusive: it conflicts with every other system of its phase. A C++ system in the same phase as a TypeScript system needs `before` or `after` against it, or states that never overlap with its states, or the first `frame` stops ([Declared access and parallel systems](../contract/parallel.md)). The TypeScript systems of a phase keep the order of their registration, so one constraint covers several of them: `after` on the first one puts all of them after the C++ system, and `before` on the last one puts all of them before it. Register script systems in the order they run: a constraint that contradicts the order of registration stops the first `frame` with a cycle, which may include that implicit order, an edge the game never wrote.
 
 ```ts
 const integrate = engine.addNativeSystem(Phase.Update, "integrate");

@@ -18,6 +18,10 @@ namespace oly::math {
     return Vector2{mix(from.x, to.x, amount), mix(from.y, to.y, amount)};
   }
 
+  inline Vector3 mix(const Vector3& from, const Vector3& to, float amount) {
+    return Vector3{mix(from.x, to.x, amount), mix(from.y, to.y, amount), mix(from.z, to.z, amount)};
+  }
+
   inline float saturate(float value) {
     return std::clamp(value, 0.0f, 1.0f);
   }

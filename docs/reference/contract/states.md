@@ -52,6 +52,8 @@ When every request of the step has applied and at least one machine changed, the
 - A machine that is not active makes a restricted system or handler not run.
 - A restriction applies in every phase, the frame and rebuild phases included.
 - A restriction changes outside `frame` only, before or after the first call; inside `frame` it is a contract error.
+- Two systems of one phase restricted to states that never coincide need no order between them ([Conflicts](parallel.md#conflicts)).
+- A change after the first `frame` that lets two such systems run in one state stops the next `frame` before any system, with the conflict and `a state restriction changed`. With asserts off `frame` throws. Every later `frame` does the same until the restriction is corrected. Exchanging the states of the two systems between two frames is not a conflict. On `web` the failure is terminal, as one at registration is: destroy the `Engine` ([`olyEngineFrame`](../c-api.md#olyengineframe)).
 
 ## Scope and clean-up
 

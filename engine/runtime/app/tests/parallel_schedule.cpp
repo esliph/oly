@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "components.hpp"
+#include "machines.hpp"
 #include "oly/app/engine.hpp"
 #include "oly/app/handler.hpp"
 
@@ -172,6 +173,19 @@ namespace {
     ++calls->count;
   }
 
+  void addToA(Query<A> query) {
+    query.each([](A& a) { a.value += 1; });
+  }
+
+  void tripleA(Query<A> query) {
+    query.each([](A& a) { a.value *= 3; });
+  }
+
+  template <int Index>
+  void sumB(Query<const B> query, Res<Sum<Index>> sum) {
+    query.each([&](const B& b) { sum->value += b.second; });
+  }
+
   struct Where {
     std::thread::id thread;
   };
@@ -283,6 +297,38 @@ namespace {
     return OrderResult{pings.values, worldHash(world)};
   }
 
+  uint64_t runDisjointStates(uint32_t threadCount) {
+    oly::ecs::World world;
+    Engine engine(world, threads(threadCount));
+
+    engine.declareMachine(machines::game);
+    world.insertResource(Sum<0>());
+    world.insertResource(Sum<1>());
+
+    for (uint64_t i = 0; i < 4096; ++i) {
+      world.spawn(A{i}, B{i, 2 * i});
+    }
+
+    engine.addSystem<&addToA>(Update{}, "menuWrite").inStates({machines::menu});
+    engine.addSystem<&tripleA>(Update{}, "playWrite").inStates({machines::playing});
+    engine.addSystem<&sumB<0>>(Update{}, "read0");
+    engine.addSystem<&sumB<1>>(Update{}, "read1");
+
+    engine.frame(0.0);
+
+    for (int step = 1; step <= 60; ++step) {
+      if (step % 5 == 0) {
+        engine.requestState(step % 10 == 0 ? machines::menu : machines::playing);
+      }
+
+      engine.frame(static_cast<double>(step) / 60.0);
+    }
+
+    CHECK_INVARIANTS(world);
+
+    return worldHash(world);
+  }
+
 }
 
 TEST_CASE("the Engine owns a pool of the configured size") {
@@ -370,6 +416,10 @@ TEST_CASE("entity ids and the world hash do not depend on the thread count") {
     CHECK(result.hash == serial.hash);
     CHECK(result.sums == serial.sums);
   }
+}
+
+TEST_CASE("systems of disjoint states write one component with no order on any thread count") {
+  CHECK(runDisjointStates(8) == runDisjointStates(1));
 }
 
 TEST_CASE("commands and events reach the flush in dispatch order") {

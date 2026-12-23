@@ -258,6 +258,30 @@ namespace {
     engine.frame(0.0);
   }
 
+  void whilePausedConflict() {
+    oly::ecs::World world;
+    Engine engine(world);
+
+    engine.addSystem<&writeHealth>(oly::app::Update{}, "healA");
+    engine.addSystem<&writeHealth>(oly::app::Update{}, "healB").whilePaused();
+
+    engine.frame(0.0);
+  }
+
+  void restrictionChangeConflict() {
+    oly::ecs::World world;
+    Engine engine(world);
+
+    engine.declareMachine(machines::game);
+    engine.addSystem<&writeHealth>(oly::app::Update{}, "healA").inStates({machines::menu});
+
+    const auto healB = engine.addSystem<&writeHealth>(oly::app::Update{}, "healB").inStates({machines::playing}).id();
+
+    engine.frame(0.0);
+    engine.setSystemStates(healB, {machines::menu});
+    engine.frame(0.0);
+  }
+
   void manyConflicts() {
     oly::ecs::World world;
     Engine engine(world);
@@ -1193,6 +1217,24 @@ namespace {
     provideDeathDevice(engine, "second");
   }
 
+  void restrictionFromFactoryConflict() {
+    oly::ecs::World world;
+    Engine engine(world);
+
+    engine.declareMachine(machines::game);
+    engine.addSystem<&writeHealth>(oly::app::Update{}, "healA").inStates({machines::menu});
+
+    const auto healB = engine.addSystem<&writeHealth>(oly::app::Update{}, "healB").inStates({machines::playing}).id();
+
+    engine.provideFrameService<oly::app::GpuDevice, DeathDevice>("device", [healB](Engine& owner) {
+      owner.setSystemStates(healB, {machines::menu});
+
+      return std::make_unique<DeathDevice>();
+    });
+
+    engine.frame(0.0);
+  }
+
   void frameServiceCycle() {
     oly::ecs::World world;
     Engine engine(world);
@@ -1451,6 +1493,9 @@ int main(int argumentCount, char** arguments) {
     {"duplicate_system_name", duplicateSystemName, {"already registered", "twice"}},
     {"add_system_after_first_frame", addSystemAfterFirstFrame, {"addSystem", "registered after the first frame"}},
     {"write_write_conflict", writeWriteConflict, {"frame: systems", "have no order", "component", "writes"}},
+    {"while_paused_conflict", whilePausedConflict, {"frame: systems", "have no order", "component"}},
+    {"restriction_change_conflict", restrictionChangeConflict, {"frame: systems", "healA", "healB", "have no order", "a state restriction changed"}},
+    {"restriction_from_factory_conflict", restrictionFromFactoryConflict, {"frame: systems", "healA", "healB", "have no order"}},
     {"every_conflict_is_listed", manyConflicts, {"frame: systems", "healSystemWithALongName6", "healSystemWithALongName7"}},
     {"read_write_conflict", readWriteConflict, {"frame: systems", "have no order", "component", "reads"}},
     {"resource_conflict", resourceConflict, {"frame: systems", "have no order", "resource"}},

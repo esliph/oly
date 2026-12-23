@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "oly/app/access.hpp"
+#include "oly/app/detail/state_condition.hpp"
 #include "oly/app/phase.hpp"
 #include "oly/app/system.hpp"
 #include "oly/app/system_descriptor.hpp"
@@ -37,6 +38,7 @@ namespace oly::app::detail {
     SystemFunctionKey function;
     std::vector<ScheduleKey> sets;
     Access access;
+    std::vector<StateCondition> states;
   };
 
   // first() runs before second().
@@ -62,10 +64,14 @@ namespace oly::app::detail {
     // Every predecessor has a lower slot, so a cycle's back edges are left out and the slots stay a topological order.
     std::vector<std::vector<std::vector<uint32_t>>> predecessorSlots;
     std::vector<std::string> errors; // without the "frame: " prefix
+    std::vector<std::pair<SystemId, SystemId>> exemptPairs; // accepted only because their states never coincide, each in dispatch order
   };
 
   // Pure: no Engine, no World. The order depends on the constraints and the names only, never on the order of registration.
   // With errors, the plan still holds a complete order (the systems of a cycle go last, by name), so a build without asserts runs.
   SchedulePlan buildSchedule(const ScheduleInput& input);
+
+  // One per conflict of the two accesses, whatever their order and their states.
+  std::vector<std::string> conflictMessages(const std::string& phase, const GraphSystem& first, const GraphSystem& second);
 
 }
