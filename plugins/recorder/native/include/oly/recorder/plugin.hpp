@@ -17,13 +17,19 @@ namespace oly::recorder {
 
   }
 
-  // Read once, when the plugin is installed. An empty path turns its output off; with every output off the plugin registers no
-  // system and takes no frame from the GpuDevice.
+  // H.264 in a file that a browser plays: yuv420p, with BT.709 converted and tagged, and an odd size padded to an even one.
+  std::vector<std::string> defaultEncoderArguments();
+
+  // Read once, when the plugin is installed. An empty path or list turns its output off; with every output off the plugin
+  // registers no system and takes no frame from the GpuDevice.
   struct Config {
+    std::filesystem::path video{};
     uint32_t framesPerSecond = 60; // image k, from 0, is at k / framesPerSecond seconds, the time of every output
     std::vector<double> stillSeconds{}; // a PNG of the image nearest to each time; empty writes none
     std::filesystem::path stillFolder{}; // of the PNGs; created when it does not exist
     std::filesystem::path eventLog{}; // CSV "time,name,x,y,value" of the EventLog
+    std::string encoder = "ffmpeg"; // the program that writes the video, found on the PATH
+    std::vector<std::string> encoderArguments = defaultEncoderArguments(); // between the input and the output of the encoder
   };
 
   // The RunOptions of a recorded run, where each frame is worth one image. seconds 0 runs until the window is closed.

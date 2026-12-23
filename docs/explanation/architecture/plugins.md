@@ -139,6 +139,8 @@ The rules are split by the side that applies them. `moveCamera` (`app::Update`) 
 
 `plugins/recorder/` is the [frame receiver](host-devices.md#the-frame-bracket) of the chosen `GpuDevice`, so it names no renderer and works over each one. It counts the images it receives, and the count is the clock of its outputs, not the time of the game: a slow machine gives the same file as a fast one. It declares no phase: its system `recorder.beginImage` runs in `ExtractBefore`, where no step runs, takes the rows of the `EventLog` and waits for the image that shows them. It has no `.oly` and depends on no plugin, and is built only with `OLY_BUILD_NATIVE_HOST`, because `runOptions` belongs to the native host ([recorder](../../reference/plugins/recorder.md)).
 
+The video is written by another process, `ffmpeg`, so the engine links no codec and ships none. The recorder sets the pipe that SDL opens back to blocking: the slower side then paces the game, with no queue and no thread. Each image is copied once, packed, because the next frame may skip and the image has to be written again.
+
 ## Test plugins
 
 Six engine plugins in `engine/testing/fixture/plugins/` prove the mechanism. They are engine plugins, so `engine/` never needs `plugins/`.

@@ -2,11 +2,11 @@
 
 [Reference](../../README.md#reference) · [Plugins](README.md)
 
-A game records itself: pictures at chosen moments and a log of its events, on a clock of images, so a recording does not depend on the speed of the machine. It works over any renderer of the engine.
+A game records itself: a video, pictures at chosen moments and a log of its events, on a clock of images, so a recording does not depend on the speed of the machine. It works over any renderer of the engine.
 
 ## Turn it on
 
-`PLUGINS recorder` in `oly_add_game` ([CMake](../cmake.md)), with a renderer plugin ([sdl_renderer](sdl-renderer.md) or [render2d](render2d.md)) and the native host. The game sets [`Config`](#config) in `configurePlugins` and calls [`finish`](#plugin) in [`onEnd`](../native-host.md#game). With every output off, which is the default, the plugin registers no system and takes no frame from the renderer.
+`PLUGINS recorder` in `oly_add_game` ([CMake](../cmake.md)), with a renderer plugin ([sdl_renderer](sdl-renderer.md) or [render2d](render2d.md)) and the native host. The game sets [`Config`](#config) in `configurePlugins` and calls [`finish`](#plugin) in [`onEnd`](../native-host.md#game). A video also needs [`ffmpeg`](https://ffmpeg.org) on the `PATH`; the engine does not ship it. With every output off, which is the default, the plugin registers no system and takes no frame from the renderer.
 
 | | |
 |---|---|
@@ -31,21 +31,35 @@ The recording counts images, and the count is its clock: image `k`, from 0, is a
 
 ```cpp
 struct Config {
+  std::filesystem::path video{};
   uint32_t framesPerSecond = 60;
   std::vector<double> stillSeconds{};
   std::filesystem::path stillFolder{};
   std::filesystem::path eventLog{};
+  std::string encoder = "ffmpeg";
+  std::vector<std::string> encoderArguments = defaultEncoderArguments();
 };
 ```
 
-Read once, when the plugin is installed. An empty `stillSeconds` or `eventLog` turns its output off.
+Read once, when the plugin is installed. An empty `video`, `stillSeconds` or `eventLog` turns its output off.
 
 | Field | Meaning |
 |---|---|
+| `video` | the file of the [video](#video). An existing file is replaced. Its folder has to exist |
 | `framesPerSecond` | images in one second of the recording. Above 0, and one image may not need more fixed steps than [`maxStepsPerFrame`](../cpp/engine-and-systems.md#enginetime) (`OLY_ASSERT` at install): at 60 Hz and 5 steps, 12 is the lowest |
 | `stillSeconds` | the times of the [stills](#stills), in seconds of the recording. Each is finite and at least 0, and no two give one file name (`OLY_ASSERT` at install) |
 | `stillFolder` | the folder of the stills. It may not be empty when `stillSeconds` is set (`OLY_ASSERT` at install) |
 | `eventLog` | the CSV file of the [`EventLog`](#eventlog) |
+| `encoder` | the program that writes the video: a name found on the `PATH`, or a path |
+| `encoderArguments` | the arguments of the encoder between its input and its output. They replace [`defaultEncoderArguments`](#defaultencoderarguments) |
+
+### `defaultEncoderArguments`
+
+```cpp
+std::vector<std::string> defaultEncoderArguments();
+```
+
+H.264 in a file that a browser plays: `libx264`, preset `veryfast`, CRF 18, `yuv420p`, colors converted to BT.709 and tagged, and `faststart`. A width or a height that is odd is padded to an even one, which `yuv420p` requires. The `ffmpeg` of the machine has to have `libx264`.
 
 ### `runOptions`
 
@@ -96,6 +110,22 @@ void onStomp(oly::app::HandlerContext& context) {
 
 Add from handlers: two parallel systems that write the resource need an order, as with any resource. A name that is empty or holds a comma, a quote or a line break is a contract error.
 
+## Video
+
+The encoder starts at the first image, when the size of the window is known, and each image is written to its standard input. Its command line is, in order:
+
+```
+<encoder> -hide_banner -loglevel error -y -f rawvideo -pixel_format rgba -video_size <width>x<height>
+          -framerate <framesPerSecond> -i pipe:0 <encoderArguments> file:<video>
+```
+
+- No shell reads it: each argument reaches the encoder as written, and a path with spaces, quotes or a leading `-` is one file.
+- The errors of the encoder go to the errors of the game. On Windows, a game with no console drops them.
+- The game waits while the encoder reads, so a slow encoder makes the recording take longer, not lose images.
+- The window keeps one size: a new size stops the frame. Record an automatic run with the `dummy` or `offscreen` video driver, where no window manager resizes it.
+- An encoder that stops reading before the recording ends, for example with `-t` in `encoderArguments`, is an error even when it ends with 0. Cut the file afterwards.
+- The video has no sound.
+
 ## Stills
 
 One PNG for each value of `stillSeconds`, taken from the image nearest to that time and named by the time asked: 12.5 gives `still_0012.50.png`. The picture is opaque, with three channels and the size of the window in pixels.
@@ -122,6 +152,8 @@ time,name,x,y,value
 | When | What happens |
 |---|---|
 | a game has no renderer or no window, and an output is on | the first `frame` throws `std::runtime_error` |
+| the encoder does not start or stops reading, or the window changes its size during a video | `frame` or `finish` throws `std::runtime_error` |
+| the encoder ends with a code other than 0, or a video got no image | `finish` throws `std::runtime_error` |
 | a still or its folder cannot be written | `frame` or `finish` throws `std::runtime_error` with the path |
 | a still was never reached | `finish` throws `std::runtime_error` with its time |
 | the event log cannot be created or written | `frame` or `finish` throws `std::runtime_error` with the path |

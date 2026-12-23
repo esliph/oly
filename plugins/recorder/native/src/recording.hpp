@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "encoder.hpp"
 #include "event_log_file.hpp"
 #include "oly/app/host_devices.hpp"
 #include "oly/recorder/event_log.hpp"
@@ -27,6 +28,8 @@ namespace oly::recorder::detail {
     app::GpuDevice* device_ = nullptr; // set by the first beginImage
     std::optional<EventLogFile> eventLogFile_;
     Stills stills_;
+    std::optional<Encoder> encoder_; // started by the first image, when the size is known
+    app::Extent videoSize_{0, 0};
     std::vector<uint8_t> lastImage_; // the pixels of the last image, packed, while an output may need it again
     app::Extent lastSize_{0, 0};
     std::string waitingRows_; // of the EventLog, until an image shows them
@@ -51,6 +54,9 @@ namespace oly::recorder::detail {
     void repeatImage();
     void keep(const app::FrameImage& image);
     void writeImage();
+    bool hasVideo() const noexcept;
+    void writeVideo();
+    std::optional<std::string> closeVideo() noexcept;
   };
 
 }

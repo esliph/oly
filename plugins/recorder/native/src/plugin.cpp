@@ -42,6 +42,13 @@ namespace oly::recorder {
 
   }
 
+  std::vector<std::string> defaultEncoderArguments() {
+    return {"-vf",
+            "pad=ceil(iw/2)*2:ceil(ih/2)*2,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,"
+            "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-movflags", "+faststart"};
+  }
+
   native_host::RunOptions runOptions(const Config& config, double seconds) {
     OLY_ASSERT(config.framesPerSecond > 0, "recorder: framesPerSecond must be above 0");
     OLY_ASSERT(std::isfinite(seconds) && seconds >= 0.0, "runOptions: seconds={} is not finite and at least 0", seconds);
@@ -80,7 +87,7 @@ namespace oly::recorder {
     engine_ = &engine;
 
     const bool logsEvents = !config_.eventLog.empty();
-    const bool recordsAnything = logsEvents || !config_.stillSeconds.empty();
+    const bool recordsAnything = logsEvents || !config_.video.empty() || !config_.stillSeconds.empty();
 
     eventLogOf(engine.world()).reset(logsEvents);
 
