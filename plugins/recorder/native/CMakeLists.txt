@@ -7,7 +7,7 @@ set_property(GLOBAL PROPERTY OLY_PLUGIN_LICENSE_recorder ${OLY_STB_LICENSE})
 
 # Stands in for ffmpeg in the tests and the benchmark. It links SDL for the main of SDL_main.h, with UTF-8 arguments on Windows.
 if(OLY_BUILD_TESTS OR OLY_BUILD_BENCH)
-  add_executable(recorder_test_encoder tests/test_encoder.cpp)
+  add_executable(recorder_test_encoder tests/support/test_encoder.cpp)
   target_link_libraries(recorder_test_encoder PRIVATE ${OLY_SDL3_TARGET})
   set_target_properties(recorder_test_encoder PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
   oly_warnings(recorder_test_encoder)
