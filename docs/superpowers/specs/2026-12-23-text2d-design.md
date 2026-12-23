@@ -155,6 +155,8 @@ math::Vector2 measure(const Font& font, std::string_view text, const TextStyle& 
 - In `Screen` space the glyph origins snap to whole font pixels, so text is sharp when a font pixel is a window pixel. In
   `World` they do not, so text that follows a moving entity does not jump **[author decision]**. Slow text on the screen
   therefore moves one font pixel at a time.
+- `measure` ignores the snapping, so a drawn line may differ from it by less than one font pixel **[author decision]**.
+- A control character other than `\n` is a character outside the set: it draws the box **[author decision]**.
 - A font that is null, stale or not loaded, or whose atlas dependency is a null handle, draws nothing. The null handle must
   be tested: a batch with a null atlas is a solid shape **[fact]**, so each letter would become a white block.
 - A font whose atlas is still loading adds its batches, and `render2d` skips them **[fact]**.
