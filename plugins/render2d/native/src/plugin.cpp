@@ -26,7 +26,7 @@ namespace oly::render2d {
       statistics->triangleBatches = static_cast<uint32_t>(triangles->batches.size());
     }
 
-    void drawFrame(app::FrameRes<Device> device, app::Extracted<detail::DrawList> drawList, app::FrameRes<detail::ChunkResidency> residency, app::FrameRes<const View> view, app::FrameRes<Statistics> statistics) {
+    void drawFrame(app::FrameRes<Device> device, app::Extracted<detail::DrawList> drawList, app::Extracted<TriangleList> triangles, app::FrameRes<detail::ChunkResidency> residency, app::FrameRes<const View> view, app::FrameRes<Statistics> statistics) {
       const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
       detail::Renderer& renderer = device->renderer();
 
@@ -43,7 +43,7 @@ namespace oly::render2d {
         renderer.upload(chunk.entity, chunk.tiles);
       }
 
-      renderer.draw(*device, *drawList, *view);
+      renderer.draw(*device, *drawList, *triangles, *view);
 
       const std::chrono::steady_clock::duration elapsed = std::chrono::steady_clock::now() - start;
 

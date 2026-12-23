@@ -13,7 +13,7 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 | MSVC | 7d |
 
 - **Solid bodies are kinematic.** `physics2d` separates colliders and removes the velocity between them; it has no mass, friction, bounce, rotation or continuous collision ([physics2d](plugins/physics2d.md#limits)).
-- **The engine draws sprites and tile chunks, on `native` only.** [`render2d`](plugins/render2d.md) draws them on the desktop, over Vulkan; anything else the game draws in a `Render` system, from the snapshots its `Extract` systems fill ([Native host](native-host.md)). There is no `render2d` on `web`: a TypeScript system draws on the canvas in `Extract`, because it takes the `World`.
+- **The engine draws sprites, tile chunks and free triangles, on `native` only.** [`render2d`](plugins/render2d.md) draws them on the desktop, over Vulkan; anything else the game draws in a `Render` system, from the snapshots its `Extract` systems fill ([Native host](native-host.md)). There is no `render2d` on `web`: a TypeScript system draws on the canvas in `Extract`, because it takes the `World`.
 - **`render2d` does not interpolate.** It draws each sprite and tile chunk at the `WorldTransform` of the last step, so on a display faster than the fixed step an entity moves in jumps of one step.
 
 ## Not planned

@@ -165,8 +165,8 @@ Adds the extraction, the triangle list, the chunk plan, `View` and `Statistics` 
 With a native window, `Plugin` also installs what `installWithoutDevice` does and the system `render2d.drawFrame` in `app::Render`. It uploads what the plan asks for and draws in one pass on `Device::target()`:
 
 - in logical units, inside the letterboxed viewport of `app::letterbox(targetSize, logicalSize)`; nothing is drawn on the bars
-- in [the draw order](#the-draw-order), with one draw call for each chunk and for each run of sprites that share a layer and an atlas
-- with nearest sampling and alpha blending; a sprite is multiplied by its tint
+- in [the draw order](#the-draw-order), with one draw call for each chunk, for each run of sprites that share a layer and an atlas, and for each batch of the [triangle list](#the-triangle-list) with indices
+- chunks and sprites with nearest sampling and alpha blending, a sprite multiplied by its tint; a batch with its own sampling and blend, its atlas multiplied by the vertex color
 
 An atlas texture is re-created when the asset's `revision` changes, so a hot reload is drawn without a restart. It is kept while the asset is loaded, also in frames where nothing names it.
 
@@ -178,8 +178,8 @@ What is drawn later covers what is drawn before. The order comes from the compon
 
 | Key | Order |
 |---|---|
-| 1. `layer` | lower first, chunks and sprites together |
-| 2. kind | the chunks of a layer, then its sprites |
+| 1. `layer` | lower first, chunks, sprites and batches together |
+| 2. kind | the chunks of a layer, then its sprites, then its batches in the order of the list |
 | 3. `depth`, sprites only | lower first; `-0.0` equals `0.0`, and a NaN is drawn last, after `+infinity` |
 | 4. atlas, sprites only | by handle, so the sprites of one atlas and one depth go in one draw call |
 | 5. entity | by index, then generation |

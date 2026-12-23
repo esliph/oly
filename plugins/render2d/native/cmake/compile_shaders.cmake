@@ -5,6 +5,7 @@ cmake_minimum_required(VERSION 3.25)
 set(shaders
   "sprite.vert|SpriteVertexSpirv"
   "tile.vert|TileVertexSpirv"
+  "triangle.vert|TriangleVertexSpirv"
   "sprite.frag|SpriteFragmentSpirv")
 
 file(MAKE_DIRECTORY ${OUTPUT_DIRECTORY})

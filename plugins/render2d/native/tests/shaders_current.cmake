@@ -6,7 +6,7 @@ set(native ${CMAKE_CURRENT_LIST_DIR}/..)
 file(REMOVE_RECURSE ${OUTPUT_DIRECTORY})
 include(${native}/cmake/compile_shaders.cmake)
 
-foreach(header sprite.vert.spv.h tile.vert.spv.h sprite.frag.spv.h)
+foreach(header sprite.vert.spv.h tile.vert.spv.h triangle.vert.spv.h sprite.frag.spv.h)
   file(READ ${OUTPUT_DIRECTORY}/${header} compiled)
   set(committed "")
 

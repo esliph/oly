@@ -4,7 +4,9 @@
 #include <SDL3/SDL_log.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstring>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -12,6 +14,7 @@
 #include "sprite.frag.spv.h"
 #include "sprite.vert.spv.h"
 #include "tile.vert.spv.h"
+#include "triangle.vert.spv.h"
 
 namespace oly::render2d::detail {
 
@@ -19,6 +22,8 @@ namespace oly::render2d::detail {
 
     constexpr uint32_t VerticesPerQuad = 6;
     constexpr uint32_t ChunkBytes = ChunkTiles * sizeof(uint16_t);
+    constexpr int32_t NoLayer = std::numeric_limits<int32_t>::max();
+    constexpr uint8_t WhitePixel[] = {255, 255, 255, 255};
     // SDL's GPU API has no query for the device's limit, and a driver may accept a larger image and misbehave.
     constexpr uint32_t MaxAtlasSide = 16384;
 
@@ -48,7 +53,7 @@ namespace oly::render2d::detail {
       return (static_cast<uint64_t>(handle.slot) << 32) | handle.generation;
     }
 
-    SDL_GPUShader* createShader(SDL_GPUDevice* gpu, std::span<const unsigned char> code, SDL_GPUShaderStage stage) {
+    SDL_GPUShader* createShader(SDL_GPUDevice* gpu, std::span<const unsigned char> code, SDL_GPUShaderStage stage, uint32_t storageBuffers) {
       const bool vertex = stage == SDL_GPU_SHADERSTAGE_VERTEX;
 
       SDL_GPUShaderCreateInfo info{};
@@ -58,31 +63,48 @@ namespace oly::render2d::detail {
       info.format = SDL_GPU_SHADERFORMAT_SPIRV;
       info.stage = stage;
       info.num_samplers = vertex ? 0 : 1;
-      info.num_storage_buffers = vertex ? 2 : 0;
+      info.num_storage_buffers = storageBuffers;
       info.num_uniform_buffers = vertex ? 1 : 0;
 
       return SDL_CreateGPUShader(gpu, &info);
     }
 
-    SDL_GPUGraphicsPipeline* createPipeline(SDL_GPUDevice* gpu, std::span<const unsigned char> vertexCode, SDL_GPUTextureFormat targetFormat) {
-      SDL_GPUShader* vertex = createShader(gpu, vertexCode, SDL_GPU_SHADERSTAGE_VERTEX);
-      SDL_GPUShader* fragment = createShader(gpu, SpriteFragmentSpirv, SDL_GPU_SHADERSTAGE_FRAGMENT);
+    struct PipelineDescription {
+      std::span<const unsigned char> vertexCode;
+      uint32_t storageBuffers = 2;
+      SDL_GPUVertexInputState vertexInput{};
+      Blend blend = Blend::Alpha;
+    };
+
+    SDL_GPUColorTargetBlendState blendState(Blend blend) {
+      const bool additive = blend == Blend::Additive;
+
+      SDL_GPUColorTargetBlendState state{};
+      state.enable_blend = true;
+      state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+      state.dst_color_blendfactor = additive ? SDL_GPU_BLENDFACTOR_ONE : SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+      state.color_blend_op = SDL_GPU_BLENDOP_ADD;
+      state.src_alpha_blendfactor = additive ? SDL_GPU_BLENDFACTOR_ZERO : SDL_GPU_BLENDFACTOR_ONE;
+      state.dst_alpha_blendfactor = additive ? SDL_GPU_BLENDFACTOR_ONE : SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+      state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+
+      return state;
+    }
+
+    SDL_GPUGraphicsPipeline* createPipeline(SDL_GPUDevice* gpu, const PipelineDescription& description, SDL_GPUTextureFormat targetFormat) {
+      SDL_GPUShader* vertex = createShader(gpu, description.vertexCode, SDL_GPU_SHADERSTAGE_VERTEX, description.storageBuffers);
+      SDL_GPUShader* fragment = createShader(gpu, SpriteFragmentSpirv, SDL_GPU_SHADERSTAGE_FRAGMENT, 0);
       SDL_GPUGraphicsPipeline* pipeline = nullptr;
 
       if (vertex != nullptr && fragment != nullptr) {
         SDL_GPUColorTargetDescription color{};
         color.format = targetFormat;
-        color.blend_state.enable_blend = true;
-        color.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
-        color.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
-        color.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
-        color.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
-        color.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
-        color.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+        color.blend_state = blendState(description.blend);
 
         SDL_GPUGraphicsPipelineCreateInfo info{};
         info.vertex_shader = vertex;
         info.fragment_shader = fragment;
+        info.vertex_input_state = description.vertexInput;
         info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
         info.target_info.color_target_descriptions = &color;
         info.target_info.num_color_targets = 1;
@@ -101,18 +123,59 @@ namespace oly::render2d::detail {
       return pipeline;
     }
 
-    SDL_GPUBuffer* createStorageBuffer(SDL_GPUDevice* gpu, uint32_t size) {
+    SDL_GPUGraphicsPipeline* createTrianglePipeline(SDL_GPUDevice* gpu, Blend blend, SDL_GPUTextureFormat targetFormat) {
+      const SDL_GPUVertexBufferDescription buffer{0, sizeof(Vertex), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
+      const SDL_GPUVertexAttribute attributes[] = {
+        {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(Vertex, x)},
+        {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(Vertex, u)},
+        {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, offsetof(Vertex, color)},
+      };
+      const SDL_GPUVertexInputState vertexInput{&buffer, 1, attributes, 3};
+
+      return createPipeline(gpu, {TriangleVertexSpirv, 0, vertexInput, blend}, targetFormat);
+    }
+
+    SDL_GPUSampler* createSampler(SDL_GPUDevice* gpu, SDL_GPUFilter filter) {
+      SDL_GPUSamplerCreateInfo info{};
+      info.min_filter = filter;
+      info.mag_filter = filter;
+      info.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+      info.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+      info.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+
+      return SDL_CreateGPUSampler(gpu, &info);
+    }
+
+    SDL_GPUTexture* createTexture(SDL_GPUDevice* gpu, uint32_t width, uint32_t height) {
+      SDL_GPUTextureCreateInfo info{};
+      info.type = SDL_GPU_TEXTURETYPE_2D;
+      info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+      info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+      info.width = width;
+      info.height = height;
+      info.layer_count_or_depth = 1;
+      info.num_levels = 1;
+      info.sample_count = SDL_GPU_SAMPLECOUNT_1;
+
+      return SDL_CreateGPUTexture(gpu, &info);
+    }
+
+    SDL_GPUBuffer* createBuffer(SDL_GPUDevice* gpu, uint32_t size, SDL_GPUBufferUsageFlags usage) {
       SDL_GPUBufferCreateInfo info{};
-      info.usage = SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ;
+      info.usage = usage;
       info.size = size;
 
       SDL_GPUBuffer* buffer = SDL_CreateGPUBuffer(gpu, &info);
 
       if (buffer == nullptr) {
-        fail("SDL GPU storage buffer");
+        fail("SDL GPU buffer");
       }
 
       return buffer;
+    }
+
+    SDL_GPUBuffer* createStorageBuffer(SDL_GPUDevice* gpu, uint32_t size) {
+      return createBuffer(gpu, size, SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ);
     }
 
     SDL_GPUTransferBuffer* createUploadBuffer(SDL_GPUDevice* gpu, uint32_t size) {
@@ -162,6 +225,38 @@ namespace oly::render2d::detail {
       return uniform;
     }
 
+    // Submitted on its own, so the texture is ready before the first frame records a draw.
+    bool uploadWhitePixel(SDL_GPUDevice* gpu, SDL_GPUTexture* texture) {
+      SDL_GPUTransferBuffer* transfer = createUploadBuffer(gpu, sizeof(WhitePixel));
+
+      std::memcpy(map(gpu, transfer, false), WhitePixel, sizeof(WhitePixel));
+      SDL_UnmapGPUTransferBuffer(gpu, transfer);
+
+      SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(gpu);
+      bool submitted = false;
+
+      if (commands != nullptr) {
+        SDL_GPUCopyPass* pass = SDL_BeginGPUCopyPass(commands);
+
+        SDL_GPUTextureTransferInfo source{};
+        source.transfer_buffer = transfer;
+
+        SDL_GPUTextureRegion region{};
+        region.texture = texture;
+        region.w = 1;
+        region.h = 1;
+        region.d = 1;
+
+        SDL_UploadToGPUTexture(pass, &source, &region, false);
+        SDL_EndGPUCopyPass(pass);
+        submitted = SDL_SubmitGPUCommandBuffer(commands);
+      }
+
+      SDL_ReleaseGPUTransferBuffer(gpu, transfer);
+
+      return submitted;
+    }
+
     void setLetterbox(SDL_GPURenderPass* pass, const Device& device) {
       const app::Viewport area = app::letterbox(device.targetSize(), device.logicalSize());
 
@@ -176,21 +271,19 @@ namespace oly::render2d::detail {
 
   Renderer::Renderer(SDL_GPUDevice* gpu, SDL_GPUTextureFormat targetFormat)
     : gpu_(gpu) {
-    spritePipeline_ = createPipeline(gpu, SpriteVertexSpirv, targetFormat);
-    tilePipeline_ = createPipeline(gpu, TileVertexSpirv, targetFormat);
+    spritePipeline_ = createPipeline(gpu, {SpriteVertexSpirv}, targetFormat);
+    tilePipeline_ = createPipeline(gpu, {TileVertexSpirv}, targetFormat);
+    alphaTrianglePipeline_ = createTrianglePipeline(gpu, Blend::Alpha, targetFormat);
+    additiveTrianglePipeline_ = createTrianglePipeline(gpu, Blend::Additive, targetFormat);
+    nearestSampler_ = createSampler(gpu, SDL_GPU_FILTER_NEAREST);
+    linearSampler_ = createSampler(gpu, SDL_GPU_FILTER_LINEAR);
+    whiteTexture_ = createTexture(gpu, 1, 1);
 
-    SDL_GPUSamplerCreateInfo info{};
-    info.min_filter = SDL_GPU_FILTER_NEAREST;
-    info.mag_filter = SDL_GPU_FILTER_NEAREST;
-    info.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
-    info.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
-    info.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    const bool hasPipelines = spritePipeline_ != nullptr && tilePipeline_ != nullptr && alphaTrianglePipeline_ != nullptr && additiveTrianglePipeline_ != nullptr;
+    const bool hasSampledResources = nearestSampler_ != nullptr && linearSampler_ != nullptr && whiteTexture_ != nullptr;
+    const bool isComplete = hasPipelines && hasSampledResources && uploadWhitePixel(gpu, whiteTexture_);
 
-    sampler_ = SDL_CreateGPUSampler(gpu, &info);
-
-    const bool isIncomplete = spritePipeline_ == nullptr || tilePipeline_ == nullptr || sampler_ == nullptr;
-
-    if (isIncomplete) {
+    if (!isComplete) {
       release();
       fail("SDL GPU render2d pipelines");
     }
@@ -209,29 +302,54 @@ namespace oly::render2d::detail {
       releaseAtlas(atlas);
     }
 
-    if (sprites_ != nullptr) {
-      SDL_ReleaseGPUBuffer(gpu_, sprites_);
-    }
-
-    if (spriteTransfer_ != nullptr) {
-      SDL_ReleaseGPUTransferBuffer(gpu_, spriteTransfer_);
-    }
+    releaseStream(sprites_);
+    releaseStream(vertices_);
+    releaseStream(indices_);
 
     if (chunkTransfer_ != nullptr) {
       SDL_ReleaseGPUTransferBuffer(gpu_, chunkTransfer_);
     }
 
-    if (sampler_ != nullptr) {
-      SDL_ReleaseGPUSampler(gpu_, sampler_);
+    for (SDL_GPUSampler* sampler : {nearestSampler_, linearSampler_}) {
+      if (sampler != nullptr) {
+        SDL_ReleaseGPUSampler(gpu_, sampler);
+      }
     }
 
-    if (spritePipeline_ != nullptr) {
-      SDL_ReleaseGPUGraphicsPipeline(gpu_, spritePipeline_);
+    if (whiteTexture_ != nullptr) {
+      SDL_ReleaseGPUTexture(gpu_, whiteTexture_);
     }
 
-    if (tilePipeline_ != nullptr) {
-      SDL_ReleaseGPUGraphicsPipeline(gpu_, tilePipeline_);
+    for (SDL_GPUGraphicsPipeline* pipeline : {spritePipeline_, tilePipeline_, alphaTrianglePipeline_, additiveTrianglePipeline_}) {
+      if (pipeline != nullptr) {
+        SDL_ReleaseGPUGraphicsPipeline(gpu_, pipeline);
+      }
     }
+  }
+
+  void Renderer::releaseStream(StreamBuffer& stream) noexcept {
+    if (stream.buffer != nullptr) {
+      SDL_ReleaseGPUBuffer(gpu_, stream.buffer);
+    }
+
+    if (stream.transfer != nullptr) {
+      SDL_ReleaseGPUTransferBuffer(gpu_, stream.transfer);
+    }
+
+    stream.buffer = nullptr;
+    stream.transfer = nullptr;
+  }
+
+  void* Renderer::mapStream(StreamBuffer& stream, uint32_t count, uint32_t elementBytes, SDL_GPUBufferUsageFlags usage) {
+    if (count > stream.capacity) {
+      releaseStream(stream);
+
+      stream.capacity = std::max(count, stream.capacity * 2);
+      stream.buffer = createBuffer(gpu_, stream.capacity * elementBytes, usage);
+      stream.transfer = createUploadBuffer(gpu_, stream.capacity * elementBytes);
+    }
+
+    return map(gpu_, stream.transfer, true);
   }
 
   void Renderer::upload(ecs::Entity entity, std::span<const uint16_t, ChunkTiles> tiles) {
@@ -258,15 +376,17 @@ namespace oly::render2d::detail {
     chunks_.erase(found);
   }
 
-  void Renderer::draw(Device& device, const DrawList& drawList, const View& view) {
+  void Renderer::draw(Device& device, const DrawList& drawList, const TriangleList& triangles, const View& view) {
     orderSprites(drawList, spriteOrder_);
     orderChunks(drawList, chunkOrder_);
+    orderBatches(triangles, batchOrder_);
 
     SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(device.commandBuffer());
 
     syncAtlases(copy, drawList);
     flushChunks(copy);
     uploadSprites(copy, drawList);
+    uploadTriangles(copy, triangles);
     SDL_EndGPUCopyPass(copy);
 
     SDL_GPUColorTargetInfo color{};
@@ -277,7 +397,7 @@ namespace oly::render2d::detail {
     SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(device.commandBuffer(), &color, 1, nullptr);
 
     setLetterbox(pass, device);
-    drawLayers(device, pass, drawList, view);
+    drawLayers(device, pass, drawList, triangles, view);
     SDL_EndGPURenderPass(pass);
   }
 
@@ -335,17 +455,7 @@ namespace oly::render2d::detail {
       return;
     }
 
-    SDL_GPUTextureCreateInfo info{};
-    info.type = SDL_GPU_TEXTURETYPE_2D;
-    info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-    info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-    info.width = extracted.width;
-    info.height = extracted.height;
-    info.layer_count_or_depth = 1;
-    info.num_levels = 1;
-    info.sample_count = SDL_GPU_SAMPLECOUNT_1;
-
-    SDL_GPUTexture* texture = SDL_CreateGPUTexture(gpu_, &info);
+    SDL_GPUTexture* texture = createTexture(gpu_, extracted.width, extracted.height);
 
     if (texture == nullptr) {
       SDL_LogError(SDL_LOG_CATEGORY_RENDER, "render2d: an atlas of %u x %u pixels is not drawn: %s", extracted.width, extracted.height, SDL_GetError());
@@ -432,39 +542,54 @@ namespace oly::render2d::detail {
       return;
     }
 
-    if (count > spriteCapacity_) {
-      if (sprites_ != nullptr) {
-        SDL_ReleaseGPUBuffer(gpu_, sprites_);
-        SDL_ReleaseGPUTransferBuffer(gpu_, spriteTransfer_);
-        sprites_ = nullptr;
-        spriteTransfer_ = nullptr;
-      }
-
-      spriteCapacity_ = std::max(count, spriteCapacity_ * 2);
-      sprites_ = createStorageBuffer(gpu_, spriteCapacity_ * sizeof(SpriteInstance));
-      spriteTransfer_ = createUploadBuffer(gpu_, spriteCapacity_ * sizeof(SpriteInstance));
-    }
-
-    SpriteInstance* mapped = static_cast<SpriteInstance*>(map(gpu_, spriteTransfer_, true));
+    SpriteInstance* mapped = static_cast<SpriteInstance*>(mapStream(sprites_, count, sizeof(SpriteInstance), SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ));
 
     for (uint32_t position = 0; position < count; ++position) {
       mapped[position] = drawList.sprites[spriteOrder_.indices[position]];
     }
 
-    SDL_UnmapGPUTransferBuffer(gpu_, spriteTransfer_);
-    copyToBuffer(pass, spriteTransfer_, 0, sprites_, count * sizeof(SpriteInstance), true);
+    SDL_UnmapGPUTransferBuffer(gpu_, sprites_.transfer);
+    copyToBuffer(pass, sprites_.transfer, 0, sprites_.buffer, count * sizeof(SpriteInstance), true);
   }
 
-  void Renderer::drawLayers(Device& device, SDL_GPURenderPass* pass, const DrawList& drawList, const View& view) {
+  void Renderer::uploadTriangles(SDL_GPUCopyPass* pass, const TriangleList& triangles) {
+    if (triangles.vertices.empty() || triangles.indices.empty()) {
+      return;
+    }
+
+    const uint32_t vertexBytes = static_cast<uint32_t>(triangles.vertices.size() * sizeof(Vertex));
+    const uint32_t indexBytes = static_cast<uint32_t>(triangles.indices.size() * sizeof(uint32_t));
+
+    std::memcpy(mapStream(vertices_, static_cast<uint32_t>(triangles.vertices.size()), sizeof(Vertex), SDL_GPU_BUFFERUSAGE_VERTEX), triangles.vertices.data(), vertexBytes);
+    SDL_UnmapGPUTransferBuffer(gpu_, vertices_.transfer);
+    copyToBuffer(pass, vertices_.transfer, 0, vertices_.buffer, vertexBytes, true);
+
+    std::memcpy(mapStream(indices_, static_cast<uint32_t>(triangles.indices.size()), sizeof(uint32_t), SDL_GPU_BUFFERUSAGE_INDEX), triangles.indices.data(), indexBytes);
+    SDL_UnmapGPUTransferBuffer(gpu_, indices_.transfer);
+    copyToBuffer(pass, indices_.transfer, 0, indices_.buffer, indexBytes, true);
+  }
+
+  // One merge by layer of the three sources; inside a layer the chunks go first, then the sprites, then the batches.
+  void Renderer::drawLayers(Device& device, SDL_GPURenderPass* pass, const DrawList& drawList, const TriangleList& triangles, const View& view) {
     size_t chunk = 0;
     size_t sprite = 0;
+    size_t batch = 0;
 
-    while (chunk < chunkOrder_.indices.size() || sprite < spriteOrder_.indices.size()) {
-      const bool chunkNext = sprite == spriteOrder_.indices.size() || (chunk < chunkOrder_.indices.size() && drawList.chunks[chunkOrder_.indices[chunk]].layer <= drawList.spriteKeys[spriteOrder_.indices[sprite]].layer);
+    while (chunk < chunkOrder_.indices.size() || sprite < spriteOrder_.indices.size() || batch < batchOrder_.indices.size()) {
+      const int32_t chunkLayer = chunk < chunkOrder_.indices.size() ? drawList.chunks[chunkOrder_.indices[chunk]].layer : NoLayer;
+      const int32_t spriteLayer = sprite < spriteOrder_.indices.size() ? drawList.spriteKeys[spriteOrder_.indices[sprite]].layer : NoLayer;
+      const int32_t batchLayer = batch < batchOrder_.indices.size() ? triangles.batches[batchOrder_.indices[batch]].layer : NoLayer;
 
-      if (chunkNext) {
+      if (chunkLayer <= spriteLayer && chunkLayer <= batchLayer) {
         drawChunk(device, pass, drawList.chunks[chunkOrder_.indices[chunk]], view);
         ++chunk;
+
+        continue;
+      }
+
+      if (batchLayer < spriteLayer) {
+        drawBatch(device, pass, triangles.batches[batchOrder_.indices[batch]], view);
+        ++batch;
 
         continue;
       }
@@ -479,6 +604,44 @@ namespace oly::render2d::detail {
       drawSpriteRun(device, pass, first.atlas, view, static_cast<uint32_t>(sprite), static_cast<uint32_t>(end - sprite));
       sprite = end;
     }
+  }
+
+  void Renderer::drawBatch(Device& device, SDL_GPURenderPass* pass, const TriangleBatch& batch, const View& view) {
+    if (batch.indexCount == 0) {
+      return;
+    }
+
+    SDL_GPUTexture* texture = whiteTexture_;
+    uint32_t width = 1;
+    uint32_t height = 1;
+
+    if (!batch.atlas.isNull()) {
+      const auto atlas = atlases_.find(handleKey(batch.atlas.untyped));
+
+      if (atlas == atlases_.end()) {
+        return;
+      }
+
+      texture = atlas->second.texture;
+      width = atlas->second.width;
+      height = atlas->second.height;
+    }
+
+    const View& space = batch.space == Space::World ? view : View{};
+    ViewUniform uniform = viewUniform(device, space);
+    uniform.atlasWidth = static_cast<float>(width);
+    uniform.atlasHeight = static_cast<float>(height);
+
+    const SDL_GPUBufferBinding vertices{vertices_.buffer, 0};
+    const SDL_GPUBufferBinding indices{indices_.buffer, 0};
+    const SDL_GPUTextureSamplerBinding sampled{texture, batch.sampling == Sampling::Nearest ? nearestSampler_ : linearSampler_};
+
+    SDL_BindGPUGraphicsPipeline(pass, batch.blend == Blend::Alpha ? alphaTrianglePipeline_ : additiveTrianglePipeline_);
+    SDL_BindGPUVertexBuffers(pass, 0, &vertices, 1);
+    SDL_BindGPUIndexBuffer(pass, &indices, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+    SDL_BindGPUFragmentSamplers(pass, 0, &sampled, 1);
+    SDL_PushGPUVertexUniformData(device.commandBuffer(), 0, &uniform, sizeof(uniform));
+    SDL_DrawGPUIndexedPrimitives(pass, batch.indexCount, 1, batch.firstIndex, 0, 0);
   }
 
   void Renderer::drawChunk(Device& device, SDL_GPURenderPass* pass, const ExtractedChunk& chunk, const View& view) {
@@ -498,7 +661,7 @@ namespace oly::render2d::detail {
     uniform.rectangleCount = atlas->second.rectangleCount;
 
     SDL_GPUBuffer* const buffers[] = {tiles->second, atlas->second.rectangles};
-    const SDL_GPUTextureSamplerBinding texture{atlas->second.texture, sampler_};
+    const SDL_GPUTextureSamplerBinding texture{atlas->second.texture, nearestSampler_};
 
     SDL_BindGPUGraphicsPipeline(pass, tilePipeline_);
     SDL_BindGPUVertexStorageBuffers(pass, 0, buffers, 2);
@@ -519,8 +682,8 @@ namespace oly::render2d::detail {
     uniform.atlasHeight = static_cast<float>(atlas->second.height);
     uniform.rectangleCount = atlas->second.rectangleCount;
 
-    SDL_GPUBuffer* const buffers[] = {sprites_, atlas->second.rectangles};
-    const SDL_GPUTextureSamplerBinding texture{atlas->second.texture, sampler_};
+    SDL_GPUBuffer* const buffers[] = {sprites_.buffer, atlas->second.rectangles};
+    const SDL_GPUTextureSamplerBinding texture{atlas->second.texture, nearestSampler_};
 
     SDL_BindGPUGraphicsPipeline(pass, spritePipeline_);
     SDL_BindGPUVertexStorageBuffers(pass, 0, buffers, 2);
