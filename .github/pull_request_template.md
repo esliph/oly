@@ -10,7 +10,7 @@
 
 - [ ] The branch starts from `develop` and the pull request targets `develop`.
 - [ ] A feature or public API change has an accepted issue.
-- [ ] `./spur test` and `./spur games-test` pass locally.
+- [ ] `./spur native-games-test` passes locally, with the checks that `docs/how-to/contributor/make-a-change.md` (step 4) asks for the areas the change touches.
 - [ ] `./spur format-check` passes.
 - [ ] Each behaviour change has a test.
 - [ ] A hot path change reports the benchmark before and after.

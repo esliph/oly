@@ -31,8 +31,8 @@ The host needs only Git Bash and Docker. Never install a compiler on the host: [
 
 1. Fork the repository and create a branch from **`develop`**. `master` only receives releases.
 2. Make the change, with its tests and documentation (below).
-3. Run [the checks that CI runs](docs/how-to/contributor/make-a-change.md#4-verify) locally.
-4. Open the pull request against `develop` and fill in [the template](.github/pull_request_template.md). CI (`.github/workflows/ci.yml`) runs the same checks. The Windows cross-build, the subproject and the consumer tests run in the release workflow; when a change touches them (`cmake/`, `tools/`, `templates/`, the native host), run them locally too ([commands](docs/reference/contributor/commands.md)).
+3. Run [the checks of your change](docs/how-to/contributor/make-a-change.md#4-verify) locally.
+4. Open the pull request against `develop` and fill in [the template](.github/pull_request_template.md). CI (`.github/workflows/ci.yml`) runs the tests under ASan, under ThreadSanitizer, in the `release` preset and in WASM. The Windows tests and the engine packages run after the merge, and the subproject and consumer tests in the release workflow; when a change touches their area, run them locally too, as that page says.
 
 Keep one change per pull request. A refactoring that a fix needs goes in its own commit, before the fix.
 

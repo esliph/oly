@@ -42,7 +42,7 @@ While you edit, test only the module you touched:
 ./spur check ecs queries    # one suite
 ```
 
-It uses the `dev` preset (no sanitizer), so it is faster than `./spur test`; run `./spur test` before a push. After you edit `CMakePresets.json`, run `PRESET=dev ./spur configure`.
+It uses the `dev` preset (no sanitizer), so it is faster than `./spur test`; before a push, run the checks of [Verify](make-a-change.md#4-verify). After you edit `CMakePresets.json`, run `PRESET=dev ./spur configure`.
 
 The `dev` and `debug-asan` trees live in Docker volumes named after the checkout. Run `./spur clean` before you delete a worktree, and after a compiler change; the next build starts from scratch.
 

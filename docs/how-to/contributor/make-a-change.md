@@ -42,7 +42,7 @@ Repeat these steps for each task. A small change is one task.
 
 1. Write the test and see it fail. [`add-test-case`](../../../.claude/skills/add-test-case/SKILL.md) says where a suite, a case or a contract violation goes and how to register it.
 2. Write the code that makes it pass, with the [code style](../../reference/contributor/code-style.md) and the names of the [glossary](../../reference/glossary.md).
-3. Run `./spur test`. Fix the code until it passes.
+3. Run `./spur check <module>` for each module you changed. Fix the code until it passes.
 4. If the change touches `table`, `archetype`, `query*`, `command_buffer` or `world`, keep `checkInvariants` covering it.
 5. If the change is on a hot path, [run the benchmarks](run-benchmarks.md) before and after it.
 6. If the change touches the public API, update the pages and the changelog entry that [Docs style](../../reference/contributor/docs-style.md#what-to-update) lists.
@@ -50,19 +50,29 @@ Repeat these steps for each task. A small change is one task.
 
 ## 4. Verify
 
-Run the checks that CI runs:
+Run these two checks once, when every task is done:
 
 ```sh
 ./spur format-check
-./spur test
-./spur tsan-test
-PRESET=release ./spur test -LE '^slow$'
-./spur games-test
+./spur native-games-test
 ```
 
-`tsan-test` runs the `core`, `ecs`, `app` and `assets` suites under ThreadSanitizer, which reports data races. The `release` line is the only test run with asserts off, and some cases of `app.registration_failure` exist only there.
+`native-games` is the `debug-asan` build with the native host and the test games, so it holds every test of `./spur test`. Do not run both.
 
-If the change touches `cmake/`, `tools/`, `templates/` or the native host, also run the Windows, subproject and consumer tests ([Commands](../../reference/contributor/commands.md)): CI runs them only at release time.
+Run another check only when the change touches its area:
+
+| The change touches | Also run |
+|---|---|
+| threads, atomics, a parallel query, the job pool, the asset loader | `./spur tsan-test -R '^<module>\.'` |
+| code that depends on asserts being on or off | `PRESET=release ./spur check <module>` |
+| the native host, or code that depends on the operating system | `PRESET=windows ./spur check <module>` |
+| the web host, the C API, the TypeScript code, `oly-schema` | `./spur games-test` |
+| `tools/release/`, the install rules in `cmake/`, a third-party dependency, the first public headers of a plugin | `./spur engine-package-test linux-x64` |
+| `cmake/`, `tools/oly/`, `templates/` | `./spur subproject-test` and `./spur consumer-test` |
+
+CI covers the rest. Each pull request, and each push to `develop`, runs the tests under ASan, under ThreadSanitizer, in the `release` preset and in WASM, side by side. A push to `develop` also runs the Windows tests and the engine packages. So a failure in an area you did not expect shows after the push: look at the result of CI, and fix a red job before the next change.
+
+Only the release workflow runs `native-games-test`, `subproject-test` and the consumer tests, so CI does not show a failure of these three.
 
 ## 5. Review and open the pull request
 

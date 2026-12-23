@@ -14,7 +14,7 @@ flowchart TD
   image -- "wasm*, native-clang*, schema-tool" --> wasm["wasm<br/>emsdk, Clang, node"]
   image -- "windows*, schema-tool-windows" --> windows["windows<br/>MinGW, Wine"]
   image -- "every other preset: dev, debug-asan, debug-tsan,<br/>release, relwithdebinfo, native-games*, schema-tool-linux" --> dev["dev<br/>GCC"]
-  dev & wasm & windows --> compose["docker compose --env-file toolchain.env run --rm SERVICE<br/>ccache in build/.ccache"]
+  dev & wasm & windows --> compose["docker compose --env-file toolchain.env run --rm SERVICE<br/>ccache in the volume oly-ccache"]
   compose --> again["./spur TASK again, inside the container<br/>OLY_TOOLCHAIN names the image, so it does not re-dispatch"]
   again --> checkTask["check MODULE [SUITE]: builds oly_tests_MODULE or MODULE_SUITE<br/>and runs only those tests, without the slow ones for a module"]
   checkTask --> cmake
@@ -25,7 +25,7 @@ flowchart TD
   cmake --> games["the test games, as executables or .mjs + .wasm<br/>run by ctest and the boundary benchmark"]
 ```
 
-A task that needs another image calls `spur` again, and that call goes through the same dispatch: `configure` on a `wasm*` preset builds `schema-tool` first, and `subproject-test`, `consumer-test` and `staged-test` run one task per environment. A task started in the wrong image stops and names both images instead of re-dispatching. [The checks that CI runs](../../how-to/contributor/make-a-change.md#4-verify) use the `dev` image, except `./spur games-test`, which uses the `wasm` image. The game side of the same path is in [Publishing](publishing.md#when-docker-is-used).
+A task that needs another image calls `spur` again, and that call goes through the same dispatch: `configure` on a `wasm*` preset builds `schema-tool` first, and `subproject-test`, `consumer-test` and `staged-test` run one task per environment. A task started in the wrong image stops and names both images instead of re-dispatching. [The checks of a change](../../how-to/contributor/make-a-change.md#4-verify) use the `dev` image, except `./spur games-test`, which uses the `wasm` image, and the Windows ones. The game side of the same path is in [Publishing](publishing.md#when-docker-is-used).
 
 ## Toolchain
 
@@ -43,14 +43,15 @@ There is no C++ toolchain on the host. Everything runs in Docker Compose service
 
 ## The local build loop
 
-`./spur check <module> [suite]` answers in seconds after an edit; `./spur test` is the run before a push. Four choices make that so:
+`./spur check <module> [suite]` answers in seconds after an edit; `./spur native-games-test` is the run before a push, and CI runs the other presets ([Verify](../../how-to/contributor/make-a-change.md#4-verify)). Five choices make that so:
 
-- **Two trees live in Docker volumes.** The `dev` and `debug-asan` trees are on a volume of the Docker VM, not on the Windows folder mounted in the container. Measured on one machine, a full ASan build went from 1201 s to 301 s and the full test run from about 11 minutes to 2.5, because the folder is slow for the many small files of a build. The cost: Windows does not see these two trees, and each checkout has a pair to manage. The presets whose output the host reads (`release`, `wasm*`, `windows*`, the staged release) stay in `./build`, and so does ccache, which CI saves between runs.
+- **Two trees live in Docker volumes.** The `dev` and `debug-asan` trees are on a volume of the Docker VM, not on the Windows folder mounted in the container. Measured on one machine, a full ASan build went from 1201 s to 301 s and the full test run from about 11 minutes to 2.5, because the folder is slow for the many small files of a build. The cost: Windows does not see these two trees, and each checkout has a pair to manage. The presets whose output the host reads (`release`, `wasm*`, `windows*`, the staged release) stay in `./build`.
+- **One compiler cache for every checkout.** ccache is in the volume `oly-ccache`, with a limit of 5 GB. Every checkout is mounted at `/app`, so the same file compiles with the same command in all of them, and a new worktree reuses what another one compiled. Before, each checkout had its own 500 MB in `build/.ccache` for all the presets: the cache was always full, and 20% of the calls hit in the main checkout and 2% in a worktree. CI keeps the cache in `build/.ccache`, one per job, because a runner saves a folder and not a volume.
 - **The key.** Compose gives every checkout the project name `oly-engine` and mounts it at `/app`, so two worktrees would share one volume and mix their builds. `./spur` names the volumes after a checksum of the checkout's path (`OLY_CHECKOUT`); on Windows the path is lowercased first, because `/c/dev` and `/c/DEV` are one folder. `./spur clean` removes the pair, and a worktree that is deleted without it leaves its volumes behind (the `dev` tree is about 2 GB).
 - **Ninja everywhere in `debug-asan`, and lld in `dev`.** The `dev` preset has no sanitizer and links with lld; `debug-asan` keeps the default linker and its sanitizers, because it is the build of CI and the default of `./spur test`.
 - **One target per module.** `oly_add_test`, `oly_add_contract_death` and the plain-C `capi_foreign_client` add their executables to `oly_tests_<module>`, so `check` builds the tests of one module and nothing else. The label `slow` (`ecs.fuzz_vs_model`, `physics2d.determinism`, the `app.negative_compile.*` cases, which each run a build) keeps them out of `check <module>`; a suite named in `check` runs even so, and `./spur test` and CI run them all.
 
-`check` does not show what a header of one module breaks in the others: it builds only the module's own tests, so only `./spur test` does. ctest runs 6 tests at a time in the `dev` and `wasm` images, unless the host sets `CTEST_PARALLEL_LEVEL` (CI sets 4); the `windows` image keeps one, because Wine in parallel was not measured.
+`check` does not show what a header of one module breaks in the others: it builds only the module's own tests, so only a full run (`./spur native-games-test`, or `./spur test` without the native host) does. ctest runs 6 tests at a time in the `dev` and `wasm` images, unless the host sets `CTEST_PARALLEL_LEVEL` (CI sets 4); the `windows` image keeps one, because Wine in parallel was not measured.
 
 ## Build functions
 
