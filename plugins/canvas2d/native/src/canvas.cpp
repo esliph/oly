@@ -7,6 +7,31 @@
 
 namespace oly::canvas2d {
 
+  namespace {
+
+    // Zero when the two points are equal, so a zero-length segment gives no direction.
+    math::Vector2 directionBetween(math::Vector2 from, math::Vector2 to) {
+      return math::normalizeOr(to - from, {0.0f, 0.0f});
+    }
+
+    // When the two directions cancel out the point keeps the one that arrives, and with none it uses (1, 0).
+    math::Vector2 tangentAt(std::span<const RibbonPoint> points, size_t index) {
+      math::Vector2 arriving{0.0f, 0.0f};
+      math::Vector2 leaving{0.0f, 0.0f};
+
+      if (index > 0) {
+        arriving = directionBetween(points[index - 1].position, points[index].position);
+      }
+
+      if (index + 1 < points.size()) {
+        leaving = directionBetween(points[index].position, points[index + 1].position);
+      }
+
+      return math::normalizeOr(arriving + leaving, math::normalizeOr(arriving, {1.0f, 0.0f}));
+    }
+
+  }
+
   Canvas::Canvas(render2d::TriangleList& triangles) noexcept
     : triangles_(&triangles) {}
 
@@ -90,6 +115,72 @@ namespace oly::canvas2d {
     }
   }
 
+  void Canvas::line(math::Vector2 from, math::Vector2 to, float width, render2d::Color color) {
+    line(from, to, width, color, color);
+  }
+
+  void Canvas::line(math::Vector2 from, math::Vector2 to, float width, render2d::Color fromColor, render2d::Color toColor) {
+    const math::Vector2 direction = directionBetween(from, to);
+
+    if (direction.x == 0.0f && direction.y == 0.0f) {
+      return;
+    }
+
+    const math::Vector2 side = math::perpendicular(direction) * (width / 2.0f);
+
+    quad({from + side, to + side, to - side, from - side}, {fromColor, toColor, toColor, fromColor});
+  }
+
+  void Canvas::ribbon(std::span<const RibbonPoint> points) {
+    if (points.size() < 2) {
+      return;
+    }
+
+    const uint32_t first = static_cast<uint32_t>(triangles_->vertices.size());
+    const uint32_t segmentCount = static_cast<uint32_t>(points.size() - 1);
+
+    for (uint32_t segment = 0; segment < segmentCount; ++segment) {
+      const uint32_t base = first + 2 * segment;
+
+      for (const uint32_t corner : {0u, 2u, 3u, 0u, 3u, 1u}) {
+        triangles_->indices.push_back(base + corner);
+      }
+    }
+
+    countInBatch(6 * segmentCount, {});
+
+    for (size_t index = 0; index < points.size(); ++index) {
+      const RibbonPoint& point = points[index];
+      const math::Vector2 side = math::perpendicular(tangentAt(points, index)) * (point.width / 2.0f);
+
+      pushVertex(point.position + side, point.color);
+      pushVertex(point.position - side, point.color);
+    }
+  }
+
+  void Canvas::sprite(assets::Handle<render2d::Atlas> atlasHandle, const render2d::Atlas& atlas, uint32_t index, math::Vector2 center, math::Vector2 size, float angle, render2d::Color tint) {
+    if (index >= atlas.rectangles.size()) {
+      return;
+    }
+
+    const render2d::AtlasRectangle& rectangle = atlas.rectangles[index];
+    const float inset = sampling_ == render2d::Sampling::Linear ? 0.5f : 0.0f;
+
+    const float left = static_cast<float>(rectangle.x) + inset;
+    const float top = static_cast<float>(rectangle.y) + inset;
+    const float right = static_cast<float>(rectangle.x + rectangle.width) - inset;
+    const float bottom = static_cast<float>(rectangle.y + rectangle.height) - inset;
+
+    const math::Vector2 halfWidth = math::rotate({size.x / 2.0f, 0.0f}, angle);
+    const math::Vector2 halfHeight = math::rotate({0.0f, size.y / 2.0f}, angle);
+
+    appendFan(4, atlasHandle);
+    pushVertex(center - halfWidth - halfHeight, tint, {left, top});
+    pushVertex(center + halfWidth - halfHeight, tint, {right, top});
+    pushVertex(center + halfWidth + halfHeight, tint, {right, bottom});
+    pushVertex(center - halfWidth + halfHeight, tint, {left, bottom});
+  }
+
   void Canvas::appendFan(uint32_t pointCount, assets::Handle<render2d::Atlas> atlas) {
     const uint32_t first = static_cast<uint32_t>(triangles_->vertices.size());
 
@@ -121,8 +212,8 @@ namespace oly::canvas2d {
     triangles_->batches.push_back({atlas, firstIndex, indexCount, layer_, blend_, sampling_, space_});
   }
 
-  void Canvas::pushVertex(math::Vector2 position, render2d::Color color) {
-    triangles_->vertices.push_back({position.x, position.y, 0.0f, 0.0f, color});
+  void Canvas::pushVertex(math::Vector2 position, render2d::Color color, math::Vector2 texel) {
+    triangles_->vertices.push_back({position.x, position.y, texel.x, texel.y, color});
   }
 
 }

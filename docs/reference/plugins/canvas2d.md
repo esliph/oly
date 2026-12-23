@@ -49,3 +49,23 @@ void extractShadows(oly::app::Query<const Position> positions, oly::app::Extract
 | `ellipse(center, radii, color, segments)` | `segments` defaults to 32; an overload takes a center color and an edge color |
 
 Points are `math::Vector2`. A polygon of fewer than 3 points, a number of colors that differs from the number of points and an ellipse of fewer than 3 segments stop with `OLY_ASSERT` ([Errors](../errors.md#canvas2d)).
+
+## Lines, ribbons and sprites
+
+```cpp
+struct RibbonPoint {
+  math::Vector2 position;
+  float width;
+  render2d::Color color;
+};
+```
+
+| Call | Draws |
+|---|---|
+| `line(from, to, width, color)` | a quad along the segment, `width` across it; an overload takes one color per end; `from == to` draws nothing |
+| `ribbon(points)` | a strip through the points, each with its width and color; fewer than 2 points draw nothing |
+| `sprite(atlasHandle, atlas, index, center, size, angle, tint)` | rectangle `index` of the atlas, `size` world units, centered and turned as a [`Sprite`](render2d.md#sprites-and-tile-chunks); an `index` past the rectangles draws nothing |
+
+A ribbon is mitred by the average of the directions of the two neighbor segments and keeps `width / 2` on each side of the point: it does not lengthen the corner, so a sharp turn is thinner there and never makes a spike. A segment of zero length gives no direction, and a full turn back keeps the direction that arrives.
+
+`sprite` takes the loaded `Atlas` because it computes the texture coordinates on the CPU. With `Sampling::Linear` they move half a texel inwards, so a neighbor rectangle does not bleed in. A game's own triangles with `Linear` need a padded atlas.

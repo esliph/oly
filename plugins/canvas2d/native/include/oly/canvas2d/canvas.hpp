@@ -8,6 +8,12 @@
 
 namespace oly::canvas2d {
 
+  struct RibbonPoint {
+    math::Vector2 position;
+    float width;
+    render2d::Color color;
+  };
+
   // Holds the list by reference: make one inside the system that takes it.
   class Canvas {
    private:
@@ -34,12 +40,17 @@ namespace oly::canvas2d {
     void polygon(std::span<const math::Vector2> points, render2d::Color color);
     void ellipse(math::Vector2 center, math::Vector2 radii, render2d::Color color, uint32_t segments = 32);
     void ellipse(math::Vector2 center, math::Vector2 radii, render2d::Color centerColor, render2d::Color edgeColor, uint32_t segments = 32);
+    void line(math::Vector2 from, math::Vector2 to, float width, render2d::Color color);
+    void line(math::Vector2 from, math::Vector2 to, float width, render2d::Color fromColor, render2d::Color toColor);
+    void ribbon(std::span<const RibbonPoint> points);
+    // Takes the loaded atlas of atlasHandle: the texture coordinates are computed here.
+    void sprite(assets::Handle<render2d::Atlas> atlasHandle, const render2d::Atlas& atlas, uint32_t index, math::Vector2 center, math::Vector2 size, float angle, render2d::Color tint);
 
    private:
     // Appends the indices of a fan over the vertices the caller pushes next, and counts them in a batch of the atlas.
     void appendFan(uint32_t pointCount, assets::Handle<render2d::Atlas> atlas);
     void countInBatch(uint32_t indexCount, assets::Handle<render2d::Atlas> atlas);
-    void pushVertex(math::Vector2 position, render2d::Color color);
+    void pushVertex(math::Vector2 position, render2d::Color color, math::Vector2 texel = {0.0f, 0.0f});
   };
 
 }

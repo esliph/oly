@@ -1,16 +1,22 @@
 #include <doctest/doctest.h>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 #include <utility>
 #include <vector>
 
 #include "oly/canvas2d/canvas.hpp"
 
+using oly::assets::Handle;
 using oly::canvas2d::Canvas;
+using oly::canvas2d::RibbonPoint;
 using oly::math::Vector2;
+using oly::render2d::Atlas;
 using oly::render2d::Color;
+using oly::render2d::Sampling;
 using oly::render2d::TriangleList;
 
 namespace {
@@ -30,6 +36,23 @@ namespace {
 
   using Positions = std::vector<std::pair<float, float>>;
   using Indices = std::vector<uint32_t>;
+
+  bool hasFiniteCoordinates(const TriangleList& triangles) {
+    for (const oly::render2d::Vertex& vertex : triangles.vertices) {
+      if (!std::isfinite(vertex.x) || !std::isfinite(vertex.y)) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  struct SpriteFixture {
+    TriangleList triangles;
+    Canvas canvas{triangles};
+    Atlas atlas{.rectangles = {{8, 4, 16, 12}}, .width = 32, .height = 32, .pixels = {}, .revision = 1};
+    Handle<Atlas> handle{{1, 1}};
+  };
 
 }
 
@@ -108,4 +131,133 @@ TEST_CASE("every one-color overload takes a braced color") {
   canvas.ellipse({0, 0}, {1, 1}, {255, 0, 0, 255});
 
   CHECK(triangles.vertices.size() == 3 + 4 + 3 + 33);
+}
+
+TEST_CASE("a line is a quad along its segment") {
+  TriangleList triangles;
+  Canvas canvas(triangles);
+
+  canvas.line({0.0f, 0.0f}, {10.0f, 0.0f}, 4.0f, Red, Blue);
+
+  CHECK(positionsOf(triangles) == Positions{{0.0f, 2.0f}, {10.0f, 2.0f}, {10.0f, -2.0f}, {0.0f, -2.0f}});
+  CHECK(triangles.vertices[0].color == Red);
+  CHECK(triangles.vertices[1].color == Blue);
+  CHECK(triangles.vertices[2].color == Blue);
+  CHECK(triangles.vertices[3].color == Red);
+}
+
+TEST_CASE("a line from a point to itself adds nothing") {
+  TriangleList triangles;
+  Canvas canvas(triangles);
+
+  canvas.line({3.0f, 3.0f}, {3.0f, 3.0f}, 4.0f, Red);
+
+  CHECK(triangles.vertices.empty());
+  CHECK(triangles.batches.empty());
+}
+
+TEST_CASE("a ribbon is a strip mitred by the average of the neighbor directions") {
+  TriangleList triangles;
+  Canvas canvas(triangles);
+  const std::array<RibbonPoint, 3> points{{{{0.0f, 0.0f}, 2.0f, Red}, {{10.0f, 0.0f}, 2.0f, Red}, {{10.0f, 10.0f}, 2.0f, Blue}}};
+
+  canvas.ribbon(points);
+
+  REQUIRE(triangles.vertices.size() == 6);
+  CHECK(triangles.indices.size() == 12);
+  CHECK(triangles.vertices[2].x == doctest::Approx(9.2929f));
+  CHECK(triangles.vertices[2].y == doctest::Approx(0.7071f));
+  CHECK(triangles.vertices[3].x == doctest::Approx(10.7071f));
+  CHECK(triangles.vertices[3].y == doctest::Approx(-0.7071f));
+  CHECK(triangles.vertices[5].color == Blue);
+}
+
+TEST_CASE("a ribbon of fewer than two points adds nothing") {
+  TriangleList triangles;
+  Canvas canvas(triangles);
+  const std::array<RibbonPoint, 1> points{{{{0.0f, 0.0f}, 2.0f, Red}}};
+
+  canvas.ribbon({});
+  canvas.ribbon(points);
+
+  CHECK(triangles.vertices.empty());
+  CHECK(triangles.batches.empty());
+}
+
+TEST_CASE("a ribbon with repeated points or a full turn back keeps finite coordinates") {
+  const std::vector<std::vector<Vector2>> paths = {
+    {{0.0f, 0.0f}, {0.0f, 0.0f}, {10.0f, 0.0f}},
+    {{5.0f, 5.0f}, {5.0f, 5.0f}, {5.0f, 5.0f}},
+    {{0.0f, 0.0f}, {10.0f, 0.0f}, {0.0f, 0.0f}},
+  };
+
+  for (const std::vector<Vector2>& path : paths) {
+    TriangleList triangles;
+    Canvas canvas(triangles);
+    std::vector<RibbonPoint> points;
+
+    for (const Vector2& position : path) {
+      points.push_back({position, 2.0f, Red});
+    }
+
+    canvas.ribbon(points);
+
+    CHECK(triangles.vertices.size() == 6);
+    CHECK(hasFiniteCoordinates(triangles));
+  }
+}
+
+TEST_CASE("a sprite takes the texels of its rectangle") {
+  SpriteFixture fixture;
+
+  fixture.canvas.sprite(fixture.handle, fixture.atlas, 0, {0.0f, 0.0f}, {16.0f, 12.0f}, 0.0f, Red);
+
+  REQUIRE(fixture.triangles.vertices.size() == 4);
+  CHECK(fixture.triangles.vertices[0].u == 8.0f);
+  CHECK(fixture.triangles.vertices[0].v == 4.0f);
+  CHECK(fixture.triangles.vertices[2].u == 24.0f);
+  CHECK(fixture.triangles.vertices[2].v == 16.0f);
+}
+
+TEST_CASE("a linear sprite stays half a texel inside its rectangle") {
+  SpriteFixture fixture;
+
+  fixture.canvas.setSampling(Sampling::Linear);
+  fixture.canvas.sprite(fixture.handle, fixture.atlas, 0, {0.0f, 0.0f}, {16.0f, 12.0f}, 0.0f, Red);
+
+  REQUIRE(fixture.triangles.vertices.size() == 4);
+  CHECK(fixture.triangles.vertices[0].u == 8.5f);
+  CHECK(fixture.triangles.vertices[0].v == 4.5f);
+  CHECK(fixture.triangles.vertices[2].u == 23.5f);
+  CHECK(fixture.triangles.vertices[2].v == 15.5f);
+}
+
+TEST_CASE("a sprite turns as a Sprite does") {
+  SpriteFixture fixture;
+
+  fixture.canvas.sprite(fixture.handle, fixture.atlas, 0, {0.0f, 0.0f}, {10.0f, 4.0f}, std::numbers::pi_v<float> / 2.0f, Red);
+
+  REQUIRE(fixture.triangles.vertices.size() == 4);
+  CHECK(fixture.triangles.vertices[0].x == doctest::Approx(2.0f));
+  CHECK(fixture.triangles.vertices[0].y == doctest::Approx(-5.0f));
+}
+
+TEST_CASE("a sprite past the atlas's rectangles adds nothing") {
+  SpriteFixture fixture;
+
+  fixture.canvas.sprite(fixture.handle, fixture.atlas, 1, {0.0f, 0.0f}, {16.0f, 12.0f}, 0.0f, Red);
+
+  CHECK(fixture.triangles.vertices.empty());
+  CHECK(fixture.triangles.batches.empty());
+}
+
+TEST_CASE("a sprite after a solid shape opens a batch with its atlas") {
+  SpriteFixture fixture;
+
+  fixture.canvas.line({0.0f, 0.0f}, {1.0f, 0.0f}, 1.0f, Red);
+  fixture.canvas.sprite(fixture.handle, fixture.atlas, 0, {0.0f, 0.0f}, {16.0f, 12.0f}, 0.0f, Red);
+
+  REQUIRE(fixture.triangles.batches.size() == 2);
+  CHECK(fixture.triangles.batches[0].atlas.isNull());
+  CHECK(fixture.triangles.batches[1].atlas == fixture.handle);
 }
