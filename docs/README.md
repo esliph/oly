@@ -32,6 +32,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [Collect pickups](how-to/gameplay/pickups.md) | How do I remove a pickup the player touches and add to the score? |
 | [Drop loot by chance](how-to/gameplay/drop-loot-by-chance.md) | How do I drop an item only some of the times an enemy dies? |
 | [Move to a point](how-to/gameplay/move-to-a-point.md) | How do I send an entity to a point and slow it down as it arrives? |
+| [Write text](how-to/gameplay/write-text.md) | How do I write a score, a title and a name over an entity in my own font? |
 | [Animate with easing](how-to/gameplay/animate-with-easing.md) | How do I make something grow or move with a curve instead of a constant speed? |
 | [Lead a moving target](how-to/gameplay/lead-a-moving-target.md) | How do I aim a shot so it meets a target that moves? |
 | [Steer a homing projectile](how-to/gameplay/homing-projectile.md) | How do I steer an entity toward a target that may disappear? |
@@ -136,6 +137,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [shapes2d](reference/plugins/shapes2d.md) | Which shapes and shape components does `shapes2d` add? |
 | [math](reference/plugins/math.md) | Which curves, vector operations, random generator and hash does `math` add? |
 | [canvas2d](reference/plugins/canvas2d.md) | Which calls draw free shapes, and how do they mix with sprites? |
+| [text2d](reference/plugins/text2d.md) | Which calls write text in a TTF font, and what does the font path mean? |
 | [camera2d](reference/plugins/camera2d.md) | Which resource, actions and system make the 2D camera? |
 | [inspector](reference/plugins/inspector.md) | Which calls list the `World` and read or write a field by path? |
 | [inspector_imgui](reference/plugins/inspector-imgui.md) | What does the inspector panel show, and how does it take input? |
@@ -156,6 +158,7 @@ Start with the tutorial if Oly is new to you. Come back to the how-to guides whe
 | [Benchmark results](reference/benchmarks/README.md) | How fast is the engine, and which targets does it meet? |
 | [WASM and TypeScript boundary results](reference/benchmarks/bridge/README.md) | What did the boundary benchmarks measure, and how? |
 | [Phase 0 baseline](reference/benchmarks/enxame/README.md) | What did the phase 0 scenarios measure, and how noisy is each? |
+| [text2d load and write](reference/benchmarks/text2d/README.md) | What does it cost to load a font and to write text in a frame? |
 
 ## Explanation
 

@@ -117,6 +117,10 @@ The measured cost of propagation is in [Transforms](../transforms.md#what-it-cos
 
 `plugins/canvas2d/` is a CPU writer over the `render2d::TriangleList`: `Canvas` appends vertices, indices and batches and holds no GPU object. It has no `.oly`, no phase, no system and no `install`, so it is built only with `OLY_BUILD_NATIVE_HOST`, as `render2d` is. The drawing and the order by layer are `render2d`'s.
 
+## text2d
+
+`plugins/text2d/` turns a `.ttf` file into two assets: `text2d::Font`, the metrics, and the `render2d::Atlas` it depends on, at `<file>#atlas:<label>`. Both loaders run the same stateless packing over the same bytes, so the rectangles of one match the pixels of the other, at the price of reading the file twice. `Writer` turns text into `Canvas::image` calls. It has no phase, no system and no GPU object. `stb_truetype` is compiled into one source file with its symbols static, so a game with its own copy does not clash.
+
 ## sdl_renderer
 
 `plugins/sdl_renderer/` provides the `GpuDevice` role as `"sdl_renderer"`, over an `SDL_Renderer` on the `HostWindow`. It has no `.oly`, no phase and no system: `install` provides a frame service, and its factory returns null with no window. `sdl_renderer::Device::beginFrame` applies the window's logical size and clears; `present` calls `SDL_RenderPresent`. A draw system takes `FrameRes<sdl_renderer::Device>` ([Host devices](host-devices.md)).

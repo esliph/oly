@@ -6,3 +6,7 @@ set_property(GLOBAL PROPERTY OLY_PLUGIN_LICENSE_text2d ${OLY_STB_LICENSE})
 if(OLY_BUILD_TESTS)
   add_subdirectory(tests)
 endif()
+
+if(OLY_BUILD_BENCH)
+  add_subdirectory(bench)
+endif()

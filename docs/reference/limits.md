@@ -91,6 +91,7 @@ What the engine does not do yet, what it does not plan to do, and the limits of 
 - **A child can read its parent's zero `WorldTransform`.** When the parent gets its `Position` after the child, in the same command buffer, the child's `WorldTransform` is wrong until the next `Propagation` phase.
 - **`essentials` installs once per `World`.** A `World` that outlives its `Engine` keeps giving `Position` a `WorldTransform` that nothing updates.
 - **The late camera of `camera2d` does not see a pause requested inside the launched steps.** The frame that launched them still advances `LateCamera` by every step; the pause shows one frame late ([The late camera](plugins/camera2d.md#the-late-camera)).
+- **`text2d` bakes a fixed set of characters at one size**, with no kerning, ligatures, right-to-left text or wrapping, and its font library is not safe with untrusted files ([text2d](plugins/text2d.md)).
 
 ## Performance
 

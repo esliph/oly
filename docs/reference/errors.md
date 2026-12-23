@@ -291,6 +291,15 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 | `polygon: <count> colors for <count> points` | `Canvas::polygon` | none | one color per point is required | pass as many colors as points, or one color |
 | `ellipse: <count> segments, fewer than 3` | `Canvas::ellipse` | none | fewer than 3 segments make no area | pass 3 or more |
 
+#### `text2d`
+
+A `.ttf` path that does not load fails its asset with one of the messages of [The font asset](plugins/text2d.md#the-font-asset).
+
+| Message | Origin | In TypeScript | Cause | Fix |
+|---|---|---|---|---|
+| `measure: size=<value> is not above 0` | `measure` | none | a `TextStyle::size` of 0 or less | pass a size above 0, or none |
+| `write: size=<value> is not above 0` | `Writer::write` | none | a `TextStyle::size` of 0 or less | pass a size above 0, or none |
+
 #### `render2d`
 
 The device stops with `std::runtime_error`, `<what>: <SDL error>`, where `<what>` names the SDL call that failed (`SDL GPU device`, `SDL GPU claim window`, `SDL GPU swapchain parameters`, `SDL GPU command buffer`, `SDL GPU swapchain texture`, `SDL GPU target`, `SDL GPU submit`). A machine with no Vulkan driver stops at `SDL GPU device`.

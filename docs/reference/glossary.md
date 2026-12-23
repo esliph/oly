@@ -221,6 +221,8 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | asset server: the owner of the loads, leases and loader threads | `AssetServer`, `AssetServerConfig`, `Assets<T>`; `Engine::assets`, `EngineConfig::assetLoaderThreads`, `deterministicAssets`, `assetPollMilliseconds`, `assetRoot` | — | — |
 | atlas: one image and the rectangles inside it that `render2d` draws; the asset `Atlas`, loaded from an `.atlas` file | `oly::render2d::Atlas`, `AtlasRectangle`, `registerAtlasLoader` | — | — |
 | canvas: the writer that turns free shapes into triangles of the triangle list; the class `Canvas` of `canvas2d` | `oly::canvas2d::Canvas` | — | — |
+| font: one size of a TTF file, its metrics and its atlas; the asset `Font`, loaded from a `.ttf` path with a size | `oly::text2d::Font`, `registerFontLoaders` | — | — |
+| glyph: the rectangle, the offset and the advance of one code point of a font | `oly::text2d::Glyph`, `Font::glyphOf` | — | — |
 | sprite: a rectangle of an atlas drawn at an entity's `WorldTransform` by `render2d`; the component `Sprite` | `oly::render2d::Sprite` | — | — |
 | triangle list: the vertices, indices and batches that `render2d` draws as free triangles; the snapshot `TriangleList` | `oly::render2d::TriangleList`, `TriangleBatch`, `Vertex` | — | — |
 | tile chunk: 32 × 32 tiles of one atlas drawn as a block by `render2d`, one entity per chunk; the component `TileChunk` | `oly::render2d::TileChunk`, `ChunkSide`, `EmptyTile` | — | — |
