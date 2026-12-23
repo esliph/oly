@@ -8,7 +8,6 @@
 #include "oly/app/system_parameters.hpp"
 #include "oly/canvas2d/canvas.hpp"
 #include "oly/ecs/world.hpp"
-#include "oly/essentials2d/plugin.hpp"
 #include "oly/native_host/window.hpp"
 #include "oly/render2d/plugin.hpp"
 
@@ -51,7 +50,6 @@ namespace {
     oly::app::Engine engine(world);
 
     oly::native_host::installWindow(engine, oly::native_host::Window({"canvas2d bench", Width, Height})).setLogicalSize({Width, Height});
-    engine.installPlugin<oly::essentials2d::Plugin>();
     engine.installPlugin<oly::render2d::Plugin>();
     engine.frameResource<oly::app::DisplaySettings>().vsync = false;
     engine.insertFrameResource(Load{static_cast<uint32_t>(state.range(0))});
