@@ -295,6 +295,18 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 | `springStep: deltaTime=<value> is negative` | `springStep` | none | a negative `deltaTime` | pass 0 or more |
 | `below: count is 0` | `below` | none | there is no integer under 0 | pass a `count` of 1 or more |
 
+#### `crowd2d`
+
+| Message | Origin | In TypeScript | Cause | Fix |
+|---|---|---|---|---|
+| `PointGrid: cellSize=<value> is not finite and above 0` | `PointGrid` | none | a cell with no size | pass about the usual search radius |
+| `PointGrid::add: (<x>, <y>) is not finite or is more than 2^30 cells from the origin` | `PointGrid::add` | none | a `NaN`, an infinite or a runaway position | keep the positions finite, or leave out the agent |
+| `PointGrid::forEachWithin: center (<x>, <y>) is not finite or is more than 2^30 cells from the origin` | `PointGrid::forEachWithin` | none | a `NaN`, an infinite or a runaway center | pass a finite center near the points |
+| `PointGrid::forEachWithin: radius=<value> is not finite and at least 0` | `PointGrid::forEachWithin` | none | a negative, `NaN` or infinite radius | pass 0 or more |
+| `PointGrid::forEachWithin: no build after the last add or clear` | `PointGrid::forEachWithin` | none | the grid changed and was not built | call `build` after the last `add` |
+| `separation: reach=<value> is not above 0` | `separation` | none | a `reach` of 0, negative or `NaN` | pass the distance where the push ends |
+| `Flock: separationReach=<value> is not above 0` | `Flock` | none | a `separationReach` of 0, negative or `NaN` | pass the distance where the push ends |
+
 #### `canvas2d`
 
 | Message | Origin | In TypeScript | Cause | Fix |

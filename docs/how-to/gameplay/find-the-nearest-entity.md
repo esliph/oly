@@ -75,7 +75,7 @@ engine.actions().bind(game::fire, oly::input::Key::F);
 engine.addSystem<&fireMissile>(oly::app::UpdateBefore{}, "fireMissile");
 ```
 
-`fireMissile` runs in `UpdateBefore`, so it reads the positions of the previous step and needs no constraint against `movePlayer`. For many queries of "nearest" per step, a spatial index kept in a resource beats a scan per query.
+`fireMissile` runs in `UpdateBefore`, so it reads the positions of the previous step and needs no constraint against `movePlayer`. For many queries of "nearest" per step, a spatial index kept in a resource beats a scan per query: [`ColliderIndex`](../../reference/plugins/physics2d.md#colliderindex) for shapes and rays, [`PointGrid`](../../reference/plugins/crowd2d.md) for many agents that look at each other ([Make a crowd separate](crowd-that-separates.md)).
 
 ## In TypeScript
 

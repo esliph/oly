@@ -106,7 +106,7 @@ A save holds `Contacts`, as the [C++ resource](../contract/save-and-restore.md#w
 
 ### `ColliderIndex`
 
-The read-only view of the colliders of the last `Collision`, in C++ only (it is not in the schema and TypeScript does not see it). It answers raycast, overlap and point questions. The plugin inserts it empty, and a game reaches it as `oly::app::Res<const oly::physics2d::ColliderIndex>`.
+The read-only view of the colliders of the last `Collision`, in C++ only (it is not in the schema and TypeScript does not see it). It answers raycast, overlap and point questions. The plugin inserts it empty, and a game reaches it as `oly::app::Res<const oly::physics2d::ColliderIndex>`. It answers for shapes and rays; for many agents that look at each other, use [`PointGrid`](crowd2d.md).
 
 | Method | What it does |
 |---|---|

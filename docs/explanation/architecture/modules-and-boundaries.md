@@ -60,6 +60,7 @@ A plugin is a `STATIC` target (an `INTERFACE` target for a public plugin with no
 | `essentials3d` | `oly::essentials3d` | `ecs app core` | none |
 | `physics2d` | `oly::physics2d` | `ecs app` | `essentials2d` |
 | `math` | `oly::math` | `core ecs app` | — |
+| `crowd2d` | `oly::crowd2d` | `core ecs app` | `math` |
 | `canvas2d` | `oly::canvas2d` | `core ecs assets app native_host` | `math render2d`; built only with `OLY_BUILD_NATIVE_HOST` |
 | `text2d` | `oly::text2d` | `core ecs assets app native_host` | `essentials2d math render2d canvas2d`; built only with `OLY_BUILD_NATIVE_HOST` |
 | `camera2d` | `oly::camera2d` | `core ecs app input` | `essentials2d math shapes2d` |

@@ -11,7 +11,7 @@ PRESET=release ./spur build
 ./spur dev ./build/release/bench/ecs_bench_iterate --benchmark_repetitions=10 --benchmark_report_aggregates_only=true --benchmark_out=docs/reference/benchmarks/ecs/<file>.json
 ```
 
-The executables in `build/release/bench/` are `ecs_bench_iterate`, `ecs_bench_transitions`, `ecs_bench_fragmented`, `ecs_bench_flush`, `ecs_bench_snapshot`, `essentials2d_bench_propagation`, `physics2d_bench_contacts`, `physics2d_bench_queries` and `physics2d_bench_response`. `canvas2d_bench_frame` needs the native host and is built apart ([canvas2d frame cost](../../reference/benchmarks/canvas2d/README.md#method)). Their sources are in `engine/runtime/ecs/bench/`, `plugins/essentials2d/native/bench/` and `plugins/physics2d/native/bench/`.
+The executables in `build/release/bench/` are `ecs_bench_iterate`, `ecs_bench_transitions`, `ecs_bench_fragmented`, `ecs_bench_flush`, `ecs_bench_snapshot`, `essentials2d_bench_propagation`, `physics2d_bench_contacts`, `physics2d_bench_queries`, `physics2d_bench_response` and `crowd2d_bench_grid`. `canvas2d_bench_frame` needs the native host and is built apart ([canvas2d frame cost](../../reference/benchmarks/canvas2d/README.md#method)). Their sources are in `engine/runtime/ecs/bench/`, `plugins/essentials2d/native/bench/`, `plugins/physics2d/native/bench/` and `plugins/crowd2d/native/bench/`.
 
 ## 2. Compute a ratio
 
