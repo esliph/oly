@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "oly/core/assert.hpp"
+#include "oly/crowd2d/flocking.hpp"
 #include "oly/crowd2d/point_grid.hpp"
 
 namespace {
@@ -100,6 +101,14 @@ namespace {
     search(grid, {0.0f, 0.0f}, 1.0f);
   }
 
+  void separationZeroReach() {
+    oly::crowd2d::separation({0.0f, 0.0f}, {1.0f, 0.0f}, 0.0f);
+  }
+
+  void flockZeroReach() {
+    oly::crowd2d::Flock flock({0.0f, 0.0f}, {0.0f, 0.0f}, 0.0f);
+  }
+
   struct Case {
     const char* name;
     void (*run)();
@@ -120,6 +129,8 @@ int main(int argumentCount, char** arguments) {
     {"search_radius_infinite", searchRadiusInfinite, {"PointGrid::forEachWithin: radius=inf is not finite and at least 0"}},
     {"search_after_add", searchAfterAdd, {"PointGrid::forEachWithin: no build after the last add or clear"}},
     {"search_after_clear", searchAfterClear, {"PointGrid::forEachWithin: no build after the last add or clear"}},
+    {"separation_zero_reach", separationZeroReach, {"separation: reach=0 is not above 0"}},
+    {"flock_zero_reach", flockZeroReach, {"Flock: separationReach=0 is not above 0"}},
   };
 
   if (argumentCount != 2) {

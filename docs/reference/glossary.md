@@ -217,6 +217,8 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | Term: meaning | C++ (`oly::crowd2d`) | C API | TypeScript |
 |---|---|---|---|
 | point grid: the points of the agents, rebuilt each step, that answers which of them lie within a radius | `PointGrid<T>`; `clear`, `add`, `build`, `forEachWithin` | — | — |
+| separation, alignment, cohesion: the push away from a neighbour, the pull toward the mean velocity of the neighbours and the pull toward their mean position | `separation`, `Flock::alignment`, `Flock::cohesion` | — | — |
+| flock: the sum over the neighbours of one agent | `Flock` | — | — |
 
 ## Assets
 

@@ -302,6 +302,8 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 | `PointGrid::forEachWithin: center (<x>, <y>) is not finite or is more than 2^30 cells from the origin` | `PointGrid::forEachWithin` | none | a `NaN`, an infinite or a runaway center | pass a finite center near the points |
 | `PointGrid::forEachWithin: radius=<value> is not finite and at least 0` | `PointGrid::forEachWithin` | none | a negative, `NaN` or infinite radius | pass 0 or more |
 | `PointGrid::forEachWithin: no build after the last add or clear` | `PointGrid::forEachWithin` | none | the grid changed and was not built | call `build` after the last `add` |
+| `separation: reach=<value> is not above 0` | `separation` | none | a `reach` of 0, negative or `NaN` | pass the distance where the push ends |
+| `Flock: separationReach=<value> is not above 0` | `Flock` | none | a `separationReach` of 0, negative or `NaN` | pass the distance where the push ends |
 
 #### `canvas2d`
 

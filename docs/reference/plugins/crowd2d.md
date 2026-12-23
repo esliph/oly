@@ -2,7 +2,7 @@
 
 [Reference](../../README.md#reference) · [Plugins](README.md)
 
-A grid of points that finds the neighbours of many agents. The game owns it, chooses what a neighbour carries and writes the system that fills it.
+A grid of points that finds the neighbours of many agents, and the functions that make them separate, align and group. The game owns the grid, chooses what a neighbour carries and writes the system that fills it.
 
 ## Turn it on
 
@@ -21,7 +21,7 @@ oly_add_game(<target>
 | | |
 |---|---|
 | CMake target | `oly::crowd2d`, an `INTERFACE` library |
-| C++ namespace and headers | `oly::crowd2d`, `oly/crowd2d/point_grid.hpp` |
+| C++ namespace and headers | `oly::crowd2d`, `oly/crowd2d/point_grid.hpp`, `flocking.hpp` |
 | install | none: the plugin has no `plugin.hpp`, so `setUpGame` installs nothing |
 | schema | none: it has no `.oly`, so it has no TypeScript form |
 | environments | `native` and `web` |
@@ -57,6 +57,31 @@ world.insertResource(oly::crowd2d::PointGrid<Neighbour>{30.0f});
 - **Order of visits.** Unspecified, and the same for the same sequence of calls and the same `cellSize`, on `native` and `web`. A query iterates in the same order on any thread count and after a restore, so a sum of `float` over the neighbours repeats.
 - **Threads.** Searches share nothing: any number run at once, `eachParallel` included. The other members are for one thread.
 - **Save.** The grid is not in a save. A game builds it in each step before it reads it, so a restored game needs nothing.
+
+## Separation, alignment and cohesion
+
+`oly/crowd2d/flocking.hpp`.
+
+```cpp
+math::Vector2 separation(const math::Vector2& self, const math::Vector2& other, float reach);
+```
+
+The push of `other` on `self`: away from it, with length 1 at distance 0, falling in a straight line to 0 at `reach`, and zero beyond. Two agents at the same point give zero, since there is no direction. A `reach` not above 0 is a contract error.
+
+`Flock` adds up the neighbours of one agent.
+
+| Member | Contract |
+|---|---|
+| `Flock(const math::Vector2& position, const math::Vector2& velocity, float separationReach)` | the agent; `separationReach` above 0, or a contract error |
+| `void add(const math::Vector2& position, const math::Vector2& velocity)` | one neighbour. The game skips the agent itself |
+| `math::Vector2 separation() const` | the sum of `separation` over the neighbours |
+| `math::Vector2 alignment() const` | the mean velocity of the neighbours minus the agent's; zero with no neighbour |
+| `math::Vector2 cohesion() const` | the mean position of the neighbours minus the agent's; zero with no neighbour |
+| `uint32_t count() const` | the neighbours added |
+
+The game multiplies each result by its own weight and adds it to its velocity. A game that only separates calls the free function, which takes a reach for each pair.
+
+The functions use only sums, products, divisions and square roots, so they give the same bits on `native` and `web`.
 
 ## Limits
 
