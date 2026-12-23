@@ -174,7 +174,7 @@ Each call returns the value captured at the start of the step ([When a button ac
 ```cpp
 void steerPlayer(oly::app::Query<game::Velocity, oly::ecs::With<game::Player>> players, oly::app::Res<const oly::input::ActionMap> actions) {
   auto [player, velocity] = players.single();
-  const oly::input::Vector2 direction = actions->axis2d(game::move);
+  const oly::input::Axis2dState direction = actions->axis2d(game::move);
 
   velocity = game::Velocity{direction.x * 220.0f, direction.y * 220.0f};
 }
@@ -213,15 +213,15 @@ struct ButtonState {
 ### `ActionMap::axis2d`
 
 ```cpp
-Vector2 axis2d(Axis2dAction action) const;
+Axis2dState axis2d(Axis2dAction action) const;
 ```
 
 The direction of a 2D axis in this step ([The 2D axis](../contract/input.md#the-2d-axis)).
 
-### `Vector2`
+### `Axis2dState`
 
 ```cpp
-struct Vector2 {
+struct Axis2dState {
   float x;
   float y;
 };

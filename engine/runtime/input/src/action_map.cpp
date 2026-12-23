@@ -294,10 +294,10 @@ namespace oly::input {
     return ButtonState{(flags & ActionPressed) != 0, (flags & ActionHeld) != 0, (flags & ActionReleased) != 0};
   }
 
-  Vector2 ActionMap::axis2d(Axis2dAction action) const {
+  Axis2dState ActionMap::axis2d(Axis2dAction action) const {
     checkKind("axis2d", action.id, ActionKind::Axis2d);
 
-    return Vector2{snapshot_[action.id].x, snapshot_[action.id].y};
+    return Axis2dState{snapshot_[action.id].x, snapshot_[action.id].y};
   }
 
   PointerState ActionMap::pointer(PointerAction action) const {

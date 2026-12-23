@@ -38,7 +38,7 @@ namespace oly::input {
     constexpr bool operator==(const ButtonState&) const noexcept = default;
   };
 
-  struct Vector2 {
+  struct Axis2dState {
     float x;
     float y;
   };
@@ -131,7 +131,7 @@ namespace oly::input {
     void capture();
 
     ButtonState button(ButtonAction action) const;
-    Vector2 axis2d(Axis2dAction action) const;
+    Axis2dState axis2d(Axis2dAction action) const;
     PointerState pointer(PointerAction action) const;
     // One entry per ActionId from 0 to the highest declared, an undeclared slot all zero.
     std::span<const ActionState> snapshot() const noexcept;

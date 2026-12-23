@@ -69,7 +69,7 @@ namespace {
 
   struct PanRecord {
     oly::input::Axis2dAction pan{};
-    std::vector<oly::input::Vector2> samples;
+    std::vector<oly::input::Axis2dState> samples;
   };
 
   struct FireCopy {
@@ -284,7 +284,7 @@ TEST_CASE("two Engines declare different actions") {
 }
 
 TEST_CASE("host input reaches the step as direct input does") {
-  std::vector<oly::input::Vector2> records[2];
+  std::vector<oly::input::Axis2dState> records[2];
 
   for (int variant = 0; variant < 2; ++variant) {
     oly::ecs::World world;

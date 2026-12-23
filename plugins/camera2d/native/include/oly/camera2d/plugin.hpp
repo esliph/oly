@@ -10,7 +10,7 @@
 namespace oly::camera2d {
 
   struct CameraInput {
-    input::Vector2 pan;
+    input::Axis2dState pan;
     bool zoomIn;
     bool zoomOut;
   };

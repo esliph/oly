@@ -75,7 +75,7 @@ A call whose arguments are all `float`, or of a type from another namespace, nee
 
 | Function | Result |
 |---|---|
-| `vectorOf(value)` | a `Vector2` from any type with `float` members `x` and `y`, such as `essentials2d::Position` or `input::Vector2`; a type that also has a `z` does not compile |
+| `vectorOf(value)` | a `Vector2` from any type with `float` members `x` and `y`, such as `essentials2d::Position` or `input::Axis2dState`; a type that also has a `z` does not compile |
 | `+`, `-`, `vector * float` | field by field |
 | `dot(left, right)`, `length(vector)` | |
 | `distanceSquared(from, to)` | the square of the distance, with no square root; for comparisons |
