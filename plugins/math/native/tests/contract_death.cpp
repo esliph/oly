@@ -73,6 +73,10 @@ namespace {
     oly::math::normalize(oly::math::Vector2{0.0f, 0.0f});
   }
 
+  void normalizeVector3Zero() {
+    oly::math::normalize(oly::math::Vector3{0.0f, 0.0f, 0.0f});
+  }
+
   void belowZeroCount() {
     oly::math::Random random{1};
 
@@ -115,6 +119,7 @@ int main(int argumentCount, char** arguments) {
     {"fraction_equal_edges", fractionEqualEdges, {"fraction:", "low"}},
     {"remap_equal_edges", remapEqualEdges, {"remap:", "fromLow"}},
     {"normalize_zero", normalizeZero, {"normalize:", "length 0"}},
+    {"normalize_vector3_zero", normalizeVector3Zero, {"normalize:", "math::Vector3 has length 0"}},
     {"below_zero_count", belowZeroCount, {"below:", "count"}},
     {"intercept_time_zero_speed", interceptTimeZeroSpeed, {"interceptTime:", "projectileSpeed"}},
     {"spring_step_zero_frequency", springStepZeroFrequency, {"springStep:", "frequency"}},

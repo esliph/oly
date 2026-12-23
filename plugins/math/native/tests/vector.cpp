@@ -2,6 +2,7 @@
 
 #include <doctest/doctest.h>
 
+#include <array>
 #include <bit>
 #include <cstdint>
 #include <numbers>
@@ -11,9 +12,12 @@
 namespace {
 
   using oly::math::Vector2;
+  using oly::math::Vector3;
 
   constexpr Vector2 Sample{0.3f, -0.7f};
   constexpr Vector2 Far{4.1f, -2.3f};
+  constexpr Vector3 SpatialSample{0.3f, -0.7f, 1.9f};
+  constexpr Vector3 SpatialFar{1.1f, 0.9f, -0.4f};
 
   struct Planar {
     float x;
@@ -37,9 +41,14 @@ namespace {
   static_assert(IsAccepted<Planar>);
   static_assert(!IsAccepted<Spatial>);
   static_assert(!IsAccepted<Cell>);
+  static_assert(!IsAccepted<Vector3>);
 
   uint32_t bitsOf(float value) {
     return std::bit_cast<uint32_t>(value);
+  }
+
+  std::array<uint32_t, 3> bitsOf(const Vector3& vector) {
+    return {bitsOf(vector.x), bitsOf(vector.y), bitsOf(vector.z)};
   }
 
 }
@@ -128,4 +137,38 @@ TEST_CASE("moveTowards survives a distance squared out of the range of a float")
 
   CHECK(moved.x == 3.0f);
   CHECK(moved.y == 4.0f);
+}
+
+TEST_CASE("the Vector3 operators give fixed bits") {
+  CHECK(bitsOf(SpatialSample + SpatialFar) == std::array{0x3fb33334u, 0x3e4cccccu, 0x3fc00000u});
+  CHECK(bitsOf(SpatialSample - SpatialFar) == std::array{0xbf4ccccdu, 0xbfccccccu, 0x40133333u});
+  CHECK(bitsOf(SpatialSample * 1.7f) == std::array{0x3f028f5du, 0xbf9851ecu, 0x404eb852u});
+}
+
+TEST_CASE("dot and cross of a Vector3 give fixed bits") {
+  CHECK(bitsOf(oly::math::dot(SpatialSample, SpatialFar)) == 0xbf87ae14u);
+  CHECK(bitsOf(oly::math::cross(SpatialSample, SpatialFar)) == std::array{0xbfb70a3du, 0x400d70a4u, 0x3f851eb8u});
+}
+
+TEST_CASE("cross is right-handed") {
+  const Vector3 up = oly::math::cross(Vector3{1.0f, 0.0f, 0.0f}, Vector3{0.0f, 1.0f, 0.0f});
+
+  CHECK(up.x == 0.0f);
+  CHECK(up.y == 0.0f);
+  CHECK(up.z == 1.0f);
+}
+
+TEST_CASE("length and normalize of a Vector3 give fixed bits") {
+  CHECK(bitsOf(oly::math::length(SpatialSample)) == 0x40030136u);
+  CHECK(bitsOf(oly::math::normalize(SpatialSample)) == std::array{0x3e1613b8u, 0xbeaf1701u, 0x3f6d9f38u});
+}
+
+TEST_CASE("length and normalize of a Vector3 survive squares out of the range of a float") {
+  const Vector3 unit = oly::math::normalize(Vector3{1e-22f, 0.0f, 0.0f});
+
+  CHECK(unit.x == 1.0f);
+  CHECK(unit.y == 0.0f);
+  CHECK(unit.z == 0.0f);
+
+  CHECK(oly::math::length(Vector3{2e30f, 3e30f, 6e30f}) == doctest::Approx(7e30f));
 }

@@ -209,6 +209,7 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | Term: meaning | C++ (`oly::math`) | C API | TypeScript |
 |---|---|---|---|
 | vector: two `f32`, `x` and `y`, for the operations of `math` | `Vector2`, `vectorOf` | the same name in the schema | the same name |
+| 3D vector: three `f32`, `x`, `y` and `z`, for the operations of `math` | `Vector3` | the same name in the schema | the same name |
 | random generator: 64 bits of state that give a repeatable sequence | `Random`; `nextBits`, `unit`, `between`, `below` | the same name in the schema | the same name |
 | hash: a number from 0 to 1 that depends only on a key or an entity | `hashUnit` | — | — |
 

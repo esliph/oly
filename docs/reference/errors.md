@@ -284,6 +284,7 @@ A save the build cannot read is not an assert. `restore` returns it in `LoadRepo
 | `approach: rate=<value> is negative`, `approach: deltaTime=<value> is negative` | `approach` | none | a negative argument | pass values of 0 or more |
 | `turnTowards: maxTurn=<value> is negative` | `turnTowards` | none | a negative `maxTurn` | pass 0 or more |
 | `normalize: math::Vector2 has length 0` | `normalize` | none | the zero vector has no direction | use `normalizeOr` |
+| `normalize: math::Vector3 has length 0` | `normalize` | none | the zero vector has no direction | test the length before the call |
 | `moveTowards: maxDistance=<value> is negative` | `moveTowards` | none | a negative `maxDistance` | pass 0 or more |
 | `wrap: low=<value> is not under high=<value>` | `wrap` | none | an empty range | pass `low` under `high` |
 | `fraction: low and high are both <value>` | `fraction` | none | `low == high` | pass two different edges |

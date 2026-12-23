@@ -2,7 +2,7 @@
 
 [Reference](../../README.md#reference) · [Plugins](README.md)
 
-Numbers a game needs and the engine gives: curves, a `Vector2`, a random generator and a hash. Everything is a C++ function on plain values, with no `World`.
+Numbers a game needs and the engine gives: curves, a `Vector2`, a `Vector3`, a random generator and a hash. Everything is a C++ function on plain values, with no `World`.
 
 ## Turn it on
 
@@ -31,10 +31,11 @@ oly_add_game(<target>
 
 ```
 struct Vector2 { x: f32, y: f32 }
+struct Vector3 { x: f32, y: f32, z: f32 }
 struct Random { state: u64 }
 ```
 
-A component or a resource holds either as a field, so a save covers it. Any `state` is a valid seed: `math::Random{42}`.
+A component or a resource holds any of them as a field, so a save covers it. Any `state` is a valid seed: `math::Random{42}`.
 
 A call whose arguments are all `float`, or of a type from another namespace, needs `oly::math::` or a `using`.
 
@@ -44,7 +45,7 @@ A call whose arguments are all `float`, or of a type from another namespace, nee
 
 | Function | Result |
 |---|---|
-| `mix(from, to, amount)` | linear, for `float` and `Vector2`; `amount` is not clamped. With `amount` 1 the result may differ from `to` in the last bit |
+| `mix(from, to, amount)` | linear, for `float`, `Vector2` and `Vector3`; `amount` is not clamped. With `amount` 1 the result may differ from `to` in the last bit |
 | `saturate(value)` | `value` clamped to 0..1 |
 | `smoothstep(low, high, value)` | the cubic from 0 to 1; `low` greater than `high` gives the descending curve. `low == high` is a contract error |
 | `moveTowards(from, target, maxDistance)` | `from` moved toward `target` by at most `maxDistance`; on arrival it returns `target` itself. A negative `maxDistance` is a contract error |
@@ -88,6 +89,19 @@ A call whose arguments are all `float`, or of a type from another namespace, nee
 With asserts off, `normalize` of a vector of length 0 gives `NaN`, which spreads. Use `normalizeOr` where two points may coincide.
 
 The fields of `physics2d::Body` are `velocityX` and `velocityY`, so `vectorOf(body)` does not compile: write `Vector2{body.velocityX, body.velocityY}`.
+
+## Vector3
+
+`oly/math/vector.hpp`, and `mix` in `curves.hpp`. It has no `vectorOf`, no rotation and no TypeScript function.
+
+| Function | Result |
+|---|---|
+| `+`, `-`, `vector * float` | field by field |
+| `dot(left, right)`, `length(vector)` | |
+| `cross(left, right)` | right-handed: the cross of the x and y axes is the z axis |
+| `normalize(vector)` | length 1; a vector of length 0 is a contract error |
+
+With asserts off, `normalize` of a vector of length 0 gives `NaN`, which spreads.
 
 ## Spring
 
