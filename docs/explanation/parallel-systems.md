@@ -22,6 +22,8 @@ When registration closes, at the first `frame`, the engine compares every pair o
 
 It could instead break the tie by name and run them in some order. That was rejected because the tie-break would be silent: two systems that read and write the same component would get an order nobody chose, and a renamed system could change the game's behaviour. A refused pair is fixed by one constraint that says what the game means.
 
+One pair needs no constraint: two systems restricted to states of one machine with no state in common. A state changes only between two phase runs, so no run reaches both, and an order between them would say nothing about the game.
+
 A query filter does not make two accesses disjoint. Two systems that write `Position`, one `With<Enemy>` and one `With<Bullet>`, still conflict. Proving disjointness from filters, or from the archetypes that exist at run time, would let more systems overlap but would make the check harder to read and, in the second case, impossible to decide when registration closes. The accepted cost is a constraint between systems that could have run side by side.
 
 ## How a phase runs on threads

@@ -103,12 +103,6 @@ namespace oly::app {
       bool declared; // false while the phase is only named by a constraint or a system
     };
 
-    // The machine must be active in one of the states of the mask.
-    struct StateCondition {
-      MachineId machine;
-      StateMask mask;
-    };
-
     struct SystemEntry {
       std::string name;
       SystemId id;
@@ -118,7 +112,7 @@ namespace oly::app {
       SystemInfo info; // filled when registration closes, once the names stop moving
       std::vector<ScheduleKey> sets;
       bool whilePaused;
-      std::vector<StateCondition> conditions;
+      std::vector<detail::StateCondition> conditions;
       bool runsAlone = false; // filled when registration closes: the system declares `allocates` or `exclusive`
       ecs::Tick lastRunTick = 0; // the tick of the system's last run, 0 until it runs; a system that did not run keeps it
       std::array<ecs::Tick, 2> lastRunTickByBuffer{0, 0}; // an extraction system's last run into each instance of the snapshots
@@ -131,7 +125,7 @@ namespace oly::app {
       void* userData;
       std::string name;
       HandlerId id;
-      std::vector<StateCondition> conditions;
+      std::vector<detail::StateCondition> conditions;
     };
 
     ecs::World& world_;
@@ -782,6 +776,7 @@ namespace oly::app {
     PhaseId declaredPhaseId(ScheduleKey key) const;
     SystemId addSystemEntry(ScheduleKey phaseKey, std::string_view name, SystemEntry entry);
     void closeRegistration();
+    detail::GraphSystem graphSystemOf(const SystemEntry& entry) const;
     [[noreturn]] void failRegistration() const;
     void dispatchEvents();
     void runDueSchedule();
@@ -789,8 +784,8 @@ namespace oly::app {
     void checkMachine(const char* operation, Machine machine) const;
     void checkState(const char* operation, State state) const;
     void checkStateMask(const char* operation, Machine machine, StateMask mask) const;
-    std::vector<StateCondition> conditionsOf(const char* operation, std::initializer_list<State> states) const;
-    void setCondition(std::vector<StateCondition>& conditions, Machine machine, StateMask mask);
+    std::vector<detail::StateCondition> conditionsOf(const char* operation, std::initializer_list<State> states) const;
+    void setCondition(std::vector<detail::StateCondition>& conditions, Machine machine, StateMask mask);
     StateHookId addStateHook(const char* operation, bool entering, State state, std::string_view name, StateHookFunction function, void* userData);
     void runStateHooks(const std::vector<StateHookEntry>& hooks, State from, State to, bool entering);
     void clearMachineScope(MachineId machine);
@@ -805,8 +800,8 @@ namespace oly::app {
     void stopMachine(MachineId machine);
     void transitionMachine(MachineId machine, uint32_t to);
 
-    static bool runsIn(const std::vector<StateCondition>& conditions, const detail::MachineStates& states) noexcept {
-      for (const StateCondition& condition : conditions) {
+    static bool runsIn(const std::vector<detail::StateCondition>& conditions, const detail::MachineStates& states) noexcept {
+      for (const detail::StateCondition& condition : conditions) {
         const uint32_t current = states.current[condition.machine];
 
         if (current == NoStateIndex || ((condition.mask >> current) & 1u) == 0) {

@@ -327,6 +327,14 @@ namespace oly::app {
     throw std::runtime_error(registrationError_);
   }
 
+  detail::GraphSystem Engine::graphSystemOf(const SystemEntry& entry) const {
+    detail::GraphSystem system{entry.name, entry.phaseKey, entry.descriptor->key, entry.sets, {}, entry.conditions};
+
+    entry.descriptor->declare(system.access);
+
+    return system;
+  }
+
   void Engine::closeRegistration() {
     if (!registrationError_.empty()) {
       failRegistration();
@@ -346,9 +354,8 @@ namespace oly::app {
 
       entry.info = SystemInfo{entry.id, entry.name, phaseIndex, phases_[phaseIndex].schedule};
 
-      detail::GraphSystem system{entry.name, entry.phaseKey, entry.descriptor->key, entry.sets, {}};
+      detail::GraphSystem system = graphSystemOf(entry);
 
-      entry.descriptor->declare(system.access);
       entry.runsAlone = system.access.allocates || system.access.exclusive;
 
       input.systems.push_back(std::move(system));

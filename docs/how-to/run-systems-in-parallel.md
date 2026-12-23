@@ -27,6 +27,13 @@ Two systems of one phase that conflict need a constraint, or the first frame sto
 engine.addSystem<&moveSwarm>(oly::app::Update{}, "moveSwarm").after<&movePlayer>();
 ```
 
+Two systems that no step can run together need no constraint. Restrict both to states of one machine, with no state in common:
+
+```cpp
+engine.addSystem<&driftSwarm>(oly::app::Update{}, "driftSwarm").inStates({game::menu, game::gameOver});
+engine.addSystem<&chaseSwarm>(oly::app::Update{}, "chaseSwarm").inStates({game::playing});
+```
+
 ## 4. Spread one large query over the threads
 
 `eachParallel` splits the rows of a query parameter into blocks and runs the blocks on the pool. The callback takes the block's context first. A block records deferred changes through `block.commands()` and events through `block.emit`, and they apply in block order, as on one thread.

@@ -74,6 +74,7 @@ Each version of the engine has one section. While Oly is `0.x`, a minor version 
 - `profiler::Options` and `profiler::Plugin::start(const Options&)` are removed: the ring size is `profiler::Config::frames`, set before `setUpGame`, and `start()` takes no argument. A second `start` before the first frame no longer replaces the options ([profiler](docs/reference/plugins/profiler.md#config)).
 
 ### Added
+- Two systems of one phase restricted to states of one machine with no state in common need no order: the first `frame` accepts the pair ([Conflicts](docs/reference/contract/parallel.md#conflicts)).
 - `camera2d` shakes: add to the resource `CameraShake` and draw with `LateCamera::offset`, scaled by the frame resource `FrameSettings` ([camera2d](docs/reference/plugins/camera2d.md#camerashake-and-framesettings)).
 - `camera2d` follows the entity with the tag `CameraTarget` with a spring, and `requestCut` places it on the target at once ([camera2d](docs/reference/plugins/camera2d.md#cameratarget-and-camerafollow)).
 - `camera2d` has the resource `CameraBounds` and `insideBounds`, which keep the visible area inside the map ([camera2d](docs/reference/plugins/camera2d.md#camerabounds)).

@@ -43,6 +43,7 @@ using oly::app::detail::OrderConstraint;
 using oly::app::detail::OrderTarget;
 using oly::app::detail::ScheduleInput;
 using oly::app::detail::SchedulePlan;
+using oly::app::detail::StateCondition;
 using oly::app::detail::TargetKind;
 
 namespace {
@@ -92,8 +93,8 @@ namespace {
   }
 
   template <class P>
-  GraphSystem systemIn(std::string name, Access access = {}) {
-    return GraphSystem{std::move(name), oly::app::scheduleKey<P>(), NoFunction, {}, std::move(access)};
+  GraphSystem systemIn(std::string name, Access access = {}, std::vector<StateCondition> states = {}) {
+    return GraphSystem{std::move(name), oly::app::scheduleKey<P>(), NoFunction, {}, std::move(access), std::move(states)};
   }
 
   template <class T>
@@ -771,12 +772,83 @@ TEST_CASE("every conflict of a phase is reported") {
   CHECK(plan.errors == std::vector<std::string>{conflictOn("component", componentName<Position>(), "a", "b", "writes", "writes"), conflictOn("component", componentName<Position>(), "a", "c", "writes", "writes"), conflictOn("component", componentName<Position>(), "b", "c", "writes", "writes")});
 }
 
-TEST_CASE("a system restricted to a state still conflicts") {
-  // Restrictions live on the Engine side and never reach the graph: the input carries the access only.
+TEST_CASE("systems of disjoint states need no order") {
   ScheduleInput input = builtInPhases();
-  input.systems = {systemIn<Update>("menuOnly", writes<Position>()), systemIn<Update>("playOnly", writes<Position>())};
+  input.systems = {systemIn<Update>("menuOnly", writes<Position>(), {{machines::game.id, 0b001}}), systemIn<Update>("playOnly", writes<Position>(), {{machines::game.id, 0b010}})};
 
-  CHECK(buildSchedule(input).errors.size() == 1);
+  const SchedulePlan plan = buildSchedule(input);
+
+  CHECK(plan.errors.empty());
+  CHECK(plan.exemptPairs == std::vector<std::pair<oly::app::SystemId, oly::app::SystemId>>{{0, 1}});
+}
+
+TEST_CASE("disjoint states exempt a resource write and an exclusive system") {
+  for (const Access& access : {writesResource<Score>(), exclusive()}) {
+    ScheduleInput input = builtInPhases();
+    input.systems = {systemIn<Update>("menuOnly", access, {{machines::game.id, 0b001}}), systemIn<Update>("playOnly", access, {{machines::game.id, 0b010}})};
+
+    const SchedulePlan plan = buildSchedule(input);
+
+    CHECK(plan.errors.empty());
+    CHECK(plan.exemptPairs == std::vector<std::pair<oly::app::SystemId, oly::app::SystemId>>{{0, 1}});
+  }
+}
+
+TEST_CASE("one shared state keeps the conflict") {
+  ScheduleInput input = builtInPhases();
+  input.systems = {systemIn<Update>("menuOnly", writes<Position>(), {{machines::game.id, 0b011}}), systemIn<Update>("playOnly", writes<Position>(), {{machines::game.id, 0b010}})};
+
+  const SchedulePlan plan = buildSchedule(input);
+
+  CHECK(plan.errors == std::vector<std::string>{conflictOn("component", componentName<Position>(), "menuOnly", "playOnly", "writes", "writes")});
+  CHECK(plan.exemptPairs.empty());
+}
+
+TEST_CASE("states of two machines and an unrestricted system exempt nothing") {
+  for (const std::vector<StateCondition>& states : {std::vector<StateCondition>{{machines::waves.id, 0b10}}, std::vector<StateCondition>{}}) {
+    ScheduleInput input = builtInPhases();
+    input.systems = {systemIn<Update>("menuOnly", writes<Position>(), {{machines::game.id, 0b001}}), systemIn<Update>("other", writes<Position>(), states)};
+
+    const SchedulePlan plan = buildSchedule(input);
+
+    CHECK(plan.errors == std::vector<std::string>{conflictOn("component", componentName<Position>(), "menuOnly", "other", "writes", "writes")});
+    CHECK(plan.exemptPairs.empty());
+  }
+}
+
+TEST_CASE("one disjoint machine among several is enough") {
+  ScheduleInput input = builtInPhases();
+  input.systems = {systemIn<Update>("calm", writes<Position>(), {{machines::game.id, 0b001}, {machines::waves.id, 0b01}}), systemIn<Update>("fight", writes<Position>(), {{machines::game.id, 0b001}, {machines::waves.id, 0b10}})};
+
+  CHECK(buildSchedule(input).errors.empty());
+}
+
+TEST_CASE("an unrestricted system conflicts with both systems of a disjoint pair") {
+  ScheduleInput input = builtInPhases();
+  input.systems = {systemIn<Update>("menuOnly", writes<Position>(), {{machines::game.id, 0b001}}), systemIn<Update>("playOnly", writes<Position>(), {{machines::game.id, 0b010}}), systemIn<Update>("always", writes<Position>())};
+
+  const SchedulePlan plan = buildSchedule(input);
+
+  CHECK(plan.errors == std::vector<std::string>{conflictOn("component", componentName<Position>(), "always", "menuOnly", "writes", "writes"), conflictOn("component", componentName<Position>(), "always", "playOnly", "writes", "writes")});
+}
+
+TEST_CASE("a declared order between disjoint systems holds") {
+  ScheduleInput input = builtInPhases();
+  input.systems = {systemIn<Update>("menuOnly", writes<Position>(), {{machines::game.id, 0b001}}), systemIn<Update>("playOnly", writes<Position>(), {{machines::game.id, 0b010}})};
+  input.constraints = {before(nameTarget("playOnly"), nameTarget("menuOnly"))};
+
+  const SchedulePlan plan = buildSchedule(input);
+
+  CHECK(plan.exemptPairs.empty());
+  CHECK(namesIn<Update>(plan, input) == std::vector<std::string>{"playOnly", "menuOnly"});
+  CHECK(plan.predecessorSlots[1] == std::vector<std::vector<uint32_t>>{{}, {0}});
+}
+
+TEST_CASE("disjoint systems with no access in common are not a kept pair") {
+  ScheduleInput input = builtInPhases();
+  input.systems = {systemIn<Update>("menuOnly", writes<Position>(), {{machines::game.id, 0b001}}), systemIn<Update>("playOnly", writesResource<Score>(), {{machines::game.id, 0b010}})};
+
+  CHECK(buildSchedule(input).exemptPairs.empty());
 }
 
 TEST_CASE("systems of two phases never conflict") {

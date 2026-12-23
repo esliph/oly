@@ -52,6 +52,7 @@ When every request of the step has applied and at least one machine changed, the
 - A machine that is not active makes a restricted system or handler not run.
 - A restriction applies in every phase, the frame and rebuild phases included.
 - A restriction changes outside `frame` only, before or after the first call; inside `frame` it is a contract error.
+- Two systems of one phase restricted to states that never coincide need no order between them ([Conflicts](parallel.md#conflicts)).
 
 ## Scope and clean-up
 
