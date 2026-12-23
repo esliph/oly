@@ -57,6 +57,7 @@ namespace oly::recorder::detail {
     bool hasVideo() const noexcept;
     void writeVideo();
     std::optional<std::string> closeVideo() noexcept;
+    std::optional<std::string> closeEventLog();
   };
 
 }

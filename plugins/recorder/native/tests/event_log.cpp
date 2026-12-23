@@ -241,6 +241,17 @@ TEST_CASE("an image may take as many steps as maxStepsPerFrame") {
   CHECK(session.engine.maxStepsPerFrame() == 5);
 }
 
+TEST_CASE("a log with no image makes finish throw its path") {
+  const std::filesystem::path path = scratchFolder("log_no_image") / "events.csv";
+  Session session({.framesPerSecond = 10, .eventLog = path});
+
+  session.world.resource<EventLog>().add("stomp");
+  session.engine.setHidden(true);
+  session.frame(3);
+
+  CHECK_THROWS_WITH_AS(session.recorder().finish(), doctest::Contains(path.string().c_str()), std::runtime_error);
+}
+
 TEST_CASE("runOptions gives each frame the time of one image, for the duration") {
   const Config config{.framesPerSecond = 60};
 

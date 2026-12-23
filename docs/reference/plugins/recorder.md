@@ -153,7 +153,7 @@ time,name,x,y,value
 |---|---|
 | a game has no renderer or no window, and an output is on | the first `frame` throws `std::runtime_error` |
 | the encoder does not start or stops reading, or the window changes its size during a video | `frame` or `finish` throws `std::runtime_error` |
-| the encoder ends with a code other than 0, or a video got no image | `finish` throws `std::runtime_error` |
+| the encoder ends with a code other than 0, or a video or an event log got no image | `finish` throws `std::runtime_error` |
 | a still or its folder cannot be written | `frame` or `finish` throws `std::runtime_error` with the path |
 | a still was never reached | `finish` throws `std::runtime_error` with its time |
 | the event log cannot be created or written | `frame` or `finish` throws `std::runtime_error` with the path |

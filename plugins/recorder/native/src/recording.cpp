@@ -90,10 +90,8 @@ namespace oly::recorder::detail {
       failures.push_back(std::move(*failure));
     }
 
-    if (eventLogFile_) {
-      if (std::optional<std::string> failure = eventLogFile_->close()) {
-        failures.push_back(std::move(*failure));
-      }
+    if (std::optional<std::string> failure = closeEventLog()) {
+      failures.push_back(std::move(*failure));
     }
 
     for (std::string& failure : stills_.missing()) {
@@ -101,6 +99,18 @@ namespace oly::recorder::detail {
     }
 
     return failures;
+  }
+
+  std::optional<std::string> Recording::closeEventLog() {
+    if (config_.eventLog.empty()) {
+      return std::nullopt;
+    }
+
+    if (!eventLogFile_) {
+      return "recorder: no image for the event log " + pathText(config_.eventLog);
+    }
+
+    return eventLogFile_->close();
   }
 
   void Recording::connect() {
