@@ -71,6 +71,7 @@ namespace oly::app {
     OLY_ASSERT(system < systems_.size(), "setSystemStates: system={} out of range ({} systems)", system, systems_.size());
 
     systemEntry(system).conditions = conditionsOf("setSystemStates", states);
+    restrictionsChanged_ = true;
   }
 
   void Engine::setSystemStateMask(SystemId system, Machine machine, StateMask mask) {
@@ -80,6 +81,7 @@ namespace oly::app {
     checkStateMask("setSystemStates", machine, mask);
 
     setCondition(systemEntry(system).conditions, machine, mask);
+    restrictionsChanged_ = true;
   }
 
   void Engine::setHandlerStates(HandlerId handler, std::initializer_list<State> states) {

@@ -322,9 +322,9 @@ namespace oly::app {
     return *this;
   }
 
-  void Engine::failRegistration() const {
-    OLY_ASSERT(false, "{}", registrationError_);
-    throw std::runtime_error(registrationError_);
+  void Engine::failFrame(const std::string& error) {
+    OLY_ASSERT(false, "{}", error);
+    throw std::runtime_error(error);
   }
 
   detail::GraphSystem Engine::graphSystemOf(const SystemEntry& entry) const {
@@ -337,7 +337,7 @@ namespace oly::app {
 
   void Engine::closeRegistration() {
     if (!registrationError_.empty()) {
-      failRegistration();
+      failFrame(registrationError_);
     }
 
     detail::ScheduleInput input;
@@ -411,10 +411,12 @@ namespace oly::app {
         registrationError_ += "frame: " + error;
       }
 
-      failRegistration();
+      failFrame(registrationError_);
     }
 
     registrationClosed_ = true;
+    exemptPairs_ = plan.exemptPairs;
+    restrictionsChanged_ = false;
     fixedStepPhases_ = plan.fixedStepPhases;
     framePhases_ = plan.framePhases;
     rebuildPhases_ = plan.rebuildPhases;
@@ -438,6 +440,34 @@ namespace oly::app {
     if (timingEnabled_) {
       rebuildTimingSlots();
     }
+  }
+
+  // Clears the flag only when no pair coincides: the check repeats on every frame until the restriction is corrected.
+  void Engine::checkExemptPairs() {
+    std::string errors;
+
+    for (const auto& [first, second] : exemptPairs_) {
+      const SystemEntry& firstEntry = systems_[first];
+      const SystemEntry& secondEntry = systems_[second];
+
+      if (detail::neverCoincide(firstEntry.conditions, secondEntry.conditions)) {
+        continue;
+      }
+
+      const detail::GraphSystem firstSystem = graphSystemOf(firstEntry);
+      const detail::GraphSystem secondSystem = graphSystemOf(secondEntry);
+
+      for (const std::string& message : detail::conflictMessages(phases_[firstEntry.info.phase].name, firstSystem, secondSystem)) {
+        errors += errors.empty() ? "" : "\n";
+        errors += "frame: " + message + "; a state restriction changed, so both may run in one state";
+      }
+    }
+
+    if (!errors.empty()) {
+      failFrame(errors);
+    }
+
+    restrictionsChanged_ = false;
   }
 
   EventTypeId Engine::declareEventType(EventKey key, std::string_view name, uint32_t size) {
@@ -548,6 +578,11 @@ namespace oly::app {
       runRebuild();
       startRootMachines();
       publishTimings(rebuildPhases_);
+    }
+
+    // Before any system of this frame, and after the hooks of startRootMachines, which may restrict a system.
+    if (restrictionsChanged_) {
+      checkExemptPairs();
     }
 
     hostInput_.applyTo(actions_);

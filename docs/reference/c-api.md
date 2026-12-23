@@ -639,7 +639,7 @@ Makes the machine `child` exist only while `parentMachine` is in `parentState`. 
 void olyEngineSetSystemStates(OlyEngine* engine, uint32_t systemId, uint32_t machine, uint32_t stateMask);
 ```
 
-Restricts the system to the states of `machine` whose bit is set in `stateMask`, one bit per state of that machine, in every phase. A `stateMask` of 0 removes the restriction on that machine. The restrictions on several machines are ANDed, and a restricted system does not run while its machine has no active state. A call during `olyEngineFrame`, a system id out of range, or a bit of a state that the machine does not declare is a contract violation.
+Restricts the system to the states of `machine` whose bit is set in `stateMask`, one bit per state of that machine, in every phase. A `stateMask` of 0 removes the restriction on that machine. The restrictions on several machines are ANDed, and a restricted system does not run while its machine has no active state. A call during `olyEngineFrame`, a system id out of range, or a bit of a state that the machine does not declare is a contract violation. A change after the first `olyEngineFrame` that lets two unordered systems [kept apart by their states](contract/parallel.md#conflicts) run in one state stops the next `olyEngineFrame`, until the restriction is corrected.
 
 ### `olyEngineSetHandlerStates`
 

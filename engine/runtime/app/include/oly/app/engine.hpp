@@ -145,6 +145,8 @@ namespace oly::app {
     std::vector<uint32_t> rebuildPhases_;
     std::vector<uint32_t> extractionPhases_;
     std::vector<std::vector<SystemId>> dispatch_; // [PhaseId], dispatch order
+    std::vector<std::pair<SystemId, SystemId>> exemptPairs_; // the pairs only their states keep apart, set when registration closes
+    bool restrictionsChanged_ = false;
     ecs::CommandBuffer commands_;
     // Each system records into its own buffer and staging; the phase appends them to commands_ and queues_ in dispatch order.
     std::vector<ecs::CommandBuffer> systemCommands_; // [SystemId], built when registration closes
@@ -600,7 +602,8 @@ namespace oly::app {
     // exception interrupted, which also discards the pending commands, events and state requests, even those made after the exception;
     // scheduled tasks stay.
     // With asserts off, a registration with a problem makes this call and every later one throw std::runtime_error with the
-    // text of the OLY_ASSERT, before anything runs: destroy the Engine.
+    // text of the OLY_ASSERT, before anything runs: destroy the Engine. A restriction change that lets two unordered systems
+    // conflict throws the same way, before any system, but only until the restriction is corrected.
     void frame(double nowSeconds);
     // While hidden, frame does nothing; on showing, the next frame only records the time. Does not touch the game pause.
     // Hiding releases all buttons (the player may release them while the tab is out of focus).
@@ -643,7 +646,8 @@ namespace oly::app {
     StateHookId onEnter(State state, std::string_view name, StateHookFunction function, void* userData = nullptr);
     StateHookId onExit(State state, std::string_view name, StateHookFunction function, void* userData = nullptr);
     // Restricts the system or handler to the given states, in all phases, including render; an empty list or mask
-    // removes the restriction. With no active state, restricted ones do not run.
+    // removes the restriction. With no active state, restricted ones do not run. Two systems with no order that only their
+    // states kept apart are checked again by the next frame, which fails while they may run in one state.
     void setSystemStates(SystemId system, std::initializer_list<State> states);
     void setSystemStateMask(SystemId system, Machine machine, StateMask mask);
     void setHandlerStates(HandlerId handler, std::initializer_list<State> states);
@@ -777,7 +781,8 @@ namespace oly::app {
     SystemId addSystemEntry(ScheduleKey phaseKey, std::string_view name, SystemEntry entry);
     void closeRegistration();
     detail::GraphSystem graphSystemOf(const SystemEntry& entry) const;
-    [[noreturn]] void failRegistration() const;
+    void checkExemptPairs();
+    [[noreturn]] static void failFrame(const std::string& error);
     void dispatchEvents();
     void runDueSchedule();
 
