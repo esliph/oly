@@ -245,6 +245,12 @@ namespace enxame {
     void configurePlayableGame(oly::app::Engine& engine, const std::string& assetDirectory) {
       configurePlayableWorld(engine);
 
+      const HordeParameters& horde = engine.world().resource<HordeParameters>();
+      const float mapWidth = static_cast<float>(horde.mapWidth) * horde.tileSize;
+      const float mapHeight = static_cast<float>(horde.mapHeight) * horde.tileSize;
+
+      engine.world().resource<oly::camera2d::CameraBounds>() = oly::camera2d::CameraBounds{0.0f, 0.0f, mapWidth, mapHeight};
+
 #if ENXAME_HAS_ASSET_LOADERS
       readChunksThroughTheAssetServer(engine, assetDirectory);
       engine.addSystem<&streamChunks>(oly::app::UpdateBefore{}, "streamChunks");
@@ -301,6 +307,7 @@ namespace enxame {
     OLY_ASSERT(scenarioInfo(scenario).blockedReason.empty() && scenario != ScenarioId::S4, "configureScenario: scenario {} is blocked or is the measurement of S1 and S2", std::to_underlying(scenario));
 
     engine.actions().bind(game::place, oly::input::MouseButton::Left);
+    engine.world().resource<oly::camera2d::Viewport>() = oly::camera2d::Viewport{LogicalWidth, LogicalHeight};
 
     switch (scenario) {
       case ScenarioId::S1:
