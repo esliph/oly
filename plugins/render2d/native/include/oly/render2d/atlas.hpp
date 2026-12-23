@@ -27,6 +27,9 @@ namespace oly::render2d {
     uint64_t revision = 0;
   };
 
+  // For a loader that builds an Atlas: a new value of the process-wide counter at each call, from any thread.
+  uint64_t nextAtlasRevision() noexcept;
+
   // ".atlas". The Plugin calls it; a tool or a test with its own AssetServer calls it too.
   void registerAtlasLoader(assets::AssetServer& server);
 

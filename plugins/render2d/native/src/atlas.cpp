@@ -103,8 +103,6 @@ namespace oly::render2d {
     }
 
     std::expected<void, std::string> loadAtlas(assets::LoadContext& context, Atlas& atlas) {
-      static std::atomic<uint64_t> revisions{0};
-
       const auto bytes = context.readAll();
 
       if (!bytes) {
@@ -124,11 +122,17 @@ namespace oly::render2d {
         return decoded;
       }
 
-      atlas.revision = ++revisions;
+      atlas.revision = nextAtlasRevision();
 
       return {};
     }
 
+  }
+
+  uint64_t nextAtlasRevision() noexcept {
+    static std::atomic<uint64_t> revisions{0};
+
+    return ++revisions;
   }
 
   void registerAtlasLoader(assets::AssetServer& server) {

@@ -1,4 +1,4 @@
-# oly_modes_run.sh <work> <engine package> <engine package archive> <SDL3 source> <imgui source>: one game folder, built by the
+# oly_modes_run.sh <work> <engine package> <engine package archive> <SDL3 source> <imgui source> <stb source>: one game folder, built by the
 # real oly from source, pinned, in local mode and pinned again, in the same build/cmake.
 . "$(dirname "$0")/../../oly/tests/assert.sh"
 
@@ -7,6 +7,7 @@ package=$2
 archive=$3
 sdl3_source=$4
 imgui_source=$5
+stb_source=$6
 version=$(sed -n 's/^project(Oly VERSION \([0-9.]*\).*/\1/p' "$repository/CMakeLists.txt")
 commit=$(git -C "$repository" rev-parse HEAD)
 release=$work/release/download/v$version
@@ -25,7 +26,7 @@ check "oly new makes a pinned game" test $? -eq 0
 
 # The tag of this version is not published: the engine's source is the checkout's commit, and what the engine fetches is here.
 sed -i -e "s|GIT_REPOSITORY .*|GIT_REPOSITORY file://$repository|" -e "s|GIT_TAG .*|GIT_TAG $commit|" -e '/GIT_SHALLOW/d' \
-  -e "s|^include(FetchContent)|&\nset(FETCHCONTENT_SOURCE_DIR_SDL3 $sdl3_source)\nset(FETCHCONTENT_SOURCE_DIR_IMGUI $imgui_source)|" "$game/CMakeLists.txt"
+  -e "s|^include(FetchContent)|&\nset(FETCHCONTENT_SOURCE_DIR_SDL3 $sdl3_source)\nset(FETCHCONTENT_SOURCE_DIR_IMGUI $imgui_source)\nset(FETCHCONTENT_SOURCE_DIR_STB $stb_source)|" "$game/CMakeLists.txt"
 cp "$game/CMakeLists.txt" "$work/modes-with-package.txt"
 sed '/FIND_PACKAGE_ARGS/d; s|GIT_TAG .*|&)|' "$work/modes-with-package.txt" > "$work/modes-from-source.txt"
 

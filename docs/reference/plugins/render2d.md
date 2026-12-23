@@ -63,7 +63,7 @@ struct Atlas {
 };
 ```
 
-Each load, a hot reload included, takes a new `revision` from a process-wide counter, so a revision names one loaded content.
+Each load, a hot reload included, takes a new `revision` from a process-wide counter, so a revision names one loaded content. A loader of another plugin that builds an `Atlas` takes the value from `uint64_t nextAtlasRevision() noexcept`, which is safe from any thread.
 
 ### The `.atlas` file
 

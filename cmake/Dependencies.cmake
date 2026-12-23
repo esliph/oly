@@ -59,6 +59,15 @@ if(OLY_BUILD_NATIVE_HOST)
     set(OLY_SDL3_TARGET SDL3::SDL3-static CACHE INTERNAL "The SDL3 the native host and the plugins link")
   endif()
 
+  # stb has no CMakeLists.txt, so this only fetches it. The pinned commit has no tag, which GIT_SHALLOW would need.
+  FetchContent_Declare(stb
+    GIT_REPOSITORY https://github.com/nothings/stb.git
+    GIT_TAG 9f755b604db3492df2cbeb39bf84b81e3e3932e3
+    SYSTEM)
+  FetchContent_MakeAvailable(stb)
+
+  set(OLY_STB_LICENSE ${stb_SOURCE_DIR}/LICENSE)
+
   # Dear ImGui has no CMakeLists.txt, so this only fetches it. It is for plugins: engine/ never includes it.
   FetchContent_Declare(imgui
     GIT_REPOSITORY https://github.com/ocornut/imgui.git

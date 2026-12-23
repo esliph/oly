@@ -91,7 +91,7 @@ configure() {
 
   cmake -S "$project" -B "$directory" $toolchain "-DCMAKE_BUILD_TYPE=$configuration" "-DFETCHCONTENT_SOURCE_DIR_OLY=$source_directory" \
     "-Doly_DIR=$package_config" "-DFETCHCONTENT_SOURCE_DIR_SDL3=$builds/Debug/_deps/sdl3-src" \
-    "-DFETCHCONTENT_SOURCE_DIR_IMGUI=$builds/Debug/_deps/imgui-src" "$@" > "$directory.log" 2>&1
+    "-DFETCHCONTENT_SOURCE_DIR_IMGUI=$builds/Debug/_deps/imgui-src" "-DFETCHCONTENT_SOURCE_DIR_STB=$builds/Debug/_deps/stb-src" "$@" > "$directory.log" 2>&1
 }
 
 # build <build> <project> <configuration> <source|package> [arguments...]
@@ -239,11 +239,12 @@ fi
 if [ "$platform" = linux-x64 ]; then
   sdl3_source=$builds/Debug/_deps/sdl3-src
   imgui_source=$builds/Debug/_deps/imgui-src
+  stb_source=$builds/Debug/_deps/stb-src
   tests=$repository/tools/release/tests
 
-  sh "$tests/system_sdl3_run.sh" "$work" "$package" "$sdl3_source" "$imgui_source" > "$work/system-sdl3.log" 2>&1 &
+  sh "$tests/system_sdl3_run.sh" "$work" "$package" "$sdl3_source" "$imgui_source" "$stb_source" > "$work/system-sdl3.log" 2>&1 &
   system_sdl3_run=$!
-  sh "$tests/oly_modes_run.sh" "$work" "$package" "$archive" "$sdl3_source" "$imgui_source" > "$work/oly-modes.log" 2>&1 &
+  sh "$tests/oly_modes_run.sh" "$work" "$package" "$archive" "$sdl3_source" "$imgui_source" "$stb_source" > "$work/oly-modes.log" 2>&1 &
   oly_modes_run=$!
 
   wait "$system_sdl3_run"

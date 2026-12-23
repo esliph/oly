@@ -60,7 +60,8 @@ grep -qE '^OLY_ENGINE_COMMIT:INTERNAL=[0-9a-f]{40}(-dirty)?$' "$builds/Debug/CMa
 
 # Release compiles the sources Debug fetched, and configures while Debug builds.
 configure Release "-O3 -DNDEBUG -g" "-DFETCHCONTENT_SOURCE_DIR_SDL3=$checkout/$builds/Debug/_deps/sdl3-src" \
-  "-DFETCHCONTENT_SOURCE_DIR_IMGUI=$checkout/$builds/Debug/_deps/imgui-src" > "$builds/release-configure.log" 2>&1 &
+  "-DFETCHCONTENT_SOURCE_DIR_IMGUI=$checkout/$builds/Debug/_deps/imgui-src" \
+  "-DFETCHCONTENT_SOURCE_DIR_STB=$checkout/$builds/Debug/_deps/stb-src" > "$builds/release-configure.log" 2>&1 &
 release_configure=$!
 
 cmake --build "$builds/Debug" -j "$jobs" || fail 1 "the Debug build failed"
@@ -85,6 +86,7 @@ printf 'Licenses of the software in this package.\n' > "$prefix/LICENSES.txt"
 append_license Oly "$prefix/share/oly/licenses/oly.txt"
 append_license SDL3 "$prefix/share/oly/licenses/sdl3.txt"
 append_license "Dear ImGui" "$prefix/share/oly/licenses/inspector_imgui.txt"
+append_license stb_truetype "$prefix/share/oly/licenses/text2d.txt"
 append_license "GCC runtime" "$prefix/lib/cmake/Oly/licenses/gcc-runtime.txt"
 
 if [ "$platform" != linux-x64 ]; then

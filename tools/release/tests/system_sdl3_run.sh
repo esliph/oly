@@ -1,4 +1,4 @@
-# system_sdl3_run.sh <work> <engine package> <SDL3 source> <imgui source>: builds the template game that engine_package_run.sh
+# system_sdl3_run.sh <work> <engine package> <SDL3 source> <imgui source> <stb source>: builds the template game that engine_package_run.sh
 # made in <work> with OLY_USE_SYSTEM_SDL3, against a static and against a shared SDL3.
 . "$(dirname "$0")/../../oly/tests/assert.sh"
 
@@ -6,6 +6,7 @@ work=$1
 package=$2
 sdl3_source=$3
 imgui_source=$4
+stb_source=$5
 game=$work/template-game
 jobs=${OLY_BUILD_JOBS:-3}
 
@@ -36,7 +37,7 @@ build_game() {
   shift 3
 
   cmake -S "$game" -B "$directory" "-DCMAKE_BUILD_TYPE=$configuration" "-DFETCHCONTENT_SOURCE_DIR_OLY=$repository" \
-    "-DFETCHCONTENT_SOURCE_DIR_IMGUI=$imgui_source" -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DOLY_BUILD_NATIVE_HOST=ON -DOLY_USE_SYSTEM_SDL3=ON "-DCMAKE_PREFIX_PATH=$prefix" "$@" \
+    "-DFETCHCONTENT_SOURCE_DIR_IMGUI=$imgui_source" "-DFETCHCONTENT_SOURCE_DIR_STB=$stb_source" -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DOLY_BUILD_NATIVE_HOST=ON -DOLY_USE_SYSTEM_SDL3=ON "-DCMAKE_PREFIX_PATH=$prefix" "$@" \
     > "$directory.log" 2>&1 && cmake --build "$directory" --target template_game -j "$jobs" >> "$directory.log" 2>&1 && touch "$directory.built"
 }
 
