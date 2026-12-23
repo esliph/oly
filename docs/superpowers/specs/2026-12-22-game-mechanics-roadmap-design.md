@@ -3,6 +3,9 @@
 Date: 2026-12-22. Written on `worktree-phase7c-engine-package` at `4e9b226`. A roadmap: it fixes the stages, their
 order, their gates and the rules every stage keeps. Each stage gets its own brainstorm, spec and plan, one at a time.
 
+Updated: 2026-12-23, on `feat/canvas2d` at `1763d40`, with a thirteenth experiment, metamorphosis: §2 gains its findings,
+§5 gains stages 8 and 9 and the requirements of stage 7, and §8 gains their risks.
+
 Marking: **[user decision]** was decided in the conversation; **[author decision]** was my choice while writing, which
 the user may review; **[fact]** was read in the code; **[inference]** is deduced from it; **[hypothesis]** needs a
 measurement.
@@ -53,6 +56,27 @@ from a count.
 **Bias of the sample [inference].** Most experiments are scripted films, not games. Recording, bloom and cinematic cameras
 count for less than their numbers, and the needs of an interactive game (menus, input feel, balance) barely appear.
 
+### The thirteenth experiment
+
+Metamorphosis, read on 2026-12-23: 120 000 entities go through eight equations. It is a scripted film too, so the bias
+above holds. The table keeps the counts of the first twelve.
+
+- **[fact]** It orders nine systems in a chain only because all of them write one component, although each runs in a
+  different state of one machine. Abisso, colosso and errata also order systems that conflict and whose states never
+  coincide.
+- **[fact]** It writes its own `Vector3`, as mare-negra does, and `essentials3d` has an internal 3D vector. `math` has only
+  `Vector2`.
+- **[fact]** It adds up its light in a `float` buffer on the CPU, with bloom, tone mapping and dithering. The target of
+  `render2d` has 8 bits per channel, where many faint additive shapes lose precision or saturate.
+- **[fact]** That buffer costs about 90 to 130 ms a frame, on one thread: 120 000 synthetic points at 1920 × 1080, GCC 14
+  with `-O3`, in Docker on WSL2. Only the order of magnitude counts.
+- **[fact]** It pipes its frames to `ffmpeg`, as the other twelve do, and ignores a failed write and the exit code. It
+  builds a shell command with the path between single quotes, so a path with a `'` breaks it.
+
+What stays in that game **[author decision]**: the equations, the complex numbers and the integrators (only orbita shares
+one, the leapfrog); the timeline of its acts and its perspective camera, which §3 already leaves out; and the trail its
+light leaves.
+
 ## 3. Goals, non-goals, anti-goals
 
 Goals:
@@ -91,7 +115,8 @@ Anti-goals (a stage that does one of these fails even if it works):
 | C | recipes in the how-to guides | no API to keep, but each game copies the code again | rejected |
 
 **Order.** Mechanics of games come before tools for showing a game, so neighbour search goes ahead of recording
-**[user decision on the focus, author decision on the order]**.
+**[user decision on the focus, author decision on the order]**. For the same reason the light passes (stage 9) come after
+the mechanics and before recording **[author decision]**.
 
 ## 5. The stages
 
@@ -100,12 +125,15 @@ Anti-goals (a stage that does one of these fails even if it works):
 | 1 — foundation | the plugin `math`; resources reachable from handlers, tasks and state hooks | — |
 | 2 — free drawing | the plugin `canvas2d` over `render2d` | 1 |
 | 3 — text | the plugin `text2d` over `canvas2d` | 2 |
+| 8 — exclusive states and `Vector3` | no order between systems whose states never coincide; `Vector3` in `math` | 1 |
 | 4 — particles and camera | the plugin `particles2d`; `camera2d` extended | 1, 2 |
 | 5 — neighbour search | many agents that separate, group or chase | 1 |
 | 6 — chains and limbs | tentacles, snakes and legs | 1 |
+| 9 — light | a `float` target, bloom and tone mapping in `render2d` | 2 |
 | 7 — recording | the plugin `recorder` | 2 |
 
-The numbers are the default order. A stage whose dependencies are met may move earlier, decided when the previous stage
+The rows are in the default order. A number only names its stage: 8 and 9 came later, and the specs already written cite
+the others by number. A stage whose dependencies are met may move earlier, decided when the previous stage
 closes.
 
 ### Stage 1 — foundation
@@ -132,7 +160,8 @@ so there is no declared access to check **[inference]**; the stage's spec confir
 - Blending: alpha and additive. Sampling: nearest and linear.
 - The code that generates triangles is separate from the device, so tests check it with no window.
 - World or screen coordinates, chosen by the game per layer.
-- Bloom, vignette and light masks are not in this stage. They come later, as passes over `render2d`, when a game asks.
+- Bloom, vignette and light masks are not in this stage. Bloom is in stage 9; the other two come later, as passes over
+  `render2d`, when a game asks.
 
 Open for the stage's spec: how the canvas interleaves with the layers of `render2d.drawFrame`, and how a game fills a
 canvas in `Extract` under the pipelined mode.
@@ -179,18 +208,56 @@ no common part stays in the games.
 Frame readback, video through `ffmpeg`, stills at given moments and an event log. It helps to show a game, not to create
 one, so it comes last **[author decision]**.
 
+- It records a game that draws with `sdl_renderer` and one that draws with `render2d`.
+- It reports an `ffmpeg` that does not start, stops early or ends with an error.
+- Any valid path works: it never becomes part of a shell command as raw text.
+
+### Stage 8 — exclusive states and `Vector3`
+
+Two small and independent pieces, each with its own spec if the first one grows.
+
+Exclusive states, in `app`:
+
+- Two systems do not conflict when both are restricted to states of one machine and share none of them. Every system of a
+  step runs under the same states, so the two never run in one step.
+- It reverses a decision of `2026-11-26-phase1-declared-access-design.md` ("Restricting a system to states or to paused
+  steps does not exempt it from the conflict check"), which gives no reason. The part on paused steps stays.
+- States of two different machines never exempt a pair.
+- `setSystemStates` and `setSystemStateMask` may change a restriction between two frames, after the check of the first
+  one. A change that makes two systems with no order conflict must be an error, not a data race. The spec decides how.
+- The how-to and the contract of parallel systems change with it (`docs/reference/contract/parallel.md`).
+
+`Vector3`, in `math`:
+
+- Sum, difference, scale, `dot`, `cross`, `length`, `normalize` and `mix`, with the rules of `Vector2` for contract errors
+  and for the same bits on `native` and `web`.
+- It reopens a non-goal of `2026-12-23-math-and-context-resources-design.md`. Matrices and quaternions stay out.
+
+### Stage 9 — light
+
+In `render2d`, since it owns the target and the passes:
+
+- A `float` target, so additive shapes add up past 1 and faint ones keep their precision.
+- Bloom and tone mapping, over that target. Dithering, if 8 bits show bands on the screen.
+- A game that does not turn it on keeps the target and the cost of today.
+- The trail of metamorphosis, a target that keeps the light of the frame before, stays out: one game uses it.
+
+Open for the stage's spec: whether text and HUD layers stay out of the bloom, and the cost on a real GPU, since Docker
+draws on the CPU.
+
 ## 6. Rules every stage keeps
 
 1. **One stage at a time.** Brainstorm, spec, plan, implementation.
 2. **Port to prove.** A stage closes when `pulsar` (a small interactive game) or `abissal` (about 129 000 entities, by its
    README) uses the new piece and its own version is gone. The port happens outside this repository, and the engine never
-   names an experiment. When neither game uses the piece, the stage's spec names another experiment.
+   names an experiment. When neither game uses the piece, the stage's spec names another experiment. For exclusive states
+   and `Vector3` it is metamorphosis.
 3. **Measure before choosing a layout.** A claim of cost with no number is a **[hypothesis]**, and the spec says which
    benchmark confirms it.
 4. **The repository's rules hold.** Engine plugins in `plugins/`, `engine/` never depends on them, and a public API change
    updates `docs/` and `CHANGELOG.md` in the same change.
-5. **Native first.** The spec of a stage says what `web` gets. `canvas2d` and `text2d` are `native` only, because
-   `render2d` is.
+5. **Native first.** The spec of a stage says what `web` gets. `canvas2d`, `text2d` and the light passes are `native` only,
+   because `render2d` is.
 
 ## 7. To revisit at another time: `Position` without `WorldTransform`
 
@@ -220,3 +287,5 @@ benchmark of stage 4 gives this review its first numbers.
 | `canvas2d` needs changes inside `render2d` | the stage grows | 2: its spec settles the interleaving before the plan |
 | The review of §7 changes `Position` after stage 4 | `particles2d` changes its public components | 4: the spec says what would change |
 | `sinf` and `expf` differ between `native` and `web` | a function of `math` breaks an equal hash across environments | 1: its spec says which functions give that guarantee |
+| A state restriction changes after the first frame | two systems that the check exempted run side by side and race | 8: its spec refuses or checks the change |
+| The light passes are measured only on a CPU Vulkan driver | their cost on a real GPU is unknown | 9: a measurement on real hardware before it closes |
