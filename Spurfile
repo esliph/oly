@@ -114,9 +114,10 @@ _in() {
     _rotate=$((_rotate - 1))
   done
 
-  # The compiler cache is on by default, with the values of ci.yml. Every image installs ccache: one without it would
-  # break its build on a launcher it cannot run.
-  set -- -e CCACHE_DIR="${CCACHE_DIR:-/app/build/.ccache}" -e CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-500M}" \
+  # The compiler cache is on by default, in a volume every checkout shares: all of them build in /app, so a new worktree
+  # reuses what another one compiled. 500 MB for all the presets evicted entries still in use: 20% of the calls hit
+  # (measured 2026-12-23). Every image installs ccache: one without it would break its build on a launcher it cannot run.
+  set -- -e CCACHE_DIR="${CCACHE_DIR:-/ccache}" -e CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-5G}" \
     -e CMAKE_C_COMPILER_LAUNCHER="${CMAKE_C_COMPILER_LAUNCHER:-ccache}" \
     -e CMAKE_CXX_COMPILER_LAUNCHER="${CMAKE_CXX_COMPILER_LAUNCHER:-ccache}" "$@"
 

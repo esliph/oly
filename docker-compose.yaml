@@ -27,6 +27,7 @@ services:
       - ./build:/app/build
       - build-dev:/app/build/dev
       - build-debug-asan:/app/build/debug-asan
+      - ccache:/ccache
     command: ./spur build
 
   run:
@@ -36,6 +37,7 @@ services:
       - ./build:/app/build
       - build-dev:/app/build/dev
       - build-debug-asan:/app/build/debug-asan
+      - ccache:/ccache
     command: ./spur test
 
   dev:
@@ -45,6 +47,7 @@ services:
       - ./build:/app/build
       - build-dev:/app/build/dev
       - build-debug-asan:/app/build/debug-asan
+      - ccache:/ccache
     command: bash
 
   perf:
@@ -55,6 +58,7 @@ services:
       - ./build:/app/build
       - build-dev:/app/build/dev
       - build-debug-asan:/app/build/debug-asan
+      - ccache:/ccache
     command: bash
 
   wasm:
@@ -62,6 +66,7 @@ services:
     volumes:
       - .:/app
       - ./build:/app/build
+      - ccache:/ccache
     command: bash
 
   windows:
@@ -69,11 +74,15 @@ services:
     volumes:
       - .:/app
       - ./build:/app/build
+      - ccache:/ccache
     command: bash
 
-# The name carries the checkout (OLY_CHECKOUT, set by ./spur): Compose names every checkout's project the same.
+# The name of a build volume carries the checkout (OLY_CHECKOUT, set by ./spur): Compose names every checkout's project the
+# same. The compiler cache has one name on purpose: every checkout shares it.
 volumes:
   build-dev:
     name: oly-build-${OLY_CHECKOUT:-default}-dev
   build-debug-asan:
     name: oly-build-${OLY_CHECKOUT:-default}-debug-asan
+  ccache:
+    name: oly-ccache

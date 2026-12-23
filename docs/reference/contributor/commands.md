@@ -10,7 +10,7 @@ The `./spur` tasks of the engine repository, run from Git Bash at the repository
 - A task that builds or tests re-runs itself in the container its preset needs ([Services](#services)). Typed inside another container, it exits with 64.
 - `PRESET=<name>` chooses the preset of a task that takes one ([Presets](#presets)). The arguments after the task go to the tool it runs (`ctest` for the test tasks).
 - These host variables reach the container, and one unset on the host stays unset in it: `PRESET`, `OLY_FUZZ_SEED`, `OLY_FUZZ_OPS` and `CTEST_PARALLEL_LEVEL`.
-- The compiler cache is on in the `dev`, `wasm` and `windows` containers: `CCACHE_DIR` is `/app/build/.ccache`, `CCACHE_MAXSIZE` is `500M`, and `CMAKE_C_COMPILER_LAUNCHER` and `CMAKE_CXX_COMPILER_LAUNCHER` are `ccache`. A host variable of the same name replaces each default.
+- The compiler cache is on in the `dev`, `wasm` and `windows` containers: `CCACHE_DIR` is `/ccache`, the Docker volume `oly-ccache` that every checkout shares, `CCACHE_MAXSIZE` is `5G`, and `CMAKE_C_COMPILER_LAUNCHER` and `CMAKE_CXX_COMPILER_LAUNCHER` are `ccache`. A host variable of the same name replaces each default; CI sets `/app/build/.ccache` and `500M`. `docker volume rm oly-ccache` empties the cache; `./spur clean` keeps it.
 - Every build task runs at most 6 jobs.
 - `test` and `check` run 6 tests at a time in the `dev` and `wasm` containers, and one at a time in `windows`. A `CTEST_PARALLEL_LEVEL` set on the host replaces the 6; CI sets 4.
 - An image that has no `docker` and no `OLY_TOOLCHAIN` stops the task with exit code 69: rebuild the images with `./spur images`.

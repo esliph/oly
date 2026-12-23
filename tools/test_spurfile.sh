@@ -49,8 +49,8 @@ new_checkout() {
 }
 
 # run_task <directory> <task> [arguments...]: leaves the exit code in $status; the output is in $work/out and $work/err.
-# TEST_TOOLCHAIN is the image the task runs in; unset, the task runs on the host. TEST_PRESET and TEST_PARALLEL are the
-# host's PRESET and CTEST_PARALLEL_LEVEL.
+# TEST_TOOLCHAIN is the image the task runs in; unset, the task runs on the host. TEST_PRESET, TEST_PARALLEL and
+# TEST_CACHE are the host's PRESET, CTEST_PARALLEL_LEVEL and CCACHE_DIR.
 run_task() {
   directory=$1
   shift
@@ -61,9 +61,9 @@ run_task() {
 
   (
     cd "$directory" &&
-      env -u OLY_TOOLCHAIN -u OLY_CHECKOUT -u PRESET -u CTEST_PARALLEL_LEVEL \
+      env -u OLY_TOOLCHAIN -u OLY_CHECKOUT -u PRESET -u CTEST_PARALLEL_LEVEL -u CCACHE_DIR -u CCACHE_MAXSIZE \
         ${TEST_TOOLCHAIN:+OLY_TOOLCHAIN=$TEST_TOOLCHAIN} ${TEST_PRESET:+PRESET=$TEST_PRESET} \
-        ${TEST_PARALLEL:+CTEST_PARALLEL_LEVEL=$TEST_PARALLEL} PATH="${TEST_PATH_PREFIX:-}$stubs:$PATH" sh ./spur "$@"
+        ${TEST_PARALLEL:+CTEST_PARALLEL_LEVEL=$TEST_PARALLEL} ${TEST_CACHE:+CCACHE_DIR=$TEST_CACHE} PATH="${TEST_PATH_PREFIX:-}$stubs:$PATH" sh ./spur "$@"
   ) > "$work/out" 2> "$work/err" || status=$?
 }
 
@@ -138,6 +138,17 @@ new_checkout CASE
 check "two checkouts have different keys" [ "$(key_of "$work/one")" != "$(key_of "$work/two")" ]
 check "one checkout keeps its key" [ "$(key_of "$work/one")" = "$(key_of "$work/one")" ]
 check "on Windows the case of the path does not change the key" [ "$(windows_key_of "$work/case")" = "$(windows_key_of "$work/CASE")" ]
+
+run_task "$work/one" dev true
+
+check "the compiler cache is the volume every checkout shares" docker_line_has "-e CCACHE_DIR=/ccache -e CCACHE_MAXSIZE=5G"
+
+TEST_CACHE=/app/build/.ccache
+run_task "$work/one" dev true
+
+check "the cache folder of the host wins" docker_line_has "-e CCACHE_DIR=/app/build/.ccache"
+
+TEST_CACHE=
 
 key=$(key_of "$work/one")
 
