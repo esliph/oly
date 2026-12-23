@@ -115,6 +115,10 @@ The rules are split by the side that applies them. `moveCamera` (`app::Update`) 
 
 `plugins/math/` is types and inline functions, with no system and no `install`, so it is an `INTERFACE` library with no `PLUGINS`: a 2D and a 3D game use it. Its `.oly` declares `Vector2` and `Random`, so a component or a resource holds them and a save covers them. The functions that must give the same bits on `native` and `web` use only integers, basic operations, `sqrt`, `fmod` and `remainder`. `approach`, `rotate`, `directionOf`, `angleOf`, `springStep` and `advanceSpring` call functions that differ between the two libraries, so they are outside that guarantee ([math](../../reference/plugins/math.md#same-bits-on-native-and-web)).
 
+## crowd2d
+
+`plugins/crowd2d/` is headers only, with no `.oly`, no phase, no system and no `install`, so it is an `INTERFACE` library. `PointGrid<T>` is a counting sort into a table of cells whose sides are powers of two, with about as many cells as points: a cell coordinate is taken modulo the side, so the memory follows the number of points and the world needs no limits. Two far cells may share a place, and the distance filter drops the extra points. The game holds the grid as a resource, fills it in a system of its own and reads it from another ([crowd2d](../../reference/plugins/crowd2d.md)).
+
 ## canvas2d
 
 `plugins/canvas2d/` is a CPU writer over the `render2d::TriangleList`: `Canvas` appends vertices, indices and batches and holds no GPU object. It has no `.oly`, no phase, no system and no `install`, so it is built only with `OLY_BUILD_NATIVE_HOST`, as `render2d` is. The drawing and the order by layer are `render2d`'s.

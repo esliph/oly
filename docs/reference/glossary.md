@@ -212,6 +212,12 @@ The names of the docs and of the code. One concept has one name, the same in C++
 | random generator: 64 bits of state that give a repeatable sequence | `Random`; `nextBits`, `unit`, `between`, `below` | the same name in the schema | the same name |
 | hash: a number from 0 to 1 that depends only on a key or an entity | `hashUnit` | — | — |
 
+## crowd2d
+
+| Term: meaning | C++ (`oly::crowd2d`) | C API | TypeScript |
+|---|---|---|---|
+| point grid: the points of the agents, rebuilt each step, that answers which of them lie within a radius | `PointGrid<T>`; `clear`, `add`, `build`, `forEachWithin` | — | — |
+
 ## Assets
 
 | Term: meaning | C++ (`oly::assets`) | C API | TypeScript |

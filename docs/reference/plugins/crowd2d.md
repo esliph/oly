@@ -1,0 +1,66 @@
+# crowd2d
+
+[Reference](../../README.md#reference) · [Plugins](README.md)
+
+A grid of points that finds the neighbours of many agents. The game owns it, chooses what a neighbour carries and writes the system that fills it.
+
+## Turn it on
+
+`PLUGINS crowd2d` in `oly_add_game` ([CMake](../cmake.md)). It brings `math`.
+
+```cmake
+oly_add_game(<target>
+  ENVIRONMENT native
+  DIMENSION 2d
+  SCHEMA ${CMAKE_CURRENT_SOURCE_DIR}/<game>.oly
+  SOURCES ${gameSources}
+  DEPENDS ecs app input native_host
+  PLUGINS crowd2d)
+```
+
+| | |
+|---|---|
+| CMake target | `oly::crowd2d`, an `INTERFACE` library |
+| C++ namespace and headers | `oly::crowd2d`, `oly/crowd2d/point_grid.hpp` |
+| install | none: the plugin has no `plugin.hpp`, so `setUpGame` installs nothing |
+| schema | none: it has no `.oly`, so it has no TypeScript form |
+| environments | `native` and `web` |
+
+## `PointGrid<T>`
+
+`T` is what a neighbour carries: a trivially copyable and default constructible struct with `float x` and `float y`. A type with a `z` does not compile, as in `math::vectorOf`.
+
+```cpp
+struct Neighbour {
+  float x;
+  float y;
+  float velocityX;
+  float velocityY;
+  oly::ecs::Entity entity;
+};
+
+world.insertResource(oly::crowd2d::PointGrid<Neighbour>{30.0f});
+```
+
+| Member | Contract |
+|---|---|
+| `explicit PointGrid(float cellSize)` | finite and above 0, or a contract error. About the usual search radius; it changes the speed, never which points are found |
+| `void clear()` | removes every added point and keeps the memory |
+| `void add(const T& point)` | `x` and `y` finite and within 2^30 cells of the origin, or a contract error |
+| `void build()` | makes the added points searchable. It allocates nothing once the grid has held as many points |
+| `void forEachWithin(const math::Vector2& center, float radius, F&& visit) const` | calls `visit(const T&)` once for each point at a distance `<= radius`, the agent itself included |
+| `uint32_t size() const` | the points of the last `build` |
+
+- **Order of calls.** `clear`, `add` for each agent, `build`, then searches. A search between an `add` or a `clear` and the next `build` is a contract error. A grid that was never filled answers with nothing. Without a `clear`, a `build` also holds the points added before.
+- **Search arguments.** `center` finite and within the same range as a point, `radius` finite and at least 0, or a contract error. A radius larger than a cell is valid and visits more cells.
+- **Exact distance.** The grid filters by distance, so the game does not. A point on the border counts, at any `cellSize` and far from the origin.
+- **Order of visits.** Unspecified, and the same for the same sequence of calls and the same `cellSize`, on `native` and `web`. A query iterates in the same order on any thread count and after a restore, so a sum of `float` over the neighbours repeats.
+- **Threads.** Searches share nothing: any number run at once, `eachParallel` included. The other members are for one thread.
+- **Save.** The grid is not in a save. A game builds it in each step before it reads it, so a restored game needs nothing.
+
+## Limits
+
+- It is 2D and C++ only.
+- There is no "nearest" query.
+- A search has no limit of neighbours: in a dense cell it visits every one.
+- An entity destroyed after `build` stays in the grid until the next `build`. Check that it is alive before you read its components.
