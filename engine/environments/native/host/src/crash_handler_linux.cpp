@@ -74,8 +74,10 @@ namespace oly::native_host {
         }
       }
 
-      std::strncpy(destination, base, NameCapacity - 1);
-      destination[NameCapacity - 1] = '\0';
+      const size_t length = strnlen(base, NameCapacity - 1);
+
+      std::memcpy(destination, base, length);
+      destination[length] = '\0';
     }
 
     void readBuildId(const dl_phdr_info& info) {
