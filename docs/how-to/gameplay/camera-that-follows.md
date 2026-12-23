@@ -115,7 +115,7 @@ engine.world().insertResource(game::CameraFollow{});
 engine.addSystem<&followWithSpring>(oly::app::UpdateAfter{}, "followWithSpring");
 ```
 
-The spring gives different bits on `native` and `web`: keep it to what the hash of the world does not need.
+The spring gives different bits on `native` and `web`. When the hash of the world must be equal on both, leave `Camera` and `CameraFollow` out of it, and do not let the simulation read them.
 
 ## In TypeScript
 

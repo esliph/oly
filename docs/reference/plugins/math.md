@@ -138,4 +138,4 @@ There is no global generator. A system that draws takes the resource that holds 
 
 ## Same bits on native and web
 
-Every function above gives the same bits on `native` and `web`, except `approach`, `rotate`, `directionOf`, `angleOf`, `springStep` and `advanceSpring`, which use math functions that differ between the two libraries. When the hash of the world must be equal on `native` and `web`, use `approach` and the spring only for cameras and effects. The guarantee holds for code compiled with `-ffp-contract=off`, which the game's target receives; a library a game adds by itself does not.
+Every function above gives the same bits on `native` and `web`, except `approach`, `rotate`, `directionOf`, `angleOf`, `springStep` and `advanceSpring`, which use math functions that differ between the two libraries. When the hash of the world must be equal on `native` and `web`, use `approach` and the spring only for cameras and effects: leave their values out of the hash, and do not let the simulation read them. The guarantee holds for code compiled with `-ffp-contract=off`, which the game's target receives; a library a game adds by itself does not.

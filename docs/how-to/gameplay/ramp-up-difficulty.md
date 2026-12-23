@@ -2,7 +2,7 @@
 
 [Docs](../../README.md#how-to-guides)
 
-Spawn a wave every five seconds, each with more and faster enemies than the last, and start again from the first wave when a new round starts. It assumes a game made from the template ([The game template](../../reference/game-template.md)): the functions go in a file of `native/`, declared in `native/systems.hpp`, and the registration goes in `onStart` of `desktop/main.cpp`. It also assumes `PLUGINS math` in `cmake/game.cmake` ([math](../../reference/plugins/math.md)).
+Spawn a wave every five seconds, each with more enemies than the last and faster ones up to a top speed, and start again from the first wave when a new round starts. It assumes a game made from the template ([The game template](../../reference/game-template.md)): the functions go in a file of `native/`, declared in `native/systems.hpp`, and the registration goes in `onStart` of `desktop/main.cpp`. It also assumes `PLUGINS math` in `cmake/game.cmake` ([math](../../reference/plugins/math.md)).
 
 ## Schema
 
@@ -58,7 +58,7 @@ OLY_STATE_HOOK(startWaves) {
 }
 ```
 
-`wave` is copied before the loop: each `spawn` is a structural change, and it invalidates the reference `difficulty`.
+The speed stops growing at `TopSpeed`, after `RampWaves` waves. `wave` is copied before the loop: each `spawn` is a structural change, and it invalidates the reference `difficulty`.
 
 **Where you own the `Engine`** (native):
 
@@ -70,7 +70,7 @@ A counter that must survive the round goes in a `.oly` `resource` instead, read 
 
 ## In TypeScript
 
-The counter can live in the closure of the hook: each round creates a new closure, so it restarts.
+The counter can live in the closure of the hook: each round creates a new closure, so it restarts. Here the speed grows by 10 each wave, with no top speed.
 
 ```ts
 engine.onEnter(playing, "startWaves", (context) => {

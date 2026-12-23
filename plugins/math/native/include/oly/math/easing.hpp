@@ -5,6 +5,7 @@
 namespace oly::math {
 
   // Every curve clamps `amount` to 0..1: a timer usually ends a little past its duration.
+
   inline float easeInQuadratic(float amount) {
     const float position = saturate(amount);
 
