@@ -64,3 +64,4 @@ world.insertResource(oly::crowd2d::PointGrid<Neighbour>{30.0f});
 - There is no "nearest" query.
 - A search has no limit of neighbours: in a dense cell it visits every one.
 - An entity destroyed after `build` stays in the grid until the next `build`. Check that it is alive before you read its components.
+- A long, narrow world is slower than a square one: with 26 000 agents in a strip 180 units high, a step costs 1.5 to 2.1 times a grid whose cells cover the bounds of the points ([benchmark record](../benchmarks/crowd2d/README.md)).
