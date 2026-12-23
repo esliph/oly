@@ -10,6 +10,7 @@
 #include "oly/shapes2d/geometry.hpp"
 
 namespace {
+
   using oly::shapes2d::Obb;
   using oly::shapes2d::Penetration;
   using oly::shapes2d::WorldCapsule;
@@ -40,7 +41,6 @@ namespace {
 
   Obb randomObb(std::mt19937& generator) {
     const float angle = uniform(generator, 0.0f, 2.0f * std::numbers::pi_v<float>);
-
     return Obb{uniform(generator, -3.0f, 3.0f), uniform(generator, -3.0f, 3.0f), uniform(generator, 0.1f, 2.0f),
                uniform(generator, 0.1f, 2.0f), std::cos(angle), std::sin(angle)};
   }
@@ -131,6 +131,7 @@ namespace {
       }
     }
   }
+
 }
 
 TEST_CASE("penetration of circle and circle") {

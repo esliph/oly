@@ -11,6 +11,7 @@
 #include "oly/core/type_name.hpp"
 
 namespace oly::ecs {
+
   using ResourceId = uint32_t;
 
   struct ResourceInfo {
@@ -31,6 +32,7 @@ namespace oly::ecs {
   std::optional<ResourceId> findResourceId(core::StableId stableId) noexcept;
 
   namespace detail {
+
     ResourceId registerResource(const ResourceInfo& info, std::string_view cppName);
 
     template <class U>
@@ -90,6 +92,7 @@ namespace oly::ecs {
         return insertionOrder_;
       }
     };
+
   }
 
   // Dense ID, assigned on the first call for each type: it depends on the order of those calls,
@@ -98,4 +101,5 @@ namespace oly::ecs {
   ResourceId resourceId() {
     return detail::resourceIdOf<std::remove_cvref_t<T>>();
   }
+
 }

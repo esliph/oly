@@ -36,10 +36,10 @@ let schedulerInternals!: SchedulerInternals;
 
 /**
  * Tasks on the game clock (the Engine's `time`), fired in step 2 of the fixed step and only in a non-paused step. The
- * same object in `engine.schedule` and in `context.schedule`. The timing rule lives in the C++ core; here are the
- * usage validation and the closures.
+ * same object in `engine.schedule` and in `context.schedule`. The timing rule lives in the C++ core.
  */
 export class Scheduler {
+
   readonly #runtime: Runtime;
   readonly #bridge: Bridge;
   readonly #engineHandle: number;
@@ -71,7 +71,7 @@ export class Scheduler {
     this.#assertUsable = assertUsable;
   }
 
-  /** Fires once, in the step whose start reaches `time + delaySeconds`. Delay finite and ≥ 0. */
+  /** Fires once, in the step whose start reaches `time + delaySeconds`. */
   after(delaySeconds: number, callback: TaskFunction): TaskHandle {
     this.#assertUsable("after");
 
@@ -84,7 +84,7 @@ export class Scheduler {
     return this.#schedule(delaySeconds, 0, callback);
   }
 
-  /** First firing at `time + intervalSeconds`, then every interval, without drift. Interval finite and > 0. */
+  /** First firing at `time + intervalSeconds`, then every interval, without drift. */
   every(intervalSeconds: number, callback: TaskFunction): TaskHandle {
     this.#assertUsable("every");
 
@@ -100,6 +100,7 @@ export class Scheduler {
   /** false if the task already finished or was cancelled. Cancelling an `every` discards the closure. */
   cancel(handle: TaskHandle): boolean {
     this.#assertUsable("cancel");
+
     const ref = this.#refOf("cancel", handle);
 
     return this.#bridge.engineCancelTask(this.#engineHandle, ref.slot, ref.generation);
@@ -107,28 +108,31 @@ export class Scheduler {
 
   isPending(handle: TaskHandle): boolean {
     this.#assertUsable("isPending");
+
     const ref = this.#refOf("isPending", handle);
 
     return this.#bridge.engineIsTaskPending(this.#engineHandle, ref.slot, ref.generation);
   }
 
-  /**
-   * Cancels a pending task when the machine changes state or stops (true); false if it already finished or was cancelled. Throws
-   * ContractError for a machine that is not declared or one that is not active.
-   */
+  /** Cancels a pending task when the machine changes state or stops (true); false if it already finished or was cancelled. */
   scopeTo(handle: TaskHandle, machine: Machine): boolean {
     this.#assertUsable("scopeTo");
-    const ref = this.#refOf("scopeTo", handle);
 
-    return this.#bridge.engineScopeTaskTo(this.#engineHandle, ref.slot, ref.generation, activeMachineIdOf(this.#runtime, this.#bridge, this.#engineHandle, machine, "scopeTo"));
+    const ref = this.#refOf("scopeTo", handle);
+    const machineId = activeMachineIdOf(this.#runtime, this.#bridge, this.#engineHandle, machine, "scopeTo");
+
+    return this.#bridge.engineScopeTaskTo(this.#engineHandle, ref.slot, ref.generation, machineId);
   }
 
   #schedule(delaySeconds: number, intervalSeconds: number, callback: TaskFunction): TaskHandle {
     const scriptId = this.#nextScriptId++;
     const ref = this.#bridge.engineScheduleScriptTask(this.#engineHandle, delaySeconds, intervalSeconds, scriptId);
     const handle = Object.freeze({}) as TaskHandle;
+
     this.#refs.set(handle, ref);
+
     const context = new TaskContext(scriptId, handle, this.#runtime, this.#bridge, this.#engineHandle, this.#world, this.#actions, this);
+
     this.#tasks.set(scriptId, { callback, context });
 
     return handle;

@@ -3,6 +3,7 @@
 #include "systems.hpp"
 
 namespace enxame {
+
   // The turrets follow through propagateTransforms, which runs in the Propagation phase, after Update.
   void moveVehicles(oly::app::Query<oly::essentials2d::Position, oly::essentials2d::Rotation, game::VehicleMotion> vehicles, const oly::app::StepInfo& step) {
     const float deltaTime = step.fixedDeltaTime;
@@ -14,4 +15,5 @@ namespace enxame {
       rotation.angle = motion.angle;
     });
   }
+
 }

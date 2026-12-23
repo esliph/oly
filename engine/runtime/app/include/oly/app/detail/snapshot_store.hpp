@@ -8,6 +8,7 @@
 #include "oly/ecs/resource.hpp"
 
 namespace oly::app::detail {
+
   // The two instances of one snapshot type. Which one is the front is the Engine's single index, so the entry holds none.
   struct SnapshotEntry {
     std::array<void*, 2> instances{};
@@ -45,6 +46,7 @@ namespace oly::app::detail {
 
       std::unique_ptr<T> first = std::make_unique<T>();
       std::unique_ptr<T> second = std::make_unique<T>();
+
       auto entry = std::make_unique<SnapshotEntry>();
       entry->instances = {first.get(), second.get()};
       entry->destroy = [](void* instance) noexcept { delete static_cast<T*>(instance); };
@@ -56,10 +58,12 @@ namespace oly::app::detail {
       }
 
       byId_[id] = entries_.back().get();
+
       first.release();
       second.release();
 
       return true;
     }
   };
+
 }

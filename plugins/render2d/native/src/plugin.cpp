@@ -13,7 +13,9 @@
 #include "renderer.hpp"
 
 namespace oly::render2d {
+
   namespace {
+
     static_assert(std::tuple_size_v<decltype(TileChunk::tiles)> == ChunkTiles);
 
     void planChunks(app::Extracted<detail::DrawList> drawList, app::FrameRes<detail::ChunkResidency> residency, app::FrameRes<Statistics> statistics) {
@@ -23,6 +25,7 @@ namespace oly::render2d {
     void drawFrame(app::FrameRes<Device> device, app::Extracted<detail::DrawList> drawList, app::FrameRes<detail::ChunkResidency> residency, app::FrameRes<const View> view, app::FrameRes<Statistics> statistics) {
       const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
       detail::Renderer& renderer = device->renderer();
+
       device->setMeasureGpu(statistics->measureGpu);
       statistics->gpuNanoseconds = device->lastGpuNanoseconds();
 
@@ -32,14 +35,17 @@ namespace oly::render2d {
 
       for (const uint32_t index : residency->uploads()) {
         const detail::ExtractedChunk& chunk = drawList->chunks[index];
+
         renderer.upload(chunk.entity, chunk.tiles);
       }
 
       renderer.draw(*device, *drawList, *view);
 
       const std::chrono::steady_clock::duration elapsed = std::chrono::steady_clock::now() - start;
+
       statistics->renderNanoseconds = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count());
     }
+
   }
 
   void installWithoutDevice(app::Engine& engine) {
@@ -71,4 +77,5 @@ namespace oly::render2d {
     installWithoutDevice(engine);
     engine.addSystem<&drawFrame>(app::Render{}, "render2d.drawFrame").after<&planChunks>();
   }
+
 }

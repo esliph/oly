@@ -9,7 +9,9 @@ using namespace oly::input;
 TEST_CASE("applyTo replays in arrival order") {
   ActionMap map;
   const ButtonAction jump = map.declareButton("jump");
+
   map.bind(jump, Key::Space);
+
   InputQueue queue;
 
   queue.buttonDown(Key::Space);
@@ -29,7 +31,9 @@ TEST_CASE("applyTo replays in arrival order") {
 TEST_CASE("releaseAll replays between the presses that surround it") {
   ActionMap map;
   const ButtonAction jump = map.declareButton("jump");
+
   map.bind(jump, Key::Space);
+
   InputQueue queue;
 
   queue.buttonDown(Key::Space);
@@ -44,8 +48,10 @@ TEST_CASE("releaseAll replays between the presses that surround it") {
 TEST_CASE("applyTo with nothing queued changes nothing") {
   ActionMap map;
   const ButtonAction jump = map.declareButton("jump");
+
   map.bind(jump, Key::Space);
   map.buttonDown(Key::Space);
+
   InputQueue queue;
 
   queue.applyTo(map);

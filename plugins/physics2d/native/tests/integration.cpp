@@ -10,6 +10,7 @@
 #include "oly/physics2d/schema.generated.hpp"
 
 namespace {
+
   constexpr double FixedStep = 1.0 / 60;
 
   struct Fixture {
@@ -19,8 +20,10 @@ namespace {
     Fixture() {
       engine.declareEvent<oly::physics2d::ContactBegan>();
       engine.declareEvent<oly::physics2d::ContactEnded>();
+
       engine.installPlugin<oly::essentials2d::Plugin>();
       engine.installPlugin<oly::physics2d::Plugin>();
+
       engine.frame(0.0);
     }
 
@@ -30,6 +33,7 @@ namespace {
       }
     }
   };
+
 }
 
 TEST_CASE("a body moves by its velocity each step") {
@@ -40,6 +44,7 @@ TEST_CASE("a body moves by its velocity each step") {
 
   CHECK(fixture.world.get<oly::essentials2d::Position>(entity).x == doctest::Approx(4.0f));
   CHECK(fixture.world.get<oly::essentials2d::Position>(entity).y == doctest::Approx(-4.0f));
+
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -51,5 +56,6 @@ TEST_CASE("an entity with no Body does not move") {
 
   CHECK(fixture.world.get<oly::essentials2d::Position>(entity).x == doctest::Approx(1.0f));
   CHECK(fixture.world.get<oly::essentials2d::Position>(entity).y == doctest::Approx(2.0f));
+
   CHECK_INVARIANTS(fixture.world);
 }

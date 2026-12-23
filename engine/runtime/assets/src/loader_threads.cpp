@@ -7,6 +7,7 @@
 #include "oly/assets/loader.hpp"
 
 namespace oly::assets::detail {
+
   LoaderThreads::LoaderThreads(uint32_t threadCount, uint32_t pollMilliseconds, AssetSource& source)
     : source_(source),
       pollInterval_(OLY_HAS_THREADS == 0 ? 0 : pollMilliseconds),
@@ -14,9 +15,12 @@ namespace oly::assets::detail {
     if (OLY_HAS_THREADS == 0) {
       threadCount = 0;
     }
+
     threads_.reserve(threadCount);
+
     for (uint32_t index = 0; index < threadCount; ++index) {
       const bool polls = index == 0 && pollInterval_.count() > 0;
+
       threads_.emplace_back([this, polls] { work(polls); });
     }
   }
@@ -24,9 +28,12 @@ namespace oly::assets::detail {
   LoaderThreads::~LoaderThreads() {
     {
       const std::lock_guard<std::mutex> lock(mutex_);
+
       stopping_ = true;
     }
+
     requestReady_.notify_all();
+
     for (std::thread& thread : threads_) {
       thread.join();
     }
@@ -35,9 +42,11 @@ namespace oly::assets::detail {
   void LoaderThreads::submit(LoadRequest request) {
     {
       const std::lock_guard<std::mutex> lock(mutex_);
+
       requests_.push_back(std::move(request));
       ++submitted_;
     }
+
     requestReady_.notify_one();
   }
 
@@ -47,27 +56,34 @@ namespace oly::assets::detail {
     }
 
     std::unique_lock<std::mutex> lock(mutex_);
+
     if (waitForEveryRequest) {
       resultReady_.wait(lock, [this] { return finished_ == submitted_; });
     }
+
     return std::exchange(results_, {});
   }
 
   void LoaderThreads::watch(std::vector<FileStamp> files) {
     const std::lock_guard<std::mutex> lock(mutex_);
+
     watchedFiles_ = std::move(files);
   }
 
   void LoaderThreads::pollNow() {
     std::vector<FileStamp> files;
+
     {
       const std::lock_guard<std::mutex> lock(mutex_);
+
       files = watchedFiles_;
     }
 
     std::vector<FileStamp> changed;
+
     for (FileStamp& file : files) {
       const std::optional<uint64_t> stamp = source_.modificationStamp(file.filePart);
+
       if (stamp != file.stamp) {
         changed.push_back(FileStamp{std::move(file.filePart), stamp});
       }
@@ -75,6 +91,7 @@ namespace oly::assets::detail {
 
     if (!changed.empty()) {
       const std::lock_guard<std::mutex> lock(mutex_);
+
       changedFiles_.insert(changedFiles_.end(), std::make_move_iterator(changed.begin()), std::make_move_iterator(changed.end()));
     }
   }
@@ -82,6 +99,7 @@ namespace oly::assets::detail {
   std::vector<FileStamp> LoaderThreads::takeChangedFiles() {
     if (threads_.empty() && pollInterval_.count() > 0) {
       const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+
       if (now >= nextPollWithoutThreads_) {
         pollNow();
         nextPollWithoutThreads_ = now + pollInterval_;
@@ -89,6 +107,7 @@ namespace oly::assets::detail {
     }
 
     const std::lock_guard<std::mutex> lock(mutex_);
+
     return std::exchange(changedFiles_, {});
   }
 
@@ -96,6 +115,7 @@ namespace oly::assets::detail {
     std::chrono::steady_clock::time_point nextPoll = std::chrono::steady_clock::now() + pollInterval_;
     const auto isWoken = [this] { return stopping_ || !requests_.empty(); };
     std::unique_lock<std::mutex> lock(mutex_);
+
     for (;;) {
       // Checked between loads too, so a long queue of loads does not hold polling back.
       if (polls && std::chrono::steady_clock::now() >= nextPoll) {
@@ -110,13 +130,17 @@ namespace oly::assets::detail {
       } else {
         requestReady_.wait(lock, isWoken);
       }
+
       if (stopping_) {
         return;
       }
+
       if (requests_.empty()) {
         continue;
       }
+
       const LoadRequest request = std::move(requests_.front());
+
       requests_.pop_front();
       lock.unlock();
 
@@ -147,10 +171,14 @@ namespace oly::assets::detail {
   void LoaderThreads::runQueuedHere() {
     while (!requests_.empty()) {
       const LoadRequest request = std::move(requests_.front());
+
       requests_.pop_front();
+
       LoadResult result = run(request);
+
       results_.push_back(std::move(result));
       ++finished_;
     }
   }
+
 }

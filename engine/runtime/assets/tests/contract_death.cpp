@@ -16,6 +16,7 @@
 #include "oly/ecs/world.hpp"
 
 namespace assets_death {
+
   struct Note {
     int value = 0;
   };
@@ -23,6 +24,7 @@ namespace assets_death {
   struct Other {
     int value = 0;
   };
+
 }
 
 template <>
@@ -36,6 +38,7 @@ struct oly::core::Identity<assets_death::Other> {
 };
 
 namespace {
+
   using namespace oly::assets;
 
   const std::vector<const char*>* g_required = nullptr;
@@ -88,12 +91,14 @@ namespace {
 
   void loadWithoutLoader() {
     Fixture fixture;
+
     fixture.server.load<assets_death::Note>("a.bin");
   }
 
   void loadWithoutSource() {
     oly::ecs::World world;
     AssetServer server(world, {.loaderThreads = 0, .deterministic = true}, [] { return static_cast<AssetSource*>(nullptr); });
+
     server.registerLoader<assets_death::Note>(".txt", loadNote);
     server.load<assets_death::Note>("a.txt");
   }
@@ -101,6 +106,7 @@ namespace {
   void releaseBelowZero() {
     Fixture fixture;
     const Handle<assets_death::Note> handle = fixture.server.load<assets_death::Note>("a.txt");
+
     fixture.step();
     fixture.server.release(handle.untyped);
     fixture.server.release(handle.untyped);
@@ -110,6 +116,7 @@ namespace {
   void releaseStaleHandle() {
     Fixture fixture;
     const Handle<assets_death::Note> handle = fixture.server.load<assets_death::Note>("a.txt");
+
     fixture.server.release(handle.untyped);
     fixture.step();
     fixture.server.release(handle.untyped);
@@ -117,11 +124,13 @@ namespace {
 
   void registerExtensionTwice() {
     Fixture fixture;
+
     fixture.server.registerLoader<assets_death::Note>(".txt", loadNote);
   }
 
   void registerAfterLoad() {
     Fixture fixture;
+
     fixture.server.load<assets_death::Note>("a.txt");
     fixture.server.registerLoader<assets_death::Note>(".other", loadNote);
   }
@@ -129,6 +138,7 @@ namespace {
   void dependencyOutOfRange() {
     Fixture fixture;
     const Handle<assets_death::Note> parent = fixture.server.load<assets_death::Note>("b.note");
+
     fixture.step();
     fixture.server.dependency<assets_death::Note>(parent, 1);
   }
@@ -136,6 +146,7 @@ namespace {
   void dependencyWrongType() {
     Fixture fixture;
     const Handle<assets_death::Note> parent = fixture.server.load<assets_death::Note>("b.note");
+
     fixture.step();
     fixture.server.dependency<assets_death::Other>(parent, 0);
   }
@@ -145,6 +156,7 @@ namespace {
     void (*run)();
     std::vector<const char*> required;
   };
+
 }
 
 int main(int argumentCount, char** arguments) {
@@ -168,12 +180,15 @@ int main(int argumentCount, char** arguments) {
     if (std::strcmp(deathCase.name, arguments[1]) == 0) {
       g_required = &deathCase.required;
       oly::core::setAssertHandler(handler);
+
       deathCase.run();
       std::fprintf(stderr, "case \"%s\" ended without an assert\n", arguments[1]);
+
       return 1;
     }
   }
 
   std::fprintf(stderr, "unknown case \"%s\"\n", arguments[1]);
+
   return 64;
 }

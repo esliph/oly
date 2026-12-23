@@ -9,6 +9,7 @@
 #endif
 
 namespace {
+
   std::atomic<size_t> g_count{0};
 
   void* allocate(size_t size) {
@@ -51,6 +52,7 @@ namespace {
 
     throw std::bad_alloc();
   }
+
 }
 
 size_t allocationCount() noexcept {
@@ -60,9 +62,11 @@ size_t allocationCount() noexcept {
 void* operator new(size_t size) {
   return allocate(size);
 }
+
 void* operator new[](size_t size) {
   return allocate(size);
 }
+
 void* operator new(size_t size, const std::nothrow_t&) noexcept {
   try {
     return allocate(size);
@@ -70,6 +74,7 @@ void* operator new(size_t size, const std::nothrow_t&) noexcept {
     return nullptr;
   }
 }
+
 void* operator new[](size_t size, const std::nothrow_t&) noexcept {
   try {
     return allocate(size);
@@ -77,12 +82,15 @@ void* operator new[](size_t size, const std::nothrow_t&) noexcept {
     return nullptr;
   }
 }
+
 void* operator new(size_t size, std::align_val_t alignment) {
   return allocateAligned(size, alignment);
 }
+
 void* operator new[](size_t size, std::align_val_t alignment) {
   return allocateAligned(size, alignment);
 }
+
 void* operator new(size_t size, std::align_val_t alignment, const std::nothrow_t&) noexcept {
   try {
     return allocateAligned(size, alignment);
@@ -90,6 +98,7 @@ void* operator new(size_t size, std::align_val_t alignment, const std::nothrow_t
     return nullptr;
   }
 }
+
 void* operator new[](size_t size, std::align_val_t alignment, const std::nothrow_t&) noexcept {
   try {
     return allocateAligned(size, alignment);
@@ -101,36 +110,47 @@ void* operator new[](size_t size, std::align_val_t alignment, const std::nothrow
 void operator delete(void* pointer) noexcept {
   std::free(pointer);
 }
+
 void operator delete[](void* pointer) noexcept {
   std::free(pointer);
 }
+
 void operator delete(void* pointer, size_t) noexcept {
   std::free(pointer);
 }
+
 void operator delete[](void* pointer, size_t) noexcept {
   std::free(pointer);
 }
+
 void operator delete(void* pointer, const std::nothrow_t&) noexcept {
   std::free(pointer);
 }
+
 void operator delete[](void* pointer, const std::nothrow_t&) noexcept {
   std::free(pointer);
 }
+
 void operator delete(void* pointer, std::align_val_t) noexcept {
   alignedFree(pointer);
 }
+
 void operator delete[](void* pointer, std::align_val_t) noexcept {
   alignedFree(pointer);
 }
+
 void operator delete(void* pointer, size_t, std::align_val_t) noexcept {
   alignedFree(pointer);
 }
+
 void operator delete[](void* pointer, size_t, std::align_val_t) noexcept {
   alignedFree(pointer);
 }
+
 void operator delete(void* pointer, std::align_val_t, const std::nothrow_t&) noexcept {
   alignedFree(pointer);
 }
+
 void operator delete[](void* pointer, std::align_val_t, const std::nothrow_t&) noexcept {
   alignedFree(pointer);
 }

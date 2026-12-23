@@ -4,7 +4,7 @@ import { ContractError, SchemaMismatchError } from "./errors.js";
 import { scalarSize, type ComponentLayout } from "./layout.js";
 import { findDescriptor, firstDifference, type ExpectedDescriptor } from "./load_check.js";
 import type { OlyModule, OlyModuleFactory } from "./module.js";
-import type { ActionKind, ActionType, EnumType, EventType, Machine, Namespace, SchemaType, State, StructType } from "./schema.js";
+import type { ActionKind, ActionType, EnumType, EventType, FieldSpec, Machine, Namespace, SchemaType, State, StructType } from "./schema.js";
 import { World } from "./world.js";
 
 interface RuntimeInternals {
@@ -22,7 +22,6 @@ let runtimeInternals!: RuntimeInternals;
 const Unresolved = 0xffffffff;
 const actionKindCodes: readonly ActionKind[] = ["button", "axis2d", "pointer"];
 
-// Compares an imported type with the module's descriptor of it and reports the first difference, with the `label` of its kind.
 function checkDescribed(module: OlyModule, problems: string[], label: string, name: string, stableId: bigint, expected: ExpectedDescriptor, mustExist: boolean): void {
   const index = findDescriptor(module, stableId);
 
@@ -42,21 +41,38 @@ function checkDescribed(module: OlyModule, problems: string[], label: string, na
 }
 
 function checkStruct(module: OlyModule, problems: string[], struct: StructType): void {
-  checkDescribed(module, problems, "struct", struct.name, struct.stableId, { kind: "struct", size: struct.layout.size, alignment: struct.layout.alignment, layout: struct.layout, valueNames: null }, true);
+  const { layout } = struct;
+  const expected: ExpectedDescriptor = { kind: "struct", size: layout.size, alignment: layout.alignment, layout, valueNames: null };
+
+  checkDescribed(module, problems, "struct", struct.name, struct.stableId, expected, true);
 }
 
 function checkEnum(module: OlyModule, problems: string[], enumeration: EnumType): void {
   const size = scalarSize(enumeration.storage);
+  const expected: ExpectedDescriptor = { kind: "enum", size, alignment: size, layout: null, valueNames: enumeration.valueNames };
 
-  checkDescribed(module, problems, "enum", enumeration.name, enumeration.stableId, { kind: "enum", size, alignment: size, layout: null, valueNames: enumeration.valueNames }, true);
+  checkDescribed(module, problems, "enum", enumeration.name, enumeration.stableId, expected, true);
 }
 
-// Adds each struct and enum that the fields of `layout` name, through arrays and nested structs, once.
+function namedTypeOf(spec: FieldSpec): StructType | EnumType | null {
+  if (typeof spec === "string") {
+    return null;
+  }
+
+  const target = spec.kind === "array" ? spec.element : spec;
+
+  if (typeof target === "string" || target.kind === "handle") {
+    return null;
+  }
+
+  return target;
+}
+
 function collectNamedTypes(layout: ComponentLayout, found: Map<bigint, StructType | EnumType>): void {
   for (const field of layout.fields) {
-    const target = typeof field.spec === "string" ? null : field.spec.kind === "array" ? field.spec.element : field.spec;
+    const target = namedTypeOf(field.spec);
 
-    if (target === null || typeof target === "string" || target.kind === "handle" || found.has(target.stableId)) {
+    if (target === null || found.has(target.stableId)) {
       continue;
     }
 
@@ -68,149 +84,8 @@ function collectNamedTypes(layout: ComponentLayout, found: Map<bigint, StructTyp
   }
 }
 
-// The ids a loaded module gave to the declarations of the namespaces a client imported.
-export interface Resolved {
-  readonly componentIds: Map<SchemaType, number>;
-  readonly eventIndexes: Map<EventType, number>;
-  readonly actionIds: Map<ActionType, number>;
-  readonly machineIds: Map<Machine, number>;
-  readonly valueCapacity: number;
-}
-
-// The stable id crosses the C API as two uint32 halves.
-function resolveWith(resolve: (low: number, high: number) => number, stableId: bigint): number | null {
-  const id = resolve(Number(stableId & 0xffffffffn), Number(stableId >> 32n)) >>> 0;
-
-  return id === Unresolved ? null : id;
-}
-
-// Resolves every declaration, checks it against the module, and returns what differs: each problem names the
-// qualified name and, for a layout, both sizes. An empty list means the client and the module agree.
-function resolveNamespaces(module: OlyModule, namespaces: readonly Namespace[]): { resolved: Resolved; problems: string[] } {
-  const componentIds = new Map<SchemaType, number>();
-  const eventIndexes = new Map<EventType, number>();
-  const actionIds = new Map<ActionType, number>();
-  const machineIds = new Map<Machine, number>();
-  const problems: string[] = [];
-  // A state resolves with the id of its machine, which the module writes here.
-  const machineScratch = module._malloc(4);
-  let valueCapacity = 8;
-
-  for (const namespace of namespaces) {
-    for (const type of namespace.types) {
-      const componentId = resolveWith((low, high) => module._olyResolveComponent(low, high), type.stableId);
-
-      if (componentId === null) {
-        problems.push(`type=${type.name}: the module declares no such type`);
-
-        continue;
-      }
-
-      const expectedSize = type.kind === "component" ? type.layout.size : 0;
-      const expectedAlignment = type.kind === "component" ? type.layout.alignment : 1;
-      const size = module._olyComponentSize(componentId);
-      const alignment = module._olyComponentAlignment(componentId);
-
-      if (size !== expectedSize || alignment !== expectedAlignment) {
-        problems.push(`type=${type.name}: size ${size} and alignment ${alignment} in WASM, size ${expectedSize} and alignment ${expectedAlignment} in TS`);
-      } else {
-        checkDescribed(module, problems, "type", type.name, type.stableId, { kind: type.kind === "tag" ? "tag" : "type", size: expectedSize, alignment: expectedAlignment, layout: type.kind === "component" ? type.layout : null, valueNames: null }, false);
-      }
-
-      valueCapacity = Math.max(valueCapacity, expectedSize);
-      componentIds.set(type, componentId);
-    }
-
-    for (const event of namespace.events) {
-      const eventIndex = resolveWith((low, high) => module._olyResolveEvent(low, high), event.stableId);
-
-      if (eventIndex === null) {
-        problems.push(`event=${event.name}: the module declares no such event`);
-
-        continue;
-      }
-
-      const size = module._olySchemaEventSize(eventIndex);
-      const alignment = module._olySchemaEventAlignment(eventIndex);
-
-      if (size !== event.layout.size || alignment !== event.layout.alignment) {
-        problems.push(`event=${event.name}: size ${size} and alignment ${alignment} in WASM, size ${event.layout.size} and alignment ${event.layout.alignment} in TS`);
-      } else {
-        checkDescribed(module, problems, "event", event.name, event.stableId, { kind: "event", size: event.layout.size, alignment: event.layout.alignment, layout: event.layout, valueNames: null }, false);
-      }
-
-      valueCapacity = Math.max(valueCapacity, event.layout.size);
-      eventIndexes.set(event, eventIndex);
-    }
-
-    for (const action of namespace.actions) {
-      const actionId = resolveWith((low, high) => module._olyResolveAction(low, high), action.stableId);
-
-      if (actionId === null) {
-        problems.push(`action=${action.name}: the module declares no such action`);
-
-        continue;
-      }
-
-      const kind = actionKindCodes[module._olyActionKind(actionId)];
-
-      if (kind !== action.actionKind) {
-        problems.push(`action=${action.name}: kind ${kind ?? "unknown"} in WASM, kind ${action.actionKind} in TS`);
-      }
-
-      actionIds.set(action, actionId);
-    }
-
-    for (const machine of namespace.machines) {
-      const machineId = resolveWith((low, high) => module._olyResolveMachine(low, high), machine.stableId);
-
-      if (machineId === null) {
-        problems.push(`machine=${machine.name}: the module declares no such machine`);
-
-        continue;
-      }
-
-      const stateCount = module._olyMachineStateCount(machineId);
-
-      if (stateCount !== machine.stateNames.length) {
-        problems.push(`machine=${machine.name}: ${stateCount} states in WASM, ${machine.stateNames.length} in TS`);
-      }
-
-      machineIds.set(machine, machineId);
-    }
-
-    for (const state of namespace.states) {
-      const index = resolveWith((low, high) => module._olyResolveState(low, high, machineScratch), state.stableId);
-
-      if (index === null) {
-        problems.push(`state=${state.name}: the module declares no such state`);
-
-        continue;
-      }
-
-      const machineId = new DataView(module.HEAPU8.buffer).getUint32(machineScratch, true);
-
-      if (machineId !== machineIds.get(state.machine) || index !== state.index) {
-        problems.push(`state=${state.name}: index ${index} of machine id ${machineId} in WASM, index ${state.index} of machine ${state.machine.name} in TS`);
-      }
-    }
-  }
-
-  for (const namespace of namespaces) {
-    for (const struct of namespace.structs) {
-      checkStruct(module, problems, struct);
-    }
-
-    for (const enumeration of namespace.enums) {
-      checkEnum(module, problems, enumeration);
-    }
-
-    for (const resource of namespace.resources) {
-      checkDescribed(module, problems, "resource", resource.name, resource.stableId, { kind: "resource", size: resource.layout.size, alignment: resource.layout.alignment, layout: resource.layout, valueNames: null }, true);
-    }
-  }
-
-  // A struct or enum of a namespace the client did not import is still read through the layouts that name it.
+// A struct or enum of a namespace the client did not import is still read through the layouts that name it.
+function namedTypesOfOtherNamespaces(namespaces: readonly Namespace[]): Map<bigint, StructType | EnumType> {
   const named = new Map<bigint, StructType | EnumType>();
 
   for (const namespace of namespaces) {
@@ -243,7 +118,158 @@ function resolveNamespaces(module: OlyModule, namespaces: readonly Namespace[]):
     }
   }
 
-  for (const type of named.values()) {
+  return named;
+}
+
+// The ids a loaded module gave to the declarations of the namespaces a client imported.
+export interface Resolved {
+  readonly componentIds: Map<SchemaType, number>;
+  readonly eventIndexes: Map<EventType, number>;
+  readonly actionIds: Map<ActionType, number>;
+  readonly machineIds: Map<Machine, number>;
+  readonly valueCapacity: number;
+}
+
+// The stable id crosses the C API as two uint32 halves.
+function resolveWith(resolve: (low: number, high: number) => number, stableId: bigint): number | null {
+  const id = resolve(Number(stableId & 0xffffffffn), Number(stableId >> 32n)) >>> 0;
+  return id === Unresolved ? null : id;
+}
+
+// An empty `problems` means the client and the module agree.
+function resolveNamespaces(module: OlyModule, namespaces: readonly Namespace[]): { resolved: Resolved; problems: string[] } {
+  const componentIds = new Map<SchemaType, number>();
+  const eventIndexes = new Map<EventType, number>();
+  const actionIds = new Map<ActionType, number>();
+  const machineIds = new Map<Machine, number>();
+  const problems: string[] = [];
+
+  // A state resolves with the id of its machine, which the module writes here.
+  const machineScratch = module._malloc(4);
+
+  let valueCapacity = 8;
+
+  for (const namespace of namespaces) {
+    for (const type of namespace.types) {
+      const componentId = resolveWith((low, high) => module._olyResolveComponent(low, high), type.stableId);
+
+      if (componentId === null) {
+        problems.push(`type=${type.name}: the module declares no such type`);
+        continue;
+      }
+
+      const expectedSize = type.kind === "component" ? type.layout.size : 0;
+      const expectedAlignment = type.kind === "component" ? type.layout.alignment : 1;
+
+      const size = module._olyComponentSize(componentId);
+      const alignment = module._olyComponentAlignment(componentId);
+
+      if (size !== expectedSize || alignment !== expectedAlignment) {
+        problems.push(`type=${type.name}: size ${size} and alignment ${alignment} in WASM, size ${expectedSize} and alignment ${expectedAlignment} in TS`);
+      } else {
+        const kind = type.kind === "tag" ? "tag" : "type";
+        const layout = type.kind === "component" ? type.layout : null;
+        const expected: ExpectedDescriptor = { kind, size: expectedSize, alignment: expectedAlignment, layout, valueNames: null };
+
+        checkDescribed(module, problems, "type", type.name, type.stableId, expected, false);
+      }
+
+      valueCapacity = Math.max(valueCapacity, expectedSize);
+      componentIds.set(type, componentId);
+    }
+
+    for (const event of namespace.events) {
+      const eventIndex = resolveWith((low, high) => module._olyResolveEvent(low, high), event.stableId);
+
+      if (eventIndex === null) {
+        problems.push(`event=${event.name}: the module declares no such event`);
+        continue;
+      }
+
+      const size = module._olySchemaEventSize(eventIndex);
+      const alignment = module._olySchemaEventAlignment(eventIndex);
+
+      if (size !== event.layout.size || alignment !== event.layout.alignment) {
+        problems.push(`event=${event.name}: size ${size} and alignment ${alignment} in WASM, size ${event.layout.size} and alignment ${event.layout.alignment} in TS`);
+      } else {
+        const { layout } = event;
+        const expected: ExpectedDescriptor = { kind: "event", size: layout.size, alignment: layout.alignment, layout, valueNames: null };
+
+        checkDescribed(module, problems, "event", event.name, event.stableId, expected, false);
+      }
+
+      valueCapacity = Math.max(valueCapacity, event.layout.size);
+      eventIndexes.set(event, eventIndex);
+    }
+
+    for (const action of namespace.actions) {
+      const actionId = resolveWith((low, high) => module._olyResolveAction(low, high), action.stableId);
+
+      if (actionId === null) {
+        problems.push(`action=${action.name}: the module declares no such action`);
+        continue;
+      }
+
+      const kind = actionKindCodes[module._olyActionKind(actionId)];
+
+      if (kind !== action.actionKind) {
+        problems.push(`action=${action.name}: kind ${kind ?? "unknown"} in WASM, kind ${action.actionKind} in TS`);
+      }
+
+      actionIds.set(action, actionId);
+    }
+
+    for (const machine of namespace.machines) {
+      const machineId = resolveWith((low, high) => module._olyResolveMachine(low, high), machine.stableId);
+
+      if (machineId === null) {
+        problems.push(`machine=${machine.name}: the module declares no such machine`);
+        continue;
+      }
+
+      const stateCount = module._olyMachineStateCount(machineId);
+
+      if (stateCount !== machine.stateNames.length) {
+        problems.push(`machine=${machine.name}: ${stateCount} states in WASM, ${machine.stateNames.length} in TS`);
+      }
+
+      machineIds.set(machine, machineId);
+    }
+
+    for (const state of namespace.states) {
+      const index = resolveWith((low, high) => module._olyResolveState(low, high, machineScratch), state.stableId);
+
+      if (index === null) {
+        problems.push(`state=${state.name}: the module declares no such state`);
+        continue;
+      }
+
+      const machineId = new DataView(module.HEAPU8.buffer).getUint32(machineScratch, true);
+
+      if (machineId !== machineIds.get(state.machine) || index !== state.index) {
+        problems.push(`state=${state.name}: index ${index} of machine id ${machineId} in WASM, index ${state.index} of machine ${state.machine.name} in TS`);
+      }
+    }
+  }
+
+  for (const namespace of namespaces) {
+    for (const struct of namespace.structs) {
+      checkStruct(module, problems, struct);
+    }
+
+    for (const enumeration of namespace.enums) {
+      checkEnum(module, problems, enumeration);
+    }
+
+    for (const resource of namespace.resources) {
+      const { layout } = resource;
+      const expected: ExpectedDescriptor = { kind: "resource", size: layout.size, alignment: layout.alignment, layout, valueNames: null };
+
+      checkDescribed(module, problems, "resource", resource.name, resource.stableId, expected, true);
+    }
+  }
+
+  for (const type of namedTypesOfOtherNamespaces(namespaces).values()) {
     if (type.kind === "struct") {
       checkStruct(module, problems, type);
     } else {
@@ -257,6 +283,7 @@ function resolveNamespaces(module: OlyModule, namespaces: readonly Namespace[]):
 }
 
 export class Runtime {
+
   readonly namespaces: readonly Namespace[];
 
   readonly #module: OlyModule;
@@ -325,6 +352,7 @@ export class Runtime {
         }
 
         const states = this.#statesByMachine.get(machineId) ?? [];
+
         states[state.index] = state;
         this.#statesByMachine.set(machineId, states);
       }
@@ -350,6 +378,7 @@ export class Runtime {
     if (!Number.isFinite(fixedHz) || fixedHz <= 0) {
       throw new ContractError(`createEngine fixedHz=${fixedHz}: must be a positive number`);
     }
+
     if (!Number.isInteger(maxStepsPerFrame) || maxStepsPerFrame < 1) {
       throw new ContractError(`createEngine maxStepsPerFrame=${maxStepsPerFrame}: must be a positive integer`);
     }
@@ -358,15 +387,19 @@ export class Runtime {
       throw new ContractError(`createEngine maxEventRounds=${maxEventRounds}: must be a positive integer`);
     }
 
-    if (!Number.isInteger(archetypeIdleCollections) || archetypeIdleCollections < 0 || archetypeIdleCollections > 0xffffffff) {
+    const isIdleCollectionsUint32 = Number.isInteger(archetypeIdleCollections) && archetypeIdleCollections >= 0 && archetypeIdleCollections <= 0xffffffff;
+
+    if (!isIdleCollectionsUint32) {
       throw new ContractError(`createEngine archetypeIdleCollections=${archetypeIdleCollections}: must be an integer from 0 to 4294967295`);
     }
 
     const handle = this.#bridge.engineCreate(fixedHz, maxStepsPerFrame, maxEventRounds, archetypeIdleCollections);
     const world = new World(this, this.#bridge.engineWorld(handle), false);
+
     const engine = new Engine(this, handle, world, () => {
       this.#engines.delete(handle);
     });
+
     this.#engines.set(handle, engine);
 
     return engine;
@@ -401,7 +434,6 @@ export function machineIdOf(runtime: Runtime, machine: Machine): number {
   return runtimeInternals.machineIdOf(runtime, machine);
 }
 
-/** The id of a machine that is declared and active, for a call that scopes something to it. Throws ContractError for any other. */
 export function activeMachineIdOf(runtime: Runtime, bridge: Bridge, engineHandle: number, machine: Machine, operation: string): number {
   const machineId = machineIdOf(runtime, machine);
 

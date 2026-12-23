@@ -21,6 +21,7 @@
 #include "oly/ecs/tick.hpp"
 
 namespace oly::ecs {
+
   class World;
 
   // Filters: tags (or components) the archetype must / must not have, without handing them to the system.
@@ -28,6 +29,7 @@ namespace oly::ecs {
   struct With {};
   template <class... Us>
   struct Without {};
+
   // Matches like With<T> and keeps only the rows whose T changed since the `lastRun` of the ChangeTicks given to the
   // iteration. T is a data component and a query takes at most one. Only the row visits (each, eachIn) honor it.
   template <class T>
@@ -91,6 +93,7 @@ namespace oly::ecs {
     void eachBlock(const ChangeTicks& ticks, F&& callback) {
       assertNoChangedFilter("eachBlock");
       assertTicks("eachBlock", ticks);
+
       detail::IterationGuard guard(iterating_);
 
       for (const detail::MatchedTable<Ts...>& matched : matched_) {
@@ -114,6 +117,7 @@ namespace oly::ecs {
     template <class F>
     void each(const ChangeTicks& ticks, F&& callback) {
       assertTicks("each", ticks);
+
       detail::IterationGuard guard(iterating_);
 
       for (const detail::MatchedTable<Ts...>& matched : matched_) {
@@ -138,6 +142,7 @@ namespace oly::ecs {
     void collectBlocks(uint32_t blockRows, const ChangeTicks& ticks, std::vector<RowBlock>& blocks) {
       OLY_ASSERT(blockRows > 0, "collectBlocks: blockRows=0");
       assertTicks("collectBlocks", ticks);
+
       blocks.clear();
 
       for (uint32_t index = 0; index < matched_.size(); ++index) {
@@ -165,7 +170,9 @@ namespace oly::ecs {
     template <class F>
     void eachIn(const ChangeTicks& ticks, const RowBlock& block, F&& callback) {
       assertTicks("eachIn", ticks);
+
       const detail::MatchedTable<Ts...>& matched = checkedBlock("eachIn", block);
+
       assertRaised("eachIn", matched, ticks, std::index_sequence_for<Ts...>{});
 
       callRows(callback, matched.archetype->table, matched, block.firstRow, block.rowCount, ticks, false, std::index_sequence_for<Ts...>{});
@@ -181,8 +188,11 @@ namespace oly::ecs {
     void eachBlockIn(const ChangeTicks& ticks, const RowBlock& block, F&& callback) {
       assertNoChangedFilter("eachBlockIn");
       assertTicks("eachBlockIn", ticks);
+
       const detail::MatchedTable<Ts...>& matched = checkedBlock("eachBlockIn", block);
+
       assertRaised("eachBlockIn", matched, ticks, std::index_sequence_for<Ts...>{});
+
       detail::Table& table = matched.archetype->table;
 
       markWritten(table, matched, block.firstRow, block.rowCount, ticks.current, false, std::index_sequence_for<Ts...>{});
@@ -206,10 +216,13 @@ namespace oly::ecs {
     std::tuple<Entity, Ts&...> single(const ChangeTicks& ticks) {
       assertNoChangedFilter("single");
       assertTicks("single", ticks);
+
       const RowSummary summary = summarizeRows();
+
       OLY_ASSERT(summary.rowCount == 1, "single: {} with {} rows; expected 1", core::typeName<Query<Ts...>>(), summary.rowCount);
 
       markWritten(summary.firstTable->archetype->table, *summary.firstTable, 0, 1, ticks.current, true, std::index_sequence_for<Ts...>{});
+
       return firstRow(*summary.firstTable, std::index_sequence_for<Ts...>{});
     }
 
@@ -220,7 +233,9 @@ namespace oly::ecs {
     std::optional<std::tuple<Entity, Ts&...>> trySingle(const ChangeTicks& ticks) {
       assertNoChangedFilter("trySingle");
       assertTicks("trySingle", ticks);
+
       const RowSummary summary = summarizeRows();
+
       OLY_ASSERT(summary.rowCount <= 1, "trySingle: {} with {} rows; expected 0 or 1", core::typeName<Query<Ts...>>(), summary.rowCount);
 
       if (summary.rowCount == 0) {
@@ -228,6 +243,7 @@ namespace oly::ecs {
       }
 
       markWritten(summary.firstTable->archetype->table, *summary.firstTable, 0, 1, ticks.current, true, std::index_sequence_for<Ts...>{});
+
       return firstRow(*summary.firstTable, std::index_sequence_for<Ts...>{});
     }
 
@@ -252,6 +268,7 @@ namespace oly::ecs {
         [&] {
           if constexpr (writes[Is]) {
             [[maybe_unused]] const Tick largest = matched.archetype->table.column(matched.columns[Is]).largestTick;
+
             OLY_ASSERT(ticks.current <= largest, "{}: {} ticks.current={} above the largest tick={} of a mutable column; use the ticks given to collectBlocks", operation, core::typeName<Query<Ts...>>(), ticks.current, largest);
           }
         }(),
@@ -273,6 +290,7 @@ namespace oly::ecs {
         [&] {
           if constexpr (writes[Is]) {
             detail::Column& column = table.column(matched.columns[Is]);
+
             column.markRows(firstRow, rowCount, tick);
 
             if (raise) {
@@ -384,6 +402,7 @@ namespace oly::ecs {
       }
 
       const auto position = std::lower_bound(matched_.begin(), matched_.end(), archetype.id, [](const detail::MatchedTable<Ts...>& entry, detail::ArchetypeId id) static { return entry.archetype->id < id; });
+
       matched_.insert(position, matched);
     }
 
@@ -394,7 +413,7 @@ namespace oly::ecs {
 
     template <class F, size_t... Is>
     static void callRows(F& callback, detail::Table& table, const detail::MatchedTable<Ts...>& matched, uint32_t firstRow, uint32_t rowCount, const ChangeTicks& ticks, bool raise, std::index_sequence<Is...> sequence) {
-      std::tuple<Ts*...> columns{(reinterpret_cast<Ts*>(table.column(matched.columns[Is]).data) + firstRow)...};
+      const std::tuple<Ts*...> columns{(reinterpret_cast<Ts*>(table.column(matched.columns[Is]).data) + firstRow)...};
       const Entity* entities = table.entities().data() + firstRow;
 
       if (matched.changedColumn != detail::NoColumn) {
@@ -434,4 +453,5 @@ namespace oly::ecs {
       }
     }
   };
+
 }

@@ -18,25 +18,29 @@ TEST_CASE("each declaration goes to its group, in source order") {
   REQUIRE(schema.types.size() == 2);
   CHECK(schema.types[0].name == "P");
   CHECK(schema.types[1].kind == oly::schema::TypeKind::Tag);
+
   REQUIRE(schema.events.size() == 1);
   CHECK(schema.events[0].kind == oly::schema::TypeKind::Event);
+
   REQUIRE(schema.actions.size() == 2);
   CHECK(schema.actions[1].kind == oly::schema::ActionKind::Pointer);
+
   REQUIRE(schema.machines.size() == 1);
   REQUIRE(schema.machines[0].states.size() == 2);
   CHECK(schema.machines[0].states[1].name == "playing");
+
   CHECK(schema.fileName == "test.oly");
 }
 
 TEST_CASE("fields keep their order and get the layout") {
   const oly::schema::Schema schema = oly::schema::parseSchema("component P {\n  a: u8,\n  b: f64,\n  owner: entity,\n}\n", "test.oly");
-
   const oly::schema::Type& type = schema.types.at(0);
 
   REQUIRE(type.fields.size() == 3);
   CHECK(type.fields[2].name == "owner");
   CHECK(type.fields[2].scalar == oly::schema::ScalarType::Entity);
   CHECK(type.fields[2].offset == 16);
+
   CHECK(type.layout.size == 24);
   CHECK(type.layout.alignment == 8);
 }
@@ -46,6 +50,7 @@ TEST_CASE("names and fields carry their source location") {
 
   CHECK(schema.types.at(0).location.line == 2);
   CHECK(schema.types.at(0).location.column == 13);
+
   CHECK(schema.types.at(0).fields.at(0).location.column == 17);
 }
 
@@ -90,6 +95,7 @@ TEST_CASE("a machine lists its states in order") {
   REQUIRE(schema.machines.size() == 1);
   CHECK(schema.machines[0].name == "waves");
   CHECK(oly::schema::machineTypeName(schema.machines[0].name) == "Waves");
+
   REQUIRE(schema.machines[0].states.size() == 2);
   CHECK(schema.machines[0].states[0].name == "intermission");
   CHECK(schema.machines[0].states[1].name == "assault");
@@ -126,15 +132,20 @@ TEST_CASE("data declarations keep source order per kind and resolve their fields
   REQUIRE(schema.enums.size() == 1);
   REQUIRE(schema.structs.size() == 1);
   REQUIRE(schema.resources.size() == 1);
+
   CHECK(schema.enums[0].values.size() == 3);
   CHECK(schema.enums[0].values[1].name == "circuit");
+
   const oly::schema::Field& slots = schema.types[0].fields[0];
+
   CHECK(slots.kind == oly::schema::FieldKind::Struct);
   CHECK(slots.typeNamespace == "game");
   CHECK(slots.typeName == "ItemStack");
   CHECK(slots.arrayLength == 16);
+
   CHECK(schema.types[0].fields[1].kind == oly::schema::FieldKind::Enum);
   CHECK(schema.types[0].fields[1].scalar == oly::schema::ScalarType::U8);
+
   CHECK(schema.resources[0].fields[0].scalar == oly::schema::ScalarType::U64);
 }
 
@@ -152,18 +163,18 @@ TEST_CASE("a field may be named resource, since keywords count only at the start
 
 TEST_CASE("a handle field names an asset declared before it") {
   const oly::schema::Schema schema = oly::schema::parseSchema("asset Atlas\ncomponent Sprite { atlas: handle<Atlas>, frame: u16 }", "game.oly");
-
   const oly::schema::Field& atlas = schema.types[0].fields[0];
 
   CHECK(schema.assets.size() == 1);
+
   CHECK(atlas.kind == oly::schema::FieldKind::Handle);
   CHECK(atlas.offset == 0);
+
   CHECK(schema.types[0].layout.size == 12);
 }
 
 TEST_CASE("an asset gets the stable id of its qualified name and no layout of its own") {
   const oly::schema::Schema schema = oly::schema::parseSchema("asset Atlas\ncomponent Sprite { frames: [handle<Atlas>; 3] }\n", "test.oly", "inventory");
-
   const oly::schema::Type& atlas = schema.assets.at(0);
   const oly::schema::Field& frames = schema.types.at(0).fields.at(0);
 
@@ -171,10 +182,12 @@ TEST_CASE("an asset gets the stable id of its qualified name and no layout of it
   CHECK(atlas.namespaceName == "inventory");
   CHECK(atlas.stableId == oly::core::stableIdOf("inventory::Atlas"));
   CHECK(atlas.layout.size == 0);
+
   CHECK(frames.kind == oly::schema::FieldKind::Handle);
   CHECK(frames.typeNamespace == "inventory");
   CHECK(frames.typeName == "Atlas");
   CHECK(frames.arrayLength == 3);
+
   CHECK(schema.types[0].layout.size == 24);
   CHECK(schema.types[0].layout.alignment == 4);
 }

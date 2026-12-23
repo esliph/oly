@@ -18,7 +18,9 @@
 #include "response.hpp"
 
 namespace oly::physics2d {
+
   namespace {
+
     template <class Shape>
     struct GatheredCollider {
       ecs::Entity entity;
@@ -66,6 +68,7 @@ namespace oly::physics2d {
       }
 
       [[maybe_unused]] constexpr std::string_view typeName = core::typeName<Collider>();
+
       OLY_ASSERT(false, "detectContacts e={}:{} type={}: needs exactly one of CircleShape, BoxShape, CapsuleShape", offender.index, offender.generation, typeName);
     }
 
@@ -99,6 +102,7 @@ namespace oly::physics2d {
 
     void gatherColliders(std::string_view operation, CircleColliders& circleColliders, BoxColliders& boxColliders, CapsuleColliders& capsuleColliders, ColliderSet& colliders) {
       colliders.clear();
+
       gather<shapes2d::CircleShape, shapes2d::WorldCircle>(operation, circleColliders, colliders);
       gather<shapes2d::BoxShape, shapes2d::Obb>(operation, boxColliders, colliders);
       gather<shapes2d::CapsuleShape, shapes2d::WorldCapsule>(operation, capsuleColliders, colliders);
@@ -111,6 +115,7 @@ namespace oly::physics2d {
       detail::ColliderIndexState& state = detail::ColliderIndexAccess::state(*index);
 
       gatherColliders(operation, circleColliders, boxColliders, capsuleColliders, state.colliders);
+
       state.grid.build(state.colliders, cellSize);
     }
 
@@ -139,6 +144,7 @@ namespace oly::physics2d {
       detail::ColliderIndexState& state = detail::ColliderIndexAccess::state(*index);
 
       gatherColliders(operation, circleColliders, boxColliders, capsuleColliders, state.colliders);
+
       state.grid.findCandidates(state.colliders, cellSize, scratch->candidates);
 
       scratch->touching.clear();
@@ -198,6 +204,7 @@ namespace oly::physics2d {
       scratch->bodyPairs.clear();
       scratch->blockedPairs.clear();
       scratch->corrected.clear();
+
       scratch->roles.assign(colliders.size(), ColliderRole::Unknown);
       scratch->displacementX.assign(colliders.size(), 0.0f);
       scratch->displacementY.assign(colliders.size(), 0.0f);
@@ -230,13 +237,14 @@ namespace oly::physics2d {
         const bool firstMoves = firstRole == ColliderRole::Movable;
         const bool secondMoves = secondRole == ColliderRole::Movable;
 
-        if (firstRole == ColliderRole::Sensor || secondRole == ColliderRole::Sensor || (!firstMoves && !secondMoves)) {
+        const bool needsNoCorrection = firstRole == ColliderRole::Sensor || secondRole == ColliderRole::Sensor || (!firstMoves && !secondMoves);
+
+        if (needsNoCorrection) {
           continue;
         }
 
         if (firstMoves && secondMoves) {
           scratch->bodyPairs.push_back(SolidPair{touching.first, touching.second});
-
           continue;
         }
 
@@ -263,6 +271,7 @@ namespace oly::physics2d {
 
           position.x += displacementX;
           position.y += displacementY;
+
           scratch->corrected.push_back(entity);
         }
 
@@ -281,21 +290,27 @@ namespace oly::physics2d {
 
       essentials2d::propagateFrom(world, scratch.corrected);
     }
+
   }
 
   void Plugin::install(app::Engine& engine) {
     engine.addPhase<Physics>(app::FixedStep{}).after<app::Update>().before<essentials2d::Propagation>();
     engine.addSystem<&integrate>(Physics{}, "physics2d.integrate");
+
     engine.addPhase<Collision>(app::FixedStep{}).after<essentials2d::Propagation>().before<app::UpdateAfter>();
     engine.addSystem<&detectContacts>(Collision{}, "physics2d.detectContacts");
     engine.addSystem<&resolveContacts>(Collision{}, "physics2d.resolveContacts").after<&detectContacts>();
     engine.addSystem<&propagateCorrected>(Collision{}, "physics2d.propagateCorrected").after<&resolveContacts>();
+
     engine.addSystem<&rebuildColliderIndex>(app::RebuildDerived{}, "physics2d.rebuildColliderIndex").after("rebuildHierarchy");
+
     engine.world().insertResource(ColliderSettings{DefaultCellSize, DefaultPenetrationSlop});
     engine.world().insertResource(Contacts{});
     engine.world().insertResource(ColliderIndex{});
     engine.world().insertResource(DetectionScratch{});
     engine.world().insertResource(ResponseScratch{});
+
     engine.saveResource("physics2d::Contacts", writeContacts, readContacts);
   }
+
 }

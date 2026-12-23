@@ -9,6 +9,7 @@
 #include "oly/ecs/detail/table.hpp"
 
 namespace oly::ecs::detail {
+
   using ArchetypeId = uint32_t;
   using Signature = std::vector<ComponentId>;
 
@@ -22,7 +23,7 @@ namespace oly::ecs::detail {
     static size_t operator()(const Signature& signature) noexcept {
       uint64_t hash = kFnv1aOffsetBasis;
 
-      for (ComponentId id : signature) {
+      for (const ComponentId id : signature) {
         for (int i = 0; i < 4; ++i) {
           hash ^= (id >> (8 * i)) & 0xffu;
           hash *= kFnv1aPrime;
@@ -70,4 +71,5 @@ namespace oly::ecs::detail {
   // `added` = the newly added component; NoComponent for a removal or an arbitrary jump. For an add, initializedColumns
   // gets every destination column the source lacks except `added`'s.
   Edge buildEdge(const Archetype& source, Archetype& destination, ComponentId added);
+
 }

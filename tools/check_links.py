@@ -25,7 +25,7 @@ INLINE_LINK_PATTERN = re.compile(
 REFERENCE_DEFINITION_PATTERN = re.compile(r"^ {0,3}\[[^\]]+\]:\s*(<[^>]*>|\S+)")
 BLOCKQUOTE_PREFIX_PATTERN = re.compile(r"^ {0,3}(?:> ?)+")
 LIST_ITEM_PATTERN = re.compile(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)")
-ATX_HEADING_PATTERN =re.compile(r"^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$")
+ATX_HEADING_PATTERN = re.compile(r"^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$")
 SETEXT_UNDERLINE_PATTERN = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
 HTML_ANCHOR_PATTERN = re.compile(r"""<a\s[^>]*?\b(?:name|id)\s*=\s*["']([^"']+)["']""")
 SCHEME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
@@ -63,6 +63,7 @@ def iter_lines(text):
                 fence_length = len(match.group(1))
 
             yield line_number, line, opens
+
             continue
 
         closes = match is not None and match.group(1)[0] == fence_character and len(match.group(1)) >= fence_length and not match.group(2).strip()
@@ -82,7 +83,9 @@ def slugify(heading):
 
     def hide_code_span(match):
         fence = len(match.group(1))
+
         code_spans.append(match.group(0)[fence:-fence])
+
         return f"\ue000{len(code_spans) - 1}\ue001"
 
     text = INLINE_CODE_PATTERN.sub(hide_code_span, heading)
@@ -92,6 +95,7 @@ def slugify(heading):
     text = HTML_TAG_PATTERN.sub("", text)
     text = re.sub(r"\ue000(\d+)\ue001", lambda match: code_spans[int(match.group(1))], text)
     text = text.strip().lower()
+
     return "".join(character for character in text if character.isalnum() or character in "-_ ").replace(" ", "-")
 
 
@@ -117,6 +121,7 @@ def anchors_of(text):
         if heading is not None:
             slug = slugify(heading)
             count = occurrences.get(slug, 0)
+
             occurrences[slug] = count + 1
             anchors.add(slug if count == 0 else f"{slug}-{count}")
             previous_line = ""
@@ -182,6 +187,7 @@ class Resolver:
 
         if relative == os.curdir:
             return self._root
+
         if relative.split(os.sep)[0] == os.pardir:
             return None
 
@@ -235,7 +241,9 @@ class Resolver:
 def broken_reason(resolver, source_path, raw_target):
     target = raw_target[1:-1] if raw_target.startswith("<") and raw_target.endswith(">") else raw_target
 
-    if not target or SCHEME_PATTERN.match(target) or target.startswith("//"):
+    names_no_file = not target or SCHEME_PATTERN.match(target) or target.startswith("//")
+
+    if names_no_file:
         return None
 
     path_part, _, fragment = target.partition("#")
@@ -245,7 +253,9 @@ def broken_reason(resolver, source_path, raw_target):
     if resolved is None:
         return "file not found"
 
-    if fragment and resolved.endswith(MARKDOWN_EXTENSION) and os.path.isfile(resolved):
+    points_to_heading = fragment and resolved.endswith(MARKDOWN_EXTENSION) and os.path.isfile(resolved)
+
+    if points_to_heading:
         if not resolver.has_anchor(resolved, urllib.parse.unquote(fragment)):
             return "anchor not found"
 

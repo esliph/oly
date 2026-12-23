@@ -8,7 +8,9 @@
 #include "oly/profiler/plugin.hpp"
 
 namespace oly::profiler {
+
   namespace {
+
     void writeString(std::ostream& out, std::string_view text) {
       out << '"';
 
@@ -93,17 +95,22 @@ namespace oly::profiler {
       writeArguments(out, interval);
       out << '}';
     }
+
   }
 
   namespace detail {
+
     void writeMicroseconds(std::ostream& out, uint64_t nanoseconds) {
       out << std::format("{}.{:03}", nanoseconds / 1000, nanoseconds % 1000);
     }
+
   }
 
   void Plugin::writeTrace(std::ostream& out) const {
     const ClassicLocale classicLocale(out);
+
     out << "{\"traceEvents\":[";
+
     const char* separator = "\n";
 
     for (uint32_t lane = 0; lane < laneCount(); ++lane) {
@@ -139,4 +146,5 @@ namespace oly::profiler {
 
     return file.good();
   }
+
 }

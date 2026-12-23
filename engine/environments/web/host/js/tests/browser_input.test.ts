@@ -9,6 +9,7 @@ import type { InputCanvas, InputEnvironment, InputTarget } from "../dist/index.j
 type Listener = (event: never) => void;
 
 class FakeEventSource {
+
   readonly listeners = new Map<string, Listener[]>();
 
   addEventListener(type: string, listener: Listener): void {
@@ -37,6 +38,7 @@ class FakeEventSource {
 }
 
 class FakeCanvas extends FakeEventSource implements InputCanvas {
+
   width = 400;
   height = 200;
   rect = { left: 10, top: 20, width: 200, height: 100 };
@@ -47,6 +49,7 @@ class FakeCanvas extends FakeEventSource implements InputCanvas {
 }
 
 class RecordingTarget implements InputTarget {
+
   readonly calls: string[] = [];
   readonly bound = new Set<ButtonName>();
 
@@ -72,6 +75,7 @@ function setup(): { target: RecordingTarget; canvas: FakeCanvas; window: FakeEve
   const canvas = new FakeCanvas();
   const window = new FakeEventSource();
   const environment: InputEnvironment = { window };
+
   const input = attachBrowserInput(target, canvas, environment);
 
   return { target, canvas, window, detach: () => input.detach() };
@@ -129,7 +133,9 @@ test("code outside the table is ignored", () => {
 
 test("preventDefault only for a bound button", () => {
   const { target, window } = setup();
+
   target.bound.add("Space");
+
   const space = keyEvent("Space");
   const reload = keyEvent("F5");
 
@@ -164,6 +170,7 @@ test("pointerup and pointermove come from the window", () => {
   window.dispatch("pointerup", pointerEvent(0, 500, 500));
 
   assert.deepEqual(target.calls, ["move 100 100", "down MouseLeft", "move 200 100", "up MouseLeft"]);
+
   assert.equal(canvas.count(), 2);
 });
 
@@ -238,6 +245,7 @@ test("contextmenu on the canvas is prevented only with MouseRight bound", () => 
 
 test("canvas with size 0 ignores pointer events", () => {
   const { target, canvas, window } = setup();
+
   canvas.rect = { left: 0, top: 0, width: 0, height: 100 };
 
   canvas.dispatch("pointerdown", pointerEvent(1, 5, 5));
@@ -255,5 +263,6 @@ test("detach removes the listeners and is idempotent", () => {
   canvas.dispatch("pointerdown", pointerEvent(1, 60, 70));
 
   assert.deepEqual(target.calls, []);
+
   assert.equal(window.count() + canvas.count(), 0);
 });

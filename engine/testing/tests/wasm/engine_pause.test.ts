@@ -33,6 +33,7 @@ function withEngine(body: (engine: Engine) => void): void {
 
   try {
     body(engine);
+
     assert.equal(engine.world.checkInvariants(), null);
   } finally {
     engine.dispose();
@@ -42,9 +43,11 @@ function withEngine(body: (engine: Engine) => void): void {
 test("paused: only whilePaused runs, time freezes, render continues", () => {
   withEngine((engine) => {
     const calls: string[] = [];
+
     engine.addSystem(Phase.Update, "u", () => calls.push("u"));
     engine.addSystem(Phase.Update, "p", () => calls.push("p")).whilePaused();
     engine.addSystem(Phase.Extract, "r", () => calls.push("r")).after("counting.extractTotal");
+
     const step = stepper(engine);
 
     engine.pause();
@@ -67,13 +70,16 @@ test("paused: only whilePaused runs, time freezes, render continues", () => {
 test("whilePaused system calls context.resume() and the next step runs gameplay", () => {
   withEngine((engine) => {
     const calls: string[] = [];
+
     engine
       .addSystem(Phase.Update, "p", (context) => {
         calls.push("p");
         context.resume();
       })
       .whilePaused();
+
     engine.addSystem(Phase.Update, "u", () => calls.push("u"));
+
     const step = stepper(engine);
 
     engine.pause();
@@ -104,18 +110,22 @@ test("whilePaused() on a Render system is ContractError", () => {
 test("setHidden(true) ignores frames; after setHidden(false) the 1st frame runs no step", () => {
   withEngine((engine) => {
     const calls: string[] = [];
+
     engine.addSystem(Phase.Update, "u", () => calls.push("u"));
     engine.addSystem(Phase.Extract, "r", () => calls.push("r")).after("counting.extractTotal");
 
     engine.setHidden(true);
     engine.frame(1);
+
     assert.deepEqual(calls, []);
 
     engine.setHidden(false);
     engine.frame(2);
+
     assert.deepEqual(calls, ["r"]);
 
     engine.frame(2 + StepSeconds);
+
     assert.deepEqual(calls, ["r", "u", "r"]);
   });
 });
@@ -123,8 +133,10 @@ test("setHidden(true) ignores frames; after setHidden(false) the 1st frame runs 
 test("exception inside eachBlock in a TS system reaches the frame caller and the next frame recovers", () => {
   withEngine((engine) => {
     engine.world.spawn([Position]);
+
     let calls = 0;
     let pending = -1;
+
     engine.addSystem(Phase.Update, "thrower", (context) => {
       ++calls;
 
@@ -133,10 +145,12 @@ test("exception inside eachBlock in a TS system reaches the frame caller and the
       }
 
       pending = context.spawn([Position]);
+
       context.query({ read: [Position] }).eachBlock(() => {
         throw new Error("boom");
       });
     });
+
     const step = stepper(engine);
 
     assert.throws(() => step(), /boom/);
@@ -145,9 +159,11 @@ test("exception inside eachBlock in a TS system reaches the frame caller and the
     assert.ok(engine.world.isAlive(engine.world.spawn([Position])));
 
     step();
+
     assert.equal(calls, 1);
 
     step();
+
     assert.equal(calls, 2);
   });
 });
@@ -155,6 +171,7 @@ test("exception inside eachBlock in a TS system reaches the frame caller and the
 test("frame called from inside a system is ContractError", () => {
   withEngine((engine) => {
     let thrown: unknown = null;
+
     engine.addSystem(Phase.Update, "reentrant", () => {
       try {
         engine.frame(10);

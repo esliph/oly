@@ -82,7 +82,9 @@ def ratio_of(rounds_a, name_a, rounds_b, name_b):
     ratios = []
 
     for round_a, round_b in zip(rounds_a, rounds_b):
-        if name_a not in round_a or name_b not in round_b or round_b[name_b] == 0:
+        has_no_ratio = name_a not in round_a or name_b not in round_b or round_b[name_b] == 0
+
+        if has_no_ratio:
             return None
 
         ratios.append(round_a[name_a] / round_b[name_b])
@@ -163,7 +165,9 @@ def render_markdown(runs, pair=None, name_filter=None):
 def parse_run(text):
     variant, separator, path = text.partition("=")
 
-    if not separator or not variant or not path:
+    is_incomplete = not separator or not variant or not path
+
+    if is_incomplete:
         raise argparse.ArgumentTypeError(f"expected VARIANT=file.json, got '{text}'")
 
     return variant, path
@@ -172,7 +176,9 @@ def parse_run(text):
 def parse_pair(text):
     numerator, separator, baseline = text.partition("=")
 
-    if not separator or not numerator or not baseline:
+    is_incomplete = not separator or not numerator or not baseline
+
+    if is_incomplete:
         raise argparse.ArgumentTypeError(f"expected ECS=SoA, got '{text}'")
 
     return numerator, baseline
@@ -202,6 +208,7 @@ def main(argv=None):
         return 2
 
     sys.stdout.write(output)
+
     return 0
 
 

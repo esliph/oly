@@ -6,6 +6,7 @@
 #include "oly/core/assert.hpp"
 
 namespace oly::app {
+
   TaskHandle Scheduler::schedule(double delaySeconds, double intervalSeconds, TaskFunction function, const TaskPayload& payload, TaskDiscardFunction discard) {
     OLY_ASSERT(std::isfinite(delaySeconds) && delaySeconds >= 0.0, "schedule: delay={:f} negative or not finite", delaySeconds);
     OLY_ASSERT(std::isfinite(intervalSeconds) && intervalSeconds >= 0.0, "schedule: interval={:f} negative or not finite", intervalSeconds);
@@ -16,11 +17,11 @@ namespace oly::app {
 
   bool Scheduler::scopeTo(TaskHandle task, Machine machine) {
     engine_.scopeTagOf("scopeTo", machine);
-
     return queue_.scopeTo(task, machine.id);
   }
 
   void Scheduler::requirePositiveInterval([[maybe_unused]] double intervalSeconds) {
     OLY_ASSERT(std::isfinite(intervalSeconds) && intervalSeconds > 0.0, "every: interval={:f} must be positive and finite", intervalSeconds);
   }
+
 }

@@ -12,7 +12,9 @@
 #include "oly/core/assert.hpp"
 
 namespace oly::native_host {
+
   namespace {
+
     bool withholdable(const SDL_Event& event) {
       return event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_MOUSE_MOTION || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
     }
@@ -42,6 +44,7 @@ namespace oly::native_host {
         window_.setLogicalSize(size);
       }
     };
+
   }
 
   Window::Window(const WindowConfig& config)
@@ -53,8 +56,10 @@ namespace oly::native_host {
     window_ = SDL_CreateWindow(config.title.c_str(), config.width, config.height, SDL_WINDOW_RESIZABLE);
 
     if (window_ == nullptr) {
-      std::string message = SDL_GetError();
+      const std::string message = SDL_GetError();
+
       SDL_QuitSubSystem(SDL_INIT_VIDEO);
+
       throw std::runtime_error("SDL window: " + message);
     }
   }
@@ -86,6 +91,7 @@ namespace oly::native_host {
   app::Extent Window::pixelSize() const noexcept {
     int width = 0;
     int height = 0;
+
     SDL_GetWindowSizeInPixels(window_, &width, &height);
 
     return {static_cast<uint32_t>(std::max(width, 0)), static_cast<uint32_t>(std::max(height, 0))};
@@ -103,6 +109,7 @@ namespace oly::native_host {
     OLY_ASSERT(!offering_, "Window::addEventFilter called from inside a filter, type=Window");
 
     const EventFilterId id = nextId_++;
+
     filters_.push_back({id, filter, userData});
 
     return id;
@@ -112,6 +119,7 @@ namespace oly::native_host {
     OLY_ASSERT(!offering_, "Window::removeEventFilter id={} called from inside a filter, type=Window", filter);
 
     const auto found = std::find_if(filters_.begin(), filters_.end(), [filter](const Registration& registration) { return registration.id == filter; });
+
     OLY_ASSERT(found != filters_.end(), "Window::removeEventFilter id={} is not registered, type=Window", filter);
 
     if (found != filters_.end()) {
@@ -121,6 +129,7 @@ namespace oly::native_host {
 
   bool Window::offer(const SDL_Event& event) {
     offering_ = true;
+
     bool consumed = false;
 
     for (const Registration& registration : filters_) {
@@ -141,4 +150,5 @@ namespace oly::native_host {
 
     return installed;
   }
+
 }

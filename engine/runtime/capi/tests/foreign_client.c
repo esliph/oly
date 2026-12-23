@@ -52,6 +52,7 @@ static void addOneToEveryValue(struct Record* record, OlyEngine* engine) {
   OlyWorld* world = olyEngineWorld(engine);
   const uint32_t componentIds[] = {record->componentId};
   OlyQuery* query = olyQueryCreate(world, componentIds, 0, 1, 0, 0);
+
   uint32_t blockCount = 0;
   const uintptr_t* descriptors = NULL;
   OlyIteration* iteration = olyQueryBegin(world, query, &blockCount, &descriptors);
@@ -100,24 +101,38 @@ int main(void) {
   struct ClientComponent initial = {41};
 
   record.componentId = olyResolveComponent(low(CAPI_TEST_COMPONENT_IDENTIFIED), high(CAPI_TEST_COMPONENT_IDENTIFIED));
+
   CHECK(record.componentId != OLY_UNRESOLVED);
   CHECK(olyComponentSize(record.componentId) == 8);
+
   CHECK(olyReflectionCount() > 0);
+
   CHECK(olyResolveComponent(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
+
   CHECK(olyResolveEvent(low(CAPI_TEST_EVENT), high(CAPI_TEST_EVENT)) == 0);
   CHECK(olySchemaEventSize(0) == 8);
-  CHECK(olyActionKind(olyResolveAction(low(CAPI_TEST_ACTION_MOVE), high(CAPI_TEST_ACTION_MOVE))) == OLY_ACTION_AXIS2D);
+
+  const uint32_t moveAction = olyResolveAction(low(CAPI_TEST_ACTION_MOVE), high(CAPI_TEST_ACTION_MOVE));
+
+  CHECK(olyActionKind(moveAction) == OLY_ACTION_AXIS2D);
+
   uint32_t machine = 0;
+
   CHECK(olyResolveState(low(CAPI_TEST_STATE_PLAYING), high(CAPI_TEST_STATE_PLAYING), &machine) == 1);
   CHECK(machine == olyResolveMachine(low(CAPI_TEST_MACHINE_GAME), high(CAPI_TEST_MACHINE_GAME)));
+
   OlyEngine* engine = olyEngineCreate(60.0, 5, 16, 1, 60, 0);
+
   olyEngineSetScriptInvoker(engine, invoke, &record);
+
   olyEntitySpawn(olyEngineWorld(engine), &entity);
   olyComponentAdd(olyEngineWorld(engine), entity.index, entity.generation, record.componentId, &initial);
+
   olyEngineAddScriptSystem(engine, 1, "addOne");
   olyEngineAddScriptHandler(engine, 0, "sum");
   olyEngineScheduleScriptTask(engine, 0.5, 0.0, 9, &handle);
   olyEngineAddScriptStateHook(engine, OLY_STATE_ENTER, machine, 1, "entered");
+
   olyEngineRequestState(engine, machine, 1);
   olyEngineEmit(engine, 0, &event);
 
@@ -128,8 +143,10 @@ int main(void) {
   }
 
   const struct ClientComponent* value = (const struct ClientComponent*)olyComponentGet(olyEngineWorld(engine), entity.index, entity.generation, record.componentId);
+
   CHECK(value != NULL);
   CHECK(value != NULL && value->value == 101);
+
   CHECK(record.eventSum == 7);
   CHECK(record.handlerCalls == 1);
   CHECK(record.taskRuns == 1);
@@ -137,6 +154,7 @@ int main(void) {
   CHECK(record.taskId == 9);
   CHECK(record.enteredCalls == 1);
   CHECK(record.enteredFrom == 0);
+
   CHECK(olyEngineState(engine, machine) == 1);
   CHECK(olyEngineIsTaskPending(engine, handle.slot, handle.generation) == 0);
 

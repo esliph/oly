@@ -3,10 +3,13 @@
 #include <cstdint>
 
 namespace enxame {
+
   // SplitMix64: the same sequence on every platform and standard library, which std::*_distribution does not give.
   inline uint64_t nextU64(uint64_t& state) noexcept {
     state += 0x9e3779b97f4a7c15ull;
+
     uint64_t mixed = state;
+
     mixed = (mixed ^ (mixed >> 30)) * 0xbf58476d1ce4e5b9ull;
     mixed = (mixed ^ (mixed >> 27)) * 0x94d049bb133111ebull;
 
@@ -26,4 +29,5 @@ namespace enxame {
   inline bool chance(uint64_t& state, float probability) noexcept {
     return nextFloat(state) < probability;
   }
+
 }

@@ -5,8 +5,11 @@
 #include "oly/app/plugin.hpp"
 
 namespace oly::inspector_imgui {
+
   namespace detail {
+
     class Frontend;
+
   }
 
   // The extraction phase that builds the panel, after app::Extract: buildPanel reads and edits the World, so it takes the whole
@@ -29,4 +32,5 @@ namespace oly::inspector_imgui {
 
     void install(app::Engine& engine) override;
   };
+
 }

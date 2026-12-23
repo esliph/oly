@@ -7,6 +7,7 @@ function(oly_schema_tool toolVariable dependencyVariable)
     # A target COMMAND gets CMAKE_CROSSCOMPILING_EMULATOR, so the Windows build runs oly-schema.exe under Wine.
     set(${toolVariable} oly-schema PARENT_SCOPE)
     set(${dependencyVariable} oly-schema PARENT_SCOPE)
+
     return()
   endif()
 
@@ -17,6 +18,7 @@ function(oly_schema_tool toolVariable dependencyVariable)
     oly_engine_file(tool SCHEMA_TOOL)
     set(${toolVariable} "${command}" PARENT_SCOPE)
     set(${dependencyVariable} ${tool} PARENT_SCOPE)
+
     return()
   endif()
 
@@ -115,11 +117,13 @@ endfunction()
 
 # _oly_add_plugin_target(<isEngine> NAME <p> [SCHEMA <file.oly>] DEPENDS <modules...> [PLUGINS <plugins...>])
 # An engine plugin is target oly_<p> (alias oly::<p>), namespace oly::<p>, header include/oly/<p>/plugin.hpp and generated
-# oly/<p>/schema.generated.hpp. It has src/*.cpp when it has a plugin.hpp; with neither it is an INTERFACE library. A public plugin is target <p>, namespace <p>, include/<p>/plugin.hpp and
-# <p>/schema.generated.hpp; with no src/*.cpp it is an INTERFACE library, and with no plugin.hpp it has no install.
+# oly/<p>/schema.generated.hpp. It has src/*.cpp when it has a plugin.hpp; with neither it is an INTERFACE library. A public
+# plugin is target <p>, namespace <p>, include/<p>/plugin.hpp and <p>/schema.generated.hpp; with no src/*.cpp it is an
+# INTERFACE library, and with no plugin.hpp it has no install.
 function(_oly_add_plugin_target isEngine)
   cmake_parse_arguments(PLUGIN "" "NAME;SCHEMA" "DEPENDS;PLUGINS" ${ARGN})
   set(name ${PLUGIN_NAME})
+
   oly_check_plugin_name(${name})
 
   if(isEngine)
@@ -192,12 +196,14 @@ function(_oly_add_plugin_target isEngine)
     oly_engine_file(appSchema APP_SCHEMA)
     set(generatedRoot ${CMAKE_CURRENT_BINARY_DIR}/${target}_generated)
     set(generatedHeader ${generatedRoot}/${headerDirectory}/schema.generated.hpp)
+
     add_custom_command(
       OUTPUT ${generatedHeader}
       COMMAND ${schemaTool} --app ${appSchema} ${dependencyArguments} ${schemaFlag} ${name}=${schemaFile} ${usesArguments} --emit cpp-plugin=${generatedRoot}/${headerDirectory}
       DEPENDS ${schemaFile} ${appSchema} ${dependencySchemas} ${schemaToolDependency}
       COMMENT "Generating the C++ schema of plugin ${name}"
       VERBATIM)
+
     if(pluginSources)
       target_sources(${target} PRIVATE ${generatedHeader})
     else()
@@ -205,6 +211,7 @@ function(_oly_add_plugin_target isEngine)
       add_custom_target(${target}_schema DEPENDS ${generatedHeader})
       add_dependencies(${target} ${target}_schema)
     endif()
+
     target_include_directories(${target} ${scope} $<BUILD_INTERFACE:${generatedRoot}>)
   endif()
 
@@ -238,6 +245,7 @@ function(_oly_plugin_visit plugin chain)
     list(SUBLIST chain ${cycleStart} -1 cycle)
     list(APPEND cycle ${plugin})
     list(JOIN cycle " -> " cycleText)
+
     message(FATAL_ERROR "plugin cycle: ${cycleText}")
   endif()
 

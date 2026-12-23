@@ -14,49 +14,58 @@ static_assert(std::is_same_v<oly::ecs::Tick, uint64_t>);
 
 TEST_CASE("spawn/add/remove/destroy sequence keeps invariants") {
   oly::ecs::World world;
+
   CHECK_INVARIANTS(world);
 
   std::vector<oly::ecs::Entity> entities;
 
   for (uint64_t i = 0; i < 100; ++i) {
     entities.push_back(world.spawn());
+
     CHECK_INVARIANTS(world);
   }
 
   for (uint64_t i = 0; i < 100; i += 2) {
     world.add(entities[i], A{i});
+
     CHECK_INVARIANTS(world);
   }
 
   for (uint64_t i = 0; i < 100; i += 3) {
     world.add(entities[i], Tag{});
+
     CHECK_INVARIANTS(world);
   }
 
   for (uint64_t i = 0; i < 100; i += 4) {
     world.remove<A>(entities[i]);
+
     CHECK_INVARIANTS(world);
   }
 
   for (uint64_t i = 0; i < 100; i += 5) {
     world.destroy(entities[i]);
+
     CHECK_INVARIANTS(world);
   }
 
   for (int i = 0; i < 20; ++i) {
     world.spawn(A{1}, LifeCounter{}); // reuses freeList slots
+
     CHECK_INVARIANTS(world);
   }
 }
 
 TEST_CASE("I-2: LifeCounter matches live rows") {
   LifeCounter::alive = 0;
+
   {
     oly::ecs::World world;
     constexpr int kEntityCount = 60;
     std::vector<oly::ecs::Entity> entities;
     std::vector<bool> hasLifeCounter(kEntityCount, false), dead(kEntityCount, false);
-    auto expected = [&] {
+
+    const auto expected = [&] {
       int64_t count = 0;
 
       for (int i = 0; i < kEntityCount; ++i) {
@@ -92,12 +101,14 @@ TEST_CASE("I-2: LifeCounter matches live rows") {
     CHECK(LifeCounter::alive == expected());
     CHECK_INVARIANTS(world);
   }
+
   CHECK(LifeCounter::alive == 0);
 }
 
 TEST_CASE("checkInvariants reports a row tick above its column's largest tick") {
   oly::ecs::World world;
   const oly::ecs::Entity entity = world.spawn(A{1});
+
   world.advanceChangeTick(5);
   oly::ecs::detail::WorldTestAccess::setRowTick(world, entity, oly::ecs::componentId<A>(), 3);
 
@@ -110,6 +121,7 @@ TEST_CASE("checkInvariants reports a row tick above its column's largest tick") 
 TEST_CASE("checkInvariants reports a column's largest tick above the change tick") {
   oly::ecs::World world;
   const oly::ecs::Entity entity = world.spawn(A{1});
+
   oly::ecs::detail::WorldTestAccess::setLargestTick(world, entity, oly::ecs::componentId<A>(), world.changeTick() + 1);
 
   const auto invariants = oly::ecs::checkInvariants(world);

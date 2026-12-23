@@ -9,6 +9,7 @@
 #include "oly/schema/schema.hpp"
 
 namespace {
+
   std::string literalOf(const std::string& qualifiedName) {
     return std::format("0x{:x}u", oly::core::stableIdOf(qualifiedName));
   }
@@ -26,8 +27,8 @@ namespace {
   }
 
   const oly::schema::PluginSource engineCounting{"counting", "counting.oly", "component Counter { value: u32 }\nevent Counted { value: u32 }\n", true};
-
   const oly::schema::PluginSource publicCounting{"counting", "counting.oly", "component Counter { value: u32 }\nevent Counted { value: u32 }\n", false};
+
 }
 
 TEST_CASE("struct in declaration order") {
@@ -228,6 +229,7 @@ TEST_CASE("the header emits the structs, the identities and the handles in that 
   REQUIRE(structs != std::string::npos);
   REQUIRE(identities != std::string::npos);
   REQUIRE(handles != std::string::npos);
+
   CHECK(structs < identities);
   CHECK(identities < handles);
   CHECK(contains(header.substr(handles), "inline const oly::input::ButtonAction place"));
@@ -288,6 +290,7 @@ TEST_CASE("an engine plugin's types are in oly::<p>, a public plugin's in <p>") 
 
   CHECK(contains(engineHeader, "namespace oly::counting {\n  struct Counter {"));
   CHECK(contains(engineHeader, "struct Identity<::oly::counting::Counter> {\n    static constexpr std::string_view qualifiedName = \"counting::Counter\";"));
+
   CHECK(contains(publicHeader, "namespace counting {\n  struct Counter {"));
   CHECK(contains(publicHeader, "struct Identity<::counting::Counter> {\n    static constexpr std::string_view qualifiedName = \"counting::Counter\";"));
 }
@@ -299,6 +302,7 @@ TEST_CASE("the declaration and the registry cover the merged set, naming each ty
   const std::string registry = oly::schema::emitCppRegistry(schema);
 
   CHECK(contains(declaration, "    engine.declareEvent<::oly::counting::Counted>(\"counting::Counted\");\n    engine.declareEvent<::game::Hit>(\"game::Hit\");\n"));
+
   CHECK(contains(registry, "oly::ecs::componentId<::oly::counting::Counter>(),\n      oly::ecs::componentId<::game::Position>()"));
   CHECK(contains(registry, "{\"counting::Counted\", " + literalOf("counting::Counted") + ", sizeof(::oly::counting::Counted), alignof(::oly::counting::Counted)},\n      {\"game::Hit\", " + literalOf("game::Hit") + ", sizeof(::game::Hit), alignof(::game::Hit)}"));
 }
@@ -330,6 +334,7 @@ TEST_CASE("a plugin's action handle is in the plugin's namespace, by its qualifi
 
   CHECK(contains(engineHeader, "#include \"oly/input/action_map.hpp\"\n"));
   CHECK(contains(engineHeader, "namespace oly::input_actions {\n  inline const oly::input::ButtonAction poke = oly::input::buttonAction(\"input_actions::poke\");\n  inline const oly::input::PointerAction look = oly::input::pointerAction(\"input_actions::look\");\n}\n"));
+
   CHECK(contains(publicHeader, "namespace waves {\n  inline const oly::input::Axis2dAction surge = oly::input::axis2dAction(\"waves::surge\");\n}\n"));
 }
 
@@ -339,12 +344,14 @@ TEST_CASE("the plugin header without actions does not include the input module")
 
 TEST_CASE("the declaration declares the plugins' actions before the game's, and the registry lists them in that order") {
   const oly::schema::PluginSource input{"waves", "waves.oly", "action surge: axis2d\n", false};
+
   const oly::schema::Schema schema = withPlugin(input, "action go: button\n");
 
   const std::string declaration = oly::schema::emitCppDeclaration(schema);
   const std::string registry = oly::schema::emitCppRegistry(schema);
 
   CHECK(contains(declaration, "    engine.declareAction(::waves::surge.id);\n    engine.declareAction(::game::go.id);\n"));
+
   CHECK(contains(registry, "{\"waves::surge\", " + literalOf("waves::surge") + ", oly::input::ActionKind::Axis2d},\n      {\"game::go\", " + literalOf("game::go") + ", oly::input::ActionKind::Button}"));
 }
 
@@ -461,6 +468,7 @@ TEST_CASE("an asset is neither a component nor a resource of the declaration or 
   const oly::schema::Schema schema = schemaOf("asset Atlas\ncomponent Sprite { atlas: handle<Atlas> }\n");
 
   CHECK_FALSE(contains(oly::schema::emitCppDeclaration(schema), "Atlas"));
+
   CHECK_FALSE(contains(oly::schema::emitCppRegistry(schema), "Atlas"));
 }
 
@@ -468,6 +476,7 @@ TEST_CASE("a plugin header forward-declares its asset and includes the header of
   const oly::schema::PluginSource counting{"counting", "counting.oly", "asset Tally\n", true};
   const oly::schema::PluginSource doubling{"doubling", "doubling.oly", "component Ledger { tally: handle<counting::Tally> }\n", true, {"counting"}};
   const oly::schema::PluginSource plugins[] = {counting, doubling};
+
   const oly::schema::Schema schema = oly::schema::mergeSchemas(plugins, "", "game.oly");
 
   const std::string header = oly::schema::emitCppPluginHeader(schema);
@@ -476,6 +485,7 @@ TEST_CASE("a plugin header forward-declares its asset and includes the header of
   CHECK(contains(header, "#include \"oly/assets/handle.hpp\"\n"));
   CHECK(contains(header, "#include \"oly/counting/schema.generated.hpp\"\n"));
   CHECK(contains(header, "    oly::assets::Handle<::oly::counting::Tally> tally;\n"));
+
   CHECK(contains(countingHeader, "namespace oly::counting {\n  struct Tally;\n}\n"));
   CHECK(contains(countingHeader, "struct Identity<::oly::counting::Tally>"));
   CHECK_FALSE(contains(countingHeader, "oly/assets"));

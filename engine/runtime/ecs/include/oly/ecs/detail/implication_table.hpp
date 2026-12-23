@@ -7,6 +7,7 @@
 #include "oly/ecs/detail/archetype.hpp"
 
 namespace oly::ecs::detail {
+
   // Constructs a value-initialized component in an unconstructed slot.
   using ValueInitializer = void (*)(void* slot) noexcept;
 
@@ -38,4 +39,5 @@ namespace oly::ecs::detail {
    private:
     bool leavesWithImpliers(const Signature& source, const Signature& changed, ComponentId componentId) const noexcept;
   };
+
 }

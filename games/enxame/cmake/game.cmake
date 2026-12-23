@@ -62,6 +62,7 @@ else()
 
   # S7 and the game read these files from <executable folder>/assets. The stamp depends on the binary, which holds the writer and everything the terrain draws from (random.hpp, S1's obstacle rate).
   set(enxameAssetDirectory $<TARGET_FILE_DIR:enxame>/assets)
+
   add_custom_command(
     OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/assets.stamp
     COMMAND enxame --write-assets ${enxameAssetDirectory}
@@ -76,6 +77,7 @@ else()
   # libraries, and build after it.
   get_target_property(enxameIncludeDirectories enxame INCLUDE_DIRECTORIES)
   get_target_property(enxameLibraries enxame LINK_LIBRARIES)
+
   add_executable(enxame_unit tests/unit.cpp native/assets.cpp native/asset_writer.cpp native/streaming.cpp native/draw_snapshot.cpp desktop/frame_samples.cpp desktop/terrain_chunks.cpp desktop/window_sprites.cpp)
   target_include_directories(enxame_unit PRIVATE ${enxameIncludeDirectories})
   target_link_libraries(enxame_unit PRIVATE ${enxameLibraries})
@@ -104,6 +106,7 @@ else()
     set(out ${CMAKE_CURRENT_BINARY_DIR}/usage_${name}.json)
     set(commandArguments ${ARGN})
     list(TRANSFORM commandArguments REPLACE "^@OUT@$" "${out}")
+
     set(checkOut "")
 
     if(NOT "${commandArguments}" STREQUAL "${ARGN}")
@@ -142,6 +145,7 @@ else()
 
   # The trace goes to <file>.tmp first, and that name is a link to /dev/full: the write fails, and neither the trace nor the temporary file may stay.
   set(fullDiskTrace ${CMAKE_CURRENT_BINARY_DIR}/usage_trace_full_disk.json)
+
   add_test(NAME enxame.usage.trace_full_disk
     COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S1;--size;1000;--steps;3;--commit;test;--out;/dev/null;--trace;${fullDiskTrace}"
             -DEXIT_CODE=1 "-DTEXT=cannot write ${fullDiskTrace}" -DOUT=${fullDiskTrace} -DFULL_DISK_AT=${fullDiskTrace}.tmp
@@ -150,6 +154,7 @@ else()
   # enxame_check_run(<name> <scenario> <timing on|off> <arguments...>)
   function(enxame_check_run name scenario timing)
     set(out ${CMAKE_CURRENT_BINARY_DIR}/run_${name}.json)
+
     add_test(NAME enxame.run.${name}
       COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -DSCENARIO=${scenario} -DTIMING=${timing}
               -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_run.cmake)
@@ -169,6 +174,7 @@ else()
   # enxame_check_hash(<name> <scenario> <hash> <arguments...>), the test enxame.hash.<name>
   function(enxame_check_hash name scenario hash)
     set(out ${CMAKE_CURRENT_BINARY_DIR}/hash_${name}.json)
+
     add_test(NAME enxame.hash.${name}
       COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -DSCENARIO=${scenario} -DHASH=${hash}
               -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hash.cmake)
@@ -178,6 +184,7 @@ else()
   # the first and the second streaming lap are equal.
   function(enxame_check_laps name chunkSource)
     set(out ${CMAKE_CURRENT_BINARY_DIR}/laps_${name}.json)
+
     add_test(NAME enxame.streaming.${name}
       COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -DCHUNK_SOURCE=${chunkSource} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_laps.cmake)
   endfunction()
@@ -228,6 +235,7 @@ else()
   # enxame_check_waves(<name> <arguments...>): the waves of S8 at the size and steps below are those the phase 2 code recorded.
   function(enxame_check_waves name)
     set(out ${CMAKE_CURRENT_BINARY_DIR}/waves_${name}.json)
+
     add_test(NAME enxame.waves.${name}
       COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -DARCHETYPES=257 -DLIVE_ENTITIES=0 -DCOLUMN_BYTES=589824 -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_waves.cmake)
   endfunction()
@@ -238,6 +246,7 @@ else()
   # enxame_check_wave_growth(<name> <bounded|growing> <arguments...>): 20 waves of S8w, row 14 of the roadmap.
   function(enxame_check_wave_growth name expect)
     set(out ${CMAKE_CURRENT_BINARY_DIR}/waves_${name}.json)
+
     add_test(NAME enxame.waves.${name}
       COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;${ARGN};--out;${out}" -DOUT=${out} -DEXPECT=${expect} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_wave_growth.cmake)
   endfunction()
@@ -255,11 +264,13 @@ else()
             -DTRACE=${CMAKE_CURRENT_BINARY_DIR}/trace_threads8.txt -DOUT=${CMAKE_CURRENT_BINARY_DIR}/trace_threads8.json -DSTEPS=300
             -DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/trace_threads1.txt
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hash_trace.cmake)
+
   add_test(NAME enxame.hash_trace_pipelined
     COMMAND ${CMAKE_COMMAND} "-DCOMMAND=$<TARGET_FILE:enxame>;--headless;--scenario;S5;--size;2000;--steps;300;--threads;8;--pipelined;--commit;test"
             -DTRACE=${CMAKE_CURRENT_BINARY_DIR}/trace_pipelined.txt -DOUT=${CMAKE_CURRENT_BINARY_DIR}/trace_pipelined.json -DSTEPS=300
             -DREFERENCE=${CMAKE_CURRENT_BINARY_DIR}/trace_threads1.txt
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_hash_trace.cmake)
+
   # The 1-thread run writes the reference the 8-thread and the pipelined runs compare with, also when only one of them is selected.
   set_tests_properties(enxame.hash_trace PROPERTIES FIXTURES_SETUP enxameTraceReference)
   set_tests_properties(enxame.hash_trace_threads8 enxame.hash_trace_pipelined PROPERTIES FIXTURES_REQUIRED enxameTraceReference)

@@ -13,7 +13,9 @@
 #include "oly/render2d/atlas.hpp"
 
 namespace oly::render2d::detail {
+
   namespace {
+
     using essentials2d::WorldTransform;
 
     // Frame resource: scratch of the extraction, kept so it allocates nothing once warm.
@@ -141,6 +143,7 @@ namespace oly::render2d::detail {
 
     void extractAtlases(const assets::Assets<Atlas>& atlases, ExtractionScratch& scratch, DrawList& drawList) {
       std::vector<ExtractedAtlas>& known = scratch.knownAtlases;
+
       std::erase_if(known, [&](const ExtractedAtlas& extracted) { return atlases.get(assets::typed<Atlas>(extracted.handle)) == nullptr; });
 
       for (const assets::UntypedHandle handle : scratch.atlases) {
@@ -168,6 +171,7 @@ namespace oly::render2d::detail {
       extractMembership(chunks, *versions, *scratch, *drawList);
       extractAtlases(*atlases, *scratch, *drawList);
     }
+
   }
 
   void addExtraction(app::Engine& engine) {
@@ -176,4 +180,5 @@ namespace oly::render2d::detail {
     engine.insertFrameResource(ExtractionScratch{});
     engine.addSystem<&extractDrawList>(app::Extract{}, "render2d.extractDrawList");
   }
+
 }

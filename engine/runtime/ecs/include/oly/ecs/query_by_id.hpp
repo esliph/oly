@@ -16,6 +16,7 @@
 #include "oly/ecs/entity.hpp"
 
 namespace oly::ecs {
+
   class QueryById;
   class World;
 
@@ -124,7 +125,7 @@ namespace oly::ecs {
     // even if the callback throws.
     template <class F>
     void eachBlock(F&& callback) {
-      QueryIteration current = iterate();
+      const QueryIteration current = iterate();
 
       for (uint32_t index = 0; index < current.blockCount(); ++index) {
         callback(static_cast<const BlockById&>(current.block(index)));
@@ -133,6 +134,7 @@ namespace oly::ecs {
 
     QueryIteration iterate() {
       iterating_->fetch_add(1, std::memory_order_relaxed);
+
       const uint32_t level = depth_++;
 
       if (level >= descriptorPool_.size()) {
@@ -140,6 +142,7 @@ namespace oly::ecs {
       }
 
       std::vector<uintptr_t>& descriptors = descriptorPool_[level];
+
       descriptors.clear();
 
       uint32_t blockCount = 0;
@@ -156,6 +159,7 @@ namespace oly::ecs {
 
         for (size_t index = 0; index < matched.columns.size(); ++index) {
           detail::Column& column = table.column(matched.columns[index]);
+
           descriptors.push_back(reinterpret_cast<uintptr_t>(column.data));
 
           if (index >= readCount_) {
@@ -216,7 +220,7 @@ namespace oly::ecs {
       detail::MatchedTableById matched{&archetype, {}};
       matched.columns.reserve(components_.size());
 
-      for (ComponentId componentId : components_) {
+      for (const ComponentId componentId : components_) {
         matched.columns.push_back(detail::columnOf(archetype, componentId));
       }
 
@@ -226,11 +230,13 @@ namespace oly::ecs {
       }
 
       const auto position = std::lower_bound(matched_.begin(), matched_.end(), archetype.id, [](const detail::MatchedTableById& entry, detail::ArchetypeId id) static { return entry.archetype->id < id; });
+
       matched_.insert(position, std::move(matched));
     }
 
     void endIteration([[maybe_unused]] uint32_t level) noexcept {
       OLY_ASSERT(depth_ > 0 && level == depth_ - 1, "iterate: iteration ended out of order (level={}, depth={})", level, depth_);
+
       iterating_->fetch_sub(1, std::memory_order_relaxed);
       --depth_;
     }
@@ -241,4 +247,5 @@ namespace oly::ecs {
       query_->endIteration(level_);
     }
   }
+
 }

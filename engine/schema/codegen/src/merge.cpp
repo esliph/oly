@@ -11,17 +11,20 @@
 #include "validation.hpp"
 
 namespace oly::schema {
+
   namespace {
+
     constexpr std::string_view reservedNamespaces[] = {GameNamespace, AppNamespace, "oly"};
 
     bool isPluginName(std::string_view name) {
-      auto isLower = [](char character) static { return character >= 'a' && character <= 'z'; };
-      auto isDigit = [](char character) static { return character >= '0' && character <= '9'; };
+      const auto isLower = [](char character) static { return character >= 'a' && character <= 'z'; };
+      const auto isDigit = [](char character) static { return character >= '0' && character <= '9'; };
+      const auto isNameCharacter = [&](char character) { return isLower(character) || isDigit(character) || character == '_'; };
 
-      return !name.empty() && isLower(name.front()) && std::all_of(name.begin(), name.end(), [&](char character) { return isLower(character) || isDigit(character) || character == '_'; });
+      return !name.empty() && isLower(name.front()) && std::all_of(name.begin(), name.end(), isNameCharacter);
     }
 
-    // Every plugin is its own namespace: the names must be valid C++ namespaces, distinct and not the engine's or the game's.
+    // Every plugin name becomes a C++ namespace.
     void checkPluginNames(std::span<const PluginSource> plugins) {
       std::set<std::string_view> seen;
 
@@ -30,7 +33,9 @@ namespace oly::schema {
           throw SchemaError(plugin.fileName, {}, "plugin name \"" + plugin.name + "\": use [a-z][a-z0-9_]*");
         }
 
-        if (std::find(std::begin(reservedNamespaces), std::end(reservedNamespaces), plugin.name) != std::end(reservedNamespaces)) {
+        const bool isReserved = std::find(std::begin(reservedNamespaces), std::end(reservedNamespaces), plugin.name) != std::end(reservedNamespaces);
+
+        if (isReserved) {
           throw SchemaError(plugin.fileName, {}, "plugin name \"" + plugin.name + "\" is reserved: game, app and oly belong to the engine and the game");
         }
 
@@ -103,6 +108,7 @@ namespace oly::schema {
       appendMachines(merged.machines, schema.machines);
       merged.plugins.push_back(std::move(info));
     }
+
   }
 
   Schema mergeSchemas(std::span<const PluginSource> plugins, std::string_view gameSource, std::string_view gameFileName, const std::optional<AppSource>& app) {
@@ -119,6 +125,7 @@ namespace oly::schema {
 
     for (const PluginSource& plugin : plugins) {
       const std::vector<const Schema*> visible = visibleTo(plugin, plugins, pluginSchemas, appSchema);
+
       pluginSchemas.push_back(parseSchema(plugin.source, plugin.fileName, plugin.name, visible));
     }
 
@@ -148,8 +155,10 @@ namespace oly::schema {
     appendTypes(merged, game);
     appendActions(merged.actions, game.actions);
     appendMachines(merged.machines, game.machines);
+
     checkStableIds(merged, &core::stableIdOf);
 
     return merged;
   }
+
 }

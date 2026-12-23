@@ -16,6 +16,7 @@
 #include "oly/shapes2d/schema.generated.hpp"
 
 namespace {
+
   constexpr float Radius = 2.0f;
   constexpr float Spacing = 3.0f;
   constexpr double NanosecondsPerMillisecond = 1.0e6;
@@ -35,7 +36,6 @@ namespace {
 
   oly::app::EngineConfig configWithThreads(uint32_t threadCount) {
     oly::app::EngineConfig config;
-
     config.threadCount = threadCount;
 
     return config;
@@ -51,9 +51,12 @@ namespace {
       : engine(world, configWithThreads(threadCount)) {
       engine.declareEvent<oly::physics2d::ContactBegan>();
       engine.declareEvent<oly::physics2d::ContactEnded>();
+
       engine.installPlugin<oly::essentials2d::Plugin>();
       engine.installPlugin<oly::physics2d::Plugin>();
+
       engine.addSystem<&resetFromHome>(oly::app::Update{}, "bench.resetFromHome");
+
       engine.frame(0.0);
       engine.setTimingEnabled(true);
     }
@@ -102,7 +105,9 @@ namespace {
 
   void measureStep(benchmark::State& state, bool sensors) {
     const auto colliderCount = static_cast<uint32_t>(state.range(0));
+
     Scene scene(static_cast<uint32_t>(state.range(1)));
+
     double resolveNanoseconds = 0.0;
     double propagateNanoseconds = 0.0;
 
@@ -111,6 +116,7 @@ namespace {
 
     for (auto _ : state) {
       scene.step();
+
       resolveNanoseconds += scene.lastNanosecondsOf("physics2d.resolveContacts");
       propagateNanoseconds += scene.lastNanosecondsOf("physics2d.propagateCorrected");
     }
@@ -122,6 +128,7 @@ namespace {
     state.counters["resolveContacts_ms"] = resolveNanoseconds / iterations / NanosecondsPerMillisecond;
     state.counters["propagateCorrected_ms"] = propagateNanoseconds / iterations / NanosecondsPerMillisecond;
   }
+
 }
 
 static void BM_StepWithBodies(benchmark::State& state) {

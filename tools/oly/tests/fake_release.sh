@@ -25,8 +25,10 @@ install_global() {
 # 200 lines; no-launcher leaves it out of both.
 add_release() {
   staging=$(mktemp -d)
+
   write_stub_spur "$staging"
   : > "$staging/Spurfile"
+
   files="spur Spurfile"
 
   if [ "${3:-}" != no-launcher ]; then
@@ -68,6 +70,7 @@ add_engine_package() {
   staging=$(mktemp -d)
   name=oly-$2-$3
   archive=$1/download/v$2/$name.tar.gz
+
   fake_engine_package "$staging/$name"
   mkdir -p "$1/download/v$2"
   tar -czf "$archive" -C "$staging" "$name"

@@ -13,9 +13,11 @@
 #include "oly/core/type_name.hpp"
 
 namespace oly::app {
+
   class Engine;
 
   namespace detail {
+
     template <class S>
     OrderTarget setTarget() {
       return OrderTarget{TargetKind::Set, scheduleKey<S>(), std::string(core::typeName<S>())};
@@ -29,6 +31,7 @@ namespace oly::app {
     inline OrderTarget nameTarget(std::string_view name) {
       return OrderTarget{TargetKind::Name, 0, std::string(name)};
     }
+
   }
 
   // Each call adds a constraint: the first side runs before the second. Constraints are checked when registration closes.
@@ -145,8 +148,7 @@ namespace oly::app {
       return *this;
     }
 
-    // In the fixed-step phases, a whilePaused system runs only in paused steps and the others only in unpaused ones. A
-    // frame system cannot be whilePaused (OLY_ASSERT).
+    // In the fixed-step phases, a whilePaused system runs only in paused steps and the others only in unpaused ones.
     SystemBuilder& whilePaused(bool whilePaused = true);
     // Restricts the system to the given states: OR within a machine, AND across machines. An empty list removes the restriction.
     SystemBuilder& inStates(std::initializer_list<State> states);
@@ -155,4 +157,5 @@ namespace oly::app {
       return system_;
     }
   };
+
 }

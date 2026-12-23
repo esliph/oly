@@ -12,10 +12,10 @@ export type StateHookFunction = (context: StateContext) => void;
 let setSidesInternal!: (context: StateContext, fromState: State | null, toState: State | null) => void;
 
 /**
- * Valid only during the call of its hook; outside it, any use throws ContractError. Runs in step 5, outside
- * any iteration, with direct structural changes.
+ * Valid only during the call of its hook. Runs in step 5, outside any iteration, with direct structural changes.
  */
 export class StateContext extends DirectContext {
+
   #fromState: State | null = null;
   #toState: State | null = null;
 

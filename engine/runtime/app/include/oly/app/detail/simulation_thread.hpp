@@ -7,6 +7,7 @@
 #include <thread>
 
 namespace oly::app::detail {
+
   // One engine-owned thread that runs the work of the fixed steps while the frame thread renders. The work is a plain
   // function and a context, so a launch never allocates.
   class SimulationThread {
@@ -30,7 +31,7 @@ namespace oly::app::detail {
     // Waits for the launched work, then stops and joins; a pending exception is dropped.
     ~SimulationThread();
 
-    // Starts the thread on the first call. A launch while one runs is an OLY_ASSERT.
+    // Starts the thread on the first call.
     void launch(void (*work)(void* context), void* context);
     // Returns once the launched work is done, with the exception it threw (null when none); never throws. Called from
     // inside the work it returns null at once, because waiting for itself would never end.
@@ -45,4 +46,5 @@ namespace oly::app::detail {
    private:
     void loop();
   };
+
 }

@@ -9,6 +9,7 @@
 #include <vector>
 
 namespace oly::assets {
+
   enum class LoadState : uint8_t { NotLoaded,
                                    Loading,
                                    Loaded,
@@ -31,4 +32,5 @@ namespace oly::assets {
     // Changes whenever the content of the path changes; empty when the path does not exist.
     virtual std::optional<uint64_t> modificationStamp(std::string_view path) = 0;
   };
+
 }

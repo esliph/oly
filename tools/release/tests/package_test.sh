@@ -37,10 +37,12 @@ names_no_runtime_dll() {
 # the_tool_runs <oly-schema>: generates C++ for a one-line schema.
 the_tool_runs() {
   schema_directory=$(mktemp -d)
+
   printf 'tag Player\n' > "$schema_directory/x.oly"
   "$1" "$schema_directory/x.oly" --emit "cpp=$schema_directory" > /dev/null
   status=$?
   rm -rf "$schema_directory"
+
   return "$status"
 }
 
@@ -64,7 +66,9 @@ check "the windows-x64 archive has the layout" test "$(listing windows-x64)" = "
 # is_engine_package <platform>: one root folder with the name of the archive, and the file find_package reads.
 is_engine_package() {
   engine_package=oly-$version-$1
+
   tar -tzf "$release/$engine_package.tar.gz" > "$logs/engine-package" || return 1
+
   [ "$(cut -d / -f 1 "$logs/engine-package" | sort -u)" = "$engine_package" ] && grep -qxF "$engine_package/lib/cmake/Oly/OlyConfig.cmake" "$logs/engine-package"
 }
 
@@ -73,6 +77,7 @@ for platform in linux-x64 windows-x64-msvcrt; do
 done
 
 extracted=$(mktemp -d)
+
 mkdir "$extracted/linux" "$extracted/windows"
 tar -xzf "$release/oly-tools-$version-linux-x64.tar.gz" -C "$extracted/linux"
 tar -xzf "$release/oly-tools-$version-windows-x64.tar.gz" -C "$extracted/windows"
@@ -84,6 +89,7 @@ check "spur is executable in the archive" test -x "$extracted/linux/spur"
 check "the archive's oly is the release's launcher" cmp -s "$extracted/linux/oly" "$latest/oly"
 check "the archive's oly is executable" test -x "$extracted/linux/oly"
 check "the windows-x64 archive's oly is the release's launcher" cmp -s "$extracted/windows/oly" "$latest/oly"
+
 rm -rf "$extracted"
 
 check "latest/download/VERSION is the version" test "$(cat "$latest/VERSION")" = "$version"
@@ -94,8 +100,10 @@ check "latest/download/oly ends with its closing line" test "$(tail -n 1 "$lates
 empty=$(mktemp -d)
 status=0
 sh "$repository/tools/release/stage.sh" "$version" "$empty" > "$logs/out" 2> "$logs/err" || status=$?
+
 check "stage.sh stops when the npm tarballs are missing" exit_is 1
 check "stage.sh names the missing tarball" stderr_has "oly-core-$version.tgz"
+
 rm -rf "$empty"
 
 finish

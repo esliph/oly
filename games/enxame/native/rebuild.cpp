@@ -1,9 +1,11 @@
 #include "systems.hpp"
 
 namespace enxame {
+
   // The map is derived: the seed draws the obstacles again, and every turret blocks its own tile.
   void rebuildMap(oly::app::Res<TileMap> map, oly::app::Res<const game::MapSeed> seed, oly::app::Res<const HordeParameters> horde, oly::app::Query<const game::Turret, const oly::essentials2d::Position> turrets) {
     uint64_t randomState = seed->seed;
+
     *map = TileMap::generate(horde->mapWidth, horde->mapHeight, horde->tileSize, horde->obstacleRate, randomState);
 
     turrets.each([&](const game::Turret&, const oly::essentials2d::Position& position) {
@@ -22,4 +24,5 @@ namespace enxame {
       belts->assemblerOfBelt[assembler.belt] = entity;
     });
   }
+
 }

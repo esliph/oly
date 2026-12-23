@@ -44,7 +44,9 @@
 #include "world_hash.hpp"
 
 namespace enxame {
+
   namespace {
+
     struct FileCloser {
       static void operator()(std::FILE* file) {
         std::fclose(file);
@@ -65,7 +67,6 @@ namespace enxame {
       return values.empty() ? 0 : percentile(values, rank);
     }
 
-    // What one run of a scenario measured: wall time per step, and per system and per flush when timing is on.
     struct WaveRecord {
       uint32_t wave;
       uint32_t archetypes;
@@ -81,6 +82,7 @@ namespace enxame {
       size_t liveChunks;
     };
 
+    // What one run of a scenario measured: wall time per step, and per system and per flush when timing is on.
     struct Measurements {
       std::vector<uint64_t> stepNanoseconds;
       std::vector<uint64_t> residentStepNanoseconds; // S7: the steps of the resident segment
@@ -100,6 +102,7 @@ namespace enxame {
 
     void record(const oly::app::Engine& engine, Measurements& measurements) {
       const auto systems = engine.systemTimings();
+
       measurements.systemNanoseconds.resize(systems.size());
       measurements.systemBlocks.resize(systems.size());
       measurements.systemBusy.resize(systems.size());
@@ -111,6 +114,7 @@ namespace enxame {
 
           for (const oly::app::BlockTiming& block : engine.blockTimings(systems[slot].system)) {
             std::vector<std::vector<uint64_t>>& busy = measurements.systemBusy[slot];
+
             busy.resize(std::max<size_t>(busy.size(), block.thread + 1));
             busy[block.thread].push_back(block.endNanoseconds - block.startNanoseconds);
           }
@@ -118,6 +122,7 @@ namespace enxame {
       }
 
       const auto flushes = engine.flushTimings();
+
       measurements.flushNanoseconds.resize(flushes.size());
 
       for (size_t slot = 0; slot < flushes.size(); ++slot) {
@@ -138,8 +143,10 @@ namespace enxame {
     FrameSummary summarizeFrames(const Measurements& measurements) {
       FrameSummary summary;
       const std::vector<oly::app::FrameTiming>& frames = measurements.frameTimings;
+
       std::vector<uint64_t> extract;
       std::vector<uint64_t> render;
+
       summary.count = frames.size();
 
       for (size_t index = 0; index < frames.size(); ++index) {
@@ -148,8 +155,9 @@ namespace enxame {
 
         if (index + 1 < frames.size()) {
           const oly::app::FrameTiming& next = frames[index + 1];
+          const bool rendersBesideNextSteps = next.steps > 0 && next.stepsStartNanoseconds < frames[index].renderEndNanoseconds && frames[index].renderStartNanoseconds < next.stepsEndNanoseconds;
 
-          if (next.steps > 0 && next.stepsStartNanoseconds < frames[index].renderEndNanoseconds && frames[index].renderStartNanoseconds < next.stepsEndNanoseconds) {
+          if (rendersBesideNextSteps) {
             ++summary.overlapping;
           }
         }
@@ -167,7 +175,9 @@ namespace enxame {
       std::fprintf(file, "{\n  \"commit\": \"%s\", \"scenario\": \"%.*s\", \"size\": %u, \"seed\": %llu,\n", options.commit.c_str(), static_cast<int>(info.name.size()), info.name.data(), *options.size, static_cast<unsigned long long>(info.seed));
       std::fprintf(file, "  \"warmup\": %u, \"steps\": %u, \"stepsOverridden\": %s, \"timing\": %s,\n", run.warmup, run.steps, options.steps ? "true" : "false", options.timing ? "true" : "false");
       std::fprintf(file, "  \"step\": { \"p50\": %llu, \"p99\": %llu, \"max\": %llu },\n", static_cast<unsigned long long>(percentile(measurements.stepNanoseconds, 50.0)), static_cast<unsigned long long>(percentile(measurements.stepNanoseconds, 99.0)), static_cast<unsigned long long>(percentile(measurements.stepNanoseconds, 100.0)));
+
       const FrameSummary frames = summarizeFrames(measurements);
+
       std::fprintf(file, "  \"frames\": { \"count\": %zu, \"overlapping\": %zu, \"periodP50\": %llu, \"periodP99\": %llu, \"extractP50\": %llu, \"renderP50\": %llu },\n", frames.count, frames.overlapping, static_cast<unsigned long long>(frames.periodP50), static_cast<unsigned long long>(frames.periodP99), static_cast<unsigned long long>(frames.extractP50), static_cast<unsigned long long>(frames.renderP50));
       std::fprintf(file, "  \"systems\": [");
 
@@ -175,11 +185,15 @@ namespace enxame {
 
       for (size_t slot = 0; slot < systems.size(); ++slot) {
         const std::vector<uint64_t>& values = measurements.systemNanoseconds[slot];
-        std::fprintf(file, "%s\n    { \"name\": \"%.*s\", \"phase\": \"%.*s\", \"ran\": %zu, \"median\": %llu, \"blocks\": %llu, \"busy\": [", slot == 0 ? "" : ",", static_cast<int>(systems[slot].name.size()), systems[slot].name.data(), static_cast<int>(systems[slot].phaseName.size()), systems[slot].phaseName.data(), values.size(), static_cast<unsigned long long>(medianOf(values)), static_cast<unsigned long long>(medianOf(measurements.systemBlocks[slot])));
+        const char* separator = slot == 0 ? "" : ",";
+
+        std::fprintf(file, "%s\n    { \"name\": \"%.*s\", \"phase\": \"%.*s\", \"ran\": %zu, \"median\": %llu, \"blocks\": %llu, \"busy\": [", separator, static_cast<int>(systems[slot].name.size()), systems[slot].name.data(), static_cast<int>(systems[slot].phaseName.size()), systems[slot].phaseName.data(), values.size(), static_cast<unsigned long long>(medianOf(values)), static_cast<unsigned long long>(medianOf(measurements.systemBlocks[slot])));
 
         for (uint32_t thread = 0; thread < engine.threadCount(); ++thread) {
           const bool took = thread < measurements.systemBusy[slot].size();
-          std::fprintf(file, "%s%llu", thread == 0 ? "" : ", ", static_cast<unsigned long long>(took ? medianOf(measurements.systemBusy[slot][thread]) : 0));
+          const uint64_t busyMedian = took ? medianOf(measurements.systemBusy[slot][thread]) : 0;
+
+          std::fprintf(file, "%s%llu", thread == 0 ? "" : ", ", static_cast<unsigned long long>(busyMedian));
         }
 
         std::fprintf(file, "] }");
@@ -190,7 +204,9 @@ namespace enxame {
       const auto flushes = engine.flushTimings();
 
       for (size_t slot = 0; slot < flushes.size(); ++slot) {
-        std::fprintf(file, "%s\n    { \"phase\": \"%.*s\", \"median\": %llu }", slot == 0 ? "" : ",", static_cast<int>(flushes[slot].phaseName.size()), flushes[slot].phaseName.data(), static_cast<unsigned long long>(medianOf(measurements.flushNanoseconds[slot])));
+        const char* separator = slot == 0 ? "" : ",";
+
+        std::fprintf(file, "%s\n    { \"phase\": \"%.*s\", \"median\": %llu }", separator, static_cast<int>(flushes[slot].phaseName.size()), flushes[slot].phaseName.data(), static_cast<unsigned long long>(medianOf(measurements.flushNanoseconds[slot])));
       }
 
       std::fprintf(file, "%s],\n  \"measures\": %s\n}\n", flushes.empty() ? "" : "\n  ", measuresJson.c_str());
@@ -219,6 +235,7 @@ namespace enxame {
       long totalPages = 0;
       long residentPages = 0;
       const int fields = std::fscanf(file, "%ld %ld", &totalPages, &residentPages);
+
       std::fclose(file);
 
       return fields == 2 ? static_cast<int64_t>(residentPages) * sysconf(_SC_PAGESIZE) : -1;
@@ -243,7 +260,9 @@ namespace enxame {
 
       for (size_t index = 0; index < waves.size(); ++index) {
         const WaveRecord& wave = waves[index];
-        json += std::format("{}\n    {{ \"wave\": {}, \"archetypes\": {}, \"liveEntities\": {}, \"columnBytes\": {}, \"residentBytes\": ", index == 0 ? "" : ",", wave.wave, wave.archetypes, wave.liveEntities, wave.columnBytes);
+        const char* separator = index == 0 ? "" : ",";
+
+        json += std::format("{}\n    {{ \"wave\": {}, \"archetypes\": {}, \"liveEntities\": {}, \"columnBytes\": {}, \"residentBytes\": ", separator, wave.wave, wave.archetypes, wave.liveEntities, wave.columnBytes);
         json += wave.residentBytes < 0 ? "null" : std::to_string(wave.residentBytes);
         json += ", \"archetypeRemovals\": " + std::to_string(wave.archetypeRemovals) + " }";
       }
@@ -260,12 +279,16 @@ namespace enxame {
 
       for (size_t index = 0; index < measurements.lapSamples.size(); ++index) {
         const LapSample& sample = measurements.lapSamples[index];
-        bytesAfterLap += (index == 0 ? "" : ", ") + (sample.residentBytes < 0 ? std::string("null") : std::to_string(sample.residentBytes));
-        chunksAfterLap += (index == 0 ? "" : ", ") + std::to_string(sample.liveChunks);
+        const char* separator = index == 0 ? "" : ", ";
+        const std::string bytes = sample.residentBytes < 0 ? "null" : std::to_string(sample.residentBytes);
+
+        bytesAfterLap += separator + bytes;
+        chunksAfterLap += separator + std::to_string(sample.liveChunks);
       }
 
       bytesAfterLap += "]";
       chunksAfterLap += "]";
+
       std::string ratio = "null";
       const uint64_t residentP99 = percentileOrZero(resident, 99.0);
 
@@ -285,7 +308,8 @@ namespace enxame {
       }
 
       if (scenario == ScenarioId::S7) {
-        return s7SegmentsJson(measurements, hash, world.tryResource<NaiveChunkStore>() != nullptr ? "naive" : "assets");
+        const char* chunkSource = world.tryResource<NaiveChunkStore>() != nullptr ? "naive" : "assets";
+        return s7SegmentsJson(measurements, hash, chunkSource);
       }
 
       if (scenario == ScenarioId::S3) {
@@ -370,8 +394,9 @@ namespace enxame {
       }
 
       const bool writeFailed = std::fwrite(bytes.data(), 1, bytes.size(), file.get()) != bytes.size();
+      const bool closeFailed = std::fclose(file.release()) != 0;
 
-      return !(std::fclose(file.release()) != 0) && !writeFailed;
+      return !writeFailed && !closeFailed;
     }
 
     int closeJson(File& file, const LaunchOptions& options) {
@@ -380,7 +405,6 @@ namespace enxame {
 
       if (writeFailed || closeFailed) {
         std::fprintf(stderr, "enxame: cannot write %s\n", options.out.c_str());
-
         return 1;
       }
 
@@ -408,6 +432,7 @@ namespace enxame {
       }
 
       ChunkLeases& leases = world.resource<ChunkLeases>();
+
       leases.setReleasing(false);
       engine.assets().load<game::Tileset>(TilesetPath);
       loadEveryChunkOfThePath(engine.assets(), leases);
@@ -424,6 +449,7 @@ namespace enxame {
       }
 
       ChunkLeases& leases = world.resource<ChunkLeases>();
+
       leases.releaseAll(engine.assets());
       leases.setReleasing(true);
       engine.assets().update();
@@ -485,7 +511,9 @@ namespace enxame {
 
       for (uint32_t frame = 1; frame <= scenarioInfo(scenario).run.warmup; ++frame) {
         const auto start = std::chrono::steady_clock::now();
+
         instance.engine.frame(static_cast<double>(frame) / 60.0);
+
         const uint64_t elapsed = nanosecondsSince(start);
 
         if (measurements != nullptr) {
@@ -501,15 +529,21 @@ namespace enxame {
     // Saves `source`, then restores the save into a fresh World and Engine configured like it.
     SaveSample sampleSave(ScenarioId scenario, uint32_t size, Instance& source, const LaunchOptions& options) {
       SaveSample sample;
+
       auto start = std::chrono::steady_clock::now();
       const std::vector<std::byte> bytes = source.engine.save();
+
       sample.saveNanoseconds = nanosecondsSince(start);
       sample.bytes = bytes.size();
 
       Instance target(options);
+
       configureScenario(scenario, size, target.engine);
+
       start = std::chrono::steady_clock::now();
+
       const oly::app::LoadReport report = target.engine.restore(bytes);
+
       sample.restoreNanoseconds = nanosecondsSince(start);
       sample.restoredLikeSaved = report.loaded() && worldHash(target.world) == worldHash(source.world);
 
@@ -524,20 +558,27 @@ namespace enxame {
     int runSaveMeasurement(const LaunchOptions& options, File& file) {
       const ScenarioInfo& info = scenarioInfo(ScenarioId::S4);
       Measurements measurements;
+
       Instance horde(options);
+
       runToEndOfWarmup(ScenarioId::S1, *options.size, horde, options.timing, &measurements);
+
       const SaveSample hordeSample = sampleSave(ScenarioId::S1, *options.size, horde, options);
+
       Instance factory(options);
+
       runToEndOfWarmup(ScenarioId::S2, workloads::S4FactorySize, factory, options.timing, nullptr);
+
       const SaveSample factorySample = sampleSave(ScenarioId::S2, workloads::S4FactorySize, factory, options);
 
       if (!hordeSample.restoredLikeSaved || !factorySample.restoredLikeSaved) {
         std::fprintf(stderr, "enxame: a restored world does not hash like the saved one\n");
-
         return 1;
       }
 
-      writeJson(file.get(), options, info, info.run, horde.engine, measurements, "{ \"horde\": " + sampleJson(hordeSample) + ", \"factory\": " + sampleJson(factorySample) + " }");
+      const std::string measuresJson = "{ \"horde\": " + sampleJson(hordeSample) + ", \"factory\": " + sampleJson(factorySample) + " }";
+
+      writeJson(file.get(), options, info, info.run, horde.engine, measurements, measuresJson);
 
       return closeJson(file, options);
     }
@@ -578,6 +619,7 @@ namespace enxame {
       }
     };
 #endif
+
   }
 
   int runHeadless(const LaunchOptions& options) {
@@ -588,9 +630,10 @@ namespace enxame {
     const ScenarioInfo& info = scenarioInfo(*options.scenario);
     const RunLength run = options.steps ? RunLength{0, *options.steps} : info.run;
 
-    if (options.saveAt && (*options.saveAt == 0 || *options.saveAt > run.warmup + run.steps)) {
-      std::fprintf(stderr, "enxame: --save-at must be between 1 and %u, the last frame\n", run.warmup + run.steps);
+    const bool savesOutsideTheRun = options.saveAt && (*options.saveAt == 0 || *options.saveAt > run.warmup + run.steps);
 
+    if (savesOutsideTheRun) {
+      std::fprintf(stderr, "enxame: --save-at must be between 1 and %u, the last frame\n", run.warmup + run.steps);
       return 64;
     }
 
@@ -601,20 +644,17 @@ namespace enxame {
 
       if (!saved) {
         std::fprintf(stderr, "enxame: cannot read %s\n", options.restore.c_str());
-
         return 1;
       }
     }
 
     if (options.hashTrace && *options.scenario == ScenarioId::S4) {
       std::fprintf(stderr, "enxame: --hash-trace is not supported for S4\n");
-
       return 64;
     }
 
     if (options.trace && *options.scenario == ScenarioId::S4) {
       std::fprintf(stderr, "enxame: --trace is not supported for S4\n");
-
       return 64;
     }
 
@@ -625,7 +665,6 @@ namespace enxame {
 
       if (!hashTrace) {
         std::fprintf(stderr, "enxame: cannot write %s\n", options.hashTrace->c_str());
-
         return 1;
       }
     }
@@ -639,7 +678,6 @@ namespace enxame {
 
       if (!traceTemporary->openable()) {
         std::fprintf(stderr, "enxame: cannot write %s\n", options.trace->c_str());
-
         return 1;
       }
     }
@@ -649,7 +687,6 @@ namespace enxame {
 
     if (!file) {
       std::fprintf(stderr, "enxame: cannot write %s\n", options.out.c_str());
-
       return 1;
     }
 
@@ -660,8 +697,11 @@ namespace enxame {
     Instance instance(options);
     oly::ecs::World& world = instance.world;
     oly::app::Engine& engine = instance.engine;
+
     const bool streaming = *options.scenario == ScenarioId::S7;
-    configureScenario(*options.scenario, *options.size, engine, assetDirectoryOf(options), options.naiveChunks ? ChunkSource::NaiveStore : ChunkSource::AssetServer);
+    const ChunkSource chunkSource = options.naiveChunks ? ChunkSource::NaiveStore : ChunkSource::AssetServer;
+
+    configureScenario(*options.scenario, *options.size, engine, assetDirectoryOf(options), chunkSource);
 
     if (options.renderWorkload) {
       addRenderWorkload(engine, *options.size);
@@ -674,7 +714,6 @@ namespace enxame {
 
       if (!report.loaded()) {
         std::fprintf(stderr, "enxame: cannot restore %s: %s\n", options.restore.c_str(), report.refusal.c_str());
-
         return 1;
       }
 
@@ -682,7 +721,6 @@ namespace enxame {
 
       if (!options.resave.empty() && !writeFileBytes(options.resave, engine.save())) {
         std::fprintf(stderr, "enxame: cannot write %s\n", options.resave.c_str());
-
         return 1;
       }
     } else {
@@ -707,8 +745,10 @@ namespace enxame {
     engine.frame(static_cast<double>(restoredFrame) / 60.0);
 
     const uint64_t settlingSteps = 2ull * engineConfigOf(options).archetypeIdleCollections;
+
     // These read the World after every frame, so the pipelined run waits for the steps first. The others read it once, at the end.
     const bool readsWorldEachFrame = streaming || hashTrace || *options.scenario == ScenarioId::S3 || *options.scenario == ScenarioId::S8 || *options.scenario == ScenarioId::S8w;
+
     uint32_t nextClick = 0;
     std::optional<std::chrono::steady_clock::time_point> previousStart;
 
@@ -717,13 +757,16 @@ namespace enxame {
 
       if (clicking) {
         const workloads::Click click = workloads::s5ClickAt(nextClick++);
+
         engine.hostInput().pointerMove(click.screenX, click.screenY);
         engine.hostInput().buttonDown(oly::input::MouseButton::Left);
       }
 
       const uint64_t allocationsBefore = allocationCount();
       const auto start = std::chrono::steady_clock::now();
+
       engine.frame(static_cast<double>(frame) / 60.0);
+
       const uint64_t elapsed = nanosecondsSince(start);
       const uint64_t allocated = allocationCount() - allocationsBefore;
 
@@ -760,11 +803,15 @@ namespace enxame {
         }
       }
 
-      if (*options.scenario == ScenarioId::S3 && (settlingSteps == 0 || frame <= settlingSteps)) {
+      const bool isSettling = *options.scenario == ScenarioId::S3 && (settlingSteps == 0 || frame <= settlingSteps);
+
+      if (isSettling) {
         measurements.removalsWhileSettling = oly::ecs::archetypeRemovalCount(world);
       }
 
-      if ((*options.scenario == ScenarioId::S8 || *options.scenario == ScenarioId::S8w) && world.resource<::waves::WaveClock>().wavesCompleted > measurements.waves.size()) {
+      const bool completedAWave = (*options.scenario == ScenarioId::S8 || *options.scenario == ScenarioId::S8w) && world.resource<::waves::WaveClock>().wavesCompleted > measurements.waves.size();
+
+      if (completedAWave) {
         measurements.waves.push_back(waveRecordOf(world, world.resource<::waves::WaveClock>().wavesCompleted));
       }
 
@@ -778,7 +825,6 @@ namespace enxame {
       if (options.saveAt && frame == *options.saveAt) {
         if (!writeFileBytes(options.save, engine.save())) {
           std::fprintf(stderr, "enxame: cannot write %s\n", options.save.c_str());
-
           return 1;
         }
 
@@ -788,11 +834,15 @@ namespace enxame {
 
     engine.waitForSimulation();
 
-    if (streaming && !measurements.streamingStepNanoseconds.empty() && measurements.lapSamples.size() < workloads::S7StreamingLaps) {
+    const bool stoppedShortOfTheLaps = streaming && !measurements.streamingStepNanoseconds.empty() && measurements.lapSamples.size() < workloads::S7StreamingLaps;
+
+    if (stoppedShortOfTheLaps) {
       measurements.lapSamples.push_back({residentBytes(), liveChunks(world, engine)});
     }
 
-    writeJson(file.get(), options, info, run, engine, measurements, measuresOf(*options.scenario, world, engine, measurements));
+    const std::string measuresJson = measuresOf(*options.scenario, world, engine, measurements);
+
+    writeJson(file.get(), options, info, run, engine, measurements, measuresJson);
 
     if (hashTrace) {
       const bool traceWriteFailed = std::ferror(hashTrace.get()) != 0;
@@ -800,7 +850,6 @@ namespace enxame {
 
       if (traceWriteFailed || traceCloseFailed) {
         std::fprintf(stderr, "enxame: cannot write %s\n", options.hashTrace->c_str());
-
         return 1;
       }
     }
@@ -808,11 +857,11 @@ namespace enxame {
 #if OLY_DEV_PLUGINS
     if (options.trace && !traceTemporary->commit(engine.plugin<oly::profiler::Plugin>(), *options.trace)) {
       std::fprintf(stderr, "enxame: cannot write %s\n", options.trace->c_str());
-
       return 1;
     }
 #endif
 
     return closeJson(file, options);
   }
+
 }

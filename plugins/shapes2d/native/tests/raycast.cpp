@@ -7,6 +7,7 @@
 #include "oly/shapes2d/geometry.hpp"
 
 namespace {
+
   using oly::shapes2d::Aabb;
   using oly::shapes2d::Obb;
   using oly::shapes2d::Ray;
@@ -27,6 +28,7 @@ namespace {
   void checkMiss(const std::optional<RayHit>& hit) {
     CHECK_FALSE(hit.has_value());
   }
+
 }
 
 TEST_CASE("raycast hits a circle from each side") {

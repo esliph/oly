@@ -8,7 +8,9 @@
 #include "oly/core/id_registry.hpp"
 
 namespace oly::app {
+
   namespace {
+
     struct MachineRecord {
       std::string name;
       std::vector<std::string> states;
@@ -28,13 +30,16 @@ namespace oly::app {
 
     const MachineRecord& recordOf([[maybe_unused]] const char* operation, Machine machine) {
       const MachineRegistry& machines = registry();
+
       OLY_ASSERT(machine.id >= 1 && machine.id <= machines.records.size(), "{}: machine id {} is not resolved ({} resolved)", operation, machine.id, machines.records.size());
 
       return machines.records[machine.id - 1];
     }
+
   }
 
   namespace detail {
+
     Machine registerMachine(core::StableId stableId, std::string_view qualifiedName, std::span<const std::string_view> states, ecs::ComponentId scopeTag) {
       OLY_ASSERT(!states.empty() && states.size() <= MaxStatesPerMachine, "registerMachine: machine \"{}\" has {} states; use 1 to {}", qualifiedName, states.size(), MaxStatesPerMachine);
 
@@ -50,6 +55,7 @@ namespace oly::app {
 
       for (std::size_t index = 0; index < states.size(); ++index) {
         record.states.emplace_back(states[index]);
+
         [[maybe_unused]] const auto [position, inserted] = machines.statesByStableId.emplace(core::stableIdOf(states[index]), State{id, static_cast<uint32_t>(index)});
 
         OLY_ASSERT(inserted, "registerMachine: state \"{}\" of machine \"{}\" shares its stable id with another state", states[index], qualifiedName);
@@ -59,6 +65,7 @@ namespace oly::app {
 
       return Machine{id};
     }
+
   }
 
   std::string_view machineName(Machine machine) {
@@ -67,6 +74,7 @@ namespace oly::app {
 
   std::string_view stateName(State state) {
     const MachineRecord& record = recordOf("stateName", Machine{state.machine});
+
     OLY_ASSERT(state.index < record.states.size(), "stateName: state {} is out of range for machine \"{}\" ({} states)", state.index, record.name, record.states.size());
 
     return record.states[state.index];
@@ -100,4 +108,5 @@ namespace oly::app {
 
     return Machine{id};
   }
+
 }

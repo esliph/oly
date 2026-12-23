@@ -6,6 +6,7 @@
 #include "oly/core/assert.hpp"
 
 namespace oly::app::detail {
+
   FrameServiceRegistry::~FrameServiceRegistry() {
     while (!owned_.empty()) {
       owned_.pop_back();
@@ -30,6 +31,7 @@ namespace oly::app::detail {
     OLY_ASSERT(!role.resolved && !sealed_, "provideFrameService: role \"{}\" provider \"{}\" provided after the role was resolved (the first frameService call or frame)", role.name, provider);
 
     [[maybe_unused]] const bool duplicate = std::any_of(role.providers.begin(), role.providers.end(), [&](const FrameServiceProvider& existing) { return existing.name == provider; });
+
     OLY_ASSERT(!duplicate, "provideFrameService: role \"{}\" already provided by \"{}\"", role.name, provider);
 
     role.providers.push_back(FrameServiceProvider{std::string(provider), std::move(resolve)});
@@ -90,4 +92,5 @@ namespace oly::app::detail {
   void FrameServiceRegistry::own(void* object, void (*destroy)(void*)) {
     owned_.emplace_back(object, destroy);
   }
+
 }

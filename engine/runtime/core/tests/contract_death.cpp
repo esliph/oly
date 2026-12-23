@@ -10,6 +10,7 @@
 #include "oly/core/job_pool.hpp"
 
 namespace {
+
   const std::vector<const char*>* g_required = nullptr;
 
   void handler(const char* message) noexcept {
@@ -31,6 +32,7 @@ namespace {
 
   void registryCollision() {
     oly::core::IdRegistry registry;
+
     registry.resolve(0x1234, "a::A");
 
     registry.resolve(0x1234, "b::B");
@@ -51,6 +53,7 @@ namespace {
     void (*run)();
     std::vector<const char*> required;
   };
+
 }
 
 int main(int argumentCount, char** arguments) {
@@ -75,11 +78,14 @@ int main(int argumentCount, char** arguments) {
 
     g_required = &testCase.required;
     oly::core::setAssertHandler(&handler);
+
     testCase.run();
     std::fprintf(stderr, "assert did not fire\n");
+
     return 1;
   }
 
   std::fprintf(stderr, "unknown case: %s\n", arguments[1]);
+
   return 64;
 }

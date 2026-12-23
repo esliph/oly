@@ -8,7 +8,9 @@
 #include <system_error>
 
 namespace oly::native_host::detail {
+
   namespace {
+
     constexpr const char* DataFolderOrganization = "oly";
     constexpr const char* WriteProbeName = ".oly-crash-probe";
 
@@ -36,10 +38,12 @@ namespace oly::native_host::detail {
       }
 
       std::error_code ignored;
+
       std::filesystem::remove(probe, ignored);
 
       return true;
     }
+
   }
 
   CrashTime (*crashClock)() noexcept = &currentTime;
@@ -50,9 +54,10 @@ namespace oly::native_host::detail {
 
   void LogBuffer::character(char value) noexcept {
     // One byte stays free for the end of the line.
-    if (full_ || lineOverflowed_ || size_ + 1 >= capacity_) {
-      lineOverflowed_ = true;
+    const bool hasNoRoom = full_ || lineOverflowed_ || size_ + 1 >= capacity_;
 
+    if (hasNoRoom) {
+      lineOverflowed_ = true;
       return;
     }
 
@@ -116,23 +121,29 @@ namespace oly::native_host::detail {
   void writeCrashHeader(LogBuffer& buffer, const CrashLogInfo& info) noexcept {
     buffer.text("oly crash log 1");
     buffer.endLine();
+
     buffer.text("game: ");
     buffer.text(info.game);
     buffer.endLine();
+
     buffer.text("version: ");
     buffer.text(info.version);
     buffer.endLine();
+
     buffer.text("engine: ");
     buffer.text(info.engineVersion);
     buffer.text(" ");
     buffer.text(info.engineCommit);
     buffer.endLine();
+
     buffer.text("platform: ");
     buffer.text(info.platform);
     buffer.endLine();
+
     buffer.text("module: ");
     buffer.text(info.module);
     buffer.endLine();
+
     buffer.text("build id: ");
     buffer.text(info.buildId[0] == '\0' ? "none" : info.buildId);
     buffer.endLine();
@@ -183,10 +194,12 @@ namespace oly::native_host::detail {
 
     // Howard Hinnant's civil_from_days, with years that start in March so the leap day ends the year.
     days += 719468;
+
     const int64_t era = (days >= 0 ? days : days - 146096) / 146097;
     const int64_t dayOfEra = days - era * 146097;
     const int64_t yearOfEra = (dayOfEra - dayOfEra / 1460 + dayOfEra / 36524 - dayOfEra / 146096) / 365;
     const int64_t dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100);
+
     const int64_t monthIndex = (5 * dayOfYear + 2) / 153;
     const int64_t month = monthIndex < 10 ? monthIndex + 3 : monthIndex - 9;
     const int64_t year = yearOfEra + era * 400 + (month <= 2 ? 1 : 0);
@@ -208,6 +221,7 @@ namespace oly::native_host::detail {
     }
 
     LogBuffer name(buffer, capacity);
+
     name.text("crash-");
     name.decimal(static_cast<uint64_t>(time.year * 10000 + time.month * 100 + time.day));
     name.text("-");
@@ -221,7 +235,9 @@ namespace oly::native_host::detail {
     }
 
     name.text(".log");
+
     const size_t length = name.size();
+
     buffer[length] = '\0';
 
     return length;
@@ -238,9 +254,11 @@ namespace oly::native_host::detail {
       return executableFolder;
     }
 
-    const std::filesystem::path chosen(std::u8string(reinterpret_cast<const char8_t*>(dataFolder)));
+    std::filesystem::path chosen(std::u8string(reinterpret_cast<const char8_t*>(dataFolder)));
+
     SDL_free(dataFolder);
 
     return chosen;
   }
+
 }

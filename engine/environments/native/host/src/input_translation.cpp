@@ -11,7 +11,9 @@
 #include "oly/native_host/window.hpp"
 
 namespace oly::native_host::detail {
+
   namespace {
+
     using oly::input::MouseButton;
 
     std::optional<MouseButton> mouseButtonOf(uint8_t button) {
@@ -29,13 +31,14 @@ namespace oly::native_host::detail {
 
     bool insideLogicalArea(const Window& window, float x, float y) {
       const app::Extent logical = window.logicalSize();
-
       return x >= 0.0f && y >= 0.0f && x < static_cast<float>(logical.width) && y < static_cast<float>(logical.height);
     }
 
     LogicalPoint pointInLogicalArea(const Window& window, float x, float y) {
-      return detail::toLogical(window.pixelSize(), window.logicalSize(), SDL_GetWindowPixelDensity(window.window()), x, y);
+      const float pixelDensity = SDL_GetWindowPixelDensity(window.window());
+      return detail::toLogical(window.pixelSize(), window.logicalSize(), pixelDensity, x, y);
     }
+
   }
 
   LogicalPoint toLogical(app::Extent pixels, app::Extent logical, float pixelDensity, float x, float y) noexcept {
@@ -57,19 +60,20 @@ namespace oly::native_host::detail {
       case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         return false;
       case SDL_EVENT_KEY_DOWN:
-        if (std::optional<oly::input::PhysicalButton> button = keyButtonOf(event.key.scancode); button && !event.key.repeat) {
+        if (const std::optional<oly::input::PhysicalButton> button = keyButtonOf(event.key.scancode); button && !event.key.repeat) {
           input.buttonDown(*button);
         }
 
         break;
       case SDL_EVENT_KEY_UP:
-        if (std::optional<oly::input::PhysicalButton> button = keyButtonOf(event.key.scancode)) {
+        if (const std::optional<oly::input::PhysicalButton> button = keyButtonOf(event.key.scancode)) {
           input.buttonUp(*button);
         }
 
         break;
       case SDL_EVENT_MOUSE_MOTION: {
         const LogicalPoint point = pointInLogicalArea(window, event.motion.x, event.motion.y);
+
         input.pointerMove(point.x, point.y);
       }
 
@@ -83,6 +87,7 @@ namespace oly::native_host::detail {
       case SDL_EVENT_WINDOW_FOCUS_LOST:
         input.releaseAll();
         pressedMouseButtons_.clear();
+
         break;
       case SDL_EVENT_WINDOW_MINIMIZED:
       case SDL_EVENT_WINDOW_HIDDEN:
@@ -116,9 +121,10 @@ namespace oly::native_host::detail {
 
   void InputTranslation::pressMouse(oly::app::Engine& engine, const Window& window, SDL_Event& event) {
     const LogicalPoint point = pointInLogicalArea(window, event.button.x, event.button.y);
+
     engine.hostInput().pointerMove(point.x, point.y);
 
-    std::optional<MouseButton> button = mouseButtonOf(event.button.button);
+    const std::optional<MouseButton> button = mouseButtonOf(event.button.button);
 
     if (!button || !insideLogicalArea(window, point.x, point.y)) {
       return;
@@ -129,13 +135,13 @@ namespace oly::native_host::detail {
   }
 
   void InputTranslation::releaseMouse(oly::app::Engine& engine, SDL_Event& event) {
-    std::optional<MouseButton> button = mouseButtonOf(event.button.button);
+    const std::optional<MouseButton> button = mouseButtonOf(event.button.button);
 
     if (!button) {
       return;
     }
 
-    auto pressed = std::find(pressedMouseButtons_.begin(), pressedMouseButtons_.end(), *button);
+    const auto pressed = std::find(pressedMouseButtons_.begin(), pressedMouseButtons_.end(), *button);
 
     if (pressed == pressedMouseButtons_.end()) {
       return;
@@ -144,4 +150,5 @@ namespace oly::native_host::detail {
     pressedMouseButtons_.erase(pressed);
     engine.hostInput().buttonUp(*button);
   }
+
 }

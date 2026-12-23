@@ -7,22 +7,20 @@
 #include "oly/app/system.hpp"
 
 namespace oly::app {
-  // ran is false when the pause or the system's states skipped it. A system that ran may measure 0 ns: the clock is
-  // coarse on MinGW under Wine and on WASM. start and end count nanoseconds from the setTimingEnabled(true) call;
-  // nanoseconds is end - start. thread is the pool thread that ran the system (0 is the thread that called into the pool: the frame
-  // thread, or the simulation thread with the pipeline on) and blocks the
-  // blocks of its parallel queries in this run (0 for a system with none).
+
+  // start and end count from the setTimingEnabled(true) call. A system that ran may measure 0 ns: the clock is coarse on MinGW under
+  // Wine and on WASM.
   struct SystemTiming {
     SystemId system;
     std::string_view name;
     PhaseId phase;
     std::string_view phaseName;
-    bool ran;
-    uint64_t nanoseconds;
-    uint32_t thread;
+    bool ran; // false when the pause or the system's states skipped it
+    uint64_t nanoseconds; // end - start
+    uint32_t thread; // of the pool; 0 is the thread that called into it: the frame thread, or the simulation thread with the pipeline on
     uint64_t startNanoseconds;
     uint64_t endNanoseconds;
-    uint32_t blocks;
+    uint32_t blocks; // of its parallel queries in this run
   };
 
   // One per thread that took blocks of the system's parallel queries in its last run: from its first block's start to its
@@ -58,4 +56,5 @@ namespace oly::app {
     uint64_t renderStartNanoseconds;
     uint64_t renderEndNanoseconds;
   };
+
 }

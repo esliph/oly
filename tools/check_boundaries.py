@@ -47,6 +47,7 @@ TS_IMPORT_PATTERN = re.compile(r"""(?:\bfrom\s+|\bimport\s*\(?\s*)["'](\.{1,2}/[
 def load_owners(manifest):
     entries = manifest["modules"] + manifest.get("plugins", []) + manifest["games"]
     owners = [(entry["directory"].rstrip("/") + "/", entry["name"], set(entry["depends"])) for entry in entries]
+
     # Longest prefix first: owner_of keeps the first match, which is therefore the most specific directory.
     return sorted(owners, key=lambda owner: len(owner[0]), reverse=True)
 
@@ -115,6 +116,7 @@ def environment_violation(relative_path, target_directory, target_name):
 def plugin_violation(relative_path, target_directory, target_name):
     if target_directory is None or not target_directory.startswith(PLUGINS_PREFIX):
         return None
+
     if relative_path.startswith(ENGINE_PREFIX):
         return f"engine cannot depend on plugin {target_name}"
 
@@ -194,8 +196,11 @@ def emscripten_violation(relative_path, line):
 
     if not matches:
         return None
+
+    is_test_or_benchmark = "/tests/" in relative_path or "/bench/" in relative_path
+
     # A test or a benchmark may skip a case on WASM, but never calls Emscripten.
-    if ("/tests/" in relative_path or "/bench/" in relative_path) and all(match == "__EMSCRIPTEN__" for match in matches):
+    if is_test_or_benchmark and all(match == "__EMSCRIPTEN__" for match in matches):
         return None
 
     return f"Emscripten ({matches[0]}) is allowed only in engine/environments/web/ and OLY_API"
@@ -230,13 +235,17 @@ def check_cpp_file(path, relative_path, owners, module_directories):
 
             included_module, included_path = match.group(1), match.group(2)
 
-            if owner is not None and included_module != owner and included_module not in depends:
+            is_undeclared_dependency = owner is not None and included_module != owner and included_module not in depends
+
+            if is_undeclared_dependency:
                 violations.append(f"{relative_path}:{line_number}: {owner} includes oly/{included_module} without declaring {included_module} in DEPENDS")
 
             included_directory = module_directories.get(included_module)
             inside_included_module = owner == included_module or (included_directory is not None and relative_path.startswith(included_directory))
 
-            if included_path.startswith("detail/") and not inside_included_module and not relative_path.startswith(ENGINE_FIXTURE_PREFIX):
+            reaches_foreign_detail = included_path.startswith("detail/") and not inside_included_module and not relative_path.startswith(ENGINE_FIXTURE_PREFIX)
+
+            if reaches_foreign_detail:
                 violations.append(f"{relative_path}:{line_number}: oly/{included_module}/detail is internal to module {included_module}")
 
             environment_message = environment_violation(relative_path, module_directories.get(included_module), f"oly/{included_module}")
@@ -278,7 +287,9 @@ def check_ts_file(path, relative_path, root, package_directories):
                 if specifier.startswith("@oly/core/internal") and not inside_engine:
                     violations.append(f"{relative_path}:{line_number}: @oly/core/internal can only be used inside engine/")
 
-                if specifier.startswith("@oly/core/generated") and not relative_path.endswith(".generated.ts") and not inside_core:
+                reaches_generated_core = specifier.startswith("@oly/core/generated") and not relative_path.endswith(".generated.ts") and not inside_core
+
+                if reaches_generated_core:
                     violations.append(f"{relative_path}:{line_number}: @oly/core/generated can only be imported by generated code (*.generated.ts)")
 
                 if specifier.startswith("@oly/web-host") and inside_core:

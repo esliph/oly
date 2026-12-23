@@ -57,7 +57,6 @@ function(oly_add_test)
 
   add_executable(${target} ${TEST_SOURCES})
   target_link_libraries(${target} PRIVATE oly::${TEST_MODULE} oly_doctest_main)
-
   target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support)
 
   foreach(supportDirectory IN LISTS TEST_SUPPORT)
@@ -84,6 +83,7 @@ function(oly_add_contract_death)
   endif()
 
   set(target ${DEATH_MODULE}_contract_death)
+
   add_executable(${target} ${DEATH_SOURCE})
   target_link_libraries(${target} PRIVATE oly::${DEATH_MODULE})
   target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/support)

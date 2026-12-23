@@ -30,6 +30,7 @@ class CheckBoundariesTest(unittest.TestCase):
             "plugins": [{"name": name, "directory": directory, "depends": depends} for name, directory, depends in plugins],
             "games": [{"name": name, "directory": directory, "depends": depends} for name, directory, depends in games],
         }
+
         manifestPath = os.path.join(self.root, "manifest.json")
 
         with open(manifestPath, "w", encoding="utf-8") as handle:

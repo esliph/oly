@@ -10,7 +10,9 @@
 #include "schema.generated.hpp"
 
 namespace enxame {
+
   namespace {
+
     // The components are plain floats: a size that is not the sum of the members means padding, whose bytes are not
     // defined and would make the hash differ between runs.
     static_assert(sizeof(oly::essentials2d::Position) == 2 * sizeof(float));
@@ -31,6 +33,7 @@ namespace enxame {
     template <class T>
     uint64_t foldComponent(uint64_t hash, oly::ecs::World& world, oly::ecs::Entity entity) {
       const uint8_t present = world.has<T>(entity) ? 1 : 0;
+
       hash = fnv1a(hash, &present, sizeof(present));
 
       if constexpr (!std::is_empty_v<T>) {
@@ -45,6 +48,7 @@ namespace enxame {
     // Only an entity with a mutation tag folds its 64 presence bytes, so the hash of every scenario without S8w's tags does not move.
     uint64_t foldMutations(uint64_t hash, oly::ecs::World& world, oly::ecs::Entity entity) {
       const std::array<oly::ecs::ComponentId, workloads::MutationPoolSize>& ids = mutationIds();
+
       const bool tagged = std::any_of(ids.begin(), ids.end(), [&](oly::ecs::ComponentId id) {
         return world.hasById(entity, id);
       });
@@ -55,11 +59,13 @@ namespace enxame {
 
       for (const oly::ecs::ComponentId id : ids) {
         const uint8_t present = world.hasById(entity, id) ? 1 : 0;
+
         hash = fnv1a(hash, &present, sizeof(present));
       }
 
       return hash;
     }
+
   }
 
   uint64_t worldHash(oly::ecs::World& world) {
@@ -104,4 +110,5 @@ namespace enxame {
 
     return hash;
   }
+
 }

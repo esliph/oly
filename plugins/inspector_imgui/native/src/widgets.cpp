@@ -5,7 +5,9 @@
 #include <algorithm>
 
 namespace oly::inspector_imgui::detail {
+
   namespace {
+
     constexpr float ValueWidth = 150.0f;
     constexpr size_t TextBufferBytes = 48;
 
@@ -14,17 +16,19 @@ namespace oly::inspector_imgui::detail {
     std::optional<std::string> editNumber(const inspector::FieldRow& row, const char* label, TextEdit& edit) {
       const bool editing = edit.path == row.path;
       const std::string& source = editing ? edit.text : row.text;
+
       char buffer[TextBufferBytes];
       const size_t length = std::min(source.size(), sizeof(buffer) - 1);
+
       source.copy(buffer, length);
       buffer[length] = '\0';
 
       ImGui::SetNextItemWidth(ValueWidth);
+
       const bool committed = ImGui::InputText(label, buffer, sizeof(buffer), ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CharsNoBlank);
 
       if (committed) {
         edit = {};
-
         return std::string(buffer);
       }
 
@@ -56,6 +60,7 @@ namespace oly::inspector_imgui::detail {
 
       return chosen;
     }
+
   }
 
   std::optional<std::string> valueWidget(const inspector::FieldRow& row, const char* label, TextEdit& edit) {
@@ -66,10 +71,10 @@ namespace oly::inspector_imgui::detail {
       case core::FieldType::Struct:
       case core::FieldType::Handle:
         ImGui::Text("%s: %s", label, row.text.c_str());
-
         return std::nullopt;
       default:
         return editNumber(row, label, edit);
     }
   }
+
 }

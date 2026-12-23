@@ -31,6 +31,7 @@ function spawnEntities(world: World, count: number): void {
 
 function firstEntity(query: Query): Entity {
   let first = -1;
+
   query.eachBlock((block) => {
     if (first < 0 && block.count > 0) {
       first = block.entity(0);
@@ -43,7 +44,9 @@ function firstEntity(query: Query): Entity {
 function makeCpp(runtime: Runtime, count: number): Variant {
   const module = moduleOf(runtime) as FixtureModule;
   const world = runtime.createWorld();
+
   spawnEntities(world, count);
+
   const query = world.query({ read: [Velocity], write: [Position] });
 
   return {
@@ -56,7 +59,9 @@ function makeCpp(runtime: Runtime, count: number): Variant {
 
 function makeTsEngine(runtime: Runtime, count: number): Variant {
   const world = runtime.createWorld();
+
   spawnEntities(world, count);
+
   const query = world.query({ read: [Velocity], write: [Position] });
 
   return {
@@ -79,7 +84,9 @@ function makeTsEngine(runtime: Runtime, count: number): Variant {
 
 function makeTsEngineRaw(runtime: Runtime, count: number): Variant {
   const world = runtime.createWorld();
+
   spawnEntities(world, count);
+
   const query = world.query({ read: [Velocity], write: [Position] });
 
   return {
@@ -88,15 +95,18 @@ function makeTsEngineRaw(runtime: Runtime, count: number): Variant {
       query.eachBlock((block) => {
         const velocity = block.read(Velocity);
         const position = block.write(Position);
+
         const positionX = position.x.raw();
         const positionY = position.y.raw();
         const velocityX = velocity.x.raw();
         const velocityY = velocity.y.raw();
+
         const rows = block.count;
 
         for (let row = 0; row < rows; ++row) {
           const indexX = positionX.base + row * positionX.stride;
           const indexY = positionY.base + row * positionY.stride;
+
           positionX.array[indexX] = positionX.array[indexX]! + velocityX.array[velocityX.base + row * velocityX.stride]! * DeltaTime;
           positionY.array[indexY] = positionY.array[indexY]! + velocityY.array[velocityY.base + row * velocityY.stride]! * DeltaTime;
         }
@@ -136,7 +146,9 @@ async function main(): Promise<void> {
 
   for (const size of options.sizes) {
     const iterations = Math.ceil(TargetWork / size);
+
     iterationsPerSize[size] = iterations;
+
     const variants = [makeCpp(runtime, size), makeTsEngine(runtime, size), makeTsEngineRaw(runtime, size), makeTsManual(size)];
     const samples = new Map<VariantName, number[]>(variants.map((variant) => [variant.name, []]));
     const executed = new Map<VariantName, number>();
@@ -158,6 +170,7 @@ async function main(): Promise<void> {
         }
 
         const elapsedMilliseconds = performance.now() - start;
+
         samples.get(variant.name)!.push((elapsedMilliseconds * 1e6) / (iterations * size));
         executed.set(variant.name, executed.get(variant.name)! + iterations);
       }
@@ -178,8 +191,10 @@ async function main(): Promise<void> {
     for (const variant of variants) {
       const values = samples.get(variant.name)!;
       const variantMedian = median(values);
+
       medians.set(variant.name, variantMedian);
       results.push({ size, variant: variant.name, nsPerEntity: values, median: variantMedian, min: Math.min(...values), max: Math.max(...values) });
+
       variant.dispose();
     }
 
@@ -204,6 +219,7 @@ async function main(): Promise<void> {
     rounds: options.rounds,
     iterationsPerSize,
   };
+
   writeFileSync(options.outPath, JSON.stringify({ meta, results, ratios }, null, 2));
 
   console.log("N\tts-engine/ts-manual\tts-engine/cpp\tts-engine-raw/ts-manual");

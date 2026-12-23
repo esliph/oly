@@ -12,8 +12,11 @@
 struct SDL_Window;
 
 namespace oly::render2d {
+
   namespace detail {
+
     class Renderer;
+
   }
 
   // The GpuDevice over an SDL_GPUDevice on the window of the HostWindow. Every pass of a frame draws into target(), on
@@ -53,8 +56,8 @@ namespace oly::render2d {
 
     // While on, each present takes a fence and the next beginFrame waits on it.
     void setMeasureGpu(bool measure) noexcept;
-    // From the submit of the last measured frame until the next beginFrame saw its fence signaled: an upper bound of the
-    // frame's GPU time, with the queue wait and the CPU time between the two calls. 0 before the first measurement.
+    // An upper bound of the last measured frame's GPU time: it holds the queue wait and the CPU time from the submit until the
+    // next beginFrame saw the fence signaled. 0 before the first measurement.
     uint64_t lastGpuNanoseconds() const noexcept;
 
     // The Engine passes DisplaySettings::vsync here before the first beginFrame and whenever it changes; a game that calls this directly leaves the device and DisplaySettings disagreeing. Off presents in mailbox mode, or
@@ -62,10 +65,8 @@ namespace oly::render2d {
     void setVsync(bool enabled) noexcept override;
     bool vsync() const noexcept override;
 
-    // False when no swapchain texture is acquired (minimized, swapchain recreated): the command buffer is cancelled.
-    // Otherwise re-creates the target if the window's pixel size changed and clears it to black. Throws std::runtime_error
-    // with SDL's message when SDL fails to change the present mode, to acquire the command buffer or the swapchain texture,
-    // or to create the target.
+    // False when no swapchain texture is acquired (minimized, swapchain recreated). Otherwise target() is black and may be a
+    // new texture. Throws std::runtime_error with SDL's message when an SDL call fails.
     bool beginFrame() override;
     // Throws std::runtime_error with SDL's message when SDL fails to submit the frame.
     void present() override;
@@ -77,4 +78,5 @@ namespace oly::render2d {
     void clearTarget();
     void collectFence();
   };
+
 }

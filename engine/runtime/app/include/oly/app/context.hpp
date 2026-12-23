@@ -13,9 +13,9 @@
 #include "oly/input/action_map.hpp"
 
 namespace oly::app {
+
   class Engine;
 
-  // What systems and handlers have in common: clock, pause, reading the world and emitting events.
   class EngineContext {
    protected:
     Engine* engine_;
@@ -65,6 +65,7 @@ namespace oly::app {
     void emit(const T& event) {
       const EventTypeId type = eventTypeOf(eventKey<T>());
       [[maybe_unused]] constexpr std::string_view name = oly::core::typeName<T>();
+
       OLY_ASSERT(type != InvalidEventType, "emit: event \"{}\" not declared", name);
 
       emitById(type, &event);
@@ -88,7 +89,7 @@ namespace oly::app {
     ecs::Entity spawn(Ts&&... components) {
       return world_->spawn(std::forward<Ts>(components)...);
     }
-    // The entity is destroyed when the machine changes state or stops. The machine must be declared and active, and the entity alive (OLY_ASSERT).
+    // The entity is destroyed when the machine changes state or stops.
     void scopeTo(ecs::Entity entity, Machine machine);
     void destroy(ecs::Entity entity) {
       world_->destroy(entity);
@@ -108,4 +109,5 @@ namespace oly::app {
       world_->removeById(entity, componentId);
     }
   };
+
 }

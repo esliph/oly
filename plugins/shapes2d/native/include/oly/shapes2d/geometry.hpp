@@ -10,6 +10,7 @@
 #include "oly/shapes2d/schema.generated.hpp"
 
 namespace oly::shapes2d {
+
   inline WorldCircle pose(const Circle& circle, const essentials2d::WorldTransform& transform) {
     OLY_ASSERT(circle.radius >= 0.0f, "pose: shapes2d::Circle radius={:g} is negative", static_cast<double>(circle.radius));
 
@@ -74,6 +75,19 @@ namespace oly::shapes2d {
   }
 
   namespace detail {
+
+    constexpr float nearestInRange(float value, float minimum, float maximum) {
+      if (value < minimum) {
+        return minimum;
+      }
+
+      if (value > maximum) {
+        return maximum;
+      }
+
+      return value;
+    }
+
     struct LocalPoint {
       float x;
       float y;
@@ -211,6 +225,7 @@ namespace oly::shapes2d {
 
       const float first = (minimum - origin) / direction;
       const float second = (maximum - origin) / direction;
+
       entry = std::min(first, second);
       exit = std::max(first, second);
 
@@ -230,7 +245,9 @@ namespace oly::shapes2d {
       const bool alongX = entryX >= entryY;
       const float entry = alongX ? entryX : entryY;
 
-      if (entry < 0.0f || entry > std::min(exitX, exitY) || entry > maxDistance) {
+      const bool isMiss = entry < 0.0f || entry > std::min(exitX, exitY) || entry > maxDistance;
+
+      if (isMiss) {
         return std::nullopt;
       }
 
@@ -253,6 +270,7 @@ namespace oly::shapes2d {
 
       return SlabHit{hit->distance, hit->normalX * box.cosine - hit->normalY * box.sine, hit->normalX * box.sine + hit->normalY * box.cosine, hit->alongX};
     }
+
   }
 
   constexpr bool contains(const WorldCircle& circle, float x, float y) {
@@ -268,7 +286,6 @@ namespace oly::shapes2d {
 
   inline bool contains(const Obb& box, float x, float y) {
     const detail::LocalPoint local = detail::toObbLocal(box, x, y);
-
     return std::abs(local.x) <= box.halfWidth && std::abs(local.y) <= box.halfHeight;
   }
 
@@ -285,8 +302,8 @@ namespace oly::shapes2d {
   }
 
   constexpr bool overlaps(const WorldCircle& circle, const Aabb& box) {
-    const float nearestX = circle.centerX < box.minX ? box.minX : (circle.centerX > box.maxX ? box.maxX : circle.centerX);
-    const float nearestY = circle.centerY < box.minY ? box.minY : (circle.centerY > box.maxY ? box.maxY : circle.centerY);
+    const float nearestX = detail::nearestInRange(circle.centerX, box.minX, box.maxX);
+    const float nearestY = detail::nearestInRange(circle.centerY, box.minY, box.maxY);
     const float deltaX = circle.centerX - nearestX;
     const float deltaY = circle.centerY - nearestY;
 
@@ -295,13 +312,11 @@ namespace oly::shapes2d {
 
   inline bool overlaps(const WorldCircle& circle, const Obb& box) {
     const detail::LocalPoint local = detail::toObbLocal(box, circle.centerX, circle.centerY);
-
     return overlaps(WorldCircle{local.x, local.y, circle.radius}, Aabb{-box.halfWidth, -box.halfHeight, box.halfWidth, box.halfHeight});
   }
 
   inline bool overlaps(const WorldCircle& circle, const WorldCapsule& capsule) {
     const float radiusSum = circle.radius + capsule.radius;
-
     return detail::pointSegmentDistanceSquared(circle.centerX, circle.centerY, capsule.startX, capsule.startY, capsule.endX,
                                                capsule.endY)
       <= radiusSum * radiusSum;
@@ -309,7 +324,6 @@ namespace oly::shapes2d {
 
   inline bool overlaps(const WorldCapsule& first, const WorldCapsule& second) {
     const float radiusSum = first.radius + second.radius;
-
     return detail::segmentSegmentDistanceSquared(first.startX, first.startY, first.endX, first.endY, second.startX, second.startY,
                                                  second.endX, second.endY)
       <= radiusSum * radiusSum;
@@ -427,11 +441,14 @@ namespace oly::shapes2d {
       const Obb body{(capsule.startX + capsule.endX) / 2, (capsule.startY + capsule.endY) / 2, length / 2, capsule.radius, segmentX / length, segmentY / length};
       const std::optional<detail::SlabHit> sideHit = detail::raycastObb(ray, maxDistance, body);
 
-      if (sideHit && !sideHit->alongX && (!nearest || sideHit->distance < nearest->distance)) {
+      const bool isNearestSideHit = sideHit && !sideHit->alongX && (!nearest || sideHit->distance < nearest->distance);
+
+      if (isNearestSideHit) {
         nearest = RayHit{sideHit->distance, sideHit->normalX, sideHit->normalY};
       }
     }
 
     return nearest;
   }
+
 }

@@ -6,6 +6,7 @@
 #include "oly/app/system.hpp"
 
 namespace oly::bells {
+
   struct PressCount {
     uint32_t value = 0;
   };
@@ -22,4 +23,5 @@ namespace oly::bells {
       return system_;
     }
   };
+
 }

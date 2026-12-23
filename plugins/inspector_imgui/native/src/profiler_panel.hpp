@@ -6,6 +6,7 @@
 #include "oly/profiler/plugin.hpp"
 
 namespace oly::inspector_imgui::detail {
+
   // The Profiler window: a strip of the kept frames and the timeline of the selected one. It reads the profiler's ring only.
   class ProfilerPanel {
    private:
@@ -39,4 +40,5 @@ namespace oly::inspector_imgui::detail {
     void drawTimeline(uint32_t selected);
     void writeTrace();
   };
+
 }

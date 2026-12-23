@@ -34,6 +34,7 @@ function withEngine(body: (engine: Engine) => void): void {
 
   try {
     body(engine);
+
     assert.equal(engine.world.checkInvariants(), null);
   } finally {
     engine.dispose();
@@ -43,6 +44,7 @@ function withEngine(body: (engine: Engine) => void): void {
 function appendDigit(entity: Entity, digit: number): (task: TaskContext) => void {
   return (task) => {
     const trace = task.get(entity, Trace);
+
     task.set(entity, Trace, { value: trace.value * 10 + digit });
   };
 }
@@ -53,8 +55,10 @@ test("engine.schedule after and every fire on the step they fall due", () => {
   withEngine((engine) => {
     const afterTimes: number[] = [];
     const everyTimes: number[] = [];
+
     engine.schedule.after(2 * StepSeconds, (task) => afterTimes.push(task.time));
     engine.schedule.every(0.025, (task) => everyTimes.push(task.time));
+
     const step = stepper(engine);
 
     for (let count = 0; count < 60; ++count) {
@@ -73,10 +77,12 @@ test("C++ and TS tasks interleaved by due time and creation", () => {
     const handle = engineHandleOf(engine);
     const index = entityIndex(entity);
     const generation = entityGeneration(entity);
+
     fixture.fixtureScheduleDigit(handle, 0, index, generation, 1);
     engine.schedule.after(0, appendDigit(entity, 2));
     fixture.fixtureScheduleDigit(handle, StepSeconds, index, generation, 3);
     engine.schedule.after(StepSeconds, appendDigit(entity, 4));
+
     const step = stepper(engine);
 
     step();
@@ -92,10 +98,12 @@ test("TS task makes direct changes and the emitted event is dispatched in the sa
     let handlerTime = -2;
     let handlerValue = -1;
     let created: Entity | undefined;
+
     engine.on(Ping, "ping", (context, batch) => {
       handlerTime = context.time;
       handlerValue = batch.read().value.get(0);
     });
+
     engine.schedule.after(0, (task) => {
       created = task.spawn([Position]);
       taskTime = task.time;
@@ -114,6 +122,7 @@ test("cancel, isPending and every that cancels itself", () => {
   withEngine((engine) => {
     let afterRuns = 0;
     let everyRuns = 0;
+
     const pending = engine.schedule.after(10, () => {
       ++afterRuns;
     });
@@ -127,6 +136,7 @@ test("cancel, isPending and every that cancels itself", () => {
       ++everyRuns;
       task.schedule.cancel(task.handle);
     });
+
     const step = stepper(engine);
 
     for (let count = 0; count < 4; ++count) {
@@ -142,15 +152,19 @@ test("cancel, isPending and every that cancels itself", () => {
 test("the same closure scheduled twice: cancelling one handle does not affect the other", () => {
   withEngine((engine) => {
     let runs = 0;
+
     const closure = (): void => {
       ++runs;
     };
+
     const first = engine.schedule.after(StepSeconds, closure);
     const second = engine.schedule.after(StepSeconds, closure);
 
     assert.equal(engine.schedule.cancel(first), true);
     assert.equal(engine.schedule.isPending(second), true);
+
     const step = stepper(engine);
+
     step();
     step();
 
@@ -164,6 +178,7 @@ test("exception in a TS after reaches the frame caller; the next frame recovers 
     engine.schedule.after(StepSeconds, () => {
       throw new Error("boom");
     });
+
     const step = stepper(engine);
 
     step();
@@ -177,6 +192,7 @@ test("exception in a TS after reaches the frame caller; the next frame recovers 
 test("a TS every that throws stays pending and runs again after recovery", () => {
   withEngine((engine) => {
     let runs = 0;
+
     const handle = engine.schedule.every(StepSeconds, () => {
       ++runs;
 
@@ -184,7 +200,9 @@ test("a TS every that throws stays pending and runs again after recovery", () =>
         throw new Error("boom");
       }
     });
+
     const step = stepper(engine);
+
     step();
 
     assert.throws(step, /boom/);
@@ -205,6 +223,7 @@ test("memory grows inside the TS task and the context stays valid", () => {
     const module = moduleOf(runtime);
     let grew = false;
     let value = -1;
+
     engine.schedule.after(0, (task) => {
       const before = module.HEAPU8.buffer;
 
@@ -230,17 +249,24 @@ test("closure map ends empty on every path", () => {
     const step = stepper(engine);
 
     schedule.after(StepSeconds, nothing);
+
     const cancelled = schedule.after(10, nothing);
+
     schedule.cancel(cancelled);
+
     schedule.every(StepSeconds, (task) => {
       task.schedule.cancel(task.handle);
     });
+
     schedule.after(2 * StepSeconds, () => {
       throw new Error("boom");
     });
+
     step();
     step();
+
     assert.throws(step, /boom/);
+
     step();
 
     assert.equal(scriptTaskCount(schedule), 0);
@@ -248,8 +274,10 @@ test("closure map ends empty on every path", () => {
 
   const engine = createEngine();
   const schedule = engine.schedule;
+
   schedule.every(1, nothing);
   schedule.after(10, nothing);
+
   assert.equal(scriptTaskCount(schedule), 2);
 
   engine.dispose();
@@ -261,9 +289,11 @@ test("context.schedule and engine.schedule are the same object", () => {
   withEngine((engine) => {
     let fromSystem: Scheduler | undefined;
     let fromTask: Scheduler | undefined;
+
     engine.addSystem(Phase.Update, "capture", (context) => {
       fromSystem = context.schedule;
     });
+
     engine.schedule.after(0, (task) => {
       fromTask = task.schedule;
     });
@@ -299,6 +329,7 @@ test("errors: negative or NaN delay, interval 0, callback that is not a function
 
   const released = createEngine();
   const schedule = released.schedule;
+
   released.dispose();
 
   assert.throws(() => released.schedule, ContractError);
@@ -308,6 +339,7 @@ test("errors: negative or NaN delay, interval 0, callback that is not a function
 test("TaskContext outside the task call is ContractError", () => {
   withEngine((engine) => {
     let captured: TaskContext | undefined;
+
     engine.schedule.after(0, (task) => {
       captured = task;
     });

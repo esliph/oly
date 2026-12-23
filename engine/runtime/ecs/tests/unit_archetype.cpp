@@ -7,6 +7,7 @@
 #include "oly/ecs/detail/archetype.hpp"
 
 namespace {
+
   struct C {
     uint32_t value;
   };
@@ -15,10 +16,11 @@ namespace {
     std::sort(signature.begin(), signature.end());
     return signature;
   }
+
 }
 
 TEST_CASE("columnTypes excludes tags; sorted signature includes them") {
-  oly::ecs::detail::Signature signature = sorted({oly::ecs::componentId<A>(), oly::ecs::componentId<Tag>(), oly::ecs::componentId<B>()});
+  const oly::ecs::detail::Signature signature = sorted({oly::ecs::componentId<A>(), oly::ecs::componentId<Tag>(), oly::ecs::componentId<B>()});
 
   oly::ecs::detail::Archetype archetype(1, signature);
 
@@ -33,25 +35,31 @@ TEST_CASE("columnTypes excludes tags; sorted signature includes them") {
 TEST_CASE("buildEdge maps columns by merge") {
   const auto idA = oly::ecs::componentId<A>(), idB = oly::ecs::componentId<B>(), idC = oly::ecs::componentId<C>();
   oly::ecs::detail::Archetype source(1, sorted({idA, idB}));
+
   {
     oly::ecs::detail::Archetype destination(2, sorted({idA, idB, idC}));
-    auto edge = oly::ecs::detail::buildEdge(source, destination, idC);
+    const auto edge = oly::ecs::detail::buildEdge(source, destination, idC);
+
     CHECK(edge.target == &destination);
     REQUIRE(edge.sourceToDestination.size() == 2);
     CHECK(edge.sourceToDestination[oly::ecs::detail::columnOf(source, idA)] == oly::ecs::detail::columnOf(destination, idA));
     CHECK(edge.sourceToDestination[oly::ecs::detail::columnOf(source, idB)] == oly::ecs::detail::columnOf(destination, idB));
     CHECK(edge.addedColumn == oly::ecs::detail::columnOf(destination, idC));
   }
+
   {
     oly::ecs::detail::Archetype destination(3, sorted({idB}));
-    auto edge = oly::ecs::detail::buildEdge(source, destination, oly::ecs::detail::NoComponent);
+    const auto edge = oly::ecs::detail::buildEdge(source, destination, oly::ecs::detail::NoComponent);
+
     CHECK(edge.sourceToDestination[oly::ecs::detail::columnOf(source, idA)] == -1);
     CHECK(edge.sourceToDestination[oly::ecs::detail::columnOf(source, idB)] == 0);
     CHECK(edge.addedColumn == -1);
   }
+
   {
     oly::ecs::detail::Archetype destination(4, sorted({idA, idB, oly::ecs::componentId<Tag>()}));
-    auto edge = oly::ecs::detail::buildEdge(source, destination, oly::ecs::componentId<Tag>());
+    const auto edge = oly::ecs::detail::buildEdge(source, destination, oly::ecs::componentId<Tag>());
+
     CHECK(edge.addedColumn == -1); // a tag has no column
     CHECK(edge.sourceToDestination[0] == 0);
     CHECK(edge.sourceToDestination[1] == 1);

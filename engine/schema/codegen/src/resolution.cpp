@@ -7,7 +7,21 @@
 #include "oly/schema/layout.hpp"
 
 namespace oly::schema {
+
   namespace {
+
+    ScalarType smallestStorageFor(std::size_t valueCount) {
+      if (valueCount <= 0x100) {
+        return ScalarType::U8;
+      }
+
+      if (valueCount <= 0x10000) {
+        return ScalarType::U16;
+      }
+
+      return ScalarType::U32;
+    }
+
     class Resolver {
      private:
       Schema& schema_;
@@ -81,7 +95,7 @@ namespace oly::schema {
       }
 
       void resolveEnum(Type& type) const {
-        type.storage = type.values.size() <= 0x100 ? ScalarType::U8 : (type.values.size() <= 0x10000 ? ScalarType::U16 : ScalarType::U32);
+        type.storage = smallestStorageFor(type.values.size());
         type.layout = {scalarSize(type.storage), scalarAlignment(type.storage)};
       }
 
@@ -104,7 +118,6 @@ namespace oly::schema {
         type.hasPadding = hasPadding(type.fields, type.layout, schema_, visible_);
       }
 
-      // An asset of the file gets its namespace when resolved, so one declared below the field has none yet.
       void resolveHandle(const Type& owner, Field& field) const {
         const bool own = field.typeNamespace.empty() || field.typeNamespace == namespaceName_;
         const Type* found = own ? findAsset(schema_, field.typeName) : nullptr;
@@ -123,7 +136,10 @@ namespace oly::schema {
           }
         }
 
-        if (own && (found == nullptr || found->namespaceName.empty())) {
+        // An asset of the file gets its namespace when resolved, so one declared below the field has none yet.
+        const bool ownIsNotDeclaredAbove = own && (found == nullptr || found->namespaceName.empty());
+
+        if (ownIsNotDeclaredAbove) {
           failOwnHandle(owner, field);
         }
 
@@ -145,7 +161,8 @@ namespace oly::schema {
       }
 
       void resolveReference(const Type& owner, Field& field) const {
-        const Type* found = field.typeNamespace.empty() || field.typeNamespace == namespaceName_ ? findOwn(owner, field) : findForeign(owner, field);
+        const bool own = field.typeNamespace.empty() || field.typeNamespace == namespaceName_;
+        const Type* found = own ? findOwn(owner, field) : findForeign(owner, field);
 
         field.kind = found->kind == TypeKind::Enum ? FieldKind::Enum : FieldKind::Struct;
         field.typeNamespace = found->namespaceName;
@@ -199,9 +216,11 @@ namespace oly::schema {
         fail(field.typeLocation, field.typeName + " is declared after field " + field.name + " in " + owner.name + ": declare it first");
       }
     };
+
   }
 
   void resolveSchema(Schema& schema, std::string_view namespaceName, std::span<const Schema* const> visible) {
     Resolver(schema, namespaceName, visible).resolve();
   }
+
 }

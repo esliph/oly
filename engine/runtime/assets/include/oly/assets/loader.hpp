@@ -12,12 +12,15 @@
 #include "oly/core/identity.hpp"
 
 namespace oly::assets {
+
   namespace detail {
+
     // `typeName` is a core::Identity name, which lives for the whole program.
     struct DependencyRequest {
       std::string path;
       std::string_view typeName;
     };
+
   }
 
   // One load: a loader runs on a loader thread, or inside AssetServer::update with no loader threads.
@@ -64,4 +67,5 @@ namespace oly::assets {
   // The error becomes the load's error. A loader never throws.
   template <class T>
   using Loader = std::expected<void, std::string> (*)(LoadContext& context, T& asset);
+
 }

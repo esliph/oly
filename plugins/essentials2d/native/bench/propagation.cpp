@@ -8,6 +8,7 @@
 #include "oly/essentials2d/schema.generated.hpp"
 
 namespace {
+
   constexpr uint32_t ChildrenPerParent = 8;
 
   // One frame is one fixed step; the plugin's system is the only one registered.
@@ -26,10 +27,12 @@ namespace {
       engine.frame(now);
     }
   };
+
 }
 
 static void BM_PropagateRoots(benchmark::State& state) {
   const auto entityCount = static_cast<uint32_t>(state.range(0));
+
   Scene scene;
 
   for (uint32_t index = 0; index < entityCount; ++index) {
@@ -46,6 +49,7 @@ static void BM_PropagateRoots(benchmark::State& state) {
 
 static void BM_PropagateChildren(benchmark::State& state) {
   const auto entityCount = static_cast<uint32_t>(state.range(0));
+
   Scene scene;
 
   for (uint32_t index = 0; index < entityCount / (ChildrenPerParent + 1); ++index) {

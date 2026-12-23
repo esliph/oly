@@ -9,7 +9,9 @@
 #include "oly/essentials2d/plugin.hpp"
 
 namespace oly::essentials2d {
+
   namespace {
+
     // A parent without a WorldTransform (a group with no Position) counts as the identity.
     void computeWorldTransform(ecs::World& world, ecs::Entity entity) {
       const Position* position = world.tryGet<const Position>(entity);
@@ -24,8 +26,12 @@ namespace oly::essentials2d {
       const Parent* parent = world.tryGet<const Parent>(entity);
       const WorldTransform* parentWorld = parent != nullptr ? world.tryGet<const WorldTransform>(parent->entity) : nullptr;
 
-      *destination = compose(parentWorld != nullptr ? *parentWorld : IdentityWorld, *position, rotation != nullptr ? rotation->angle : 0.0f,
-                             scale != nullptr ? scale->x : 1.0f, scale != nullptr ? scale->y : 1.0f);
+      const WorldTransform& parentTransform = parentWorld != nullptr ? *parentWorld : IdentityWorld;
+      const float angle = rotation != nullptr ? rotation->angle : 0.0f;
+      const float scaleX = scale != nullptr ? scale->x : 1.0f;
+      const float scaleY = scale != nullptr ? scale->y : 1.0f;
+
+      *destination = compose(parentTransform, *position, angle, scaleX, scaleY);
     }
 
     // Only the asserts call it.
@@ -44,13 +50,16 @@ namespace oly::essentials2d {
         current = parent->entity;
       }
     }
+
   }
 
   void Plugin::onParentAdded(ecs::ObserverContext& context) {
     detail::Hierarchy& hierarchy = *static_cast<detail::Hierarchy*>(context.userData());
     ecs::World& world = context.world();
+
     const ecs::Entity entity = context.entity();
     const ecs::Entity parent = world.get<const Parent>(entity).entity;
+
     [[maybe_unused]] constexpr std::string_view typeName = core::typeName<Parent>();
 
     OLY_ASSERT(world.isAlive(parent), "add e={}:{} type={}: parent e={}:{} is dead", entity.index, entity.generation, typeName, parent.index, parent.generation);
@@ -60,6 +69,7 @@ namespace oly::essentials2d {
 
     std::vector<ecs::Entity>& siblings = hierarchy.children[detail::Hierarchy::keyOf(parent)];
     const bool firstChild = siblings.empty();
+
     hierarchy.slots[detail::Hierarchy::keyOf(entity)] = static_cast<uint32_t>(siblings.size());
     siblings.push_back(entity);
 
@@ -68,21 +78,26 @@ namespace oly::essentials2d {
     }
 
     hierarchy.orderDirty = true;
+
     computeWorldTransform(world, entity);
   }
 
   void Plugin::onParentRemoved(ecs::ObserverContext& context) {
     detail::Hierarchy& hierarchy = *static_cast<detail::Hierarchy*>(context.userData());
     ecs::World& world = context.world();
+
     const ecs::Entity entity = context.entity();
     const ecs::Entity parent = world.get<const Parent>(entity).entity;
+
     hierarchy.orderDirty = true;
 
     const auto slot = hierarchy.slots.find(detail::Hierarchy::keyOf(entity));
     const auto found = hierarchy.children.find(detail::Hierarchy::keyOf(parent));
 
+    const bool isMissingFromIndex = found == hierarchy.children.end() || slot == hierarchy.slots.end() || slot->second >= found->second.size() || found->second[slot->second] != entity;
+
     // A parent already erased by the cascade, or a Parent written through get (a contract violation), leaves nothing to fix.
-    if (found == hierarchy.children.end() || slot == hierarchy.slots.end() || slot->second >= found->second.size() || found->second[slot->second] != entity) {
+    if (isMissingFromIndex) {
       if (slot != hierarchy.slots.end() && found == hierarchy.children.end()) {
         hierarchy.slots.erase(slot);
       }
@@ -93,8 +108,10 @@ namespace oly::essentials2d {
     std::vector<ecs::Entity>& siblings = found->second;
     const uint32_t index = slot->second;
     const ecs::Entity moved = siblings.back();
+
     siblings[index] = moved;
     hierarchy.slots[detail::Hierarchy::keyOf(moved)] = index;
+
     siblings.pop_back();
     hierarchy.slots.erase(detail::Hierarchy::keyOf(entity));
 
@@ -122,6 +139,7 @@ namespace oly::essentials2d {
     }
 
     std::vector<ecs::Entity> children = std::move(found->second);
+
     hierarchy.children.erase(found);
 
     // Ascending index, so a restored World, whose list is rebuilt without the order of adding, frees the same slots as one that never saved.
@@ -133,4 +151,5 @@ namespace oly::essentials2d {
 
     hierarchy.orderDirty = true;
   }
+
 }

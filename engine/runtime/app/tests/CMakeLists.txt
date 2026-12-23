@@ -1,10 +1,12 @@
 oly_add_test(MODULE app NAME loop SOURCES loop.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME task_queue SOURCES task_queue.cpp)
+
 # A web build has no threads: the simulation thread exists on native only.
 if(NOT EMSCRIPTEN)
   oly_add_test(MODULE app NAME simulation_thread SOURCES simulation_thread.cpp)
   oly_add_test(MODULE app NAME pipeline SOURCES pipeline.cpp SUPPORT engine/runtime/ecs/tests/support)
 endif()
+
 oly_add_test(MODULE app NAME frame_resources SOURCES frame_resources.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME extraction SOURCES extraction.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME states SOURCES states.cpp SUPPORT engine/runtime/ecs/tests/support)
@@ -33,14 +35,15 @@ oly_add_test(MODULE app NAME parallel_schedule SOURCES parallel_schedule.cpp SUP
 oly_add_test(MODULE app NAME change_detection SOURCES change_detection.cpp SUPPORT engine/runtime/ecs/tests/support)
 oly_add_test(MODULE app NAME parallel_query SOURCES parallel_query.cpp ../../ecs/tests/support/alloc_counter.cpp SUPPORT engine/runtime/ecs/tests/support)
 
-# A negative case holds one system the adapter must refuse. The build exits non-zero by design, so the test passes only
-# when the expected compiler error is printed. Every case builds the same binary tree, and two builds of one tree at once
-# write the same build-tool state and can run the same step (a re-configure, a shared dependency) together, so the cases
-# share one RESOURCE_LOCK and never overlap under ctest -j.
+# A negative case holds one system the adapter must refuse: its build fails by design, so the printed compiler error is the
+# pass condition.
 function(oly_add_negative_compile case expected)
   add_library(app_negative_${case} OBJECT EXCLUDE_FROM_ALL negative/${case}.cpp)
   target_link_libraries(app_negative_${case} PRIVATE oly::app)
+
   add_test(NAME app.negative_compile.${case} COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target app_negative_${case})
+
+  # Two builds of one binary tree at once write the same build-tool state and can run the same step, so the cases never overlap.
   set_tests_properties(app.negative_compile.${case} PROPERTIES PASS_REGULAR_EXPRESSION "${expected}" RESOURCE_LOCK oly_binary_tree_build
     LABELS slow)
 endfunction()

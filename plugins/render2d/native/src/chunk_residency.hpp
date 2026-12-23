@@ -8,6 +8,7 @@
 #include "draw_list.hpp"
 
 namespace oly::render2d::detail {
+
   class ChunkResidency {
    private:
     struct Resident {
@@ -26,8 +27,10 @@ namespace oly::render2d::detail {
     std::span<const uint32_t> uploads() const noexcept {
       return uploads_;
     }
+
     std::span<const ecs::Entity> frees() const noexcept {
       return frees_;
     }
   };
+
 }

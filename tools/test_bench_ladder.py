@@ -76,9 +76,13 @@ class BenchLadderTest(unittest.TestCase):
         code, output, _ = run_main(["--run", "V0=" + version0, "--run", "V1=" + version1])
 
         self.assertEqual(code, 0)
+
         row = next(line for line in output.splitlines() if line.startswith("| BM_Y/1000"))
+
         self.assertEqual(row.count("—"), 1, row)
+
         step_row = [line for line in output.splitlines() if line.startswith("| BM_Y/1000")][1]
+
         self.assertIn("—", step_row)
 
     def test_error_occurred_exits_2(self):
@@ -118,8 +122,10 @@ class BenchLadderTest(unittest.TestCase):
         code, output, _ = run_main(["--run", "V0=" + path, "--pair", "ECS=SoA"])
 
         self.assertEqual(code, 0)
+
         table = output.split("### ")[-1]
         row = next(line for line in table.splitlines() if line.startswith("| BM_X_ECS/1000"))
+
         self.assertIn("3.00", row)
 
 

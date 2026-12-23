@@ -5,6 +5,7 @@
 #include <utility>
 
 namespace oly::assets {
+
   FileSource::FileSource(std::filesystem::path root)
     : root_(std::move(root)) {}
 
@@ -17,22 +18,30 @@ namespace oly::assets {
     std::error_code code;
     const bool exists = std::filesystem::is_regular_file(file, code);
     const uint64_t fileSize = exists ? std::filesystem::file_size(file, code) : 0;
+
     if (!exists || code) {
       return std::unexpected("cannot read \"" + std::string(path) + "\" under " + root_.string() + ": the file does not exist");
     }
 
-    if (offset > fileSize || (size != WholeFile && size > fileSize - offset)) {
+    const bool endsPastFile = offset > fileSize || (size != WholeFile && size > fileSize - offset);
+
+    if (endsPastFile) {
       return std::unexpected("range of \"" + std::string(path) + "\" is past the end of the file (offset " + std::to_string(offset) + ", size " + std::to_string(size) + ", file size " + std::to_string(fileSize) + ")");
     }
 
     const uint64_t length = size == WholeFile ? fileSize - offset : size;
     std::ifstream stream(file, std::ios::binary);
+
     stream.seekg(static_cast<std::streamoff>(offset));
+
     std::vector<std::byte> bytes(length);
+
     stream.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(length));
+
     if (!stream) {
       return std::unexpected("cannot read \"" + std::string(path) + "\" under " + root_.string() + ": the read failed");
     }
+
     return bytes;
   }
 
@@ -43,9 +52,12 @@ namespace oly::assets {
 
     std::error_code code;
     const auto time = std::filesystem::last_write_time(root_ / std::filesystem::path(path), code);
+
     if (code) {
       return std::nullopt;
     }
+
     return static_cast<uint64_t>(time.time_since_epoch().count());
   }
+
 }

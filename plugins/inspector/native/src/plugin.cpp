@@ -15,15 +15,18 @@
 #include "text.hpp"
 
 namespace oly::inspector {
+
   namespace {
+
     constexpr size_t LargestScalarBytes = 8;
 
     const core::TypeDescriptor* findByName(std::span<const core::TypeDescriptor> table, std::string_view qualifiedName, bool resource) {
       for (const core::TypeDescriptor& descriptor : table) {
         const bool isResource = descriptor.kind == core::DescriptorKind::Resource;
         const bool isComponent = descriptor.kind == core::DescriptorKind::Component || descriptor.kind == core::DescriptorKind::Tag;
+        const bool isWantedKind = resource ? isResource : isComponent;
 
-        if (descriptor.qualifiedName == qualifiedName && (resource ? isResource : isComponent)) {
+        if (descriptor.qualifiedName == qualifiedName && isWantedKind) {
           return &descriptor;
         }
       }
@@ -41,8 +44,10 @@ namespace oly::inspector {
         return;
       }
 
+      std::string text = formatValue(at, field.type, valueType, engine.assets());
       const bool writable = field.type != core::FieldType::Entity && field.type != core::FieldType::Handle;
-      rows.push_back({path, depth, RowKind::Value, field.type, valueType, formatValue(at, field.type, valueType, engine.assets()), writable});
+
+      rows.push_back({path, depth, RowKind::Value, field.type, valueType, std::move(text), writable});
     }
 
     void appendFields(const app::Engine& engine, std::vector<FieldRow>& rows, const std::string& path, uint32_t depth, const core::TypeDescriptor& owner, const std::byte* base) {
@@ -58,21 +63,24 @@ namespace oly::inspector {
 
         if (field.arrayLength == 0) {
           appendElement(engine, rows, fieldPath, depth, field, valueType, at);
-
           continue;
         }
 
         rows.push_back({fieldPath, depth, RowKind::Array, field.type, valueType, {}, false});
+
         const uint32_t stride = elementSize(field.type, valueType);
 
         for (uint32_t index = 0; index < field.arrayLength; ++index) {
-          appendElement(engine, rows, fieldPath + "[" + std::to_string(index) + "]", depth + 1, field, valueType, at + index * stride);
+          const std::string elementPath = fieldPath + "[" + std::to_string(index) + "]";
+
+          appendElement(engine, rows, elementPath, depth + 1, field, valueType, at + index * stride);
         }
       }
     }
 
     void appendType(const app::Engine& engine, std::vector<FieldRow>& rows, const core::TypeDescriptor& descriptor, const std::byte* base) {
       const std::string path(descriptor.qualifiedName);
+
       rows.push_back({path, 0, RowKind::Type, core::FieldType::Struct, &descriptor, {}, false});
       appendFields(engine, rows, path, 1, descriptor, base);
     }
@@ -84,14 +92,15 @@ namespace oly::inspector {
         return WriteError::UnknownPath;
       }
 
+      const uint32_t size = elementSize(field->type, field->valueType);
       std::byte value[LargestScalarBytes];
-      const WriteError error = parseValue(text, field->type, field->valueType, std::span<std::byte>(value, elementSize(field->type, field->valueType)));
+      const WriteError error = parseValue(text, field->type, field->valueType, std::span<std::byte>(value, size));
 
       if (error != WriteError::None) {
         return error;
       }
 
-      std::memcpy(object + field->offset, value, elementSize(field->type, field->valueType));
+      std::memcpy(object + field->offset, value, size);
 
       return WriteError::None;
     }
@@ -104,7 +113,6 @@ namespace oly::inspector {
       return std::ranges::equal(archetype.signature, components, {}, componentName);
     }
 
-    // The qualified name ends at the first '.' or '['.
     std::pair<std::string_view, std::string_view> splitPath(std::string_view path) {
       const size_t end = path.find_first_of(".[");
 
@@ -114,6 +122,7 @@ namespace oly::inspector {
 
       return {path.substr(0, end), path.substr(end)};
     }
+
   }
 
   void Plugin::install(app::Engine& engine) {
@@ -122,11 +131,14 @@ namespace oly::inspector {
 
   Listing Plugin::list() const {
     const ecs::WorldImage image = engine_->world().image();
+
     Listing listing;
     listing.archetypes.reserve(image.archetypes.size());
 
     for (const ecs::ArchetypeImage& archetype : image.archetypes) {
-      listing.archetypes.push_back({archetype.id, archetype.signature | std::views::transform(componentName) | std::ranges::to<std::vector>(), static_cast<uint32_t>(archetype.entities.size())});
+      std::vector<std::string_view> components = archetype.signature | std::views::transform(componentName) | std::ranges::to<std::vector>();
+
+      listing.archetypes.push_back({archetype.id, std::move(components), static_cast<uint32_t>(archetype.entities.size())});
     }
 
     for (const ecs::ResourceId resource : engine_->world().insertedResources()) {
@@ -154,8 +166,9 @@ namespace oly::inspector {
     }
 
     const std::span<const ecs::Entity> entities = found->entities.subspan(first);
+    const size_t pageSize = std::min<size_t>(count, entities.size());
 
-    return {std::vector<ecs::Entity>(entities.begin(), entities.begin() + std::min<size_t>(count, entities.size())), false};
+    return {std::vector<ecs::Entity>(entities.begin(), entities.begin() + pageSize), false};
   }
 
   std::vector<FieldRow> Plugin::componentRows(ecs::Entity entity) const {
@@ -176,7 +189,9 @@ namespace oly::inspector {
       const core::TypeDescriptor* descriptor = core::findTypeDescriptor(engine_->reflection(), stableId);
 
       if (descriptor != nullptr) {
-        appendType(*engine_, rows, *descriptor, static_cast<const std::byte*>(std::as_const(world).tryGetById(entity, component)));
+        const void* object = std::as_const(world).tryGetById(entity, component);
+
+        appendType(*engine_, rows, *descriptor, static_cast<const std::byte*>(object));
       }
     }
 
@@ -208,6 +223,7 @@ namespace oly::inspector {
 
     const auto [typeName, fieldPath] = splitPath(path);
     const core::TypeDescriptor* descriptor = findByName(engine_->reflection(), typeName, false);
+
     const std::optional<ecs::ComponentId> component = descriptor == nullptr ? std::nullopt : ecs::findComponentId(descriptor->stableId);
     void* object = component ? world.tryGetById(entity, *component) : nullptr;
 
@@ -221,6 +237,7 @@ namespace oly::inspector {
   WriteError Plugin::writeResource(std::string_view path, std::string_view text) {
     const auto [typeName, fieldPath] = splitPath(path);
     const core::TypeDescriptor* descriptor = findByName(engine_->reflection(), typeName, true);
+
     const std::optional<ecs::ResourceId> resource = descriptor == nullptr ? std::nullopt : ecs::findResourceId(descriptor->stableId);
     void* object = resource ? engine_->world().tryResourceById(*resource) : nullptr;
 
@@ -230,4 +247,5 @@ namespace oly::inspector {
 
     return writeField(engine_->reflection(), *descriptor, static_cast<std::byte*>(object), fieldPath, text);
   }
+
 }

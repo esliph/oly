@@ -27,6 +27,7 @@ foreach(crashMode main pool abort terminate overflow two_threads same_second)
   add_test(NAME native_host.crash.${crashMode}
     COMMAND ${CMAKE_COMMAND} -DMODE=${crashMode} -DCHILD=$<TARGET_FILE:native_host_crash_child> "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
       -DSCRATCH=${CMAKE_CURRENT_BINARY_DIR}/crash_${crashMode} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_crash.cmake)
+
   # AddressSanitizer would take the signals before the handler under test does.
   set_tests_properties(native_host.crash.${crashMode} PROPERTIES
     PASS_REGULAR_EXPRESSION "crash ${crashMode} ok"

@@ -9,6 +9,7 @@
 #include "waves/plugin.hpp"
 
 namespace enxame {
+
   // Playable world and S5.
   void placeTurret(oly::app::Res<TileMap> map, oly::app::Res<const oly::camera2d::Camera> camera, oly::app::Res<const oly::input::ActionMap> actionMap, oly::app::Commands commands);
   void fireTurrets(oly::app::Query<game::Turret, const oly::essentials2d::Position> turrets, oly::app::Res<const SpatialHash> hash, oly::app::Res<const CombatParameters> combat, oly::app::Commands commands, const oly::app::StepInfo& step);
@@ -34,4 +35,5 @@ namespace enxame {
   void spawnWave(oly::app::Res<game::Random> random, oly::app::Res<const waves::WaveClock> clock, oly::app::Res<const WaveSize> size, oly::app::Res<const WaveParameters> parameters, oly::app::Commands commands);
   void spawnMutatingWave(oly::app::Res<game::Random> random, oly::app::Res<const waves::WaveClock> clock, oly::app::Res<const WaveSize> size, oly::app::Res<const WaveParameters> parameters, oly::app::Commands commands);
   void clearWave(oly::app::Query<const oly::essentials2d::Position, oly::ecs::With<game::Enemy>> enemies, oly::app::Res<const waves::WaveClock> clock, oly::app::Commands commands);
+
 }

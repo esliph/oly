@@ -5,6 +5,7 @@
 #include <cstddef>
 
 namespace enxame {
+
   uint64_t percentile(std::vector<uint64_t>& values, double percent) {
     std::sort(values.begin(), values.end());
 
@@ -14,4 +15,5 @@ namespace enxame {
 
     return values[std::clamp<size_t>(rank, 1, values.size()) - 1];
   }
+
 }

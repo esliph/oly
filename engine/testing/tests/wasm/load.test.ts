@@ -24,6 +24,7 @@ test("loads with the fixture namespaces", async () => {
 
   assert.ok(world);
   assert.equal(world.checkInvariants(), null);
+
   world.dispose();
 });
 
@@ -35,6 +36,7 @@ test("a client that imports one namespace loads, while the module also declares 
   assert.ok(componentIdOf(runtime, Position) >= 0);
   assert.throws(() => componentIdOf(runtime, Counter), (error: unknown) => error instanceof ContractError && /counting::Counter/.test(error.message));
   assert.equal(world.checkInvariants(), null);
+
   world.dispose();
 });
 
@@ -49,20 +51,25 @@ test("a type names its namespace and carries the stable id of that name", () => 
 test("the plugins' systems run inside the fixture module", async () => {
   const { runtime } = await loadFixture();
   const engine = runtime.createEngine({ fixedHz: 60 });
+
   engine.frame(0);
+
   const entity = engine.world.spawn([Counter, Doubled], { "counting::Counter": { value: 0 }, "doubling::Doubled": { value: 0 } });
 
   engine.frame(1 / 60);
 
   assert.equal(engine.world.get(entity, Counter).value, 1);
   assert.equal(engine.world.get(entity, Doubled).value, 2);
+
   engine.dispose();
 });
 
 test("a module without the web host's invoker is rejected at load", async () => {
   const factory = fixtureFactory();
+
   const withoutWebHost: OlyModuleFactory = async () => {
     const module = await factory();
+
     Reflect.deleteProperty(module, "_olyWebHostInstallScriptInvoker");
 
     return module;
@@ -170,8 +177,9 @@ test("a generated layout reports the padding the module's reflection table recor
 
   for (const { type, hasPadding } of types) {
     const index = module._olyReflectionFind(Number(type.stableId & 0xffffffffn), Number(type.stableId >> 32n)) >>> 0;
+    const expectedPadding = hasPadding ? 1 : 0;
 
     assert.equal(type.layout.hasPadding, hasPadding, type.name);
-    assert.equal(module._olyReflectionHasPadding(index), hasPadding ? 1 : 0, type.name);
+    assert.equal(module._olyReflectionHasPadding(index), expectedPadding, type.name);
   }
 });

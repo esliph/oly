@@ -7,14 +7,25 @@
 #include "oly/essentials2d/plugin.hpp"
 
 namespace oly::essentials2d {
+
   namespace {
+
     WorldTransform composeLocals(const WorldTransform* parentWorld, const Position& position, const Rotation* rotation, const Scale* scale) {
-      return compose(parentWorld != nullptr ? *parentWorld : IdentityWorld, position, rotation != nullptr ? rotation->angle : 0.0f, scale != nullptr ? scale->x : 1.0f, scale != nullptr ? scale->y : 1.0f);
+      const WorldTransform& parentTransform = parentWorld != nullptr ? *parentWorld : IdentityWorld;
+      const float angle = rotation != nullptr ? rotation->angle : 0.0f;
+      const float scaleX = scale != nullptr ? scale->x : 1.0f;
+      const float scaleY = scale != nullptr ? scale->y : 1.0f;
+
+      return compose(parentTransform, position, angle, scaleX, scaleY);
     }
 
     // Written field by field, as the three root passes of propagateTransforms do, so the result is bitwise equal to theirs.
     WorldTransform rootFromLocals(const Position& position, const Rotation* rotation, const Scale* scale) {
-      return WorldTransform{position.x, position.y, rotation != nullptr ? rotation->angle : 0.0f, scale != nullptr ? scale->x : 1.0f, scale != nullptr ? scale->y : 1.0f};
+      const float angle = rotation != nullptr ? rotation->angle : 0.0f;
+      const float scaleX = scale != nullptr ? scale->x : 1.0f;
+      const float scaleY = scale != nullptr ? scale->y : 1.0f;
+
+      return WorldTransform{position.x, position.y, angle, scaleX, scaleY};
     }
 
     // Breadth-first from the parents that are roots themselves, so a parent always precedes its children.
@@ -40,9 +51,8 @@ namespace oly::essentials2d {
       hierarchy.orderDirty = false;
     }
 
-    // A child is recomputed when anything it is composed from changed since the last run: its own locals or `Parent`, its
-    // `WorldTransform` (a foreign write), or its parent's `WorldTransform`. A parent without one leaves no tick to read, so
-    // that child is recomputed every run.
+    // A parent without a `WorldTransform` leaves no tick to read, so its child is recomputed every run. A change of the
+    // child's own `WorldTransform` is a foreign write.
     bool needsRecompute(ecs::Entity child, ecs::Entity parent, const WorldTransform* parentWorld, const app::Lookup<const WorldTransform>& worlds, const app::Lookup<const Position>& localPositions, const app::Lookup<const Rotation>& localRotations, const app::Lookup<const Scale>& localScales, const app::Lookup<const Parent>& parents) {
       return parentWorld == nullptr || worlds.changed(parent) || worlds.changed(child) || localPositions.changed(child) || parents.changed(child) || (localRotations.has(child) && localRotations.changed(child)) || (localScales.has(child) && localScales.changed(child));
     }
@@ -61,9 +71,8 @@ namespace oly::essentials2d {
       app::Lookup<const Rotation> localRotations,
       app::Lookup<const Scale> localScales,
       app::Lookup<const Parent> parents) {
-      // Visiting a mutable row is what marks it, so these empty passes carry a local change into the tick of `WorldTransform`
-      // that the three passes below filter on. The Position pass resets the angle and the scale, so a root whose Position
-      // alone changed has to run all three.
+      // Visiting a mutable row marks it: these empty passes carry a local change into the tick the passes below filter on. The
+      // Position pass resets the angle and the scale, so a root whose Position alone changed has to run all three.
       touchedPositions.each([](WorldTransform&) {});
       touchedRotations.each([](WorldTransform&) {});
       touchedScales.each([](WorldTransform&) {});
@@ -71,9 +80,11 @@ namespace oly::essentials2d {
       positions.each([](const Position& position, WorldTransform& world) {
         world = WorldTransform{position.x, position.y, 0.0f, 1.0f, 1.0f};
       });
+
       rotations.each([](const Rotation& rotation, WorldTransform& world) {
         world.angle = rotation.angle;
       });
+
       scales.each([](const Scale& scale, WorldTransform& world) {
         world.scaleX = scale.x;
         world.scaleY = scale.y;
@@ -103,10 +114,12 @@ namespace oly::essentials2d {
         worlds.get(child) = composeLocals(parentWorld, *position, rotation, scale);
       }
     }
+
   }
 
   void propagateFrom(ecs::World& world, std::span<const ecs::Entity> roots) {
     detail::Hierarchy& hierarchy = world.resource<detail::Hierarchy>();
+
     hierarchy.pending.clear();
 
     for (const ecs::Entity root : roots) {
@@ -154,4 +167,5 @@ namespace oly::essentials2d {
   void detail::addPropagation(app::Engine& engine) {
     engine.addSystem<&propagateTransforms>(Propagation{}, "propagateTransforms");
   }
+
 }

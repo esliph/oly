@@ -13,7 +13,9 @@
 #include "oly/ecs/entity.hpp"
 
 namespace oly::inspector {
+
   namespace {
+
     constexpr size_t TextCapacity = 64;
 
     template <class Integer>
@@ -23,6 +25,7 @@ namespace oly::inspector {
     std::string integerText(const std::byte* field) {
       Integer value{};
       std::memcpy(&value, field, sizeof(Integer));
+
       char buffer[TextCapacity];
       const auto result = std::to_chars(buffer, buffer + TextCapacity, static_cast<Wide<Integer>>(value));
 
@@ -33,6 +36,7 @@ namespace oly::inspector {
     std::string floatingText(const std::byte* field) {
       Floating value{};
       std::memcpy(&value, field, sizeof(Floating));
+
       char buffer[TextCapacity];
       const auto result = std::to_chars(buffer, buffer + TextCapacity, value);
 
@@ -80,7 +84,9 @@ namespace oly::inspector {
         return "stale";
       }
 
-      return std::string(path) + " (" + std::string(stateName(assets.state(handle))) + ")";
+      const std::string_view state = stateName(assets.state(handle));
+
+      return std::string(path) + " (" + std::string(state) + ")";
     }
 
     std::string enumText(const std::byte* field, const core::TypeDescriptor& descriptor) {
@@ -99,12 +105,15 @@ namespace oly::inspector {
       Wide<Integer> value{};
       const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
 
-      if (result.ec != std::errc{} || result.ptr != text.data() + text.size() || value < static_cast<Wide<Integer>>(std::numeric_limits<Integer>::lowest())
-          || value > static_cast<Wide<Integer>>(std::numeric_limits<Integer>::max())) {
+      const bool isNumber = result.ec == std::errc{} && result.ptr == text.data() + text.size();
+      const bool isInRange = value >= static_cast<Wide<Integer>>(std::numeric_limits<Integer>::lowest()) && value <= static_cast<Wide<Integer>>(std::numeric_limits<Integer>::max());
+
+      if (!isNumber || !isInRange) {
         return WriteError::DoesNotFit;
       }
 
       const Integer narrowed = static_cast<Integer>(value);
+
       std::memcpy(out.data(), &narrowed, sizeof(Integer));
 
       return WriteError::None;
@@ -115,7 +124,9 @@ namespace oly::inspector {
       Floating value{};
       const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
 
-      if (result.ec != std::errc{} || result.ptr != text.data() + text.size() || !std::isfinite(value)) {
+      const bool isFiniteNumber = result.ec == std::errc{} && result.ptr == text.data() + text.size() && std::isfinite(value);
+
+      if (!isFiniteNumber) {
         return WriteError::DoesNotFit;
       }
 
@@ -128,13 +139,13 @@ namespace oly::inspector {
       for (uint64_t value = 0; value < descriptor.enumValues.size(); ++value) {
         if (descriptor.enumValues[value] == text) {
           std::memcpy(out.data(), &value, descriptor.size);
-
           return WriteError::None;
         }
       }
 
       return WriteError::UnknownEnumValue;
     }
+
   }
 
   bool isInspectable(core::FieldType type, const core::TypeDescriptor* valueType) {
@@ -147,8 +158,9 @@ namespace oly::inspector {
     }
 
     const uint32_t size = valueType->size;
+    const bool isIntegerSize = size == 1 || size == 2 || size == 4 || size == 8;
 
-    return type == core::FieldType::Struct || size == 1 || size == 2 || size == 4 || size == 8;
+    return type == core::FieldType::Struct || isIntegerSize;
   }
 
   uint32_t elementSize(core::FieldType type, const core::TypeDescriptor* valueType) {
@@ -247,4 +259,5 @@ namespace oly::inspector {
 
     return WriteError::UnknownPath;
   }
+
 }

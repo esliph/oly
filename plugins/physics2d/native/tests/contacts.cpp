@@ -16,11 +16,14 @@ TEST_CASE("the plugin inserts the default settings and an empty Contacts") {
   fixture.step();
 
   CHECK(fixture.world.resource<oly::physics2d::ColliderSettings>().cellSize == oly::physics2d::DefaultCellSize);
+
   CHECK(fixture.contacts().pairs().empty());
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 namespace {
+
   enum class Kind { Circle,
                     Box,
                     Capsule };
@@ -45,6 +48,7 @@ namespace {
   uint64_t keyOf(oly::ecs::Entity entity) {
     return (uint64_t(entity.index) << 32) | entity.generation;
   }
+
 }
 
 TEST_CASE("each kind pair is reported when touching, overlapping or separated") {
@@ -56,6 +60,7 @@ TEST_CASE("each kind pair is reported when touching, overlapping or separated") 
       CAPTURE(int(firstKind));
       CAPTURE(int(secondKind));
       CAPTURE(gap);
+
       CollisionFixture fixture;
       const oly::ecs::Entity first = spawnKind(fixture, firstKind, 0.0f);
       const oly::ecs::Entity second = spawnKind(fixture, secondKind, extentX(firstKind) + extentX(secondKind) + gap);
@@ -64,6 +69,7 @@ TEST_CASE("each kind pair is reported when touching, overlapping or separated") 
 
       CHECK(fixture.contacts().touching(first, second) == expected);
       CHECK(fixture.contacts().touching(second, first) == expected);
+
       CHECK_INVARIANTS(fixture.world);
     }
   }
@@ -77,6 +83,7 @@ TEST_CASE("a rotated box is tested as an oriented box") {
   fixture.step();
 
   CHECK_FALSE(fixture.contacts().touching(box, circle));
+
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -90,6 +97,7 @@ TEST_CASE("pairs are sorted by entity key, the lower key first") {
   fixture.step();
 
   const std::span<const oly::physics2d::ContactPair> pairs = fixture.contacts().pairs();
+
   CHECK(pairs.size() == 6);
 
   for (size_t index = 0; index < pairs.size(); ++index) {
@@ -140,7 +148,9 @@ TEST_CASE("a pair is tested only when both masks accept the other's layer") {
 
 TEST_CASE("a collider over many cells is reported once with each neighbor") {
   CollisionFixture fixture;
+
   fixture.world.resource<oly::physics2d::ColliderSettings>().cellSize = 1.0f;
+
   const oly::ecs::Entity box = fixture.spawnBox(0.0f, 0.0f, 3.0f, 3.0f);
   const oly::ecs::Entity circle = fixture.spawnCircle(2.5f, 2.5f, 0.5f);
 
@@ -148,12 +158,15 @@ TEST_CASE("a collider over many cells is reported once with each neighbor") {
 
   CHECK(fixture.contacts().pairs().size() == 1);
   CHECK(fixture.contacts().touching(box, circle));
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("a collider over more than MaxCellsPerCollider cells goes through the large list") {
   CollisionFixture fixture;
+
   fixture.world.resource<oly::physics2d::ColliderSettings>().cellSize = 1.0f;
+
   const oly::ecs::Entity box = fixture.spawnBox(0.0f, 0.0f, 20.0f, 20.0f);
   const oly::ecs::Entity left = fixture.spawnCircle(-19.0f, 0.0f, 0.5f);
   const oly::ecs::Entity corner = fixture.spawnCircle(19.0f, 19.0f, 0.5f);
@@ -165,12 +178,15 @@ TEST_CASE("a collider over more than MaxCellsPerCollider cells goes through the 
   CHECK(fixture.contacts().touching(box, corner));
   CHECK_FALSE(fixture.contacts().touching(box, far));
   CHECK(fixture.contacts().pairs().size() == 2);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("two colliders touching on a cell boundary are reported once") {
   CollisionFixture fixture;
+
   fixture.world.resource<oly::physics2d::ColliderSettings>().cellSize = 1.0f;
+
   const oly::ecs::Entity left = fixture.spawnBox(0.5f, 0.5f, 0.5f, 0.5f);
   const oly::ecs::Entity right = fixture.spawnBox(1.5f, 0.5f, 0.5f, 0.5f);
 
@@ -178,12 +194,15 @@ TEST_CASE("two colliders touching on a cell boundary are reported once") {
 
   CHECK(fixture.contacts().pairs().size() == 1);
   CHECK(fixture.contacts().touching(left, right));
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("a collider far from the origin still collides") {
   CollisionFixture fixture;
+
   fixture.world.resource<oly::physics2d::ColliderSettings>().cellSize = 1.0f;
+
   const oly::ecs::Entity first = fixture.spawnCircle(1e10f, 0.0f, 1.0f);
   const oly::ecs::Entity second = fixture.spawnCircle(1e10f, 0.0f, 1.0f);
 
@@ -191,6 +210,7 @@ TEST_CASE("a collider far from the origin still collides") {
 
   CHECK(fixture.contacts().pairs().size() == 1);
   CHECK(fixture.contacts().touching(first, second));
+
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -202,29 +222,35 @@ TEST_CASE("colliders at the same position and a zero radius are reported") {
   fixture.step();
 
   CHECK(fixture.contacts().touching(big, point));
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("an entity with a shape and no Collider is not a collider") {
   CollisionFixture fixture;
+
   fixture.spawnCircle(0.0f, 0.0f, 1.0f);
   fixture.world.spawn(oly::essentials2d::Position{0.0f, 0.0f}, oly::shapes2d::CircleShape{oly::shapes2d::Circle{1.0f}});
 
   fixture.step();
 
   CHECK(fixture.contacts().pairs().empty());
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("a collider whose shape is added after the Collider is valid at the step") {
   CollisionFixture fixture;
   const oly::ecs::Entity late = fixture.world.spawn(oly::essentials2d::Position{0.0f, 0.0f}, oly::essentials2d::Rotation{0.0f}, AcceptAll);
+
   fixture.world.add(late, oly::shapes2d::CircleShape{oly::shapes2d::Circle{1.0f}});
+
   const oly::ecs::Entity other = fixture.spawnCircle(0.5f, 0.0f, 1.0f);
 
   fixture.step();
 
   CHECK(fixture.contacts().touching(late, other));
+
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -238,5 +264,6 @@ TEST_CASE("a collider that swaps its shape kind is valid at the step") {
   fixture.step();
 
   CHECK(fixture.contacts().touching(swapped, other));
+
   CHECK_INVARIANTS(fixture.world);
 }

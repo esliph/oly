@@ -1,6 +1,7 @@
 #pragma once
 
 namespace oly::essentials3d::detail {
+
   struct Quaternion {
     float x;
     float y;
@@ -36,4 +37,5 @@ namespace oly::essentials3d::detail {
       z + 2 * (q.w * crossZ + q.x * crossY - q.y * crossX),
     };
   }
+
 }

@@ -21,6 +21,7 @@ using oly::native_host::detail::InputTranslation;
 using oly::native_host::detail::toLogical;
 
 namespace {
+
   struct KeyPair {
     SDL_Scancode scancode;
     Key key;
@@ -43,6 +44,7 @@ namespace {
       event.key.scancode = scancode;
       event.key.down = down;
       event.key.repeat = repeat;
+
       return send(event);
     }
 
@@ -52,6 +54,7 @@ namespace {
       event.motion.windowID = SDL_GetWindowID(window.window());
       event.motion.x = x;
       event.motion.y = y;
+
       return send(event);
     }
 
@@ -63,6 +66,7 @@ namespace {
       event.button.down = down;
       event.button.x = x;
       event.button.y = y;
+
       return send(event);
     }
 
@@ -70,21 +74,25 @@ namespace {
       SDL_Event event{};
       event.type = type;
       event.window.windowID = SDL_GetWindowID(window.window());
+
       return send(event);
     }
 
     oly::input::ButtonState state(ButtonAction action) {
       engine.hostInput().applyTo(engine.actions());
       engine.actions().capture();
+
       return engine.actions().button(action);
     }
 
     oly::input::PointerState pointer(oly::input::PointerAction action) {
       engine.hostInput().applyTo(engine.actions());
       engine.actions().capture();
+
       return engine.actions().pointer(action);
     }
   };
+
 }
 
 TEST_CASE("every Key is the SDL scancode on the keyboard page") {
@@ -206,7 +214,8 @@ TEST_CASE("every Key is the SDL scancode on the keyboard page") {
 
 TEST_CASE("a key press and release reach the bound button") {
   Session session;
-  ButtonAction jump = session.engine.actions().declareButton("jump");
+  const ButtonAction jump = session.engine.actions().declareButton("jump");
+
   session.engine.actions().bind(jump, Key::W);
 
   session.key(SDL_SCANCODE_W, true);
@@ -220,8 +229,10 @@ TEST_CASE("a key press and release reach the bound button") {
 
 TEST_CASE("a key repeat changes nothing") {
   Session session;
-  ButtonAction jump = session.engine.actions().declareButton("jump");
+  const ButtonAction jump = session.engine.actions().declareButton("jump");
+
   session.engine.actions().bind(jump, Key::W);
+
   session.key(SDL_SCANCODE_W, true);
   session.state(jump);
 
@@ -233,12 +244,15 @@ TEST_CASE("a key repeat changes nothing") {
 
 TEST_CASE("losing focus releases keys and mouse buttons") {
   Session session;
-  ButtonAction jump = session.engine.actions().declareButton("jump");
-  ButtonAction fire = session.engine.actions().declareButton("fire");
+  const ButtonAction jump = session.engine.actions().declareButton("jump");
+  const ButtonAction fire = session.engine.actions().declareButton("fire");
+
   session.engine.actions().bind(jump, Key::W);
   session.engine.actions().bind(fire, MouseButton::Left);
+
   session.key(SDL_SCANCODE_W, true);
   session.mouseButton(SDL_BUTTON_LEFT, true, 10, 10);
+
   REQUIRE(session.state(jump).held);
   REQUIRE(session.state(fire).held);
 
@@ -254,23 +268,27 @@ TEST_CASE("losing focus releases keys and mouse buttons") {
 
 TEST_CASE("a press counts only inside the logical area") {
   Session session;
-  oly::input::PointerAction aim = session.engine.actions().declarePointer("aim");
-  ButtonAction fire = session.engine.actions().declareButton("fire");
+  const oly::input::PointerAction aim = session.engine.actions().declarePointer("aim");
+  const ButtonAction fire = session.engine.actions().declareButton("fire");
+
   session.engine.actions().bind(fire, MouseButton::Left);
   session.window.setLogicalSize({160, 200});
 
   session.motion(100, 50);
-  oly::input::PointerState inside = session.pointer(aim);
+
+  const oly::input::PointerState inside = session.pointer(aim);
 
   CHECK(inside.valid);
   CHECK(inside.x == doctest::Approx(20.0f));
   CHECK(inside.y == doctest::Approx(50.0f));
 
   session.mouseButton(SDL_BUTTON_LEFT, true, 10, 50);
-  oly::input::PointerState bar = session.pointer(aim);
+
+  const oly::input::PointerState bar = session.pointer(aim);
 
   CHECK(bar.x == doctest::Approx(-70.0f));
   CHECK(bar.y == doctest::Approx(50.0f));
+
   CHECK_FALSE(session.state(fire).held);
 
   session.mouseButton(SDL_BUTTON_LEFT, true, 100, 50);
@@ -284,8 +302,10 @@ TEST_CASE("a press counts only inside the logical area") {
 
 TEST_CASE("visibility changes hide and show the engine once") {
   Session session;
+
   session.engine.frame(0.0);
   session.engine.frame(1.0 / 60);
+
   REQUIRE(session.engine.time() == doctest::Approx(1.0 / 60));
 
   session.windowEvent(SDL_EVENT_WINDOW_EXPOSED);
@@ -310,18 +330,25 @@ TEST_CASE("occluded and hidden windows hide, shown and exposed windows show") {
   Session session;
 
   session.windowEvent(SDL_EVENT_WINDOW_OCCLUDED);
+
   CHECK(session.translation.hidden());
+
   session.windowEvent(SDL_EVENT_WINDOW_EXPOSED);
+
   CHECK_FALSE(session.translation.hidden());
 
   session.windowEvent(SDL_EVENT_WINDOW_HIDDEN);
+
   CHECK(session.translation.hidden());
+
   session.windowEvent(SDL_EVENT_WINDOW_SHOWN);
+
   CHECK_FALSE(session.translation.hidden());
 }
 
 TEST_CASE("quit and close requests end the loop") {
   Session session;
+
   SDL_Event quit{};
   quit.type = SDL_EVENT_QUIT;
 
@@ -336,6 +363,7 @@ TEST_CASE("toLogical maps window points at pixel density 2") {
 
   CHECK(inside.x == doctest::Approx(20.0f));
   CHECK(inside.y == doctest::Approx(50.0f));
+
   CHECK(bar.x == doctest::Approx(-70.0f));
   CHECK(bar.y == doctest::Approx(50.0f));
 }

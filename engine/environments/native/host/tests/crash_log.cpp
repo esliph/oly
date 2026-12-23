@@ -20,6 +20,7 @@ using oly::native_host::detail::writeCrashHeader;
 using oly::native_host::detail::writeCrashThread;
 
 namespace {
+
   const CrashLogInfo Info{"meu_jogo", "1.0.0", "0.2.0", "829e67d", "windows-x64", "meu_jogo.exe", "274625d2b8df7d24cea2221b0290de34"};
 
   const std::string FullLog =
@@ -38,19 +39,23 @@ namespace {
 
   size_t writeFullLog(char* data, size_t capacity) {
     LogBuffer buffer(data, capacity);
+
     writeCrashHeader(buffer, Info);
     writeCrashDate(buffer, CrashTime{2026, 12, 17, 14, 5, 34});
+
     buffer.text("error: exception ");
     buffer.hex(0xc0000005);
     buffer.text(" at ");
     buffer.hex(0);
     buffer.endLine();
+
     writeCrashThread(buffer, 1234);
     writeCrashFrame(buffer, 0, "meu_jogo.exe", 0x1690);
     writeCrashFrame(buffer, 1, "KERNEL32.dll", 0x14819);
 
     return buffer.size();
   }
+
 }
 
 TEST_CASE("a crash log has the fields of the format, in order") {
@@ -114,12 +119,15 @@ TEST_CASE("crashLogName adds an attempt number after the first") {
   const CrashTime time{2026, 12, 17, 14, 5, 34};
 
   crashLogName(name, sizeof(name), time, 1);
+
   CHECK(std::string(name) == "crash-20261217-140534.log");
 
   crashLogName(name, sizeof(name), time, 2);
+
   CHECK(std::string(name) == "crash-20261217-140534-2.log");
 
   crashLogName(name, sizeof(name), time, 12);
+
   CHECK(std::string(name) == "crash-20261217-140534-12.log");
 }
 
@@ -131,6 +139,7 @@ TEST_CASE("crashLogName returns 0 when the name does not fit") {
 
 TEST_CASE("chooseCrashFolder gives the executable's folder when a file can be created there") {
   const std::filesystem::path folder = std::filesystem::temp_directory_path() / u8"João jogo";
+
   std::filesystem::create_directories(folder);
 
   CHECK(chooseCrashFolder(folder, "oly_crash_log_test") == folder);
@@ -148,6 +157,7 @@ TEST_CASE("chooseCrashFolder gives the data folder when the executable's folder 
   CHECK(chosen.parent_path().parent_path().filename() == "oly");
 
   std::error_code ignored;
+
   std::filesystem::remove_all(chosen, ignored);
   std::filesystem::remove(chosen.parent_path().parent_path(), ignored);
 }

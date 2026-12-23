@@ -2,6 +2,7 @@
 #include "oly/app/system_parameters.hpp"
 
 namespace {
+
   struct Position {
     float x = 0;
   };
@@ -10,6 +11,7 @@ namespace {
   void spawnsInBlock(oly::app::Query<const Position> positions) {
     positions.eachParallel([](oly::app::BlockContext<oly::app::NoOutput>& block, const Position&) { block.commands().spawn(); });
   }
+
 }
 
 template const oly::app::SystemDescriptor& oly::app::systemDescriptor<&spawnsInBlock>();

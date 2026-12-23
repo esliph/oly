@@ -8,7 +8,9 @@
 #include "oly/input/action_map.hpp"
 
 namespace oly::camera2d {
+
   namespace {
+
     constexpr float PanSpeed = 400.0f;
     constexpr float ZoomRate = 1.5f;
     constexpr float MinimumZoom = 0.05f;
@@ -41,6 +43,7 @@ namespace oly::camera2d {
 
       late->camera = camera;
     }
+
   }
 
   Camera advanceCamera(Camera camera, CameraInput input, float deltaTime) {
@@ -66,10 +69,13 @@ namespace oly::camera2d {
     }
 
     engine.addSystem<&moveCamera>(app::Update{}, "moveCamera");
+
     engine.addSnapshot<ExtractedCamera>();
     engine.insertFrameResource(LateCamera{*engine.world().tryResource<Camera>()});
+
     engine.addPhase<LateView>(app::Frame{}).before<app::Render>();
     engine.addSystem<&extractCamera>(app::Extract{}, "extractCamera");
     engine.addSystem<&advanceLateCamera>(LateView{}, "advanceLateCamera");
   }
+
 }

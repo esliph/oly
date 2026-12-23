@@ -3,7 +3,9 @@
 #include <algorithm>
 
 namespace oly::schema {
+
   namespace {
+
     struct Measure {
       uint64_t size = 0;
       uint32_t alignment = 1;
@@ -38,11 +40,13 @@ namespace oly::schema {
         element = {HandleSize, HandleAlignment};
       } else if (field.kind != FieldKind::Scalar) {
         const Type& type = *findTypeOf(field, own, visible);
+
         element = {type.layout.size, type.layout.alignment};
       }
 
       return {element.size * std::max<uint32_t>(field.arrayLength, 1), element.alignment};
     }
+
   }
 
   uint32_t scalarSize(ScalarType type) {
@@ -77,6 +81,7 @@ namespace oly::schema {
 
     for (Field& field : fields) {
       const Measure measure = measureOf(field, own, visible);
+
       offset = alignUp(offset, measure.alignment);
 
       if (offset > MaxTypeSize) {
@@ -112,4 +117,5 @@ namespace oly::schema {
 
     return filled < layout.size;
   }
+
 }

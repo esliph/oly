@@ -18,6 +18,7 @@ const program = ts.createProgram([declarationsEntry], {
   noEmit: true,
   types: [],
 });
+
 const checker = program.getTypeChecker();
 const entrySymbol = checker.getSymbolAtLocation(program.getSourceFile(declarationsEntry)!)!;
 const exported = checker.getExportsOfModule(entrySymbol);

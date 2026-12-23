@@ -8,9 +8,10 @@ let endBatchInternal!: (batch: EventBatch) => void;
 
 /**
  * The batch of events of one type that a handler receives, in emission order. The views read the queue directly from the
- * WASM memory (no copy) and are valid only during the handler call; after it, `read` throws ContractError.
+ * WASM memory (no copy) and are valid only during the handler call; a view kept after it is not checked.
  */
 export class EventBatch<F extends Fields = Fields> {
+
   readonly type: EventType;
   readonly count: number;
 

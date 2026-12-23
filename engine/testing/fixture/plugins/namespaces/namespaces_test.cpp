@@ -20,17 +20,21 @@ TEST_CASE("two plugins' Body types coexist") {
   CHECK(oly::ecs::typeInfo(thrusterBody).name == std::string_view("thruster::Body"));
 
   oly::ecs::World world;
+
   const oly::ecs::Entity entity = world.spawn();
+
   world.add(entity, oly::kinematics::Body{1.0f});
   world.add(entity, thruster::Body{2.0f});
 
   const auto invariants = oly::ecs::checkInvariants(world);
+
   CHECK_MESSAGE(invariants.has_value(), invariants.error_or(""));
 }
 
 TEST_CASE("setUpGame installs the plugin with an install and skips the one without") {
   oly::ecs::World world;
   oly::app::Engine engine(world);
+
   const int before = oly::kinematics::Plugin::installCount();
 
   oly::app::setUpGame(engine);
@@ -48,6 +52,7 @@ TEST_CASE("setUpGame resolves every schema type before its first use") {
   oly::app::setUpGame(engine);
 
   CHECK(oly::ecs::findComponentId(oly::core::stableIdOf("thruster::Body")).has_value());
+
   REQUIRE(!engine.reflection().empty());
   CHECK(engine.reflection().front().qualifiedName == "app::Clock");
 }

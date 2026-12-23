@@ -24,6 +24,7 @@ using oly::app::SystemInfo;
 using oly::app::Update;
 
 namespace {
+
   struct Health {
     int value;
   };
@@ -85,10 +86,12 @@ namespace {
       engine.addSystem<&record>(Render{}, "render");
     }
   };
+
 }
 
 TEST_CASE("a complete registration runs every schedule") {
   Fixture fixture;
+
   fixture.world.insertResource(Score{});
   fixture.engine.declareEvent<Ping>("Ping");
   fixture.engine.addSystem<&readScore>(Update{}, "needy");
@@ -102,6 +105,7 @@ TEST_CASE("a complete registration runs every schedule") {
   CHECK(firstError == "none");
   CHECK(secondError == "none");
   CHECK(trace == std::vector<std::string>{"rebuild", "enterMenu", "extract", "render", "announcer", "healA", "healB", "needy", "step", "extract", "render"});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -109,7 +113,9 @@ TEST_CASE("a complete registration runs every schedule") {
 #if !OLY_ENABLE_ASSERTS && !defined(__EMSCRIPTEN__)
 TEST_CASE("a missing resource fails every frame and no system runs") {
   Fixture fixture;
+
   fixture.engine.addSystem<&readScore>(Update{}, "needy");
+
   const std::string expected = "frame: system \"needy\" needs resource \"" + std::string(oly::ecs::resourceName(oly::ecs::resourceId<Score>())) + "\", which is not inserted";
 
   const std::string firstError = errorOfFrame(fixture.engine, 0.0);
@@ -118,12 +124,15 @@ TEST_CASE("a missing resource fails every frame and no system runs") {
   CHECK(firstError == expected);
   CHECK(secondError == expected);
   CHECK(trace.empty());
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("an undeclared event fails every frame and no system runs") {
   Fixture fixture;
+
   fixture.engine.addSystem<&announce>(Update{}, "announcer");
+
   const std::string expected = "frame: system \"announcer\" emits event \"" + std::string(oly::core::typeName<Ping>()) + "\", which is not declared";
 
   const std::string firstError = errorOfFrame(fixture.engine, 0.0);
@@ -132,13 +141,16 @@ TEST_CASE("an undeclared event fails every frame and no system runs") {
   CHECK(firstError == expected);
   CHECK(secondError == expected);
   CHECK(trace.empty());
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("an unordered conflict fails every frame and no system runs") {
   Fixture fixture(EngineConfig{.threadCount = 4});
+
   fixture.engine.addSystem<&heal>(Update{}, "healA");
   fixture.engine.addSystem<&heal>(Update{}, "healB");
+
   const std::string expected = "frame: systems \"healA\" and \"healB\" of phase \"oly::app::Update\" have no order and both access component \"" + std::string(oly::ecs::typeInfo(oly::ecs::componentId<Health>()).name) + "\" (healA writes, healB writes)";
 
   const std::string firstError = errorOfFrame(fixture.engine, 0.0);
@@ -147,11 +159,13 @@ TEST_CASE("an unordered conflict fails every frame and no system runs") {
   CHECK(firstError == expected);
   CHECK(secondError == expected);
   CHECK(trace.empty());
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("the exception of a failed registration has one line per problem") {
   Fixture fixture;
+
   fixture.engine.addSystem<&readScore>(Update{}, "needy");
   fixture.engine.addSystem<&announce>(Update{}, "announcer");
 
@@ -163,8 +177,11 @@ TEST_CASE("the exception of a failed registration has one line per problem") {
 
 TEST_CASE("a failed registration is not retried after its cause is fixed") {
   Fixture fixture;
+
   fixture.engine.addSystem<&readScore>(Update{}, "needy");
+
   const std::string firstError = errorOfFrame(fixture.engine, 0.0);
+
   fixture.world.insertResource(Score{});
 
   const std::string secondError = errorOfFrame(fixture.engine, 1.0 / 60);
@@ -177,6 +194,7 @@ TEST_CASE("a failed registration is not retried after its cause is fixed") {
 
 TEST_CASE("a hidden Engine fails its frames too") {
   Fixture fixture;
+
   fixture.engine.addSystem<&readScore>(Update{}, "needy");
   fixture.engine.setHidden(true);
 
@@ -189,11 +207,13 @@ TEST_CASE("a hidden Engine fails its frames too") {
 
 TEST_CASE("a pipelined Engine launches no step after a failed registration") {
   Fixture fixture(EngineConfig{.threadCount = 4, .pipelined = true});
+
   fixture.engine.addSystem<&readScore>(Update{}, "needy");
 
   const std::string firstError = errorOfFrame(fixture.engine, 0.0);
   const std::string secondError = errorOfFrame(fixture.engine, 1.0);
   const std::string thirdError = errorOfFrame(fixture.engine, 2.0);
+
   fixture.engine.waitForSimulation();
 
   CHECK(firstError != "none");
@@ -206,9 +226,12 @@ TEST_CASE("a pipelined Engine launches no step after a failed registration") {
 TEST_CASE("the calls between frames stay valid after a failed registration") {
   for (const bool pipelined : {false, true}) {
     CAPTURE(pipelined);
+
     Fixture fixture(EngineConfig{.pipelined = pipelined});
+
     fixture.engine.setTimingEnabled(true);
     fixture.engine.addSystem<&readScore>(Update{}, "needy");
+
     const std::string firstError = errorOfFrame(fixture.engine, 0.0);
 
     fixture.engine.waitForSimulation();
@@ -221,6 +244,7 @@ TEST_CASE("the calls between frames stay valid after a failed registration") {
     CHECK(fixture.engine.systemTimings().empty());
     CHECK(fixture.engine.flushTimings().empty());
     CHECK(fixture.engine.state(machines::game).index == oly::app::NoStateIndex);
+
     CHECK_INVARIANTS(fixture.world);
   }
 }

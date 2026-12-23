@@ -34,4 +34,5 @@ namespace render2d_testing {
 
   // Waits for the GPU, then reads pixel (x, y) of the last downloaded target, in window pixels.
   Rgba capturedPixel(oly::app::Engine& engine, uint32_t x, uint32_t y);
+
 }

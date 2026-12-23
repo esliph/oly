@@ -11,6 +11,7 @@
 #include "workload.hpp"
 
 namespace enxame {
+
   // The logical size of the window: pointer positions and the camera centre are in these units.
   inline constexpr int LogicalWidth = 640;
   inline constexpr int LogicalHeight = 360;
@@ -36,6 +37,7 @@ namespace enxame {
   };
 
   struct WaveSize {
-    uint32_t enemies; // per wave
+    uint32_t enemies;
   };
+
 }

@@ -16,6 +16,7 @@ mkdir -p "$release" "$work/release/latest/download"
 sh "$repository/tools/release/package_tools.sh" "$version" linux-x64 "$package/bin/oly-schema" "$release" || exit 1
 cp "$archive" "$release/"
 printf '%s\n' "$version" > "$work/release/latest/download/VERSION"
+
 export OLY_RELEASE_URL=file://$work/release OLY_HOME=$work/oly-home
 unset OLY_ENGINE_DIR OLY_ENGINE_SOURCE_DIR OLY_PACKAGE_DIR
 
@@ -35,16 +36,21 @@ cache_is() {
 # test_mode <name> <CMakeLists.txt> <oly> <source> <package config>
 test_mode() {
   name=$1
+
   cp "$2" "$game/CMakeLists.txt"
   (cd "$game" && sh "$3" test) > "$work/modes-$name.log" 2>&1
   status=$?
+
   check "$name: oly test passes" test "$status" -eq 0
+
   [ "$status" -eq 0 ] || tail -n 30 "$work/modes-$name.log"
+
   check "$name: the cache names the engine's source" cache_is FETCHCONTENT_SOURCE_DIR_OLY "$4"
   check "$name: the cache names the package" cache_is oly_DIR "$5"
 }
 
 package_config=$OLY_HOME/versions/$version/package/linux-x64/lib/cmake/Oly
+
 test_mode from-source "$work/modes-from-source.txt" ./oly "" ""
 test_mode pinned "$work/modes-with-package.txt" ./oly "" "$package_config"
 export OLY_ENGINE_DIR=$repository

@@ -58,6 +58,7 @@ if [ "$mode" = compare ]; then
 fi
 
 mkdir -p games/enxame/build/compare
+
 work="$(mktemp -d games/enxame/build/compare/run.XXXXXX)"
 
 cleanup() {
@@ -81,6 +82,7 @@ if [ "$mode" = single ]; then
 fi
 
 results="games/enxame/build/compare-results/$stamp-$(printf '%s' "$commitA" | cut -c1-7)-$resultsSuffix"
+
 git worktree add --detach "$work/a" "$commitA" > /dev/null
 
 if [ "$mode" = compare ]; then

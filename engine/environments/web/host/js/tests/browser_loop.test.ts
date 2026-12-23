@@ -5,6 +5,7 @@ import { runInBrowser } from "../dist/index.js";
 import type { BrowserEnvironment, FrameTarget } from "../dist/index.js";
 
 class FakeBrowser implements BrowserEnvironment {
+
   readonly callbacks = new Map<number, (timestampMilliseconds: number) => void>();
   readonly cancelled: number[] = [];
   listener: (() => void) | null = null;
@@ -29,6 +30,7 @@ class FakeBrowser implements BrowserEnvironment {
 
   requestAnimationFrame(callback: (timestampMilliseconds: number) => void): number {
     const handle = this.nextHandle++;
+
     this.callbacks.set(handle, callback);
 
     return handle;
@@ -41,12 +43,15 @@ class FakeBrowser implements BrowserEnvironment {
 
   tick(timestampMilliseconds: number): void {
     const [handle, callback] = [...this.callbacks][0]!;
+
     this.callbacks.delete(handle);
+
     callback(timestampMilliseconds);
   }
 }
 
 class RecordingTarget implements FrameTarget {
+
   readonly frames: number[] = [];
   readonly hiddenCalls: boolean[] = [];
   onFrame: (() => void) | null = null;
@@ -67,6 +72,7 @@ function setup(): { target: RecordingTarget; browser: FakeBrowser } {
 
 test("each rAF calls frame with the timestamp in seconds", () => {
   const { target, browser } = setup();
+
   runInBrowser(target, browser);
 
   browser.tick(1500);
@@ -77,6 +83,7 @@ test("each rAF calls frame with the timestamp in seconds", () => {
 
 test("visibilitychange forwards setHidden with document.hidden", () => {
   const { target, browser } = setup();
+
   runInBrowser(target, browser);
 
   browser.hidden = true;
@@ -89,6 +96,7 @@ test("visibilitychange forwards setHidden with document.hidden", () => {
 
 test("document already hidden at start calls setHidden(true)", () => {
   const { target, browser } = setup();
+
   browser.hidden = true;
 
   runInBrowser(target, browser);
@@ -109,12 +117,15 @@ test("stop cancels the pending rAF and removes the listener", () => {
 
 test("exception in frame does not stop the loop: the next rAF was already requested", () => {
   const { target, browser } = setup();
+
   runInBrowser(target, browser);
+
   target.onFrame = () => {
     throw new Error("boom");
   };
 
   assert.throws(() => browser.tick(1000), /boom/);
+
   assert.equal(browser.callbacks.size, 1);
 
   target.onFrame = null;

@@ -5,6 +5,7 @@
 #include "oly/app/plugin.hpp"
 
 namespace oly::tuning {
+
   // Frame side: the plugin copies gain to AppliedGain in its render system, so a system ordered after it sees a change
   // one frame later.
   struct FrameSettings {
@@ -47,4 +48,5 @@ namespace oly::tuning {
       return config_.slots;
     }
   };
+
 }

@@ -13,9 +13,11 @@ using oly::native_host::detail::distributionConfig;
 using oly::native_host::detail::executableFolder;
 
 namespace {
+
   std::filesystem::path pathOf(const std::string& utf8) {
     return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
   }
+
 }
 
 TEST_CASE("distributionConfig resolves a relative assetRoot against the executable's folder") {
@@ -50,12 +52,14 @@ TEST_CASE("distributionConfig keeps the assetRoot when the executable's folder i
 
 TEST_CASE("a FileSource reads under a folder with accents and spaces") {
   const std::filesystem::path folder = std::filesystem::temp_directory_path() / u8"Usuários" / u8"João jogo";
+
   std::filesystem::remove_all(folder.parent_path());
   std::filesystem::create_directories(folder / "assets");
   std::ofstream(folder / "assets" / "greeting.txt", std::ios::binary) << "oi";
 
   const oly::app::EngineConfig config = distributionConfig({.assetRoot = "assets"}, folder);
   oly::assets::FileSource source(pathOf(config.assetRoot));
+
   const auto bytes = source.read("greeting.txt", 0, 2);
 
   CHECK(bytes.has_value());

@@ -3,6 +3,7 @@
 #include "oly/input/action_map.hpp"
 
 namespace oly::input {
+
   void InputQueue::buttonDown(PhysicalButton button) {
     entries_.push_back({Kind::ButtonDown, button, 0.0f, 0.0f});
   }
@@ -39,4 +40,5 @@ namespace oly::input {
 
     entries_.clear();
   }
+
 }

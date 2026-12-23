@@ -33,6 +33,7 @@ test("a descriptor with the module's padding is not a difference", () => {
 function moduleWithOneField(fieldType: number): OlyModule {
   const heap = new Uint8Array(256);
   const namePointer = 128;
+
   heap.set(new TextEncoder().encode("atlas\0"), namePointer);
 
   return {

@@ -13,6 +13,7 @@
 #include "oly/core/reflection.hpp"
 
 namespace oly::app::detail {
+
   // The bytes of one element of a scalar field type; 0 for a struct or an enum, which take the size of their type.
   size_t scalarSize(core::FieldType type) noexcept;
 
@@ -29,10 +30,8 @@ namespace oly::app::detail {
     std::vector<std::string> zeroedFields;
   };
 
-  // How the values of a saved type become values of the type with the same stable id in this build: each field is copied by name,
-  // a field the save lacks is zero (the null entity for an entity), a field the build lacks is dropped, a struct is converted
-  // the same way and an enum by the name of its value. A handle keeps the index into the save's assets that it holds until
-  // rewriteHandles maps it to the restored asset. A field whose type, kind or array length changed cannot be converted.
+  // Fields are matched by name: one the save lacks is zero (the null entity for an entity), one the build lacks is dropped, and an
+  // enum goes by the name of its value. A handle keeps its index into the save's assets until rewriteHandles maps it to the restored one.
   class TypeConversion {
    private:
     struct Field {
@@ -86,4 +85,5 @@ namespace oly::app::detail {
     std::expected<void, std::string> convertValue(const std::byte* source, std::byte* destination) const;
     void rewriteValue(std::byte* destination, std::span<const assets::UntypedHandle> handles) const;
   };
+
 }

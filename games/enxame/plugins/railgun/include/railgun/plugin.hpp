@@ -3,6 +3,7 @@
 #include "oly/app/plugin.hpp"
 
 namespace railgun {
+
   constexpr float SlugSpeed = 600.0f;
   constexpr float SlugLife = 0.5f;
 
@@ -14,4 +15,5 @@ namespace railgun {
    public:
     void install(oly::app::Engine& engine) override;
   };
+
 }

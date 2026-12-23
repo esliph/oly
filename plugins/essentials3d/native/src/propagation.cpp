@@ -6,7 +6,9 @@
 #include "oly/essentials3d/plugin.hpp"
 
 namespace oly::essentials3d {
+
   namespace {
+
     // Breadth-first from the parents that are roots themselves, so a parent always precedes its children.
     void rebuildOrder(detail::Hierarchy& hierarchy, app::Lookup<const Parent> parents) {
       hierarchy.order.clear();
@@ -30,9 +32,8 @@ namespace oly::essentials3d {
       hierarchy.orderDirty = false;
     }
 
-    // A child is recomputed when anything it is composed from changed since the last run: its own locals or `Parent`, its
-    // `WorldTransform` (a foreign write), or its parent's `WorldTransform`. A parent without one leaves no tick to read, so
-    // that child is recomputed every run.
+    // A parent without a `WorldTransform` leaves no tick to read, so its child is recomputed every run. A change of the
+    // child's own `WorldTransform` is a foreign write.
     bool needsRecompute(ecs::Entity child, ecs::Entity parent, const WorldTransform* parentWorld, const app::Lookup<const WorldTransform>& worlds, const app::Lookup<const Position>& localPositions, const app::Lookup<const Rotation>& localRotations, const app::Lookup<const Scale>& localScales, const app::Lookup<const Parent>& parents) {
       return parentWorld == nullptr || worlds.changed(parent) || worlds.changed(child) || localPositions.changed(child) || parents.changed(child) || (localRotations.has(child) && localRotations.changed(child)) || (localScales.has(child) && localScales.changed(child));
     }
@@ -51,9 +52,8 @@ namespace oly::essentials3d {
       app::Lookup<const Rotation> localRotations,
       app::Lookup<const Scale> localScales,
       app::Lookup<const Parent> parents) {
-      // Visiting a mutable row is what marks it, so these empty passes carry a local change into the tick of `WorldTransform`
-      // that the three passes below filter on. The Position pass resets the angle and the scale, so a root whose Position
-      // alone changed has to run all three.
+      // Visiting a mutable row marks it: these empty passes carry a local change into the tick the passes below filter on. The
+      // Position pass resets the angle and the scale, so a root whose Position alone changed has to run all three.
       touchedPositions.each([](WorldTransform&) {});
       touchedRotations.each([](WorldTransform&) {});
       touchedScales.each([](WorldTransform&) {});
@@ -61,12 +61,14 @@ namespace oly::essentials3d {
       positions.each([](const Position& position, WorldTransform& world) {
         world = WorldTransform{position.x, position.y, position.z, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f};
       });
+
       rotations.each([](const Rotation& rotation, WorldTransform& world) {
         world.rotationX = rotation.x;
         world.rotationY = rotation.y;
         world.rotationZ = rotation.z;
         world.rotationW = rotation.w;
       });
+
       scales.each([](const Scale& scale, WorldTransform& world) {
         world.scaleX = scale.x;
         world.scaleY = scale.y;
@@ -94,13 +96,18 @@ namespace oly::essentials3d {
         const Rotation* rotation = localRotations.tryGet(child);
         const Scale* scale = localScales.tryGet(child);
 
-        worlds.get(child) = compose(parentWorld != nullptr ? *parentWorld : IdentityWorld, *position, rotation != nullptr ? *rotation : IdentityRotation,
-                                    scale != nullptr ? *scale : UnitScale);
+        const WorldTransform& parentTransform = parentWorld != nullptr ? *parentWorld : IdentityWorld;
+        const Rotation& localRotation = rotation != nullptr ? *rotation : IdentityRotation;
+        const Scale& localScale = scale != nullptr ? *scale : UnitScale;
+
+        worlds.get(child) = compose(parentTransform, *position, localRotation, localScale);
       }
     }
+
   }
 
   void detail::addPropagation(app::Engine& engine) {
     engine.addSystem<&propagateTransforms>(Propagation{}, "propagateTransforms");
   }
+
 }

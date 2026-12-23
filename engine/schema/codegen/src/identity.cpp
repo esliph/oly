@@ -5,6 +5,7 @@
 #include "oly/schema/schema.hpp"
 
 namespace oly::schema {
+
   std::string qualifiedName(std::string_view namespaceName, std::string_view name) {
     return std::string(namespaceName) + "::" + std::string(name);
   }
@@ -17,7 +18,7 @@ namespace oly::schema {
     std::map<core::StableId, std::string> qualifiedNameById;
     const SourceLocation unknownLocation{};
 
-    auto check = [&](std::string_view namespaceName, std::string_view name) {
+    const auto check = [&](std::string_view namespaceName, std::string_view name) {
       const std::string qualified = qualifiedName(namespaceName, name);
       const core::StableId stableId = hash(qualified);
 
@@ -50,4 +51,5 @@ namespace oly::schema {
       }
     }
   }
+
 }

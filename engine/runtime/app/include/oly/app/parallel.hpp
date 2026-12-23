@@ -20,9 +20,9 @@
 #include "oly/ecs/world.hpp"
 
 namespace oly::app {
-  // Rows per block, the same on any thread count, so the order of everything a block records never depends on the pool.
-  // Measured on S1 at 100 000 enemies, 8 threads, 5 runs each, median step p50: 256 rows 4.12 ms, 1024 rows 4.06 ms, 4096 rows 4.31 ms
-  // (2026-12-03). 256 is within 2 % of 1024, and the larger block means fewer blocks and fewer timing records.
+
+  // The same on any thread count, so the order of everything a block records never depends on the pool. S1 at 100 000 enemies, 8 threads, median
+  // step p50 of 5 runs (2026-12-03): 256 rows 4.12 ms, 1024 4.06 ms, 4096 4.31 ms; 1024 over 256 for fewer blocks and timing records.
   inline constexpr uint32_t ParallelBlockRows = 1024;
 
   struct NoOutput {};
@@ -85,12 +85,13 @@ namespace oly::app {
     BlockCommands commands() noexcept {
       return BlockCommands(*commands_);
     }
-    // E must be declared in the Engine.
     template <class E>
     void emit(const E& event) {
       static_assert(std::is_trivially_copyable_v<E>, "BlockContext::emit: the event must be trivially copyable");
+
       const EventTypeId type = queues_->typeOf(eventKey<E>());
       [[maybe_unused]] constexpr std::string_view typeName = oly::core::typeName<E>();
+
       OLY_ASSERT(type != InvalidEventType, "emit: event \"{}\" not declared", typeName);
 
       events_->push(type, &event, static_cast<uint32_t>(sizeof(E)));
@@ -134,8 +135,8 @@ namespace oly::app {
 
         for (std::size_t offset = 0; offset < bytes.size(); offset += sizeof(Output)) {
           Output value;
-
           std::memcpy(&value, bytes.data() + offset, sizeof(Output));
+
           callback(static_cast<const Output&>(value));
         }
       }
@@ -143,6 +144,7 @@ namespace oly::app {
   };
 
   namespace detail {
+
     // The callback of eachParallel takes the block first; the ecs query takes it as (Ts&...) or (Entity, Ts&...) and picks
     // by what is invocable, so this keeps exactly the signature the callback has.
     template <class Output, class F, class... Components>
@@ -204,9 +206,7 @@ namespace oly::app {
         ...);
     }
 
-    // Runs body(block, rows) for every block of the query: through the pool when it has threads and there is more than one
-    // block, otherwise inline in block order. After the join, the blocks' commands and events join the system's, in block order.
-    // With blockTimings set, each thread also records the span of the blocks it took, merged into blockTimings after the join.
+    // The blocks' commands and events join the system's after the join of the pool, in block order.
     template <class Output, class EcsQuery, class Body>
     BlockOutputs<Output> runBlocks(EcsQuery& query, ecs::World& world, core::JobPool* pool, const EventQueues& queues, ecs::CommandBuffer& commands, EventStaging& events, ParallelScratch& scratch, std::vector<BlockTiming>* blockTimings, std::chrono::steady_clock::time_point timingOrigin, const ecs::ChangeTicks& ticks, Body&& body) {
       static_assert(std::is_trivially_copyable_v<Output>, "eachParallel/eachBlockParallel: the Output must be trivially copyable");
@@ -264,7 +264,6 @@ namespace oly::app {
 
         if (blockTimings == nullptr) {
           body(context, scratch.blocks[block]);
-
           return;
         }
 
@@ -280,7 +279,9 @@ namespace oly::app {
         ++busy.blocks;
       };
 
-      if (pool != nullptr && threadCount > 1 && blockCount > 1) {
+      const bool runsOnPool = pool != nullptr && threadCount > 1 && blockCount > 1;
+
+      if (runsOnPool) {
         core::parallelFor(*pool, blockCount, runBlock);
       } else {
         for (uint32_t block = 0; block < blockCount; ++block) {
@@ -299,5 +300,7 @@ namespace oly::app {
 
       return BlockOutputs<Output>(scratch.outputs.data(), blockCount);
     }
+
   }
+
 }

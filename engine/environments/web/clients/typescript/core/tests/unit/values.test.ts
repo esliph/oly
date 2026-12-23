@@ -34,13 +34,16 @@ function handleAt(heap: Heap, offset: number): [number, number] {
 
 test("writing a struct that holds a handle keeps the handle's bytes and zeroes the other fields it leaves out", () => {
   const heap = heapWithHandles();
+
   heap.u16[8 / 2] = 7;
 
   writeFields(heap, Holder.layout, 0, { frame: {} }, site);
+
   assert.deepEqual(handleAt(heap, 0), [1, 2]);
   assert.equal(heap.u16[8 / 2], 0);
 
   writeFields(heap, Holder.layout, 0, { frame: { index: 3 } }, site);
+
   assert.deepEqual(handleAt(heap, 0), [1, 2]);
   assert.equal(heap.u16[8 / 2], 3);
 });

@@ -13,6 +13,7 @@ function withWorld(body: (world: World) => void): void {
 
   try {
     body(world);
+
     assert.equal(world.checkInvariants(), null);
   } finally {
     world.dispose();
@@ -78,9 +79,11 @@ test("query created inside eachBlock (memory may grow) does not corrupt the oute
       const pointer = bridge.allocate(64 * 1024 * 1024);
 
       const created = world.query({ read: [Position, Velocity] });
+
       created.eachBlock((inner) => {
         assert.equal(inner.count, 16);
       });
+
       bridge.free(pointer);
 
       const position = outer.read(Position);

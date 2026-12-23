@@ -16,6 +16,7 @@
 #include "railgun/schema.generated.hpp"
 
 namespace {
+
   constexpr double FixedStep = 1.0 / 60;
 
   int failures = 0;
@@ -37,11 +38,14 @@ namespace {
       engine.installPlugin<oly::physics2d::Plugin>();
       engine.installPlugin<oly::camera2d::Plugin>();
       engine.installPlugin<railgun::Plugin>();
+
       engine.declareAction(oly::camera2d::pan.id);
       engine.declareAction(oly::camera2d::zoomIn.id);
       engine.declareAction(oly::camera2d::zoomOut.id);
       engine.declareAction(railgun::fire.id);
+
       engine.actions().bind(railgun::fire, oly::input::Key::Space);
+
       engine.frame(0.0);
     }
 
@@ -65,6 +69,7 @@ namespace {
 
   void pressingFireSpawnsOneSlugAtTheCameraCentre() {
     Fixture fixture;
+
     fixture.world.resource<oly::camera2d::Camera>() = oly::camera2d::Camera{10.0f, -5.0f, 1.0f};
     fixture.engine.actions().buttonDown(oly::input::Key::Space);
 
@@ -81,6 +86,7 @@ namespace {
 
   void holdingFireSpawnsOnlyOnThePress() {
     Fixture fixture;
+
     fixture.engine.actions().buttonDown(oly::input::Key::Space);
 
     fixture.step(5);
@@ -90,6 +96,7 @@ namespace {
 
   void physicsMovesTheSlug() {
     Fixture fixture;
+
     fixture.engine.actions().buttonDown(oly::input::Key::Space);
 
     fixture.step(4);
@@ -103,6 +110,7 @@ namespace {
 
   void aSlugExpiresAfterSlugLife() {
     Fixture fixture;
+
     fixture.engine.actions().buttonDown(oly::input::Key::Space);
 
     fixture.step(1);
@@ -115,6 +123,7 @@ namespace {
 
     check(fixture.slugCount() == 0, "expireSlugs: the slug is destroyed once SlugLife has passed");
   }
+
 }
 
 int main() {

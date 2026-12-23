@@ -36,6 +36,7 @@ function withEngine(body: (engine: Engine) => void): void {
 
   try {
     body(engine);
+
     assert.equal(engine.world.checkInvariants(), null);
   } finally {
     engine.dispose();
@@ -51,7 +52,9 @@ function names(...states: (State | null)[]): (string | null)[] {
 test("requestState, engine.state and context.state; the last request wins", () => {
   withEngine((engine) => {
     const seen: (string | null)[] = [];
+
     engine.addSystem(Phase.Update, "watch", (context) => seen.push(context.state(game)?.name ?? null));
+
     const step = stepper(engine);
 
     assert.equal(engine.state(game), null);
@@ -74,9 +77,11 @@ test("requestState, engine.state and context.state; the last request wins", () =
 test("C++ and TS hooks interleaved in registration order", () => {
   withEngine((engine) => {
     const entity = engine.world.spawn([Trace], { "game::Trace": { value: 0 } });
+
     const appendDigit = (digit: number) => (context: StateContext) => {
       context.set(entity, Trace, { value: context.get(entity, Trace).value * 10 + digit });
     };
+
     engine.onEnter(playing, "one", appendDigit(1));
     engine.addNativeOnEnter(playing, "appendEight");
     engine.onEnter(playing, "two", appendDigit(2));
@@ -91,12 +96,15 @@ test("C++ and TS hooks interleaved in registration order", () => {
 test("fromState and toState in onExit and onEnter; null for the empty state", () => {
   withEngine((engine) => {
     const log: (string | null)[][] = [];
+
     const record = (label: string) => (context: StateContext) => {
       log.push([label, ...names(context.fromState, context.toState)]);
     };
+
     engine.onEnter(menu, "enterMenu", record("enterMenu"));
     engine.onExit(menu, "exitMenu", record("exitMenu"));
     engine.onEnter(playing, "enterPlaying", record("enterPlaying"));
+
     const step = stepper(engine);
 
     step();
@@ -115,14 +123,19 @@ test("inState from TS on a native system, a TS system and a handler", () => {
   withEngine((engine) => {
     const entity = engine.world.spawn([Trace], { "game::Trace": { value: 0 } });
     let handlerEvents = 0;
+
     const appendNine = engine.addNativeSystem(Phase.Update, "appendNine").inState(menu);
+
     engine.addSystem(Phase.Update, "appendSeven", (context) => {
       context.set(entity, Trace, { value: context.get(entity, Trace).value * 10 + 7 });
     }).inState(playing).after(appendNine);
+
     engine.addSystem(Phase.UpdateBefore, "pinger", (context) => context.emit(Ping, { value: 1 }));
+
     engine.on(Ping, "counter", (_context, batch) => {
       handlerEvents += batch.count;
     }).inState(menu);
+
     const step = stepper(engine);
 
     step();
@@ -147,22 +160,28 @@ test("direct TS spawn in a hook and a handler is born unscoped, like World.spawn
     let fromHook: Entity | undefined;
     let fromHandler: Entity | undefined;
     let emitted = false;
+
     engine.onEnter(menu, "spawn", (context) => {
       fromHook = context.spawn([Position]);
     });
+
     engine.addSystem(Phase.UpdateBefore, "emitOnce", (context) => {
       if (context.state(game) === menu && !emitted) {
         emitted = true;
         context.emit(Ping, { value: 1 });
       }
     });
+
     engine.on(Ping, "spawn", (context) => {
       fromHandler = context.spawn([Position]);
     });
+
     const step = stepper(engine);
+
     engine.requestState(menu);
     step();
     step();
+
     const persistent = engine.world.spawn([Position]);
 
     assert.ok(engine.world.isAlive(fromHook!));
@@ -183,6 +202,7 @@ test("scopeTo from a system, a handler and a task", () => {
     let fromHandler: Entity | undefined;
     let fromTask: Entity | undefined;
     let emitted = false;
+
     engine.addSystem(Phase.UpdateBefore, "scoper", (context) => {
       if (context.state(game) === menu && fromSystem === undefined) {
         fromSystem = context.spawn([Position]);
@@ -194,20 +214,27 @@ test("scopeTo from a system, a handler and a task", () => {
         context.emit(Ping, { value: 1 });
       }
     });
+
     engine.on(Ping, "scoper", (context) => {
       fromHandler = context.spawn([Position]);
       context.scopeTo(fromHandler, game);
     });
+
     const step = stepper(engine);
+
     engine.requestState(menu);
     step();
+
     engine.schedule.after(0, (task) => {
       fromTask = task.spawn([Position]);
       task.scopeTo(fromTask, game);
     });
+
     const kept = engine.schedule.after(100, nothing);
     const dropped = engine.schedule.after(100, nothing);
+
     assert.ok(engine.schedule.scopeTo(dropped, game));
+
     step();
     step();
 
@@ -217,9 +244,11 @@ test("scopeTo from a system, a handler and a task", () => {
     assert.ok(!engine.world.isAlive(fromSystem!));
     assert.ok(!engine.world.isAlive(fromHandler!));
     assert.ok(!engine.world.isAlive(fromTask!));
+
     assert.ok(engine.schedule.isPending(kept));
     assert.ok(!engine.schedule.isPending(dropped));
     assert.ok(!engine.schedule.scopeTo(dropped, game));
+
     engine.schedule.cancel(kept);
   });
 });
@@ -227,8 +256,10 @@ test("scopeTo from a system, a handler and a task", () => {
 test("closure map empty after the transition", () => {
   withEngine((engine) => {
     const step = stepper(engine);
+
     engine.requestState(menu);
     step();
+
     engine.schedule.scopeTo(engine.schedule.every(1, nothing), game);
     engine.schedule.scopeTo(engine.schedule.after(100, nothing), game);
 
@@ -244,14 +275,18 @@ test("closure map empty after the transition", () => {
 test("exception in TS onExit: state does not change and cleanup does not run; the next frame recovers", () => {
   withEngine((engine) => {
     let scoped: Entity | undefined;
+
     engine.onEnter(menu, "spawn", (context) => {
       scoped = context.spawn([Position]);
       context.scopeTo(scoped, game);
     });
+
     engine.onExit(menu, "boom", () => {
       throw new Error("boom");
     });
+
     const step = stepper(engine);
+
     step();
 
     engine.requestState(playing);
@@ -270,12 +305,15 @@ test("exception in TS onExit: state does not change and cleanup does not run; th
 test("exception in TS onEnter: new state, and the following hooks do not run", () => {
   withEngine((engine) => {
     let secondCalls = 0;
+
     engine.onEnter(playing, "boom", () => {
       throw new Error("boom");
     });
+
     engine.onEnter(playing, "second", () => {
       ++secondCalls;
     });
+
     engine.requestState(playing);
 
     assert.throws(() => stepper(engine)(), /boom/);
@@ -288,8 +326,10 @@ test("memory grows inside the TS hook and the context stays valid", () => {
   withEngine((engine) => {
     const entity = engine.world.spawn([Trace], { "game::Trace": { value: 5 } });
     const module = moduleOf(runtime);
+
     let grew = false;
     let value = -1;
+
     engine.onEnter(menu, "grow", (context) => {
       const before = module.HEAPU8.buffer;
 
@@ -300,6 +340,7 @@ test("memory grows inside the TS hook and the context stays valid", () => {
       grew = module.HEAPU8.buffer !== before;
       value = context.get(entity, Trace).value;
     });
+
     engine.requestState(menu);
 
     stepper(engine)();
@@ -312,9 +353,11 @@ test("memory grows inside the TS hook and the context stays valid", () => {
 test("StateContext outside the hook call is ContractError", () => {
   withEngine((engine) => {
     let captured: StateContext | undefined;
+
     engine.onEnter(menu, "capture", (context) => {
       captured = context;
     });
+
     engine.requestState(menu);
 
     stepper(engine)();
@@ -328,11 +371,15 @@ test("StateContext outside the hook call is ContractError", () => {
 test("errors: state from another schema, registration and inState during frame and after an interrupted frame, scopeTo of a dead entity, unknown native hook", () => {
   withEngine((engine) => {
     const duringFrame: unknown[] = [];
+
     const registration = engine.addNativeSystem(Phase.Update, "noop");
     let deadScope: unknown;
     const dead = engine.world.spawn([Position]);
+
     engine.world.destroy(dead);
+
     let thrown = false;
+
     engine.addSystem(Phase.UpdateBefore, "violations", () => {
       for (const attempt of [
         () => engine.onEnter(menu, "late", nothing),
@@ -352,6 +399,7 @@ test("errors: state from another schema, registration and inState during frame a
         throw new Error("boom");
       }
     });
+
     engine.schedule.after(0, (task) => {
       try {
         task.scopeTo(dead, game);
@@ -359,13 +407,16 @@ test("errors: state from another schema, registration and inState during frame a
         deadScope = error;
       }
     });
+
     const step = stepper(engine);
 
     assert.throws(() => engine.requestState(foreign), ContractError);
     assert.throws(() => engine.onEnter(foreign, "x", nothing), ContractError);
     assert.throws(() => registration.inState(foreign), ContractError);
     assert.throws(() => engine.addNativeOnEnter(menu, "doesNotExist"), ContractError);
+
     assert.throws(() => step(), /boom/);
+
     assert.equal(duringFrame.length, 4);
 
     for (const error of duringFrame) {
@@ -386,8 +437,9 @@ test("errors: state from another schema, registration and inState during frame a
 test("scopeTo to a machine that is not active is ContractError from a system, a task and the scheduler", () => {
   withEngine((engine) => {
     const attempts: unknown[] = [];
-    let task: ReturnType<typeof engine.schedule.after> | undefined;
+
     engine.bindSubMachine(boss, playing);
+
     engine.addSystem(Phase.UpdateBefore, "scoper", (context) => {
       if (attempts.length === 0) {
         const entity = context.spawn([Position]);
@@ -399,9 +451,12 @@ test("scopeTo to a machine that is not active is ContractError from a system, a 
         }
       }
     });
+
     const step = stepper(engine);
+
     step();
-    task = engine.schedule.after(0, (taskContext) => {
+
+    const task = engine.schedule.after(0, (taskContext) => {
       const entity = taskContext.spawn([Position]);
 
       try {
@@ -410,10 +465,12 @@ test("scopeTo to a machine that is not active is ContractError from a system, a 
         attempts.push(error);
       }
     });
+
     const pending = engine.schedule.after(100, nothing);
 
     assert.equal(engine.state(boss), null);
     assert.throws(() => engine.schedule.scopeTo(pending, boss), ContractError);
+
     step();
 
     assert.equal(attempts.length, 2);
@@ -424,6 +481,7 @@ test("scopeTo to a machine that is not active is ContractError from a system, a 
     }
 
     assert.ok(task !== undefined);
+
     engine.schedule.cancel(pending);
   });
 });
@@ -431,7 +489,9 @@ test("scopeTo to a machine that is not active is ContractError from a system, a 
 test("a sub-machine bound from TS exists only while its parent is in the state", () => {
   withEngine((engine) => {
     engine.bindSubMachine(boss, playing);
+
     const step = stepper(engine);
+
     engine.requestState(menu);
     step();
 
@@ -451,6 +511,7 @@ test("a sub-machine bound from TS exists only while its parent is in the state",
     step();
 
     assert.equal(engine.state(boss), null);
+
     assert.throws(() => engine.bindSubMachine(boss, menu), ContractError);
   });
 });
@@ -458,11 +519,15 @@ test("a sub-machine bound from TS exists only while its parent is in the state",
 test("inState is OR within a machine and AND across machines, and an empty list lifts both", () => {
   withEngine((engine) => {
     let runs = 0;
+
     engine.bindSubMachine(boss, playing);
+
     const gated = engine.addSystem(Phase.Update, "gated", () => {
       ++runs;
     }).inState(menu, playing, enraged);
+
     const step = stepper(engine);
+
     engine.requestState(playing);
     step();
     step();
@@ -476,6 +541,7 @@ test("inState is OR within a machine and AND across machines, and an empty list 
     assert.equal(runs, 1);
 
     gated.inState();
+
     step();
 
     assert.equal(runs, 2);

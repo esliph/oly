@@ -39,7 +39,9 @@ def main():
             return 2
 
     ratio = measured / baseline
+
     print(f"ratio={ratio:.3f}")
+
     return 0 if ratio <= arguments.max else 1
 
 

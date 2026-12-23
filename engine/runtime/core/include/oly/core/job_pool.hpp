@@ -10,6 +10,7 @@
 #include <vector>
 
 namespace oly::core {
+
   // Fork-join work: several threads call tryRunOne at once until done() is true.
   class Job {
    public:
@@ -53,6 +54,7 @@ namespace oly::core {
   };
 
   namespace detail {
+
     template <class Body>
     class ForJob final : public Job {
      private:
@@ -73,7 +75,8 @@ namespace oly::core {
           return false;
         }
 
-        uint32_t index = next_.fetch_add(1, std::memory_order_relaxed);
+        const uint32_t index = next_.fetch_add(1, std::memory_order_relaxed);
+
         if (index >= count_) {
           return false;
         }
@@ -98,13 +101,14 @@ namespace oly::core {
       // A piece that threw still counts as finished: the claimed pieces are exactly the ones done() waits for.
       // Only the first cancel sees unclaimed pieces; a later one would raise the target back to count_.
       void cancel() noexcept override {
-        uint32_t claimed = next_.exchange(count_, std::memory_order_relaxed);
+        const uint32_t claimed = next_.exchange(count_, std::memory_order_relaxed);
 
         if (claimed < count_) {
           target_.store(claimed, std::memory_order_release);
         }
       }
     };
+
   }
 
   // Calls body(index, thread) once for each index in [0, count) on the pool's threads.
@@ -114,4 +118,5 @@ namespace oly::core {
 
     pool.run(job);
   }
+
 }

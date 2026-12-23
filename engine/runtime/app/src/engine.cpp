@@ -19,7 +19,9 @@
 #endif
 
 namespace oly::app {
+
   namespace {
+
     constexpr uint32_t MissingIndex = 0xFFFFFFFFu;
 
     [[maybe_unused]] const char* scheduleWord(ScheduleKind schedule) {
@@ -43,6 +45,7 @@ namespace oly::app {
           return "the frame";
       }
     }
+
   }
 
   Engine::Engine(ecs::World& world, EngineConfig config)
@@ -62,13 +65,17 @@ namespace oly::app {
     declarePhase(scheduleKey<Render>(), ScheduleKind::Frame);
     declarePhase(scheduleKey<RebuildDerived>(), ScheduleKind::Rebuild);
     declarePhase(scheduleKey<Extract>(), ScheduleKind::Extraction);
+
     phaseConstraints_.emplace_back(scheduleKey<UpdateBefore>(), scheduleKey<Update>());
     phaseConstraints_.emplace_back(scheduleKey<Update>(), scheduleKey<UpdateAfter>());
 
     const assets::AssetServerConfig assetConfig{config.assetLoaderThreads, config.deterministicAssets, config.assetPollMilliseconds};
+
     assets_ = std::make_unique<assets::AssetServer>(world_, assetConfig, [this] { return service<assets::AssetSource>(); });
 #if OLY_ASSETS_FILE_SOURCE
-    provideService<assets::AssetSource>("file", std::make_unique<assets::FileSource>(std::filesystem::path(std::u8string(config.assetRoot.begin(), config.assetRoot.end()))));
+    std::filesystem::path assetRoot(std::u8string(config.assetRoot.begin(), config.assetRoot.end()));
+
+    provideService<assets::AssetSource>("file", std::make_unique<assets::FileSource>(std::move(assetRoot)));
 #endif
 
     display_ = &insertFrameResource(config.display);
@@ -103,6 +110,7 @@ namespace oly::app {
 
   Plugin& Engine::addPlugin(PluginKey key, std::unique_ptr<Plugin> plugin) {
     Plugin& installed = *plugin;
+
     plugins_.emplace_back(key, std::move(plugin));
     installed.install(*this);
 
@@ -129,6 +137,7 @@ namespace oly::app {
     for (const auto& [claimedKey, claimedKind] : keyKinds_) {
       if (claimedKey == key) {
         [[maybe_unused]] const std::string_view name = detail::scheduleName(key);
+
         OLY_ASSERT(claimedKind == kind, "{}: type \"{}\" is used as both a phase and a set", operation, name);
 
         return;
@@ -154,9 +163,11 @@ namespace oly::app {
 
   PhaseBuilder Engine::declarePhase(ScheduleKey key, ScheduleKind schedule) {
     const std::string_view name = detail::scheduleName(key);
+
     requireOpenRegistration("addPhase", name);
 
     PhaseEntry& entry = phases_[ensurePhaseEntry("addPhase", key)];
+
     OLY_ASSERT(!entry.declared, "addPhase: phase \"{}\" already declared", name);
 
     entry.declared = true;
@@ -183,12 +194,12 @@ namespace oly::app {
     for (uint32_t index = 0; index < phases_.size(); ++index) {
       if (phases_[index].key == key) {
         OLY_ASSERT(phases_[index].declared, "phaseId: phase \"{}\" not declared", phases_[index].name);
-
         return index;
       }
     }
 
     [[maybe_unused]] const std::string_view name = detail::scheduleName(key);
+
     OLY_ASSERT(false, "phaseId: phase \"{}\" not declared", name);
 
     return MissingIndex;
@@ -203,9 +214,11 @@ namespace oly::app {
     }
 
     ensurePhaseEntry("addSystem", phaseKey);
+
     entry.id = static_cast<SystemId>(systems_.size());
     entry.name = std::string(name);
     entry.phaseKey = phaseKey;
+
     systems_.push_back(std::move(entry));
 
     return systems_.back().id;
@@ -215,14 +228,19 @@ namespace oly::app {
     SystemEntry entry{};
     entry.descriptor = &descriptor;
 
-    return SystemBuilder(*this, addSystemEntry(phase, name, std::move(entry)));
+    const SystemId id = addSystemEntry(phase, name, std::move(entry));
+
+    return SystemBuilder(*this, id);
   }
 
   void Engine::orderSystems(SystemId first, SystemId second) {
     OLY_ASSERT(first < systems_.size() && second < systems_.size(), "orderSystems: system={} or {} out of range ({} systems)", first, second, systems_.size());
     requireOpenRegistration("orderSystems", systems_[first].name);
 
-    constraints_.push_back(detail::OrderConstraint{detail::OrderTarget{detail::TargetKind::System, first, systems_[first].name}, detail::OrderTarget{detail::TargetKind::System, second, systems_[second].name}});
+    detail::OrderTarget firstTarget{detail::TargetKind::System, first, systems_[first].name};
+    detail::OrderTarget secondTarget{detail::TargetKind::System, second, systems_[second].name};
+
+    constraints_.push_back(detail::OrderConstraint{std::move(firstTarget), std::move(secondTarget)});
   }
 
   void Engine::setWhilePaused(SystemId system, bool whilePaused) {
@@ -256,7 +274,12 @@ namespace oly::app {
     }
 
     detail::OrderTarget self{detail::TargetKind::Set, set_, std::string(detail::scheduleName(set_))};
-    engine_->constraints_.push_back(selfFirst ? detail::OrderConstraint{std::move(self), std::move(other)} : detail::OrderConstraint{std::move(other), std::move(self)});
+
+    if (selfFirst) {
+      engine_->constraints_.push_back(detail::OrderConstraint{std::move(self), std::move(other)});
+    } else {
+      engine_->constraints_.push_back(detail::OrderConstraint{std::move(other), std::move(self)});
+    }
   }
 
   void SystemBuilder::constrain(bool selfFirst, detail::OrderTarget other) {
@@ -268,7 +291,12 @@ namespace oly::app {
     }
 
     detail::OrderTarget self{detail::TargetKind::System, system_, engine_->systems_[system_].name};
-    engine_->constraints_.push_back(selfFirst ? detail::OrderConstraint{std::move(self), std::move(other)} : detail::OrderConstraint{std::move(other), std::move(self)});
+
+    if (selfFirst) {
+      engine_->constraints_.push_back(detail::OrderConstraint{std::move(self), std::move(other)});
+    } else {
+      engine_->constraints_.push_back(detail::OrderConstraint{std::move(other), std::move(self)});
+    }
   }
 
   void SystemBuilder::joinSet(ScheduleKey set, std::string_view setName) {
@@ -284,19 +312,16 @@ namespace oly::app {
 
   SystemBuilder& SystemBuilder::whilePaused(bool whilePaused) {
     engine_->setWhilePaused(system_, whilePaused);
-
     return *this;
   }
 
   SystemBuilder& SystemBuilder::inStates(std::initializer_list<State> states) {
     engine_->setSystemStates(system_, states);
-
     return *this;
   }
 
   void Engine::failRegistration() const {
     OLY_ASSERT(false, "{}", registrationError_);
-
     throw std::runtime_error(registrationError_);
   }
 
@@ -316,6 +341,7 @@ namespace oly::app {
 
     for (SystemEntry& entry : systems_) {
       const uint32_t phaseIndex = ensurePhaseEntry("frame", entry.phaseKey);
+
       entry.info = SystemInfo{entry.id, entry.name, phaseIndex, phases_[phaseIndex].schedule};
 
       detail::GraphSystem system{entry.name, entry.phaseKey, entry.descriptor->key, entry.sets, {}};
@@ -338,12 +364,13 @@ namespace oly::app {
 
     for (uint32_t index = 0; index < systems_.size(); ++index) {
       const SystemEntry& entry = systems_[index];
-      const std::string_view frameParameter = input.systems[index].access.frameParameter;
-      const bool inFixedStep = entry.info.schedule == ScheduleKind::FixedStep || entry.info.schedule == ScheduleKind::Rebuild;
       const Access& access = input.systems[index].access;
+      const bool inFixedStep = entry.info.schedule == ScheduleKind::FixedStep || entry.info.schedule == ScheduleKind::Rebuild;
 
-      if (inFixedStep && !frameParameter.empty()) {
-        errors.push_back("system \"" + entry.name + "\" of phase \"" + phases_[entry.info.phase].name + "\" of " + (entry.info.schedule == ScheduleKind::Rebuild ? "the rebuild" : "the fixed step") + " takes \"" + std::string(frameParameter) + "\", which only extraction and render phases may take");
+      if (inFixedStep && !access.frameParameter.empty()) {
+        const char* scheduleName = entry.info.schedule == ScheduleKind::Rebuild ? "the rebuild" : "the fixed step";
+
+        errors.push_back("system \"" + entry.name + "\" of phase \"" + phases_[entry.info.phase].name + "\" of " + scheduleName + " takes \"" + std::string(access.frameParameter) + "\", which only extraction and render phases may take");
       }
 
       if (entry.info.schedule == ScheduleKind::Frame) {
@@ -363,6 +390,7 @@ namespace oly::app {
 
     for (SystemEntry& entry : systems_) {
       detail::ResolveContext context{world_, frameResources_, snapshots_, controls_, queues_, scheduler_, *this, entry.name, errors};
+
       entry.descriptor->resolve(context, entry.slots);
     }
 
@@ -395,6 +423,7 @@ namespace oly::app {
     systemLeases_.assign(systems_.size(), std::vector<assets::LeaseChange>());
     systemScratch_.clear();
     systemScratch_.resize(systems_.size());
+
     buildSegments(plan);
 
     if (timingEnabled_) {
@@ -408,6 +437,7 @@ namespace oly::app {
     OLY_ASSERT(queues_.typeOf(key) == InvalidEventType, "declareEvent: event \"{}\" already declared", name);
 
     const EventTypeId type = queues_.declare(key, name, size);
+
     handlers_.emplace_back();
 
     return type;
@@ -419,6 +449,7 @@ namespace oly::app {
     OLY_ASSERT(type < queues_.typeCount(), "on: handler \"{}\" for event type {} not declared", name, type);
 
     const HandlerId id = static_cast<HandlerId>(handlerLocations_.size());
+
     handlerLocations_.emplace_back(type, static_cast<uint32_t>(handlers_[type].size()));
     handlers_[type].push_back(HandlerEntry{function, userData, std::string(name), id, {}});
 
@@ -539,10 +570,12 @@ namespace oly::app {
 
   void Engine::finishFrameRecord(const FrameTiming& timing) {
     FrameRecord& record = frameRecords_[writingRecord_];
+
     record.frame_ = timing;
 
     const uint32_t firstSystem = firstTimingSlot_[extractionPhases_.front()];
     const uint32_t firstFlush = flushSlot_[extractionPhases_.front()];
+
     std::copy(systemTimings_.begin() + firstSystem, systemTimings_.end(), record.frameSystems_.begin());
     std::copy(flushTimings_.begin() + firstFlush, flushTimings_.end(), record.frameFlushes_.begin());
 
@@ -573,6 +606,7 @@ namespace oly::app {
 
     for (uint32_t step = 0; step < count; ++step) {
       const uint64_t start = clockNanoseconds();
+
       runFixedStep();
       recordStep(record, start, clockNanoseconds());
     }
@@ -580,6 +614,7 @@ namespace oly::app {
 
   void Engine::recordStep(FrameRecord& record, uint64_t start, uint64_t end) {
     const uint32_t step = record.stepCount_++;
+
     OLY_ASSERT(step < record.maxSteps_, "recordStep: step {} of at most {}", step, record.maxSteps_);
 
     const uint32_t firstPhase = fixedStepPhases_.front();
@@ -594,9 +629,11 @@ namespace oly::app {
 
     for (uint32_t slot = 0; slot < systemCount; ++slot) {
       const std::vector<BlockTiming>& blocks = systemBlockTimings_[systems[slot].system];
+
       OLY_ASSERT(blocks.size() <= record.threadCount_, "recordStep: system \"{}\" has {} block records for {} threads", systems[slot].name, blocks.size(), record.threadCount_);
 
       const size_t entry = static_cast<size_t>(step) * systemCount + slot;
+
       record.stepBlockCounts_[entry] = static_cast<uint32_t>(blocks.size());
       std::copy(blocks.begin(), blocks.end(), record.stepBlocks_.begin() + entry * record.threadCount_);
     }
@@ -650,8 +687,6 @@ namespace oly::app {
 
     publishTimings(fixedStepPhases_);
 
-    uint32_t launched = 0;
-
     if (timingEnabled_) {
       timing.extractStartNanoseconds = clockNanoseconds();
     }
@@ -661,6 +696,8 @@ namespace oly::app {
     if (timingEnabled_) {
       timing.extractEndNanoseconds = clockNanoseconds();
     }
+
+    uint32_t launched = 0;
 
     if (hasLastTime_) {
       launched = planSteps(nowSeconds);
@@ -707,6 +744,7 @@ namespace oly::app {
 
   void Engine::passVsyncToDevice() {
     const bool requested = display_->vsync;
+
     if (passedVsync_ == requested) {
       return;
     }
@@ -894,6 +932,7 @@ namespace oly::app {
 
         // Without asserts, discards what is left so the step continues in a defined state.
         queues_.clear();
+
         return;
       }
 
@@ -914,6 +953,7 @@ namespace oly::app {
           }
 
           HandlerContext context(*this, world_, type, entry.id, entry.name, entry.userData, data, count);
+
           entry.function(context);
         }
       }
@@ -930,6 +970,7 @@ namespace oly::app {
 
     while (std::optional<detail::DueTask> due = queue.popDue(limit)) {
       TaskContext context(*this, world_, due->handle, due->lastRun, due->payload);
+
       due->function(context);
     }
 
@@ -988,6 +1029,7 @@ namespace oly::app {
     // An extraction system fills the back instance, which it last filled two extractions ago: its change ticks are per instance.
     ecs::Tick& lastRunTick = entry.info.schedule == ScheduleKind::Extraction ? entry.lastRunTickByBuffer[1 - front_] : entry.lastRunTick;
     detail::RunContext context{world_, systemCommands_[entry.id], systemEvents_[entry.id], queues_, step, entry.info, frameSchedule ? nullptr : &pool_, systemScratch_[entry.id], blockTimings, timingOrigin_, ecs::ChangeTicks{tick, lastRunTick}, &systemLeases_[entry.id], front_, &lateActions_};
+
     entry.descriptor->run(entry.slots, context);
     lastRunTick = tick;
   }
@@ -1021,7 +1063,9 @@ namespace oly::app {
     if constexpr (Timed) {
       std::vector<BlockTiming>& blockTimings = systemBlockTimings_[entry.id];
       const auto start = std::chrono::steady_clock::now();
+
       runSystem(entry, run.step, run.frameSchedule, &blockTimings, tick);
+
       const auto end = std::chrono::steady_clock::now();
 
       timing->ran = true;
@@ -1075,6 +1119,7 @@ namespace oly::app {
 
     if constexpr (Timed) {
       FlushTiming& flush = flushTimings_[flushSlot_[run.phase]];
+
       flush.nanoseconds = 0;
       flush.startNanoseconds = flush.endNanoseconds = clockNanoseconds();
     }
@@ -1089,7 +1134,6 @@ namespace oly::app {
 
     if (rendering) {
       runRenderPhase<Timed>(run);
-
       return;
     }
 
@@ -1113,10 +1157,12 @@ namespace oly::app {
 
     if constexpr (Timed) {
       const auto start = std::chrono::steady_clock::now();
-      flushPhase();
-      const auto end = std::chrono::steady_clock::now();
 
+      flushPhase();
+
+      const auto end = std::chrono::steady_clock::now();
       FlushTiming& flush = flushTimings_[flushSlot_[phase]];
+
       flush.startNanoseconds = detail::nanosecondsSince(timingOrigin_, start);
       flush.endNanoseconds = detail::nanosecondsSince(timingOrigin_, end);
       flush.nanoseconds = flush.endNanoseconds - flush.startNanoseconds;
@@ -1167,7 +1213,6 @@ namespace oly::app {
 
   std::span<const BlockTiming> Engine::blockTimings(SystemId system) const {
     const std::vector<std::vector<BlockTiming>>& source = config_.pipelined ? publishedBlockTimings_ : systemBlockTimings_;
-
     return system < source.size() ? std::span<const BlockTiming>(source[system]) : std::span<const BlockTiming>();
   }
 
@@ -1227,6 +1272,7 @@ namespace oly::app {
     record.threadCount_ = pool_.threadCount();
 
     const size_t stepSystems = static_cast<size_t>(record.maxSteps_) * record.stepSystemCount_;
+
     record.steps_.resize(record.maxSteps_);
     record.stepSystems_.resize(stepSystems);
     record.stepFlushes_.resize(static_cast<size_t>(record.maxSteps_) * record.stepFlushCount_);
@@ -1237,4 +1283,5 @@ namespace oly::app {
 
     frameRecords_.fill(record);
   }
+
 }

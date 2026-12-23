@@ -4,6 +4,7 @@
 #include <utility>
 
 namespace oly::input {
+
   // HID usages: page (high 16 bits) and usage (low 16 bits). Keyboard is page 0x07.
   enum class Key : uint32_t {
     A = 0x0007'0004,
@@ -133,9 +134,11 @@ namespace oly::input {
     constexpr bool operator==(const PhysicalButton&) const noexcept = default;
   };
 
-  // True if `usage` is one of the Key values (the keyboard page, without the gaps the enum skips).
+  // The keyboard page has gaps the enum skips: a usage inside one is not a Key.
   constexpr bool isKey(uint32_t usage) noexcept {
-    auto within = [usage](Key first, Key last) { return usage >= std::to_underlying(first) && usage <= std::to_underlying(last); };
+    const auto within = [usage](Key first, Key last) { return usage >= std::to_underlying(first) && usage <= std::to_underlying(last); };
+
     return within(Key::A, Key::Backslash) || within(Key::Semicolon, Key::ContextMenu) || within(Key::ControlLeft, Key::MetaRight);
   }
+
 }

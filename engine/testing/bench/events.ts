@@ -50,8 +50,10 @@ function summarize(samples: number[]): Summary {
 
 function makeEngineCase(runtime: Runtime, name: string, setup: (engine: Engine) => void): Case {
   const engine = runtime.createEngine({ fixedHz: FixedHz, maxStepsPerFrame: 5 });
+
   setup(engine);
   engine.frame(0);
+
   let executed = 0;
 
   return {
@@ -105,10 +107,13 @@ function addNativeEmitter(engine: Engine): void {
 
 function measureHandler(runtime: Runtime, module: FixtureModule, rounds: number): { rows: HandlerRow[]; correct: boolean } {
   let correct = true;
+
   const rows = EventCounts.map((eventCount) => {
     module._fixtureSetPingCount(eventCount);
     module._fixtureTakePingSum();
+
     let scriptSum = 0;
+
     const sumInScript = (_context: HandlerContext, batch: EventBatch<typeof Ping.fields>) => {
       const view = batch.read();
 
@@ -128,10 +133,13 @@ function measureHandler(runtime: Runtime, module: FixtureModule, rounds: number)
         engine.on(Ping, "sumPing", sumInScript);
       }),
     ];
+
     const summaries = measureNanosecondsPerEvent(cases, eventCount, rounds);
     const [, cppCase, scriptCase] = cases;
+
     correct = checkSum(`handler N=${eventCount} cpp`, module._fixtureTakePingSum(), eventCount * cppCase!.steps()) && correct;
     correct = checkSum(`handler N=${eventCount} ts`, scriptSum, eventCount * scriptCase!.steps()) && correct;
+
     cases.forEach((entry) => entry.dispose());
 
     const cpp = summaries.get("cpp")!;
@@ -150,9 +158,11 @@ function measureHandler(runtime: Runtime, module: FixtureModule, rounds: number)
 
 function measureEmission(runtime: Runtime, module: FixtureModule, rounds: number): { rows: EmissionRow[]; correct: boolean } {
   let correct = true;
+
   const rows = EventCounts.map((eventCount) => {
     module._fixtureSetPingCount(eventCount);
     module._fixtureTakePingSum();
+
     const emitInScript = (context: SystemContext) => {
       for (let index = 0; index < eventCount; ++index) {
         context.emit(Ping, { value: 1 });
@@ -169,9 +179,12 @@ function measureEmission(runtime: Runtime, module: FixtureModule, rounds: number
         engine.addNativeHandler(Ping, "sumPing");
       }),
     ];
+
     const summaries = measureNanosecondsPerEvent(cases, eventCount, rounds);
     const totalSteps = cases.reduce((total, entry) => total + entry.steps(), 0);
+
     correct = checkSum(`emission N=${eventCount}`, module._fixtureTakePingSum(), eventCount * totalSteps) && correct;
+
     cases.forEach((entry) => entry.dispose());
 
     return {
@@ -189,6 +202,7 @@ function printTables(handler: HandlerRow[], emission: EmissionRow[]): void {
 
   for (const row of handler) {
     const ns = row.nsPerEvent;
+
     console.log(
       `${row.events}\t${ns["none"]!.median.toFixed(2)}\t${ns["cpp"]!.median.toFixed(2)}\t${ns["ts"]!.median.toFixed(2)}\t${row.tsOverCpp.toFixed(2)}\t${row.nsPerBatch.toFixed(0)}`,
     );
@@ -221,6 +235,7 @@ async function main(): Promise<void> {
     sizes: EventCounts,
     rounds: options.rounds,
   };
+
   writeFileSync(options.outPath, JSON.stringify({ meta, handler: handler.rows, emission: emission.rows }, null, 2));
 
   printTables(handler.rows, emission.rows);

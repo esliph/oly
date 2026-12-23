@@ -14,6 +14,7 @@ using oly::app::UpdateAfter;
 using oly::app::UpdateBefore;
 
 namespace {
+
   struct Health {
     int value;
   };
@@ -73,6 +74,7 @@ namespace {
     std::vector<oly::ecs::Entity>& visited = world.resource<Seen>().perStep.emplace_back();
 
     rows.each([&](oly::ecs::Entity entity, const Health&) { visited.push_back(entity); });
+
     world.get<Health>(world.resource<Target>().entity).value += 1;
   }
 
@@ -115,24 +117,29 @@ namespace {
       return world.resource<Seen>();
     }
   };
+
 }
 
 TEST_CASE("a Changed reader in UpdateBefore sees, in the next step, the write a system of Update made") {
   Fixture fixture;
+
   fixture.engine.addSystem<&collectChangedHealth>(UpdateBefore{}, "collectChangedHealth");
   fixture.engine.addSystem<&raiseFirstHealth>(Update{}, "raiseFirstHealth");
 
   stepTimes(fixture.engine, 3);
 
   const Seen& seen = fixture.seen();
+
   CHECK(seen.perStep.at(0).size() == 2);
   CHECK(seen.perStep.at(1) == std::vector<oly::ecs::Entity>{fixture.written});
   CHECK(seen.perStep.at(2) == std::vector<oly::ecs::Entity>{fixture.written});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("a reader sees no change in a step where nothing wrote") {
   Fixture fixture;
+
   fixture.world.resource<Writes>().remaining = 1;
   fixture.engine.addSystem<&collectChangedHealth>(UpdateBefore{}, "collectChangedHealth");
   fixture.engine.addSystem<&raiseFirstHealthOnce>(Update{}, "raiseFirstHealthOnce");
@@ -140,6 +147,7 @@ TEST_CASE("a reader sees no change in a step where nothing wrote") {
   stepTimes(fixture.engine, 3);
 
   const Seen& seen = fixture.seen();
+
   CHECK(seen.perStep.at(0).size() == 2);
   CHECK(seen.perStep.at(1) == std::vector<oly::ecs::Entity>{fixture.written});
   CHECK(seen.perStep.at(2).empty());
@@ -147,11 +155,13 @@ TEST_CASE("a reader sees no change in a step where nothing wrote") {
 
 TEST_CASE("a system does not see its own writes in its next run") {
   Fixture fixture;
+
   fixture.engine.addSystem<&raiseVisitedHealth>(Update{}, "raiseVisitedHealth");
 
   stepTimes(fixture.engine, 3);
 
   const Seen& seen = fixture.seen();
+
   CHECK(seen.perStep.at(0).size() == 2);
   CHECK(seen.perStep.at(1).empty());
   CHECK(seen.perStep.at(2).empty());
@@ -159,20 +169,25 @@ TEST_CASE("a system does not see its own writes in its next run") {
 
 TEST_CASE("an exclusive system does not see its own writes") {
   Fixture fixture;
+
   fixture.engine.addSystem<&raiseFirstHealthExclusively>(Update{}, "raiseFirstHealthExclusively");
   fixture.engine.addSystem<&recordChanged>(UpdateAfter{}, "recordChanged");
 
   stepTimes(fixture.engine, 2);
 
   const Writes& writes = fixture.world.resource<Writes>();
+
   CHECK(fixture.world.changeTickOf<Health>(fixture.written) == writes.tick);
   CHECK(fixture.world.changeTick() > writes.tick);
+
   CHECK(fixture.seen().changed == std::vector<bool>{true, true});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("Lookup::changed sees a write made in Update in the next step, and false when nothing wrote") {
   Fixture fixture;
+
   fixture.world.resource<Writes>().remaining = 1;
   fixture.engine.addSystem<&recordChanged>(UpdateBefore{}, "recordChanged");
   fixture.engine.addSystem<&raiseFirstHealthOnce>(Update{}, "raiseFirstHealthOnce");
@@ -184,11 +199,14 @@ TEST_CASE("Lookup::changed sees a write made in Update in the next step, and fal
 
 TEST_CASE("a system that did not run sees the writes of the steps it missed") {
   Fixture fixture;
+
   fixture.engine.addSystem<&collectChangedHealth>(UpdateBefore{}, "collectChangedHealth");
   fixture.engine.addSystem<&raiseFirstHealth>(Update{}, "raiseFirstHealth");
   fixture.engine.addSystem<&raiseFirstHealth>(Update{}, "raiseFirstHealthWhilePaused").after("raiseFirstHealth").whilePaused();
+
   fixture.engine.frame(0.0);
   fixture.engine.frame(1.0 / 60);
+
   fixture.engine.pause();
   fixture.engine.frame(2.0 / 60);
   fixture.engine.frame(3.0 / 60);
@@ -197,6 +215,7 @@ TEST_CASE("a system that did not run sees the writes of the steps it missed") {
   fixture.engine.frame(4.0 / 60);
 
   const Seen& seen = fixture.seen();
+
   REQUIRE(seen.perStep.size() == 2);
   CHECK(seen.perStep.at(0).size() == 2);
   CHECK(seen.perStep.at(1) == std::vector<oly::ecs::Entity>{fixture.written});
@@ -204,29 +223,37 @@ TEST_CASE("a system that did not run sees the writes of the steps it missed") {
 
 TEST_CASE("a restored world reads as changed to every system") {
   oly::ecs::World source;
+
   source.spawn(Health{1});
   source.spawn(Health{2});
   source.spawn(Health{3});
+
   oly::ecs::World world;
+
   world.restore(source.image());
+
   Engine engine(world);
+
   world.insertResource(Seen{});
   engine.addSystem<&collectChangedHealth>(Update{}, "collectChangedHealth");
 
   stepTimes(engine, 2);
 
   const Seen& seen = world.resource<Seen>();
+
   CHECK(seen.perStep.at(0).size() == 3);
   CHECK(seen.perStep.at(1).empty());
 }
 
 TEST_CASE("an exclusive system with a Changed query does not see its own writes") {
   Fixture fixture;
+
   fixture.engine.addSystem<&raiseAndCountExclusively>(Update{}, "raiseAndCountExclusively");
 
   stepTimes(fixture.engine, 3);
 
   const Seen& seen = fixture.seen();
+
   CHECK(seen.perStep.at(0).size() == 2);
   CHECK(seen.perStep.at(1).empty());
   CHECK(seen.perStep.at(2).empty());
@@ -236,6 +263,7 @@ TEST_CASE("a reader and a writer of one phase see each other's writes in either 
   for (const uint32_t threadCount : threadCounts) {
     for (const bool writerFirst : {true, false}) {
       Fixture fixture(threadCount);
+
       auto reader = fixture.engine.addSystem<&collectChangedHealth>(Update{}, "reader");
       auto writer = fixture.engine.addSystem<&raiseFirstHealth>(Update{}, "writer");
 
@@ -248,9 +276,11 @@ TEST_CASE("a reader and a writer of one phase see each other's writes in either 
       stepTimes(fixture.engine, 3);
 
       const Seen& seen = fixture.seen();
+
       CHECK(seen.perStep.at(0).size() == 2);
       CHECK(seen.perStep.at(1) == std::vector<oly::ecs::Entity>{fixture.written});
       CHECK(seen.perStep.at(2) == std::vector<oly::ecs::Entity>{fixture.written});
+
       CHECK_INVARIANTS(fixture.world);
     }
   }

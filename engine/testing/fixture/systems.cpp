@@ -15,6 +15,7 @@
 #include "schema.generated.hpp"
 
 namespace {
+
   uint32_t fixtureFirePressCount = 0;
   uint32_t fixturePingCount = 0;
   double fixturePingSum = 0;
@@ -24,14 +25,15 @@ namespace {
     uint32_t digit;
   };
 
-  // The change tick that fixtureMarkChanges stored: the `lastRun` of fixtureCountChangedPositions.
   oly::ecs::Tick fixtureMarkedTick = 0;
 
   void appendDigitTask(oly::app::TaskContext& context) {
     const AppendDigit& payload = context.payload<AppendDigit>();
     game::Trace& trace = context.get<game::Trace>(payload.target);
+
     trace.value = trace.value * 10 + payload.digit;
   }
+
 }
 
 extern "C" {
@@ -44,6 +46,7 @@ OLY_API void fixtureMove(OlyWorld* world, float deltaTime) {
 
 OLY_API double fixtureSumPositionX(OlyWorld* world) {
   double sum = 0;
+
   oly::capi::worldOf(world).query<const game::Position>().each([&sum](const game::Position& position) { sum += position.x; });
 
   return sum;
@@ -75,6 +78,7 @@ OLY_API void fixtureSetPingCount(uint32_t count) {
 
 OLY_API uint32_t fixtureTakeFirePressCount() {
   const uint32_t count = fixtureFirePressCount;
+
   fixtureFirePressCount = 0;
 
   return count;
@@ -86,6 +90,7 @@ OLY_API void fixtureScheduleDigit(OlyEngine* engine, double delaySeconds, uint32
 
 OLY_API double fixtureTakePingSum() {
   const double sum = fixturePingSum;
+
   fixturePingSum = 0;
 
   return sum;
@@ -104,6 +109,7 @@ OLY_SYSTEM(noop);
 
 void move(oly::app::Query<game::Position, const game::Velocity> bodies, const oly::app::StepInfo& step) {
   const float deltaTime = step.fixedDeltaTime;
+
   bodies.each([deltaTime](game::Position& position, const game::Velocity& velocity) {
     position.x += velocity.x * deltaTime;
     position.y += velocity.y * deltaTime;
@@ -138,6 +144,7 @@ OLY_SYSTEM(spawnBatch);
 OLY_HANDLER(appendNineOnPing, game::Ping) {
   for (const game::Ping& ping : events) {
     game::Trace& trace = context.get<game::Trace>(ping.target);
+
     trace.value = trace.value * 10 + 9;
   }
 }

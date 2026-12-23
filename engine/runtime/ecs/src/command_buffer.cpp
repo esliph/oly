@@ -9,10 +9,13 @@
 #include "oly/ecs/detail/table.hpp"
 
 namespace oly::ecs {
+
   namespace {
+
     constexpr size_t kHeaderSize = 24;
     constexpr size_t kBlockAlignment = 64;
     constexpr size_t kInitialBlockBytes = 1024;
+
   }
 
   CommandBuffer::~CommandBuffer() {
@@ -26,7 +29,7 @@ namespace oly::ecs {
   }
 
   void CommandBuffer::releasePendingSpawns() noexcept {
-    for (Entity entity : spawned_) {
+    for (const Entity entity : spawned_) {
       if (store_->isReserved(entity)) {
         store_->release(entity.index);
       }
@@ -101,6 +104,7 @@ namespace oly::ecs {
     const std::byte* header = data_ + offset;
     uint64_t entityBits;
     uint32_t size;
+
     out.operation = static_cast<detail::CommandOperation>(header[0]);
     std::memcpy(&entityBits, header + 8, 8);
     std::memcpy(&out.componentId, header + 16, 4);
@@ -109,11 +113,14 @@ namespace oly::ecs {
 
     if (out.operation == detail::CommandOperation::Add && size > 0) {
       const size_t payloadOffset = core::alignUp(offset + kHeaderSize, std::max<size_t>(8, static_cast<uint8_t>(header[1])));
+
       out.payload = const_cast<std::byte*>(data_) + payloadOffset;
+
       return core::alignUp(payloadOffset + size, 8);
     }
 
     out.payload = nullptr;
+
     return offset + kHeaderSize;
   }
 
@@ -134,10 +141,12 @@ namespace oly::ecs {
       for (size_t offset = 0; offset < size_;) {
         detail::CommandView command;
         const size_t next = readAt(offset, command);
+
         std::memcpy(fresh + offset, data_ + offset, kHeaderSize);
 
         if (command.payload) {
           const TypeInfo& info = typeInfo(command.componentId);
+
           detail::relocateValue(info, fresh + (static_cast<std::byte*>(command.payload) - data_), command.payload);
         }
 
@@ -190,6 +199,7 @@ namespace oly::ecs {
 
     std::byte* header = data_ + offset;
     const uint64_t entityBits = (uint64_t(entity.generation) << 32) | entity.index;
+
     header[0] = static_cast<std::byte>(operation);
     std::memset(header + 1, 0, 7);
     header[1] = static_cast<std::byte>(alignment); // so readAt does not look up the TypeInfo
@@ -208,9 +218,11 @@ namespace oly::ecs {
   }
 
   Entity CommandBuffer::spawn() {
-    Entity entity = store_->allocate();
+    const Entity entity = store_->allocate();
+
     pushRecord(detail::CommandOperation::Spawn, entity, 0, 0, 1, true);
     spawned_.push_back(entity);
+
     return entity;
   }
 
@@ -248,6 +260,7 @@ namespace oly::ecs {
       const uint32_t alignment = static_cast<uint8_t>(source.data_[offset + 1]);
       const uint32_t size = command.payload ? info->size : 0;
       const bool trivial = !isAdd || info->trivial;
+
       void* payload = pushRecord(command.operation, command.entity, command.componentId, size, alignment, trivial);
 
       if (command.payload) {
@@ -304,8 +317,9 @@ namespace oly::ecs {
     constexpr uint32_t kNoPlan = UINT32_MAX;
     std::vector<uint32_t> planBySlot(store_->slotCount(), kNoPlan);
     std::unordered_map<uint64_t, uint32_t> overflow; // different generation at the same index / index out of range
-    auto planOf = [&](Entity entity) -> uint32_t {
-      auto appendPlan = [&] {
+
+    const auto planOf = [&](Entity entity) -> uint32_t {
+      const auto appendPlan = [&] {
         result.owned.push_back(detail::EntityPlan{entity});
         return static_cast<uint32_t>(result.owned.size() - 1);
       };
@@ -323,7 +337,7 @@ namespace oly::ecs {
       }
 
       const uint64_t key = (uint64_t(entity.generation) << 32) | entity.index;
-      auto [it, inserted] = overflow.try_emplace(key, kNoPlan);
+      const auto [it, inserted] = overflow.try_emplace(key, kNoPlan);
 
       if (inserted) {
         it->second = appendPlan();
@@ -335,6 +349,7 @@ namespace oly::ecs {
     for (size_t offset = 0; offset < size_;) {
       detail::CommandView command;
       const size_t next = readAt(offset, command);
+
       ++result.owned[planOf(command.entity)].count;
       offset = next;
     }
@@ -352,6 +367,7 @@ namespace oly::ecs {
     for (size_t offset = 0; offset < size_;) {
       detail::CommandView command;
       const size_t next = readAt(offset, command);
+
       result.order[result.owned[planOf(command.entity)].begin++] = static_cast<uint32_t>(offset >> 3);
       offset = next;
     }
@@ -362,6 +378,7 @@ namespace oly::ecs {
 
     result.entities = result.owned;
     result.contiguous = false;
+
     return result;
   }
 
@@ -403,8 +420,8 @@ namespace oly::ecs {
         continue;
       }
 
-      auto it = std::lower_bound(out.operations.begin(), out.operations.end(), command.componentId,
-                                 [](const detail::NetComponentOperation& operation, ComponentId componentId) static { return operation.componentId < componentId; });
+      const auto it = std::lower_bound(out.operations.begin(), out.operations.end(), command.componentId,
+                                       [](const detail::NetComponentOperation& operation, ComponentId componentId) static { return operation.componentId < componentId; });
 
       if (it != out.operations.end() && it->componentId == command.componentId) {
         *it = net;
@@ -413,4 +430,5 @@ namespace oly::ecs {
       }
     }
   }
+
 }

@@ -9,6 +9,7 @@
 #include "oly/app/system_parameters.hpp"
 
 namespace {
+
   using oly::ecs::Entity;
   using oly::physics2d::ColliderIndex;
   using oly::physics2d::ColliderSettings;
@@ -45,6 +46,7 @@ namespace {
   void sightInUpdate(oly::app::Res<const ColliderIndex> index, oly::app::Res<Sightings> sightings) {
     sightings->updateAtFar.clear();
     sightings->updateAtNear.clear();
+
     index->containing(2.5f, 0.0f, UINT32_MAX, sightings->updateAtFar);
     index->containing(1.5f, 0.0f, UINT32_MAX, sightings->updateAtNear);
   }
@@ -52,9 +54,11 @@ namespace {
   void sightInUpdateAfter(oly::app::Res<const ColliderIndex> index, oly::app::Res<Sightings> sightings) {
     sightings->afterAtFar.clear();
     sightings->afterAtNear.clear();
+
     index->containing(2.5f, 0.0f, UINT32_MAX, sightings->afterAtFar);
     index->containing(1.5f, 0.0f, UINT32_MAX, sightings->afterAtNear);
   }
+
 }
 
 TEST_CASE("a collider spawned after the first frame is not in the index before the next Collision") {
@@ -154,6 +158,7 @@ TEST_CASE("an entity destroyed after Collision is still in the answer") {
   fixture.world.destroy(circle);
 
   CHECK(containingPoint(fixture, 0.0f, 0.0f) == std::vector<Entity>{circle});
+
   CHECK_FALSE(fixture.world.isAlive(circle));
 }
 
@@ -251,11 +256,13 @@ TEST_CASE("raycast returns the nearest collider") {
   CHECK(rightward->distance == doctest::Approx(9.0f));
   CHECK(rightward->normalX == doctest::Approx(-1.0f));
   CHECK(rightward->normalY == doctest::Approx(0.0f));
+
   REQUIRE(leftward);
   CHECK(leftward->entity == last);
   CHECK(leftward->distance == doctest::Approx(9.0f));
   CHECK(leftward->normalX == doctest::Approx(1.0f));
   CHECK(leftward->normalY == doctest::Approx(0.0f));
+
   REQUIRE(upward);
   CHECK(upward->entity == first);
   CHECK(upward->distance == doctest::Approx(39.0f));
@@ -317,6 +324,7 @@ TEST_CASE("raycast hits a collider in many cells and a large collider") {
     REQUIRE(beforeRemoval);
     CHECK(beforeRemoval->entity == circle);
     CHECK(beforeRemoval->distance == doctest::Approx(149.0f));
+
     REQUIRE(afterRemoval);
     CHECK(afterRemoval->entity == box);
     CHECK(afterRemoval->distance == doctest::Approx(200.0f));
@@ -368,6 +376,7 @@ TEST_CASE("a ray along a grid line hits the colliders that touch it") {
   REQUIRE(fromStart);
   CHECK(fromStart->entity == above);
   CHECK(fromStart->distance == doctest::Approx(9.0f));
+
   REQUIRE(fromBetween);
   CHECK(fromBetween->entity == below);
   CHECK(fromBetween->distance == doctest::Approx(4.0f));
@@ -427,6 +436,7 @@ TEST_CASE("a diagonal ray that grazes a collider at a grid corner hits it") {
   for (const Graze& graze : grazes) {
     CAPTURE(graze.originX);
     CAPTURE(graze.originY);
+
     CollisionFixture fixture;
 
     fixture.world.resource<ColliderSettings>().cellSize = 4.0f;
@@ -461,6 +471,7 @@ TEST_CASE("a tie between identical boxes goes to the lower key even when it is v
   const std::optional<RaycastHit> hit = castRay(fixture, -79.383194f, 0.0f, 1.0f, 0.0f);
 
   REQUIRE(sortedByKey({first, second}).front() == second);
+
   REQUIRE(hit);
   CHECK(hit->entity == second);
 }
@@ -468,6 +479,7 @@ TEST_CASE("a tie between identical boxes goes to the lower key even when it is v
 TEST_CASE("a hit at exactly maxDistance in the next cell is not lost to rounding") {
   for (const float cellSize : {1.0f, 4.0f}) {
     CAPTURE(cellSize);
+
     CollisionFixture fixture;
 
     fixture.world.resource<ColliderSettings>().cellSize = cellSize;
@@ -498,6 +510,7 @@ TEST_CASE("a tie that rounds below the exit of a cell is still resolved in the n
   const std::optional<RaycastHit> hit = castRay(fixture, 0.1f, 0.5f, 1.0f, 0.0f);
 
   REQUIRE(sortedByKey({box, circle}).front() == box);
+
   REQUIRE(hit);
   CHECK(hit->entity == box);
   CHECK(hit->distance == 0.9f);
@@ -526,9 +539,11 @@ TEST_CASE("a stray collider far away does not make a ray walk every cell up to i
     const std::optional<RaycastHit> hittingLarge = castRay(fixture, 15.0f, 1e7f, 0.0f, -1.0f, 1e30f);
 
     CHECK_FALSE(missing);
+
     REQUIRE(hitting);
     CHECK(hitting->entity == upper);
     CHECK(hitting->distance == doctest::Approx(1e7f - 1.0f));
+
     REQUIRE(hittingLarge);
     CHECK(hittingLarge->entity == large);
     CHECK(hittingLarge->distance == doctest::Approx(1e7f + 150.0f));
@@ -551,8 +566,10 @@ TEST_CASE("a ray almost parallel to an axis finds the collider ahead and misses 
 
   REQUIRE(rightward);
   CHECK(rightward->entity == right);
+
   REQUIRE(upward);
   CHECK(upward->entity == above);
+
   CHECK_FALSE(castRay(fixture, 0.0f, -50.0f, 1.0f, 1e-38f));
   CHECK_FALSE(castRay(fixture, -50.0f, 0.0f, 1e-38f, 1.0f));
 }

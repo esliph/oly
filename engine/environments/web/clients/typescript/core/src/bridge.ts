@@ -5,6 +5,7 @@ import type { OlyModule } from "./module.js";
 
 // Views over the whole WASM buffer. The buffer changes when memory grows: `refresh` recreates the views.
 export class Heap {
+
   buffer!: ArrayBuffer;
   u8!: Uint8Array;
   i8!: Int8Array;
@@ -88,6 +89,7 @@ export function writeScalar(heap: Heap, type: NumberScalarType, address: number,
     case "entity":
       heap.u32[address >> 2] = entityIndex(value);
       heap.u32[(address >> 2) + 1] = entityGeneration(value);
+
       return;
   }
 }
@@ -118,6 +120,7 @@ const InitialStringCapacity = 64;
 
 // The only place that calls WASM exports. Every call that may allocate in the WASM ends in `sync()`.
 export class Bridge {
+
   readonly module: OlyModule;
   readonly heap: Heap;
 
@@ -158,6 +161,7 @@ export class Bridge {
 
   allocate(bytes: number): number {
     const pointer = this.module._malloc(bytes) >>> 0;
+
     this.sync();
 
     return pointer;
@@ -169,6 +173,7 @@ export class Bridge {
 
   worldCreate(): number {
     const world = this.module._olyWorldCreate() >>> 0;
+
     this.sync();
 
     return world;
@@ -183,6 +188,7 @@ export class Bridge {
     this.sync();
 
     const base = (this.scratch + OutputOffset) >> 2;
+
     return packEntity(this.heap.u32[base]!, this.heap.u32[base + 1]!);
   }
 
@@ -227,11 +233,13 @@ export class Bridge {
     }
 
     const base = this.idsPointer >> 2;
+
     ids.forEach((id, position) => {
       this.heap.u32[base + position] = id;
     });
 
     const query = this.module._olyQueryCreate(world, this.idsPointer, readCount, writeCount, withCount, withoutCount) >>> 0;
+
     this.sync();
 
     return query;
@@ -239,6 +247,7 @@ export class Bridge {
 
   queryBegin(world: number, query: number): { iteration: number; blockCount: number; descriptors: number } {
     const iteration = this.module._olyQueryBegin(world, query, this.scratch + BlockCountOffset, this.scratch + DescriptorsOffset) >>> 0;
+
     this.sync();
 
     return {
@@ -254,6 +263,7 @@ export class Bridge {
 
   engineCreate(fixedHz: number, maxStepsPerFrame: number, maxEventRounds: number, archetypeIdleCollections: number): number {
     const engine = this.module._olyEngineCreate(fixedHz, maxStepsPerFrame, maxEventRounds, 1, archetypeIdleCollections, 0) >>> 0;
+
     this.module._olyWebHostInstallScriptInvoker(engine);
     this.sync();
 
@@ -309,7 +319,9 @@ export class Bridge {
   // A copy of the save: the engine owns the original until the next save.
   engineSave(engine: number): Uint8Array {
     const size = this.module._olyEngineSave(engine) >>> 0;
+
     this.sync();
+
     const pointer = this.module._olyEngineSaveData(engine) >>> 0;
 
     return this.heap.u8.slice(pointer, pointer + size);
@@ -317,6 +329,7 @@ export class Bridge {
 
   engineRestore(engine: number, bytes: Uint8Array): LoadReport {
     const pointer = this.allocate(Math.max(bytes.length, 1));
+
     this.heap.u8.set(bytes, pointer);
 
     try {
@@ -331,7 +344,9 @@ export class Bridge {
       const items: string[] = [];
 
       for (let item = 0; item < count; ++item) {
-        items.push(this.readString(this.module._olyEngineLoadReportItem(engine, index, item) >>> 0));
+        const itemPointer = this.module._olyEngineLoadReportItem(engine, index, item) >>> 0;
+
+        items.push(this.readString(itemPointer));
       }
 
       return items;
@@ -360,6 +375,7 @@ export class Bridge {
   // 0xFFFFFFFF (OLY_INVALID_SYSTEM) if the native name does not exist.
   addNativeSystem(engine: number, phase: number, name: string): number {
     const id = this.module._olyEngineAddNativeSystem(engine, phase, this.writeString(name)) >>> 0;
+
     this.sync();
 
     return id;
@@ -367,6 +383,7 @@ export class Bridge {
 
   addScriptSystem(engine: number, phase: number, name: string): number {
     const id = this.module._olyEngineAddScriptSystem(engine, phase, this.writeString(name)) >>> 0;
+
     this.sync();
 
     return id;
@@ -387,6 +404,7 @@ export class Bridge {
   // 0xFFFFFFFF (OLY_INVALID_HANDLER) if the native name does not exist; 0xFFFFFFFE (OLY_HANDLER_TYPE_MISMATCH) if it is of another type.
   addNativeHandler(engine: number, eventType: number, name: string): number {
     const id = this.module._olyEngineAddNativeHandler(engine, eventType, this.writeString(name)) >>> 0;
+
     this.sync();
 
     return id;
@@ -394,6 +412,7 @@ export class Bridge {
 
   addScriptHandler(engine: number, eventType: number, name: string): number {
     const id = this.module._olyEngineAddScriptHandler(engine, eventType, this.writeString(name)) >>> 0;
+
     this.sync();
 
     return id;
@@ -411,11 +430,13 @@ export class Bridge {
     this.sync();
 
     const base = (this.scratch + OutputOffset) >> 2;
+
     return { slot: this.heap.u32[base]!, generation: this.heap.u32[base + 1]! };
   }
 
   engineCancelTask(engine: number, slot: number, generation: number): boolean {
     const cancelled = this.module._olyEngineCancelTask(engine, slot, generation) !== 0;
+
     this.sync();
 
     return cancelled;
@@ -452,6 +473,7 @@ export class Bridge {
   // An unknown native name comes back as 0xFFFFFFFF.
   engineAddNativeStateHook(engine: number, when: number, machine: number, state: number, name: string): number {
     const id = this.module._olyEngineAddNativeStateHook(engine, when, machine, state, this.writeString(name)) >>> 0;
+
     this.sync();
 
     return id;
@@ -459,6 +481,7 @@ export class Bridge {
 
   engineAddScriptStateHook(engine: number, when: number, machine: number, state: number, name: string): number {
     const id = this.module._olyEngineAddScriptStateHook(engine, when, machine, state, this.writeString(name)) >>> 0;
+
     this.sync();
 
     return id;
@@ -469,6 +492,7 @@ export class Bridge {
     this.sync();
 
     const base = (this.scratch + OutputOffset) >> 2;
+
     return packEntity(this.heap.u32[base]!, this.heap.u32[base + 1]!);
   }
 
@@ -529,6 +553,7 @@ export class Bridge {
     this.sync();
 
     const base = (this.scratch + OutputOffset) >> 2;
+
     return packEntity(this.heap.u32[base]!, this.heap.u32[base + 1]!);
   }
 
@@ -566,6 +591,7 @@ export class Bridge {
   checkInvariants(world: number): string | null {
     const message = this.scratch + ValueOffset + this.valueCapacity;
     const consistent = this.module._olyWorldCheckInvariants(world, message, MessageCapacity) === 1;
+
     this.sync();
 
     if (consistent) {

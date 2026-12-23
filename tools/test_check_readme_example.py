@@ -98,8 +98,9 @@ class CheckReadmeExampleTest(unittest.TestCase):
         self.assertEqual((code, output), (1, "README.md | ## Minimal example | section has no code block\n"))
 
     def test_blocks_outside_section_ignored(self):
-        self.write(TEMPLATE_PATH, TEMPLATE_BODY)
         install = "## Install\n\n```sh\ncurl x | sh\n```\n\n"
+
+        self.write(TEMPLATE_PATH, TEMPLATE_BODY)
         self.write("README.md", install + self.example_readme(TEMPLATE_BODY))
 
         code, output = self.run_check()

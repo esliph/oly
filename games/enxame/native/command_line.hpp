@@ -8,6 +8,7 @@
 #include "scenario.hpp"
 
 namespace enxame {
+
   struct LaunchOptions {
     bool headless = false;
     bool list = false;
@@ -39,4 +40,5 @@ namespace enxame {
 
   // --assets, or the assets folder beside the executable.
   std::string assetDirectoryOf(const LaunchOptions& options);
+
 }

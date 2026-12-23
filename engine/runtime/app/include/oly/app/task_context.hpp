@@ -8,6 +8,7 @@
 #include "oly/core/type_name.hpp"
 
 namespace oly::app {
+
   class Engine;
 
   // Valid only during the task call. Runs in stage 2, outside any iteration, with direct structural changes
@@ -39,9 +40,11 @@ namespace oly::app {
     const P& payload() const {
       [[maybe_unused]] constexpr std::string_view requested = oly::core::typeName<P>();
       [[maybe_unused]] const std::string_view scheduled = payload_.typeName.empty() ? std::string_view("(none)") : payload_.typeName;
+
       OLY_ASSERT(payload_.key == payloadKey<P>(), "payload: type \"{}\" differs from the scheduled \"{}\"", requested, scheduled);
 
       return *reinterpret_cast<const P*>(payload_.bytes);
     }
   };
+
 }

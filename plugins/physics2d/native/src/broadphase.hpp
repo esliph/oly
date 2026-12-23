@@ -13,6 +13,7 @@
 #include "oly/shapes2d/schema.generated.hpp"
 
 namespace oly::physics2d {
+
   inline constexpr uint32_t KindPairCount = 6;
   inline constexpr uint32_t MaxCellsPerCollider = 64;
 
@@ -34,7 +35,6 @@ namespace oly::physics2d {
 
   constexpr uint32_t kindPairIndex(ShapeKind first, ShapeKind second) noexcept {
     constexpr uint32_t table[3][3] = {{0, 1, 2}, {1, 3, 4}, {2, 4, 5}};
-
     return table[std::to_underlying(first)][std::to_underlying(second)];
   }
 
@@ -150,4 +150,5 @@ namespace oly::physics2d {
     void reportGridPairs(const ColliderSet& colliders, CandidateLists& candidates) const;
     void reportLargePairs(const ColliderSet& colliders, CandidateLists& candidates) const;
   };
+
 }

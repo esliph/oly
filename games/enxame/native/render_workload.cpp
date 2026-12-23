@@ -4,10 +4,14 @@
 #include "oly/app/system_parameters.hpp"
 
 namespace enxame {
+
   namespace {
+
     void writeVertices(oly::app::Extracted<DrawSnapshot> snapshot, oly::app::FrameRes<VertexBuffer> buffer) {
       std::vector<Vertex>& vertices = buffer->vertices;
+
       vertices.resize(snapshot->sprites.size() * 4);
+
       Vertex* out = vertices.data();
 
       for (const Sprite& sprite : snapshot->sprites) {
@@ -21,6 +25,7 @@ namespace enxame {
         out += 4;
       }
     }
+
   }
 
   void addRenderWorkload(oly::app::Engine& engine, uint32_t expectedSprites) {
@@ -28,4 +33,5 @@ namespace enxame {
     engine.insertFrameResource(VertexBuffer{}).vertices.reserve(4ull * expectedSprites);
     engine.addSystem<&writeVertices>(oly::app::Render{}, "writeVertices");
   }
+
 }

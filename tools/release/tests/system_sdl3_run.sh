@@ -11,6 +11,7 @@ jobs=${OLY_BUILD_JOBS:-3}
 
 # The SDL3 of the engine package is an installed static SDL3; without the rest of the package, find_package has only it to find.
 static_prefix=$work/sdl3-static
+
 mkdir -p "$static_prefix/lib/cmake" "$static_prefix/include" "$static_prefix/share/licenses"
 cp "$package"/lib/libSDL3*.a "$static_prefix/lib/"
 cp -R "$package/lib/cmake/SDL3" "$static_prefix/lib/cmake/"
@@ -18,6 +19,7 @@ cp -R "$package/include/SDL3" "$static_prefix/include/"
 cp -R "$package/share/licenses/SDL3" "$static_prefix/share/licenses/"
 
 shared_prefix=$work/sdl3-shared
+
 {
   cmake -S "$sdl3_source" -B "$work/sdl3-shared-build" -DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF \
     -DSDL_AUDIO=OFF -DSDL_CAMERA=OFF -DSDL_JOYSTICK=OFF -DSDL_HAPTIC=OFF -DSDL_HIDAPI=OFF -DSDL_SENSOR=OFF -DSDL_POWER=OFF \
@@ -45,6 +47,7 @@ wait
 
 for build in system-static system-shared system-distribution; do
   check "$build builds" test -f "$work/$build.built"
+
   [ -f "$work/$build.built" ] || tail -n 30 "$work/$build.log"
 done
 
@@ -62,15 +65,20 @@ check "system-static links the static SDL3" sh -c "objdump -p '$work/system-stat
 cmake --build "$work/system-distribution" --target template_game_package > "$work/system-distribution.install.log" 2>&1 \
   && cmake --install "$work/system-distribution" --component template_game_package --prefix "$work/system-distribution/stage" >> "$work/system-distribution.install.log" 2>&1
 check "a distribution against a shared SDL3 installs" test $? -eq 0
+
 stage=$work/system-distribution/stage/package
+
 check "the package holds libSDL3.so.0" test -f "$stage/libSDL3.so.0"
 check "the package's LICENSES.txt holds SDL3" grep -qF "= SDL3 =" "$stage/LICENSES.txt"
 
 mv "$shared_prefix" "$shared_prefix.away"
+
 moved=$(mktemp -d)
+
 cp -R "$stage" "$moved/game"
 (cd / && env SDL_VIDEO_DRIVER=dummy "$moved/game/template_game" --frames 30) > "$work/system-distribution.run.log" 2>&1
 check "the package starts with the SDL3 it holds" test $? -eq 0
+
 rm -rf "$moved"
 mv "$shared_prefix.away" "$shared_prefix"
 

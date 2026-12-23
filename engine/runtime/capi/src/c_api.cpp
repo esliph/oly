@@ -25,7 +25,9 @@ static_assert(sizeof(OlyEntity) == sizeof(oly::ecs::Entity) && alignof(OlyEntity
               "OlyEntity must have the same layout as oly::ecs::Entity");
 
 namespace oly::capi {
+
   namespace {
+
     oly::ecs::Entity entityOf(uint32_t index, uint32_t generation) {
       return oly::ecs::Entity{index, generation};
     }
@@ -49,11 +51,13 @@ namespace oly::capi {
 
       return OLY_UNRESOLVED;
     }
+
   }
 
   oly::ecs::World& worldOf(OlyWorld* world) noexcept {
     return world->world;
   }
+
 }
 
 extern "C" {
@@ -71,6 +75,7 @@ int32_t olyWorldCheckInvariants(OlyWorld* world, char* message, uint32_t capacit
   if (!invariants && capacity > 0) {
     const std::string& why = invariants.error();
     const size_t length = std::min<size_t>(why.size(), capacity - 1);
+
     std::memcpy(message, why.data(), length);
     message[length] = '\0';
   }
@@ -218,6 +223,7 @@ const char* olyReflectionEnumValueName(uint32_t index, uint32_t value) {
 
 void olyEntitySpawn(OlyWorld* world, OlyEntity* out) {
   const oly::ecs::Entity entity = world->world.spawn();
+
   out->index = entity.index;
   out->generation = entity.generation;
 }
@@ -253,6 +259,7 @@ const void* olyComponentGetConst(OlyWorld* world, uint32_t index, uint32_t gener
 OlyQuery* olyQueryCreate(OlyWorld* world, const uint32_t* componentIds, uint32_t readCount, uint32_t writeCount, uint32_t withCount, uint32_t withoutCount) {
   oly::ecs::QueryByIdSpec spec;
   const uint32_t* cursor = componentIds;
+
   spec.read.assign(cursor, cursor + readCount);
   cursor += readCount;
   spec.write.assign(cursor, cursor + writeCount);
@@ -270,11 +277,13 @@ OlyIteration* olyQueryBegin(OlyWorld* world, OlyQuery* query, uint32_t* outBlock
   }
 
   OlyIteration* slot = world->iterationSlots[world->activeIterations].get();
+
   slot->iteration.emplace(oly::capi::queryOf(query).iterate());
   ++world->activeIterations;
 
   *outBlockCount = slot->iteration->blockCount();
   *outDescriptors = slot->iteration->descriptors().data();
+
   return slot;
 }
 

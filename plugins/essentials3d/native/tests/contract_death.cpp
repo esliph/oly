@@ -10,6 +10,7 @@
 #include "oly/ecs/command_buffer.hpp"
 
 namespace {
+
   using oly::ecs::Entity;
 
   const std::vector<const char*>* g_required = nullptr;
@@ -34,6 +35,7 @@ namespace {
   void parentDead() {
     Fixture fixture;
     const Entity parent = fixture.world.spawn(oly::essentials3d::Position{0, 0, 0});
+
     fixture.world.destroy(parent);
 
     fixture.world.spawn(oly::essentials3d::Position{0, 0, 0}, oly::essentials3d::Parent{parent});
@@ -62,6 +64,7 @@ namespace {
 
     commands.add(child, oly::essentials3d::Parent{parent});
     commands.destroy(parent);
+
     fixture.world.flush(commands);
   }
 
@@ -73,6 +76,7 @@ namespace {
 
     commands.destroy(parent);
     commands.add(child, oly::essentials3d::Parent{parent});
+
     fixture.world.flush(commands);
   }
 
@@ -88,8 +92,11 @@ namespace {
 
     {
       oly::app::Engine first(world);
+
       first.installPlugin<oly::essentials3d::Plugin>();
+
       const Entity parent = world.spawn(oly::essentials3d::Position{0, 0, 0});
+
       world.spawn(oly::essentials3d::Position{1, 0, 0}, oly::essentials3d::Parent{parent});
     }
 
@@ -103,6 +110,7 @@ namespace {
     void (*run)();
     std::vector<const char*> required;
   };
+
 }
 
 int main(int argumentCount, char** arguments) {
@@ -128,11 +136,14 @@ int main(int argumentCount, char** arguments) {
 
     g_required = &testCase.required;
     oly::core::setAssertHandler(&handler);
+
     testCase.run();
     std::fprintf(stderr, "assert did not fire\n");
+
     return 1;
   }
 
   std::fprintf(stderr, "unknown case: %s\n", arguments[1]);
+
   return 64;
 }

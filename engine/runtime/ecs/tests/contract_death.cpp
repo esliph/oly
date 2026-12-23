@@ -19,6 +19,7 @@
 #include "oly/ecs/world.hpp"
 
 namespace identity_death {
+
   struct FirstBody {
     float mass;
   };
@@ -34,9 +35,11 @@ namespace identity_death {
   struct SecondPurse {
     int coins;
   };
+
 }
 
 namespace oly::core {
+
   template <>
   struct Identity<identity_death::FirstBody> {
     static constexpr std::string_view qualifiedName = "test::Body";
@@ -56,9 +59,11 @@ namespace oly::core {
   struct Identity<identity_death::SecondPurse> {
     static constexpr std::string_view qualifiedName = "test::Purse";
   };
+
 }
 
 namespace snapshot_death {
+
   struct Wallet {
     uint64_t coins;
   };
@@ -66,6 +71,7 @@ namespace snapshot_death {
   struct HeavyBox {
     std::vector<int> values;
   };
+
 }
 
 template <>
@@ -79,6 +85,7 @@ struct oly::core::Identity<snapshot_death::HeavyBox> {
 };
 
 namespace {
+
   const std::vector<const char*>* g_required = nullptr;
 
   void handler(const char* message) noexcept {
@@ -100,7 +107,8 @@ namespace {
 
   void addDuringEach() {
     oly::ecs::World world;
-    auto entity = world.spawn(A{1});
+    const auto entity = world.spawn(A{1});
+
     world.query<A>().each([&](A&) { world.add(entity, B{}); });
   }
 
@@ -110,15 +118,20 @@ namespace {
     };
 
     oly::ecs::World world;
-    auto entity = world.spawn(Position{1.f});
+    const auto entity = world.spawn(Position{1.f});
+
     world.destroy(entity);
+
     (void)world.get<Position>(entity);
   }
 
   void flushDuringEach() {
     oly::ecs::World world;
+
     world.spawn(A{1});
+
     auto commandBuffer = world.commands();
+
     world.query<A>().each([&](A&) { world.flush(commandBuffer); });
   }
 
@@ -128,55 +141,69 @@ namespace {
 
   void collectDuringEach() {
     oly::ecs::World world;
+
     world.spawn(A{1});
+
     world.query<A>().each([&](A&) { world.collectArchetypes(1); });
   }
 
   // The observer holds an iteration guard, so this trips the iteration clause; the flush clause alone is not reachable from outside.
   void collectDuringFlush() {
     oly::ecs::World world;
+
     world.onAdd<A>(&collectInObserver);
+
     auto commandBuffer = world.commands();
+
     commandBuffer.add(commandBuffer.spawn(), A{1});
+
     world.flush(commandBuffer);
   }
 
   void commandAfterDestroy() {
     oly::ecs::World world;
-    auto entity = world.spawn(A{1});
+    const auto entity = world.spawn(A{1});
     auto commandBuffer = world.commands();
+
     commandBuffer.destroy(entity);
     commandBuffer.add(entity, A{});
+
     world.flush(commandBuffer);
   }
 
   void removeAfterDestroy() {
     oly::ecs::World world;
-    auto entity = world.spawn(A{1});
+    const auto entity = world.spawn(A{1});
     auto commandBuffer = world.commands();
+
     commandBuffer.destroy(entity);
     commandBuffer.remove<A>(entity);
+
     world.flush(commandBuffer);
   }
 
   void destroyDuringEachBlock() {
     oly::ecs::World world;
-    auto entity = world.spawn(A{1});
+    const auto entity = world.spawn(A{1});
+
     world.query<A>().eachBlock([&](std::span<A>) { world.destroy(entity); });
   }
 
   void queryByIdTagInRead() {
     oly::ecs::World world;
+
     world.queryById({.read = {oly::ecs::componentId<Tag>()}});
   }
 
   void queryByIdRepeatedComponent() {
     oly::ecs::World world;
+
     world.queryById({.read = {oly::ecs::componentId<A>()}, .write = {oly::ecs::componentId<A>()}});
   }
 
   void queryByIdUnknownComponent() {
     oly::ecs::World world;
+
     world.queryById({.read = {oly::ecs::registeredTypeCount() + 5}});
   }
 
@@ -184,26 +211,31 @@ namespace {
     oly::ecs::World world;
     auto& query = world.queryById({.read = {oly::ecs::componentId<A>()}});
     std::optional<oly::ecs::QueryIteration> first(query.iterate());
-    std::optional<oly::ecs::QueryIteration> second(query.iterate());
+    const std::optional<oly::ecs::QueryIteration> second(query.iterate());
+
     first.reset();
   }
 
   void addDuringQueryByIdIteration() {
     oly::ecs::World world;
-    auto entity = world.spawn(A{1});
-    auto iteration = world.queryById({.read = {oly::ecs::componentId<A>()}}).iterate();
+    const auto entity = world.spawn(A{1});
+    const auto iteration = world.queryById({.read = {oly::ecs::componentId<A>()}}).iterate();
+
     world.add(entity, B{});
   }
 
   void getByIdMissing() {
     oly::ecs::World world;
-    auto entity = world.spawn(A{1});
+    const auto entity = world.spawn(A{1});
+
     world.getById(entity, oly::ecs::componentId<B>());
   }
 
   void spawnDuringEach() {
     oly::ecs::World world;
+
     world.spawn(A{1});
+
     world.query<A>().each([&](A&) { world.spawn(); });
   }
 
@@ -223,24 +255,31 @@ namespace {
 
   void structuralChangeInObserver() {
     oly::ecs::World world;
+
     world.onAdd<A>(&addVelocityToEntity);
+
     world.spawn(A{1});
   }
 
   void observeDuringEach() {
     oly::ecs::World world;
+
     world.spawn(A{1});
+
     world.query<A>().each([&](A&) { world.onAdd<A>(&ignoreChange); });
   }
 
   void observeInObserver() {
     oly::ecs::World world;
+
     world.onAdd<A>(&observeBInObserver);
+
     world.spawn(A{1});
   }
 
   void removeUnknownObserver() {
     oly::ecs::World world;
+
     world.removeObserver(12345);
   }
 
@@ -251,7 +290,9 @@ namespace {
   void removeObserverInObserver() {
     oly::ecs::World world;
     oly::ecs::ObserverId observer = 0;
+
     observer = world.onAdd<A>(&removeSelfInObserver, &observer);
+
     world.spawn(A{1});
   }
 
@@ -261,32 +302,41 @@ namespace {
 
   void observeByIdInObserver() {
     oly::ecs::World world;
+
     world.onAdd<A>(&observeBByIdInObserver);
+
     world.spawn(A{1});
   }
 
   void observeByIdUnknownComponent() {
     oly::ecs::World world;
+
     world.observeById(oly::ecs::ObserverKind::OnAdd, oly::ecs::registeredTypeCount() + 5, &ignoreChange);
   }
 
   struct Mark {
     uint32_t value = 0;
   };
+
   struct Derived {
     float value = 0.f;
   };
 
   void implyAfterArchetype() {
     oly::ecs::World world;
+
     world.spawn(Mark{1});
+
     world.imply<Mark, Derived>();
   }
 
   void removeImpliedComponent() {
     oly::ecs::World world;
+
     world.imply<Mark, Derived>();
-    auto entity = world.spawn(Mark{1});
+
+    const auto entity = world.spawn(Mark{1});
+
     world.remove<Derived>(entity);
   }
 
@@ -295,8 +345,9 @@ namespace {
   };
 
   void restoreOnUsedWorld() {
-    oly::ecs::World source;
+    const oly::ecs::World source;
     oly::ecs::World target;
+
     target.spawn(A{1});
 
     target.restore(source.image());
@@ -305,6 +356,7 @@ namespace {
   void restoreNonTrivialComponent() {
     oly::ecs::World source;
     oly::ecs::World target;
+
     source.spawn(LifeCounter{1});
 
     target.restore(source.image());
@@ -393,6 +445,7 @@ namespace {
   void imageWithReservedEntity() {
     oly::ecs::World world;
     oly::ecs::CommandBuffer commands = world.commands();
+
     commands.spawn();
 
     world.image();
@@ -400,12 +453,14 @@ namespace {
 
   void insertResourceTwice() {
     oly::ecs::World world;
+
     world.insertResource(Score{1});
     world.insertResource(Score{2});
   }
 
   void resourceNotInserted() {
     oly::ecs::World world;
+
     world.resource<Score>();
   }
 
@@ -423,20 +478,25 @@ namespace {
 
   void singleEmpty() {
     oly::ecs::World world;
+
     world.query<A>().single();
   }
 
   void singleMany() {
     oly::ecs::World world;
+
     world.spawn(A{1});
     world.spawn(A{2});
+
     world.query<A>().single();
   }
 
   void trySingleMany() {
     oly::ecs::World world;
+
     world.spawn(A{1});
     world.spawn(A{2});
+
     world.query<A>().trySingle();
   }
 
@@ -451,9 +511,12 @@ namespace {
 
   void eachInWithoutGuard() {
     oly::ecs::World world;
+
     world.spawn(A{1});
+
     auto& query = world.query<A>();
     std::vector<oly::ecs::RowBlock> blocks;
+
     query.collectBlocks(4, blocks);
 
     query.eachIn(blocks[0], [](A&) {});
@@ -461,13 +524,18 @@ namespace {
 
   void eachInStaleBlock() {
     oly::ecs::World world;
-    auto first = world.spawn(A{1});
+    const auto first = world.spawn(A{1});
+
     world.spawn(A{2});
+
     auto& query = world.query<A>();
     std::vector<oly::ecs::RowBlock> blocks;
+
     query.collectBlocks(4, blocks);
+
     world.destroy(first);
-    auto guard = query.iterationGuard();
+
+    const auto guard = query.iterationGuard();
 
     query.eachIn(blocks[0], [](A&) {});
   }
@@ -478,8 +546,10 @@ namespace {
     };
 
     oly::ecs::World world;
-    auto entity = world.spawn(Stamp{1.f});
+    const auto entity = world.spawn(Stamp{1.f});
+
     world.destroy(entity);
+
     (void)world.changeTickOf<Stamp>(entity);
   }
 
@@ -489,7 +559,8 @@ namespace {
     };
 
     oly::ecs::World world;
-    auto entity = world.spawn(A{1});
+    const auto entity = world.spawn(A{1});
+
     (void)world.changeTickOf<Stamp>(entity);
   }
 
@@ -499,65 +570,88 @@ namespace {
     };
 
     oly::ecs::World world;
-    auto entity = world.spawn(Stamp{1.f});
+    const auto entity = world.spawn(Stamp{1.f});
+
     (void)world.get<Stamp>(entity, world.changeTick() + 1);
   }
 
   void eachBlockWithChanged() {
     oly::ecs::World world;
+
     world.spawn(A{1});
+
     world.query<A>(oly::ecs::Changed<A>{}).eachBlock([](std::span<A>) {});
   }
 
   void singleWithChanged() {
     oly::ecs::World world;
+
     world.spawn(A{1});
+
     (void)world.query<A>(oly::ecs::Changed<A>{}).single();
   }
 
   void trySingleWithChanged() {
     oly::ecs::World world;
+
     world.spawn(A{1});
+
     (void)world.query<A>(oly::ecs::Changed<A>{}).trySingle();
   }
 
   void eachWithFutureTick() {
     oly::ecs::World world;
+
     world.spawn(A{1});
+
     world.query<A>().each(oly::ecs::ChangeTicks{world.changeTick() + 1, 0}, [](A&) {});
   }
 
   void eachBlockInWithChanged() {
     oly::ecs::World world;
+
     world.spawn(A{1});
+
     auto& query = world.query<A>(oly::ecs::Changed<A>{});
     std::vector<oly::ecs::RowBlock> blocks;
+
     query.collectBlocks(4, oly::ecs::ChangeTicks{world.changeTick(), 0}, blocks);
-    auto guard = query.iterationGuard();
+
+    const auto guard = query.iterationGuard();
 
     query.eachBlockIn(blocks[0], [](std::span<A>) {});
   }
 
   void eachInAfterTickAdvance() {
     oly::ecs::World world;
+
     world.spawn(A{1});
+
     auto& query = world.query<A>();
     std::vector<oly::ecs::RowBlock> blocks;
+
     query.collectBlocks(4, blocks);
+
     world.advanceChangeTick(1);
-    auto guard = query.iterationGuard();
+
+    const auto guard = query.iterationGuard();
 
     query.eachIn(blocks[0], [](A&) {});
   }
 
   void eachBlockInAfterTickAdvance() {
     oly::ecs::World world;
+
     world.spawn(A{1});
+
     auto& query = world.query<A>();
     std::vector<oly::ecs::RowBlock> blocks;
+
     query.collectBlocks(4, blocks);
+
     world.advanceChangeTick(1);
-    auto guard = query.iterationGuard();
+
+    const auto guard = query.iterationGuard();
 
     query.eachBlockIn(blocks[0], [](std::span<A>) {});
   }
@@ -567,6 +661,7 @@ namespace {
     void (*run)();
     std::vector<const char*> required;
   };
+
 }
 
 int main(int argumentCount, char** arguments) {
@@ -640,11 +735,15 @@ int main(int argumentCount, char** arguments) {
 
     g_required = &testCase.required;
     oly::core::setAssertHandler(&handler);
+
     testCase.run();
+
     std::fprintf(stderr, "assert did not fire\n");
+
     return 1;
   }
 
   std::fprintf(stderr, "unknown case: %s\n", arguments[1]);
+
   return 64;
 }

@@ -3,6 +3,7 @@
 #include "oly/ecs/world.hpp"
 
 namespace oly::ecs {
+
   std::expected<void, std::string> checkInvariants(const World& world) {
     return world.checkInvariants();
   }
@@ -56,11 +57,14 @@ namespace oly::ecs {
       }
 
       worldStats.liveEntities += archetypeStats.count;
+
       const uint32_t bucket = archetypeStats.count == 0 ? 0 : 1 + (31 - static_cast<uint32_t>(__builtin_clz(archetypeStats.count)));
+
       ++worldStats.histogram[bucket];
       worldStats.archetypes.push_back(std::move(archetypeStats));
     }
 
     return worldStats;
   }
+
 }

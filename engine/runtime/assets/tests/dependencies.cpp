@@ -15,6 +15,7 @@
 #include "oly/ecs/world.hpp"
 
 namespace dependencies_test {
+
   struct Text {
     std::string value;
   };
@@ -24,6 +25,7 @@ namespace dependencies_test {
     std::string next;
     uint32_t dependencyIndex = UINT32_MAX;
   };
+
 }
 
 template <>
@@ -37,14 +39,17 @@ struct oly::core::Identity<dependencies_test::Chain> {
 };
 
 namespace {
+
   using dependencies_test::Chain;
   using dependencies_test::Text;
 
   std::vector<std::byte> bytesOf(std::string_view text) {
     std::vector<std::byte> bytes;
+
     for (const char character : text) {
       bytes.push_back(static_cast<std::byte>(character));
     }
+
     return bytes;
   }
 
@@ -74,6 +79,7 @@ namespace {
     }
 
     const bool nextIsChain = asset.next.ends_with(".chain");
+
     asset.dependencyIndex = nextIsChain ? context.dependOn<Chain>(asset.next) : context.dependOn<Text>(asset.next);
 
     return {};
@@ -104,6 +110,7 @@ namespace {
         return true;
       }
     }
+
     return false;
   }
 
@@ -144,11 +151,13 @@ namespace {
 
   std::vector<oly::assets::UntypedHandle> runChainSequence(uint32_t loaderThreads) {
     ServerFixture fixture(loaderThreads);
+
     fixture.writeChain();
     fixture.write("p.chain", "a.txt");
     fixture.write("q.chain", "b.chain");
     fixture.write("r.chain", "s.txt");
     fixture.write("s.txt", "sigma");
+
     std::vector<oly::assets::UntypedHandle> handles;
 
     handles.push_back(fixture.server.load<Chain>("r.chain").untyped);
@@ -158,23 +167,32 @@ namespace {
     fixture.server.release(handles[0]);
     handles.push_back(fixture.server.load<Chain>("q.chain").untyped);
     fixture.stepUntilIdle();
+
     for (const oly::assets::UntypedHandle handle : {handles[1], handles[2], handles[3]}) {
-      const Chain* chain = fixture.world.resource<oly::assets::Assets<Chain>>().get(oly::assets::typed<Chain>(handle));
-      handles.push_back(chain->next.ends_with(".chain") ? fixture.server.dependency<Chain>(oly::assets::typed<Chain>(handle), 0).untyped : fixture.server.dependency<Text>(oly::assets::typed<Chain>(handle), 0).untyped);
+      const oly::assets::Handle<Chain> parent = oly::assets::typed<Chain>(handle);
+      const Chain* chain = fixture.world.resource<oly::assets::Assets<Chain>>().get(parent);
+      const bool nextIsChain = chain->next.ends_with(".chain");
+
+      handles.push_back(nextIsChain ? fixture.server.dependency<Chain>(parent, 0).untyped : fixture.server.dependency<Text>(parent, 0).untyped);
     }
 
     return handles;
   }
+
 }
 
 TEST_CASE("a parent is loaded with its dependencies only when the whole chain is") {
   ServerFixture fixture;
+
   fixture.writeChain();
 
   const oly::assets::Handle<Chain> head = fixture.server.load<Chain>("c.chain");
+
   fixture.step();
   fixture.step();
+
   const oly::assets::LoadState middle = fixture.server.stateWithDependencies(head.untyped);
+
   fixture.stepUntilIdle();
 
   CHECK(fixture.server.state(head.untyped) == oly::assets::LoadState::Loaded);
@@ -184,10 +202,13 @@ TEST_CASE("a parent is loaded with its dependencies only when the whole chain is
 
 TEST_CASE("dependOn returns the index that dependency reads the handle at") {
   ServerFixture fixture;
+
   fixture.writeChain();
 
   const oly::assets::Handle<Chain> head = fixture.server.load<Chain>("c.chain");
+
   fixture.stepUntilIdle();
+
   const Chain* chain = fixture.world.resource<oly::assets::Assets<Chain>>().get(head);
   const oly::assets::Handle<Chain> middle = fixture.server.dependency<Chain>(head, chain->dependencyIndex);
   const oly::assets::Handle<Text> leaf = fixture.server.dependency<Text>(middle, 0);
@@ -201,10 +222,12 @@ TEST_CASE("dependOn returns the index that dependency reads the handle at") {
 
 TEST_CASE("a failed leaf fails the head with its dependencies while the head itself stays loaded") {
   ServerFixture fixture;
+
   fixture.write("c.chain", "b.chain");
   fixture.write("b.chain", "missing.txt");
 
   const oly::assets::Handle<Chain> head = fixture.server.load<Chain>("c.chain");
+
   fixture.stepUntilIdle();
 
   CHECK(fixture.server.state(head.untyped) == oly::assets::LoadState::Loaded);
@@ -213,10 +236,14 @@ TEST_CASE("a failed leaf fails the head with its dependencies while the head its
 
 TEST_CASE("releasing the head frees the whole chain, and a dependency the game also loaded stays") {
   ServerFixture fixture;
+
   fixture.writeChain();
+
   const oly::assets::Handle<Chain> head = fixture.server.load<Chain>("c.chain");
   const oly::assets::Handle<Text> leafOfGame = fixture.server.load<Text>("a.txt");
+
   fixture.stepUntilIdle();
+
   const oly::assets::Handle<Chain> middle = fixture.server.dependency<Chain>(head, 0);
   const oly::assets::Handle<Text> leaf = fixture.server.dependency<Text>(middle, 0);
   const uint32_t leafLeasesBeforeRelease = fixture.server.leaseCount(leaf.untyped);
@@ -235,13 +262,16 @@ TEST_CASE("releasing the head frees the whole chain, and a dependency the game a
 
 TEST_CASE("two parents loading one dependency share its handle with a dependency count of 2") {
   ServerFixture fixture;
+
   fixture.write("p.chain", "a.txt");
   fixture.write("q.chain", "a.txt");
   fixture.write("a.txt", "alpha");
 
   const oly::assets::Handle<Chain> first = fixture.server.load<Chain>("p.chain");
   const oly::assets::Handle<Chain> second = fixture.server.load<Chain>("q.chain");
+
   fixture.stepUntilIdle();
+
   const oly::assets::Handle<Text> dependencyOfFirst = fixture.server.dependency<Text>(first, 0);
   const oly::assets::Handle<Text> dependencyOfSecond = fixture.server.dependency<Text>(second, 0);
 
@@ -262,11 +292,14 @@ TEST_CASE("dependency slots are the same with 0, 1 and 4 loader threads") {
 
 TEST_CASE("a cycle loads both members and stateWithDependencies returns") {
   ServerFixture fixture;
+
   fixture.write("x.chain", "y.chain");
   fixture.write("y.chain", "x.chain");
 
   const oly::assets::Handle<Chain> first = fixture.server.load<Chain>("x.chain");
+
   fixture.stepUntilIdle();
+
   const oly::assets::Handle<Chain> second = fixture.server.dependency<Chain>(first, 0);
 
   CHECK(fixture.server.state(first.untyped) == oly::assets::LoadState::Loaded);
@@ -277,15 +310,19 @@ TEST_CASE("a cycle loads both members and stateWithDependencies returns") {
 
 TEST_CASE("a dependency whose owner released it in the step of its load stays alive and loads") {
   ServerFixture fixture;
+
   fixture.write("a.txt", "alpha");
   fixture.write("p.chain", "a.txt");
+
   const oly::assets::Handle<Text> leafOfGame = fixture.server.load<Text>("a.txt");
   const oly::assets::Handle<Chain> parent = fixture.server.load<Chain>("p.chain");
+
   fixture.server.release(leafOfGame.untyped);
 
   fixture.step();
 
   const oly::assets::Handle<Text> leaf = fixture.server.dependency<Text>(parent, 0);
+
   CHECK(leaf == leafOfGame);
   CHECK(fixture.server.state(leaf.untyped) == oly::assets::LoadState::Loaded);
   CHECK(hasEvent(fixture.server, leaf.untyped, oly::assets::AssetEventKind::Loaded));
@@ -296,10 +333,13 @@ TEST_CASE("a dependency whose owner released it in the step of its load stays al
 
 TEST_CASE("a dependency path with no loader fails the parent with its dependencies, not the parent itself") {
   ServerFixture fixture;
+
   fixture.write("p.chain", "a.bin");
 
   const oly::assets::Handle<Chain> parent = fixture.server.load<Chain>("p.chain");
+
   fixture.stepUntilIdle();
+
   const std::string_view error = fixture.server.error(parent.untyped);
 
   CHECK(fixture.server.state(parent.untyped) == oly::assets::LoadState::Loaded);
@@ -313,14 +353,20 @@ TEST_CASE("a dependency path with no loader fails the parent with its dependenci
 
 TEST_CASE("a dependency path loaded as another type fails the parent with its dependencies and sends a Failed event") {
   ServerFixture fixture;
+
   fixture.write("a.txt", "alpha");
   fixture.write("m.any", "a.txt");
+
   const oly::assets::Handle<Text> leafOfGame = fixture.server.load<Text>("a.txt");
 
   const oly::assets::Handle<Chain> parent = fixture.server.load<Chain>("m.any");
+
   fixture.step();
+
   const bool failedEvent = hasEvent(fixture.server, parent.untyped, oly::assets::AssetEventKind::Failed);
+
   fixture.stepUntilIdle();
+
   const std::string_view error = fixture.server.error(parent.untyped);
 
   CHECK(failedEvent);
@@ -335,10 +381,12 @@ TEST_CASE("a dependency path loaded as another type fails the parent with its de
 
 TEST_CASE("a failed parent requests none of its dependencies") {
   ServerFixture fixture;
+
   fixture.write("a.txt", "alpha");
   fixture.write("c.broken", "");
 
   const oly::assets::Handle<Chain> parent = fixture.server.load<Chain>("c.broken");
+
   fixture.stepUntilIdle();
 
   CHECK(fixture.server.state(parent.untyped) == oly::assets::LoadState::Failed);

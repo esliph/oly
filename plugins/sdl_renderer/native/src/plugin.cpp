@@ -6,6 +6,7 @@
 #include "oly/sdl_renderer/device.hpp"
 
 namespace oly::sdl_renderer {
+
   void Plugin::install(app::Engine& engine) {
     engine.provideFrameService<app::GpuDevice, Device>("sdl_renderer", [](app::Engine& owner) -> std::unique_ptr<Device> {
       app::HostWindow* window = owner.frameService<app::HostWindow>();
@@ -17,4 +18,5 @@ namespace oly::sdl_renderer {
       return std::make_unique<Device>(*window);
     });
   }
+
 }

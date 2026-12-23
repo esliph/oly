@@ -71,9 +71,11 @@ export type WriteViewOf<S extends FieldSpec> = S extends "i64" | "u64"
 
 export type ReadView<F extends Fields> = { readonly [K in ValueKeys<F>]: ReadViewOf<F[K]> };
 export type WriteView<F extends Fields> = { readonly [K in ValueKeys<F>]: WriteViewOf<F[K]> };
+
 // One class per scalar type keeps each get/set monomorphic. The array is read from the Heap on every access:
 // that way the view follows the growth of the WASM memory.
 class F32Field implements WriteField {
+
   constructor(
     private readonly heap: Heap,
     private readonly base: number,
@@ -94,6 +96,7 @@ class F32Field implements WriteField {
 }
 
 class F64Field implements WriteField {
+
   constructor(
     private readonly heap: Heap,
     private readonly base: number,
@@ -114,6 +117,7 @@ class F64Field implements WriteField {
 }
 
 class I8Field implements WriteField {
+
   constructor(
     private readonly heap: Heap,
     private readonly base: number,
@@ -134,6 +138,7 @@ class I8Field implements WriteField {
 }
 
 class U8Field implements WriteField {
+
   constructor(
     private readonly heap: Heap,
     private readonly base: number,
@@ -154,6 +159,7 @@ class U8Field implements WriteField {
 }
 
 class I16Field implements WriteField {
+
   constructor(
     private readonly heap: Heap,
     private readonly base: number,
@@ -174,6 +180,7 @@ class I16Field implements WriteField {
 }
 
 class U16Field implements WriteField {
+
   constructor(
     private readonly heap: Heap,
     private readonly base: number,
@@ -194,6 +201,7 @@ class U16Field implements WriteField {
 }
 
 class I32Field implements WriteField {
+
   constructor(
     private readonly heap: Heap,
     private readonly base: number,
@@ -214,6 +222,7 @@ class I32Field implements WriteField {
 }
 
 class U32Field implements WriteField {
+
   constructor(
     private readonly heap: Heap,
     private readonly base: number,
@@ -234,6 +243,7 @@ class U32Field implements WriteField {
 }
 
 class EntityField implements WriteField {
+
   constructor(
     private readonly heap: Heap,
     private readonly base: number,
@@ -242,12 +252,12 @@ class EntityField implements WriteField {
 
   get(row: number): number {
     const position = this.base + row * this.stride;
-
     return packEntity(this.heap.u32[position]!, this.heap.u32[position + 1]!);
   }
 
   set(row: number, value: number): void {
     const position = this.base + row * this.stride;
+
     this.heap.u32[position] = entityIndex(value);
     this.heap.u32[position + 1] = entityGeneration(value);
   }
@@ -258,6 +268,7 @@ class EntityField implements WriteField {
 }
 
 class I64Field implements BigWriteField {
+
   constructor(
     private readonly heap: Heap,
     private readonly base: number,
@@ -278,6 +289,7 @@ class I64Field implements BigWriteField {
 }
 
 class U64Field implements BigWriteField {
+
   constructor(
     private readonly heap: Heap,
     private readonly base: number,
@@ -299,6 +311,7 @@ class U64Field implements BigWriteField {
 
 // The storage is wider than the values, so a write outside the enum would otherwise be stored (or wrap) silently.
 class EnumField implements WriteField {
+
   constructor(
     private readonly inner: WriteField,
     private readonly name: string,
@@ -310,7 +323,9 @@ class EnumField implements WriteField {
   }
 
   set(row: number, value: number): void {
-    if (!Number.isInteger(value) || value < 0 || value >= this.type.valueNames.length) {
+    const isOutsideEnum = !Number.isInteger(value) || value < 0 || value >= this.type.valueNames.length;
+
+    if (isOutsideEnum) {
       throw new ContractError(`set field=${this.name} type=${this.type.name}: ${String(value)} is not an index in [0, ${this.type.valueNames.length})`);
     }
 
@@ -323,6 +338,7 @@ class EnumField implements WriteField {
 }
 
 class ElementArray<V> implements ArrayView<V> {
+
   readonly length: number;
 
   constructor(
@@ -333,7 +349,9 @@ class ElementArray<V> implements ArrayView<V> {
   }
 
   at(index: number): V {
-    if (!Number.isInteger(index) || index < 0 || index >= this.length) {
+    const isOutOfRange = !Number.isInteger(index) || index < 0 || index >= this.length;
+
+    if (isOutOfRange) {
       throw new ContractError(`at field=${this.name} index=${index}: out of range, the array holds ${this.length} elements`);
     }
 

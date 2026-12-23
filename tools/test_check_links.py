@@ -123,6 +123,7 @@ class CheckLinksTest(unittest.TestCase):
             "`[x](m.md)` and ``[x](m.md)`` and ``a ` [x](m.md)``",
             "[y](#fake)",
         ]
+
         self.write("a.md", "\n".join(lines) + "\n")
 
         code, output = self.run_check()
@@ -152,6 +153,7 @@ class CheckLinksTest(unittest.TestCase):
             "z.md:4 | npic.png | file not found\n"
             "z.md:5 | nb.md | file not found\n"
         )
+
         self.assertEqual((code, output), (1, expected))
 
     def test_directory_link_passes(self):
@@ -220,6 +222,7 @@ class CheckLinksTest(unittest.TestCase):
             "a.md:3 | m3.md | file not found\n"
             "z.md:1 | m.md | file not found\n"
         )
+
         self.assertEqual((code, output), (1, expected))
 
     def test_missing_root_fails(self):
@@ -241,12 +244,14 @@ class CheckLinksTest(unittest.TestCase):
         self.write("ignored.txt", "")
         self.write("a.md", "[t](tracked.md)\n[u](untracked.md)\n[i](ignored.txt)\n[d](sub/)\n")
         self.write("sub/x.md", "# X\n")
+
         subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
         subprocess.run(["git", "add", ".gitignore", "tracked.md", "a.md", "sub/x.md"], cwd=self.root, check=True)
 
         code, output = self.run_check()
 
         expected = "a.md:2 | untracked.md | file not found\na.md:3 | ignored.txt | file not found\n"
+
         self.assertEqual((code, output), (1, expected))
 
     def test_heading_inside_blockquote_has_anchor(self):
@@ -269,6 +274,7 @@ class CheckLinksTest(unittest.TestCase):
         code, output = self.run_check()
 
         expected = "a.md:3 | nb.md | file not found\na.md:4 | na(b).md | file not found\n"
+
         self.assertEqual((code, output), (1, expected))
 
     def test_intraword_double_underscore_is_not_strong(self):
@@ -283,6 +289,7 @@ class CheckLinksTest(unittest.TestCase):
 
     def test_non_ascii_target_prints_on_a_narrow_console(self):
         self.write("a.md", "[x](a→.md)\n")
+
         console = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="strict", write_through=True)
 
         with contextlib.redirect_stdout(console):

@@ -9,6 +9,7 @@
 #include "oly/ecs/world.hpp"
 
 namespace {
+
   using oly::ecs::World;
 
   // N entities in the root archetype, with the path's archetypes and edges already created by a
@@ -23,13 +24,15 @@ namespace {
         world->imply<Component<2>, Component<3>>();
       }
 
-      auto warmupEntity = world->spawn();
+      const auto warmupEntity = world->spawn();
 
       if (coalesced) {
         auto commandBuffer = world->commands();
+
         commandBuffer.add(warmupEntity, Component<0>{0});
         commandBuffer.add(warmupEntity, Component<1>{0});
         commandBuffer.add(warmupEntity, Component<2>{0});
+
         world->flush(commandBuffer);
       } else {
         world->add(warmupEntity, Component<0>{0});
@@ -48,7 +51,7 @@ namespace {
   };
 
   void record(oly::ecs::CommandBuffer& commandBuffer, const std::vector<oly::ecs::Entity>& entities) {
-    for (oly::ecs::Entity entity : entities) {
+    for (const oly::ecs::Entity entity : entities) {
       commandBuffer.add(entity, Component<0>{1});
       commandBuffer.add(entity, Component<1>{2});
       commandBuffer.add(entity, Component<2>{3});
@@ -61,17 +64,22 @@ namespace {
 
     for (auto _ : state) {
       state.PauseTiming();
+
       Setup setup(entityCount, true);
       std::optional<oly::ecs::CommandBuffer> commandBuffer;
+
       commandBuffer.emplace(setup.world->commands());
       record(*commandBuffer, setup.entities);
+
       state.ResumeTiming();
 
       setup.world->flush(*commandBuffer);
 
       state.PauseTiming();
       commandBuffer.reset();
+
       auto* worldPointer = setup.world.get();
+
       benchmark::DoNotOptimize(worldPointer);
       state.ResumeTiming();
     }
@@ -87,17 +95,22 @@ namespace {
 
     for (auto _ : state) {
       state.PauseTiming();
+
       Setup setup(entityCount, true, true);
       std::optional<oly::ecs::CommandBuffer> commandBuffer;
+
       commandBuffer.emplace(setup.world->commands());
       record(*commandBuffer, setup.entities);
+
       state.ResumeTiming();
 
       setup.world->flush(*commandBuffer);
 
       state.PauseTiming();
       commandBuffer.reset();
+
       auto* worldPointer = setup.world.get();
+
       benchmark::DoNotOptimize(worldPointer);
       state.ResumeTiming();
     }
@@ -112,8 +125,10 @@ namespace {
 
     for (auto _ : state) {
       state.PauseTiming();
+
       Setup setup(entityCount, true);
       std::optional<oly::ecs::CommandBuffer> commandBuffer;
+
       state.ResumeTiming();
 
       commandBuffer.emplace(setup.world->commands());
@@ -122,7 +137,9 @@ namespace {
 
       state.PauseTiming();
       commandBuffer.reset();
+
       auto* worldPointer = setup.world.get();
+
       benchmark::DoNotOptimize(worldPointer);
       state.ResumeTiming();
     }
@@ -137,17 +154,21 @@ namespace {
 
     for (auto _ : state) {
       state.PauseTiming();
+
       Setup setup(entityCount, false);
+
       state.ResumeTiming();
 
-      for (oly::ecs::Entity entity : setup.entities) {
+      for (const oly::ecs::Entity entity : setup.entities) {
         setup.world->add(entity, Component<0>{1});
         setup.world->add(entity, Component<1>{2});
         setup.world->add(entity, Component<2>{3});
       }
 
       state.PauseTiming();
+
       auto* worldPointer = setup.world.get();
+
       benchmark::DoNotOptimize(worldPointer);
       state.ResumeTiming();
     }
@@ -156,6 +177,7 @@ namespace {
                                                          benchmark::Counter::kIsIterationInvariantRate | benchmark::Counter::kInvert);
   }
   BENCHMARK(BM_DirectAdds)->Arg(1000)->Arg(100000);
+
 }
 
 BENCHMARK_MAIN();

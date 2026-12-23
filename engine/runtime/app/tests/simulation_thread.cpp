@@ -12,6 +12,7 @@
 using oly::app::detail::SimulationThread;
 
 namespace {
+
   struct Probe {
     SimulationThread* thread;
     std::thread::id workThread{};
@@ -20,6 +21,7 @@ namespace {
 
   void recordThread(void* context) {
     auto* probe = static_cast<Probe*>(context);
+
     probe->workThread = std::this_thread::get_id();
     probe->insideWork = probe->thread->onThisThread();
   }
@@ -32,6 +34,7 @@ namespace {
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
     static_cast<std::atomic<bool>*>(context)->store(true);
   }
+
 }
 
 TEST_SUITE("app.simulation_thread") {
@@ -40,7 +43,8 @@ TEST_SUITE("app.simulation_thread") {
     Probe probe{&thread, {}, false};
 
     thread.launch(recordThread, &probe);
-    std::exception_ptr error = thread.wait();
+
+    const std::exception_ptr error = thread.wait();
 
     CHECK(error == nullptr);
     CHECK(probe.workThread != std::this_thread::get_id());
@@ -53,17 +57,21 @@ TEST_SUITE("app.simulation_thread") {
     SimulationThread thread;
 
     thread.launch(throwStep, nullptr);
-    std::exception_ptr first = thread.wait();
-    std::exception_ptr second = thread.wait();
+
+    const std::exception_ptr first = thread.wait();
+    const std::exception_ptr second = thread.wait();
 
     REQUIRE(first != nullptr);
     CHECK(second == nullptr);
+
     std::string message;
+
     try {
       std::rethrow_exception(first);
     } catch (const std::runtime_error& error) {
       message = error.what();
     }
+
     CHECK(message == "step");
   }
 
@@ -92,6 +100,7 @@ TEST_SUITE("app.simulation_thread") {
 
     {
       SimulationThread thread;
+
       thread.launch(sleepThenSet, &done);
     }
 

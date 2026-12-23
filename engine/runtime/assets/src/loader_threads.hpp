@@ -18,6 +18,7 @@
 #include "oly/assets/source.hpp"
 
 namespace oly::assets::detail {
+
   using ErasedAsset = std::unique_ptr<void, void (*)(void*) noexcept>;
 
   struct LoadRequest {
@@ -76,7 +77,6 @@ namespace oly::assets::detail {
 
     void submit(LoadRequest request);
 
-    // `waitForEveryRequest`: returns only when every request submitted so far has its result.
     std::vector<LoadResult> collect(bool waitForEveryRequest);
 
     // The files the next polls compare, with the stamps of the versions loaded.
@@ -93,4 +93,5 @@ namespace oly::assets::detail {
     LoadResult run(const LoadRequest& request);
     void runQueuedHere();
   };
+
 }

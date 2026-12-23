@@ -5,6 +5,7 @@
 #include "oly/essentials2d/schema.generated.hpp"
 
 namespace oly::essentials2d {
+
   inline constexpr WorldTransform IdentityWorld{0, 0, 0, 1, 1};
 
   // Translate-rotate-scale with no shear: the parent's scale applies to the local position before the parent's rotation.
@@ -22,4 +23,5 @@ namespace oly::essentials2d {
       parent.scaleY * scaleY,
     };
   }
+
 }

@@ -4,11 +4,13 @@
 #include "oly/app/state.hpp"
 
 namespace oly::app {
+
   class Engine;
 
   namespace detail {
-    // OLY_ASSERT when `state` belongs to another machine than `expected`; otherwise Engine::requestState.
+
     void requestMachineState(Engine& engine, Machine expected, State state);
+
   }
 
   // A system parameter that requests a state of machine M, declared as a write of its own resource: two systems that request
@@ -46,4 +48,5 @@ namespace oly::app {
       return requested_;
     }
   };
+
 }

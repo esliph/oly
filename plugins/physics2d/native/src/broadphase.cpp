@@ -5,7 +5,9 @@
 #include <cmath>
 
 namespace oly::physics2d {
+
   namespace {
+
     // The cell coordinate must fit in int32_t with room to spare, so a collider beyond it takes the large list.
     constexpr double MaxCellCoordinate = 1073741824.0;
     constexpr uint32_t MinBucketCount = 64;
@@ -29,6 +31,7 @@ namespace oly::physics2d {
     bool fitsInGrid(double cell) {
       return cell >= -MaxCellCoordinate && cell <= MaxCellCoordinate;
     }
+
   }
 
   void UniformGrid::build(const ColliderSet& colliders, float cellSize) {
@@ -155,4 +158,5 @@ namespace oly::physics2d {
       }
     }
   }
+
 }

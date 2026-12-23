@@ -4,6 +4,7 @@
 #include <cstdint>
 
 namespace enxame {
+
   inline constexpr uint64_t FnvOffsetBasis = 14695981039346656037ull;
 
   // 64-bit FNV-1a: folds bytes into a running hash, so a world hash is the same on every platform.
@@ -17,4 +18,5 @@ namespace enxame {
 
     return hash;
   }
+
 }

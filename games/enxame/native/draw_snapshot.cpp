@@ -6,7 +6,9 @@
 #include "schema.generated.hpp"
 
 namespace enxame {
+
   namespace {
+
     constexpr float EnemySize = 4.0f;
     constexpr float TurretSize = 8.0f;
     constexpr float ProjectileSize = 2.0f;
@@ -60,10 +62,12 @@ namespace enxame {
       appendTagged(vehicleTurrets, snapshot->sprites, {160, 240, 170}, VehicleTurretSize);
       appendTagged(slugs, snapshot->sprites, {240, 240, 255}, SlugSize);
     }
+
   }
 
   void addDrawExtraction(oly::app::Engine& engine) {
     const bool hasMap = engine.world().tryResource<TileMap>() != nullptr;
+
     engine.addSnapshot<DrawSnapshot>();
 
     if (hasMap) {
@@ -76,4 +80,5 @@ namespace enxame {
       sprites.after<&extractMap>();
     }
   }
+
 }

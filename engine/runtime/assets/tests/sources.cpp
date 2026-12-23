@@ -20,13 +20,17 @@
 #endif
 
 namespace {
+
   std::vector<std::byte> bytesOf(const std::string& text) {
     std::vector<std::byte> bytes;
+
     for (const char character : text) {
       bytes.push_back(static_cast<std::byte>(character));
     }
+
     return bytes;
   }
+
 }
 
 TEST_CASE("a handle stays a plain value") {
@@ -43,6 +47,7 @@ TEST_CASE("a handle is null only when its slot and generation are 0, and typed k
 
   CHECK_FALSE(untyped.isNull());
   CHECK(oly::assets::UntypedHandle{}.isNull());
+
   CHECK(handle.untyped == untyped);
   CHECK(handle == oly::assets::typed<Opaque>(oly::assets::UntypedHandle{3, 2}));
   CHECK_FALSE(handle == oly::assets::typed<Opaque>(oly::assets::UntypedHandle{3, 3}));
@@ -50,19 +55,24 @@ TEST_CASE("a handle is null only when its slot and generation are 0, and typed k
 
 TEST_CASE("the memory source reads a range and bumps the stamp on write") {
   oly::assets::MemorySource source;
+
   source.write("a.txt", bytesOf("hello"));
+
   const std::optional<uint64_t> before = source.modificationStamp("a.txt");
 
   const std::expected<std::vector<std::byte>, std::string> read = source.read("a.txt", 1, 3);
+
   source.write("a.txt", bytesOf("world"));
 
   REQUIRE(read.has_value());
   CHECK(*read == bytesOf("ell"));
+
   CHECK(source.modificationStamp("a.txt") != before);
 }
 
 TEST_CASE("the memory source reads the whole file") {
   oly::assets::MemorySource source;
+
   source.write("a.txt", bytesOf("hello"));
 
   const std::expected<std::vector<std::byte>, std::string> read = source.read("a.txt", 0, oly::assets::AssetSource::WholeFile);
@@ -83,6 +93,7 @@ TEST_CASE("the memory source fails on a missing path, naming it, and gives it no
 
 TEST_CASE("the memory source fails on a range past the end") {
   oly::assets::MemorySource source;
+
   source.write("a.txt", bytesOf("hello"));
 
   const std::expected<std::vector<std::byte>, std::string> pastEnd = source.read("a.txt", 3, 3);
@@ -95,6 +106,7 @@ TEST_CASE("the memory source fails on a range past the end") {
 
 TEST_CASE("the memory source forgets a removed path") {
   oly::assets::MemorySource source;
+
   source.write("a.txt", bytesOf("hello"));
 
   source.remove("a.txt");
@@ -105,10 +117,12 @@ TEST_CASE("the memory source forgets a removed path") {
 
 #if !defined(__EMSCRIPTEN__)
 namespace {
+
   // Two runs of the suite at once, such as the asan and tsan presets, must not share a directory.
   std::filesystem::path uniquePath() {
     static uint32_t counter = 0;
     const auto ticks = std::chrono::steady_clock::now().time_since_epoch().count();
+
     return std::filesystem::temp_directory_path() / ("oly_assets_file_source_test_" + std::to_string(ticks) + "_" + std::to_string(counter++));
   }
 
@@ -123,19 +137,24 @@ namespace {
 
     ~TemporaryRoot() {
       std::error_code ignored;
+
       std::filesystem::remove_all(path, ignored);
     }
   };
 
   void writeFile(const std::filesystem::path& path, const std::string& text) {
     std::ofstream file(path, std::ios::binary | std::ios::trunc);
+
     file << text;
   }
+
 }
 
 TEST_CASE("the file source reads a range of a file under its root") {
   TemporaryRoot root;
+
   writeFile(root.path / "a.txt", "hello");
+
   oly::assets::FileSource source(root.path);
 
   const std::expected<std::vector<std::byte>, std::string> range = source.read("a.txt", 1, 3);
@@ -143,13 +162,16 @@ TEST_CASE("the file source reads a range of a file under its root") {
 
   REQUIRE(range.has_value());
   CHECK(*range == bytesOf("ell"));
+
   REQUIRE(whole.has_value());
   CHECK(*whole == bytesOf("hello"));
 }
 
 TEST_CASE("the file source fails on a missing file, naming it, and on a range past the end") {
   TemporaryRoot root;
+
   writeFile(root.path / "a.txt", "hello");
+
   oly::assets::FileSource source(root.path);
 
   const std::expected<std::vector<std::byte>, std::string> missing = source.read("missing.txt", 0, oly::assets::AssetSource::WholeFile);
@@ -158,6 +180,7 @@ TEST_CASE("the file source fails on a missing file, naming it, and on a range pa
   REQUIRE_FALSE(missing.has_value());
   CHECK(missing.error().contains("missing.txt"));
   CHECK_FALSE(source.modificationStamp("missing.txt").has_value());
+
   REQUIRE_FALSE(pastEnd.has_value());
   CHECK(pastEnd.error().contains("a.txt"));
 }
@@ -165,9 +188,13 @@ TEST_CASE("the file source fails on a missing file, naming it, and on a range pa
 TEST_CASE("the file source's stamp changes when the file is rewritten with a later time") {
   TemporaryRoot root;
   const std::filesystem::path file = root.path / "a.txt";
+
   writeFile(file, "hello");
+
   const auto firstTime = std::filesystem::file_time_type::clock::now();
+
   std::filesystem::last_write_time(file, firstTime);
+
   oly::assets::FileSource source(root.path);
   const std::optional<uint64_t> before = source.modificationStamp("a.txt");
 
@@ -177,10 +204,13 @@ TEST_CASE("the file source's stamp changes when the file is rewritten with a lat
   CHECK(before.has_value());
   CHECK(source.modificationStamp("a.txt") != before);
 }
+
 TEST_CASE("the file source refuses a path that leaves its root, absolute or through ..") {
   TemporaryRoot root;
+
   std::filesystem::create_directories(root.path / "inner");
   writeFile(root.path / "outside.txt", "secret");
+
   oly::assets::FileSource source(root.path / "inner");
   const std::string absolute = (root.path / "outside.txt").string();
 
@@ -190,6 +220,7 @@ TEST_CASE("the file source refuses a path that leaves its root, absolute or thro
   REQUIRE_FALSE(climbed.has_value());
   CHECK_MESSAGE(climbed.error().contains("read path=../outside.txt"), climbed.error());
   CHECK_MESSAGE(climbed.error().contains("leaves the asset root"), climbed.error());
+
   REQUIRE_FALSE(absoluteRead.has_value());
   CHECK_MESSAGE(absoluteRead.error().contains("read path=" + absolute), absoluteRead.error());
   CHECK_FALSE(source.modificationStamp("../outside.txt").has_value());

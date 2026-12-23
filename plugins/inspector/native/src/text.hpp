@@ -11,6 +11,7 @@
 #include "oly/inspector/plugin.hpp"
 
 namespace oly::inspector {
+
   // False for a struct or enum field whose type the table lacks and for an enum whose size is not 1, 2, 4 or 8 bytes. Only a
   // hand-written table passed to Engine::declareReflection holds them; the inspector shows no row for them and writes none.
   bool isInspectable(core::FieldType type, const core::TypeDescriptor* valueType);
@@ -21,4 +22,5 @@ namespace oly::inspector {
 
   // Writes `out`, which holds elementSize(type, valueType) bytes, only when it returns None.
   WriteError parseValue(std::string_view text, core::FieldType type, const core::TypeDescriptor* valueType, std::span<std::byte> out);
+
 }

@@ -12,6 +12,7 @@
 
 // The part of the reflection table that a save of these tests needs, written by hand because a plugin test cannot be a game.
 namespace reflection_table {
+
   using oly::core::DescriptorKind;
   using oly::core::FieldDescriptor;
   using oly::core::FieldType;
@@ -24,7 +25,6 @@ namespace reflection_table {
   template <class T>
   constexpr TypeDescriptor describe(std::string_view name, DescriptorKind kind, std::span<const FieldDescriptor> fields, bool hasPadding = false) {
     const bool sizeless = kind == DescriptorKind::Tag;
-
     return TypeDescriptor{name, oly::core::stableIdOf(name), kind, sizeless ? 0u : static_cast<uint32_t>(sizeof(T)), static_cast<uint32_t>(alignof(T)), hasPadding, fields, {}};
   }
 
@@ -50,4 +50,5 @@ namespace reflection_table {
     describe<oly::physics2d::Sensor>("physics2d::Sensor", DescriptorKind::Tag, {}),
     describe<oly::physics2d::ColliderSettings>("physics2d::ColliderSettings", DescriptorKind::Resource, colliderSettings),
   };
+
 }

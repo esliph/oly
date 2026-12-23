@@ -34,6 +34,7 @@ const vec2 corners[6] = vec2[](vec2(-0.5, -0.5), vec2(0.5, -0.5), vec2(0.5, 0.5)
 
 void main() {
   Sprite sprite = sprites[gl_InstanceIndex];
+
   vec2 corner = corners[gl_VertexIndex];
   vec2 local = corner * sprite.size;
   float sine = sin(sprite.angle);

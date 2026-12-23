@@ -12,19 +12,18 @@
 #include "oly/schema/schema.hpp"
 
 namespace oly::schema {
+
   namespace {
+
     constexpr std::string_view usage = "usage: oly-schema [<game.oly>] [--app <file.oly>] [--plugin <name>=<file.oly> ...] [--engine-plugin <name>=<file.oly> ...] [--uses <name>=<name>[,<name>...] ...] --emit <emitter>=<target> [--emit <emitter>=<target> ...]\n";
 
-    // `--emit <name>=<target>`, `--plugin <name>=<file.oly>`, `--engine-plugin <name>=<file.oly>` or
-    // `--uses <name>=<name>[,<name>...]`.
     struct NamedValue {
       std::string name;
       std::string value;
       bool engine = false;
     };
 
-    // `game` and `app` are empty without their files. `plugins` keeps the order of the command line, which is the install
-    // order.
+    // `game` and `app` are empty without their files. The order of `plugins` is the install order.
     struct Requests {
       std::string game;
       std::string app;
@@ -43,8 +42,6 @@ namespace oly::schema {
       return NamedValue{std::string(text.substr(0, separator)), std::string(text.substr(separator + 1))};
     }
 
-    // The first argument is the game file unless it is a flag. The order of the --plugin and --engine-plugin arguments is the
-    // install order.
     std::optional<Requests> parseRequests(std::span<const std::string_view> arguments) {
       Requests requests;
       std::size_t first = 0;
@@ -59,27 +56,33 @@ namespace oly::schema {
           return std::nullopt;
         }
 
-        if (arguments[index] == "--app") {
-          if (!requests.app.empty() || arguments[index + 1].empty()) {
+        const std::string_view flag = arguments[index];
+        const std::string_view value = arguments[index + 1];
+
+        if (flag == "--app") {
+          if (!requests.app.empty() || value.empty()) {
             return std::nullopt;
           }
 
-          requests.app = std::string(arguments[index + 1]);
+          requests.app = std::string(value);
+
           continue;
         }
 
-        std::optional<NamedValue> request = splitNamedValue(arguments[index + 1]);
+        std::optional<NamedValue> request = splitNamedValue(value);
 
         if (!request) {
           return std::nullopt;
         }
 
-        if (arguments[index] == "--emit") {
+        const bool isPlugin = flag == "--plugin" || flag == "--engine-plugin";
+
+        if (flag == "--emit") {
           requests.emits.push_back(std::move(*request));
-        } else if (arguments[index] == "--uses" && !request->value.empty()) {
+        } else if (flag == "--uses" && !request->value.empty()) {
           requests.uses.push_back(std::move(*request));
-        } else if ((arguments[index] == "--plugin" || arguments[index] == "--engine-plugin") && !request->value.empty()) {
-          request->engine = arguments[index] == "--engine-plugin";
+        } else if (isPlugin && !request->value.empty()) {
+          request->engine = flag == "--engine-plugin";
           requests.plugins.push_back(std::move(*request));
         } else {
           return std::nullopt;
@@ -125,6 +128,7 @@ namespace oly::schema {
       }
 
       std::ostringstream text;
+
       text << file.rdbuf();
 
       return text.str();
@@ -162,6 +166,7 @@ namespace oly::schema {
     bool writeFile(const EmittedFile& file) {
       if (!file.path.parent_path().empty()) {
         std::error_code error;
+
         std::filesystem::create_directories(file.path.parent_path(), error);
 
         if (error) {
@@ -170,11 +175,13 @@ namespace oly::schema {
       }
 
       std::ofstream output(file.path, std::ios::binary);
+
       output << file.contents;
       output.flush();
 
       return static_cast<bool>(output);
     }
+
   }
 
   int runGenerator(std::span<const std::string_view> arguments, std::ostream& errors) {
@@ -259,4 +266,5 @@ namespace oly::schema {
 
     return 0;
   }
+
 }

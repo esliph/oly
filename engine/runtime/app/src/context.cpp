@@ -3,6 +3,7 @@
 #include "oly/app/engine.hpp"
 
 namespace oly::app {
+
   EventTypeId EngineContext::eventTypeOf(EventKey key) const noexcept {
     return engine_->eventTypeOf(key);
   }
@@ -50,4 +51,5 @@ namespace oly::app {
   void DirectContext::scopeTo(ecs::Entity entity, Machine machine) {
     world_->addById(entity, engine_->scopeTagOf("scopeTo", machine), nullptr);
   }
+
 }

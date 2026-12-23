@@ -6,10 +6,13 @@
 struct A {
   uint64_t value;
 };
+
 struct B {
   uint64_t first, second;
 };
+
 struct Tag {};
+
 struct alignas(64) Wide {
   float values[16];
 };
@@ -22,20 +25,25 @@ struct LifeCounter {
   LifeCounter() noexcept {
     ++alive;
   }
+
   explicit LifeCounter(uint64_t initialValue) noexcept
     : value(initialValue) {
     ++alive;
   }
+
   LifeCounter(const LifeCounter& other) noexcept
     : value(other.value) {
     ++alive;
   }
+
   LifeCounter(LifeCounter&& other) noexcept
     : value(other.value) {
     ++alive;
   }
+
   LifeCounter& operator=(const LifeCounter&) noexcept = default;
   LifeCounter& operator=(LifeCounter&&) noexcept = default;
+
   ~LifeCounter() {
     --alive;
   }

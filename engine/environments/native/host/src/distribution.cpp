@@ -6,10 +6,13 @@
 #include <string>
 
 namespace oly::native_host::detail {
+
   namespace {
+
     std::filesystem::path pathFromUtf8(const char* text) {
       return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(text)));
     }
+
   }
 
   std::filesystem::path executableFolder() {
@@ -33,6 +36,7 @@ namespace oly::native_host::detail {
 
     if (root.is_relative()) {
       const std::u8string resolved = (folder / root).u8string();
+
       config.assetRoot.assign(reinterpret_cast<const char*>(resolved.data()), resolved.size());
     }
 
@@ -42,4 +46,5 @@ namespace oly::native_host::detail {
   void showMessageBox(const char* title, const char* message) {
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, message, nullptr);
   }
+
 }

@@ -7,6 +7,7 @@
 #include "oly/ecs/entity.hpp"
 
 namespace oly::physics2d {
+
   struct SolidPair {
     uint32_t first;
     uint32_t second;
@@ -37,4 +38,5 @@ namespace oly::physics2d {
 
   // The displacement and velocity vectors hold one entry per collider, with the velocity of each mover filled in.
   void resolvePairs(const ColliderSet& colliders, float slop, ResponseScratch& scratch);
+
 }

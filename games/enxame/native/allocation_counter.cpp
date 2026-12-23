@@ -9,10 +9,12 @@
 #endif
 
 namespace {
+
   std::atomic<uint64_t> allocations{0};
 
   void* allocate(std::size_t size) {
     allocations.fetch_add(1, std::memory_order_relaxed);
+
     void* memory = std::malloc(size == 0 ? 1 : size);
 
     if (memory == nullptr) {
@@ -24,6 +26,7 @@ namespace {
 
   void* allocateAligned(std::size_t size, std::align_val_t alignment) {
     allocations.fetch_add(1, std::memory_order_relaxed);
+
     const std::size_t boundary = static_cast<std::size_t>(alignment);
     const std::size_t rounded = ((size == 0 ? 1 : size) + boundary - 1) / boundary * boundary;
 #ifdef _WIN32
@@ -50,12 +53,15 @@ namespace {
     std::free(memory);
 #endif
   }
+
 }
 
 namespace enxame {
+
   uint64_t allocationCount() noexcept {
     return allocations.load(std::memory_order_relaxed);
   }
+
 }
 
 void* operator new(std::size_t size) {

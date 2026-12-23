@@ -4,6 +4,7 @@
 #include <cstdlib>
 
 namespace enxame {
+
   TileMap::TileMap(uint32_t width, uint32_t height, float tileSize, TilePosition base)
     : blocked_(static_cast<size_t>(width) * height, 0),
       width_(width),
@@ -36,7 +37,9 @@ namespace enxame {
   }
 
   bool TileMap::block(TilePosition tile) {
-    if (!inside(tile) || blocked(tile) || (tile.x == base_.x && tile.y == base_.y)) {
+    const bool isUnavailable = !inside(tile) || blocked(tile) || (tile.x == base_.x && tile.y == base_.y);
+
+    if (isUnavailable) {
       return false;
     }
 
@@ -57,4 +60,5 @@ namespace enxame {
   float TileMap::centerY(TilePosition tile) const noexcept {
     return (static_cast<float>(tile.y) + 0.5f) * tileSize_;
   }
+
 }

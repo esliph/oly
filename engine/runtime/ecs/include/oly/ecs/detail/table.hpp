@@ -14,6 +14,7 @@
 #include "oly/ecs/tick.hpp"
 
 namespace oly::ecs::detail {
+
   // `destination` must not be constructed; `source` ends up destroyed.
   inline void relocateValue(const TypeInfo& info, void* destination, void* source) noexcept {
     if (info.trivial) {
@@ -57,6 +58,7 @@ namespace oly::ecs::detail {
       __atomic_store_n(&ticks[row], tick, __ATOMIC_RELAXED);
 
       Tick seen = __atomic_load_n(&largestTick, __ATOMIC_RELAXED);
+
       while (seen < tick && !__atomic_compare_exchange_n(&largestTick, &seen, tick, true, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
       }
     }
@@ -109,4 +111,5 @@ namespace oly::ecs::detail {
     void reserve(uint32_t newCapacity);
     void releaseAll() noexcept;
   };
+
 }

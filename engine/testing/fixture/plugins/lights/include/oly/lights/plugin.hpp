@@ -6,6 +6,7 @@
 #include "oly/app/system.hpp"
 
 namespace oly::lights {
+
   struct PressCount {
     uint32_t value = 0;
   };
@@ -22,4 +23,5 @@ namespace oly::lights {
       return system_;
     }
   };
+
 }

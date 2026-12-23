@@ -72,6 +72,7 @@ def check(root):
 
     if blocks is None:
         return [f"{README_NAME} | {SECTION_HEADING} | section not found"]
+
     if not blocks:
         return [f"{README_NAME} | {SECTION_HEADING} | section has no code block"]
 

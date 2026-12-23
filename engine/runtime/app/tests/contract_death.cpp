@@ -30,7 +30,9 @@
 #include "oly/input/action_map.hpp"
 
 namespace {
+
   struct DeathText {};
+
 }
 
 template <>
@@ -39,6 +41,7 @@ struct oly::core::Identity<DeathText> {
 };
 
 namespace {
+
   using oly::app::Engine;
   using oly::app::HandlerContext;
   using oly::app::Res;
@@ -94,6 +97,7 @@ namespace {
   void addSystemDuringFrame() {
     oly::ecs::World world;
     Engine engine(world);
+
     world.insertResource(EngineHandle{&engine});
     engine.addSystem<&addSystemFromSystem>(Update{}, "adder");
 
@@ -108,6 +112,7 @@ namespace {
   void setTimingEnabledDuringFrame() {
     oly::ecs::World world;
     Engine engine(world);
+
     world.insertResource(EngineHandle{&engine});
     engine.addSystem<&enableTimingFromSystem>(Update{}, "enabler");
 
@@ -132,7 +137,9 @@ namespace {
   void lookupChangedDeadEntity() {
     oly::ecs::World world;
     Engine engine(world);
+
     const oly::ecs::Entity entity = world.spawn(Vitality{1});
+
     world.destroy(entity);
     world.insertResource(DeadTarget{entity});
     engine.addSystem<&asksChangedOfDead>(oly::app::Update{}, "asker");
@@ -146,6 +153,7 @@ namespace {
   void whilePausedFrameSystem() {
     oly::ecs::World world;
     Engine engine(world);
+
     const auto system = engine.addSystem<&idle>(oly::app::Render{}, "drawing");
 
     engine.setWhilePaused(system.id(), true);
@@ -154,6 +162,7 @@ namespace {
   void whilePausedRebuildSystem() {
     oly::ecs::World world;
     Engine engine(world);
+
     const auto system = engine.addSystem<&idle>(oly::app::RebuildDerived{}, "rebuilding");
 
     engine.setWhilePaused(system.id(), true);
@@ -162,6 +171,7 @@ namespace {
   void whilePausedBeforeFramePhase() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSystem<&idle>(DeathOverlay{}, "overlay").whilePaused();
     engine.addPhase<DeathOverlay>(oly::app::Frame{}).after<oly::app::Render>();
 
@@ -171,6 +181,7 @@ namespace {
   void systemCycle() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSystem<&idle>(oly::app::Update{}, "a").before("b");
     engine.addSystem<&idle>(oly::app::Update{}, "b").before("a");
 
@@ -180,6 +191,7 @@ namespace {
   void phaseCycle() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.phase<oly::app::UpdateAfter>().before<oly::app::UpdateBefore>();
 
     engine.frame(0.0);
@@ -188,6 +200,7 @@ namespace {
   void unorderedPhases() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addPhase<DeathFirst>(oly::app::FixedStep{}).after<oly::app::Update>();
     engine.addPhase<DeathSecond>(oly::app::FixedStep{}).after<oly::app::Update>();
 
@@ -197,6 +210,7 @@ namespace {
   void duplicateSystemName() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSystem<&idle>(oly::app::Update{}, "twice");
     engine.addSystem<&idle>(oly::app::Update{}, "twice");
   }
@@ -204,6 +218,7 @@ namespace {
   void addSystemAfterFirstFrame() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.frame(0.0);
 
     engine.addSystem<&idle>(oly::app::Update{}, "late");
@@ -236,6 +251,7 @@ namespace {
   void writeWriteConflict() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSystem<&writeHealth>(oly::app::Update{}, "healA");
     engine.addSystem<&writeHealth>(oly::app::Update{}, "healB");
 
@@ -256,6 +272,7 @@ namespace {
   void readWriteConflict() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSystem<&writeHealth>(oly::app::Update{}, "heal");
     engine.addSystem<&readHealth>(oly::app::Update{}, "show");
 
@@ -264,8 +281,11 @@ namespace {
 
   void resourceConflict() {
     oly::ecs::World world;
+
     world.insertResource(Gold{0});
+
     Engine engine(world);
+
     engine.addSystem<&writeGold>(oly::app::Update{}, "earn");
     engine.addSystem<&readGold>(oly::app::Update{}, "show");
 
@@ -275,6 +295,7 @@ namespace {
   void missingConstraintTarget() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSystem<&idle>(oly::app::Update{}, "a").before("typo");
 
     engine.frame(0.0);
@@ -283,6 +304,7 @@ namespace {
   void contradictingCrossPhaseConstraint() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSystem<&idle>(oly::app::UpdateAfter{}, "late").before("early");
     engine.addSystem<&idle>(oly::app::UpdateBefore{}, "early");
 
@@ -292,6 +314,7 @@ namespace {
   void missingResource() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSystem<&idleWithResource>(oly::app::Update{}, "needy");
 
     engine.frame(0.0);
@@ -300,6 +323,7 @@ namespace {
   void undeclaredEvent() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSystem<&idleWithEvent>(oly::app::Update{}, "announcer");
 
     engine.frame(0.0);
@@ -316,6 +340,7 @@ namespace {
   struct Ping {
     uint32_t value;
   };
+
   struct Echo {
     uint32_t depth;
   };
@@ -343,6 +368,7 @@ namespace {
 
     world.spawn(BlockCell{});
     engine.addSystem<&emitsFromBlock>(Update{}, "emitter");
+
     engine.frame(0.0);
     engine.frame(1.0 / 60.0);
   }
@@ -357,6 +383,7 @@ namespace {
 
     world.spawn(BlockCell{});
     engine.addSystem<&nestsParallelLoops>(Update{}, "nester");
+
     engine.frame(0.0);
     engine.frame(1.0 / 60.0);
   }
@@ -412,6 +439,7 @@ namespace {
 
     world.insertResource(Neighbour{world.spawn(BlockCell{}, Vitality{1})});
     engine.addSystem<System>(Update{}, "reader");
+
     engine.frame(0.0);
     engine.frame(1.0 / 60.0);
   }
@@ -438,6 +466,7 @@ namespace {
   void onDuringFrame() {
     oly::ecs::World world;
     Engine engine(world);
+
     world.insertResource(EngineHandle{&engine});
     engine.declareEvent<Ping>();
     engine.addSystem<&onFromSystem>(Update{}, "registrar");
@@ -453,6 +482,7 @@ namespace {
   void declareEventDuringFrame() {
     oly::ecs::World world;
     Engine engine(world);
+
     world.insertResource(EngineHandle{&engine});
     engine.addSystem<&declareEventFromSystem>(Update{}, "declarer");
 
@@ -467,6 +497,7 @@ namespace {
   void declareActionDuringFrame() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSystem<&declareActionFromSystem>(Update{}, "declarer");
 
     engine.frame(0.0);
@@ -478,6 +509,7 @@ namespace {
     oly::ecs::World secondWorld;
     Engine first(firstWorld);
     Engine second(secondWorld);
+
     const oly::input::ButtonAction handle = oly::input::buttonAction("death::first_only");
 
     first.declareAction(handle.id);
@@ -491,6 +523,7 @@ namespace {
   void eventRoundLimit() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareEvent<Echo>("Echo");
     engine.on<Echo>("loop", emitEchoAgain);
     engine.emit(Echo{0});
@@ -506,6 +539,7 @@ namespace {
   void eventsWrongType() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareEvent<Ping>();
     engine.declareEvent<Echo>();
     engine.on<Ping>("wrong", readWrongType);
@@ -560,6 +594,7 @@ namespace {
   void taskPayloadWrongType() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.schedule().after(0.0, readWrongPayload, Mark{1});
 
     engine.frame(0.0);
@@ -580,6 +615,7 @@ namespace {
   void declareMachineDuringFrame() {
     oly::ecs::World world;
     Engine engine(world);
+
     world.insertResource(EngineHandle{&engine});
     engine.addSystem<&declareMachineFromSystem>(Update{}, "declarer");
 
@@ -598,6 +634,7 @@ namespace {
   void requestStateOutOfRange() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareMachine(machines::game);
 
     engine.requestState(State{machines::game.id, 5});
@@ -606,6 +643,7 @@ namespace {
   void machineUnresolved() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareMachine(machines::game);
 
     engine.requestState(State{0, 0});
@@ -614,6 +652,7 @@ namespace {
   void machineUndeclared() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareMachine(machines::game);
 
     engine.requestState(machines::assault);
@@ -630,6 +669,7 @@ namespace {
   void stateRequestConflict() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareMachine(machines::game);
     engine.addSystem<&requestGameA>(Update{}, "a");
     engine.addSystem<&requestGameB>(Update{}, "b");
@@ -644,6 +684,7 @@ namespace {
   void requestOtherMachine() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareMachine(machines::game);
     engine.declareMachine(machines::waves);
     engine.addSystem<&requestOtherMachineFromSystem>(Update{}, "requester");
@@ -655,6 +696,7 @@ namespace {
   void machineSecondParent() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareMachine(machines::game);
     engine.declareMachine(machines::boss);
     engine.declareMachine(machines::waves);
@@ -667,6 +709,7 @@ namespace {
   void machineCycle() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareMachine(machines::game);
     engine.declareMachine(machines::waves);
     engine.bindSubMachine(machines::game, machines::assault);
@@ -682,6 +725,7 @@ namespace {
   void onEnterDuringFrame() {
     oly::ecs::World world;
     Engine engine(world);
+
     world.insertResource(EngineHandle{&engine});
     engine.declareMachine(machines::game);
     engine.addSystem<&onEnterFromSystem>(Update{}, "registrar");
@@ -697,6 +741,7 @@ namespace {
   void systemStatesDuringFrame() {
     oly::ecs::World world;
     Engine engine(world);
+
     world.insertResource(EngineHandle{&engine});
     engine.declareMachine(machines::game);
     engine.addSystem<&setSystemStatesFromSystem>(Update{}, "restrictor");
@@ -716,12 +761,17 @@ namespace {
   void scopeDeadEntity() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareMachine(machines::game);
+
     const oly::ecs::Entity entity = world.spawn();
+
     world.destroy(entity);
+
     engine.requestState(machines::menu);
     engine.frame(0.0);
     engine.frame(1.0 / 60);
+
     engine.schedule().after(0.0, scopeGameFromTask, entity);
 
     engine.frame(2.0 / 60);
@@ -730,6 +780,7 @@ namespace {
   void scopeInactiveMachine() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareMachine(machines::game);
     engine.declareMachine(machines::waves);
     engine.bindSubMachine(machines::waves, machines::playing);
@@ -742,6 +793,7 @@ namespace {
   void scopeUndeclaredMachine() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareMachine(machines::game);
     engine.schedule().after(0.0, scopeWavesFromTask, world.spawn());
 
@@ -752,7 +804,9 @@ namespace {
   void systemStateMaskUndeclared() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareMachine(machines::game);
+
     const auto system = engine.addSystem<&idle>(Update{}, "s").id();
 
     engine.setSystemStateMask(system, machines::game, 0b1000);
@@ -761,6 +815,7 @@ namespace {
   void systemStatesUnknownSystem() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareMachine(machines::game);
 
     engine.setSystemStateMask(7, machines::game, 0b1);
@@ -769,6 +824,7 @@ namespace {
   void handlerStatesUnknownHandler() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareMachine(machines::game);
 
     engine.setHandlerStateMask(7, machines::game, 0b1);
@@ -785,6 +841,7 @@ namespace {
   void installPluginTwice() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.installPlugin<ProbePlugin>();
 
     engine.installPlugin<ProbePlugin>();
@@ -793,6 +850,7 @@ namespace {
   void declareReflectionTwice() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareReflection({});
 
     engine.declareReflection({});
@@ -801,6 +859,7 @@ namespace {
   void declareReflectionAfterFirstFrame() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.frame(0.0);
 
     engine.declareReflection({});
@@ -813,6 +872,7 @@ namespace {
   void saveInsideSystem() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareReflection(clockTable);
     world.insertResource(EngineHandle{&engine});
     engine.addSystem<&saveFromSystem>(Update{}, "saver");
@@ -831,6 +891,7 @@ namespace {
   void saveWithPendingTask() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareReflection(clockTable);
     engine.schedule().after(1.0, nothingTask);
 
@@ -840,6 +901,7 @@ namespace {
   void saveWithPendingStateRequest() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareReflection(clockTable);
     engine.declareMachine(machines::game);
     engine.requestState(machines::menu);
@@ -850,6 +912,7 @@ namespace {
   void saveComponentWithoutStableId() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareReflection(clockTable);
     world.spawn(Unannounced{1});
 
@@ -859,6 +922,7 @@ namespace {
   void restoreAfterFirstFrame() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareReflection(clockTable);
     engine.frame(0.0);
 
@@ -868,6 +932,7 @@ namespace {
   void restoreOnUsedWorld() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareReflection(clockTable);
     world.spawn(Unannounced{1});
 
@@ -878,10 +943,12 @@ namespace {
     oly::ecs::World source;
     Engine sourceEngine(source);
     sourceEngine.declareReflection(clockTable);
+
     const std::vector<std::byte> bytes = sourceEngine.save();
 
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareReflection(clockTable);
     engine.restore(bytes);
 
@@ -909,6 +976,7 @@ namespace {
   void saveResourceAfterFirstFrame() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.frame(0.0);
 
     engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
@@ -918,10 +986,12 @@ namespace {
     oly::ecs::World source;
     Engine sourceEngine(source);
     sourceEngine.declareReflection(clockTable);
+
     const std::vector<std::byte> bytes = sourceEngine.save();
 
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareReflection(clockTable);
     engine.restore(bytes);
 
@@ -931,6 +1001,7 @@ namespace {
   void saveResourceTypeTwice() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
 
     engine.saveResource<Journal>("app_death::Other", writeJournal, readJournal);
@@ -939,6 +1010,7 @@ namespace {
   void saveResourceNameTwice() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
 
     engine.saveResource<Diary>("app_death::Journal", writeDiary, readDiary);
@@ -947,6 +1019,7 @@ namespace {
   void saveResourceNamedAsSchemaType() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareReflection(clockTable);
 
     engine.saveResource<Journal>("app::Clock", writeJournal, readJournal);
@@ -955,6 +1028,7 @@ namespace {
   void schemaTypeNamedAsSavedResource() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.saveResource<Journal>("app::Clock", writeJournal, readJournal);
 
     engine.declareReflection(clockTable);
@@ -963,6 +1037,7 @@ namespace {
   void saveWithoutSavedResource() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareReflection(clockTable);
     engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
 
@@ -972,6 +1047,7 @@ namespace {
   void restoreWithoutSavedResource() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.declareReflection(clockTable);
     engine.saveResource<Journal>("app_death::Journal", writeJournal, readJournal);
 
@@ -981,6 +1057,7 @@ namespace {
   void installPluginAfterFirstFrame() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.frame(0.0);
 
     engine.installPlugin<ProbePlugin>();
@@ -1000,6 +1077,7 @@ namespace {
 
   void configLeftOver() {
     oly::app::PluginConfigs configs;
+
     configs.set<ConfiguredPlugin>({});
 
     configs.checkAllTaken();
@@ -1008,6 +1086,7 @@ namespace {
   void pluginNotInstalled() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.installPlugin<ProbePlugin>();
 
     engine.plugin<MissingPlugin>();
@@ -1058,6 +1137,7 @@ namespace {
   void twoFrameProvidersWithoutChoice() {
     oly::ecs::World world;
     Engine engine(world);
+
     provideDeathDevice(engine, "first");
     provideDeathDevice(engine, "second");
 
@@ -1067,6 +1147,7 @@ namespace {
   void chooseAbsentFrameProvider() {
     oly::ecs::World world;
     Engine engine(world);
+
     provideDeathDevice(engine, "first");
     engine.chooseFrameService<oly::app::GpuDevice>("ghost");
 
@@ -1076,6 +1157,7 @@ namespace {
   void provideFrameServiceTwice() {
     oly::ecs::World world;
     Engine engine(world);
+
     provideDeathDevice(engine, "first");
 
     provideDeathDevice(engine, "first");
@@ -1084,6 +1166,7 @@ namespace {
   void provideFrameServiceAfterResolution() {
     oly::ecs::World world;
     Engine engine(world);
+
     provideDeathDevice(engine, "first");
     engine.frameService<oly::app::GpuDevice>();
 
@@ -1093,11 +1176,13 @@ namespace {
   void frameServiceCycle() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.provideFrameService<oly::app::GpuDevice, DeathDevice>("device", [](Engine& owner) {
       owner.frameService<oly::app::HostWindow>();
 
       return std::make_unique<DeathDevice>();
     });
+
     engine.provideFrameService<oly::app::HostWindow, DeathWindow>("window", [](Engine& owner) {
       owner.frameService<oly::app::GpuDevice>();
 
@@ -1110,6 +1195,7 @@ namespace {
   void twoProvidersWithoutChoice() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.provideService<Greeter>("loud", std::make_unique<LoudGreeter>());
     engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
 
@@ -1119,6 +1205,7 @@ namespace {
   void chooseAbsentProvider() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
     engine.chooseService<Greeter>("ghost");
 
@@ -1128,6 +1215,7 @@ namespace {
   void provideServiceTwice() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
 
     engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
@@ -1136,6 +1224,7 @@ namespace {
   void provideServiceAfterResolution() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
     engine.service<Greeter>();
 
@@ -1145,6 +1234,7 @@ namespace {
   void chooseServiceAfterResolution() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
     engine.frame(0.0);
 
@@ -1158,6 +1248,7 @@ namespace {
   void twoAssetSourcesWithoutChoice() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.provideService<oly::assets::AssetSource>("memory", std::make_unique<oly::assets::MemorySource>());
     engine.assets().registerLoader<DeathText>(".txt", loadDeathText);
 
@@ -1167,6 +1258,7 @@ namespace {
   void provideAssetSourceAfterLoad() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.provideService<oly::assets::AssetSource>("memory", std::make_unique<oly::assets::MemorySource>());
     engine.chooseService<oly::assets::AssetSource>("memory");
     engine.assets().registerLoader<DeathText>(".txt", loadDeathText);
@@ -1180,6 +1272,7 @@ namespace {
   void assetServerUnordered() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSystem<&loadWithServer>(Update{}, "loadA");
     engine.addSystem<&loadWithServer>(Update{}, "loadB");
 
@@ -1201,6 +1294,7 @@ namespace {
   void frameResourceConflict() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.insertFrameResource(DeathCounter{});
     engine.addSystem<&bumpCounter>(oly::app::Render{}, "bumpA");
     engine.addSystem<&bumpCounter>(oly::app::Render{}, "bumpB");
@@ -1211,6 +1305,7 @@ namespace {
   void frameResourceInFixedStep() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.insertFrameResource(DeathCounter{});
     engine.addSystem<&readSurface>(Update{}, "readSurface");
 
@@ -1228,6 +1323,7 @@ namespace {
   void snapshotAddedTwice() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSnapshot<DeathSnapshot>();
     engine.addSnapshot<DeathSnapshot>();
   }
@@ -1235,6 +1331,7 @@ namespace {
   void snapshotNotAdded() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSystem<&fillSnapshot>(oly::app::Extract{}, "fill");
 
     engine.frame(0.0);
@@ -1243,6 +1340,7 @@ namespace {
   void extractWhilePaused() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSystem<&idle>(oly::app::Extract{}, "extractIdle").whilePaused();
   }
 
@@ -1267,6 +1365,7 @@ namespace {
   void queryInRender() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSystem<&drawFromWorld>(oly::app::Render{}, "draw");
 
     engine.frame(0.0);
@@ -1275,6 +1374,7 @@ namespace {
   void resourceInRender() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSystem<&drawFromResource>(oly::app::Render{}, "draw");
 
     engine.frame(0.0);
@@ -1283,6 +1383,7 @@ namespace {
   void commandsInRender() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSystem<&drawWithCommands>(oly::app::Render{}, "draw");
 
     engine.frame(0.0);
@@ -1291,6 +1392,7 @@ namespace {
   void backSnapshotInRender() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.addSnapshot<DeathSnapshot>();
     engine.addSystem<&drawIntoBack>(oly::app::Render{}, "draw");
 
@@ -1300,6 +1402,7 @@ namespace {
   void frameParameterInPluginFixedPhase() {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.insertFrameResource(DeathCounter{});
     engine.addSystem<&bumpCounter>(LatePhase{}, "bumpLate");
     engine.addPhase<LatePhase>(oly::app::FixedStep{});
@@ -1312,6 +1415,7 @@ namespace {
     void (*run)();
     std::vector<const char*> required;
   };
+
 }
 
 int main(int argumentCount, char** arguments) {
@@ -1438,8 +1542,11 @@ int main(int argumentCount, char** arguments) {
 
     g_required = &testCase.required;
     oly::core::setAssertHandler(&handler);
+
     testCase.run();
+
     std::fprintf(stderr, "assert did not fire\n");
+
     return 1;
   }
 

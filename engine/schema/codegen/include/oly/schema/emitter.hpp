@@ -9,6 +9,7 @@
 #include "oly/schema/schema.hpp"
 
 namespace oly::schema {
+
   struct EmittedFile {
     std::filesystem::path path;
     std::string contents;
@@ -29,4 +30,5 @@ namespace oly::schema {
 
   // The C++ emitters first (C++ is the engine language, not a client), then the registered ones in registration order.
   std::span<const Emitter> emitters();
+
 }

@@ -10,6 +10,7 @@
 #include "oly/input/action_map.hpp"
 
 namespace oly::capi {
+
   // Each entry carries the stable id of its qualified name: it is what a client resolves.
   struct SchemaEvent {
     std::string_view name;
@@ -32,4 +33,5 @@ namespace oly::capi {
   std::span<const SchemaAction> schemaActions();
   // Resolves every machine of the schema, so findMachine and findState know them.
   std::span<const oly::app::Machine> schemaMachines();
+
 }

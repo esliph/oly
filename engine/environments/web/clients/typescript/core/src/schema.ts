@@ -138,15 +138,12 @@ export interface State<Name extends string = string> {
 /** What one `.oly` file declares: the game's, or a plugin's. A client imports the namespaces it uses. */
 export interface Namespace {
   readonly name: string;
-  /** Components and tags. */
   readonly types: readonly SchemaType[];
   readonly events: readonly EventType[];
   readonly structs: readonly StructType[];
   readonly enums: readonly EnumType[];
   readonly resources: readonly ResourceType[];
-  /** Input actions. */
   readonly actions: readonly ActionType[];
   readonly machines: readonly Machine[];
-  /** The states of the machines of this namespace. */
   readonly states: readonly State[];
 }

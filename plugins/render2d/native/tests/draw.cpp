@@ -34,6 +34,7 @@ using oly::render2d::ViewCenter;
 using render2d_testing::Rgba;
 
 namespace {
+
   constexpr Rgba Black{0, 0, 0, 255};
   constexpr Rgba Red{255, 0, 0, 255};
   constexpr Rgba Blue{0, 0, 255, 255};
@@ -52,9 +53,11 @@ namespace {
       std::filesystem::remove_all(path_);
       std::filesystem::create_directories(path_);
     }
+
     ~AssetFolder() {
       std::filesystem::remove_all(path_);
     }
+
     AssetFolder(const AssetFolder&) = delete;
     AssetFolder& operator=(const AssetFolder&) = delete;
 
@@ -126,10 +129,12 @@ namespace {
       return render2d_testing::capturedPixel(engine, x, y);
     }
   };
+
 }
 
 TEST_CASE("a sprite is drawn at its WorldTransform in the letterboxed logical area") {
   Session session;
+
   session.spawnSprite(session.red, 0);
 
   session.frames(3);
@@ -141,6 +146,7 @@ TEST_CASE("a sprite is drawn at its WorldTransform in the letterboxed logical ar
 
 TEST_CASE("a tile chunk draws its tiles and an empty tile draws nothing") {
   Session session;
+
   session.spawnChunk(0);
 
   session.frames(3);
@@ -151,6 +157,7 @@ TEST_CASE("a tile chunk draws its tiles and an empty tile draws nothing") {
 
 TEST_CASE("a tile index past the atlas's rectangles draws nothing") {
   Session session;
+
   session.spawnChunk(7);
 
   session.frames(3);
@@ -160,6 +167,7 @@ TEST_CASE("a tile index past the atlas's rectangles draws nothing") {
 
 TEST_CASE("the view's center and zoom move the picture") {
   Session session;
+
   session.spawnSprite(session.red, 0);
   session.engine.frameResource<View>() = View{2.0f, ViewCenter{40.0f, 50.0f}};
 
@@ -170,6 +178,7 @@ TEST_CASE("the view's center and zoom move the picture") {
 
 TEST_CASE("a higher layer draws over a lower one whatever the spawn order") {
   Session session;
+
   session.spawnSprite(session.green, 1);
   session.spawnSprite(session.red, 0);
 
@@ -180,6 +189,7 @@ TEST_CASE("a higher layer draws over a lower one whatever the spawn order") {
 
 TEST_CASE("a higher depth draws over a lower one of another atlas in the same layer") {
   Session session;
+
   session.spawnSprite(session.red, 0, 2.0f);
   session.spawnSprite(session.green, 0, 1.0f);
 
@@ -190,9 +200,12 @@ TEST_CASE("a higher depth draws over a lower one of another atlas in the same la
 
 TEST_CASE("changing the atlas file redraws with its new pixels") {
   Session session;
+
   session.spawnSprite(session.red, 0);
   session.frames(3);
+
   const Rgba before = session.pixel(LogicalLeft + 40, 50);
+
   session.folder.writeAtlas("red.atlas", Blue);
 
   session.engine.assets().pollNow();
@@ -204,6 +217,7 @@ TEST_CASE("changing the atlas file redraws with its new pixels") {
 
 TEST_CASE("an atlas too large for a texture is not drawn and the frames keep running") {
   Session session;
+
   session.folder.writeAtlas("huge.atlas", Blue, 16385);
   session.spawnSprite(session.red, 0);
   session.spawnSprite(session.engine.assets().load<Atlas>("huge.atlas"), 1);
@@ -215,8 +229,11 @@ TEST_CASE("an atlas too large for a texture is not drawn and the frames keep run
 
 TEST_CASE("pipelined: a tile edit stays drawn on the frames of both snapshot instances") {
   Session session(true);
+
   const oly::ecs::Entity chunk = session.spawnChunk(0);
+
   session.frames(6);
+
   std::vector<Rgba> drawn;
   std::vector<Rgba> expected;
 

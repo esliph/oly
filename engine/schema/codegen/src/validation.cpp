@@ -5,7 +5,9 @@
 #include <string>
 
 namespace oly::schema {
+
   namespace {
+
     // The names become C++ identifiers (struct names, fields, handles).
     constexpr std::string_view cppReservedWords[] = {
       "class", "struct", "int", "float", "double", "char", "long", "short", "unsigned", "signed", "bool", "void", "auto", "return",
@@ -104,6 +106,18 @@ namespace oly::schema {
       return declarations;
     }
 
+    std::string_view camelCaseKindName(DeclarationKind kind) {
+      if (kind == DeclarationKind::Action) {
+        return "action";
+      }
+
+      if (kind == DeclarationKind::Machine) {
+        return "machine";
+      }
+
+      return "state";
+    }
+
     void validateName(const Schema& schema, const Declaration& declaration) {
       const bool isType = declaration.type != nullptr;
 
@@ -116,8 +130,7 @@ namespace oly::schema {
       }
 
       if (!isType && !isCamelCase(*declaration.name)) {
-        const std::string_view what = declaration.kind == DeclarationKind::Action ? "action" : (declaration.kind == DeclarationKind::Machine ? "machine" : "state");
-        throw SchemaError(schema.fileName, declaration.location, camelCaseMessage(what, *declaration.name) + ": use camelCase ([a-z][A-Za-z0-9]*) and avoid C++ reserved words");
+        throw SchemaError(schema.fileName, declaration.location, camelCaseMessage(camelCaseKindName(declaration.kind), *declaration.name) + ": use camelCase ([a-z][A-Za-z0-9]*) and avoid C++ reserved words");
       }
     }
 
@@ -156,7 +169,9 @@ namespace oly::schema {
         throw SchemaError(schema.fileName, declaration.location, "component " + type.name + " has no fields: use tag " + type.name);
       }
 
-      if (type.fields.empty() && declaration.kind != DeclarationKind::Component && declaration.kind != DeclarationKind::Tag) {
+      const bool needsFields = declaration.kind != DeclarationKind::Component && declaration.kind != DeclarationKind::Tag;
+
+      if (type.fields.empty() && needsFields) {
         throw SchemaError(schema.fileName, declaration.location, std::string(typeKindName(type.kind)) + " " + type.name + " has no fields: " + withArticle(type.kind) + " needs at least one field");
       }
 
@@ -172,6 +187,7 @@ namespace oly::schema {
         }
       }
     }
+
   }
 
   void validateSchema(const Schema& schema) {
@@ -212,4 +228,5 @@ namespace oly::schema {
       }
     }
   }
+
 }

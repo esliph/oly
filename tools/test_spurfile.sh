@@ -10,6 +10,7 @@ DOCKER_LOG=$work/docker.log
 CMAKE_LOG=$work/cmake.log
 CTEST_LOG=$work/ctest.log
 export DOCKER_LOG CMAKE_LOG CTEST_LOG
+
 mkdir -p "$stubs" "$windowsStubs"
 
 cat > "$stubs/docker" << 'EOF'
@@ -139,6 +140,7 @@ check "one checkout keeps its key" [ "$(key_of "$work/one")" = "$(key_of "$work/
 check "on Windows the case of the path does not change the key" [ "$(windows_key_of "$work/case")" = "$(windows_key_of "$work/CASE")" ]
 
 key=$(key_of "$work/one")
+
 run_task "$work/one" clean
 
 check "clean succeeds" exit_is 0
@@ -149,6 +151,7 @@ export DOCKER_STUB_EXIT
 run_task "$work/one" clean
 
 check "clean fails when Docker fails" exit_is 1
+
 unset DOCKER_STUB_EXIT
 
 TEST_TOOLCHAIN=dev
@@ -199,6 +202,7 @@ run_task "$work/one" check ecs
 
 check "a failed build fails the check" exit_is 1
 check "a failed build does not reach ctest" log_is_empty "$CTEST_LOG"
+
 unset CMAKE_STUB_BUILD_EXIT
 
 TEST_PARALLEL=1
@@ -209,6 +213,7 @@ check "check keeps the parallelism of the host" ctest_parallel_is 1
 run_task "$work/one" test
 
 check "test keeps the parallelism of the host" ctest_parallel_is 1
+
 TEST_PARALLEL=
 
 run_task "$work/one" test
@@ -220,6 +225,7 @@ TEST_PRESET=windows
 run_task "$work/one" check ecs
 
 check "the windows image runs one test at a time" ctest_parallel_is ""
+
 TEST_TOOLCHAIN=
 TEST_PRESET=
 

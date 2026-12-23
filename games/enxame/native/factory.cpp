@@ -3,6 +3,7 @@
 #include "systems.hpp"
 
 namespace enxame {
+
   void moveBeltItems(oly::app::Query<game::BeltItem, oly::essentials2d::Position> items, oly::app::Lookup<game::Assembler> assemblers, oly::app::Res<const Belts> belts, oly::app::Res<const FactoryParameters> factory, oly::app::Commands commands, const oly::app::StepInfo& step) {
     const float beltLength = static_cast<float>(factory->beltTiles) * factory->tileSize;
     const float distance = factory->itemSpeed * step.fixedDeltaTime;
@@ -42,4 +43,5 @@ namespace enxame {
       commands.spawn(game::BeltItem{assembler.belt, 0.0f}, oly::essentials2d::Position{0.0f, static_cast<float>(assembler.belt) * factory->beltSpacing});
     });
   }
+
 }

@@ -19,6 +19,7 @@ using oly::app::Update;
 using oly::app::UpdateBefore;
 
 namespace {
+
   void idleRender(const oly::app::StepInfo&) {}
 
   struct Fixture {
@@ -50,6 +51,7 @@ namespace {
 
     for (int index = 0; index < count; ++index) {
       names.push_back("s" + std::to_string(index));
+
       auto registration = fixture.engine.addSystem<&recordName>(Update{}, names.back());
 
       if (index > 0) {
@@ -59,10 +61,12 @@ namespace {
 
     return names;
   }
+
 }
 
 TEST_CASE("timing off: a frame records no system and no flush") {
   Fixture fixture;
+
   fixture.engine.addSystem<&recordName>(Update{}, "update");
   fixture.engine.frame(0.0);
 
@@ -70,6 +74,7 @@ TEST_CASE("timing off: a frame records no system and no flush") {
 
   CHECK(fixture.engine.systemTimings().empty());
   CHECK(fixture.engine.flushTimings().empty());
+
   CHECK_INVARIANTS(fixture.world);
 }
 
@@ -79,12 +84,14 @@ TEST_CASE("timing on: one entry per system, in dispatch order, with its id and p
   const auto update = fixture.engine.addSystem<&recordName>(Update{}, "update").id();
   const auto before = fixture.engine.addSystem<&recordName>(UpdateBefore{}, "before").id();
   const auto extract = fixture.engine.addSystem<&recordName>(Extract{}, "extract").id();
+
   fixture.engine.setTimingEnabled(true);
   fixture.engine.frame(0.0);
 
   fixture.step();
 
   const std::span<const SystemTiming> timings = fixture.engine.systemTimings();
+
   REQUIRE(timings.size() == 4);
   CHECK(namesOf(timings) == std::vector<std::string>{"before", "update", "last", "extract"});
   CHECK(timings[0].system == before);
@@ -98,13 +105,17 @@ TEST_CASE("timing on: one entry per system, in dispatch order, with its id and p
   CHECK(timings[1].ran);
   CHECK(timings[2].ran);
   CHECK(timings[3].ran);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("a system skipped by the pause or by its states has ran false and 0 ns") {
   Fixture fixture;
+
   fixture.engine.declareMachine(machines::game);
+
   const auto playing = machines::playing;
+
   fixture.engine.addSystem<&recordName>(Update{}, "gameplay");
   fixture.engine.addSystem<&recordName>(Update{}, "paused").after("gameplay").whilePaused();
   fixture.engine.addSystem<&recordName>(Update{}, "restricted").after("paused").whilePaused().inStates({playing});
@@ -115,23 +126,27 @@ TEST_CASE("a system skipped by the pause or by its states has ran false and 0 ns
   fixture.step();
 
   const std::span<const SystemTiming> timings = fixture.engine.systemTimings();
+
   REQUIRE(timings.size() == 3);
   CHECK_FALSE(timings[0].ran);
   CHECK(timings[0].nanoseconds == 0);
   CHECK(timings[1].ran);
   CHECK_FALSE(timings[2].ran);
   CHECK(timings[2].nanoseconds == 0);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("each gameplay phase, Extract, Render and RebuildDerived has its flush entry, in run order") {
   Fixture fixture;
+
   fixture.engine.setTimingEnabled(true);
   fixture.engine.frame(0.0);
 
   fixture.step();
 
   const std::span<const FlushTiming> flushes = fixture.engine.flushTimings();
+
   REQUIRE(flushes.size() == 6);
   CHECK(flushes[0].phase == fixture.engine.phaseId<oly::app::RebuildDerived>());
   CHECK(flushes[1].phase == fixture.engine.phaseId<oly::app::UpdateBefore>());
@@ -139,11 +154,13 @@ TEST_CASE("each gameplay phase, Extract, Render and RebuildDerived has its flush
   CHECK(flushes[3].phase == fixture.engine.phaseId<oly::app::UpdateAfter>());
   CHECK(flushes[4].phase == fixture.engine.phaseId<oly::app::Extract>());
   CHECK(flushes[5].phase == fixture.engine.phaseId<oly::app::Render>());
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("a flush lies after its phase's systems and before the next phase") {
   Fixture fixture;
+
   fixture.engine.addSystem<&recordName>(UpdateBefore{}, "before");
   fixture.engine.addSystem<&recordName>(Update{}, "update");
   fixture.engine.setTimingEnabled(true);
@@ -153,6 +170,7 @@ TEST_CASE("a flush lies after its phase's systems and before the next phase") {
 
   const std::span<const SystemTiming> timings = fixture.engine.systemTimings();
   const std::span<const FlushTiming> flushes = fixture.engine.flushTimings();
+
   REQUIRE(timings.size() == 2);
   REQUIRE(flushes.size() == 6);
 
@@ -172,6 +190,7 @@ TEST_CASE("a flush lies after its phase's systems and before the next phase") {
 
 TEST_CASE("a render phase records an empty flush at its end") {
   Fixture fixture;
+
   fixture.engine.addSystem<&idleRender>(Render{}, "draw");
   fixture.engine.setTimingEnabled(true);
   fixture.engine.frame(0.0);
@@ -180,6 +199,7 @@ TEST_CASE("a render phase records an empty flush at its end") {
 
   const std::span<const SystemTiming> timings = fixture.engine.systemTimings();
   const FlushTiming flush = fixture.engine.flushTimings().back();
+
   REQUIRE(timings.size() == 1);
   REQUIRE(flush.phase == fixture.engine.phaseId<oly::app::Render>());
   CHECK(flush.startNanoseconds == flush.endNanoseconds);
@@ -189,6 +209,7 @@ TEST_CASE("a render phase records an empty flush at its end") {
 
 TEST_CASE("a frame with no fixed step keeps the record of the last step") {
   Fixture fixture;
+
   fixture.engine.addSystem<&recordName>(Update{}, "update");
   fixture.engine.setTimingEnabled(true);
   fixture.engine.frame(0.0);
@@ -198,23 +219,29 @@ TEST_CASE("a frame with no fixed step keeps the record of the last step") {
 
   CHECK(fixture.log.count("update") == 1);
   CHECK(fixture.engine.systemTimings()[0].ran);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("systems added while timing is on are recorded with their names") {
   Fixture fixture;
+
   fixture.engine.setTimingEnabled(true);
+
   const std::vector<std::string> expected = addNumberedSystems(fixture, 40);
+
   fixture.engine.frame(0.0);
 
   fixture.step();
 
   CHECK(namesOf(fixture.engine.systemTimings()) == expected);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("turning timing off empties the record") {
   Fixture fixture;
+
   fixture.engine.addSystem<&recordName>(Update{}, "update");
   fixture.engine.setTimingEnabled(true);
   fixture.engine.frame(0.0);
@@ -225,12 +252,14 @@ TEST_CASE("turning timing off empties the record") {
   CHECK_FALSE(fixture.engine.timingEnabled());
   CHECK(fixture.engine.systemTimings().empty());
   CHECK(fixture.engine.flushTimings().empty());
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 // The web build has no threads: its pool takes only a threadCount of 1, so these cases run on native only.
 #if !defined(__EMSCRIPTEN__)
 namespace {
+
   void sumBlocks(oly::app::Query<const A> query) {
     query.eachBlockParallel([](oly::app::BlockContext<oly::app::NoOutput>&, std::span<const A> values) {
       volatile uint64_t sink = 0;
@@ -277,11 +306,13 @@ namespace {
       return engine.systemTimings().front();
     }
   };
+
 }
 
 TEST_CASE("timing on: a system with a parallel query records its span, its thread and one record per thread that took blocks") {
   ThreadedFixture fixture;
   const auto parallel = fixture.engine.addSystem<&sumBlocks>(Update{}, "parallel").id();
+
   fixture.engine.setTimingEnabled(true);
   fixture.engine.frame(0.0);
 
@@ -289,8 +320,6 @@ TEST_CASE("timing on: a system with a parallel query records its span, its threa
 
   const SystemTiming& timing = fixture.timingOf(parallel);
   const std::span<const oly::app::BlockTiming> blocks = fixture.engine.blockTimings(parallel);
-  uint32_t total = 0;
-  std::vector<uint32_t> threads;
 
   CHECK(timing.ran);
   CHECK(timing.blocks == 8);
@@ -298,6 +327,9 @@ TEST_CASE("timing on: a system with a parallel query records its span, its threa
   CHECK(timing.nanoseconds == timing.endNanoseconds - timing.startNanoseconds);
   CHECK(timing.thread < 4);
   REQUIRE_FALSE(blocks.empty());
+
+  uint32_t total = 0;
+  std::vector<uint32_t> threads;
 
   for (const oly::app::BlockTiming& block : blocks) {
     CHECK(block.thread < 4);
@@ -319,6 +351,7 @@ TEST_CASE("timing on: a system with a parallel query records its span, its threa
 TEST_CASE("timing on: a system with no parallel query has no blocks and no block records") {
   ThreadedFixture fixture;
   const auto plain = fixture.engine.addSystem<&recordName>(Update{}, "plain").id();
+
   fixture.world.insertResource(Log());
   fixture.engine.setTimingEnabled(true);
   fixture.engine.frame(0.0);
@@ -333,6 +366,7 @@ TEST_CASE("timing on: a system with no parallel query has no blocks and no block
 TEST_CASE("timing off: there are no block records") {
   ThreadedFixture fixture;
   const auto parallel = fixture.engine.addSystem<&sumBlocks>(Update{}, "parallel").id();
+
   fixture.engine.frame(0.0);
 
   fixture.step();
@@ -343,11 +377,14 @@ TEST_CASE("timing off: there are no block records") {
 #endif
 
 namespace {
+
   void idleStep(const oly::app::StepInfo&) {}
+
 }
 
 TEST_CASE("frameTiming holds the bounds of the last frame, and zeros while timing is off") {
   Fixture fixture;
+
   fixture.engine.addSystem<&idleStep>(Update{}, "idle");
   fixture.engine.setTimingEnabled(true);
 

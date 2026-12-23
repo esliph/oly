@@ -6,7 +6,9 @@
 #include <string_view>
 
 namespace oly::schema {
+
   namespace {
+
     std::string stableIdLiteral(core::StableId stableId) {
       return std::format("0x{:x}u", stableId);
     }
@@ -97,11 +99,17 @@ namespace oly::schema {
 
       if (field.kind == FieldKind::Handle) {
         element = "oly::assets::Handle<::" + cppNamespaceOf(schema, field.typeNamespace) + "::" + field.typeName + ">";
+      } else if (field.kind != FieldKind::Scalar && field.typeNamespace == owner.namespaceName) {
+        element = field.typeName;
       } else if (field.kind != FieldKind::Scalar) {
-        element = field.typeNamespace == owner.namespaceName ? field.typeName : "::" + cppNamespaceOf(schema, field.typeNamespace) + "::" + field.typeName;
+        element = "::" + cppNamespaceOf(schema, field.typeNamespace) + "::" + field.typeName;
       }
 
-      return field.arrayLength == 0 ? element : "std::array<" + element + ", " + std::to_string(field.arrayLength) + ">";
+      if (field.arrayLength == 0) {
+        return element;
+      }
+
+      return "std::array<" + element + ", " + std::to_string(field.arrayLength) + ">";
     }
 
     std::string emitEnum(const Type& type) {
@@ -145,7 +153,7 @@ namespace oly::schema {
       std::string result;
       bool atLineStart = true;
 
-      for (char character : text) {
+      for (const char character : text) {
         if (atLineStart && character != '\n') {
           result += "  ";
         }
@@ -157,8 +165,7 @@ namespace oly::schema {
       return result;
     }
 
-    // The C++ namespace of a declaration's namespace: the game's, a plugin of the schema's, or the name itself for a
-    // schema parsed alone.
+    // A plugin's schema parsed alone has no PluginInfo, so its namespace is the name itself, as the game's is.
     std::string cppNamespaceOf(const Schema& schema, std::string_view namespaceName) {
       for (const PluginInfo& plugin : schema.plugins) {
         if (plugin.name == namespaceName) {
@@ -169,13 +176,11 @@ namespace oly::schema {
       return std::string(namespaceName);
     }
 
-    // `::game::Turret`: how the generated code and the registry name a type.
     std::string cppFullName(const Schema& schema, const Type& type) {
       return "::" + cppNamespaceOf(schema, type.namespaceName) + "::" + type.name;
     }
 
-    // The types of one namespace in emission order: the enums, structs and assets in source order, which later types use,
-    // then the components and tags, the resources and the events.
+    // The enums, structs and assets come first, in source order, because later types use them.
     std::vector<const Type*> typesOf(const Schema& schema, std::string_view namespaceName) {
       std::vector<const Type*> types;
 
@@ -218,29 +223,37 @@ namespace oly::schema {
       return hasHandle(types) ? "#include \"oly/assets/handle.hpp\"\n" : "";
     }
 
-    // `#include <array>` once, for an array field or a machine's state names, then the machine header.
     std::string arrayAndMachineIncludes(bool hasArrayField, bool hasMachine) {
-      return std::string(hasArrayField || hasMachine ? "#include <array>\n" : "") + (hasMachine ? "#include \"oly/app/machine.hpp\"\n" : "");
+      // The state names of a machine are a std::array too.
+      const std::string arrayInclude = hasArrayField || hasMachine ? "#include <array>\n" : "";
+      const std::string machineInclude = hasMachine ? "#include \"oly/app/machine.hpp\"\n" : "";
+
+      return arrayInclude + machineInclude;
     }
 
-    // One include per other namespace the fields of `types` reference, in install order.
+    std::string pluginHeaderInclude(const PluginInfo& plugin) {
+      const std::string root = plugin.engine ? "oly/" : "";
+      return "#include \"" + root + plugin.name + "/schema.generated.hpp\"\n";
+    }
+
+    bool referencesNamespace(const std::vector<const Type*>& types, std::string_view namespaceName) {
+      const auto isReference = [&](const Field& field) { return field.kind != FieldKind::Scalar && field.typeNamespace == namespaceName; };
+
+      return std::any_of(types.begin(), types.end(), [&](const Type* type) { return std::any_of(type->fields.begin(), type->fields.end(), isReference); });
+    }
+
     std::string dependencyIncludes(const Schema& schema, const PluginInfo& plugin, const std::vector<const Type*>& types) {
       std::string includes;
 
       for (const PluginInfo& other : schema.plugins) {
-        const bool referenced = other.name != plugin.name && std::any_of(types.begin(), types.end(), [&](const Type* type) {
-                                  return std::any_of(type->fields.begin(), type->fields.end(), [&](const Field& field) { return field.kind != FieldKind::Scalar && field.typeNamespace == other.name; });
-                                });
-
-        if (referenced) {
-          includes += "#include \"" + std::string(other.engine ? "oly/" : "") + other.name + "/schema.generated.hpp\"\n";
+        if (other.name != plugin.name && referencesNamespace(types, other.name)) {
+          includes += pluginHeaderInclude(other);
         }
       }
 
       return includes;
     }
 
-    // The machines of one namespace, in schema order.
     std::vector<const Machine*> machinesOf(const Schema& schema, std::string_view namespaceName) {
       std::vector<const Machine*> machines;
 
@@ -253,7 +266,6 @@ namespace oly::schema {
       return machines;
     }
 
-    // Namespaces in merge order: the plugins, then the game.
     std::vector<std::string> namespacesOf(const Schema& schema) {
       std::vector<std::string> namespaces = schema.plugins | std::views::transform(&PluginInfo::name) | std::ranges::to<std::vector>();
       namespaces.push_back(schema.namespaceName.empty() ? std::string(GameNamespace) : schema.namespaceName);
@@ -261,7 +273,6 @@ namespace oly::schema {
       return namespaces;
     }
 
-    // `::waves::Waves`: the scope tag type of a machine.
     std::string cppMachineName(const Schema& schema, const Machine& machine) {
       return "::" + cppNamespaceOf(schema, machine.namespaceName) + "::" + machineTypeName(machine.name);
     }
@@ -364,7 +375,6 @@ namespace oly::schema {
       return handles;
     }
 
-    // The machine and its states are handles resolved when the program starts.
     std::string emitMachines(const std::vector<const Machine*>& machines) {
       std::string handles;
 
@@ -562,13 +572,21 @@ namespace oly::schema {
       return "\"" + std::string(text) + "\"";
     }
 
+    std::string reflectionTypeId(const Field& field) {
+      if (field.kind == FieldKind::Scalar) {
+        return "core::NoStableId";
+      }
+
+      const std::string typeName = qualifiedName(field.typeNamespace, field.typeName);
+
+      return stableIdLiteral(core::stableIdOf(typeName));
+    }
+
     std::string reflectionFields(const Type& type) {
       std::string entries;
 
       for (const Field& field : type.fields) {
-        const std::string typeId = field.kind == FieldKind::Scalar ? "core::NoStableId" : stableIdLiteral(core::stableIdOf(qualifiedName(field.typeNamespace, field.typeName)));
-
-        entries += "    {" + stringLiteral(field.name) + ", core::FieldType::" + std::string(reflectionFieldType(field)) + ", " + std::to_string(field.offset) + ", " + std::to_string(field.arrayLength) + ", " + typeId + "},\n";
+        entries += "    {" + stringLiteral(field.name) + ", core::FieldType::" + std::string(reflectionFieldType(field)) + ", " + std::to_string(field.offset) + ", " + std::to_string(field.arrayLength) + ", " + reflectionTypeId(field) + "},\n";
       }
 
       return entries;
@@ -583,6 +601,7 @@ namespace oly::schema {
 
       return names;
     }
+
   }
 
   std::string emitCppReflection(const Schema& schema) {
@@ -594,6 +613,7 @@ namespace oly::schema {
       for (const Type* type : typesOf(schema, namespaceName)) {
         const std::string fields = reflectionFields(*type);
         const std::string values = reflectionValues(*type);
+
         const std::string fieldsName = fields.empty() ? "{}" : "fields" + std::to_string(position);
         const std::string valuesName = values.empty() ? "{}" : "values" + std::to_string(position);
 
@@ -606,8 +626,9 @@ namespace oly::schema {
         }
 
         const std::string name = qualifiedName(type->namespaceName, type->name);
+        const std::string hasPadding = type->hasPadding ? "true" : "false";
 
-        entries += "      {" + stringLiteral(name) + ", " + stableIdLiteral(type->stableId) + ", core::DescriptorKind::" + std::string(reflectionKind(type->kind)) + ", " + std::to_string(type->layout.size) + ", " + std::to_string(type->layout.alignment) + ", " + (type->hasPadding ? "true" : "false") + ", " + fieldsName + ", " + valuesName + "},\n";
+        entries += "      {" + stringLiteral(name) + ", " + stableIdLiteral(type->stableId) + ", core::DescriptorKind::" + std::string(reflectionKind(type->kind)) + ", " + std::to_string(type->layout.size) + ", " + std::to_string(type->layout.alignment) + ", " + hasPadding + ", " + fieldsName + ", " + valuesName + "},\n";
         ++position;
       }
 
@@ -635,18 +656,23 @@ namespace oly::schema {
     std::string pluginIncludes;
 
     for (const PluginInfo& plugin : schema.plugins) {
-      pluginIncludes += "#include \"" + std::string(plugin.engine ? "oly/" : "") + plugin.name + "/schema.generated.hpp\"\n";
+      pluginIncludes += pluginHeaderInclude(plugin);
     }
 
-    const std::string inputInclude = schema.actions.empty() ? "" : "#include \"oly/input/action_map.hpp\"\n";
     const std::vector<const Type*> gameTypes = typesOf(schema, GameNamespace);
-    const std::string machineInclude = arrayAndMachineIncludes(hasArray(gameTypes), !schema.machines.empty());
-    const std::string blocks = joinBlocks({emitStructsBlock(schema, std::string(GameNamespace), gameTypes, machinesOf(schema, GameNamespace)), emitIdentitiesBlock(schema, gameTypes, machinesOf(schema, GameNamespace)), emitHandlesBlock(schema)});
+    const std::vector<const Machine*> gameMachines = machinesOf(schema, GameNamespace);
 
-    return headerPrologue() + handleInclude(gameTypes) + inputInclude + machineInclude + pluginIncludes + (blocks.empty() ? "" : "\n") + blocks;
+    const std::string inputInclude = schema.actions.empty() ? "" : "#include \"oly/input/action_map.hpp\"\n";
+    const std::string machineInclude = arrayAndMachineIncludes(hasArray(gameTypes), !schema.machines.empty());
+
+    const std::string structsBlock = emitStructsBlock(schema, std::string(GameNamespace), gameTypes, gameMachines);
+    const std::string identitiesBlock = emitIdentitiesBlock(schema, gameTypes, gameMachines);
+    const std::string blocks = joinBlocks({structsBlock, identitiesBlock, emitHandlesBlock(schema)});
+    const std::string separator = blocks.empty() ? "" : "\n";
+
+    return headerPrologue() + handleInclude(gameTypes) + inputInclude + machineInclude + pluginIncludes + separator + blocks;
   }
 
-  // The header of the last plugin of the schema: the plugin whose file the command line named last.
   std::string emitCppPluginHeader(const Schema& schema) {
     if (schema.plugins.empty()) {
       throw SchemaError(schema.fileName, {}, "a plugin header needs a plugin: pass --plugin or --engine-plugin");
@@ -655,12 +681,20 @@ namespace oly::schema {
     const PluginInfo& plugin = schema.plugins.back();
     const std::vector<const Type*> types = typesOf(schema, plugin.name);
     const std::vector<const Machine*> machines = machinesOf(schema, plugin.name);
-    const std::string handles = emitActions(schema.actions, plugin.name) + emitMachines(machines);
-    const std::string inputInclude = handleInclude(types) + std::string(emitActions(schema.actions, plugin.name).empty() ? "" : "#include \"oly/input/action_map.hpp\"\n") + arrayAndMachineIncludes(hasArray(types), !machines.empty()) + dependencyIncludes(schema, plugin, types);
-    const std::string handlesBlock = handles.empty() ? "" : "namespace " + cppNamespace(plugin) + " {\n" + indented(handles) + "}\n";
-    const std::string blocks = joinBlocks({emitStructsBlock(schema, cppNamespace(plugin), types, machines), emitIdentitiesBlock(schema, types, machines), handlesBlock});
 
-    return headerPrologue() + inputInclude + (blocks.empty() ? "" : "\n") + blocks;
+    const std::string actionHandles = emitActions(schema.actions, plugin.name);
+    const std::string handles = actionHandles + emitMachines(machines);
+
+    const std::string inputInclude = actionHandles.empty() ? "" : "#include \"oly/input/action_map.hpp\"\n";
+    const std::string includes = handleInclude(types) + inputInclude + arrayAndMachineIncludes(hasArray(types), !machines.empty()) + dependencyIncludes(schema, plugin, types);
+
+    const std::string structsBlock = emitStructsBlock(schema, cppNamespace(plugin), types, machines);
+    const std::string identitiesBlock = emitIdentitiesBlock(schema, types, machines);
+    const std::string handlesBlock = handles.empty() ? "" : "namespace " + cppNamespace(plugin) + " {\n" + indented(handles) + "}\n";
+    const std::string blocks = joinBlocks({structsBlock, identitiesBlock, handlesBlock});
+    const std::string separator = blocks.empty() ? "" : "\n";
+
+    return headerPrologue() + includes + separator + blocks;
   }
 
   std::string emitCppDeclaration(const Schema& schema) {
@@ -707,4 +741,5 @@ namespace oly::schema {
   std::vector<EmittedFile> emitCppPlugin(const Schema& schema, const std::filesystem::path& target) {
     return {{target / "schema.generated.hpp", emitCppPluginHeader(schema)}};
   }
+
 }

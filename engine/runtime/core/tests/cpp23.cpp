@@ -13,6 +13,7 @@
 #include <vector>
 
 namespace {
+
   enum class Shade : uint8_t { Light = 3,
                                Dark = 7 };
 
@@ -54,6 +55,7 @@ namespace {
 
     std::unreachable();
   }
+
 }
 
 static_assert(std::is_same_v<decltype(std::declval<Holder&>().values()), std::vector<int>&>);

@@ -24,9 +24,10 @@ let contextInternals!: ContextInternals;
 
 /**
  * What SystemContext, HandlerContext, TaskContext and StateContext have in common. Valid only during the call of its system,
- * handler, task or hook; outside it, any use throws ContractError.
+ * handler, task or hook.
  */
 export class EngineContext {
+
   #active = false;
   readonly #actions: ActionMap;
   readonly #scheduler: Scheduler;
@@ -113,8 +114,7 @@ export class EngineContext {
     this.#bridge.engineRequestState(this.#engineHandle, machineIdOf(this.#runtime, state.machine), state.index);
   }
 
-  /** `null` until the first change. Only changes in step 5. */
-  /** The state the machine is in, or `null` while it is not active. */
+  /** `null` while the machine is not active. Only changes in step 5. */
   state(machine: Machine): State | null {
     contextInternals.assertActive(this, "state");
 
@@ -159,9 +159,12 @@ export class EngineContext {
 
     const eventType = eventIndexOf(this.#runtime, type);
     const fieldValues = value as Readonly<Record<string, unknown>> | undefined;
+
     assertKnownFields("emit", null, type, fieldValues ?? {});
 
-    this.#bridge.engineEmit(this.#engineHandle, eventType, writeValue(this.#bridge, type.layout, fieldValues, { operation: "emit", entity: null, type }));
+    const address = writeValue(this.#bridge, type.layout, fieldValues, { operation: "emit", entity: null, type });
+
+    this.#bridge.engineEmit(this.#engineHandle, eventType, address);
   }
 }
 

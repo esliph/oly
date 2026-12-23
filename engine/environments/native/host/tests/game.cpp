@@ -31,6 +31,7 @@ using oly::native_host::Window;
 using oly::native_host::WindowConfig;
 
 namespace {
+
   oly::app::BuildInfo currentBuildInfo{"native_host_test", "", "0.0.0", "unknown", false};
 
   struct Probe {
@@ -108,6 +109,7 @@ namespace {
    public:
     ~WindowProbePlugin() override {
       const Window& window = engine_->frameResource<Window>();
+
       Probe::windowAliveAtPluginDestruction = SDL_GetWindowID(window.window()) != 0;
       Probe::noGpuDeviceAtPluginDestruction = engine_->tryFrameResource<FrameService<GpuDevice>>() == nullptr;
     }
@@ -138,6 +140,7 @@ namespace {
       ++Probe::startCalls;
       Probe::setUpCallsAtStart = Probe::setUpCalls;
       Probe::titleAtStart = SDL_GetWindowTitle(window.window());
+
       engine.installPlugin<ProbePlugin>();
       engine.addSystem<&countStep>(Update{}, "countStep");
     }
@@ -220,6 +223,7 @@ namespace {
   int runShowing(std::vector<std::string> arguments, bool distribution) {
     Shown::calls = 0;
     currentBuildInfo.distribution = distribution;
+
     std::vector<char*> pointers;
 
     for (std::string& argument : arguments) {
@@ -233,24 +237,35 @@ namespace {
 
     return code;
   }
+
 }
 
 namespace oly::app {
+
   void setUpGame(Engine& engine, PluginConfigs configs) {
     ++Probe::setUpCalls;
     Probe::order.push_back("setUpGame");
+
     Probe::slotsAtSetUp = installPluginFrom<ConfiguredProbe>(engine, configs).slots;
     configs.checkAllTaken();
+
     const native_host::Window* window = engine.tryFrameResource<native_host::Window>();
+
     Probe::windowAtSetUp = window != nullptr && window->window() != nullptr;
     Probe::windowInWorldAtSetUp = engine.world().tryResource<native_host::Window>() != nullptr;
   }
+
+  const BuildInfo& buildInfo() noexcept {
+    return currentBuildInfo;
+  }
+
 }
 
 TEST_CASE("runGame with --frames 3 starts the game once after setUpGame and steps at the game's fixedHz") {
   Probe::reset();
 
   CHECK(runWith<ProbeGame>({"probe", "--frames", "3"}) == 0);
+
   CHECK(Probe::constructed == 1);
   CHECK(Probe::setUpCallsAtStart == 1);
   CHECK(Probe::startCalls == 1);
@@ -298,29 +313,37 @@ TEST_CASE("a wrong command line returns 64 and constructs nothing") {
   Probe::reset();
 
   std::vector<std::string> arguments;
+
   SUBCASE("unknown option") {
     arguments = {"probe", "--bogus"};
   }
+
   SUBCASE("missing value") {
     arguments = {"probe", "--frames"};
   }
+
   SUBCASE("zero") {
     arguments = {"probe", "--frames", "0"};
   }
+
   SUBCASE("negative") {
     arguments = {"probe", "--frames", "-1"};
   }
+
   SUBCASE("trailing text") {
     arguments = {"probe", "--frames", "5x"};
   }
+
   SUBCASE("overflow") {
     arguments = {"probe", "--frames", "18446744073709551616"};
   }
+
   SUBCASE("extra argument") {
     arguments = {"probe", "--frames", "3", "extra"};
   }
 
   CHECK(runWith<ProbeGame>(arguments) == 64);
+
   CHECK(Probe::constructed == 0);
 }
 
@@ -340,6 +363,7 @@ TEST_CASE("an exception from onStart returns 1 and still destroys the game") {
   Probe::reset();
 
   CHECK(runWith<ThrowingStartGame>({"probe", "--frames", "1"}) == 1);
+
   CHECK(Probe::gameDestroyed);
 }
 
@@ -360,12 +384,6 @@ TEST_CASE("a game that does not override configurePlugins gets the plugins' defa
   CHECK(runWith<ProbeGame>({"probe", "--frames", "1"}) == 0);
 
   CHECK(Probe::slotsAtSetUp == 4);
-}
-
-namespace oly::app {
-  const BuildInfo& buildInfo() noexcept {
-    return currentBuildInfo;
-  }
 }
 
 TEST_CASE("buildInfo returns the value the game's target defines") {

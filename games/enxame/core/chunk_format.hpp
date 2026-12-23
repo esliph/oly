@@ -8,6 +8,7 @@
 #include <vector>
 
 namespace enxame {
+
   struct ChunkCoordinate {
     int32_t x;
     int32_t y;
@@ -59,8 +60,8 @@ namespace enxame {
   std::vector<std::byte> encodeChunk(const ChunkData& chunk);
   std::optional<ChunkData> decodeChunk(std::span<const std::byte> bytes); // std::nullopt when truncated or malformed
 
-  std::string regionPath(ChunkCoordinate coordinate); // "r.<rx>.<ry>.region"
-  uint32_t regionEntry(ChunkCoordinate coordinate); // row-major index in its region
+  std::string regionPath(ChunkCoordinate coordinate);
+  uint32_t regionEntry(ChunkCoordinate coordinate);
   uint32_t regionEntryPosition(uint32_t entry); // where the entry's eight bytes start in the file
   std::optional<RegionEntry> decodeRegionEntry(std::span<const std::byte> bytes);
   std::vector<std::byte> encodeRegion(std::span<const std::vector<std::byte>> payloads); // one per entry
@@ -73,4 +74,5 @@ namespace enxame {
 
   // An uncompressed 24-bit BMP of side x side pixels, each quadrant its own colour.
   std::vector<std::byte> makeQuadrantBitmap(uint32_t side);
+
 }

@@ -8,6 +8,7 @@
 #include "oly/assets/handle.hpp"
 
 namespace oly::assets {
+
   class AssetServer;
 
   // The loaded assets of one type, a World resource indexed by slot. Outside systems only the apply point writes it.
@@ -38,7 +39,9 @@ namespace oly::assets {
       if (handle.slot >= entries_.size()) {
         return nullptr;
       }
+
       const Entry& entry = entries_[handle.slot];
+
       return entry.generation == handle.generation ? entry.value.get() : nullptr;
     }
 
@@ -46,6 +49,7 @@ namespace oly::assets {
       if (handle.slot >= entries_.size()) {
         entries_.resize(handle.slot + 1);
       }
+
       entries_[handle.slot] = Entry{std::move(value), handle.generation};
     }
 
@@ -55,4 +59,5 @@ namespace oly::assets {
       }
     }
   };
+
 }

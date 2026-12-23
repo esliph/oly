@@ -10,6 +10,7 @@
 static_assert(oly::shapes2d::bounds(oly::shapes2d::WorldCircle{1.0f, 2.0f, 3.0f}).maxY == 5.0f);
 
 namespace {
+
   using oly::essentials2d::WorldTransform;
   using oly::shapes2d::Aabb;
   using oly::shapes2d::Box;
@@ -27,6 +28,7 @@ namespace {
     CHECK(actual.maxX == maxX);
     CHECK(actual.maxY == maxY);
   }
+
 }
 
 TEST_CASE("pose scales a circle by the larger absolute scale") {

@@ -6,7 +6,9 @@
 #include "text.hpp"
 
 namespace oly::inspector {
+
   namespace {
+
     const core::FieldDescriptor* findField(const core::TypeDescriptor& owner, std::string_view name) {
       for (const core::FieldDescriptor& field : owner.fields) {
         if (field.name == name) {
@@ -16,6 +18,7 @@ namespace oly::inspector {
 
       return nullptr;
     }
+
   }
 
   std::optional<ResolvedField> resolve(std::span<const core::TypeDescriptor> table, const core::TypeDescriptor& type, std::string_view fieldPath) {
@@ -28,12 +31,15 @@ namespace oly::inspector {
     while (!fieldPath.empty()) {
       if (fieldPath.front() == '.') {
         fieldPath.remove_prefix(1);
-        const size_t nameEnd = fieldPath.find_first_of(".[");
-        const std::string_view name = fieldPath.substr(0, nameEnd);
-        fieldPath.remove_prefix(nameEnd == std::string_view::npos ? fieldPath.size() : nameEnd);
+
+        const std::string_view name = fieldPath.substr(0, fieldPath.find_first_of(".["));
+
+        fieldPath.remove_prefix(name.size());
 
         if (field != nullptr) {
-          if (field->type != core::FieldType::Struct || (field->arrayLength != 0 && !indexed)) {
+          const bool isOneStruct = field->type == core::FieldType::Struct && (field->arrayLength == 0 || indexed);
+
+          if (!isOneStruct) {
             return std::nullopt;
           }
 
@@ -57,15 +63,18 @@ namespace oly::inspector {
       } else if (fieldPath.front() == '[') {
         const size_t close = fieldPath.find(']');
 
-        if (close == std::string_view::npos || field == nullptr || field->arrayLength == 0 || indexed) {
+        const bool indexesAnArray = close != std::string_view::npos && field != nullptr && field->arrayLength != 0 && !indexed;
+
+        if (!indexesAnArray) {
           return std::nullopt;
         }
 
         const std::string_view digits = fieldPath.substr(1, close - 1);
         uint32_t index = 0;
         const auto result = std::from_chars(digits.data(), digits.data() + digits.size(), index);
+        const bool isInRange = result.ec == std::errc{} && result.ptr == digits.data() + digits.size() && index < field->arrayLength;
 
-        if (result.ec != std::errc{} || result.ptr != digits.data() + digits.size() || index >= field->arrayLength) {
+        if (!isInRange) {
           return std::nullopt;
         }
 
@@ -77,10 +86,13 @@ namespace oly::inspector {
       }
     }
 
-    if (field == nullptr || (field->arrayLength != 0 && !indexed) || field->type == core::FieldType::Struct) {
+    const bool endsOnValue = field != nullptr && (field->arrayLength == 0 || indexed) && field->type != core::FieldType::Struct;
+
+    if (!endsOnValue) {
       return std::nullopt;
     }
 
     return ResolvedField{offset, field->type, valueType};
   }
+
 }

@@ -41,8 +41,10 @@ struct CollisionFixture {
     : engine(world, makeConfig(threadCount)) {
     engine.declareEvent<oly::physics2d::ContactBegan>();
     engine.declareEvent<oly::physics2d::ContactEnded>();
+
     engine.on<oly::physics2d::ContactBegan>("test.began", collectBegan, this);
     engine.on<oly::physics2d::ContactEnded>("test.ended", collectEnded, this);
+
     engine.installPlugin<oly::essentials2d::Plugin>();
     engine.installPlugin<oly::physics2d::Plugin>();
 
@@ -95,7 +97,6 @@ struct CollisionFixture {
  private:
   static oly::app::EngineConfig makeConfig(uint32_t threadCount) {
     oly::app::EngineConfig config;
-
     config.threadCount = threadCount;
 
     return config;

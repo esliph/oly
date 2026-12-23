@@ -3,7 +3,9 @@
 #include <array>
 
 namespace enxame {
+
   namespace {
+
     // N, S, W, E first, then the diagonals: the tie order of FlowField::direction.
     constexpr std::array<Direction, 8> Neighbours{{{0, -1}, {0, 1}, {-1, 0}, {1, 0}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}}};
 
@@ -20,13 +22,16 @@ namespace enxame {
 
       return true;
     }
+
   }
 
   void FlowField::build(const TileMap& map) {
     width_ = map.width();
     height_ = map.height();
     builtVersion_ = map.version();
+
     const size_t tileCount = static_cast<size_t>(width_) * height_;
+
     distance_.assign(tileCount, Unreachable);
     directionX_.assign(tileCount, 0);
     directionY_.assign(tileCount, 0);
@@ -34,6 +39,7 @@ namespace enxame {
 
     const TilePosition base = map.base();
     const uint32_t baseIndex = static_cast<uint32_t>(base.y) * width_ + static_cast<uint32_t>(base.x);
+
     distance_[baseIndex] = 0;
     queue_.push_back(baseIndex);
 
@@ -96,4 +102,5 @@ namespace enxame {
   bool FlowField::contains(TilePosition tile) const noexcept {
     return tile.x >= 0 && tile.y >= 0 && tile.x < static_cast<int32_t>(width_) && tile.y < static_cast<int32_t>(height_);
   }
+
 }

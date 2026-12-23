@@ -24,12 +24,15 @@ TEST_CASE("eachBlock hands count, entities and columns in read, write order") {
   CHECK_INVARIANTS(world);
 
   auto& query = world.queryById({.read = {oly::ecs::componentId<A>()}, .write = {oly::ecs::componentId<B>()}});
+
   CHECK(query.components().size() == 2);
 
   uint64_t sum = 0;
+
   query.eachBlock([&](const oly::ecs::BlockById& block) {
     const A* columnA = static_cast<const A*>(block.column(0));
     B* columnB = static_cast<B*>(block.column(1));
+
     CHECK(block.entities().size() == block.count());
 
     for (uint32_t row = 0; row < block.count(); ++row) {
@@ -53,22 +56,27 @@ TEST_CASE("queryById is cached by spec") {
 
   CHECK(&world.queryById(spec) == &world.queryById(spec));
 
-  auto& firstOrder = world.queryById({.read = {oly::ecs::componentId<A>(), oly::ecs::componentId<B>()}});
-  auto& secondOrder = world.queryById({.read = {oly::ecs::componentId<B>(), oly::ecs::componentId<A>()}});
+  const auto& firstOrder = world.queryById({.read = {oly::ecs::componentId<A>(), oly::ecs::componentId<B>()}});
+  const auto& secondOrder = world.queryById({.read = {oly::ecs::componentId<B>(), oly::ecs::componentId<A>()}});
+
   CHECK(&firstOrder != &secondOrder);
 }
 
 TEST_CASE("QueryById and Query<Ts...> with the same signature are distinct instances") {
   oly::ecs::World world;
+
   world.spawn(A{1}, B{2, 3});
 
   auto& typed = world.query<const A, B>();
   auto& byId = world.queryById({.read = {oly::ecs::componentId<A>()}, .write = {oly::ecs::componentId<B>()}});
+
   CHECK(static_cast<void*>(&typed) != static_cast<void*>(&byId));
 
   int typedBlocks = 0, byIdBlocks = 0;
+
   typed.eachBlock([&](std::span<const A>, std::span<B>) { ++typedBlocks; });
   byId.eachBlock([&](const oly::ecs::BlockById&) { ++byIdBlocks; });
+
   CHECK(typedBlocks == 1);
   CHECK(byIdBlocks == 1);
   CHECK_INVARIANTS(world);
@@ -77,14 +85,18 @@ TEST_CASE("QueryById and Query<Ts...> with the same signature are distinct insta
 TEST_CASE("queryById tracks archetypes created later") {
   oly::ecs::World world;
   auto& query = world.queryById({.read = {oly::ecs::componentId<A>()}});
+
   CHECK(query.matchedCount() == 0);
 
   world.spawn(A{1}, B{0, 0}, Tag{});
+
   CHECK(query.matchedCount() == 1);
   CHECK_INVARIANTS(world);
 
   uint32_t rows = 0;
+
   query.eachBlock([&](const oly::ecs::BlockById& block) { rows += block.count(); });
+
   CHECK(rows == 1);
 }
 
@@ -99,9 +111,11 @@ TEST_CASE("queryById filters by with and without") {
     world.spawn(A{1});
   }
 
-  auto countRows = [&](oly::ecs::QueryById& query) {
+  const auto countRows = [&](oly::ecs::QueryById& query) {
     uint32_t rows = 0;
+
     query.eachBlock([&](const oly::ecs::BlockById& block) { rows += block.count(); });
+
     return rows;
   };
 
@@ -112,12 +126,15 @@ TEST_CASE("queryById filters by with and without") {
 
 TEST_CASE("queryById skips empty tables") {
   oly::ecs::World world;
-  auto entity = world.spawn(A{1});
+  const auto entity = world.spawn(A{1});
   auto& query = world.queryById({.read = {oly::ecs::componentId<A>()}});
+
   world.destroy(entity);
 
   int calls = 0;
+
   query.eachBlock([&](const oly::ecs::BlockById&) { ++calls; });
+
   CHECK(calls == 0);
   CHECK_INVARIANTS(world);
 }
@@ -127,7 +144,8 @@ TEST_CASE("iterate marks the World as iterating until the destructor") {
   auto& query = world.queryById({.read = {oly::ecs::componentId<A>()}});
 
   {
-    oly::ecs::QueryIteration iteration = query.iterate();
+    const oly::ecs::QueryIteration iteration = query.iterate();
+
     CHECK(world.isIterating());
   }
 
@@ -145,13 +163,16 @@ TEST_CASE("nested iterate keeps the blocks of each level") {
 
   auto& query = world.queryById({.read = {oly::ecs::componentId<A>()}});
 
-  oly::ecs::QueryIteration outer = query.iterate();
+  const oly::ecs::QueryIteration outer = query.iterate();
   const std::vector<uintptr_t> before(outer.descriptors().begin(), outer.descriptors().end());
+
   {
-    oly::ecs::QueryIteration inner = query.iterate();
+    const oly::ecs::QueryIteration inner = query.iterate();
+
     CHECK(inner.blockCount() == outer.blockCount());
     CHECK(inner.descriptors().data() != outer.descriptors().data());
   }
+
   const std::vector<uintptr_t> after(outer.descriptors().begin(), outer.descriptors().end());
 
   CHECK(outer.blockCount() == 2);
@@ -161,19 +182,24 @@ TEST_CASE("nested iterate keeps the blocks of each level") {
 
 TEST_CASE("moved QueryIteration ends the iteration only once") {
   oly::ecs::World world;
+
   world.spawn(A{1});
+
   auto& query = world.queryById({.read = {oly::ecs::componentId<A>()}});
 
   {
     oly::ecs::QueryIteration first = query.iterate();
-    oly::ecs::QueryIteration second = std::move(first);
+    const oly::ecs::QueryIteration second = std::move(first);
+
     CHECK(world.isIterating());
     CHECK(second.blockCount() == 1);
   }
 
   CHECK_FALSE(world.isIterating());
+
   {
-    oly::ecs::QueryIteration again = query.iterate();
+    const oly::ecs::QueryIteration again = query.iterate();
+
     CHECK(world.isIterating());
   }
 
@@ -183,13 +209,17 @@ TEST_CASE("moved QueryIteration ends the iteration only once") {
 
 TEST_CASE("exception in the eachBlock callback ends the iteration") {
   oly::ecs::World world;
+
   world.spawn(A{1});
+
   auto& query = world.queryById({.read = {oly::ecs::componentId<A>()}});
 
   CHECK_THROWS_AS(query.eachBlock([](const oly::ecs::BlockById&) { throw std::runtime_error("failure"); }), std::runtime_error);
 
   CHECK_FALSE(world.isIterating());
+
   world.spawn(A{2});
+
   CHECK_INVARIANTS(world);
 }
 
@@ -204,12 +234,14 @@ TEST_CASE("steady-state iterate does not allocate") {
   auto& query = world.queryById({.read = {oly::ecs::componentId<A>()}});
 
   {
-    oly::ecs::QueryIteration warmup = query.iterate();
+    const oly::ecs::QueryIteration warmup = query.iterate();
   }
 
   const size_t allocationsBefore = allocationCount();
+
   {
-    oly::ecs::QueryIteration iteration = query.iterate();
+    const oly::ecs::QueryIteration iteration = query.iterate();
+
     CHECK(iteration.blockCount() == 2);
   }
 
@@ -218,8 +250,9 @@ TEST_CASE("steady-state iterate does not allocate") {
 
 TEST_CASE("getById and tryGetById") {
   oly::ecs::World world;
-  auto entity = world.spawn(A{7}, Tag{});
-  auto dead = world.spawn(A{1});
+  const auto entity = world.spawn(A{7}, Tag{});
+  const auto dead = world.spawn(A{1});
+
   world.destroy(dead);
 
   CHECK(world.tryGetById(entity, oly::ecs::componentId<B>()) == nullptr);
@@ -237,7 +270,9 @@ TEST_CASE("QueryIteration does not accept move assignment") {
 TEST_CASE("a QueryById iteration marks its write columns and not its read columns") {
   oly::ecs::World world;
   const oly::ecs::Entity entity = world.spawn(A{1}, B{2, 3});
+
   world.advanceChangeTick(1);
+
   auto& query = world.queryById({.read = {oly::ecs::componentId<A>()}, .write = {oly::ecs::componentId<B>()}});
 
   query.eachBlock([](const oly::ecs::BlockById&) {});

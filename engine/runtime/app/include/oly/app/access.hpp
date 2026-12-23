@@ -10,6 +10,7 @@
 #include "oly/ecs/resource.hpp"
 
 namespace oly::app {
+
   enum class ConflictKind : uint8_t { Component,
                                       Resource,
                                       Exclusive };
@@ -22,6 +23,7 @@ namespace oly::app {
   };
 
   namespace detail {
+
     inline bool containsSorted(const std::vector<uint32_t>& ids, uint32_t id) {
       return std::binary_search(ids.begin(), ids.end(), id);
     }
@@ -57,10 +59,10 @@ namespace oly::app {
         }
       }
     }
+
   }
 
-  // What a system declares through its parameters. Each list is sorted and without repetition; a write of a type
-  // removes its read.
+  // Each list is sorted and without repetition; a write of a type removes its read.
   struct Access {
     std::vector<ecs::ComponentId> componentReads, componentWrites;
     std::vector<ecs::ResourceId> resourceReads, resourceWrites;
@@ -121,7 +123,6 @@ namespace oly::app {
 
     if (first.exclusive || second.exclusive) {
       conflicts.push_back(Conflict{ConflictKind::Exclusive, 0, first.exclusive, second.exclusive});
-
       return conflicts;
     }
 
@@ -130,4 +131,5 @@ namespace oly::app {
 
     return conflicts;
   }
+
 }

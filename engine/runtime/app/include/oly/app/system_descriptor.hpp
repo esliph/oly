@@ -7,10 +7,13 @@
 #include "oly/app/system_parameters.hpp"
 
 namespace oly::app {
+
   using SystemFunctionKey = uint32_t;
 
   namespace detail {
+
     SystemFunctionKey nextSystemFunctionKey() noexcept;
+
   }
 
   // Dense per process and separate from SystemId: one key per function, whatever the names it is registered under.
@@ -35,4 +38,5 @@ namespace oly::app {
     static const SystemDescriptor descriptor{&Adapter::declare, &Adapter::resolve, &Adapter::run, systemFunctionKey<Function>()};
     return descriptor;
   }
+
 }

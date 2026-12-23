@@ -17,12 +17,14 @@ fail() {
 
 # An incremental build does not recompile or relink, so the lines the checks below look for would be missing.
 rm -rf "$directory"
+
 cmake -S games/enxame -B "$directory" \
   -DCMAKE_TOOLCHAIN_FILE=/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake \
   -DCMAKE_BUILD_TYPE=Release \
   -DOLY_ENABLE_ASSERTS=1 \
   -DFETCHCONTENT_SOURCE_DIR_OLY=/app \
   -DOLY_SCHEMA_TOOL=/app/build/schema-tool/bin/oly-schema
+
 cmake --build "$directory" --target enxame_s5 -j "$(nproc)" --verbose > "$directory/build.log" 2>&1 || {
   tail -n 100 "$directory/build.log"
   fail "enxame_s5 did not build (log: $directory/build.log)"
@@ -41,6 +43,7 @@ grep -q ':enxame\.web\.hash\.S5$' "$directory/Testing/Temporary/LastTestsFailed.
 
 node games/enxame/web/run.mjs "/app/$directory/games/enxame_s5.mjs" --headless --scenario S5 --size 2000 --threads 1 --commit test \
   --out "$directory/trace_web_S5.json" --hash-trace "$webTrace" || fail "the web trace run failed"
+
 echo "s5: web trace of S5 in $webTrace"
 
 if [ -z "${ENXAME_NATIVE_TRACE:-}" ]; then
@@ -57,6 +60,7 @@ comparison=$(awk '
     if (!found && FNR != nativeCount) { print "the traces agree on their common lines; native has " nativeCount " lines, web " FNR }
     if (!found && FNR == nativeCount) { print "the traces are equal" }
   }' "$ENXAME_NATIVE_TRACE" "$webTrace")
+
 echo "s5: $comparison" >&2
 
 case "$comparison" in

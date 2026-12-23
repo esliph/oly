@@ -1,6 +1,7 @@
 #include "chunk_residency.hpp"
 
 namespace oly::render2d::detail {
+
   void ChunkResidency::plan(const DrawList& front, Statistics& statistics) {
     uploads_.clear();
     frees_.clear();
@@ -32,4 +33,5 @@ namespace oly::render2d::detail {
     statistics.residentChunks = static_cast<uint32_t>(residents_.size());
     statistics.renderNanoseconds = 0;
   }
+
 }

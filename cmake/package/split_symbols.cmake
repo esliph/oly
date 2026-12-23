@@ -52,6 +52,7 @@ function(oly_read_build_id outputVariable)
 
   math(EXPR descriptorLength "2 * ${descriptorBytes}")
   string(SUBSTRING "${hex}" 32 ${descriptorLength} descriptor)
+
   set(${outputVariable} ${descriptor} PARENT_SCOPE)
 endfunction()
 
@@ -63,6 +64,7 @@ endif()
 
 get_filename_component(executableName ${OLY_EXECUTABLE} NAME)
 set(symbolsFolder ${OLY_SYMBOLS_ROOT}/${buildId})
+
 file(REMOVE_RECURSE ${symbolsFolder})
 file(MAKE_DIRECTORY ${symbolsFolder})
 

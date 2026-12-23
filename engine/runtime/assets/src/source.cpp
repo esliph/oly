@@ -1,6 +1,7 @@
 #include "oly/assets/source.hpp"
 
 namespace oly::assets {
+
   bool staysUnderRoot(std::string_view path) noexcept {
     const std::string_view filePart = path.substr(0, path.find('#'));
     const bool rooted = !filePart.empty() && (filePart.front() == '/' || filePart.front() == '\\');
@@ -14,7 +15,8 @@ namespace oly::assets {
 
     while (start <= filePart.size()) {
       const size_t end = filePart.find_first_of("/\\", start);
-      const std::string_view component = filePart.substr(start, end == std::string_view::npos ? std::string_view::npos : end - start);
+      const size_t length = end == std::string_view::npos ? std::string_view::npos : end - start;
+      const std::string_view component = filePart.substr(start, length);
 
       if (component == "..") {
         return false;
@@ -29,4 +31,5 @@ namespace oly::assets {
 
     return true;
   }
+
 }

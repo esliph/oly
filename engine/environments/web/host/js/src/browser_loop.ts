@@ -27,9 +27,8 @@ function globalEnvironment(): BrowserEnvironment {
 }
 
 /**
- * Calls `target.frame` on every requestAnimationFrame (time in seconds) and `target.setHidden` on every
- * visibilitychange, and right at the start if the document is hidden. `stop` cancels the pending rAF and removes the
- * listener; calling it again does nothing.
+ * Calls `target.frame` with the time in seconds, and `target.setHidden` on every visibilitychange and right at the start
+ * if the document is hidden. `stop` may be called again.
  */
 export function runInBrowser(
   target: FrameTarget,
@@ -64,6 +63,7 @@ export function runInBrowser(
       }
 
       running = false;
+
       environment.cancelAnimationFrame(pendingHandle);
       environment.document.removeEventListener("visibilitychange", onVisibilityChange);
     },

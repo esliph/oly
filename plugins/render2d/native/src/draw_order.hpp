@@ -6,6 +6,7 @@
 #include "draw_list.hpp"
 
 namespace oly::render2d::detail {
+
   // Integers that sort as the depths do: -0.0 equals 0.0, and every NaN is one value above +infinity.
   uint32_t depthOrder(float depth) noexcept;
 
@@ -17,4 +18,5 @@ namespace oly::render2d::detail {
 
   void orderSprites(const DrawList& drawList, DrawOrder& order);
   void orderChunks(const DrawList& drawList, DrawOrder& order);
+
 }

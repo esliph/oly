@@ -12,6 +12,7 @@
 #include "oly/ecs/world.hpp"
 
 namespace {
+
   template <bool IsNonTrivial, int I>
   auto makeComponent(uint64_t value) {
     if constexpr (IsNonTrivial) {
@@ -40,13 +41,13 @@ namespace {
 
     using ToggledComponent = decltype(makeComponent<IsNonTrivial, kToggledComponentIndex>(0));
 
-    for (auto entity : entities) { // warms up edges and capacities
+    for (const auto entity : entities) { // warms up edges and capacities
       world.add(entity, makeComponent<IsNonTrivial, kToggledComponentIndex>(1));
       world.remove<ToggledComponent>(entity);
     }
 
     for (auto _ : state) {
-      for (auto entity : entities) {
+      for (const auto entity : entities) {
         world.add(entity, makeComponent<IsNonTrivial, kToggledComponentIndex>(2));
         world.remove<ToggledComponent>(entity);
       }
@@ -71,20 +72,22 @@ namespace {
     constexpr int kEntityCount = 1024;
     using ToggledComponent = Component<kToggledComponentIndex>;
     oly::ecs::World world;
+
     world.imply<ToggledComponent, Component<kToggledComponentIndex - 1>>();
+
     std::vector<oly::ecs::Entity> entities;
 
     for (int i = 0; i < kEntityCount; ++i) {
       entities.push_back(spawnWithComponents<false>(world, i, std::make_index_sequence<4>{}));
     }
 
-    for (auto entity : entities) { // warms up edges and capacities
+    for (const auto entity : entities) { // warms up edges and capacities
       world.add(entity, ToggledComponent{1});
       world.remove<ToggledComponent>(entity);
     }
 
     for (auto _ : state) {
-      for (auto entity : entities) {
+      for (const auto entity : entities) {
         world.add(entity, ToggledComponent{2});
         world.remove<ToggledComponent>(entity);
       }
@@ -98,8 +101,10 @@ namespace {
   void BM_TransitionCold(benchmark::State& state) {
     for (auto _ : state) {
       state.PauseTiming();
+
       auto world = std::make_unique<oly::ecs::World>();
-      auto entity = world->spawn(Component<0>{1}, Component<1>{2}, Component<2>{3}, Component<3>{4});
+      const auto entity = world->spawn(Component<0>{1}, Component<1>{2}, Component<2>{3}, Component<3>{4});
+
       state.ResumeTiming();
 
       world->add(entity, Component<kToggledComponentIndex>{5});
@@ -117,9 +122,13 @@ namespace {
 
   std::vector<uint32_t> permutation(uint32_t count) {
     std::vector<uint32_t> indices(count);
+
     std::iota(indices.begin(), indices.end(), 0u);
+
     std::mt19937 generator(1234);
+
     std::shuffle(indices.begin(), indices.end(), generator);
+
     return indices;
   }
 
@@ -140,7 +149,7 @@ namespace {
     for (auto _ : state) {
       uint64_t sum = 0;
 
-      for (uint32_t i : shuffledIndices) {
+      for (const uint32_t i : shuffledIndices) {
         sum += world.get<Component<2>>(entities[i]).value;
       }
 
@@ -163,7 +172,7 @@ namespace {
     for (auto _ : state) {
       uint64_t sum = 0;
 
-      for (uint32_t i : shuffledIndices) {
+      for (const uint32_t i : shuffledIndices) {
         sum += records[i].third;
       }
 
@@ -189,6 +198,7 @@ namespace {
     for (auto _ : state) {
       for (uint32_t churn = 0; churn < kChurnPerIteration; ++churn) {
         const uint32_t i = generator() % kEntityCount;
+
         world.destroy(entities[i]);
         entities[i] = world.spawn(Component<0>{churn}, Component<1>{churn}, Component<2>{churn}, Component<3>{churn});
       }
@@ -197,6 +207,7 @@ namespace {
     state.counters["ns_per_op"] = benchmark::Counter(2.0 * kChurnPerIteration, benchmark::Counter::kIsIterationInvariantRate | benchmark::Counter::kInvert);
   }
   BENCHMARK(BM_CreateDestroyChurn);
+
 }
 
 BENCHMARK_MAIN();

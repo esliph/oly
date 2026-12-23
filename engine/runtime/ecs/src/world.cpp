@@ -8,7 +8,9 @@
 #include <utility>
 
 namespace oly::ecs {
+
   namespace {
+
     constexpr uint8_t ObservedBits = detail::ObservedOnAdd | detail::ObservedOnRemove;
     static_assert((ObservedBits & detail::InitializesImplied) == 0, "Edge::work bits overlap");
 
@@ -62,7 +64,7 @@ namespace oly::ecs {
 
       std::vector<ComponentId> dataComponents;
 
-      for (ComponentId componentId : archetype.signature) {
+      for (const ComponentId componentId : archetype.signature) {
         if (!typeInfo(componentId).tag) {
           dataComponents.push_back(componentId);
         }
@@ -82,7 +84,7 @@ namespace oly::ecs {
     }
 
     detail::Signature edgeSignature(detail::Signature signature, ComponentId componentId, bool adding) {
-      auto position = std::lower_bound(signature.begin(), signature.end(), componentId);
+      const auto position = std::lower_bound(signature.begin(), signature.end(), componentId);
 
       if (adding) {
         signature.insert(position, componentId);
@@ -121,12 +123,15 @@ namespace oly::ecs {
           if (target.signature != implications.resolve(archetype.signature, edgeSignature(archetype.signature, componentId, adding))) {
             return fail("I-9", where + " signature");
           }
+
           if (!checkEdgeMapping(archetype, target, edge)) {
             return fail("I-9", where + " sourceToDestination");
           }
+
           if (edge.initializedColumns != expectedInitializedColumns(archetype, target, adding ? componentId : detail::NoComponent)) {
             return fail("I-9", where + " initializedColumns");
           }
+
           if (bool(edge.work & detail::InitializesImplied) == edge.initializedColumns.empty()) {
             return fail("I-9", where + " InitializesImplied");
           }
@@ -221,13 +226,14 @@ namespace oly::ecs {
         const detail::Signature& sourceSignature = source ? source->signature : noComponents;
         const detail::Signature& destinationSignature = destination->signature;
 
-        auto assignedAgain = [&](ComponentId componentId) {
-          auto operation = std::lower_bound(operations.begin(), operations.end(), componentId,
-                                            [](const detail::NetComponentOperation& candidate, ComponentId target) static { return candidate.componentId < target; });
+        const auto assignedAgain = [&](ComponentId componentId) {
+          const auto operation = std::lower_bound(operations.begin(), operations.end(), componentId,
+                                                  [](const detail::NetComponentOperation& candidate, ComponentId target) static { return candidate.componentId < target; });
+
           return operation != operations.end() && operation->componentId == componentId && operation->present && !typeInfo(componentId).tag;
         };
 
-        for (ComponentId componentId : sourceSignature) {
+        for (const ComponentId componentId : sourceSignature) {
           const bool leaves = !std::binary_search(destinationSignature.begin(), destinationSignature.end(), componentId);
 
           if ((observers.mask(componentId) & detail::ObservedOnRemove) && (leaves || assignedAgain(componentId))) {
@@ -235,7 +241,7 @@ namespace oly::ecs {
           }
         }
 
-        for (ComponentId componentId : destinationSignature) {
+        for (const ComponentId componentId : destinationSignature) {
           const bool arrives = !std::binary_search(sourceSignature.begin(), sourceSignature.end(), componentId);
 
           if ((observers.mask(componentId) & detail::ObservedOnAdd) && (arrives || assignedAgain(componentId))) {
@@ -249,7 +255,7 @@ namespace oly::ecs {
 
     detail::Signature applyOperations(detail::Signature signature, std::span<const detail::NetComponentOperation> operations) {
       for (const detail::NetComponentOperation& operation : operations) {
-        auto position = std::lower_bound(signature.begin(), signature.end(), operation.componentId);
+        const auto position = std::lower_bound(signature.begin(), signature.end(), operation.componentId);
         const bool has = position != signature.end() && *position == operation.componentId;
 
         if (operation.present && !has) {
@@ -304,8 +310,10 @@ namespace oly::ecs {
     // The first direct implier of `implied` that stays (in the source and the destination, not added by the same flush:
     // R-IM-4); NoComponent if none.
     ComponentId implierStaying(const detail::ImplicationTable& implications, const detail::Signature& source, const detail::Signature& resolved, std::span<const ComponentId> added, ComponentId implied) {
-      for (ComponentId implier : implications.impliersOf(implied)) {
-        if (std::binary_search(source.begin(), source.end(), implier) && std::binary_search(resolved.begin(), resolved.end(), implier) && std::find(added.begin(), added.end(), implier) == added.end()) {
+      for (const ComponentId implier : implications.impliersOf(implied)) {
+        const bool stays = std::binary_search(source.begin(), source.end(), implier) && std::binary_search(resolved.begin(), resolved.end(), implier) && std::find(added.begin(), added.end(), implier) == added.end();
+
+        if (stays) {
           return implier;
         }
       }
@@ -317,9 +325,11 @@ namespace oly::ecs {
       std::vector<ComponentId> seen;
 
       for (const std::vector<ComponentId>* group : {&read, &write}) {
-        for (ComponentId componentId : *group) {
+        for (const ComponentId componentId : *group) {
           OLY_ASSERT(componentId < registeredTypeCount(), "queryById: unknown component id={}", componentId);
+
           [[maybe_unused]] const TypeInfo& info = typeInfo(componentId);
+
           OLY_ASSERT(!info.tag, "queryById: tag in read/write is not allowed type={}", info.name);
           OLY_ASSERT(std::find(seen.begin(), seen.end(), componentId) == seen.end(), "queryById: repeated component type={}",
                      info.name);
@@ -327,9 +337,7 @@ namespace oly::ecs {
         }
       }
     }
-  }
 
-  namespace {
     void eraseEdgesInto(core::SmallMap<ComponentId, detail::Edge>& edges, const detail::Archetype* target) {
       std::vector<ComponentId> doomed;
 
@@ -339,10 +347,11 @@ namespace oly::ecs {
         }
       }
 
-      for (ComponentId componentId : doomed) {
+      for (const ComponentId componentId : doomed) {
         edges.erase(componentId);
       }
     }
+
   }
 
   World::World()
@@ -357,7 +366,7 @@ namespace oly::ecs {
   detail::Archetype* World::findOrCreate(detail::Signature signature) {
     ++signatureLookups_;
 
-    if (auto it = bySignature_.find(signature); it != bySignature_.end()) {
+    if (const auto it = bySignature_.find(signature); it != bySignature_.end()) {
       return it->second;
     }
 
@@ -380,10 +389,11 @@ namespace oly::ecs {
     }
 
     detail::Archetype* archetype = archetypes_[id].get();
+
     archetype->observed = observers_.signatureMask(archetype->signature);
     bySignature_.emplace(std::move(signature), archetype);
 
-    for (ComponentId componentId : archetype->signature) {
+    for (const ComponentId componentId : archetype->signature) {
       if (componentId >= componentIndex_.size()) {
         componentIndex_.resize(size_t(componentId) + 1);
       }
@@ -445,7 +455,7 @@ namespace oly::ecs {
   void World::removeArchetype(detail::Archetype& archetype) {
     bySignature_.erase(archetype.signature);
 
-    for (ComponentId componentId : archetype.signature) {
+    for (const ComponentId componentId : archetype.signature) {
       componentIndex_[componentId].erase(archetype.id);
     }
 
@@ -474,7 +484,7 @@ namespace oly::ecs {
   }
 
   Entity World::place(detail::Archetype& archetype) {
-    Entity entity = store_.allocate();
+    const Entity entity = store_.allocate();
     detail::EntityRecord& record = store_.record(entity.index);
 
     record.row = archetype.table.pushUninitialized(entity, changeTick_);
@@ -487,6 +497,7 @@ namespace oly::ecs {
     OLY_ASSERT(count > 0, "advanceChangeTick count={}", count);
 
     const Tick first = changeTick_ + 1;
+
     changeTick_ += count;
 
     return first;
@@ -514,9 +525,10 @@ namespace oly::ecs {
     }
 
     const uint32_t row = store_.record(entity.index).row;
+
     archetype.table.destroyRow(row);
 
-    if (auto moved = archetype.table.fillHole(row)) {
+    if (const auto moved = archetype.table.fillHole(row)) {
       store_.record(moved->index).row = row;
     }
 
@@ -525,6 +537,7 @@ namespace oly::ecs {
     }
 
     store_.release(entity.index);
+
     return observed;
   }
 
@@ -544,7 +557,7 @@ namespace oly::ecs {
       }
     }
 
-    if (auto moved = source.table.fillHole(sourceRow)) {
+    if (const auto moved = source.table.fillHole(sourceRow)) {
       store_.record(moved->index).row = sourceRow;
     }
 
@@ -560,6 +573,7 @@ namespace oly::ecs {
 
   void World::addById(Entity entity, ComponentId componentId, void* value) {
     const TypeInfo& info = typeInfo(componentId);
+
     OLY_ASSERT(isAlive(entity) && iterationDepth() == 0, "add e={}:{} type={}", entity.index, entity.generation, info.name);
 
     detail::EntityRecord& record = store_.record(entity.index);
@@ -577,9 +591,11 @@ namespace oly::ecs {
 
       detail::Column& column = source.table.column(detail::columnOf(source, componentId));
       void* slot = column.at(record.row);
+
       detail::destroyValue(info, slot);
       constructValue(info, slot, value);
       column.markRow(record.row, changeTick_);
+
       return;
     }
 
@@ -595,6 +611,7 @@ namespace oly::ecs {
 
     if (edge.addedColumn >= 0) {
       void* slot = destination.table.column(static_cast<uint16_t>(edge.addedColumn)).at(destinationRow);
+
       constructValue(info, slot, value);
     }
   }
@@ -606,18 +623,21 @@ namespace oly::ecs {
 
     if (observed & detail::ObservedOnRemove) {
       detail::IterationGuard guard(&iterating_);
+
       runObservers(ObserverKind::OnRemove, entity, componentId);
     }
 
     detail::Column& column = source.table.column(detail::columnOf(source, componentId));
     const uint32_t row = store_.record(entity.index).row;
     void* slot = column.at(row);
+
     detail::destroyValue(info, slot);
     constructValue(info, slot, value);
     column.markRow(row, changeTick_);
 
     if (observed & detail::ObservedOnAdd) {
       detail::IterationGuard guard(&iterating_);
+
       runObservers(ObserverKind::OnAdd, entity, componentId);
     }
 
@@ -632,10 +652,11 @@ namespace oly::ecs {
 
     if (edge.addedColumn >= 0) {
       void* slot = destination.table.column(static_cast<uint16_t>(edge.addedColumn)).at(destinationRow);
+
       constructValue(typeInfo(componentId), slot, value);
     }
 
-    for (uint16_t column : edge.initializedColumns) {
+    for (const uint16_t column : edge.initializedColumns) {
       implications_.initializerOf(destination.columnTypes[column])(destination.table.column(column).at(destinationRow));
     }
 
@@ -647,6 +668,7 @@ namespace oly::ecs {
 
   void* World::getById(Entity entity, ComponentId componentId) {
     void* value = tryGetById(entity, componentId);
+
     OLY_ASSERT(value != nullptr, "getById e={}:{} type={}", entity.index, entity.generation, typeInfo(componentId).name);
 
     return value;
@@ -688,7 +710,7 @@ namespace oly::ecs {
     }
 
     detail::Signature signature = source.signature;
-    auto position = std::lower_bound(signature.begin(), signature.end(), componentId);
+    const auto position = std::lower_bound(signature.begin(), signature.end(), componentId);
 
     if (adding) {
       signature.insert(position, componentId);
@@ -698,6 +720,7 @@ namespace oly::ecs {
 
     detail::Archetype* destination = findOrCreate(resolveSignature(source.signature, std::move(signature), entity));
     detail::Edge edge = detail::buildEdge(source, *destination, adding ? componentId : detail::NoComponent);
+
     edge.work = edgeWork(observers_, source.signature, edge);
 
     if (std::find(destination->edgeSources.begin(), destination->edgeSources.end(), &source) == destination->edgeSources.end()) {
@@ -714,12 +737,13 @@ namespace oly::ecs {
 
     detail::Signature resolved = implications_.resolve(source, changed, added);
 
-    for (ComponentId componentId : source) {
+    for (const ComponentId componentId : source) {
       if (std::binary_search(changed.begin(), changed.end(), componentId)) {
         continue;
       }
 
       const ComponentId implier = implierStaying(implications_, source, resolved, added, componentId);
+
       OLY_ASSERT(implier == detail::NoComponent, "remove e={}:{} type={} implied by {}", entity.index, entity.generation,
                  typeInfo(componentId).name, typeInfo(implier).name);
 
@@ -751,7 +775,9 @@ namespace oly::ecs {
                iterationDepth());
 
     const ObserverId observer = observers_.add(kind, componentId, function, userData);
+
     refreshObservedFlags();
+
     return observer;
   }
 
@@ -769,6 +795,7 @@ namespace oly::ecs {
       }
 
       detail::Archetype& archetype = *owned;
+
       archetype.observed = observers_.signatureMask(archetype.signature);
 
       for (auto* edges : {&archetype.addEdges, &archetype.removeEdges}) {
@@ -783,6 +810,7 @@ namespace oly::ecs {
     try {
       for (const detail::ObserverEntry& entry : observers_.observers(kind, componentId)) {
         ObserverContext context(*this, entity, componentId, entry.userData, deferred_);
+
         entry.function(context);
       }
     } catch (...) {
@@ -791,6 +819,7 @@ namespace oly::ecs {
       pendingOnAdd_.clear();
       deferred_.clear();
       applying_.clear();
+
       throw;
     }
   }
@@ -798,7 +827,7 @@ namespace oly::ecs {
   void World::notifyAll(ObserverKind kind, Entity entity, const detail::Signature& signature) {
     detail::IterationGuard guard(&iterating_);
 
-    for (ComponentId componentId : signature) {
+    for (const ComponentId componentId : signature) {
       if (observers_.mask(componentId) & detail::observedBit(kind)) {
         runObservers(kind, entity, componentId);
       }
@@ -813,7 +842,7 @@ namespace oly::ecs {
       runObservers(kind, entity, first);
     }
 
-    for (ComponentId componentId : having) {
+    for (const ComponentId componentId : having) {
       if (componentId != first && (observers_.mask(componentId) & bit) && !std::binary_search(lacking.begin(), lacking.end(), componentId)) {
         runObservers(kind, entity, componentId);
       }
@@ -882,8 +911,8 @@ namespace oly::ecs {
 
       const detail::Signature& signature = owned->signature;
 
-      for (ComponentId componentId : signature) {
-        for (ComponentId implied : implications_.implicationsOf(componentId)) {
+      for (const ComponentId componentId : signature) {
+        for (const ComponentId implied : implications_.implicationsOf(componentId)) {
           if (!std::binary_search(signature.begin(), signature.end(), implied)) {
             return fail("I-13", archetypeLabel(*owned) + " cid=" + std::to_string(componentId) + " lacks cid=" + std::to_string(implied));
           }
@@ -933,11 +962,13 @@ namespace oly::ecs {
       }
 
       ++live;
+
       const detail::Archetype& archetype = *archetypes_[i];
 
-      auto it = bySignature_.find(archetype.signature);
+      const auto it = bySignature_.find(archetype.signature);
+      const bool isIndexed = archetype.id == i && it != bySignature_.end() && it->second == &archetype;
 
-      if (archetype.id != i || it == bySignature_.end() || it->second != &archetype) {
+      if (!isIndexed) {
         return fail("I-6", archetypeLabel(archetype));
       }
 
@@ -959,7 +990,7 @@ namespace oly::ecs {
     const detail::Table& table = archetype.table;
 
     for (uint32_t row = 0; row < table.count(); ++row) {
-      Entity entity = table.entities()[row];
+      const Entity entity = table.entities()[row];
 
       if (entity.index >= store_.slotCount()) {
         return fail("I-4", archetypeLabel(archetype) + " row=" + std::to_string(row));
@@ -967,7 +998,9 @@ namespace oly::ecs {
 
       const detail::EntityRecord& record = store_.record(entity.index);
 
-      if (record.archetype != &archetype || record.row != row || record.generation != entity.generation) {
+      const bool pointsToRow = record.archetype == &archetype && record.row == row && record.generation == entity.generation;
+
+      if (!pointsToRow) {
         return fail("I-4", entityLabel(entity.index, entity.generation) + " " + archetypeLabel(archetype) + " row=" + std::to_string(row));
       }
     }
@@ -1016,8 +1049,10 @@ namespace oly::ecs {
   std::expected<void, std::string> World::checkFreeList() const {
     std::vector<uint32_t> freeList(store_.freeList().begin(), store_.freeList().end());
 
-    for (uint32_t slot : freeList) {
-      if (slot >= store_.slotCount() || store_.record(slot).archetype != nullptr || store_.record(slot).generation == UINT32_MAX) {
+    for (const uint32_t slot : freeList) {
+      const bool isReusable = slot < store_.slotCount() && store_.record(slot).archetype == nullptr && store_.record(slot).generation != UINT32_MAX;
+
+      if (!isReusable) {
         return fail("I-10", "slot=" + std::to_string(slot));
       }
     }
@@ -1037,7 +1072,7 @@ namespace oly::ecs {
         continue;
       }
 
-      for (ComponentId componentId : owned->signature) {
+      for (const ComponentId componentId : owned->signature) {
         const uint16_t* column = componentId < componentIndex_.size() ? componentIndex_[componentId].find(owned->id) : nullptr;
 
         if (!column || *column != detail::columnOf(*owned, componentId)) {
@@ -1097,7 +1132,9 @@ namespace oly::ecs {
     std::unordered_set<const detail::Archetype*> listed;
 
     for (const detail::Archetype* archetype : idle_) {
-      if (!live.contains(archetype) || !archetype->idle || archetype->id == 0 || !listed.insert(archetype).second) {
+      const bool isIdleOnce = live.contains(archetype) && archetype->idle && archetype->id != 0 && listed.insert(archetype).second;
+
+      if (!isIdleOnce) {
         return fail("I-16", "idle list: an archetype is removed, root, not marked idle or listed twice");
       }
     }
@@ -1141,7 +1178,9 @@ namespace oly::ecs {
         }
       }
 
-      if (owned->table.count() == 0 && owned->id != 0 && (!listed.contains(owned.get()) || owned->emptySince > collections_)) {
+      const bool isEmptyNotIdle = owned->table.count() == 0 && owned->id != 0 && (!listed.contains(owned.get()) || owned->emptySince > collections_);
+
+      if (isEmptyNotIdle) {
         return fail("I-16", archetypeLabel(*owned) + " is empty and not idle");
       }
     }
@@ -1157,7 +1196,9 @@ namespace oly::ecs {
     for (size_t index = 0; index < freeIds_.size(); ++index) {
       const detail::ArchetypeId id = freeIds_[index];
 
-      if (id >= archetypes_.size() || archetypes_[id] || isFree[id] || (index > 0 && freeIds_[index - 1] <= id)) {
+      const bool isInvalid = id >= archetypes_.size() || archetypes_[id] || isFree[id] || (index > 0 && freeIds_[index - 1] <= id);
+
+      if (isInvalid) {
         return fail("I-16", "free ids: " + std::to_string(id) + " is live, out of range, listed twice or out of descending order");
       }
 
@@ -1204,18 +1245,24 @@ namespace oly::ecs {
       const uint32_t sourceId = static_cast<uint32_t>(key >> 32), destinationId = static_cast<uint32_t>(key);
       const std::string where = "jump " + std::to_string(sourceId) + "->" + std::to_string(destinationId);
 
-      if (sourceId >= archetypes_.size() || destinationId >= archetypes_.size() || !archetypes_[sourceId] || !archetypes_[destinationId]) {
+      const bool bothLive = sourceId < archetypes_.size() && destinationId < archetypes_.size() && archetypes_[sourceId] && archetypes_[destinationId];
+
+      if (!bothLive) {
         return fail("I-16", where + " names an archetype that is not live");
       }
+
       if (edge.target != archetypes_[destinationId].get()) {
         return fail("I-9", where + " destination");
       }
+
       if (!checkEdgeMapping(*archetypes_[sourceId], *archetypes_[destinationId], edge)) {
         return fail("I-9", where + " sourceToDestination");
       }
+
       if (edge.addedColumn != -1) {
         return fail("I-9", where + " addedColumn");
       }
+
       if (!edge.initializedColumns.empty()) {
         return fail("I-9", where + " initializedColumns");
       }
@@ -1228,39 +1275,46 @@ namespace oly::ecs {
     validateQueryByIdComponents(spec.read, spec.write);
 
     std::vector<ComponentId> components = spec.read;
+
     components.insert(components.end(), spec.write.begin(), spec.write.end());
 
     detail::Signature with = components, without = spec.without;
+
     with.insert(with.end(), spec.with.begin(), spec.with.end());
+
     detail::sortUnique(with);
     detail::sortUnique(without);
 
     QueryKey key{{}, with, without};
 
-    for (ComponentId componentId : spec.read) {
+    for (const ComponentId componentId : spec.read) {
       key.components.push_back(uint64_t(componentId) << 1 | 1);
     }
 
-    for (ComponentId componentId : spec.write) {
+    for (const ComponentId componentId : spec.write) {
       key.components.push_back(uint64_t(componentId) << 1);
     }
 
-    if (auto it = queryByIdCache_.find(key); it != queryByIdCache_.end()) {
+    if (const auto it = queryByIdCache_.find(key); it != queryByIdCache_.end()) {
       return *it->second;
     }
 
     auto created = std::make_unique<QueryById>(&iterating_, &changeTick_, std::move(components), spec.read.size(), with, std::move(without));
-    created->initialize(archetypes_, smallestIndex(with));
     QueryById& reference = *created;
+
+    created->initialize(archetypes_, smallestIndex(with));
     queries_.push_back(&reference);
     queryByIdCache_.emplace(std::move(key), std::move(created));
+
     return reference;
   }
 
   detail::QueryCacheBase* World::registerQuery(QueryKey key, std::unique_ptr<detail::QueryCacheBase> query) {
     detail::QueryCacheBase* registered = query.get();
+
     queries_.push_back(registered);
     queryCache_.emplace(std::move(key), std::move(query));
+
     return registered;
   }
 
@@ -1270,7 +1324,7 @@ namespace oly::ecs {
 
     const core::SmallMap<detail::ArchetypeId, uint16_t>* best = nullptr;
 
-    for (ComponentId componentId : with) {
+    for (const ComponentId componentId : with) {
       const auto* index = componentId < componentIndex_.size() ? &componentIndex_[componentId] : &empty;
 
       if (!best || index->size() < best->size()) {
@@ -1349,7 +1403,7 @@ namespace oly::ecs {
   const detail::Edge& World::jumpEdge(detail::Archetype& source, detail::Archetype& destination) {
     const uint64_t key = (uint64_t(source.id) << 32) | destination.id;
 
-    if (auto it = jumpEdges_.find(key); it != jumpEdges_.end()) {
+    if (const auto it = jumpEdges_.find(key); it != jumpEdges_.end()) {
       return it->second;
     }
 
@@ -1372,9 +1426,10 @@ namespace oly::ecs {
 
     // Both kept out of line: inlined, they made GCC spill the writeValues counters of every entity and cost
     // +6-10% on BM_FlushCoalesced/1000 (perf review of 2026-11-16).
-    auto refreshMemo = [&](detail::Archetype* source, std::span<const detail::NetComponentOperation> operations, Entity entity) __attribute__((noinline)) {
+    const auto refreshMemo = [&](detail::Archetype* source, std::span<const detail::NetComponentOperation> operations, Entity entity) __attribute__((noinline)) {
       static const detail::Signature noComponents;
       const detail::Signature& sourceSignature = source ? source->signature : noComponents;
+
       added.clear();
 
       if (!implications_.empty()) {
@@ -1386,21 +1441,24 @@ namespace oly::ecs {
       }
 
       detail::Archetype* destination = findOrCreate(resolveSignature(sourceSignature, applyOperations(sourceSignature, operations), entity, added));
+
       memo.assign(source, operations, destination, (source && destination != source) ? &jumpEdge(*source, *destination) : nullptr, implications_);
       memo.assignObservers(observers_, operations);
       memo.work = memo.observed != 0 || !memo.initialized.empty();
     };
-    auto transitionWithWork = [&](Entity entity, std::span<const detail::NetComponentOperation> operations) __attribute__((noinline)) {
+
+    const auto transitionWithWork = [&](Entity entity, std::span<const detail::NetComponentOperation> operations) __attribute__((noinline)) {
       if (memo.observed & detail::ObservedOnRemove) {
         detail::IterationGuard guard(&iterating_);
 
-        for (ComponentId componentId : memo.onRemove) {
+        for (const ComponentId componentId : memo.onRemove) {
           runObservers(ObserverKind::OnRemove, entity, componentId);
         }
       }
 
       // Read after the observers: their commands().spawn() reserves an index and may reallocate the records.
       const uint32_t row = transitionTo(entity, store_.record(entity.index), *memo.destination, memo.edge);
+
       writeValues(memo, operations, row, changeTick_);
 
       for (const auto& [column, initializer] : memo.initialized) {
@@ -1408,7 +1466,7 @@ namespace oly::ecs {
       }
 
       if (memo.observed & detail::ObservedOnAdd) {
-        for (ComponentId componentId : memo.onAdd) {
+        for (const ComponentId componentId : memo.onAdd) {
           pendingOnAdd_.emplace_back(entity, componentId);
         }
       }
@@ -1416,6 +1474,7 @@ namespace oly::ecs {
 
     for (const detail::EntityPlan& entityPlan : plan.entities) {
       const Entity entity = entityPlan.entity;
+
       commandBuffer.netEffect(plan, entityPlan, net);
 
       const bool alive = store_.isAlive(entity);
@@ -1445,6 +1504,7 @@ namespace oly::ecs {
       }
 
       const uint32_t row = transitionTo(entity, record, *memo.destination, memo.edge);
+
       writeValues(memo, operations, row, changeTick_);
     }
 
@@ -1464,6 +1524,8 @@ namespace oly::ecs {
         runObservers(ObserverKind::OnAdd, entity, componentId);
       }
     }
+
     pendingOnAdd_.clear();
   }
+
 }

@@ -14,6 +14,7 @@
 #include "test_machines.hpp"
 
 namespace {
+
   uint32_t low(uint64_t stableId) {
     return static_cast<uint32_t>(stableId & 0xffffffffu);
   }
@@ -35,13 +36,17 @@ namespace {
     bool invariantsHold() {
       char message[256];
       const bool ok = olyWorldCheckInvariants(world, message, sizeof(message)) == 1;
+
       CHECK_MESSAGE(ok, message);
+
       return ok;
     }
 
     OlyEntity spawn() {
       OlyEntity entity{};
+
       olyEntitySpawn(world, &entity);
+
       return entity;
     }
 
@@ -49,6 +54,7 @@ namespace {
       return oly::capi::worldOf(world);
     }
   };
+
 }
 
 TEST_CASE("resolve finds each schema declaration and returns OLY_UNRESOLVED for an unknown id") {
@@ -56,20 +62,26 @@ TEST_CASE("resolve finds each schema declaration and returns OLY_UNRESOLVED for 
 
   CHECK(identified == oly::ecs::componentId<CapiIdentified>());
   CHECK(olyResolveComponent(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
+
   CHECK(olyResolveEvent(low(CAPI_TEST_EVENT), high(CAPI_TEST_EVENT)) == 0);
   CHECK(olyResolveEvent(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
+
   CHECK(olyResolveAction(low(CAPI_TEST_ACTION_JUMP), high(CAPI_TEST_ACTION_JUMP)) == capiJump().id);
   CHECK(olyResolveAction(low(CAPI_TEST_ACTION_AIM), high(CAPI_TEST_ACTION_AIM)) == capiAim().id);
   CHECK(olyResolveAction(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
+
   uint32_t machine = 0;
 
   CHECK(olyResolveMachine(low(CAPI_TEST_MACHINE_GAME), high(CAPI_TEST_MACHINE_GAME)) == capiGame().id);
   CHECK(olyResolveMachine(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN)) == OLY_UNRESOLVED);
+
   CHECK(olyResolveState(low(CAPI_TEST_STATE_PLAYING), high(CAPI_TEST_STATE_PLAYING), &machine) == 1);
   CHECK(machine == capiGame().id);
   CHECK(olyMachineStateCount(machine) == 2);
   CHECK(olyResolveState(low(CAPI_TEST_UNKNOWN), high(CAPI_TEST_UNKNOWN), &machine) == OLY_UNRESOLVED);
+
   CHECK(olyActionKind(capiMove().id) == OLY_ACTION_AXIS2D);
+
   CHECK(olyComponentSize(identified) == sizeof(CapiIdentified));
 }
 
@@ -99,6 +111,7 @@ TEST_CASE("olyComponentAdd by ID and olyComponentGet returns the value") {
 TEST_CASE("olyComponentGet marks the component") {
   WorldFixture fixture;
   const oly::ecs::Entity entity = fixture.ecs().spawn(A{1}, B{0, 0});
+
   fixture.ecs().advanceChangeTick(1);
 
   olyComponentGet(fixture.world, entity.index, entity.generation, oly::ecs::componentId<A>());
@@ -110,12 +123,14 @@ TEST_CASE("olyComponentGet marks the component") {
 TEST_CASE("olyComponentGetConst returns the value without marking the component") {
   WorldFixture fixture;
   const oly::ecs::Entity entity = fixture.ecs().spawn(A{7}, B{0, 0});
+
   fixture.ecs().advanceChangeTick(1);
 
   const A* value = static_cast<const A*>(olyComponentGetConst(fixture.world, entity.index, entity.generation, oly::ecs::componentId<A>()));
 
   REQUIRE(value != nullptr);
   CHECK(value->value == 7);
+
   CHECK(fixture.ecs().changeTickOf<A>(entity) == 1);
   CHECK(fixture.ecs().changeTickOf<B>(entity) == 1);
 }
@@ -123,13 +138,16 @@ TEST_CASE("olyComponentGetConst returns the value without marking the component"
 TEST_CASE("olyQueryBegin marks its write columns, not its read columns") {
   WorldFixture fixture;
   const oly::ecs::Entity entity = fixture.ecs().spawn(A{1}, B{0, 0});
+
   fixture.ecs().advanceChangeTick(1);
+
   const uint32_t ids[] = {oly::ecs::componentId<A>(), oly::ecs::componentId<B>()};
   OlyQuery* query = olyQueryCreate(fixture.world, ids, 1, 1, 0, 0);
   uint32_t blockCount = 0;
   const uintptr_t* descriptors = nullptr;
 
   OlyIteration* iteration = olyQueryBegin(fixture.world, query, &blockCount, &descriptors);
+
   olyQueryEnd(fixture.world, iteration);
 
   CHECK(fixture.ecs().changeTickOf<A>(entity) == 1);
@@ -141,6 +159,7 @@ TEST_CASE("olyComponentRemove by ID removes the component") {
   const OlyEntity entity = fixture.spawn();
   const uint32_t idA = oly::ecs::componentId<A>();
   A value{5};
+
   olyComponentAdd(fixture.world, entity.index, entity.generation, idA, &value);
 
   olyComponentRemove(fixture.world, entity.index, entity.generation, idA);
@@ -167,6 +186,7 @@ TEST_CASE("olyEntityDestroy kills the entity and its components stop being acces
   const OlyEntity entity = fixture.spawn();
   const uint32_t idA = oly::ecs::componentId<A>();
   A value{5};
+
   olyComponentAdd(fixture.world, entity.index, entity.generation, idA, &value);
 
   olyEntityDestroy(fixture.world, entity.index, entity.generation);
@@ -196,6 +216,7 @@ TEST_CASE("olyQueryBegin delivers descriptors per block") {
 
   CHECK(blockCount == 2);
   CHECK(fixture.ecs().isIterating());
+
   uint64_t sum = 0;
   uint32_t rows = 0;
 
@@ -203,25 +224,32 @@ TEST_CASE("olyQueryBegin delivers descriptors per block") {
     const uintptr_t* descriptor = descriptors + block * DescriptorStrideReadAWriteB;
     const auto* entities = reinterpret_cast<const oly::ecs::Entity*>(descriptor[1]);
     const auto* columnA = reinterpret_cast<const A*>(descriptor[2]);
+
     CHECK(descriptor[3] != 0);
 
     for (uint32_t row = 0; row < descriptor[0]; ++row) {
       sum += columnA[row].value;
+
       CHECK(fixture.ecs().isAlive(entities[row]));
+
       ++rows;
     }
   }
 
   CHECK(rows == 5);
   CHECK(sum == 36);
+
   olyQueryEnd(fixture.world, iteration);
 }
 
 TEST_CASE("olyQueryEnd ends the iteration") {
   WorldFixture fixture;
+
   fixture.ecs().spawn(A{1}, B{0, 0});
+
   const uint32_t ids[] = {oly::ecs::componentId<A>(), oly::ecs::componentId<B>()};
   OlyQuery* query = olyQueryCreate(fixture.world, ids, 1, 1, 0, 0);
+
   uint32_t blockCount = 0;
   const uintptr_t* descriptors = nullptr;
   OlyIteration* iteration = olyQueryBegin(fixture.world, query, &blockCount, &descriptors);
@@ -249,45 +277,57 @@ TEST_CASE("nested olyQueryBegin preserves the outer descriptors") {
   }
 
   fixture.ecs().spawn(A{9}, B{0, 0}, Tag{});
+
   const uint32_t ids[] = {oly::ecs::componentId<A>(), oly::ecs::componentId<B>()};
   OlyQuery* query = olyQueryCreate(fixture.world, ids, 1, 1, 0, 0);
+
   uint32_t outerBlocks = 0;
   const uintptr_t* outer = nullptr;
   OlyIteration* outerIteration = olyQueryBegin(fixture.world, query, &outerBlocks, &outer);
+
   const std::vector<uintptr_t> outerCopy(outer, outer + outerBlocks * DescriptorStrideReadAWriteB);
+
   uint32_t innerBlocks = 0;
   const uintptr_t* inner = nullptr;
 
   OlyIteration* innerIteration = olyQueryBegin(fixture.world, query, &innerBlocks, &inner);
+
   olyQueryEnd(fixture.world, innerIteration);
 
   CHECK(innerBlocks == outerBlocks);
   CHECK(inner != outer);
   CHECK(fixture.ecs().isIterating());
   CHECK(std::memcmp(outer, outerCopy.data(), outerCopy.size() * sizeof(uintptr_t)) == 0);
+
   olyQueryEnd(fixture.world, outerIteration);
+
   CHECK_FALSE(fixture.ecs().isIterating());
   CHECK(fixture.invariantsHold());
 }
 
 TEST_CASE("worldOf gives access to the handle's World") {
   WorldFixture fixture;
-  OlyEntity handle = fixture.spawn();
+  const OlyEntity handle = fixture.spawn();
 
   CHECK(oly::capi::worldOf(fixture.world).isAlive(oly::ecs::Entity{handle.index, handle.generation}));
 }
 
 TEST_CASE("repeated iteration reuses the slot") {
   WorldFixture fixture;
+
   fixture.ecs().spawn(A{1});
+
   const uint32_t ids[] = {oly::ecs::componentId<A>()};
   OlyQuery* query = olyQueryCreate(fixture.world, ids, 1, 0, 0, 0);
   uint32_t blockCount = 0;
   const uintptr_t* descriptors = nullptr;
 
   OlyIteration* first = olyQueryBegin(fixture.world, query, &blockCount, &descriptors);
+
   olyQueryEnd(fixture.world, first);
+
   OlyIteration* second = olyQueryBegin(fixture.world, query, &blockCount, &descriptors);
+
   olyQueryEnd(fixture.world, second);
 
   CHECK(first == second);
@@ -313,6 +353,7 @@ TEST_CASE("olyReflectionFind gives the index of a type, and the calls read its d
   CHECK(olyReflectionSize(pair) == 8);
   CHECK(olyReflectionAlignment(pair) == 4);
   CHECK(olyReflectionHasPadding(pair) == 1);
+
   REQUIRE(olyReflectionFieldCount(pair) == 2);
   CHECK(std::string_view(olyReflectionFieldName(pair, 1)) == "large");
 

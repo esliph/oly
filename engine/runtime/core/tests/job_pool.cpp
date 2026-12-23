@@ -15,6 +15,7 @@
 #endif
 
 namespace {
+
   // A chain of pieces: piece i + 1 is ready only after piece i finished.
   class ChainJob final : public oly::core::Job {
    private:
@@ -29,12 +30,14 @@ namespace {
       : count_(count) {}
 
     bool tryRunOne(uint32_t) override {
-      uint32_t index = finished_.load(std::memory_order_acquire);
+      const uint32_t index = finished_.load(std::memory_order_acquire);
+
       if (index >= count_ || cancelled_.load(std::memory_order_acquire)) {
         return false;
       }
 
       uint32_t expected = index;
+
       if (!claimed_.compare_exchange_strong(expected, index + 1, std::memory_order_acq_rel)) {
         return false;
       }
@@ -61,6 +64,7 @@ namespace {
       return order_;
     }
   };
+
 }
 
 TEST_CASE("parallelFor calls each index once") {
@@ -69,6 +73,7 @@ TEST_CASE("parallelFor calls each index once") {
 #else
   oly::core::JobPool pool(4);
 #endif
+
   std::vector<std::atomic<uint32_t>> calls(10000);
 
   oly::core::parallelFor(pool, 10000, [&](uint32_t index, uint32_t) { calls[index].fetch_add(1, std::memory_order_relaxed); });
@@ -90,6 +95,7 @@ TEST_CASE("one thread runs every index in order on the calling thread") {
 
   REQUIRE(indices.size() == 100);
   CHECK(pool.threadCount() == 1);
+
   for (uint32_t index = 0; index < 100; ++index) {
     CHECK(indices[index] == index);
     CHECK(threads[index] == 0);
@@ -140,7 +146,6 @@ TEST_CASE("an index that throws cancels the job, reaches the caller and leaves t
                                            [&](uint32_t index, uint32_t) {
                                              if (index == 7) {
                                                thrown.store(true);
-
                                                throw std::runtime_error("block 7");
                                              }
 
@@ -168,7 +173,6 @@ TEST_CASE("several indices that throw at once still end the job and leave the po
 
   CHECK_THROWS(oly::core::parallelFor(pool, 4000, [&](uint32_t, uint32_t) {
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
-
     throw std::runtime_error("every block");
   }));
 
@@ -197,6 +201,7 @@ TEST_CASE("a job whose pieces become ready one at a time runs all of them in ord
   pool.run(job);
 
   REQUIRE(job.order().size() == 50);
+
   for (uint32_t index = 0; index < 50; ++index) {
     CHECK(job.order()[index] == index);
   }
@@ -210,9 +215,11 @@ TEST_CASE("an idle pool sleeps and is destroyed without a hang") {
 
     oly::core::parallelFor(pool, 100, [](uint32_t, uint32_t) {});
 
-    std::clock_t before = std::clock();
+    const std::clock_t before = std::clock();
+
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    std::clock_t after = std::clock();
+
+    const std::clock_t after = std::clock();
 
     CHECK(after - before < CLOCKS_PER_SEC / 100);
   }

@@ -6,7 +6,9 @@
 #include "oly/shapes2d/geometry.hpp"
 
 namespace oly::physics2d {
+
   namespace {
+
     template <class FirstShape, class SecondShape>
     void collectKindPair(std::span<const FirstShape> firstShapes, std::span<const SecondShape> secondShapes, std::span<const CandidatePair> candidates, const ColliderSet& colliders, std::vector<TouchingPair>& touching) {
       for (const CandidatePair& candidate : candidates) {
@@ -27,6 +29,7 @@ namespace oly::physics2d {
         touching.push_back(pair);
       }
     }
+
   }
 
   void collectTouching(const ColliderSet& colliders, const CandidateLists& candidates, std::vector<TouchingPair>& touching) {
@@ -41,4 +44,5 @@ namespace oly::physics2d {
     collectKindPair(boxes, capsules, candidates.byKindPair[4], colliders, touching);
     collectKindPair(capsules, capsules, candidates.byKindPair[5], colliders, touching);
   }
+
 }

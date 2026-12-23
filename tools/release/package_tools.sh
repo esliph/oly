@@ -25,6 +25,7 @@ esac
 
 mkdir -p "$out" || fail 1 "could not create $out"
 out=$(cd "$out" && pwd)
+
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
 

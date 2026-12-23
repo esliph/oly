@@ -6,6 +6,7 @@
 #include "tile_map.hpp"
 
 namespace enxame {
+
   struct Direction {
     int8_t x;
     int8_t y;
@@ -42,4 +43,5 @@ namespace enxame {
    private:
     bool contains(TilePosition tile) const noexcept;
   };
+
 }

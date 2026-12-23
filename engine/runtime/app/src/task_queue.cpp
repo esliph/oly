@@ -7,7 +7,9 @@
 #include "oly/core/assert.hpp"
 
 namespace oly::app::detail {
+
   namespace {
+
     bool later(const auto& left, const auto& right) {
       if (left.due != right.due) {
         return left.due > right.due;
@@ -15,6 +17,7 @@ namespace oly::app::detail {
 
       return left.sequence > right.sequence;
     }
+
   }
 
   TaskQueue::~TaskQueue() {
@@ -33,6 +36,7 @@ namespace oly::app::detail {
     }
 
     Slot& slot = slots_[index];
+
     slot.function = function;
     slot.discard = discard;
     slot.payload = payload;
@@ -41,6 +45,7 @@ namespace oly::app::detail {
     slot.interval = interval;
     slot.live = true;
     slot.scope = 0;
+
     ++pendingCount_;
 
     const HeapEntry entry{due, nextSequence_++, index, slot.generation};
@@ -62,6 +67,7 @@ namespace oly::app::detail {
 
     const TaskDiscardFunction discard = slots_[task.slot].discard;
     TaskPayload payload = slots_[task.slot].payload;
+
     release(task.slot);
 
     if (discard != nullptr) {
@@ -97,6 +103,7 @@ namespace oly::app::detail {
       if (!slot.live || slot.generation != top.generation) {
         std::pop_heap(heap_.begin(), heap_.end(), later<HeapEntry, HeapEntry>);
         heap_.pop_back();
+
         continue;
       }
 
@@ -179,6 +186,7 @@ namespace oly::app::detail {
 
   void TaskQueue::release(uint32_t index) {
     Slot& slot = slots_[index];
+
     slot.live = false;
     ++slot.generation;
     freeSlots_.push_back(index);
@@ -187,6 +195,7 @@ namespace oly::app::detail {
 
   double TaskQueue::advance(Slot& slot, double limit) const {
     slot.periods += 1.0;
+
     double next = slot.anchor + slot.periods * slot.interval;
 
     if (next <= limit) {
@@ -211,4 +220,5 @@ namespace oly::app::detail {
 
     deferred_.clear();
   }
+
 }

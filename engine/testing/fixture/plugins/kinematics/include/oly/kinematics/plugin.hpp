@@ -3,6 +3,7 @@
 #include "oly/app/plugin.hpp"
 
 namespace oly::kinematics {
+
   // Test plugin whose install adds nothing: the tests count how many times setUpGame installs it.
   class Plugin : public app::Plugin {
    public:
@@ -10,4 +11,5 @@ namespace oly::kinematics {
 
     static int installCount() noexcept;
   };
+
 }

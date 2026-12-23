@@ -23,6 +23,7 @@ using oly::app::Service;
 using oly::app::Update;
 
 namespace {
+
   struct Greeter {
     virtual ~Greeter() = default;
 
@@ -88,11 +89,13 @@ namespace {
 
     return access;
   }
+
 }
 
 TEST_CASE("one provider is used without a choice") {
   oly::ecs::World world;
   Engine engine(world);
+
   engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
 
   Greeter* greeter = engine.service<Greeter>();
@@ -104,6 +107,7 @@ TEST_CASE("one provider is used without a choice") {
 TEST_CASE("the chosen provider wins whatever the install order") {
   oly::ecs::World world;
   Engine engine(world);
+
   engine.provideService<Greeter>("loud", std::make_unique<LoudGreeter>());
   engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
   engine.chooseService<Greeter>("plain");
@@ -128,6 +132,7 @@ TEST_CASE("two plugins that provide one role resolve to the game's choice in bot
   SUBCASE("plain first") {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.installPlugin<PlainPlugin>();
     engine.installPlugin<LoudPlugin>();
     engine.chooseService<Greeter>("loud");
@@ -138,6 +143,7 @@ TEST_CASE("two plugins that provide one role resolve to the game's choice in bot
   SUBCASE("loud first") {
     oly::ecs::World world;
     Engine engine(world);
+
     engine.installPlugin<LoudPlugin>();
     engine.installPlugin<PlainPlugin>();
     engine.chooseService<Greeter>("loud");
@@ -149,6 +155,7 @@ TEST_CASE("two plugins that provide one role resolve to the game's choice in bot
 TEST_CASE("a system reads the service resource of its role") {
   oly::ecs::World world;
   Engine engine(world);
+
   world.insertResource(Heard());
   engine.provideService<Greeter>("loud", std::make_unique<LoudGreeter>());
   engine.addSystem<&listen>(Update{}, "listen");
@@ -158,6 +165,7 @@ TEST_CASE("a system reads the service resource of its role") {
 
   CHECK(world.resource<Heard>().greeting == 2);
   CHECK(world.resource<Heard>().provider == "loud");
+
   CHECK_INVARIANTS(world);
 }
 
@@ -180,6 +188,7 @@ TEST_CASE("two systems that only read a service do not conflict") {
 TEST_CASE("with several providers and no choice the role stays unresolved, whatever the install order") {
   oly::ecs::World world;
   Engine engine(world);
+
   engine.provideService<Greeter>("loud", std::make_unique<LoudGreeter>());
   engine.provideService<Greeter>("plain", std::make_unique<PlainGreeter>());
 

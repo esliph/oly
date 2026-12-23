@@ -105,6 +105,7 @@ _in() {
   shift
 
   set -- "$_service" ./spur "$SPUR_TASK" "$@"
+
   _rotate=$(($# - _options))
 
   while [ "$_rotate" -gt 0 ]; do
@@ -124,15 +125,18 @@ _in() {
   export MSYS_NO_PATHCONV=1
   OLY_CHECKOUT=$(_checkout_key)
   export OLY_CHECKOUT
+
   exec docker compose --env-file toolchain.env run --rm -e PRESET -e OLY_FUZZ_SEED -e OLY_FUZZ_OPS -e CTEST_PARALLEL_LEVEL "$@"
 }
 
 # _serve <directory> <port>: serves a staged tree the way GitHub serves a release; stops when the task ends.
 _serve() {
   mkdir -p build/staged
+
   python3 -m http.server "$2" --bind 127.0.0.1 --directory "$1" > "build/staged/server-$2.log" 2>&1 &
   _server=$!
   trap 'kill "$_server"' EXIT
+
   _attempts=0
 
   until python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:$2/')" 2> /dev/null; do
@@ -150,9 +154,11 @@ _serve() {
 # _staged_run <version> <web|native>: the staged consumer test over build/release/<version>, in build/staged/<environment>.
 _staged_run() {
   [ -d "build/release/$1" ] || _fail 64 "run ./spur stage $1 first"
+
   rm -rf "build/staged/$2"
 
   _serve "build/release/$1" 8766
+
   engine_source=
 
   if [ "$2" = web ]; then
@@ -178,6 +184,7 @@ dev: ## command or shell in the dev container
   _in dev -- "$@"
 
   [ "$#" -gt 0 ] || set -- bash
+
   exec "$@"
 
 ## Run a command in the wasm container, or a shell.
@@ -187,6 +194,7 @@ wasm: ## command or shell in the wasm container
   _in wasm -- "$@"
 
   [ "$#" -gt 0 ] || set -- bash
+
   exec "$@"
 
 ## Run a command in the windows container (MinGW and Wine), or a shell.
@@ -196,12 +204,14 @@ windows: ## command or shell in the windows container
   _in windows -- "$@"
 
   [ "$#" -gt 0 ] || set -- bash
+
   exec "$@"
 
 ##@ Build and test
 
 configure: ## cmake --preset $PRESET (default debug-asan)
   preset=${PRESET:-debug-asan}
+
   _in "$(_image_for "$preset")" -- "$@"
 
   # A web build runs the oly-schema built for the machine; native presets build it with the tree.
@@ -213,6 +223,7 @@ configure: ## cmake --preset $PRESET (default debug-asan)
 
 build: ## configure and build $PRESET (default debug-asan)
   preset=${PRESET:-debug-asan}
+
   _in "$(_image_for "$preset")" -- "$@"
 
   PRESET=$preset spur configure
@@ -223,6 +234,7 @@ build: ## configure and build $PRESET (default debug-asan)
 ##   ./spur test -R '^ecs\.'
 test: ## build and run the tests of $PRESET (default debug-asan)
   preset=${PRESET:-debug-asan}
+
   _in "$(_image_for "$preset")" -- "$@"
 
   _default_ctest_parallelism "$preset"
@@ -246,7 +258,9 @@ check: ## build and run the tests of a module [suite] on $PRESET (default dev)
   done
 
   preset=${PRESET:-dev}
+
   _in "$(_image_for "$preset")" -- "$@"
+
   _default_ctest_parallelism "$preset"
 
   if ! _is_configured "$preset"; then
@@ -312,6 +326,7 @@ clean: ## remove the build volumes of this checkout (on the host)
   [ -z "${OLY_TOOLCHAIN:-}" ] || _fail 64 "runs on the host, not in the $OLY_TOOLCHAIN image"
 
   key=$(_checkout_key)
+
   docker volume rm -f "oly-build-$key-dev" "oly-build-$key-debug-asan"
 
 ## Compile the shaders of render2d into plugins/render2d/native/shaders/compiled/, which the build includes. Run it after
@@ -322,6 +337,7 @@ shaders: ## compile the shaders of render2d into the headers the build includes
   _in dev -- "$@"
 
   native=plugins/render2d/native
+
   cmake "-DGLSLANG=$(command -v glslangValidator)" "-DOUTPUT_DIRECTORY=$native/shaders/compiled" -P "$native/cmake/compile_shaders.cmake"
 
 ##@ Formatting
@@ -368,6 +384,7 @@ schema-tool: ## build oly-schema for the machine
 
 ts: ## generate the schemas from a wasm-games* preset (default wasm-games) and build the TypeScript
   preset=${PRESET:-wasm-games}
+
   _require_games_preset "$preset"
   _in wasm -- "$@"
 
@@ -384,10 +401,12 @@ ts: ## generate the schemas from a wasm-games* preset (default wasm-games) and b
 
   # A test-only schema that names a plugin's struct needs the plugin's file too: the pair goes into one directory.
   nested=engine/testing/fixture/schemas/nested
+
   build/schema-tool/bin/oly-schema "$nested/stale_tally.oly" --engine-plugin "counting=$nested/stale_tally_counting.oly" --emit "ts=$nested/stale_tally"
 
   # npm is the one next to node: in the emsdk image it is not on the PATH.
   npm="$(dirname "$(command -v node)")/npm"
+
   [ -d node_modules ] || "$npm" ci --no-audit --no-fund
   "$npm" run build
 
@@ -396,6 +415,7 @@ ts: ## generate the schemas from a wasm-games* preset (default wasm-games) and b
 ##   PRESET=wasm-games-release ./spur games-test -R '^ts\.'
 games-test: ## ts, then the tests of a wasm-games* preset
   preset=${PRESET:-wasm-games}
+
   _require_games_preset "$preset"
   _in wasm -- "$@"
 
@@ -423,15 +443,19 @@ subproject-native: ## the native half of subproject-test
   _in dev -- "$@"
 
   directory=build/subproject-native
+
   # An incremental build skips the compile that prints the warning the check below looks for.
   rm -rf "$directory"
+
   cmake -S cmake/tests/consumer -B "$directory" -DFETCHCONTENT_SOURCE_DIR_OLY="$PWD"
   cmake --build "$directory" -j "$_build_jobs" > "$directory/build.log" 2>&1 || { cat "$directory/build.log"; _fail 1 "the native consumer did not build"; }
   cat "$directory/build.log"
+
   grep -q 'warning: unused variable' "$directory/build.log" || _fail 1 "the consumer's own warning is gone: a subproject must not add -Werror to a game"
 
   "$directory/games/consumer" | grep -q '^consumer ok$' || _fail 1 "the native consumer did not print 'consumer ok'"
   [ ! -e "$directory/_deps/doctest-src" ] || _fail 1 "a subproject configure fetched doctest"
+
   if ctest --test-dir "$directory" -N | grep -q 'Test *#'; then
     _fail 1 "a subproject configure registered engine tests"
   fi
@@ -444,6 +468,7 @@ subproject-package: ## build, install and check a package of the fixture, on Lin
 
   directory=build/subproject-package
   flags="-O3 -DNDEBUG -g"
+
   rm -rf "$directory" "$directory-missing"
 
   cmake -S cmake/tests/package -B "$directory" -DCMAKE_BUILD_TYPE=Release -DOLY_DISTRIBUTION=ON \
@@ -452,9 +477,11 @@ subproject-package: ## build, install and check a package of the fixture, on Lin
   cmake --install "$directory" --component packaged_package --prefix "$directory/stage" || _fail 1 "the install failed"
 
   stage=$directory/stage
+
   [ -x "$stage/package/packaged" ] || _fail 1 "the package has no executable"
   [ -f "$stage/package/assets/made.txt" ] || _fail 1 "the asset a target generates is not in the package"
   [ -s "$stage/package/LICENSES.txt" ] || _fail 1 "the package has no LICENSES.txt"
+
   for notice in "Oly" "GCC RUNTIME LIBRARY EXCEPTION"; do
     grep -q "$notice" "$stage/package/LICENSES.txt" || _fail 1 "LICENSES.txt does not hold '$notice'"
   done
@@ -464,8 +491,11 @@ subproject-package: ## build, install and check a package of the fixture, on Lin
   fi
 
   buildId=$(readelf -n "$stage/package/packaged" | sed -n 's/.*Build ID: //p')
+
   [ -n "$buildId" ] || _fail 1 "the packaged executable has no build id"
+
   symbols=$stage/symbols/$buildId/packaged.debug
+
   [ -f "$symbols" ] || _fail 1 "no symbols file at $symbols"
   objdump -h "$symbols" | grep -q '\.debug_info' || _fail 1 "the symbols file has no debug information"
   [ "$(readelf -n "$symbols" | sed -n 's/.*Build ID: //p')" = "$buildId" ] || _fail 1 "the symbols file has another build id"
@@ -492,13 +522,16 @@ subproject-web: ## the web half of subproject-test
   spur schema-tool
 
   directory=build/subproject-web
+
   # An incremental build does not relink, so the link line the check below looks for would be missing.
   rm -rf "$directory"
+
   cmake -S cmake/tests/consumer -B "$directory" \
     -DCMAKE_TOOLCHAIN_FILE=/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake \
     -DFETCHCONTENT_SOURCE_DIR_OLY="$PWD" -DOLY_SCHEMA_TOOL="$PWD/build/schema-tool/bin/oly-schema"
   cmake --build "$directory" -j "$_build_jobs" --verbose > "$directory/build.log" 2>&1 || { cat "$directory/build.log"; _fail 1 "the web consumer did not build"; }
   cat "$directory/build.log"
+
   grep -q -- '-sALLOW_MEMORY_GROWTH=1' "$directory/build.log" || _fail 1 "the web consumer links without -sALLOW_MEMORY_GROWTH=1"
 
   node --input-type=module -e 'const m = await import(process.argv[1]); await m.default(); console.log("consumer ok")' "file://$PWD/$directory/games/consumer.mjs"
@@ -539,13 +572,17 @@ consumer-native: ## the native half of consumer-test
 
   version=$(sed -n 's/^project(Oly VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
   directory=build/consumer/native
+
   rm -rf "$directory"
   mkdir -p "$directory"
 
   export OLY_ENGINE_DIR=$PWD
   launcher=$PWD/tools/oly/oly
+
   (cd "$directory" && sh "$launcher" new consumer-game --environment native --version "$version")
+
   cmp -s "$directory/consumer-game/oly" "$launcher" || _fail 1 "$directory/consumer-game/oly is not the checkout's launcher"
+
   (cd "$directory/consumer-game" && sh ./oly test)
 
 ## A game made by oly new, packaged and run as a player would: from a folder with a space and an accent, from another working
@@ -575,6 +612,7 @@ consumer-web: ## the web half of consumer-test
 
   rm -rf "$directory" "$release"
   mkdir -p "$directory" "$releaseDirectory"
+
   "$npm" pack -w @oly/core -w @oly/web-host --pack-destination "$releaseDirectory"
 
   # What GitHub serves in a real release: the game installs the packages by URL.
@@ -587,11 +625,15 @@ consumer-web: ## the web half of consumer-test
   done
 
   export OLY_ENGINE_DIR=$PWD OLY_TOOLS_DIR=$PWD/tools/oly OLY_RELEASE_URL=http://127.0.0.1:8765
+
   tools=$PWD/tools/oly/Spurfile
   launcher=$PWD/tools/oly/oly
   game=$PWD/$directory/consumer-game
+
   (cd "$directory" && sh "$launcher" new consumer-game --environment web --version "$version")
+
   cmp -s "$game/oly" "$launcher" || _fail 1 "$game/oly is not the checkout's launcher"
+
   (cd "$game" && sh ./oly test)
 
   [ "$(cat "$game/node_modules/.oly-install")" = "linux-x64 local" ] || _fail 1 "local mode left node_modules/.oly-install as: $(cat "$game/node_modules/.oly-install")"
@@ -602,17 +644,21 @@ consumer-web: ## the web half of consumer-test
 
   # Back to the pinned version: the checkout's packages must give way to the tarballs.
   env -u OLY_ENGINE_DIR OLY_GAME_DIR="$game" sh "$SPUR_BIN" -f "$tools" sync
+
   [ "$(cat "$game/node_modules/.oly-install")" = "linux-x64 pinned" ] || _fail 1 "pinned sync left node_modules/.oly-install as: $(cat "$game/node_modules/.oly-install")"
   tar -xzOf "$releaseDirectory/oly-core-$version.tgz" package/dist/index.js | cmp - "$game/node_modules/@oly/core/dist/index.js" || _fail 1 "node_modules/@oly/core is not the tarball's"
 
   # A changed package.json makes the next sync rewrite the lock.
   touch -d '2 minutes ago' "$game/package-lock.json"
   touch "$game/package.json"
+
   env -u OLY_ENGINE_DIR OLY_GAME_DIR="$game" sh "$SPUR_BIN" -f "$tools" sync
+
   [ -z "$(find "$game/package-lock.json" -mmin +1)" ] || _fail 1 "sync did not rewrite package-lock.json after package.json changed"
 
   # The Docker half runs this game in local mode without the staging server.
   OLY_GAME_DIR=$game spur -f "$tools" sync
+
   [ "$(cat "$game/node_modules/.oly-install")" = "linux-x64 local" ] || _fail 1 "local sync left node_modules/.oly-install as: $(cat "$game/node_modules/.oly-install")"
 
 ## Run the games that consumer-test native and web left in build/consumer/ with --docker, on the host: the images are
@@ -621,6 +667,7 @@ consumer-docker: ## the Docker half of consumer-test, on the host
   version=$(sed -n 's/^project(Oly VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
   native=$PWD/build/consumer/native/consumer-game
   web=$PWD/build/consumer/web/consumer-game
+
   [ -d "$native" ] && [ -d "$web" ] || _fail 64 "run ./spur consumer-test native and ./spur consumer-test web first"
 
   for image in wasm dev windows; do
@@ -628,6 +675,7 @@ consumer-docker: ## the Docker half of consumer-test, on the host
   done
 
   export OLY_IMAGE_REGISTRY=oly-local OLY_ENGINE_DIR=$PWD
+
   (cd "$native" && sh ./oly test --docker)
   (cd "$web" && sh ./oly test --docker)
   (cd "$native" && sh ./oly test --docker --platform windows)
@@ -645,9 +693,11 @@ consumer-docker: ## the Docker half of consumer-test, on the host
 engine-package: ## build the prebuilt engine of <platform> [<version> <out folder>]
   [ "$#" -eq 1 ] || [ "$#" -eq 3 ] || _fail 64 "usage: ./spur engine-package <linux-x64|windows-x64-msvcrt> [<version> <out folder>]"
   image=$(_engine_package_image "$1") || exit $?
+
   _in "$image" -- "$@"
 
   version=$(sed -n 's/^project(Oly VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+
   sh tools/release/build_engine_package.sh "$1" "${2:-$version}" "${3:-build/engine-package}"
 
 ## Build the engine package of a platform, then build and run games against it and against this checkout.
@@ -656,6 +706,7 @@ engine-package: ## build the prebuilt engine of <platform> [<version> <out folde
 engine-package-test: ## build the engine package of <platform> and test games against it
   [ "$#" -eq 1 ] || _fail 64 "usage: ./spur engine-package-test <linux-x64|windows-x64-msvcrt>"
   image=$(_engine_package_image "$1") || exit $?
+
   _in "$image" -- "$@"
 
   spur engine-package "$1"
@@ -677,10 +728,13 @@ release-test: ## the tests of tools/release
 ##   ./spur release 0.2.0
 release: ## write <version> into the tree and commit it (on the host)
   [ "$#" -eq 1 ] || _fail 64 "usage: ./spur release <version>"
+
   version=$1
+
   [ -z "$(git status --porcelain)" ] || _fail 1 "the working tree has changes: commit or stash them first"
 
   sh tools/release/set_version.sh "$version" . || exit $?
+
   # The lock holds the workspace versions: a stale one makes the next npm ci fail. npm sits beside node in the wasm image.
   spur wasm sh -c '"$(dirname "$(command -v node)")/npm" install --package-lock-only --no-audit --no-fund' || _fail 1 "npm could not update package-lock.json; git checkout . drops the version changes"
   sh tools/release/check_version.sh "$version" . || _fail 1 "the tree does not carry $version after the update; git checkout . drops the version changes"
@@ -699,9 +753,12 @@ stage-npm: ## npm pack the two web packages into a folder
   _in wasm -- "$@"
 
   [ "$#" -eq 1 ] || _fail 64 "usage: ./spur stage-npm <folder>"
+
   npm="$(dirname "$(command -v node)")/npm"
+
   [ -d node_modules ] || "$npm" ci --no-audit --no-fund
   node_modules/.bin/tsc -b engine/environments/web/clients/typescript/core engine/environments/web/host/js
+
   mkdir -p "$1"
   "$npm" pack -w @oly/core -w @oly/web-host --pack-destination "$1"
 
@@ -711,10 +768,13 @@ stage-npm: ## npm pack the two web packages into a folder
 ##   ./spur stage 0.1.0
 stage: ## build the release assets of <version> into build/release/<version>
   [ "$#" -eq 1 ] || _fail 64 "usage: ./spur stage <version>"
+
   version=$1
+
   sh tools/release/check_version.sh "$version" . || exit $?
 
   directory=build/release/$version
+
   rm -rf "$directory"
   mkdir -p "$directory/download/v$version"
 
@@ -735,6 +795,7 @@ stage: ## build the release assets of <version> into build/release/<version>
 ##   ./spur staged-test 0.1.0 web
 staged-test: ## install, create, build and test a game from the staged release
   [ "$#" -ge 1 ] || _fail 64 "usage: ./spur staged-test <version> [web|native|docker]"
+
   version=$1
 
   case ${2:-} in

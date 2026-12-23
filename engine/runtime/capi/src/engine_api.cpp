@@ -23,11 +23,13 @@ static_assert(sizeof(OlyActionState) == sizeof(oly::input::ActionState) && offse
 static_assert(OLY_ACTION_PRESSED == oly::input::ActionPressed && OLY_ACTION_HELD == oly::input::ActionHeld && OLY_ACTION_RELEASED == oly::input::ActionReleased && OLY_ACTION_VALID == oly::input::ActionValid, "OLY_ACTION_* must match oly::input::Action*");
 
 namespace oly::capi {
+
   void missingScriptInvoker([[maybe_unused]] void* userData, [[maybe_unused]] OlyEngine* engine, [[maybe_unused]] uint32_t kind, [[maybe_unused]] uint32_t id, [[maybe_unused]] const void* events, [[maybe_unused]] uint32_t eventCount) {
     OLY_ASSERT(false, "script called with no invoker installed (olyEngineSetScriptInvoker) kind={} id={}", kind, id);
   }
 
   namespace {
+
     void invokeScript(OlyEngine* engine, uint32_t kind, uint32_t id, const void* events, uint32_t eventCount) {
       engine->scriptInvoker(engine->scriptUserData, engine, kind, id, events, eventCount);
     }
@@ -64,6 +66,7 @@ namespace oly::capi {
       OlyEngine* engine = static_cast<OlyEngine*>(context.userData());
 
       DirectContextScope scope(engine, context);
+
       invokeScript(engine, OLY_SCRIPT_HANDLER, context.handlerId(), context.eventData(), context.eventCount());
     }
 
@@ -72,6 +75,7 @@ namespace oly::capi {
       const uint32_t otherSide = context.entering() ? context.fromState().index : context.toState().index;
 
       DirectContextScope scope(engine, context);
+
       invokeScript(engine, OLY_SCRIPT_STATE_HOOK, context.hookId(), nullptr, otherSide);
     }
 
@@ -84,6 +88,7 @@ namespace oly::capi {
       const ScriptTaskPayload& payload = context.payload<ScriptTaskPayload>();
 
       DirectContextScope scope(payload.engine, context);
+
       invokeScript(payload.engine, OLY_SCRIPT_TASK, payload.scriptId, nullptr, context.lastRun() ? 1 : 0);
     }
 
@@ -155,16 +160,19 @@ namespace oly::capi {
     oly::ecs::Entity entityOf(uint32_t index, uint32_t generation) {
       return oly::ecs::Entity{index, generation};
     }
+
   }
 
   oly::app::Engine& engineOf(OlyEngine* engine) noexcept {
     return engine->engine;
   }
+
 }
 
 extern "C" {
 OlyEngine* olyEngineCreate(double fixedHz, uint32_t maxStepsPerFrame, uint32_t maxEventRounds, uint32_t threadCount, uint32_t archetypeIdleCollections, int32_t pipelined) {
   OlyEngine* engine = new OlyEngine(oly::app::EngineConfig{.fixedHz = fixedHz, .maxStepsPerFrame = maxStepsPerFrame, .maxEventRounds = maxEventRounds, .threadCount = threadCount, .archetypeIdleCollections = archetypeIdleCollections, .pipelined = pipelined != 0});
+
   engine->world.world.insertResource(oly::capi::ScriptHost{engine});
 
   oly::app::setUpGame(engine->engine);
@@ -241,7 +249,6 @@ uint32_t olyEngineAddNativeSystem(OlyEngine* engine, uint32_t phase, const char*
 
 uint32_t olyEngineAddScriptSystem(OlyEngine* engine, uint32_t phase, const char* name) {
   const oly::app::ScheduleKey phaseKey = oly::capi::builtInPhase(phase, "olyEngineAddScriptSystem");
-
   return engine->engine.addSystem(phaseKey, name, oly::app::systemDescriptor<&oly::capi::runScriptSystem>()).id();
 }
 
@@ -276,6 +283,7 @@ uint32_t olyEngineAddNativeHandler(OlyEngine* engine, uint32_t eventType, const 
   if (named == nullptr) {
     return OLY_INVALID_HANDLER;
   }
+
   if (engine->engine.eventTypeOf(named->eventKey) != checkedType) {
     return OLY_HANDLER_TYPE_MISMATCH;
   }
@@ -285,7 +293,6 @@ uint32_t olyEngineAddNativeHandler(OlyEngine* engine, uint32_t eventType, const 
 
 uint32_t olyEngineAddScriptHandler(OlyEngine* engine, uint32_t eventType, const char* name) {
   const uint32_t checkedType = oly::capi::checkedEventType(engine, eventType, "olyEngineAddScriptHandler");
-
   return engine->engine.onById(checkedType, name, &oly::capi::runScriptHandler, engine);
 }
 
@@ -336,17 +343,26 @@ uint32_t olyEngineAddNativeStateHook(OlyEngine* engine, uint32_t when, uint32_t 
     return OLY_INVALID_STATE_HOOK;
   }
 
-  return hookWhen == OLY_STATE_ENTER ? engine->engine.onEnter(oly::app::State{machine, state}, name, function) : engine->engine.onExit(oly::app::State{machine, state}, name, function);
+  if (hookWhen == OLY_STATE_ENTER) {
+    return engine->engine.onEnter(oly::app::State{machine, state}, name, function);
+  }
+
+  return engine->engine.onExit(oly::app::State{machine, state}, name, function);
 }
 
 uint32_t olyEngineAddScriptStateHook(OlyEngine* engine, uint32_t when, uint32_t machine, uint32_t state, const char* name) {
   const uint32_t hookWhen = oly::capi::checkedWhen(when, "olyEngineAddScriptStateHook");
 
-  return hookWhen == OLY_STATE_ENTER ? engine->engine.onEnter(oly::app::State{machine, state}, name, &oly::capi::runScriptStateHook, engine) : engine->engine.onExit(oly::app::State{machine, state}, name, &oly::capi::runScriptStateHook, engine);
+  if (hookWhen == OLY_STATE_ENTER) {
+    return engine->engine.onEnter(oly::app::State{machine, state}, name, &oly::capi::runScriptStateHook, engine);
+  }
+
+  return engine->engine.onExit(oly::app::State{machine, state}, name, &oly::capi::runScriptStateHook, engine);
 }
 
 void olyEngineBindButton(OlyEngine* engine, uint32_t action, uint32_t button) {
   oly::input::ActionMap& actions = engine->engine.actions();
+
   oly::capi::checkedAction(actions, action, oly::input::ActionKind::Button, "olyEngineBindButton");
 
   actions.bind(oly::input::ButtonAction{action}, oly::input::PhysicalButton(button));
@@ -354,13 +370,17 @@ void olyEngineBindButton(OlyEngine* engine, uint32_t action, uint32_t button) {
 
 void olyEngineBindAxis2d(OlyEngine* engine, uint32_t action, uint32_t up, uint32_t down, uint32_t left, uint32_t right) {
   oly::input::ActionMap& actions = engine->engine.actions();
+
   oly::capi::checkedAction(actions, action, oly::input::ActionKind::Axis2d, "olyEngineBindAxis2d");
 
-  actions.bind(oly::input::Axis2dAction{action}, oly::input::Axis2dBinding{oly::input::PhysicalButton(up), oly::input::PhysicalButton(down), oly::input::PhysicalButton(left), oly::input::PhysicalButton(right)});
+  const oly::input::Axis2dBinding binding{oly::input::PhysicalButton(up), oly::input::PhysicalButton(down), oly::input::PhysicalButton(left), oly::input::PhysicalButton(right)};
+
+  actions.bind(oly::input::Axis2dAction{action}, binding);
 }
 
 void olyEngineClearBindings(OlyEngine* engine, uint32_t action) {
   oly::input::ActionMap& actions = engine->engine.actions();
+
   OLY_ASSERT(actions.declared(action), "olyEngineClearBindings: action={} is not declared in this Engine", action);
 
   actions.clearBindings(action);
@@ -392,7 +412,6 @@ const OlyActionState* olyEngineActionSnapshot(OlyEngine* engine) {
 
 uint32_t olyEngineSave(OlyEngine* engine) {
   engine->savedBytes = engine->engine.save();
-
   return static_cast<uint32_t>(engine->savedBytes.size());
 }
 
@@ -401,7 +420,9 @@ const uint8_t* olyEngineSaveData(OlyEngine* engine) {
 }
 
 int32_t olyEngineRestore(OlyEngine* engine, const uint8_t* bytes, uint32_t size) {
-  engine->loadReport = engine->engine.restore(std::span<const std::byte>(reinterpret_cast<const std::byte*>(bytes), size));
+  const std::span<const std::byte> save(reinterpret_cast<const std::byte*>(bytes), size);
+
+  engine->loadReport = engine->engine.restore(save);
 
   return engine->loadReport.loaded() ? 1 : 0;
 }
@@ -416,6 +437,7 @@ uint32_t olyEngineLoadReportCount(OlyEngine* engine, uint32_t list) {
 
 const char* olyEngineLoadReportItem(OlyEngine* engine, uint32_t list, uint32_t index) {
   const std::vector<std::string>& items = oly::capi::reportList(engine, list, "olyEngineLoadReportItem");
+
   OLY_ASSERT(index < items.size(), "olyEngineLoadReportItem: list={} index={} out of range (count {})", list, index, items.size());
 
   return items[index].c_str();
@@ -423,6 +445,7 @@ const char* olyEngineLoadReportItem(OlyEngine* engine, uint32_t list, uint32_t i
 
 void olySystemSpawn(OlyEngine* engine, OlyEntity* out) {
   const oly::ecs::Entity entity = oly::capi::currentCommands(engine, "olySystemSpawn").spawn();
+
   out->index = entity.index;
   out->generation = entity.generation;
 }
@@ -443,6 +466,7 @@ void olyDirectSpawn(OlyEngine* engine, OlyEntity* out) {
   OLY_ASSERT(engine->directContext != nullptr, "olyDirectSpawn: called outside a handler, task or hook");
 
   const oly::ecs::Entity entity = engine->directContext->spawn();
+
   out->index = entity.index;
   out->generation = entity.generation;
 }

@@ -7,6 +7,7 @@
 #include "oly/core/stable_id.hpp"
 
 namespace {
+
   using namespace oly::input;
 
   struct Fixture {
@@ -22,147 +23,173 @@ namespace {
   constexpr ButtonState heldOnly{false, true, false};
   constexpr ButtonState releasedOnly{false, false, true};
   constexpr ButtonState idle{false, false, false};
+
 }
 
 TEST_CASE("pressed on the edge step, held while pressed, released on release") {
-  Fixture f;
-  f.map.bind(f.jump, Key::Space);
+  Fixture fixture;
 
-  f.map.buttonDown(Key::Space);
-  f.map.capture();
-  CHECK(f.state(f.jump) == pressedHeld);
+  fixture.map.bind(fixture.jump, Key::Space);
 
-  f.map.capture();
-  CHECK(f.state(f.jump) == heldOnly);
+  fixture.map.buttonDown(Key::Space);
+  fixture.map.capture();
 
-  f.map.buttonUp(Key::Space);
-  f.map.capture();
-  CHECK(f.state(f.jump) == releasedOnly);
+  CHECK(fixture.state(fixture.jump) == pressedHeld);
 
-  f.map.capture();
-  CHECK(f.state(f.jump) == idle);
+  fixture.map.capture();
+
+  CHECK(fixture.state(fixture.jump) == heldOnly);
+
+  fixture.map.buttonUp(Key::Space);
+  fixture.map.capture();
+
+  CHECK(fixture.state(fixture.jump) == releasedOnly);
+
+  fixture.map.capture();
+
+  CHECK(fixture.state(fixture.jump) == idle);
 }
 
 TEST_CASE("a tap shorter than a step is not lost") {
-  Fixture f;
-  f.map.bind(f.jump, Key::Space);
+  Fixture fixture;
 
-  f.map.buttonDown(Key::Space);
-  f.map.buttonUp(Key::Space);
-  f.map.capture();
-  CHECK(f.state(f.jump) == ButtonState{true, false, true});
+  fixture.map.bind(fixture.jump, Key::Space);
 
-  f.map.capture();
-  CHECK(f.state(f.jump) == idle);
+  fixture.map.buttonDown(Key::Space);
+  fixture.map.buttonUp(Key::Space);
+  fixture.map.capture();
+
+  CHECK(fixture.state(fixture.jump) == ButtonState{true, false, true});
+
+  fixture.map.capture();
+
+  CHECK(fixture.state(fixture.jump) == idle);
 }
 
 TEST_CASE("empty queue keeps the state") {
-  Fixture f;
-  f.map.bind(f.jump, Key::Space);
+  Fixture fixture;
 
-  f.map.buttonDown(Key::Space);
-  f.map.capture();
-  f.map.capture();
-  f.map.capture();
+  fixture.map.bind(fixture.jump, Key::Space);
 
-  CHECK(f.state(f.jump).held);
-  CHECK_FALSE(f.state(f.jump).pressed);
+  fixture.map.buttonDown(Key::Space);
+  fixture.map.capture();
+  fixture.map.capture();
+  fixture.map.capture();
+
+  CHECK(fixture.state(fixture.jump).held);
+  CHECK_FALSE(fixture.state(fixture.jump).pressed);
 }
 
 TEST_CASE("auto-repeat is ignored") {
-  Fixture f;
-  f.map.bind(f.jump, Key::Space);
+  Fixture fixture;
 
-  f.map.buttonDown(Key::Space);
-  f.map.buttonDown(Key::Space);
-  f.map.buttonDown(Key::Space);
-  f.map.capture();
-  CHECK(f.state(f.jump).pressed);
+  fixture.map.bind(fixture.jump, Key::Space);
 
-  f.map.buttonUp(Key::Space);
-  f.map.capture();
-  CHECK(f.state(f.jump).released);
-  CHECK_FALSE(f.state(f.jump).held);
+  fixture.map.buttonDown(Key::Space);
+  fixture.map.buttonDown(Key::Space);
+  fixture.map.buttonDown(Key::Space);
+  fixture.map.capture();
+
+  CHECK(fixture.state(fixture.jump).pressed);
+
+  fixture.map.buttonUp(Key::Space);
+  fixture.map.capture();
+
+  CHECK(fixture.state(fixture.jump).released);
+  CHECK_FALSE(fixture.state(fixture.jump).held);
 }
 
 TEST_CASE("two keys on the same action: releasing one does not produce released") {
-  Fixture f;
-  f.map.bind(f.jump, Key::Space);
-  f.map.bind(f.jump, Key::ShiftLeft);
+  Fixture fixture;
 
-  f.map.buttonDown(Key::Space);
-  f.map.buttonDown(Key::ShiftLeft);
-  f.map.capture();
-  CHECK(f.state(f.jump) == pressedHeld);
+  fixture.map.bind(fixture.jump, Key::Space);
+  fixture.map.bind(fixture.jump, Key::ShiftLeft);
 
-  f.map.buttonUp(Key::Space);
-  f.map.capture();
-  CHECK_FALSE(f.state(f.jump).released);
-  CHECK(f.state(f.jump).held);
+  fixture.map.buttonDown(Key::Space);
+  fixture.map.buttonDown(Key::ShiftLeft);
+  fixture.map.capture();
 
-  f.map.buttonUp(Key::ShiftLeft);
-  f.map.capture();
-  CHECK(f.state(f.jump).released);
+  CHECK(fixture.state(fixture.jump) == pressedHeld);
+
+  fixture.map.buttonUp(Key::Space);
+  fixture.map.capture();
+
+  CHECK_FALSE(fixture.state(fixture.jump).released);
+  CHECK(fixture.state(fixture.jump).held);
+
+  fixture.map.buttonUp(Key::ShiftLeft);
+  fixture.map.capture();
+
+  CHECK(fixture.state(fixture.jump).released);
 }
 
 TEST_CASE("same button on two actions: both react") {
-  Fixture f;
-  const ButtonAction confirm = f.map.declareButton("confirm");
-  f.map.bind(f.jump, Key::Space);
-  f.map.bind(confirm, Key::Space);
+  Fixture fixture;
+  const ButtonAction confirm = fixture.map.declareButton("confirm");
 
-  f.map.buttonDown(Key::Space);
-  f.map.capture();
+  fixture.map.bind(fixture.jump, Key::Space);
+  fixture.map.bind(confirm, Key::Space);
 
-  CHECK(f.state(f.jump).pressed);
-  CHECK(f.state(confirm).pressed);
+  fixture.map.buttonDown(Key::Space);
+  fixture.map.capture();
+
+  CHECK(fixture.state(fixture.jump).pressed);
+  CHECK(fixture.state(confirm).pressed);
 }
 
 TEST_CASE("repeated binding does not duplicate") {
-  Fixture f;
-  f.map.bind(f.jump, Key::Space);
-  f.map.bind(f.jump, Key::Space);
+  Fixture fixture;
 
-  f.map.buttonDown(Key::Space);
-  f.map.buttonUp(Key::Space);
-  f.map.capture();
+  fixture.map.bind(fixture.jump, Key::Space);
+  fixture.map.bind(fixture.jump, Key::Space);
 
-  CHECK(f.state(f.jump) == ButtonState{true, false, true});
+  fixture.map.buttonDown(Key::Space);
+  fixture.map.buttonUp(Key::Space);
+  fixture.map.capture();
+
+  CHECK(fixture.state(fixture.jump) == ButtonState{true, false, true});
 }
 
 TEST_CASE("releaseAll releases everything and the late keyup is ignored") {
-  Fixture f;
-  f.map.bind(f.jump, Key::W);
+  Fixture fixture;
 
-  f.map.buttonDown(Key::W);
-  f.map.capture();
-  f.map.releaseAll();
-  f.map.buttonUp(Key::W);
-  f.map.capture();
-  CHECK(f.state(f.jump).released);
+  fixture.map.bind(fixture.jump, Key::W);
 
-  f.map.capture();
-  CHECK_FALSE(f.state(f.jump).released);
-  CHECK_FALSE(f.state(f.jump).held);
+  fixture.map.buttonDown(Key::W);
+  fixture.map.capture();
+  fixture.map.releaseAll();
+  fixture.map.buttonUp(Key::W);
+  fixture.map.capture();
+
+  CHECK(fixture.state(fixture.jump).released);
+
+  fixture.map.capture();
+
+  CHECK_FALSE(fixture.state(fixture.jump).released);
+  CHECK_FALSE(fixture.state(fixture.jump).held);
 }
 
 TEST_CASE("axis: WASD, cancellation and normalized diagonal") {
   ActionMap map;
   const Axis2dAction move = map.declareAxis2d("move");
+
   map.bind(move, Axis2dBinding{Key::W, Key::S, Key::A, Key::D});
 
   map.buttonDown(Key::W);
   map.capture();
+
   CHECK(map.axis2d(move).x == doctest::Approx(0.0f));
   CHECK(map.axis2d(move).y == doctest::Approx(-1.0f));
 
   map.buttonDown(Key::S);
   map.capture();
+
   CHECK(map.axis2d(move).y == doctest::Approx(0.0f));
 
   map.buttonUp(Key::S);
   map.buttonDown(Key::D);
   map.capture();
+
   CHECK(map.axis2d(move).x == doctest::Approx(0.70710677f));
   CHECK(map.axis2d(move).y == doctest::Approx(-0.70710677f));
 }
@@ -170,12 +197,14 @@ TEST_CASE("axis: WASD, cancellation and normalized diagonal") {
 TEST_CASE("axis with two bindings: each direction is OR") {
   ActionMap map;
   const Axis2dAction move = map.declareAxis2d("move");
+
   map.bind(move, Axis2dBinding{Key::W, Key::S, Key::A, Key::D});
   map.bind(move, Axis2dBinding{Key::ArrowUp, Key::ArrowDown, Key::ArrowLeft, Key::ArrowRight});
 
   map.buttonDown(Key::A);
   map.buttonDown(Key::ArrowRight);
   map.capture();
+
   CHECK(map.axis2d(move).x == doctest::Approx(0.0f));
   CHECK(map.axis2d(move).y == doctest::Approx(0.0f));
 
@@ -184,6 +213,7 @@ TEST_CASE("axis with two bindings: each direction is OR") {
   map.buttonDown(Key::W);
   map.buttonDown(Key::ArrowUp);
   map.capture();
+
   CHECK(map.axis2d(move).x == doctest::Approx(0.0f));
   CHECK(map.axis2d(move).y == doctest::Approx(-1.0f));
 }
@@ -193,43 +223,49 @@ TEST_CASE("pointer: invalid until the first pointerMove, then the last position"
   const PointerAction aim = map.declarePointer("aim");
 
   map.capture();
+
   CHECK_FALSE(map.pointer(aim).valid);
 
   map.pointerMove(1.0f, 2.0f);
   map.pointerMove(3.0f, 4.0f);
   map.capture();
+
   CHECK(map.pointer(aim).x == 3.0f);
   CHECK(map.pointer(aim).y == 4.0f);
   CHECK(map.pointer(aim).valid);
 }
 
 TEST_CASE("rebinding with the button pressed produces no edges") {
-  Fixture f;
+  Fixture fixture;
 
-  f.map.buttonDown(Key::Space);
-  f.map.capture();
+  fixture.map.buttonDown(Key::Space);
+  fixture.map.capture();
 
-  f.map.bind(f.jump, Key::Space);
-  f.map.capture();
-  CHECK(f.state(f.jump) == heldOnly);
+  fixture.map.bind(fixture.jump, Key::Space);
+  fixture.map.capture();
 
-  f.map.clearBindings(f.jump.id);
-  f.map.capture();
-  CHECK(f.state(f.jump) == idle);
+  CHECK(fixture.state(fixture.jump) == heldOnly);
+
+  fixture.map.clearBindings(fixture.jump.id);
+  fixture.map.capture();
+
+  CHECK(fixture.state(fixture.jump) == idle);
 }
 
 TEST_CASE("rebinding only takes effect from the next capture") {
-  Fixture f;
-  f.map.bind(f.jump, Key::Space);
-  f.map.buttonDown(Key::Space);
+  Fixture fixture;
 
-  CHECK_FALSE(f.state(f.jump).pressed);
+  fixture.map.bind(fixture.jump, Key::Space);
+  fixture.map.buttonDown(Key::Space);
+
+  CHECK_FALSE(fixture.state(fixture.jump).pressed);
 }
 
 TEST_CASE("isBound works for button and axis") {
   ActionMap map;
   const ButtonAction jump = map.declareButton("jump");
   const Axis2dAction move = map.declareAxis2d("move");
+
   map.bind(jump, Key::Space);
   map.bind(move, Axis2dBinding{Key::W, Key::S, Key::A, Key::D});
 
@@ -238,6 +274,7 @@ TEST_CASE("isBound works for button and axis") {
   CHECK_FALSE(map.isBound(Key::Q));
 
   map.clearBindings(jump.id);
+
   CHECK_FALSE(map.isBound(Key::Space));
 }
 
@@ -246,6 +283,7 @@ TEST_CASE("snapshot: one ActionState per ActionId with the bits") {
   const ButtonAction jump = map.declareButton("jump");
   const Axis2dAction move = map.declareAxis2d("move");
   const PointerAction aim = map.declarePointer("aim");
+
   map.bind(jump, Key::Space);
   map.bind(move, Axis2dBinding{Key::W, Key::S, Key::A, Key::D});
 
@@ -260,6 +298,7 @@ TEST_CASE("snapshot: one ActionState per ActionId with the bits") {
 
   const auto snapshot = map.snapshot();
   const ActionId highest = std::max({jump.id, move.id, aim.id});
+
   REQUIRE(snapshot.size() == highest + 1);
   CHECK(snapshot[jump.id].flags == (ActionPressed | ActionHeld));
   CHECK(snapshot[move.id].x == 1.0f);
@@ -283,8 +322,10 @@ TEST_CASE("ids are per process and start at 1") {
 
 TEST_CASE("an undeclared slot reads zero in the snapshot") {
   const ButtonAction skipped = buttonAction("slots::skipped");
+
   ActionMap map;
   const ButtonAction used = map.declareButton("slots::used");
+
   map.bind(used, Key::Space);
   map.buttonDown(Key::Space);
   map.capture();
@@ -306,9 +347,11 @@ TEST_CASE("the snapshot has a slot per id up to the highest declared") {
   CHECK(map.snapshot().empty());
 
   map.declare(low.id);
+
   CHECK(map.snapshot().size() == low.id + 1);
 
   map.declare(high.id);
+
   CHECK(map.snapshot().size() == high.id + 1);
   CHECK(map.actionCount() == 2);
 }

@@ -5,7 +5,9 @@
 #include "oly/render2d/plugin.hpp"
 
 namespace enxame {
+
   namespace {
+
     using oly::essentials2d::Position;
     using oly::render2d::ChunkSide;
     using oly::render2d::TileChunk;
@@ -27,6 +29,7 @@ namespace enxame {
 
       return tiles;
     }
+
   }
 
   void createTerrainChunks(oly::app::Engine& engine, oly::assets::Handle<oly::render2d::Atlas> atlas) {
@@ -68,4 +71,5 @@ namespace enxame {
 
     version->synced = map->version();
   }
+
 }

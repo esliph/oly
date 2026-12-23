@@ -10,6 +10,7 @@
 #include "oly/schema/emitter.hpp"
 
 namespace {
+
   const std::filesystem::path directory = "out";
 
   std::string moduleOf(const oly::schema::Schema& schema, std::string_view namespaceName) {
@@ -21,6 +22,7 @@ namespace {
 
     return "";
   }
+
 }
 
 TEST_CASE("one constant per entry, grouped like the schema, and the default Namespace") {
@@ -92,10 +94,13 @@ TEST_CASE("one module per namespace, named <namespace>.generated.ts, plugins fir
 TEST_CASE("a namespace that declares nothing has no module") {
   const oly::schema::PluginSource counting{"counting", "counting.oly", "component Counter { value: u32 }\n", false};
 
-  const std::vector<oly::schema::EmittedFile> withEmptyGame = oly::schema_typescript::emitTypescript(oly::schema::mergeSchemas({&counting, 1}, "", "game.oly"), directory);
+  const oly::schema::Schema schema = oly::schema::mergeSchemas({&counting, 1}, "", "game.oly");
+
+  const std::vector<oly::schema::EmittedFile> withEmptyGame = oly::schema_typescript::emitTypescript(schema, directory);
 
   REQUIRE(withEmptyGame.size() == 1);
   CHECK(withEmptyGame[0].path == directory / "counting.generated.ts");
+
   CHECK(oly::schema_typescript::emitTypescript(oly::schema::parseSchema("", "test.oly"), directory).empty());
 }
 
@@ -158,7 +163,9 @@ TEST_CASE("a field of another namespace imports that namespace's module under $<
   const oly::schema::PluginSource counting{"counting", "counting.oly", "struct Tally { hits: u32 }\n", true};
   const oly::schema::PluginSource plugins[] = {counting};
 
-  const std::string module = moduleOf(oly::schema::mergeSchemas(plugins, "component Board { tally: counting::Tally }\n", "game.oly"), "game");
+  const oly::schema::Schema schema = oly::schema::mergeSchemas(plugins, "component Board { tally: counting::Tally }\n", "game.oly");
+
+  const std::string module = moduleOf(schema, "game");
 
   CHECK(module.contains("import * as $counting from \"./counting.generated.js\";\n"));
   CHECK(module.contains("{ tally: $counting.Tally }"));

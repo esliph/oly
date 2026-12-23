@@ -8,14 +8,19 @@
 union SDL_Event;
 
 namespace oly::app {
+
   class Engine;
+
 }
 
 namespace oly::native_host {
+
   class Window;
+
 }
 
 namespace oly::native_host::detail {
+
   struct LogicalPoint {
     float x;
     float y;
@@ -40,4 +45,5 @@ namespace oly::native_host::detail {
     void pressMouse(oly::app::Engine& engine, const Window& window, SDL_Event& event);
     void releaseMouse(oly::app::Engine& engine, SDL_Event& event);
   };
+
 }

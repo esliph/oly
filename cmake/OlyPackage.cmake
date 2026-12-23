@@ -46,6 +46,7 @@ endfunction()
 function(_oly_package_license_code outputVariable target licensesFile)
   oly_engine_file(engineLicense LICENSE)
   set(entries "Oly|${engineLicense}")
+
   # SDL3 is fetched only for a build with the native host, which every game that opens a window links.
   oly_has_engine_file(hasSdl3 SDL3_LICENSE)
 
@@ -110,6 +111,7 @@ endfunction()
 # Deferred to the end of the game's directory, so that oly_game_assets can come after oly_add_game.
 function(_oly_package_game target)
   set(component ${target}_package)
+
   get_target_property(assetsDirectory ${target} OLY_ASSETS_DIRECTORY)
   get_target_property(assetsDependencies ${target} OLY_ASSETS_DEPENDS)
 
@@ -126,6 +128,7 @@ function(_oly_package_game target)
 
   # DESTDIR is in the environment of the install: cmake --install does not add it to CMAKE_INSTALL_PREFIX.
   set(prefix [[$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}]])
+
   install(TARGETS ${target} RUNTIME DESTINATION package COMPONENT ${component})
   _oly_package_shared_sdl3(${target})
 

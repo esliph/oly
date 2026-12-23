@@ -1,6 +1,7 @@
 #include "oly/assets/loader.hpp"
 
 namespace oly::assets {
+
   LoadContext::LoadContext(AssetSource& source, std::string_view path)
     : source_(source),
       path_(path),
@@ -22,4 +23,5 @@ namespace oly::assets {
     dependencies_.push_back(detail::DependencyRequest{std::string(path), typeName});
     return static_cast<uint32_t>(dependencies_.size() - 1);
   }
+
 }

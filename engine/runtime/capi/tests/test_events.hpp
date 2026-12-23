@@ -21,8 +21,10 @@ struct CapiIdentified {
 };
 
 namespace oly::core {
+
   template <>
   struct Identity<CapiIdentified> {
     static constexpr std::string_view qualifiedName = "capitest::CapiIdentified";
   };
+
 }

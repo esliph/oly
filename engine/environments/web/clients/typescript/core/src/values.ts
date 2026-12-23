@@ -110,12 +110,15 @@ function assertSpecFits(name: string, spec: FieldSpec, value: unknown, site: Wri
   }
 
   switch (spec.kind) {
-    case "enum":
-      if (!Number.isInteger(value) || (value as number) < 0 || (value as number) >= spec.valueNames.length) {
+    case "enum": {
+      const isOutsideEnum = !Number.isInteger(value) || (value as number) < 0 || (value as number) >= spec.valueNames.length;
+
+      if (isOutsideEnum) {
         throw contractError(site.operation, site.entity, site.type, `field "${name}" holds an index of ${spec.name} in [0, ${spec.valueNames.length}) and the value is ${String(value)}`);
       }
 
       return;
+    }
     case "struct":
       assertFieldsFit(spec, spec.layout, value as FieldValues, site);
       return;
@@ -159,6 +162,7 @@ function assertFieldsFit(owner: { readonly name: string }, layout: ComponentLayo
 // written whole: what it leaves out becomes zero bits. The whole value is checked first, so a refusal writes nothing.
 export function writeFields(heap: Heap, layout: ComponentLayout, address: number, value: FieldValues, site: WriteSite): void {
   assertFieldsFit(site.type, layout, value, site);
+
   writeFieldsChecked(heap, layout, address, value);
 }
 
@@ -190,9 +194,11 @@ function writeSpec(heap: Heap, spec: FieldSpec, address: number, value: unknown)
     case "struct":
       zeroSpec(heap, spec, address);
       writeFieldsChecked(heap, spec.layout, address, value as FieldValues);
+
       return;
     case "array": {
       const elementSize = specSize(spec.element);
+
       zeroSpec(heap, spec, address);
 
       (value as readonly unknown[]).forEach((element, index) => {
@@ -200,6 +206,7 @@ function writeSpec(heap: Heap, spec: FieldSpec, address: number, value: unknown)
           writeSpec(heap, spec.element, address + index * elementSize, element);
         }
       });
+
       return;
     }
     case "handle":
@@ -258,6 +265,7 @@ export function writeValue(bridge: Bridge, layout: ComponentLayout | null, value
   }
 
   const address = bridge.valuePointer;
+
   bridge.heap.u8.fill(0, address, address + layout.size);
 
   if (value !== undefined) {

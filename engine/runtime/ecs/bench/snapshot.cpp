@@ -8,6 +8,7 @@
 #include "oly/ecs/world.hpp"
 
 namespace {
+
   using oly::ecs::Entity;
   using oly::ecs::World;
 
@@ -40,7 +41,7 @@ namespace {
   }
 
   void BM_WorldImage(benchmark::State& state) {
-    auto world = std::make_unique<World>();
+    const auto world = std::make_unique<World>();
     std::vector<Entity> entities;
     entities.reserve(static_cast<size_t>(state.range(0)));
 
@@ -56,7 +57,8 @@ namespace {
       benchmark::DoNotOptimize(world->image());
     }
   }
-} // namespace
+
+}
 
 BENCHMARK(BM_WorldImage)->Arg(1000)->Arg(100000)->Unit(benchmark::kMicrosecond);
 

@@ -6,6 +6,7 @@
 # without .git, inside the game's repository, must not report the game's commit.
 function(oly_engine_commit outputVariable sourceDirectory)
   set(${outputVariable} unknown PARENT_SCOPE)
+
   find_package(Git QUIET)
 
   if(NOT GIT_FOUND)

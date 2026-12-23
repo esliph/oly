@@ -7,9 +7,10 @@
 #include "oly/core/assert.hpp"
 
 namespace oly::ecs {
+
   namespace {
-    // Function with a local static: avoids initialization order problems, as the component registry does.
-    // std::deque keeps stable references to each ResourceInfo.
+
+    // A local static avoids initialization order problems; std::deque keeps the reference to each ResourceInfo stable.
     std::deque<ResourceInfo>& registry() {
       static std::deque<ResourceInfo> entries;
       return entries;
@@ -24,6 +25,7 @@ namespace oly::ecs {
       static std::unordered_map<core::StableId, StableIdEntry> entries;
       return entries;
     }
+
   }
 
   const ResourceInfo& resourceInfo(ResourceId id) {
@@ -39,7 +41,7 @@ namespace oly::ecs {
   }
 
   std::optional<ResourceId> findResourceId(core::StableId stableId) noexcept {
-    auto found = stableIds().find(stableId);
+    const auto found = stableIds().find(stableId);
 
     if (found == stableIds().end()) {
       return std::nullopt;
@@ -50,7 +52,7 @@ namespace oly::ecs {
 
   ResourceId detail::registerResource(const ResourceInfo& info, std::string_view cppName) {
     if (info.stableId != core::NoStableId) {
-      auto taken = stableIds().find(info.stableId);
+      const auto taken = stableIds().find(info.stableId);
 
       if (taken != stableIds().end()) {
         OLY_ASSERT(false, "registerResource: stable id of \"{}\" is shared by {} and {}", info.name, taken->second.cppName, cppName);
@@ -58,7 +60,8 @@ namespace oly::ecs {
     }
 
     registry().push_back(info);
-    auto id = static_cast<ResourceId>(registry().size() - 1);
+
+    const auto id = static_cast<ResourceId>(registry().size() - 1);
 
     if (info.stableId != core::NoStableId) {
       stableIds().emplace(info.stableId, StableIdEntry{id, std::string(cppName)});
@@ -78,13 +81,16 @@ namespace oly::ecs {
 
     insertionOrder_.push_back(id);
     slots_[id] = ResourceSlot{object, destroy};
+
     return true;
   }
 
   detail::ResourceStore::~ResourceStore() {
     for (auto it = insertionOrder_.rbegin(); it != insertionOrder_.rend(); ++it) {
       const ResourceSlot& slot = slots_[*it];
+
       slot.destroy(slot.object);
     }
   }
+
 }

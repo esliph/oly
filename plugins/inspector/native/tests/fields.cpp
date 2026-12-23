@@ -38,6 +38,7 @@
 //   tag Sealed
 //   resource Ledger { total: u64, last: Slot }
 namespace tests {
+
   enum class Mood : uint8_t { calm,
                               angry,
                               bored };
@@ -83,9 +84,11 @@ namespace tests {
     oly::assets::Handle<Text> image;
     oly::assets::Handle<Text> frames[2];
   };
+
 }
 
 namespace oly::core {
+
   template <>
   struct Identity<tests::Inventory> {
     static constexpr std::string_view qualifiedName = "tests::Inventory";
@@ -120,9 +123,11 @@ namespace oly::core {
   struct Identity<tests::Sprite> {
     static constexpr std::string_view qualifiedName = "tests::Sprite";
   };
+
 }
 
 namespace {
+
   using oly::core::DescriptorKind;
   using oly::core::FieldDescriptor;
   using oly::core::NoStableId;
@@ -280,12 +285,15 @@ namespace {
 
     return bytes;
   }
+
 }
 
 TEST_CASE("a write changes a nested struct field, an array element, an enum and a u64 through the reflection table") {
   Rig rig;
   const Entity entity = rig.world.spawn(tests::Inventory{}, tests::Marker{7});
+
   CHECK_INVARIANTS(rig.world);
+
   oly::inspector::Plugin& inspector = rig.engine.plugin<oly::inspector::Plugin>();
 
   const WriteError count = inspector.write(entity, "tests::Inventory.slots[3].count", "9");
@@ -297,30 +305,37 @@ TEST_CASE("a write changes a nested struct field, an array element, an enum and 
   CHECK(item == WriteError::None);
   CHECK(mood == WriteError::None);
   CHECK(serial == WriteError::None);
+
   const tests::Inventory& inventory = rig.world.get<tests::Inventory>(entity);
+
   CHECK(inventory.slots[3].count == 9);
   CHECK(inventory.slots[0].item == 65535);
   CHECK(inventory.mood == tests::Mood::bored);
   CHECK(inventory.serial == UINT64_MAX);
+
   CHECK(rig.world.get<tests::Marker>(entity).value == 7);
 }
 
 TEST_CASE("a write through the inspector marks the component, and listing the rows does not") {
   Rig rig;
   const Entity entity = rig.world.spawn(tests::Inventory{}, tests::Marker{7});
+
   rig.world.advanceChangeTick(1);
 
   const std::vector<FieldRow> rows = rig.inspector().componentRows(entity);
 
   CHECK_FALSE(rows.empty());
+
   CHECK(rig.world.changeTickOf<tests::Marker>(entity) == 1);
   CHECK(rig.world.changeTickOf<tests::Inventory>(entity) == 1);
 
   const WriteError result = rig.inspector().write(entity, "tests::Marker.value", "9");
 
   CHECK(result == WriteError::None);
+
   CHECK(rig.world.changeTickOf<tests::Marker>(entity) == 2);
   CHECK(rig.world.changeTickOf<tests::Inventory>(entity) == 1);
+
   CHECK_INVARIANTS(rig.world);
 }
 
@@ -338,6 +353,7 @@ TEST_CASE("list names every archetype with its row count in creation order") {
 
   rig.world.spawn(tests::Marker{1});
   rig.world.destroy(inventories[0]);
+
   CHECK_INVARIANTS(rig.world);
 
   const Listing listing = rig.inspector().list();
@@ -345,12 +361,15 @@ TEST_CASE("list names every archetype with its row count in creation order") {
   const auto* plain = archetypeOf(listing, {"tests::Inventory"});
   const auto* sealed = archetypeOf(listing, {"tests::Inventory", "tests::Sealed"});
   const auto* marker = archetypeOf(listing, {"tests::Marker"});
+
   REQUIRE(plain != nullptr);
   REQUIRE(sealed != nullptr);
   REQUIRE(marker != nullptr);
+
   CHECK(plain->rowCount == 2);
   CHECK(sealed->rowCount == 2);
   CHECK(marker->rowCount == 1);
+
   uint32_t rows = 0;
 
   for (const oly::inspector::ArchetypeSummary& archetype : listing.archetypes) {
@@ -358,6 +377,7 @@ TEST_CASE("list names every archetype with its row count in creation order") {
   }
 
   CHECK(rows == 5);
+
   CHECK(listing.archetypes[0].components.empty());
   CHECK(listing.archetypes[0].rowCount == 0);
 }
@@ -371,6 +391,7 @@ TEST_CASE("list names only the inserted reflected resources") {
   rig.world.insertResource(tests::Ledger{});
 
   const Listing listing = rig.inspector().list();
+
   REQUIRE(listing.resources.size() == 1);
   CHECK(listing.resources[0]->qualifiedName == "tests::Ledger");
 }
@@ -384,8 +405,10 @@ TEST_CASE("page returns the entities of an archetype in row order, clipped") {
   }
 
   CHECK_INVARIANTS(rig.world);
+
   const Listing listing = rig.inspector().list();
   const auto* archetype = archetypeOf(listing, {"tests::Marker"});
+
   REQUIRE(archetype != nullptr);
 
   const oly::inspector::Page tail = rig.inspector().page(*archetype, 1, 10);
@@ -394,8 +417,10 @@ TEST_CASE("page returns the entities of an archetype in row order, clipped") {
   REQUIRE(tail.entities.size() == 2);
   CHECK(tail.entities[0] == spawned[1]);
   CHECK(tail.entities[1] == spawned[2]);
+
   CHECK(rig.inspector().page(*archetype, 3, 10).entities.empty());
   CHECK_FALSE(rig.inspector().page(*archetype, 3, 10).stale);
+
   CHECK(rig.inspector().page({9999, {"tests::Marker"}, 3}, 0, 10).stale);
 }
 
@@ -404,9 +429,12 @@ TEST_CASE("a page after a removal is stale") {
   const Entity entity = rig.world.spawn(tests::Marker{1});
   const Listing listing = rig.inspector().list();
   const auto* archetype = archetypeOf(listing, {"tests::Marker"});
+
   REQUIRE(archetype != nullptr);
+
   rig.world.destroy(entity);
   rig.world.collectArchetypes(1);
+
   CHECK_INVARIANTS(rig.world);
 
   const oly::inspector::Page page = rig.inspector().page(*archetype, 0, 10);
@@ -420,14 +448,19 @@ TEST_CASE("a page after an id reuse is stale") {
   const Entity entity = rig.world.spawn(tests::Marker{1});
   const Listing listing = rig.inspector().list();
   const auto* archetype = archetypeOf(listing, {"tests::Marker"});
+
   REQUIRE(archetype != nullptr);
+
   rig.world.destroy(entity);
   rig.world.collectArchetypes(1);
   rig.world.spawn(tests::Sealed{});
+
   const Listing relisted = rig.inspector().list();
   const auto* reused = archetypeOf(relisted, {"tests::Sealed"});
+
   REQUIRE(reused != nullptr);
   CHECK(reused->id == archetype->id);
+
   CHECK_INVARIANTS(rig.world);
 
   const oly::inspector::Page page = rig.inspector().page(*archetype, 0, 10);
@@ -439,14 +472,18 @@ TEST_CASE("a page after an id reuse is stale") {
 TEST_CASE("componentRows flattens a component into rows") {
   Rig rig;
   const Entity other = rig.world.spawn(tests::Marker{1});
+
   tests::Inventory inventory{};
   inventory.slots[2].count = 7;
   inventory.mood = tests::Mood::angry;
   inventory.owner = other;
   inventory.weight = 1.5f;
+
   const Entity entity = rig.world.spawn(inventory);
+
   rig.world.add(entity, tests::Sealed{});
   rig.world.add(entity, Plain{3});
+
   CHECK_INVARIANTS(rig.world);
 
   const std::vector<FieldRow> rows = rig.inspector().componentRows(entity);
@@ -459,6 +496,7 @@ TEST_CASE("componentRows flattens a component into rows") {
   const FieldRow* owner = rowAt(rows, "tests::Inventory.owner");
   const FieldRow* weight = rowAt(rows, "tests::Inventory.weight");
   const FieldRow* sealed = rowAt(rows, "tests::Sealed");
+
   REQUIRE(type != nullptr);
   REQUIRE(slots != nullptr);
   REQUIRE(slot != nullptr);
@@ -467,18 +505,25 @@ TEST_CASE("componentRows flattens a component into rows") {
   REQUIRE(owner != nullptr);
   REQUIRE(weight != nullptr);
   REQUIRE(sealed != nullptr);
+
   CHECK((type->depth == 0 && type->kind == RowKind::Type));
   CHECK((slots->depth == 1 && slots->kind == RowKind::Array));
   CHECK((slot->depth == 2 && slot->kind == RowKind::Struct));
   CHECK((count->depth == 3 && count->kind == RowKind::Value && count->text == "7" && count->writable));
+
   CHECK((mood->depth == 1 && mood->kind == RowKind::Value && mood->text == "angry"));
   REQUIRE(mood->valueType != nullptr);
   CHECK(mood->valueType->qualifiedName == "tests::Mood");
+
   CHECK(owner->text == entityText(other));
   CHECK_FALSE(owner->writable);
+
   CHECK(weight->text == "1.5");
+
   CHECK((sealed->depth == 0 && sealed->kind == RowKind::Type));
+
   const size_t sealedIndex = static_cast<size_t>(sealed - rows.data());
+
   CHECK((sealedIndex + 1 == rows.size() || rows[sealedIndex + 1].depth == 0));
 
   for (const FieldRow& row : rows) {
@@ -486,6 +531,7 @@ TEST_CASE("componentRows flattens a component into rows") {
   }
 
   rig.world.destroy(entity);
+
   CHECK(rig.inspector().componentRows(entity).empty());
 }
 
@@ -498,6 +544,7 @@ TEST_CASE("writeResource changes a field of an inserted resource") {
 
   CHECK(rig.inspector().writeResource("tests::Ledger.last.count", "200") == WriteError::None);
   CHECK(rig.world.resource<tests::Ledger>().last.count == 200);
+
   CHECK(!rig.inspector().resourceRows().empty());
 }
 
@@ -507,6 +554,7 @@ TEST_CASE("a refused write names its reason and changes nothing") {
     std::string text;
     WriteError expected;
   };
+
   const Case cases[] = {
     {"tests::Nothing.x", "1", WriteError::UnknownPath},
     {"tests::Inventory.nothing", "1", WriteError::UnknownPath},
@@ -531,17 +579,23 @@ TEST_CASE("a refused write names its reason and changes nothing") {
     {"tests::Inventory.mood", "sleepy", WriteError::UnknownEnumValue},
     {"tests::Inventory.owner", "0:0", WriteError::EntityFieldIsReadOnly},
   };
+
   Rig rig;
+
   tests::Inventory inventory{};
   inventory.slots[0].count = 4;
   inventory.mood = tests::Mood::angry;
+
   const Entity entity = rig.world.spawn(inventory);
+
   rig.world.add(entity, Plain{1});
+
   CHECK_INVARIANTS(rig.world);
 
   for (const Case& refused : cases) {
     CAPTURE(refused.path);
     CAPTURE(refused.text);
+
     const std::vector<std::byte> before = bytesOf(rig.world.get<tests::Inventory>(entity));
 
     const WriteError result = rig.inspector().write(entity, refused.path, refused.text);
@@ -551,12 +605,14 @@ TEST_CASE("a refused write names its reason and changes nothing") {
   }
 
   rig.world.destroy(entity);
+
   CHECK(rig.inspector().write(entity, "tests::Inventory.serial", "1") == WriteError::DeadEntity);
 }
 
 TEST_CASE("a field whose type is missing from the table or is an enum wider than 8 bytes has no row") {
   Rig rig(damagedTable);
   const Entity entity = rig.world.spawn(tests::Damaged{1, {2, 3}, {4, 5, 6, 7}, {1, 0}, 42});
+
   CHECK_INVARIANTS(rig.world);
 
   const std::vector<FieldRow> rows = rig.inspector().componentRows(entity);
@@ -573,12 +629,15 @@ TEST_CASE("a write to a field whose type is missing from the table or is an enum
     "tests::Damaged.ghosts[1]",
     "tests::Damaged.wide",
   };
+
   Rig rig(damagedTable);
   const Entity entity = rig.world.spawn(tests::Damaged{1, {2, 3}, {4, 5, 6, 7}, {1, 0}, 42});
+
   CHECK_INVARIANTS(rig.world);
 
   for (const std::string& path : paths) {
     CAPTURE(path);
+
     const std::vector<std::byte> before = bytesOf(rig.world.get<tests::Damaged>(entity));
 
     const WriteError result = rig.inspector().write(entity, path, "large");
@@ -590,32 +649,46 @@ TEST_CASE("a write to a field whose type is missing from the table or is an enum
 
 TEST_CASE("a handle field shows its asset's path and state, read only") {
   Rig rig(spriteTable);
+
   serveTexts(rig.engine);
+
   const Handle<tests::Text> image = rig.engine.assets().load<tests::Text>("a.txt");
+
   rig.engine.assets().waitForLoads();
+
   const Entity entity = rig.world.spawn(tests::Sprite{image, {}});
+
   CHECK_INVARIANTS(rig.world);
 
   const std::vector<FieldRow> rows = rig.inspector().componentRows(entity);
 
   const FieldRow* row = rowAt(rows, "tests::Sprite.image");
+
   REQUIRE(row != nullptr);
+
   CHECK((row->depth == 1 && row->kind == RowKind::Value && row->type == FieldType::Handle));
   CHECK(row->text == "a.txt (Loaded)");
   CHECK_FALSE(row->writable);
+
   REQUIRE(row->valueType != nullptr);
   CHECK(row->valueType->qualifiedName == "tests::Text");
 }
 
 TEST_CASE("a null handle shows null and a handle whose asset was freed shows stale") {
   Rig rig(spriteTable);
+
   serveTexts(rig.engine);
+
   const Handle<tests::Text> freed = rig.engine.assets().load<tests::Text>("b.txt");
+
   rig.engine.assets().waitForLoads();
   rig.engine.assets().release(freed.untyped);
   rig.engine.assets().update();
+
   REQUIRE(rig.engine.assets().path(freed.untyped).empty());
+
   const Entity entity = rig.world.spawn(tests::Sprite{{}, {{}, freed}});
+
   CHECK_INVARIANTS(rig.world);
 
   const std::vector<FieldRow> rows = rig.inspector().componentRows(entity);
@@ -624,11 +697,14 @@ TEST_CASE("a null handle shows null and a handle whose asset was freed shows sta
   const FieldRow* frames = rowAt(rows, "tests::Sprite.frames");
   const FieldRow* nullFrame = rowAt(rows, "tests::Sprite.frames[0]");
   const FieldRow* staleFrame = rowAt(rows, "tests::Sprite.frames[1]");
+
   REQUIRE(image != nullptr);
   REQUIRE(frames != nullptr);
   REQUIRE(nullFrame != nullptr);
   REQUIRE(staleFrame != nullptr);
+
   CHECK(image->text == "null");
+
   CHECK(frames->kind == RowKind::Array);
   CHECK((nullFrame->depth == 2 && nullFrame->kind == RowKind::Value && nullFrame->text == "null"));
   CHECK((staleFrame->kind == RowKind::Value && staleFrame->text == "stale" && !staleFrame->writable));
@@ -636,11 +712,17 @@ TEST_CASE("a null handle shows null and a handle whose asset was freed shows sta
 
 TEST_CASE("a write to a handle field is an unknown path and changes nothing") {
   Rig rig(spriteTable);
+
   serveTexts(rig.engine);
+
   const Handle<tests::Text> image = rig.engine.assets().load<tests::Text>("a.txt");
+
   rig.engine.assets().waitForLoads();
+
   const Entity entity = rig.world.spawn(tests::Sprite{image, {image, {}}});
+
   CHECK_INVARIANTS(rig.world);
+
   const std::vector<std::byte> before = bytesOf(rig.world.get<tests::Sprite>(entity));
 
   const WriteError whole = rig.inspector().write(entity, "tests::Sprite.image", "b.txt");
@@ -648,5 +730,6 @@ TEST_CASE("a write to a handle field is an unknown path and changes nothing") {
 
   CHECK(whole == WriteError::UnknownPath);
   CHECK(element == WriteError::UnknownPath);
+
   CHECK(bytesOf(rig.world.get<tests::Sprite>(entity)) == before);
 }

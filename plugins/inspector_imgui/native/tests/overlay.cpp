@@ -48,6 +48,7 @@ using oly::native_host::run;
 using oly::native_host::Window;
 
 namespace tests {
+
   enum class Mood : uint8_t { calm,
                               angry };
 
@@ -75,9 +76,11 @@ namespace tests {
   struct Shelf {
     oly::assets::Handle<Text> image;
   };
+
 }
 
 namespace oly::core {
+
   template <>
   struct Identity<tests::Mood> {
     static constexpr std::string_view qualifiedName = "tests::Mood";
@@ -97,9 +100,11 @@ namespace oly::core {
   struct Identity<tests::Shelf> {
     static constexpr std::string_view qualifiedName = "tests::Shelf";
   };
+
 }
 
 namespace {
+
   constexpr int WindowWidth = 800;
   constexpr int WindowHeight = 400;
   constexpr int LogicalSize = 400;
@@ -258,6 +263,7 @@ namespace {
       event.type = SDL_EVENT_TEXT_INPUT;
       event.text.windowID = SDL_GetWindowID(window().window());
       event.text.text = text;
+
       window().offer(event);
     }
 
@@ -276,17 +282,20 @@ namespace {
       ImGuiContextHook start;
       start.Type = ImGuiContextHookType_NewFramePost;
       start.Callback = &startPanelLog;
+
       ImGui::AddContextHook(ImGui::GetCurrentContext(), &start);
 
       ImGuiContextHook keep;
       keep.Type = ImGuiContextHookType_EndFramePre;
       keep.Callback = &keepPanelLog;
       keep.UserData = &text;
+
       ImGui::AddContextHook(ImGui::GetCurrentContext(), &keep);
     }
 
     void push(SDL_EventType type, float x, float y) {
       SDL_Event event = mouseEvent(type, x, y);
+
       REQUIRE(SDL_PushEvent(&event));
     }
 
@@ -311,19 +320,22 @@ namespace {
 
     bool held() {
       engine().actions().capture();
-
       return engine().actions().button(fire).held;
     }
   };
+
 }
 
 TEST_CASE("a click on the panel does not reach the action map, a click beside it does") {
   Session session;
+
   session.frames(3);
 
   session.click(InsidePanelX, InsidePanelY);
   session.frames(2);
+
   const bool heldAfterPanelClick = session.held();
+
   session.release(InsidePanelX, InsidePanelY);
   session.frames(2);
 
@@ -336,13 +348,16 @@ TEST_CASE("a click on the panel does not reach the action map, a click beside it
 
 TEST_CASE("a press outside released over the panel leaves nothing held") {
   Session session;
+
   session.frames(3);
 
   session.click(BesidePanelX, BesidePanelY);
   session.push(SDL_EVENT_MOUSE_MOTION, InsidePanelX, InsidePanelY);
   session.release(InsidePanelX, InsidePanelY);
   session.frames(2);
+
   const bool heldAfterRelease = session.held();
+
   session.click(BesidePanelX, BesidePanelY);
   session.frames(2);
 
@@ -352,6 +367,7 @@ TEST_CASE("a press outside released over the panel leaves nothing held") {
 
 TEST_CASE("the panel draws in window pixels") {
   Session session;
+
   render2d_testing::addTargetCapture<oly::inspector_imgui::Overlay>(session.engine());
 
   session.frames(3);
@@ -362,7 +378,9 @@ TEST_CASE("the panel draws in window pixels") {
 
 TEST_CASE("no imgui.ini is written") {
   std::filesystem::remove("imgui.ini");
+
   std::optional<Session> session(std::in_place);
+
   session->frames(3);
 
   session.reset();
@@ -394,6 +412,7 @@ TEST_CASE("without a Window the plugin registers nothing") {
 
 TEST_CASE("destroying the Engine takes the filter down with its Window") {
   Session session;
+
   session.frames(3);
 
   CHECK_NOTHROW(session.holder.reset());
@@ -402,6 +421,7 @@ TEST_CASE("destroying the Engine takes the filter down with its Window") {
 
 TEST_CASE("a second Engine on the same World draws the panel and takes its clicks") {
   Session session;
+
   session.frames(3);
   session.holder.reset();
 
@@ -411,7 +431,8 @@ TEST_CASE("a second Engine on the same World draws the panel and takes its click
   session.engine().installPlugin<oly::inspector_imgui::Plugin>();
   session.frames(3);
 
-  SDL_Event event = session.mouseEvent(SDL_EVENT_MOUSE_MOTION, InsidePanelX, InsidePanelY);
+  const SDL_Event event = session.mouseEvent(SDL_EVENT_MOUSE_MOTION, InsidePanelX, InsidePanelY);
+
   CHECK(session.window().offer(event));
 }
 
@@ -420,7 +441,9 @@ TEST_CASE("the panel leaves the SDL mouse hints and the cursor as the game set t
   REQUIRE(SDL_SetHint(SDL_HINT_MOUSE_AUTO_CAPTURE, "1"));
 
   Session session;
+
   REQUIRE(SDL_HideCursor());
+
   session.frames(3);
 
   CHECK(std::string_view(SDL_GetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH)) == "0");
@@ -430,7 +453,9 @@ TEST_CASE("the panel leaves the SDL mouse hints and the cursor as the game set t
 
 TEST_CASE("a resource with a field of every type is drawn without a write") {
   Session session;
+
   session.engine().declareReflection(GaugeTable);
+
   const tests::Gauges before{1.5f, 2.5, -3, 4, -5, 6, -7, 8, -9, 10, tests::Mood::angry, {1, 2}};
   tests::Gauges& gauges = session.world.insertResource(tests::Gauges(before));
 
@@ -441,7 +466,9 @@ TEST_CASE("a resource with a field of every type is drawn without a write") {
 
 TEST_CASE("losing the focus during a press on the panel lets the next motion reach the game") {
   Session session;
+
   session.frames(3);
+
   REQUIRE(session.window().offer(session.mouseEvent(SDL_EVENT_MOUSE_BUTTON_DOWN, InsidePanelX, InsidePanelY)));
 
   session.window().offer(session.windowEvent(SDL_EVENT_WINDOW_FOCUS_LOST));
@@ -451,6 +478,7 @@ TEST_CASE("losing the focus during a press on the panel lets the next motion rea
 
 TEST_CASE("a press on the resize border just outside the panel does not reach the action map") {
   Session session;
+
   session.frames(3);
 
   session.click(ResizeBorderX, ResizeBorderY);
@@ -462,6 +490,7 @@ TEST_CASE("a press on the resize border just outside the panel does not reach th
 TEST_CASE("an entity typed in the field that is not alive is reported next to it") {
   Session session;
   PanelText text;
+
   session.recordText(text);
   session.frames(3);
 
@@ -478,7 +507,9 @@ TEST_CASE("an entity typed in the field that is not alive is reported next to it
 TEST_CASE("a page past the rows left after entities die starts again at the first row") {
   Session session;
   PanelText text;
+
   session.recordText(text);
+
   std::vector<oly::ecs::Entity> markers;
 
   for (int index = 0; index < 120; ++index) {
@@ -486,15 +517,18 @@ TEST_CASE("a page past the rows left after entities die starts again at the firs
   }
 
   session.frames(3);
+
   const oly::inspector::Listing listing = session.engine().plugin<oly::inspector::Plugin>().list();
 
   int markerArchetype = 0;
+
   while (listing.archetypes[static_cast<size_t>(markerArchetype)].rowCount != 120) {
     ++markerArchetype;
   }
 
   const std::string markerLabel = std::string(listing.archetypes[static_cast<size_t>(markerArchetype)].components.front()) + "  (120)";
   const ImGuiID window = panelWindowId();
+
   activate(scopedId(scopedId(scopedId(window, "Archetypes"), markerArchetype), markerLabel));
   session.frames(2);
   activate(scopedId(window, ">"));
@@ -515,7 +549,9 @@ TEST_CASE("a page past the rows left after entities die starts again at the firs
 TEST_CASE("a selected archetype stays selected when another one is removed and the list shifts") {
   Session session;
   PanelText text;
+
   session.recordText(text);
+
   const oly::ecs::Entity before = session.world.spawn(tests::Gauges{});
 
   for (int index = 0; index < 120; ++index) {
@@ -523,17 +559,21 @@ TEST_CASE("a selected archetype stays selected when another one is removed and t
   }
 
   session.frames(3);
+
   const oly::inspector::Listing listing = session.engine().plugin<oly::inspector::Plugin>().list();
 
   int markerArchetype = 0;
+
   while (listing.archetypes[static_cast<size_t>(markerArchetype)].rowCount != 120) {
     ++markerArchetype;
   }
 
   const std::string markerLabel = std::string(listing.archetypes[static_cast<size_t>(markerArchetype)].components.front()) + "  (120)";
   const ImGuiID window = panelWindowId();
+
   activate(scopedId(scopedId(scopedId(window, "Archetypes"), markerArchetype), markerLabel));
   session.frames(2);
+
   CHECK(text.lastFrame.contains("of 120"));
 
   session.world.destroy(before);
@@ -547,9 +587,12 @@ TEST_CASE("a selected archetype stays selected when another one is removed and t
 
 TEST_CASE("a key press reaches the game unless a field of the panel has the keyboard") {
   Session session;
+
   session.frames(3);
+
   const SDL_Event press = session.keyEvent(SDL_EVENT_KEY_DOWN, SDLK_W, SDL_SCANCODE_W);
   const bool takenWithoutField = session.window().offer(press);
+
   session.window().offer(session.keyEvent(SDL_EVENT_KEY_UP, SDLK_W, SDL_SCANCODE_W));
   activate(scopedId(panelWindowId(), "entity"));
   session.frames(2);
@@ -562,10 +605,13 @@ TEST_CASE("a key press reaches the game unless a field of the panel has the keyb
 
 TEST_CASE("a press beside the panel does not reach the action map while a popup of the panel is open") {
   Session session;
+
   session.engine().declareReflection(GaugeTable);
   session.world.insertResource(tests::Gauges{});
   session.frames(3);
+
   const ImGuiID gauges = scopedId(scopedId(panelWindowId(), "Resources"), "tests::Gauges");
+
   activate(scopedId(scopedId(gauges, "tests::Gauges.mood"), "mood"));
   session.frames(2);
 
@@ -578,17 +624,26 @@ TEST_CASE("a press beside the panel does not reach the action map while a popup 
 TEST_CASE("a handle field is drawn as its path and state, with no input widget") {
   Session session;
   PanelText text;
+
   session.recordText(text);
   session.engine().declareReflection(ShelfTable);
+
   auto source = std::make_unique<oly::assets::MemorySource>();
+
   source->write("a.txt", {});
+
   session.engine().provideService<oly::assets::AssetSource>("memory", std::move(source));
   session.engine().chooseService<oly::assets::AssetSource>("memory");
   session.engine().assets().registerLoader<tests::Text>(".txt", loadText);
+
   const oly::assets::Handle<tests::Text> image = session.engine().assets().load<tests::Text>("a.txt");
+
   session.engine().assets().waitForLoads();
+
   const tests::Shelf& shelf = session.world.insertResource(tests::Shelf{image});
+
   session.frames(3);
+
   const ImGuiID resources = scopedId(scopedId(panelWindowId(), "Resources"), "tests::Shelf");
   const ImGuiID imageField = scopedId(scopedId(resources, "tests::Shelf.image"), "image");
 
@@ -621,6 +676,7 @@ TEST_CASE("a game that configures the profiler keeps its frames") {
 TEST_CASE("a game that started the profiler before the overlay keeps its frames") {
   oly::ecs::World world;
   Engine engine{world};
+
   installWindow(engine, Window({"overlay", WindowWidth, WindowHeight})).setLogicalSize({LogicalSize, LogicalSize});
   engine.installPlugin<oly::render2d::Plugin>();
   engine.installPlugin<oly::inspector::Plugin>();
@@ -634,11 +690,14 @@ TEST_CASE("a game that started the profiler before the overlay keeps its frames"
 
 TEST_CASE("the Freeze button freezes the profiler and the Resume button resumes it") {
   Session session;
+
   session.frames(5);
 
   activate(scopedId(profilerWindowId(), "###freeze"));
   session.frames(2);
+
   const bool frozen = session.profiler().frozen();
+
   activate(scopedId(profilerWindowId(), "###freeze"));
   session.frames(2);
 
@@ -648,6 +707,7 @@ TEST_CASE("the Freeze button freezes the profiler and the Resume button resumes 
 
 TEST_CASE("a click on the Profiler window does not reach the action map") {
   Session session;
+
   session.frames(3);
 
   session.click(InsideProfilerX, InsideProfilerY);
@@ -658,16 +718,20 @@ TEST_CASE("a click on the Profiler window does not reach the action map") {
 
 TEST_CASE("Write trace writes a file next to the executable") {
   Session session;
+
   session.frames(5);
   session.profiler().setFrozen(true);
   session.frames(2);
+
   const oly::profiler::Plugin& profiler = session.profiler();
   const std::filesystem::path file = std::filesystem::path(SDL_GetBasePath()) / ("trace-" + std::to_string(profiler.frame(profiler.frameCount() - 1).number) + ".json");
+
   std::filesystem::remove(file);
 
   activate(scopedId(profilerWindowId(), "###writeTrace"));
   session.frames(2);
 
   CHECK(std::filesystem::exists(file));
+
   std::filesystem::remove(file);
 }

@@ -9,6 +9,7 @@
 #include "oly/ecs/entity.hpp"
 
 namespace enxame {
+
   // A uniform grid rebuilt by counting sort. SoA entries sorted by cell: the separation loop reads the positions of
   // neighbours and never their entities.
   class SpatialHash {
@@ -42,6 +43,7 @@ namespace enxame {
       const int32_t lastColumn = columnOf(x + radius);
       const int32_t firstRow = rowOf(y - radius);
       const int32_t lastRow = rowOf(y + radius);
+
       const float radiusSquared = radius * radius;
 
       for (int32_t row = firstRow; row <= lastRow; ++row) {
@@ -69,4 +71,5 @@ namespace enxame {
       return std::clamp(static_cast<int32_t>(std::floor((y - originY_) / cellSize_)), 0, rows_ - 1);
     }
   };
+
 }

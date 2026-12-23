@@ -15,6 +15,7 @@
 #include "schema.generated.hpp"
 
 namespace enxame {
+
   struct FileCloser {
     static void operator()(std::FILE* file) {
       std::fclose(file);
@@ -97,4 +98,5 @@ namespace enxame {
   void streamChunksNaive(oly::app::Res<const oly::camera2d::Camera> camera, oly::app::Res<NaiveChunkStore> store);
   // Loads the chunks of chunksNear the camera that it holds no lease of, in row order, and releases those that left.
   void streamChunks(oly::app::Res<const oly::camera2d::Camera> camera, oly::app::Res<oly::assets::AssetServer> server, oly::app::Res<ChunkLeases> leases, oly::app::Commands commands);
+
 }

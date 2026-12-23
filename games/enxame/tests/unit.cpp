@@ -39,6 +39,7 @@
 #include "tile_map.hpp"
 
 namespace {
+
   int failures = 0;
 
   void check(bool condition, const char* description) {
@@ -64,8 +65,9 @@ namespace {
 
   std::vector<std::byte> readFile(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
-    std::vector<char> characters{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+    const std::vector<char> characters{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
     std::vector<std::byte> bytes(characters.size());
+
     std::transform(characters.begin(), characters.end(), bytes.begin(), [](char character) static { return static_cast<std::byte>(character); });
 
     return bytes;
@@ -73,6 +75,7 @@ namespace {
 
   void writeFile(const std::filesystem::path& path, std::span<const std::byte> bytes) {
     std::ofstream file(path, std::ios::binary | std::ios::trunc);
+
     file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
   }
 
@@ -80,6 +83,7 @@ namespace {
   const std::filesystem::path& writtenAssets() {
     static const std::filesystem::path directory = [] {
       const std::filesystem::path written = std::filesystem::temp_directory_path() / ("enxame_unit_assets_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+
       check(enxame::writeAssets(written, enxame::workloads::S7Seed), "writeAssets: the test assets are written");
 
       return written;
@@ -90,6 +94,7 @@ namespace {
 
   std::filesystem::path copyOfWrittenAssets() {
     const std::filesystem::path copy = writtenAssets().string() + "_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+
     std::filesystem::copy(writtenAssets(), copy);
 
     return copy;
@@ -107,6 +112,7 @@ namespace {
 
     ~TemporaryDirectory() {
       std::error_code ignored;
+
       std::filesystem::remove_all(path_, ignored);
     }
 
@@ -144,6 +150,7 @@ namespace {
     template <class T>
     oly::assets::Handle<T> loadReady(std::string_view path) {
       const oly::assets::Handle<T> handle = server_.load<T>(path);
+
       server_.waitForLoads();
 
       return handle;
@@ -153,7 +160,9 @@ namespace {
     void rewriteAtlasWithFirstSprite(enxame::SpriteRectangle sprite) {
       const std::filesystem::path path = directory_.path() / enxame::AtlasPath;
       std::optional<enxame::AtlasData> atlas = enxame::decodeAtlas(readFile(path));
+
       atlas->sprites[0] = sprite;
+
       const std::filesystem::file_time_type stamp = std::filesystem::last_write_time(path);
 
       writeFile(path, enxame::encodeAtlas(*atlas));
@@ -199,6 +208,7 @@ namespace {
     const oly::assets::Handle<oly::render2d::Atlas> atlas = fixture.loadReady<oly::render2d::Atlas>(enxame::AtlasPath);
 
     fixture.rewriteAtlasWithFirstSprite({8, 8, 16, 16});
+
     const uint32_t steps = fixture.stepUntilEvent(atlas.untyped, oly::assets::AssetEventKind::Modified, 200);
 
     check(steps < 200, "atlas: a changed atlas file reloads within 200 steps");
@@ -211,6 +221,7 @@ namespace {
     const oly::assets::Handle<oly::render2d::Atlas> handle = fixture.loadReady<oly::render2d::Atlas>(enxame::AtlasPath);
 
     const oly::render2d::Atlas* atlas = fixture.atlases().get(handle);
+
     check(atlas != nullptr && atlas->rectangles.size() == 4, "atlas: the four sprites of the written atlas load");
     check(atlas != nullptr && atlas->width == 32 && atlas->height == 32 && atlas->pixels.size() == 32u * 32u * 4u, "atlas: 32 x 32 pixels of four bytes");
     check(atlas != nullptr && atlas->pixels.size() > 3 && atlas->pixels[3] == 255, "atlas: an opaque bitmap converts with alpha 255");
@@ -219,7 +230,9 @@ namespace {
   void aChunkIsLoadedWithItsDependenciesOnlyOnceTheTilesetAndTheAtlasAre() {
     EnxameAssetFixture fixture;
     oly::assets::AssetServer& server = fixture.server();
+
     const oly::assets::Handle<game::Chunk> chunk = server.load<game::Chunk>(enxame::chunkPath({12, 5}));
+
     bool chunkLoadedBeforeItsDependencies = false;
     bool dependenciesLoaded = false;
 
@@ -231,6 +244,7 @@ namespace {
     if (server.stateWithDependencies(chunk.untyped) == oly::assets::LoadState::Loaded) {
       const oly::assets::Handle<game::Tileset> tileset = server.dependency<game::Tileset>(chunk, 0);
       const oly::assets::Handle<oly::render2d::Atlas> atlas = server.dependency<oly::render2d::Atlas>(tileset, 0);
+
       dependenciesLoaded = server.state(tileset.untyped) == oly::assets::LoadState::Loaded && server.state(atlas.untyped) == oly::assets::LoadState::Loaded;
     }
 
@@ -240,12 +254,14 @@ namespace {
 
   void aChunkThroughTheServerEqualsDecodeChunk() {
     EnxameAssetFixture fixture;
+
     const enxame::ChunkCoordinate coordinate{37, 21};
 
     const oly::assets::Handle<game::Chunk> handle = fixture.loadReady<game::Chunk>(enxame::chunkPath(coordinate));
 
     const game::Chunk* chunk = fixture.chunks().get(handle);
     const std::optional<enxame::ChunkData> expected = decodeEntry(fixture.directory(), coordinate);
+
     check(chunk != nullptr && expected.has_value(), "chunk: the chunk and the region entry decode");
     check(chunk != nullptr && expected && chunk->layers == expected->layers && chunk->deposits == expected->deposits && chunk->openness == expected->openness, "chunk: the server's chunk is decodeChunk of the same entry");
   }
@@ -260,6 +276,7 @@ namespace {
     }
 
     server.waitForLoads();
+
     const size_t loaded = enxame::liveChunkCount(server);
 
     leases.releaseAll(server);
@@ -309,8 +326,10 @@ namespace {
 
   void opennessCountsTheUnblockedTilesWithinTheRadius() {
     const enxame::ChunkData chunk = enxame::generateChunk(7, {12, 5});
+
     constexpr int32_t side = static_cast<int32_t>(enxame::workloads::S7ChunkTiles);
     constexpr int32_t radius = static_cast<int32_t>(enxame::workloads::S7OpennessRadius);
+
     bool same = chunk.openness.size() == static_cast<size_t>(side * side);
 
     for (int32_t row = 0; same && row < side; ++row) {
@@ -343,7 +362,9 @@ namespace {
   void theTerrainLayerIsTheSeedsMap() {
     constexpr uint64_t seed = 7;
     uint64_t state = seed;
+
     const enxame::TileMap map = enxame::TileMap::generate(enxame::workloads::S7MapTiles, enxame::workloads::S7MapTiles, enxame::workloads::S7Horde.tileSize, enxame::workloads::S7Horde.obstacleRate, state);
+
     bool same = true;
 
     for (const enxame::ChunkCoordinate coordinate : {enxame::ChunkCoordinate{0, 0}, {12, 5}, {32, 32}, {31, 32}, {63, 63}}) {
@@ -353,6 +374,7 @@ namespace {
         for (uint32_t column = 0; column < enxame::workloads::S7ChunkTiles; ++column) {
           const enxame::TilePosition tile{coordinate.x * 32 + static_cast<int32_t>(column), coordinate.y * 32 + static_cast<int32_t>(row)};
           const uint16_t terrain = chunk.layers[(row * enxame::workloads::S7ChunkTiles + column) * 4];
+
           same = same && (terrain == 1) == map.blocked(tile);
         }
       }
@@ -411,8 +433,10 @@ namespace {
 
   void flowFieldDoesNotCutCorners() {
     enxame::TileMap map(5, 5, 8.0f, {2, 2});
+
     map.block({1, 2});
     map.block({2, 1});
+
     enxame::FlowField field;
 
     field.build(map);
@@ -424,9 +448,11 @@ namespace {
 
   void flowFieldMarksEnclosedTilesUnreachable() {
     enxame::TileMap map(5, 5, 8.0f, {2, 2});
+
     map.block({0, 1});
     map.block({1, 0});
     map.block({1, 1});
+
     enxame::FlowField field;
 
     field.build(map);
@@ -438,11 +464,13 @@ namespace {
 
   void spatialHashFindsPointsWithinRadius() {
     enxame::SpatialHash hash(0.0f, 0.0f, 32.0f, 32.0f, 8.0f);
+
     const std::vector<oly::ecs::Entity> entities{{1, 0}, {2, 0}, {3, 0}};
     const std::vector<float> xs{1.0f, 5.0f, 20.0f};
     const std::vector<float> ys{1.0f, 5.0f, 20.0f};
 
     hash.rebuild(entities, xs, ys);
+
     std::vector<uint32_t> visited;
     const uint32_t count = countWithin(hash, 0.0f, 0.0f, 8.0f, &visited);
 
@@ -453,11 +481,13 @@ namespace {
 
   void spatialHashClampsOutsidePoints() {
     enxame::SpatialHash hash(0.0f, 0.0f, 32.0f, 32.0f, 8.0f);
+
     const std::vector<oly::ecs::Entity> entities{{1, 0}};
     const std::vector<float> xs{-10.0f};
     const std::vector<float> ys{40.0f};
 
     hash.rebuild(entities, xs, ys);
+
     const uint32_t count = countWithin(hash, -10.0f, 40.0f, 1.0f);
 
     check(count == 1, "hash: a point outside the area is found at its real position");
@@ -467,6 +497,7 @@ namespace {
     enxame::SpatialHash hash(0.0f, 0.0f, 32.0f, 32.0f, 8.0f);
 
     hash.rebuild({}, {}, {});
+
     const uint32_t count = countWithin(hash, 0.0f, 0.0f, 100.0f);
 
     check(hash.size() == 0, "hash: an empty rebuild has size 0");
@@ -494,7 +525,7 @@ namespace {
   void aSampleWindowKeepsTheMostRecentValues() {
     enxame::SampleWindow window(3);
 
-    for (uint64_t value : {100u, 90u, 3u, 1u, 2u}) {
+    for (const uint64_t value : {100u, 90u, 3u, 1u, 2u}) {
       window.add(value);
     }
 
@@ -521,7 +552,14 @@ namespace {
 
     for (uint64_t frame = 0; frame < 24; ++frame) {
       // As render2d publishes it: the time of frame 7 from frame 8 on, that of frame 15 from frame 16 on.
-      const uint64_t published = frame < 8 ? 0 : (frame < 16 ? 500 : 900);
+      uint64_t published = 0;
+
+      if (frame >= 16) {
+        published = 900;
+      } else if (frame >= 8) {
+        published = 500;
+      }
+
       samples.record(atNanoseconds(frame), 1, published);
     }
 
@@ -534,7 +572,9 @@ namespace {
 
     for (uint64_t frame = 0; frame < 16; ++frame) {
       // The wait, the refill and the catch-up steps of the pipeline: the three periods after frame 7.
-      now += frame >= 8 && frame <= 10 ? 9000 : 10;
+      const bool isPerturbed = frame >= 8 && frame <= 10;
+
+      now += isPerturbed ? 9000 : 10;
       samples.record(atNanoseconds(now), 1, 0);
     }
 
@@ -582,9 +622,7 @@ namespace {
     check(othersBlocked, "generate: every other tile is blocked at rate 1");
     check(openFree, "generate: no tile is blocked at rate 0");
   }
-}
 
-namespace {
   struct DrawnSprites {
     std::vector<enxame::Sprite> sprites;
   };
@@ -596,8 +634,11 @@ namespace {
   void theDrawSnapshotHoldsOneSpritePerDrawnEntity() {
     oly::ecs::World world;
     oly::app::Engine engine(world);
+
     enxame::addDrawExtraction(engine);
+
     DrawnSprites& drawn = engine.insertFrameResource(DrawnSprites{});
+
     engine.addSystem<&copyDrawnSprites>(oly::app::Render{}, "copyDrawnSprites");
 
     for (float index = 0.0f; index < 3.0f; ++index) {
@@ -644,9 +685,12 @@ namespace {
 
     TerrainFixture() {
       engine.installPlugin<oly::essentials2d::Plugin>();
+
       uint64_t state = 5;
+
       world.insertResource(enxame::TileMap::generate(128, 128, 8.0f, 0.10f, state));
       world.insertResource(ChangedChunks{});
+
       enxame::createTerrainChunks(engine, {});
       engine.addSystem<&enxame::syncTerrainChunks>(oly::app::UpdateAfter{}, "syncTerrainChunks");
       engine.addSystem<&countChangedChunks>(oly::app::UpdateAfter{}, "countChangedChunks").after<&enxame::syncTerrainChunks>();
@@ -680,6 +724,7 @@ namespace {
   void terrainChunksCoverTheMap() {
     TerrainFixture fixture;
     const enxame::TileMap& map = fixture.map();
+
     enxame::TilePosition blocked{0, 0};
 
     while (!map.blocked(blocked)) {
@@ -687,6 +732,7 @@ namespace {
     }
 
     uint32_t chunks = 0;
+
     fixture.world.query<const oly::render2d::TileChunk>().each([&](const oly::render2d::TileChunk&) { ++chunks; });
 
     check(chunks == 16, "terrain chunks: a 128 x 128 map is 16 chunk entities");
@@ -698,9 +744,12 @@ namespace {
 
   void placingATurretRewritesOnlyItsChunk() {
     TerrainFixture fixture;
+
     fixture.step();
     fixture.step();
+
     const enxame::TilePosition tile = fixture.firstOpenTile();
+
     fixture.world.resource<ChangedChunks>().tile = tile;
 
     fixture.map().block(tile);
@@ -712,6 +761,7 @@ namespace {
 
   void anUnchangedMapWritesNoChunk() {
     TerrainFixture fixture;
+
     fixture.step();
     fixture.step();
 
@@ -719,6 +769,7 @@ namespace {
 
     check(fixture.world.resource<ChangedChunks>().count == 0, "terrain chunks: an unchanged map changes no chunk");
   }
+
 }
 
 int main() {
@@ -758,6 +809,7 @@ int main() {
   theAtlasReloadsWithoutARestart();
 
   std::error_code ignored;
+
   std::filesystem::remove_all(writtenAssets(), ignored);
 
   return failures == 0 ? 0 : 1;

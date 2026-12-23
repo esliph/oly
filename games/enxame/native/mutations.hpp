@@ -8,6 +8,7 @@
 #include "workloads/s8w_waves.hpp"
 
 namespace enxame {
+
   // Tags outside the schema on purpose: a type outside the .oly registers on its first componentId, so the schema does not need 64
   // declarations. For the same reason S8w cannot be saved.
   template <uint32_t Index>
@@ -20,4 +21,5 @@ namespace enxame {
 
     return ids;
   }
+
 }

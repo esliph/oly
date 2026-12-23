@@ -19,6 +19,7 @@
 #include "oly/ecs/world.hpp"
 
 namespace {
+
   struct Text {
     // Loader threads construct a Text.
     static inline std::atomic<int> alive = 0;
@@ -38,6 +39,7 @@ namespace {
       --alive;
     }
   };
+
 }
 
 template <>
@@ -46,11 +48,14 @@ struct oly::core::Identity<Text> {
 };
 
 namespace {
+
   std::vector<std::byte> bytesOf(const std::string& text) {
     std::vector<std::byte> bytes;
+
     for (const char character : text) {
       bytes.push_back(static_cast<std::byte>(character));
     }
+
     return bytes;
   }
 
@@ -89,9 +94,11 @@ namespace {
 
     oly::assets::Handle<Text> loadReady(std::string_view path) {
       const oly::assets::Handle<Text> handle = server.load<Text>(path);
+
       while (server.state(handle.untyped) == oly::assets::LoadState::Loading) {
         step();
       }
+
       return handle;
     }
 
@@ -112,19 +119,23 @@ namespace {
         return true;
       }
     }
+
     return false;
   }
 
   std::vector<oly::assets::UntypedHandle> runScriptedSequence(uint32_t loaderThreads) {
     ServerFixture fixture({.loaderThreads = loaderThreads, .deterministic = true});
+
     for (int index = 0; index < 8; ++index) {
       fixture.source.write("file" + std::to_string(index) + ".txt", bytesOf("content " + std::to_string(index)));
     }
+
     std::vector<oly::assets::UntypedHandle> handles;
 
     for (int index = 0; index < 4; ++index) {
       handles.push_back(fixture.server.load<Text>("file" + std::to_string(index) + ".txt").untyped);
     }
+
     fixture.step();
     fixture.server.release(handles[1]);
     fixture.server.release(handles[2]);
@@ -140,15 +151,18 @@ namespace {
 
     return handles;
   }
+
 }
 
 TEST_CASE("in deterministic mode a load is ready at the first apply point after it") {
   ServerFixture fixture;
+
   fixture.source.write("a.txt", bytesOf("alpha"));
 
   const oly::assets::Handle<Text> handle = fixture.server.load<Text>("a.txt");
   const oly::assets::LoadState beforeApplyPoint = fixture.server.state(handle.untyped);
   const Text* beforeApplyPointValue = fixture.get(handle);
+
   fixture.step();
 
   CHECK(beforeApplyPoint == oly::assets::LoadState::Loading);
@@ -159,9 +173,12 @@ TEST_CASE("in deterministic mode a load is ready at the first apply point after 
 
 TEST_CASE("a stale handle never reads the asset that reuses its slot") {
   ServerFixture fixture;
+
   fixture.source.write("a.txt", bytesOf("alpha"));
   fixture.source.write("b.txt", bytesOf("beta"));
+
   const oly::assets::Handle<Text> first = fixture.loadReady("a.txt");
+
   fixture.server.release(first.untyped);
   fixture.step();
 
@@ -174,12 +191,16 @@ TEST_CASE("a stale handle never reads the asset that reuses its slot") {
 
 TEST_CASE("two loads of one path share one handle with two leases, and one release keeps it loaded") {
   ServerFixture fixture;
+
   fixture.source.write("a.txt", bytesOf("alpha"));
 
   const oly::assets::Handle<Text> first = fixture.server.load<Text>("a.txt");
   const oly::assets::Handle<Text> second = fixture.server.load<Text>("a.txt");
+
   fixture.stepUntilIdle();
+
   const uint32_t countAfterLoads = fixture.server.leaseCount(first.untyped);
+
   fixture.server.release(first.untyped);
   fixture.step();
 
@@ -192,13 +213,17 @@ TEST_CASE("two loads of one path share one handle with two leases, and one relea
 
 TEST_CASE("a release in the step of its load drops the result, frees the slot once, and a new load gets a new generation") {
   Text::alive = 0;
+
   {
     ServerFixture fixture;
+
     fixture.source.write("a.txt", bytesOf("alpha"));
 
     const oly::assets::Handle<Text> first = fixture.server.load<Text>("a.txt");
+
     fixture.server.release(first.untyped);
     fixture.stepUntilIdle();
+
     const uint32_t liveAfterRelease = fixture.server.liveAssetCount();
     const int textsAfterRelease = Text::alive.load();
     const bool loadedEvent = hasEvent(fixture.server, first.untyped, oly::assets::AssetEventKind::Loaded);
@@ -213,16 +238,20 @@ TEST_CASE("a release in the step of its load drops the result, frees the slot on
     CHECK(second.untyped.generation == first.untyped.generation + 1);
     CHECK(fixture.get(second)->value == "alpha");
   }
+
   CHECK(Text::alive == 0);
 }
 
 TEST_CASE("a release in the step of its load, with a result that arrives later, is dropped without deterministic mode") {
   Text::alive = 0;
+
   {
     ServerFixture fixture({.loaderThreads = 1, .deterministic = false});
+
     fixture.source.write("a.txt", bytesOf("alpha"));
 
     const oly::assets::Handle<Text> handle = fixture.server.load<Text>("a.txt");
+
     fixture.server.release(handle.untyped);
     fixture.step();
     fixture.stepUntilIdle();
@@ -231,19 +260,24 @@ TEST_CASE("a release in the step of its load, with a result that arrives later, 
     CHECK(fixture.server.state(handle.untyped) == oly::assets::LoadState::NotLoaded);
     CHECK(Text::alive == 0);
   }
+
   CHECK(Text::alive == 0);
 }
 
 TEST_CASE("a release and an acquire of one handle in one batch leave the count unchanged, in either order") {
   ServerFixture fixture;
+
   fixture.source.write("a.txt", bytesOf("alpha"));
+
   const oly::assets::Handle<Text> handle = fixture.loadReady("a.txt");
   const std::vector<oly::assets::LeaseChange> releaseFirst{{handle.untyped, -1}, {handle.untyped, +1}};
   const std::vector<oly::assets::LeaseChange> acquireFirst{{handle.untyped, +1}, {handle.untyped, -1}};
 
   fixture.server.applyLeases(releaseFirst);
   fixture.server.update();
+
   const uint32_t countAfterReleaseFirst = fixture.server.leaseCount(handle.untyped);
+
   fixture.server.applyLeases(acquireFirst);
   fixture.server.update();
 
@@ -256,6 +290,7 @@ TEST_CASE("a missing file fails with the source's error and a Failed event") {
   ServerFixture fixture;
 
   const oly::assets::Handle<Text> handle = fixture.server.load<Text>("missing.txt");
+
   fixture.stepUntilIdle();
 
   CHECK(fixture.server.state(handle.untyped) == oly::assets::LoadState::Failed);
@@ -266,9 +301,11 @@ TEST_CASE("a missing file fails with the source's error and a Failed event") {
 
 TEST_CASE("a loader that calls fail gives Failed with its message") {
   ServerFixture fixture({.loaderThreads = 1, .deterministic = true}, rejectText);
+
   fixture.source.write("a.txt", bytesOf("alpha"));
 
   const oly::assets::Handle<Text> handle = fixture.server.load<Text>("a.txt");
+
   fixture.stepUntilIdle();
 
   CHECK(fixture.server.state(handle.untyped) == oly::assets::LoadState::Failed);
@@ -278,9 +315,11 @@ TEST_CASE("a loader that calls fail gives Failed with its message") {
 
 TEST_CASE("a loaded asset reports its path, a Loaded event, and the same state with its dependencies") {
   ServerFixture fixture;
+
   fixture.source.write("a.txt", bytesOf("alpha"));
 
   const oly::assets::Handle<Text> handle = fixture.server.load<Text>("a.txt");
+
   fixture.stepUntilIdle();
 
   CHECK(fixture.server.path(handle.untyped) == "a.txt");
@@ -291,7 +330,9 @@ TEST_CASE("a loaded asset reports its path, a Loaded event, and the same state w
 
 TEST_CASE("events last until the next apply point") {
   ServerFixture fixture;
+
   fixture.source.write("a.txt", bytesOf("alpha"));
+
   const oly::assets::Handle<Text> handle = fixture.loadReady("a.txt");
   const bool eventAfterLoad = hasEvent(fixture.server, handle.untyped, oly::assets::AssetEventKind::Loaded);
 
@@ -313,6 +354,7 @@ TEST_CASE("a label after # is given to the loader, and the file part is read") {
 
     return {};
   });
+
   fixture.source.write("a.txt", bytesOf("alpha"));
 
   const oly::assets::Handle<Text> handle = fixture.loadReady("a.txt#12.7");
@@ -322,10 +364,12 @@ TEST_CASE("a label after # is given to the loader, and the file part is read") {
 
 TEST_CASE("with no loader threads a load runs inside update") {
   ServerFixture fixture({.loaderThreads = 0, .deterministic = false});
+
   fixture.source.write("a.txt", bytesOf("alpha"));
 
   const oly::assets::Handle<Text> handle = fixture.server.load<Text>("a.txt");
   const oly::assets::LoadState beforeUpdate = fixture.server.state(handle.untyped);
+
   fixture.step();
 
   CHECK(beforeUpdate == oly::assets::LoadState::Loading);
@@ -335,13 +379,16 @@ TEST_CASE("with no loader threads a load runs inside update") {
 
 TEST_CASE("free slots are reused lowest first") {
   ServerFixture fixture;
+
   fixture.source.write("a.txt", bytesOf("a"));
   fixture.source.write("b.txt", bytesOf("b"));
   fixture.source.write("c.txt", bytesOf("c"));
   fixture.source.write("d.txt", bytesOf("d"));
+
   const oly::assets::Handle<Text> a = fixture.loadReady("a.txt");
   const oly::assets::Handle<Text> b = fixture.loadReady("b.txt");
   const oly::assets::Handle<Text> c = fixture.loadReady("c.txt");
+
   fixture.server.release(c.untyped);
   fixture.server.release(a.untyped);
   fixture.step();
@@ -364,8 +411,10 @@ TEST_CASE("the same sequence of loads and releases gives the same slots and gene
 
 TEST_CASE("destroying the server with 100 loads in flight joins its threads and frees every result") {
   Text::alive = 0;
+
   {
     ServerFixture fixture({.loaderThreads = 4, .deterministic = false});
+
     for (int index = 0; index < 100; ++index) {
       fixture.source.write("file" + std::to_string(index) + ".txt", bytesOf(std::string(1024, 'x')));
     }
@@ -380,9 +429,11 @@ TEST_CASE("destroying the server with 100 loads in flight joins its threads and 
 
 TEST_CASE("restoreAsset gives a saved path its owner leases at once and loads it") {
   ServerFixture fixture;
+
   fixture.source.write("a.txt", bytesOf("alpha"));
 
   const std::expected<oly::assets::UntypedHandle, std::string> handle = fixture.server.restoreAsset(oly::core::stableIdOf("assets_test::Text"), "a.txt", 3);
+
   fixture.server.waitForLoads();
 
   REQUIRE(handle.has_value());
@@ -398,14 +449,18 @@ TEST_CASE("restoreAsset names why it gives no handle: an unknown asset type, no 
 
   REQUIRE_FALSE(unknown.has_value());
   CHECK_MESSAGE(unknown.error().contains("no loader for its asset type"), unknown.error());
+
   REQUIRE_FALSE(wrongExtension.has_value());
   CHECK_MESSAGE(wrongExtension.error().contains("\".png\""), wrongExtension.error());
+
   CHECK(fixture.server.liveAssetCount() == 0);
 }
 
 TEST_CASE("restoreAsset refuses owner leases that would pass UINT32_MAX and keeps the count") {
   ServerFixture fixture;
+
   fixture.source.write("a.txt", bytesOf("alpha"));
+
   const oly::core::StableId text = oly::core::stableIdOf("assets_test::Text");
 
   const std::expected<oly::assets::UntypedHandle, std::string> handle = fixture.server.restoreAsset(text, "a.txt", UINT32_MAX - 1);
@@ -421,11 +476,15 @@ TEST_CASE("restoreAsset refuses owner leases that would pass UINT32_MAX and keep
 // A contract violation is an assert in a build with asserts; without them it must not touch another asset.
 TEST_CASE("a second release of a freed handle leaves the asset that reuses its slot alone") {
   ServerFixture fixture;
+
   fixture.source.write("a.txt", bytesOf("alpha"));
   fixture.source.write("b.txt", bytesOf("beta"));
+
   const oly::assets::Handle<Text> first = fixture.loadReady("a.txt");
+
   fixture.server.release(first.untyped);
   fixture.step();
+
   const oly::assets::Handle<Text> second = fixture.loadReady("b.txt");
 
   fixture.server.release(first.untyped);
@@ -440,7 +499,9 @@ TEST_CASE("a second release of a freed handle leaves the asset that reuses its s
 
 TEST_CASE("a release below zero keeps the count at zero instead of wrapping it") {
   ServerFixture fixture;
+
   fixture.source.write("a.txt", bytesOf("alpha"));
+
   const oly::assets::Handle<Text> handle = fixture.loadReady("a.txt");
   const std::vector<oly::assets::LeaseChange> twoReleases{{handle.untyped, -1}, {handle.untyped, -1}};
 
@@ -451,9 +512,11 @@ TEST_CASE("a release below zero keeps the count at zero instead of wrapping it")
 
 TEST_CASE("a load of a path with no loader returns the null handle") {
   ServerFixture fixture;
+
   fixture.source.write("a.unknown", bytesOf("alpha"));
 
   const oly::assets::Handle<Text> handle = fixture.server.load<Text>("a.unknown");
+
   fixture.step();
 
   CHECK(handle.untyped.isNull());

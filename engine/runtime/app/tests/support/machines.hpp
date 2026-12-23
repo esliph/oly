@@ -7,13 +7,16 @@
 
 // Hand-written machines for the suites: what oly-schema generates for a machine, without the schema.
 namespace machines {
+
   struct Game {};
   struct Waves {};
   struct Boss {};
   struct Many {};
+
 }
 
 namespace oly::app {
+
   template <>
   struct MachineDefinition<machines::Game> {
     static constexpr std::string_view qualifiedName = "machines::game";
@@ -70,9 +73,11 @@ namespace oly::app {
       "machines::s31",
     };
   };
+
 }
 
 namespace machines {
+
   inline const oly::app::Machine game = oly::app::machineOf<Game>();
   inline const oly::app::State menu{game.id, 0};
   inline const oly::app::State playing{game.id, 1};
@@ -91,4 +96,5 @@ namespace machines {
   inline oly::app::State manyState(uint32_t index) {
     return oly::app::State{many.id, index};
   }
+
 }

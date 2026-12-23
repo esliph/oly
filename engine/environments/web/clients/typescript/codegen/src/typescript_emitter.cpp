@@ -7,7 +7,9 @@
 #include <string_view>
 
 namespace oly::schema_typescript {
+
   namespace {
+
     // Names that pass the .oly rules but cannot be a TypeScript `export const`: reserved words that C++ allows, and the
     // constructors the generated module imports.
     constexpr std::string_view unavailableNames[] = {
@@ -24,7 +26,9 @@ namespace oly::schema_typescript {
 
     template <typename Entry>
     void checkName(const oly::schema::Schema& schema, std::string_view what, const Entry& entry) {
-      if (std::find(std::begin(unavailableNames), std::end(unavailableNames), entry.name) != std::end(unavailableNames)) {
+      const bool isUnavailable = std::find(std::begin(unavailableNames), std::end(unavailableNames), entry.name) != std::end(unavailableNames);
+
+      if (isUnavailable) {
         throw oly::schema::SchemaError(schema.fileName, entry.location, std::string(what) + " \"" + entry.name + "\" cannot be a TypeScript constant: it is a reserved word or a name the generated module imports");
       }
     }
@@ -33,9 +37,8 @@ namespace oly::schema_typescript {
       return std::format("0x{:x}n", stableId);
     }
 
-    // A scalar is its name as a string; a struct or an enum is the constant of its declaration, behind `$<namespace>.` when
-    // another namespace declares it; a handle names its asset by its qualified name, since an asset has no constant; an
-    // array wraps the element in arrayOf.
+    // A handle names its asset by its qualified name, since an asset has no constant. A type of another namespace is reached
+    // through `$<namespace>`, the name importLines gives that module.
     std::string fieldSpec(Constants& constants, std::string_view namespaceName, const oly::schema::Field& field) {
       std::string element = "\"" + std::string(oly::schema::scalarTypeName(field.scalar)) + "\"";
 
@@ -79,7 +82,6 @@ namespace oly::schema_typescript {
       return "{ " + text + " }";
     }
 
-    // The arguments every constructor starts with: the qualified name and the stable id.
     template <typename Entry>
     std::string identityArguments(const Entry& entry) {
       return "\"" + oly::schema::qualifiedName(entry.namespaceName, entry.name) + "\", " + stableIdLiteral(entry.stableId);
@@ -92,8 +94,11 @@ namespace oly::schema_typescript {
     }
 
     void addFieldedType(Constants& constants, std::string_view namespaceName, std::string_view constructor, const oly::schema::Type& type) {
-      const std::string layout = "{ size: " + std::to_string(type.layout.size) + ", alignment: " + std::to_string(type.layout.alignment) + ", hasPadding: " + (type.hasPadding ? "true" : "false") + ", offsets: " + fieldOffsets(type.fields) + " }";
-      addConstant(constants, constructor, type.name, identityArguments(type) + ", " + fieldTypes(constants, namespaceName, type.fields) + ", " + layout);
+      const std::string hasPadding = type.hasPadding ? "true" : "false";
+      const std::string layout = "{ size: " + std::to_string(type.layout.size) + ", alignment: " + std::to_string(type.layout.alignment) + ", hasPadding: " + hasPadding + ", offsets: " + fieldOffsets(type.fields) + " }";
+      const std::string arguments = identityArguments(type) + ", " + fieldTypes(constants, namespaceName, type.fields) + ", " + layout;
+
+      addConstant(constants, constructor, type.name, arguments);
     }
 
     std::string importLines(const Constants& constants) {
@@ -112,7 +117,7 @@ namespace oly::schema_typescript {
       return lines;
     }
 
-    // The enums and structs of one namespace in source order: later declarations use them.
+    // In source order: later declarations use the enums and structs.
     std::vector<const oly::schema::Type*> dataTypesOf(const oly::schema::Schema& schema, std::string_view namespaceName) {
       std::vector<const oly::schema::Type*> types;
 
@@ -125,7 +130,11 @@ namespace oly::schema_typescript {
       }
 
       std::sort(types.begin(), types.end(), [](const oly::schema::Type* left, const oly::schema::Type* right) static {
-        return left->location.line != right->location.line ? left->location.line < right->location.line : left->location.column < right->location.column;
+        if (left->location.line != right->location.line) {
+          return left->location.line < right->location.line;
+        }
+
+        return left->location.column < right->location.column;
       });
 
       return types;
@@ -134,7 +143,6 @@ namespace oly::schema_typescript {
     void addDataType(Constants& constants, std::string_view namespaceName, const oly::schema::Type& type) {
       if (type.kind != oly::schema::TypeKind::Enum) {
         addFieldedType(constants, namespaceName, "structType", type);
-
         return;
       }
 
@@ -144,10 +152,31 @@ namespace oly::schema_typescript {
         valueNames += (valueNames.empty() ? "" : ", ") + std::string("\"") + value.name + "\"";
       }
 
-      addConstant(constants, "enumType", type.name, identityArguments(type) + ", \"" + std::string(oly::schema::scalarTypeName(type.storage)) + "\", [" + valueNames + "]");
+      const std::string storage(oly::schema::scalarTypeName(type.storage));
+      const std::string arguments = identityArguments(type) + ", \"" + storage + "\", [" + valueNames + "]";
+
+      addConstant(constants, "enumType", type.name, arguments);
     }
 
-    // The module of one namespace; empty when the namespace declares nothing.
+    void addMachine(Constants& constants, const oly::schema::Machine& machine) {
+      std::string stateNames;
+
+      for (const oly::schema::MachineState& state : machine.states) {
+        stateNames += (stateNames.empty() ? "" : ", ") + std::string("\"") + oly::schema::qualifiedName(machine.namespaceName, state.name) + "\"";
+      }
+
+      addConstant(constants, "machineType", machine.name, identityArguments(machine) + ", [" + stateNames + "]");
+
+      for (std::size_t index = 0; index < machine.states.size(); ++index) {
+        const oly::schema::MachineState& state = machine.states[index];
+        const std::string name = oly::schema::qualifiedName(machine.namespaceName, state.name);
+        const std::string arguments = "\"" + name + "\", " + stableIdLiteral(state.stableId) + ", " + machine.name + ", " + std::to_string(index);
+
+        addConstant(constants, "stateType", state.name, arguments);
+      }
+    }
+
+    // Empty when the namespace declares nothing.
     std::string emitNamespace(const oly::schema::Schema& schema, std::string_view namespaceName) {
       Constants constants;
 
@@ -181,26 +210,15 @@ namespace oly::schema_typescript {
 
       for (const oly::schema::Action& action : schema.actions) {
         if (action.namespaceName == namespaceName) {
-          addConstant(constants, "actionType", action.name, identityArguments(action) + ", \"" + std::string(oly::schema::actionKindName(action.kind)) + "\"");
+          const std::string kind(oly::schema::actionKindName(action.kind));
+
+          addConstant(constants, "actionType", action.name, identityArguments(action) + ", \"" + kind + "\"");
         }
       }
 
       for (const oly::schema::Machine& machine : schema.machines) {
-        if (machine.namespaceName != namespaceName) {
-          continue;
-        }
-
-        std::string stateNames;
-
-        for (const oly::schema::MachineState& state : machine.states) {
-          stateNames += (stateNames.empty() ? "" : ", ") + std::string("\"") + oly::schema::qualifiedName(machine.namespaceName, state.name) + "\"";
-        }
-
-        addConstant(constants, "machineType", machine.name, identityArguments(machine) + ", [" + stateNames + "]");
-
-        for (std::size_t index = 0; index < machine.states.size(); ++index) {
-          const oly::schema::MachineState& state = machine.states[index];
-          addConstant(constants, "stateType", state.name, "\"" + oly::schema::qualifiedName(machine.namespaceName, state.name) + "\", " + stableIdLiteral(state.stableId) + ", " + machine.name + ", " + std::to_string(index));
+        if (machine.namespaceName == namespaceName) {
+          addMachine(constants, machine);
         }
       }
 
@@ -222,6 +240,7 @@ namespace oly::schema_typescript {
     }
 
     [[maybe_unused]] const bool registered = oly::schema::registerEmitter({"ts", &emitFiles});
+
   }
 
   std::vector<oly::schema::EmittedFile> emitTypescript(const oly::schema::Schema& schema, const std::filesystem::path& directory) {
@@ -257,4 +276,5 @@ namespace oly::schema_typescript {
 
     return files;
   }
+
 }

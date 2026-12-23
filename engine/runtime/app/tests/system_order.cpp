@@ -46,6 +46,7 @@ using oly::app::detail::SchedulePlan;
 using oly::app::detail::TargetKind;
 
 namespace {
+
   struct Position {
     float x = 0, y = 0;
   };
@@ -77,7 +78,6 @@ namespace {
 
   constexpr uint32_t NoFunction = std::numeric_limits<uint32_t>::max();
 
-  // Pure-graph helpers.
   template <class P>
   GraphPhase pluginPhase(ScheduleKind schedule) {
     return GraphPhase{oly::app::scheduleKey<P>(), std::string(oly::core::typeName<P>()), schedule, true};
@@ -179,7 +179,6 @@ namespace {
     return names;
   }
 
-  // Engine-level systems: each one records its registered name.
   void record(const SystemInfo& self) {
     trace.emplace_back(self.name);
   }
@@ -215,6 +214,7 @@ namespace {
     trace.emplace_back(self.name);
 
     size_t count = 0;
+
     positions.each([&](const Position&) { ++count; });
     counts.push_back(count);
   }
@@ -275,6 +275,7 @@ namespace {
       engine.frame(now);
     }
   };
+
 }
 
 TEST_CASE("systems with no constraint run in name order") {
@@ -304,6 +305,7 @@ TEST_CASE("predecessorSlots lists the constraint edges by dispatch slot") {
   input.constraints = {before(nameTarget("a"), nameTarget("b")), before(nameTarget("a"), nameTarget("c"))};
 
   const SchedulePlan plan = buildSchedule(input);
+
   size_t update = 0;
 
   for (size_t index = 0; index < input.phases.size(); ++index) {
@@ -341,6 +343,7 @@ TEST_CASE("a cycle of systems is an error naming the cycle") {
   const SchedulePlan plan = buildSchedule(input);
 
   const std::string phaseName(oly::core::typeName<Update>());
+
   CHECK(plan.errors == std::vector<std::string>{"cycle of system constraints in phase \"" + phaseName + "\": a -> b -> a"});
 }
 
@@ -392,6 +395,7 @@ TEST_CASE("a cycle is reported when a system behind it sorts first") {
   const SchedulePlan plan = buildSchedule(input);
 
   const std::string phaseName(oly::core::typeName<Update>());
+
   CHECK(plan.errors == std::vector<std::string>{"cycle of system constraints in phase \"" + phaseName + "\": x -> y -> x"});
 }
 
@@ -483,6 +487,7 @@ TEST_CASE("the registration order does not change the dispatch order") {
 
 TEST_CASE("a plugin phase runs between the phases it is ordered against") {
   Fixture fixture;
+
   fixture.engine.addPhase<Physics>(FixedStep{}).after<Update>().before<UpdateAfter>();
   fixture.engine.addSystem<&record>(UpdateAfter{}, "ua");
   fixture.engine.addSystem<&record>(Physics{}, "p");
@@ -493,11 +498,13 @@ TEST_CASE("a plugin phase runs between the phases it is ordered against") {
   fixture.step();
 
   CHECK(trace == std::vector<std::string>{"ub", "u", "p", "ua"});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("systems of a set run after the set they follow") {
   Fixture fixture;
+
   fixture.engine.addSystem<&record>(Update{}, "zeta").inSet<Spatial>();
   fixture.engine.addSystem<&record>(Update{}, "alpha").after<Spatial>();
 
@@ -505,11 +512,13 @@ TEST_CASE("systems of a set run after the set they follow") {
   fixture.step();
 
   CHECK(trace == std::vector<std::string>{"zeta", "alpha"});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("a function constraint orders every registration of the function") {
   Fixture fixture;
+
   fixture.engine.addSystem<&record>(Update{}, "a1");
   fixture.engine.addSystem<&record>(Update{}, "a2");
   fixture.engine.addSystem<&countEntities>(Update{}, "a0").after<&record>();
@@ -520,6 +529,7 @@ TEST_CASE("a function constraint orders every registration of the function") {
   CHECK(trace == std::vector<std::string>{"a1", "a2", "a0"});
 
   Fixture named;
+
   named.engine.addSystem<&record>(Update{}, "a1");
   named.engine.addSystem<&record>(Update{}, "a2");
   named.engine.addSystem<&countEntities>(Update{}, "a0").after("a1");
@@ -529,12 +539,14 @@ TEST_CASE("a function constraint orders every registration of the function") {
   named.step();
 
   CHECK(trace == std::vector<std::string>{"a1", "a0", "a2"});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("phase order does not depend on which plugin declares first") {
   oly::ecs::World firstWorld;
   Engine first(firstWorld);
+
   first.installPlugin<PhysicsPlugin>();
   first.installPlugin<LatePlugin>();
   first.setTimingEnabled(true);
@@ -542,14 +554,17 @@ TEST_CASE("phase order does not depend on which plugin declares first") {
 
   oly::ecs::World secondWorld;
   Engine second(secondWorld);
+
   second.installPlugin<LatePlugin>();
   second.installPlugin<PhysicsPlugin>();
   second.setTimingEnabled(true);
   second.frame(0.0);
 
   const std::vector<std::string> expected = phaseNames(first.flushTimings());
+
   CHECK(expected.size() == 8);
   CHECK(phaseNames(second.flushTimings()) == expected);
+
   CHECK_INVARIANTS(firstWorld);
   CHECK_INVARIANTS(secondWorld);
 }
@@ -557,6 +572,7 @@ TEST_CASE("phase order does not depend on which plugin declares first") {
 TEST_CASE("engine controls resolve to the system's own Engine") {
   Fixture fixture;
   Engine other(fixture.world);
+
   fixture.world.insertResource(Score{7});
   fixture.engine.addSystem<&pauseOnly>(Update{}, "pauser");
   fixture.engine.addSystem<&readScore>(Update{}, "readerA");
@@ -570,11 +586,13 @@ TEST_CASE("engine controls resolve to the system's own Engine") {
   CHECK(fixture.engine.paused());
   CHECK_FALSE(other.paused());
   CHECK(counts == std::vector<size_t>{7, 7});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("a frame after an exception keeps the closed schedule") {
   Fixture fixture;
+
   fixture.world.insertResource(Counter{});
   fixture.world.spawn(Position{1, 2});
   // The constraints give an order that is neither the registration order nor the name order.
@@ -583,7 +601,9 @@ TEST_CASE("a frame after an exception keeps the closed schedule") {
   fixture.engine.addSystem<&throwOnce>(Update{}, "zulu");
 
   fixture.engine.frame(0.0);
+
   CHECK_THROWS(fixture.step());
+
   fixture.step();
   trace.clear();
   counts.clear();
@@ -592,11 +612,13 @@ TEST_CASE("a frame after an exception keeps the closed schedule") {
 
   CHECK(trace == std::vector<std::string>{"zulu", "mike", "alpha"});
   CHECK(counts == std::vector<size_t>{1});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("a set orders its members in each phase") {
   Fixture fixture;
+
   fixture.engine.addSystem<&record>(Update{}, "m1").inSet<Spatial>();
   fixture.engine.addSystem<&record>(UpdateAfter{}, "m2").inSet<Spatial>();
   fixture.engine.addSystem<&countEntities>(UpdateAfter{}, "a_g");
@@ -606,11 +628,13 @@ TEST_CASE("a set orders its members in each phase") {
   fixture.step();
 
   CHECK(trace == std::vector<std::string>{"m1", "m2", "a_g"});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("spawns of two unordered systems apply in dispatch order") {
   Fixture fixture;
+
   fixture.engine.addSystem<&spawnSecond>(Update{}, "b");
   fixture.engine.addSystem<&spawnFirst>(Update{}, "a");
 
@@ -619,12 +643,15 @@ TEST_CASE("spawns of two unordered systems apply in dispatch order") {
 
   std::vector<int> values;
   fixture.world.query<const Order>().each([&](const Order& order) { values.push_back(order.value); });
+
   CHECK(values == std::vector<int>{1, 2});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("StepInfo holds the clock, the state and the pause read at the phase start") {
   Fixture fixture;
+
   fixture.engine.addSystem<&pauseAndRecord>(Update{}, "a");
   fixture.engine.addSystem<&recordWithStep>(Update{}, "b");
   fixture.engine.addSystem<&recordWithStep>(Update{}, "c").whilePaused();
@@ -635,11 +662,13 @@ TEST_CASE("StepInfo holds the clock, the state and the pause read at the phase s
 
   CHECK(trace == std::vector<std::string>{"a", "b", "c"});
   CHECK(pauses == std::vector<bool>{false, false, true});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("StateRequest<M> requests a state that changes in stage 5") {
   Fixture fixture;
+
   fixture.engine.declareMachine(machines::game);
   fixture.engine.addSystem<&requestFirstState>(Update{}, "request");
 
@@ -647,11 +676,13 @@ TEST_CASE("StateRequest<M> requests a state that changes in stage 5") {
   fixture.step();
 
   CHECK(fixture.engine.state(machines::game) == machines::menu);
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("Res<const ActionMap> reads the step's actions") {
   Fixture fixture;
+
   jumpAction = fixture.engine.actions().declareButton("jump");
   fixture.engine.actions().bind(jumpAction, oly::input::Key::Space);
   fixture.engine.addSystem<&readJump>(Update{}, "readJump");
@@ -661,11 +692,13 @@ TEST_CASE("Res<const ActionMap> reads the step's actions") {
   fixture.step();
 
   CHECK(pressedStates == std::vector<bool>{true});
+
   CHECK_INVARIANTS(fixture.world);
 }
 
 TEST_CASE("Tasks schedule a task on the game clock") {
   Fixture fixture;
+
   fixture.world.insertResource(Counter{});
   fixture.engine.addSystem<&scheduleOnce>(Update{}, "schedule");
 
@@ -674,6 +707,7 @@ TEST_CASE("Tasks schedule a task on the game clock") {
   fixture.step();
 
   CHECK(taskRuns == 1);
+
   CHECK_INVARIANTS(fixture.world);
 }
 

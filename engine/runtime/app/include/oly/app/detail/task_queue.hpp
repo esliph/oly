@@ -8,6 +8,7 @@
 #include "oly/app/task.hpp"
 
 namespace oly::app::detail {
+
   struct DueTask {
     TaskFunction function;
     TaskHandle handle;
@@ -57,9 +58,8 @@ namespace oly::app::detail {
     ~TaskQueue();
 
     // The queue validates neither delay nor function; that belongs to the Scheduler. interval 0 is a single-run task.
-    // A task is born unscoped; scopeTo makes a machine's change of state cancel it.
     TaskHandle push(double due, double interval, TaskFunction function, TaskDiscardFunction discard, const TaskPayload& payload);
-    // The default handle and a stale handle (reused slot) return false. A slot out of range is a contract violation.
+    // The default handle and a stale handle (reused slot) return false.
     // The discard runs with a copy of the payload after freeing the slot, so it may touch the queue.
     bool cancel(TaskHandle task);
     bool isPending(TaskHandle task) const;
@@ -87,4 +87,5 @@ namespace oly::app::detail {
     double advance(Slot& slot, double limit) const;
     void flushDeferred();
   };
+
 }
